@@ -607,6 +607,16 @@ html.fit .scene > .sc-panels{flex:0 1 auto;min-height:0}
 .fd .sec2{stroke:#d4dcf0;stroke-width:1.5}.fd .sec2.e{fill:#131f44}
 .fd .shp.on2{fill:rgba(127,176,255,.85);stroke:#7fb0ff;transition:transform .25s}
 .fd .shp.on3{fill:rgba(79,212,148,.85);stroke:#4fd494}
+/* Bruchstrich so lang wie der längere von Zähler und Nenner */
+.fr{align-items:stretch}
+.fr > span{padding:0 .3em}
+/* Strich über einem Ausdruck: Wurzel und Gegenereignis */
+.ov{border-top:.075em solid currentColor;padding:0 .1em;margin-left:-.04em}
+.ovb{border-top:.075em solid currentColor}
+
+.nw{white-space:nowrap}
+.hoch{display:inline-block;vertical-align:1.15em;font-size:.78em;margin-left:.1em}
+.fk{margin-right:.16em}
 </style>
 </head>
 <body>
@@ -967,7 +977,7 @@ Task.num = o => ctx => {
   });
   check.addEventListener('click', go);
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  ctx.ui.append(el('div', { class: 'numrow' }, el('label', { for: id, html: o.sym + '&nbsp;=' }), inp, o.post ? el('span', { class: 'mx', html: o.post }) : null, pm, o.units ? chips : null), check);
+  ctx.ui.append(el('div', { class: 'numrow' }, el('label', { for: id, html: o.sym + '&nbsp;=' }), inp, o.post ? el('span', { class: 'mx', html: o.post }) : null, o.nopm ? null : pm, o.units ? chips : null), check);
 };
 
 /* Lücken füllen: Karte antippen, dann Lücke antippen */
@@ -1332,6 +1342,14 @@ function meterstabScene(ctx) {
   s.classList.add('tapgrid'); tx(s, 20, 118, '0', 'dim sm'); tx(s, 400, 118, '1 m', 'dim sm'); tx(s, 210, 26, 'Meterstab', 'sm'); paint();
   return { s, all() { st.fill(1); paint(); B.forEach((b, i) => tx(s, 39 + i * 38, 74, (i + 1) * 10, 'ink sm').setAttribute('style', 'pointer-events:none')); } };
 }
+
+{ const _slots = Task.slots;
+  /* an Trennstellen (Zeilenumbruch, breiter Zwischenraum) teilen, aber nur außerhalb von Tags */
+  const cut = (h, re) => { const out = []; let d = 0, last = 0, i = 0; while (i < h.length) { if (h[i] === '<') { const e = h.indexOf('>', i), t = h.slice(i, e + 1); if (d === 0 && re.test(t)) { out.push(h.slice(last, i)); last = e + 1; } else if (t[1] === '/') d--; else if (!/^<(br|wbr|img|hr)\b/i.test(t) && t[e - i - 1] !== '/') d++; i = e + 1; continue; } if (d === 0) { const m = /^ (?:&nbsp;)+ /.exec(h.slice(i, i + 40)); if (m && !re.test('<br>')) { out.push(h.slice(last, i)); last = i + m[0].length; i = last; continue; } } i++; } out.push(h.slice(last)); return out; };
+  const wrap = h => cut(h, /^<br\s*\/?>$/i).map(l => cut(l, /^$/).map(u => /=|\[\[/.test(u) ? '<span class="nw">' + u + '</span>' : u).join(' &nbsp; ')).join('<br>');
+  const fit = () => document.querySelectorAll('.nw').forEach(e => { e.style.fontSize = ''; const p = e.parentElement; if (!p) return; const cs = getComputedStyle(p), w = e.getBoundingClientRect().width, pw = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2; if (w <= pw) return; const r = pw / w; if (r >= .8) e.style.fontSize = Math.floor(r * 98) + '%'; else e.classList.replace('nw', 'nwx'); });
+  Task.slots = o => { const plain = !/=/.test(o.html) && !/<br| &nbsp; /.test(o.html), run = _slots(plain ? o : Object.assign({}, o, { html: wrap(o.html) })); return ctx => { const r = run(ctx); requestAnimationFrame(fit); setTimeout(fit, 60); return r; }; };
+  window.addEventListener('resize', () => { document.querySelectorAll('.nwx').forEach(e => e.classList.replace('nwx', 'nw')); fit(); }); }
 /* ===================== Die Stationen: Mathematik 6 ===================== */
 BLOCKS = ['Rationale Zahlen', 'Flächeninhalt und Volumen', 'Prozentrechnung, Daten und Diagramme'];
 const MI = v => String(v).replace('-', '−');
@@ -1640,7 +1658,7 @@ const COURSE = [
         q: `Rechne geschickt: ${ZF('12 · (', [1, 3], ' + ', [1, 4], ')')}. Multipliziere die 12 in die Klammer.`,
         scene: ctx => { const s = board(ctx, 420, 150, 'Zwölf Punkte: ein Drittel und ein Viertel davon'); for (let i = 0; i < 12; i++) s.append(sv('circle', { class: 'dot ' + (i < 4 ? 'y' : i < 7 ? 'b' : 'e'), stroke: '#2c3c6e', cx: 40 + i * 31, cy: 60, r: 12 })); tx(s, 86, 104, 'ein Drittel von 12', 'y sm'); tx(s, 196, 128, 'ein Viertel von 12', 'b sm'); return s; },
         ui: Task.slots({ formula: true,
-          html: `${ZF('12 · ', [1, 3], ' + 12 · ', [1, 4], ' =')} [[0]] ${Z('+')} [[1]] ${Z('=')} [[2]]`,
+          html: `${ZF('12 · ', [1, 3], ' + 12 · ', [1, 4])}<br>${Z('=')} [[0]] ${Z('+')} [[1]] ${Z('=')} [[2]]`,
           chips: [C(4), C(3), C(7), C(6), C(84), C(1)], want: ['4', '3', '7'],
           ok: `${Z('4 + 3 = 7')}. Mit dem Distributivgesetz verschwinden die Brüche sofort. Ohne es müsste man erst ${ZF([1, 3], ' + ', [1, 4], ' = ', [7, 12])} berechnen.` })
       },
@@ -1699,7 +1717,7 @@ const COURSE = [
       {
         id: 'i1', pts: 2,
         q: 'Verschiebe die Spitze des Dreiecks parallel zur Grundseite. Was geschieht mit dem Flächeninhalt?',
-        scene: ctx => { const G = gboard(ctx, 10, 5, 36, 'Dreieck mit verschiebbarer Spitze'), t = poly(G.s, G.P([[3, 0.5], [7, 0.5], [5, 4.5]]), 'shp on'); G.s.append(sv('line', { class: 'as2', x1: G.X(0), y1: G.Y(4.5), x2: G.X(10), y2: G.Y(4.5) })); const rd = readout(ctx, 'Grundseite <b>4</b> · Höhe <b>4</b>'); ctx.sx = slider(ctx, { label: 'Spitze verschieben', min: 0, max: 10, step: .5, value: 5, fmt: () => '', on: v => t.setAttribute('points', G.P([[3, 0.5], [7, 0.5], [v, 4.5]]).map(p => p.join(',')).join(' ')) }); return G; },
+        scene: ctx => { const G = gboard(ctx, 10, 5, 36, 'Dreieck mit verschiebbarer Spitze'), t = poly(G.s, G.P([[3, 0.5], [7, 0.5], [5, 4.5]]), 'shp on'); G.s.append(sv('line', { class: 'as2', x1: G.X(0), y1: G.Y(4.5), x2: G.X(10), y2: G.Y(4.5) })); const rd = readout(ctx, 'Grundseite <b>4</b> &nbsp;|&nbsp; Höhe <b>4</b>'); ctx.sx = slider(ctx, { label: 'Spitze verschieben', min: 0, max: 10, step: .5, value: 5, fmt: () => '', on: v => t.setAttribute('points', G.P([[3, 0.5], [7, 0.5], [v, 4.5]]).map(p => p.join(',')).join(' ')) }); return G; },
         ui: Task.mc({
           opts: [{ t: 'Er bleibt gleich, weil sich weder Grundseite noch Höhe ändern.', ok: 1 }, { t: 'Er wird größer, weil die Seiten länger werden.', fb: 'Die Seiten werden länger, aber in die Flächenformel gehen nur Grundseite und Höhe ein.' }, { t: 'Er wird kleiner, weil das Dreieck schmaler aussieht.', fb: 'Der Eindruck täuscht: Grundseite und Höhe sind unverändert.' }],
           ok: `Immer ${ZF([1, 2], ' · 4 · 4 = 8')} Kästchen. Alle Dreiecke mit gleicher Grundseite und gleicher Höhe haben denselben Flächeninhalt, so verschieden sie aussehen.` })
@@ -1865,7 +1883,7 @@ const COURSE = [
       {
         id: 'm4', pts: 2,
         q: 'Fünf Kinder haben 3, 7, 5, 9 und 6 Bücher gelesen. Verschiebe die Linie so, dass die Überschüsse darüber genau die Lücken darunter füllen.',
-        scene: ctx => { const s = board(ctx, 420, 230, 'Fünf Säulen mit einer verschiebbaren Ausgleichslinie'), Y = v => 200 - v * 19, l = sv('line', { class: 'as2', x1: 40, x2: 384 }); for (let v = 0; v <= 10; v += 2) { s.append(sv('line', { class: 'gr2', x1: 50, y1: Y(v), x2: 380, y2: Y(v) })); tx(s, 42, Y(v) + 4, v, 'dim sm', 'end'); } DATA5.forEach((v, i) => { s.append(sv('rect', { class: 'fill-b', x: 70 + i * 62, y: Y(v), width: 44, height: v * 19, rx: 3 })); tx(s, 92 + i * 62, 218, v, 'sm'); }); s.append(l); const rd = readout(ctx, ''); const upd = L => { setAttrs(l, { y1: Y(L), y2: Y(L) }); const up = DATA5.reduce((a, v) => a + Math.max(0, v - L), 0), dw = DATA5.reduce((a, v) => a + Math.max(0, L - v), 0); rd.innerHTML = `über der Linie: <b>${dn(up, 1)}</b> · unter der Linie fehlt: <b>${dn(dw, 1)}</b>`; }; ctx.sl = slider(ctx, { label: 'Linie verschieben', min: 3, max: 9, step: .5, value: 4, fmt: () => '', on: upd }); upd(4); return s; },
+        scene: ctx => { const s = board(ctx, 420, 230, 'Fünf Säulen mit einer verschiebbaren Ausgleichslinie'), Y = v => 200 - v * 19, l = sv('line', { class: 'as2', x1: 40, x2: 384 }); for (let v = 0; v <= 10; v += 2) { s.append(sv('line', { class: 'gr2', x1: 50, y1: Y(v), x2: 380, y2: Y(v) })); tx(s, 42, Y(v) + 4, v, 'dim sm', 'end'); } DATA5.forEach((v, i) => { s.append(sv('rect', { class: 'fill-b', x: 70 + i * 62, y: Y(v), width: 44, height: v * 19, rx: 3 })); tx(s, 92 + i * 62, 218, v, 'sm'); }); s.append(l); const rd = readout(ctx, ''); const upd = L => { setAttrs(l, { y1: Y(L), y2: Y(L) }); const up = DATA5.reduce((a, v) => a + Math.max(0, v - L), 0), dw = DATA5.reduce((a, v) => a + Math.max(0, L - v), 0); rd.innerHTML = `über der Linie: <b>${dn(up, 1)}</b> &nbsp;|&nbsp; unter der Linie fehlt: <b>${dn(dw, 1)}</b>`; }; ctx.sl = slider(ctx, { label: 'Linie verschieben', min: 3, max: 9, step: .5, value: 4, fmt: () => '', on: upd }); upd(4); return s; },
         ui: Task.goal({ check: ctx => ctx.sl.v === 6, diag: ctx => ctx.sl.v < 6 ? 'Über der Linie liegt mehr, als darunter fehlt. Die Linie muss höher.' : 'Unter der Linie fehlt mehr, als darüber liegt. Die Linie muss tiefer.', solve: ctx => ctx.sl.set(6),
           ok: `Die Linie liegt bei 6: Würden alle gleich viele Bücher lesen, wären es je 6. Gerechnet: ${Z('(3 + 7 + 5 + 9 + 6) : 5 = 30 : 5 = 6')}. Das ist das arithmetische Mittel.` })
       },
