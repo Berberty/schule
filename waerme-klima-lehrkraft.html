@@ -783,6 +783,24 @@ table.mini td{font:700 1.125rem var(--f-display)}
 .sunr{fill:none;stroke:#ffd75e;stroke-width:3;stroke-dasharray:7 6;stroke-linecap:round}
 .irr{fill:none;stroke:#ff8a7a;stroke-width:3;stroke-dasharray:3 6;stroke-linecap:round}
 .lbg{paint-order:stroke;stroke:#12204a;stroke-width:5px;stroke-linejoin:round}
+
+/* ===================== Magnet-Werkstatt ===================== */
+.mN{fill:#e0524a;stroke:#0d1630;stroke-width:1.6}
+.mS{fill:#2f9e5a;stroke:#0d1630;stroke-width:1.6}
+.mt{font:700 18px var(--f-display);fill:#fff}
+.nd{stroke-linecap:round}
+.fline{fill:none;stroke:#8f9cc0;stroke-width:1.4;stroke-dasharray:4 5}
+.coil{fill:none;stroke:#dc8f50;stroke-width:3.5}
+
+/* ===================== Induktions-Werkstatt ===================== */
+.core{fill:none;stroke:#8f9cc0;stroke-width:22;stroke-linejoin:round}
+.turn{stroke:#dc8f50;stroke-width:3;stroke-linecap:round}
+.dial{fill:#0a1228;stroke:#c8d2ea;stroke-width:2}
+.ndl{stroke:#ffc94a;stroke-width:3;stroke-linecap:round}
+.hv{fill:none;stroke:#ffc94a;stroke-width:2.4;stroke-dasharray:6 6}
+.bld{fill:#8f9cc0;stroke:#0d1630;stroke-width:1.4;stroke-linejoin:round}
+.skin{stroke:#7a4a22;stroke-width:1.7;stroke-linejoin:round}
+.crease{fill:none;stroke:#b27a4c;stroke-width:1.4;stroke-linecap:round}
 </style>
 </head>
 <body>
@@ -1371,7 +1389,8 @@ function showStart() {
     if (going) {
       const cont = el('button', { class: 'btn', type: 'button', text: 'Weitermachen' });
       cont.addEventListener('click', () => { if (S.viewWas === 'sum') showSum(); else showStep(S.st, S.sp); });
-      card.append(el('p', { text: `${S.names.join(' und ')}: bisher ${t.p} von ${t.m} Punkten, zuletzt bei Station ${S.st + 1}.` }), el('div', {}, cont), el('p', { class: 'note', text: 'Oder direkt zu einer Station:' }), sheets);
+      const neu = el('button', { class: 'btn ghost', type: 'button', text: 'Von vorne anfangen' }); neu.addEventListener('click', () => { const free = S.free; S = fresh(); S.free = free; save(); showStart(); });
+      card.append(el('p', { text: `${S.names.join(' und ')}: bisher ${t.p} von ${t.m} Punkten, zuletzt bei Station ${S.st + 1}.` }), el('div', { style: 'display:flex;flex-wrap:wrap;gap:.6rem' }, cont, neu), el('p', { class: 'note', text: 'Oder direkt zu einer Station:' }), sheets);
     } else {
       card.append(el('p', { text: 'Eine Person tippt, die andere begründet die Antwort. Bei jeder Station wird getauscht.' }), names,
         el('p', { class: 'note', text: 'Jede Station lässt sich für sich bearbeiten. Am besten fangt ihr vorne an.' }), sheets);
@@ -1380,7 +1399,7 @@ function showStart() {
     right.append(card);
   }
   const left = el('div', { style: 'display:flex;flex-direction:column;gap:16px' },
-    el('div', {}, el('a', { class: 'eyebrow backlink', href: 'physik9.html', text: CH.back }), el('h1', { html: CH.h1 }),
+    el('div', {}, el('a', { class: 'eyebrow backlink', href: CH.home || 'physik9.html', text: CH.back }), el('h1', { html: CH.h1 }),
       el('p', { class: 'lead', text: CH.lead }),
       el('div', { class: 'facts' }, el('span', { text: `${COURSE.length} Stationen` }), el('span', { text: CH.mins }), el('span', { text: `${t.m} Punkte` }))), hero);
   main.append(el('div', { class: 'start' }, left, right));
@@ -1397,6 +1416,16 @@ function tiles(host, label, defs) {
 }
 function benchBtn(row, text, fn) { const b = el('button', { class: 'btn onbench small', type: 'button', text }); b.addEventListener('click', fn); row.append(b); return b; }
 function blocks(svg, x, y, n, c) { const rs = []; for (let k = 0; k < n; k++) { const r = sv('rect', { x: x + k * 16, y, width: 13, height: 13, rx: 2.5, class: 'blk', fill: c }); svg.append(r); rs.push(r); } return v => rs.forEach((r, k) => r.style.opacity = k < v ? 1 : 0.12); }
+function needle(len = 18) { const g = sv('g', {}, sv('path', { d: `M${-len / 2} 0H0`, stroke: '#e8ecf6', 'stroke-width': 3, class: 'nd' }), sv('path', { d: `M0 0H${len / 2}`, stroke: '#ff5a4f', 'stroke-width': 3, class: 'nd' }), sv('path', { d: `M${len / 2 + 4} 0l-6 -3.5v7z`, fill: '#ff5a4f' })); return g; }
+function curSym(svg, x, y, out, r = 11) { const g = sv('g', {}, sv('circle', { cx: x, cy: y, r, fill: '#dc8f50', stroke: '#0d1630', 'stroke-width': 1.6 })); if (out === 1) g.append(sv('circle', { cx: x, cy: y, r: r * 0.28, fill: '#0d1630' })); if (out === -1) g.append(sv('path', { d: `M${x - r * 0.5} ${y - r * 0.5}l${r} ${r}M${x + r * 0.5} ${y - r * 0.5}l${-r} ${r}`, stroke: '#0d1630', 'stroke-width': 2.2 })); svg.append(g); return g; }
+
+/* ---------- Gewickelte Spule: ein durchgehender Draht, vorderer und hinterer Teil getrennt ---------- */
+function helix(a0, c, R, n, len, e, vert, mir) {
+  let f = '', b = '', pf = null; const N = Math.ceil(n * 28), sg = mir ? -1 : 1;
+  for (let i = 0; i <= N; i++) { const t = i / N * n * 6.2832, u = a0 + len * i / N + e * Math.sin(t), w = vert ? c - sg * R * Math.cos(t) : c + R * Math.cos(t), p = vert ? w.toFixed(1) + ' ' + u.toFixed(1) : u.toFixed(1) + ' ' + w.toFixed(1);
+    if (pf) { const front = Math.sin(t - 3.1416 * n / N) > 0; if (front) f += `M${pf}L${p}`; else b += `M${pf}L${p}`; } pf = p; }
+  return { f, b };
+}
 
 /* ===== Bilder: Erwärmen im Becher, Arbeit und Wärme, drei Transportwege, Treibhauseffekt, CO2 ===== */
 const hot = t => mixHex('#5cd2ff', '#ff6a5a', clamp(t, 0, 1));
@@ -1806,7 +1835,7 @@ function showSum() {
   const d = S.date ? new Date(S.date) : new Date();
   const again = el('button', { class: 'btn ghost small', type: 'button', text: 'Zurück zu den Stationen' }); again.addEventListener('click', () => gotoStation(0));
   main.append(
-    el('section', { class: 'st-head' }, el('div', { class: 'st-tt' }, el('div', { class: 'eyebrow', text: CH.name + ' · Physik 9' }), el('h1', { text: 'Auswertung' }))),
+    el('section', { class: 'st-head' }, el('div', { class: 'st-tt' }, el('div', { class: 'eyebrow', text: CH.name + ' · Physik ' + (CH.grade || 9) }), el('h1', { text: 'Auswertung' }))),
     el('div', { class: 'sum' },
       el('div', { class: 'card score' }, ring, el('p', { class: 'who', text: who }),
         el('p', { class: 'note', text: `${d.toLocaleDateString('de-DE')} · Arbeitszeit ${clock(S.secs)} min · ${Math.round(pct * 100)} %` }), el('p', { text: verdict })),
@@ -1855,9 +1884,12 @@ function openSheet() {
   const sum = el('button', { class: 'btn small', type: 'button', text: 'Auswertung ansehen' }); sum.disabled = !started();
   sum.addEventListener('click', () => { close(); showSum(); });
   const fin = el('button', { class: 'btn plain small', type: 'button', text: 'Schließen' }); fin.addEventListener('click', close);
+  const kl = typeof CH !== 'undefined' && CH.home ? CH : { home: 'physik8.html', grade: 8 };
+  const klass = el('a', { class: 'btn plain small', href: kl.home, text: '← Klasse ' + kl.grade, style: 'text-decoration:none' });
+  const home = el('button', { class: 'btn plain small', type: 'button', text: 'Startseite' }); home.addEventListener('click', () => { close(); showStart(); });
   const reset = el('button', { class: 'btn plain small', type: 'button', text: 'Neu beginnen' }); let armed = false;
   reset.addEventListener('click', () => { if (!armed) { armed = true; reset.textContent = 'Wirklich alles löschen?'; return; } const free = S.free; S = fresh(); S.free = free; save(); close(); showStart(); });
-  sh.append(el('div', { class: 'card', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Übersicht der Stationen' }, el('h2', { text: 'Übersicht' }), el('div', {}, rows), el('div', { class: 'nav' }, sum, el('span', {}, reset, fin))));
+  sh.append(el('div', { class: 'card', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Übersicht der Stationen' }, el('h2', { text: 'Übersicht' }), el('div', {}, rows), el('div', { class: 'nav' }, sum, el('span', {}, klass, home, reset, fin))));
   sh.onclick = e => { if (e.target === sh) close(); };
   fin.focus();
 }
