@@ -613,6 +613,10 @@ html.fit .scene > .sc-panels{flex:0 1 auto;min-height:0}
 /* Strich über einem Ausdruck: Wurzel und Gegenereignis */
 .ov{border-top:.075em solid currentColor;padding:0 .1em;margin-left:-.04em}
 .ovb{border-top:.075em solid currentColor}
+
+.nw{white-space:nowrap}
+.hoch{display:inline-block;vertical-align:1.15em;font-size:.78em;margin-left:.1em}
+.fk{margin-right:.16em}
 </style>
 </head>
 <body>
@@ -1338,6 +1342,14 @@ function meterstabScene(ctx) {
   s.classList.add('tapgrid'); tx(s, 20, 118, '0', 'dim sm'); tx(s, 400, 118, '1 m', 'dim sm'); tx(s, 210, 26, 'Meterstab', 'sm'); paint();
   return { s, all() { st.fill(1); paint(); B.forEach((b, i) => tx(s, 39 + i * 38, 74, (i + 1) * 10, 'ink sm').setAttribute('style', 'pointer-events:none')); } };
 }
+
+{ const _slots = Task.slots;
+  /* an Trennstellen (Zeilenumbruch, breiter Zwischenraum) teilen, aber nur außerhalb von Tags */
+  const cut = (h, re) => { const out = []; let d = 0, last = 0, i = 0; while (i < h.length) { if (h[i] === '<') { const e = h.indexOf('>', i), t = h.slice(i, e + 1); if (d === 0 && re.test(t)) { out.push(h.slice(last, i)); last = e + 1; } else if (t[1] === '/') d--; else if (!/^<(br|wbr|img|hr)\b/i.test(t) && t[e - i - 1] !== '/') d++; i = e + 1; continue; } if (d === 0) { const m = /^ (?:&nbsp;)+ /.exec(h.slice(i, i + 40)); if (m && !re.test('<br>')) { out.push(h.slice(last, i)); last = i + m[0].length; i = last; continue; } } i++; } out.push(h.slice(last)); return out; };
+  const wrap = h => cut(h, /^<br\s*\/?>$/i).map(l => cut(l, /^$/).map(u => /=|\[\[/.test(u) ? '<span class="nw">' + u + '</span>' : u).join(' &nbsp; ')).join('<br>');
+  const fit = () => document.querySelectorAll('.nw').forEach(e => { e.style.fontSize = ''; const p = e.parentElement; if (!p) return; const cs = getComputedStyle(p), w = e.getBoundingClientRect().width, pw = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2; if (w <= pw) return; const r = pw / w; if (r >= .8) e.style.fontSize = Math.floor(r * 98) + '%'; else e.classList.replace('nw', 'nwx'); });
+  Task.slots = o => { const plain = !/=/.test(o.html) && !/<br| &nbsp; /.test(o.html), run = _slots(plain ? o : Object.assign({}, o, { html: wrap(o.html) })); return ctx => { const r = run(ctx); requestAnimationFrame(fit); setTimeout(fit, 60); return r; }; };
+  window.addEventListener('resize', () => { document.querySelectorAll('.nwx').forEach(e => e.classList.replace('nwx', 'nw')); fit(); }); }
 /* ===================== Die Stationen: Mathematik 9 ===================== */
 BLOCKS = ['Quadratwurzeln', 'Quadratische Funktionen', 'Ereignisse, Ähnlichkeit, Potenzen', 'Pythagoras und Trigonometrie'];
 const P = (b, e) => `${b}<sup>${e}</sup>`;
@@ -1545,7 +1557,7 @@ const COURSE = [
         id: 'c4', pts: 2,
         q: `Bringe ${Z('<i>f</i>(<i>x</i>) = ' + P('<i>x</i>', 2) + ' − 6<i>x</i> + 5')} mit der quadratischen Ergänzung auf Scheitelpunktform.`,
         scene: ctx => { const K = KS(ctx, { x: [-1, 7], y: [-5, 6], u: 24, label: 'Parabel der Funktion x Quadrat minus 6x plus 5' }); K.curve(x => x * x - 6 * x + 5, COL.y); return K; },
-        ui: Task.slots({ formula: true, html: `${Z(P('<i>x</i>', 2) + ' − 6<i>x</i> + 9 − 9 + 5 = (<i>x</i> −')} [[0]] ${Z(')<sup>2</sup> −')} [[1]]`, chips: [C(3), C(4), C(6), C(9), C(5), C(14)], want: ['3', '4'],
+        ui: Task.slots({ formula: true, html: `${Z(P('<i>x</i>', 2) + ' − 6<i>x</i> + 9 − 9 + 5')}<br>${Z('= (<i>x</i> −')} [[0]] ${Z(')<sup>2</sup> −')} [[1]]`, chips: [C(3), C(4), C(6), C(9), C(5), C(14)], want: ['3', '4'],
           ok: `${Z(P('<i>x</i>', 2) + ' − 6<i>x</i> + 9 = ' + P('(<i>x</i> − 3)', 2))} nach der zweiten binomischen Formel. Es bleibt ${Z('−9 + 5 = −4')}. Scheitel S(3 | −4). Ergänzt wird das Quadrat der halben Zahl vor ${Z('<i>x</i>')}.` }),
         done: ctx => ctx.scene.pt(3, -4)
       },
