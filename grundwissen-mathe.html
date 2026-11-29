@@ -165,9 +165,6 @@ h2{font:700 1.3rem/1.1 var(--f-display);text-transform:uppercase;letter-spacing:
 .bau .st{padding:.25rem .4rem}
 .kompass{display:block;width:min(64vw,15.5rem);height:auto;margin:.5rem auto .9rem;filter:drop-shadow(0 .5rem 1.4rem rgba(0,0,0,.45))}
 .kompass{cursor:pointer}
-.kompass .nadel{transform-origin:120px 120px;transform-box:view-box;animation:nadel 5.2s 1 both}
-@keyframes nadel{0%{transform:rotate(-1570deg);animation-timing-function:cubic-bezier(.12,.55,.3,1)}52%{transform:rotate(38deg);animation-timing-function:ease-in-out}63%{transform:rotate(-23deg);animation-timing-function:ease-in-out}73%{transform:rotate(13deg);animation-timing-function:ease-in-out}82%{transform:rotate(-7deg);animation-timing-function:ease-in-out}89%{transform:rotate(3.5deg);animation-timing-function:ease-in-out}95%{transform:rotate(-1.5deg);animation-timing-function:ease-in-out}100%{transform:rotate(0deg)}}
-@media (prefers-reduced-motion:reduce){.kompass .nadel{animation:none}}
 h1.mitte{text-align:center}
 
 </style>
@@ -1021,6 +1018,16 @@ function check(t, v) {
   return { ok: true, msg: null };
 }
 
+/* Kompassnadel: erst wildes Drehen, dann gedämpftes Einpendeln auf Norden.
+   Gesetzt wird das SVG-Attribut transform; das läuft in jedem Browser gleich. */
+let gedreht = false, nadelLauf = 0;
+function dreheNadel(delay) {
+  const lauf = ++nadelLauf, ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const T = ruhig ? 0 : 3.2, set = w => { const n = $('.kompass .nadel'); if (n) n.setAttribute('transform', `rotate(${w.toFixed(2)} 120 120)`); return !!n; };
+  const winkel = t => { const spin = t < T ? -1980 * Math.pow(1 - t / T, 3) : 0, t2 = t - (T - .9), pendel = t2 > 0 ? (ruhig ? 22 : 36) * Math.sin(2 * Math.PI * t2 / 1.15) * Math.exp(-1.15 * t2) : 0; return spin + pendel; };
+  if (!ruhig) set(winkel(0));
+  setTimeout(() => { const t0 = performance.now(); const tick = now => { if (lauf !== nadelLauf) return; const t = (now - t0) / 1000; if (t > T + 5) { set(0); return; } if (set(winkel(t))) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, delay);
+}
 /* ---------- Ansichten ---------- */
 const app = $('#app');
 const top = extra => `<div class="top"><button class="logo" id="home">Mathe-<b>Kompass</b></button>${extra || ''}</div>`;
@@ -1040,7 +1047,7 @@ function viewHome() {
   ${base.length ? `<div class="card"><h2>Grundlagen aus früheren Jahren</h2><p class="sm dim" style="margin:0 0 .3rem">Darauf baut der Stoff der Klasse ${S.kl} auf. Diese Kapitel werden von selbst geprüft, wenn etwas nicht klappt. Du kannst sie auch gleich angehen.</p>${base.map(line).join('')}</div>` : ''}
   <div class="card sm dim">So läuft es ab: Die Standortbestimmung eines Kapitels besteht aus kurzen Runden mit höchstens sechs Aufgaben. Du kannst nach jeder Runde aufhören und später weitermachen. „Das übe ich noch“ ist eine gute Antwort: Sie zeigt, wo das Üben am meisten bringt. War ein Thema im Unterricht noch nicht dran, tippst du auf „Hatten wir noch nicht“. Klappt etwas nicht, zeigt „Woran liegt es?“, welche Grundlage dahintersteckt. Beim Üben gibt es zu jeder Aufgabe einen Hinweis und die Lösung.</div>`;
   bindHome(); $('#nm').oninput = e => { S.name = e.target.value.trim(); save(); };
-  const kn = $('.kompass .nadel'); if (kn) $('.kompass').onclick = () => { kn.style.animation = 'none'; void kn.getBoundingClientRect(); kn.style.animation = ''; };
+  if ($('.kompass')) { $('.kompass').onclick = () => dreheNadel(0); if (!gedreht) { gedreht = true; dreheNadel(450); } }
   document.querySelectorAll('.kl').forEach(b => b.onclick = () => { S.kl = +b.dataset.k; save(); viewHome(); });
   document.querySelectorAll('.go').forEach(b => b.onclick = () => { const c = b.dataset.c, k = st(c); setCh(c); save(); k === 1 ? runRound() : k === 2 ? viewReport() : startDiag(); });
 }
