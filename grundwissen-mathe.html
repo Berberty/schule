@@ -950,7 +950,9 @@ const byId = id => ALL.find(s => s.id === id);
 
 /* ---------- Lernstand (nur im Browser dieses Geräts) ---------- */
 const KEY = 'grundwissen-mathe-v1', DAY = 864e5, STEPS = [3, 10, 30];
-let S; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
+/* Nichts bleibt dauerhaft: Der Stand lebt nur, solange der Tab offen ist. Früher dauerhaft Gespeichertes wird entfernt. */
+try { localStorage.removeItem(KEY); } catch (e) {}
+let S; try { S = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
 S.sk = S.sk || {}; S.name = S.name || ''; if (Array.isArray(S.pend)) S.pend = { B: S.pend }; S.pend = S.pend || {};
 let CH = S.ch || 'B', SKILLS = [];
 /* Klassenstufe, in der eine Fertigkeit nach LehrplanPLUS (Gymnasium Bayern) erarbeitet wird */
@@ -977,7 +979,7 @@ const setCh = c => { CH = S.ch = c; SKILLS = ALL.filter(s => s.id[0] === c && in
 const chName = () => CHAPTERS.find(c => c[0] === CH)[1];
 const pendL = () => (S.pend[CH] || []).filter(id => SKILLS.some(s => s.id === id) && !rec(id).later);
 const untested = s => rec(s.id).lv === 0 && !rec(s.id).later;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const now = () => Date.now() + (S.shift || 0);
 const rec = id => S.sk[id] || (S.sk[id] = { lv: 0, hist: [] });   /* lv: 0 ungeprüft, 1 offen, 2 unsicher, 3 sicher, 4 beherrscht */
 const due = id => { const r = rec(id); return r.lv === 4 && r.due && r.due <= now(); };
@@ -1096,12 +1098,12 @@ function viewHome() {
   <div class="card"><p class="lead">Hier gibt es keine Note. Du findest heraus, was schon sitzt und was du als Nächstes übst. Danach hilft dir die Seite, genau das zu üben.</p>
   <label class="sm dim" for="nm">Name oder Fantasiename (erscheint auf der Übersicht)</label><input class="name" id="nm" maxlength="40" autocomplete="off" placeholder="z. B. Sternenfuchs" value="${S.name.replace(/"/g, '&quot;')}">
   <div class="sm dim" style="margin:.5rem 0 .3rem">Ich bin in Klasse</div><div class="row kls">${[5, 6, 7, 8, 9, 10].map(k => `<button class="kl${S.kl === k ? ' on' : ''}" type="button" data-k="${k}">${k}</button>`).join('')}</div>
-  <p class="sm dim" style="margin:.5rem 0 0">Du bekommst den Stoff deiner Klasse und die Grundlagen, auf denen er aufbaut. Der Lernstand bleibt auf diesem Gerät. Niemand sonst sieht ihn.</p></div>
-  ${S.kl ? `<div class="card"><h2>Wo stehe ich?</h2><p class="sm dim" style="margin:0 0 .6rem">${ck && !ck.run ? 'Dein Ergebnis ist gespeichert.' : `Höchstens ${Math.min(CHN, pool().length)} Fragen quer durch alle Themen. Du musst vorher nichts auswählen: Jede Antwort bestimmt die nächste Frage. Am Ende siehst du, was sitzt und wo du anfängst.`}</p><div class="row"><button class="btn" id="chk">${ck ? (ck.run ? 'Weitermachen' : 'Ergebnis ansehen') : 'Los geht’s'}</button>${ck && !ck.run ? '<button class="btn alt" id="chkneu">Neu starten</button>' : ''}</div></div>` : ''}
+  <p class="sm dim" style="margin:.5rem 0 0">Du bekommst den Stoff deiner Klasse und die Grundlagen, auf denen er aufbaut. Gespeichert wird nichts: Dein Stand gilt, solange diese Seite offen ist, und niemand sonst sieht ihn. Ein Foto der Übersicht hält ihn fest.</p></div>
+  ${S.kl ? `<div class="card"><h2>Wo stehe ich?</h2><p class="sm dim" style="margin:0 0 .6rem">${ck && !ck.run ? 'Dein Ergebnis steht bereit, solange diese Seite offen ist.' : `Höchstens ${Math.min(CHN, pool().length)} Fragen quer durch alle Themen. Du musst vorher nichts auswählen: Jede Antwort bestimmt die nächste Frage. Am Ende siehst du, was sitzt und wo du anfängst.`}</p><div class="row"><button class="btn" id="chk">${ck ? (ck.run ? 'Weitermachen' : 'Ergebnis ansehen') : 'Los geht’s'}</button>${ck && !ck.run ? '<button class="btn alt" id="chkneu">Neu starten</button>' : ''}</div></div>` : ''}
   <div class="card"><h2>Spielen</h2><p class="sm dim" style="margin:0 0 .6rem">Zielzahl, Paare, Schatzsuche: drei Spiele ohne Uhr und ohne Wertung.</p><div class="row"><button class="btn alt" id="spiel">Spielen</button></div></div>
   <div class="card"><h2>${S.kl ? 'Oder gezielt: Stoff der Klasse ' + S.kl : 'Kapitel'}</h2>${S.kl ? main.map(line).join('') : '<p class="dim" style="margin:0">Wähle zuerst deine Klasse.</p>'}</div>
   ${base.length ? `<div class="card"><h2>Grundlagen aus früheren Jahren</h2><p class="sm dim" style="margin:0 0 .3rem">Darauf baut der Stoff der Klasse ${S.kl} auf. Diese Kapitel werden von selbst geprüft, wenn etwas nicht klappt. Du kannst sie auch gleich angehen.</p>${base.map(line).join('')}</div>` : ''}
-  <div class="card sm dim">So läuft es ab: „Wo stehe ich?“ stellt wenige Fragen quer durch alle Themen und zeigt danach, wo du anfängst. Wer ein Kapitel genau wissen will, nimmt dessen Standortbestimmung: kurze Runden mit höchstens sechs Aufgaben. Du kannst jederzeit aufhören und später weitermachen. „Das übe ich noch“ ist eine gute Antwort: Sie zeigt, wo das Üben am meisten bringt. War ein Thema im Unterricht noch nicht dran, tippst du auf „Hatten wir noch nicht“. Klappt etwas nicht, zeigt „Woran liegt es?“, welche Grundlage dahintersteckt. Beim Üben gibt es zu jeder Aufgabe einen Hinweis und die Lösung.</div>`;
+  <div class="card sm dim">So läuft es ab: „Wo stehe ich?“ stellt wenige Fragen quer durch alle Themen und zeigt danach, wo du anfängst. Wer ein Kapitel genau wissen will, nimmt dessen Standortbestimmung: kurze Runden mit höchstens sechs Aufgaben. Du kannst jederzeit eine Pause machen, solange die Seite offen bleibt. „Das übe ich noch“ ist eine gute Antwort: Sie zeigt, wo das Üben am meisten bringt. War ein Thema im Unterricht noch nicht dran, tippst du auf „Hatten wir noch nicht“. Klappt etwas nicht, zeigt „Woran liegt es?“, welche Grundlage dahintersteckt. Beim Üben gibt es zu jeder Aufgabe einen Hinweis und die Lösung.</div>`;
   bindHome(); $('#nm').oninput = e => { S.name = e.target.value.trim(); save(); };
   if ($('.kompass')) $('.kompass').onclick = () => dreheNadel(0, app);
   document.querySelectorAll('.kl').forEach(b => b.onclick = () => { S.kl = +b.dataset.k; save(); still = true; viewHome(); });
@@ -1132,7 +1134,7 @@ function runRound(o) {
       S.pend[CH] = (S.pend[CH] || []).filter(id => !ids.includes(id)); save();
       if (!pendL().length) return viewReport();
       const left = tot - k;
-      app.innerHTML = top() + `<div class="eyebrow">Standortbestimmung ${chName()}</div><div class="card"><h2>Runde ${k} von ${tot} ist geschafft</h2><p class="lead">${left === 1 ? 'Eine kurze Runde kommt noch.' : left + ' kurze Runden kommen noch.'} Du kannst gleich weitermachen oder später. Dein Stand ist gespeichert.</p><div class="row"><button class="btn" id="cont">Nächste Runde</button><button class="btn alt" id="later">Später weiter</button></div></div>`;
+      app.innerHTML = top() + `<div class="eyebrow">Standortbestimmung ${chName()}</div><div class="card"><h2>Runde ${k} von ${tot} ist geschafft</h2><p class="lead">${left === 1 ? 'Eine kurze Runde kommt noch.' : left + ' kurze Runden kommen noch.'} Du kannst gleich weitermachen oder dir erst die Übersicht ansehen.</p><div class="row"><button class="btn" id="cont">Nächste Runde</button><button class="btn alt" id="later">Zur Übersicht</button></div></div>`;
       bindHome(); $('#cont').onclick = () => runRound(); $('#later').onclick = viewReport; return;
     }
     const { s, t } = list[i]; cur = t; curId = s.id;
@@ -1369,7 +1371,7 @@ function viewPractice(id) {
   };
   const finish = (ok, msg) => {
     const bk = book(ok && tries === 1), end = !!bk.end, l4 = !!bk.star;
-    $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><b class="h">${ok ? (tries === 1 ? 'Richtig' : 'Richtig im zweiten Versuch') : 'Lösung'}</b>${msg ? msg + ' ' : ''}${t.sol}</div>` + (l4 ? `<div class="fb ok"><b class="h">★ Beherrscht</b>Vier der letzten fünf Aufgaben waren im ersten Versuch richtig. In ${STEPS[0]} Tagen kommt eine kurze Auffrischung.</div>` : '') + (end ? `<div class="fb ${rec(id).lv === 4 ? 'ok' : 'no'}"><b class="h">Auffrischung</b>${rec(id).lv === 4 ? (r.due ? `Sitzt weiterhin. Nächste Auffrischung in ${STEPS[r.stage]} Tagen.` : 'Bestätigt. Diese Fertigkeit sitzt dauerhaft.') : 'Hier lohnt sich noch eine Übungsrunde. Die Fertigkeit steht wieder auf „fast sicher“.'}</div>` : '');
+    $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><b class="h">${ok ? (tries === 1 ? 'Richtig' : 'Richtig im zweiten Versuch') : 'Lösung'}</b>${msg ? msg + ' ' : ''}${t.sol}</div>` + (l4 ? `<div class="fb ok"><b class="h">★ Beherrscht</b>Vier der letzten fünf Aufgaben waren im ersten Versuch richtig.</div>` : '') + (end ? `<div class="fb ${rec(id).lv === 4 ? 'ok' : 'no'}"><b class="h">Auffrischung</b>${rec(id).lv === 4 ? (r.due ? `Sitzt weiterhin. Nächste Auffrischung in ${STEPS[r.stage]} Tagen.` : 'Bestätigt. Diese Fertigkeit sitzt dauerhaft.') : 'Hier lohnt sich noch eine Übungsrunde. Die Fertigkeit steht wieder auf „fast sicher“.'}</div>` : '');
     document.querySelectorAll('.ans input, .ans button').forEach(e => e.disabled = true); if (t.kind === 'plot') { t.lock = true; t.draw(!ok); }
     const s2 = stat(id); $('#stt').innerHTML = `<span class="st ${s2[0]}">${s2[1]}</span>${review ? '' : dots()}`;
     const nx = nextSkill();
