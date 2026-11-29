@@ -234,6 +234,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .schatz .gv.neu{stroke:var(--lamp)}
 .zwahl{margin:.2rem 0 .5rem;gap:.4rem}
 .zwahl .kl{max-width:none;flex:0 0 auto;padding:0 1rem;font-size:1rem;min-height:2.6rem}
+.card>.zwahl{margin:0 0 .6rem}
+.card>.zwahl .kl{min-height:2.2rem;font-size:.9rem;padding:0 .8rem}
 .zwk{display:flex;gap:.4rem;margin:0 0 .6rem}
 .zwk span{flex:1;text-align:center;padding:.4rem .3rem;border-radius:.6rem;border:2px solid var(--line);font:700 1rem/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
 .zwk .s0.on{border-color:var(--el);color:var(--el);background:var(--el-soft)}
@@ -1318,6 +1320,9 @@ const gbind = () => { bindHome(); $('#gb').onclick = viewGames; };
 let ZW = false, PKT = [0, 0], DRAN = 0, ANF = 0;
 const SPN = ['Blau', 'Gelb'];
 const zwKopf = () => ZW ? `<div class="zwk"><span class="s0${DRAN === 0 ? ' on' : ''}">Blau · ${PKT[0]}</span><span class="s1${DRAN === 1 ? ' on' : ''}">Gelb · ${PKT[1]}</span></div>` : '';
+/* Umschalter in jedem Spiel; ein Wechsel beginnt eine neue Runde */
+const zwWahl = () => `<div class="row zwahl"><button class="kl${ZW ? '' : ' on'}" type="button" id="y1">Allein</button><button class="kl${ZW ? ' on' : ''}" type="button" id="y2">Zu zweit</button></div>`;
+const zwBind = neu => { $('#y1').onclick = () => { if (ZW) { ZW = false; neu(); } }; $('#y2').onclick = () => { if (!ZW) { ZW = true; neu(); } }; };
 const zwStart = () => { if (ZW) { DRAN = ANF; ANF = 1 - ANF; } };
 const pkt = n => n === 1 ? '1 Punkt' : n + ' Punkte';
 /* ===== Spiel 1: Zielgröße. Einheiten als Hochzahlen von [Masse, Länge, Zeit, Stromstärke] ===== */
@@ -1362,13 +1367,13 @@ function gameZiel() {
   const hit = c => c.v === R0.ziel.v && c.u.join() === R0.ziel.u.join(), gr = c => `${tz(c.v)} ${c.l}`.trim();
   const make = () => { R0 = zielNeu(); v = R0.cards.slice(); hist = []; selA = null; op = null; msg = ''; n = 0; nid = 10; zweit = false; aus = false; sieg = ''; zwStart(); };
   const draw = () => { const won = v.some(hit);
-    app.innerHTML = gtop('Zielgröße') + `<div class="card">${zwKopf()}<div class="sm dim thema">${ZW && !won && !aus ? SPN[DRAN] + ' ist dran · ' : ''}Erreiche die Größe</div><div class="zt zg">${gr(R0.ziel)}</div>
+    app.innerHTML = gtop('Zielgröße') + `<div class="card">${zwWahl()}${zwKopf()}<div class="sm dim thema">${ZW && !won && !aus ? SPN[DRAN] + ' ist dran · ' : ''}Erreiche die Größe</div><div class="zt zg">${gr(R0.ziel)}</div>
     <div class="zrow">${v.map(c => `<button class="zc zq${c.id === selA ? ' on' : ''}${won && hit(c) ? ' hit' : ''}${c.fremd ? ' fr' : ''}" data-i="${c.id}"><b>${tz(c.v)}</b><span>${c.l || 'ohne Einheit'}</span></button>`).join('')}</div>
     ${won || aus ? '' : `<div class="zrow">${['·', ':'].map(o => `<button class="zo${o === op ? ' on' : ''}" data-o="${o}">${o}</button>`).join('')}</div>`}
     <p class="zm">${won ? (sieg || `Geschafft mit ${n === 1 ? 'einer Rechnung' : n + ' Rechnungen'}.`) : msg || (selA === null ? 'Tippe eine Größe an, dann ein Rechenzeichen, dann die zweite Größe.' : op === null ? 'Jetzt ein Rechenzeichen.' : 'Jetzt die zweite Größe.')}</p>
     <div class="row">${won || aus ? '<button class="btn" id="zn">Neue Größen</button>' : `<button class="btn alt" id="zu"${hist.length ? '' : ' disabled'}>Zurück</button>${ZW ? '<button class="btn alt" id="zw">Weitergeben</button>' : ''}<button class="btn alt" id="zn">Neue Größen</button>`}</div>
     ${won || aus ? '' : `<button class="link nyet" id="zl" type="button">${ZW ? 'Einen Weg zeigen (Runde ohne Punkte)' : 'Einen Weg zeigen'}</button>`}${ZW ? '<p class="sm dim" style="margin:.6rem 0 0">Zu zweit: Wer die Zielgröße erreicht, bekommt 2 Punkte. Mit „Weitergeben“ darf es die andere Seite versuchen, dann für 1 Punkt.</p>' : ''}<p class="sm dim" style="margin:.6rem 0 0">Du musst nicht alle Größen verwenden. Jede gilt nur einmal. Die Einheit rechnet mit: Ein gestricheltes Kärtchen trägt eine Einheit, die zu keiner bekannten Größe gehört.</p></div>`;
-    gbind(); $('#zn').onclick = () => { make(); draw(); }; if ($('#zu')) $('#zu').onclick = () => { v = hist.pop(); selA = null; op = null; msg = ''; n--; draw(); };
+    gbind(); zwBind(() => { make(); draw(); }); $('#zn').onclick = () => { make(); draw(); }; if ($('#zu')) $('#zu').onclick = () => { v = hist.pop(); selA = null; op = null; msg = ''; n--; draw(); };
     if ($('#zl')) $('#zl').onclick = () => { msg = 'Ein Weg: ' + R0.weg.map(x => M(x)).join(', dann '); if (ZW) aus = true; draw(); };
     if ($('#zw')) $('#zw').onclick = () => { v = R0.cards.slice(); hist = []; selA = null; op = null; n = 0; if (zweit) { aus = true; msg = 'Diesmal keine Punkte. Ein Weg: ' + R0.weg.map(x => M(x)).join(', dann '); } else { zweit = true; DRAN = 1 - DRAN; msg = `${SPN[DRAN]} darf es versuchen, für 1 Punkt.`; } draw(); };
     if (won || aus) return;
@@ -1408,10 +1413,10 @@ function gamePaare() {
   let C, open, lock, n;
   const make = () => { C = paareNeu().map(c => ({ key: c.p, h: c.h, st: 0 })); open = []; lock = false; n = 0; zwStart(); };
   const draw = () => { const left = C.filter(c => c.st < 2).length;
-    app.innerHTML = gtop('Paare') + `<div class="card">${zwKopf()}<div class="sm dim thema">${ZW && left ? SPN[DRAN] + ' ist dran · ' : ''}Was gehört zusammen?</div><div class="pg">${C.map((c, i) => `<button class="pc pq${c.st === 1 ? ' on' : c.st === 2 ? ' ok' : ''}" data-i="${i}">${c.st ? `<span class="m">${c.h}</span>` : ''}</button>`).join('')}</div>
+    app.innerHTML = gtop('Paare') + `<div class="card">${zwWahl()}${zwKopf()}<div class="sm dim thema">${ZW && left ? SPN[DRAN] + ' ist dran · ' : ''}Was gehört zusammen?</div><div class="pg">${C.map((c, i) => `<button class="pc pq${c.st === 1 ? ' on' : c.st === 2 ? ' ok' : ''}" data-i="${i}">${c.st ? `<span class="m">${c.h}</span>` : ''}</button>`).join('')}</div>
     <p class="zm">${left ? (ZW ? 'Ein Paar gibt 1 Punkt, und du bist noch einmal dran.' : n ? (n === 1 ? 'Ein Zug' : n + ' Züge') : 'Decke zwei Karten auf.') : ZW ? 'Alle Paare gefunden.' : `Alle Paare gefunden mit ${n} Zügen.`}</p><div class="row"><button class="btn${left ? ' alt' : ''}" id="pn">Neue Karten</button></div>
     <p class="sm dim" style="margin:.6rem 0 0">Zusammen gehören: eine Größe und ihre Einheit, eine Größe und ihr Formelzeichen, derselbe Wert in einer anderen Einheit, eine Formel und ihre umgestellte Form, ein Modell und das, wofür es steht.</p></div>`;
-    gbind(); $('#pn').onclick = () => { make(); draw(); };
+    gbind(); zwBind(() => { make(); draw(); }); $('#pn').onclick = () => { make(); draw(); };
     document.querySelectorAll('.pc').forEach(b => b.onclick = () => { const c = C[+b.dataset.i]; if (lock || c.st) return; c.st = 1; open.push(c);
       if (open.length === 2) { n++; const [a, z] = open; open = []; if (a.key === z.key) { a.st = z.st = 2; if (ZW) PKT[DRAN]++; } else { lock = true; setTimeout(() => { a.st = z.st = 0; lock = false; if (ZW) DRAN = 1 - DRAN; if ($('.pg')) draw(); }, 1100); } }
       draw(); });
@@ -1430,10 +1435,10 @@ function gameSchatz() {
     if (!won) for (let x = -N; x <= N; x++) for (let y = -N; y <= N; y++) if (!L.some(g => g.x === x && g.y === y)) s += `<circle cx="${px(x)}" cy="${py(y)}" r="1.8" class="od"/><circle cx="${px(x)}" cy="${py(y)}" r="${c / 2}" class="gp" data-x="${x}" data-y="${y}"/>`;
     L.forEach((g, k) => { if (!g.r) return; const z = zug(g.r), neu = k === L.length - 1 && !won; s += `<circle cx="${px(g.x)}" cy="${py(g.y)}" r="13" class="gv${neu ? ' neu' : ''}${ZW ? ' s' + g.s : ''}" style="fill-opacity:${Math.min(1, .25 + z / 60).toFixed(2)}"/><text x="${px(g.x)}" y="${py(g.y) + 4}" class="gt z" data-x="${g.x}" data-y="${g.y}">${dz(z)}</text>`; });
     if (won) s += `<circle cx="${px(tx)}" cy="${py(ty)}" r="${c * .95}" fill="url(#sl)"/><circle cx="${px(tx)}" cy="${py(ty)}" r="${c * .5}" fill="#000"/>`;
-    app.innerHTML = gtop('Schwarzes Loch') + `<div class="card">${zwKopf()}<div class="sm dim thema">${ZW && !won ? SPN[DRAN] + ' ist dran · ' : ''}Wo steckt das Schwarze Loch?</div>${s}</svg>
+    app.innerHTML = gtop('Schwarzes Loch') + `<div class="card">${zwWahl()}${zwKopf()}<div class="sm dim thema">${ZW && !won ? SPN[DRAN] + ' ist dran · ' : ''}Wo steckt das Schwarze Loch?</div>${s}</svg>
     <p class="zm">${won ? `Gefunden bei ${M(PT(tx, ty))} mit ${L.length === 1 ? 'einer Sonde' : L.length + ' Sonden'}.${fund ? ' ' + fund : ''}` : last ? `${M(PT(last.x, last.y))}: Zugkraft ${M(dz(zug(last.r)))}.${L.length > 1 ? (zug(last.r) > zug(L[L.length - 2].r) ? ' Stärker als bei der letzten Sonde.' : zug(last.r) < zug(L[L.length - 2].r) ? ' Schwächer als bei der letzten Sonde.' : ' Gleich stark wie bei der letzten Sonde.') : ''}` : 'Tippe einen Gitterpunkt an. Dort setzt du eine Sonde aus.'}</p>
     <div class="row"><button class="btn${won ? '' : ' alt'}" id="sn">Neues Schwarzes Loch</button></div><p class="sm dim" style="margin:.6rem 0 0">Ein Schwarzes Loch sendet kein Licht aus. Man findet es nur über seine Anziehung. Die Sonde meldet, wie stark sie gezogen wird, aber nicht wohin. Je näher, desto stärker: 100 im Abstand von einem Kästchen, beim doppelten Abstand nur noch ein Viertel, also 25. So wurde das Schwarze Loch in der Mitte der Milchstraße entdeckt: Sterne kreisen dort um einen Punkt, an dem nichts zu sehen ist.${ZW ? ' Zu zweit: Wer das Loch trifft, bekommt Punkte: 3, wenn bis dahin höchstens 4 Sonden gesetzt wurden, 2 bei höchstens 8, sonst 1.' : ''}</p></div>`;
-    gbind(); $('#sn').onclick = () => { make(); draw(); };
+    gbind(); zwBind(() => { make(); draw(); }); $('#sn').onclick = () => { make(); draw(); };
     document.querySelectorAll('.gp').forEach(p => p.onclick = () => { const x = +p.dataset.x, y = +p.dataset.y; const r = Math.hypot(x - tx, y - ty); L.push({ x, y, r, s: DRAN }); if (ZW) { if (!r) { const p = L.length <= 4 ? 3 : L.length <= 8 ? 2 : 1; PKT[DRAN] += p; fund = `${SPN[DRAN]} bekommt ${pkt(p)}.`; } else DRAN = 1 - DRAN; } draw(); });
   };
   make(); draw();
