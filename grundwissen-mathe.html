@@ -950,7 +950,9 @@ const byId = id => ALL.find(s => s.id === id);
 
 /* ---------- Lernstand (nur im Browser dieses Geräts) ---------- */
 const KEY = 'grundwissen-mathe-v1', DAY = 864e5, STEPS = [3, 10, 30];
-let S; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
+/* Nichts bleibt dauerhaft: Der Stand lebt nur, solange der Tab offen ist. Früher dauerhaft Gespeichertes wird entfernt. */
+try { localStorage.removeItem(KEY); } catch (e) {}
+let S; try { S = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
 S.sk = S.sk || {}; S.name = S.name || ''; if (Array.isArray(S.pend)) S.pend = { B: S.pend }; S.pend = S.pend || {};
 let CH = S.ch || 'B', SKILLS = [];
 /* Klassenstufe, in der eine Fertigkeit nach LehrplanPLUS (Gymnasium Bayern) erarbeitet wird */
@@ -977,7 +979,7 @@ const setCh = c => { CH = S.ch = c; SKILLS = ALL.filter(s => s.id[0] === c && in
 const chName = () => CHAPTERS.find(c => c[0] === CH)[1];
 const pendL = () => (S.pend[CH] || []).filter(id => SKILLS.some(s => s.id === id) && !rec(id).later);
 const untested = s => rec(s.id).lv === 0 && !rec(s.id).later;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const now = () => Date.now() + (S.shift || 0);
 const rec = id => S.sk[id] || (S.sk[id] = { lv: 0, hist: [] });   /* lv: 0 ungeprüft, 1 offen, 2 unsicher, 3 sicher, 4 beherrscht */
 const due = id => { const r = rec(id); return r.lv === 4 && r.due && r.due <= now(); };
@@ -1096,12 +1098,12 @@ function viewHome() {
   <div class="card"><p class="lead">Hier gibt es keine Note. Du findest heraus, was schon sitzt und was du als Nächstes übst. Danach hilft dir die Seite, genau das zu üben.</p>
   <label class="sm dim" for="nm">Name oder Fantasiename (erscheint auf der Übersicht)</label><input class="name" id="nm" maxlength="40" autocomplete="off" placeholder="z. B. Sternenfuchs" value="${S.name.replace(/"/g, '&quot;')}">
   <div class="sm dim" style="margin:.5rem 0 .3rem">Ich bin in Klasse</div><div class="row kls">${[5, 6, 7, 8, 9, 10].map(k => `<button class="kl${S.kl === k ? ' on' : ''}" type="button" data-k="${k}">${k}</button>`).join('')}</div>
-  <p class="sm dim" style="margin:.5rem 0 0">Du bekommst den Stoff deiner Klasse und die Grundlagen, auf denen er aufbaut. Der Lernstand bleibt auf diesem Gerät. Niemand sonst sieht ihn.</p></div>
-  ${S.kl ? `<div class="card"><h2>Wo stehe ich?</h2><p class="sm dim" style="margin:0 0 .6rem">${ck && !ck.run ? 'Dein Ergebnis ist gespeichert.' : `Höchstens ${Math.min(CHN, pool().length)} Fragen quer durch alle Themen. Du musst vorher nichts auswählen: Jede Antwort bestimmt die nächste Frage. Am Ende siehst du, was sitzt und wo du anfängst.`}</p><div class="row"><button class="btn" id="chk">${ck ? (ck.run ? 'Weitermachen' : 'Ergebnis ansehen') : 'Los geht’s'}</button>${ck && !ck.run ? '<button class="btn alt" id="chkneu">Neu starten</button>' : ''}</div></div>` : ''}
+  <p class="sm dim" style="margin:.5rem 0 0">Du bekommst den Stoff deiner Klasse und die Grundlagen, auf denen er aufbaut. Gespeichert wird nichts: Dein Stand gilt, solange diese Seite offen ist, und niemand sonst sieht ihn. Ein Foto der Übersicht hält ihn fest.</p></div>
+  ${S.kl ? `<div class="card"><h2>Wo stehe ich?</h2><p class="sm dim" style="margin:0 0 .6rem">${ck && !ck.run ? 'Dein Ergebnis steht bereit, solange diese Seite offen ist.' : `Höchstens ${Math.min(CHN, pool().length)} Fragen quer durch alle Themen. Du musst vorher nichts auswählen: Jede Antwort bestimmt die nächste Frage. Am Ende siehst du, was sitzt und wo du anfängst.`}</p><div class="row"><button class="btn" id="chk">${ck ? (ck.run ? 'Weitermachen' : 'Ergebnis ansehen') : 'Los geht’s'}</button>${ck && !ck.run ? '<button class="btn alt" id="chkneu">Neu starten</button>' : ''}</div></div>` : ''}
   <div class="card"><h2>Spielen</h2><p class="sm dim" style="margin:0 0 .6rem">Zielzahl, Paare, Schatzsuche: drei Spiele ohne Uhr und ohne Wertung.</p><div class="row"><button class="btn alt" id="spiel">Spielen</button></div></div>
   <div class="card"><h2>${S.kl ? 'Oder gezielt: Stoff der Klasse ' + S.kl : 'Kapitel'}</h2>${S.kl ? main.map(line).join('') : '<p class="dim" style="margin:0">Wähle zuerst deine Klasse.</p>'}</div>
   ${base.length ? `<div class="card"><h2>Grundlagen aus früheren Jahren</h2><p class="sm dim" style="margin:0 0 .3rem">Darauf baut der Stoff der Klasse ${S.kl} auf. Diese Kapitel werden von selbst geprüft, wenn etwas nicht klappt. Du kannst sie auch gleich angehen.</p>${base.map(line).join('')}</div>` : ''}
-  <div class="card sm dim">So läuft es ab: „Wo stehe ich?“ stellt wenige Fragen quer durch alle Themen und zeigt danach, wo du anfängst. Wer ein Kapitel genau wissen will, nimmt dessen Standortbestimmung: kurze Runden mit höchstens sechs Aufgaben. Du kannst jederzeit aufhören und später weitermachen. „Das übe ich noch“ ist eine gute Antwort: Sie zeigt, wo das Üben am meisten bringt. War ein Thema im Unterricht noch nicht dran, tippst du auf „Hatten wir noch nicht“. Klappt etwas nicht, zeigt „Woran liegt es?“, welche Grundlage dahintersteckt. Beim Üben gibt es zu jeder Aufgabe einen Hinweis und die Lösung.</div>`;
+  <div class="card sm dim">So läuft es ab: „Wo stehe ich?“ stellt wenige Fragen quer durch alle Themen und zeigt danach, wo du anfängst. Wer ein Kapitel genau wissen will, nimmt dessen Standortbestimmung: kurze Runden mit höchstens sechs Aufgaben. Du kannst jederzeit eine Pause machen, solange die Seite offen bleibt. „Das übe ich noch“ ist eine gute Antwort: Sie zeigt, wo das Üben am meisten bringt. War ein Thema im Unterricht noch nicht dran, tippst du auf „Hatten wir noch nicht“. Klappt etwas nicht, zeigt „Woran liegt es?“, welche Grundlage dahintersteckt. Beim Üben gibt es zu jeder Aufgabe einen Hinweis und die Lösung.</div>`;
   bindHome(); $('#nm').oninput = e => { S.name = e.target.value.trim(); save(); };
   if ($('.kompass')) $('.kompass').onclick = () => dreheNadel(0, app);
   document.querySelectorAll('.kl').forEach(b => b.onclick = () => { S.kl = +b.dataset.k; save(); still = true; viewHome(); });
@@ -1132,7 +1134,7 @@ function runRound(o) {
       S.pend[CH] = (S.pend[CH] || []).filter(id => !ids.includes(id)); save();
       if (!pendL().length) return viewReport();
       const left = tot - k;
-      app.innerHTML = top() + `<div class="eyebrow">Standortbestimmung ${chName()}</div><div class="card"><h2>Runde ${k} von ${tot} ist geschafft</h2><p class="lead">${left === 1 ? 'Eine kurze Runde kommt noch.' : left + ' kurze Runden kommen noch.'} Du kannst gleich weitermachen oder später. Dein Stand ist gespeichert.</p><div class="row"><button class="btn" id="cont">Nächste Runde</button><button class="btn alt" id="later">Später weiter</button></div></div>`;
+      app.innerHTML = top() + `<div class="eyebrow">Standortbestimmung ${chName()}</div><div class="card"><h2>Runde ${k} von ${tot} ist geschafft</h2><p class="lead">${left === 1 ? 'Eine kurze Runde kommt noch.' : left + ' kurze Runden kommen noch.'} Du kannst gleich weitermachen oder dir erst die Übersicht ansehen.</p><div class="row"><button class="btn" id="cont">Nächste Runde</button><button class="btn alt" id="later">Zur Übersicht</button></div></div>`;
       bindHome(); $('#cont').onclick = () => runRound(); $('#later').onclick = viewReport; return;
     }
     const { s, t } = list[i]; cur = t; curId = s.id;
@@ -1214,19 +1216,26 @@ const gbind = () => { bindHome(); $('#gb').onclick = viewGames; };
 function gameZiel() {
   const OPS = ['+', '−', '·', ':'], calc = (a, o, b) => o === '+' ? a + b : o === '−' ? a - b : o === '·' ? a * b : (b && a % b === 0 ? a / b : null);
   let st, target, sol, v, hist, selA, op, msg, n;
+  /* kürzester Weg vom jetzigen Stand zur Zielzahl; null, wenn es von hier aus nicht mehr geht */
+  const weg = L => { const go = (L, d) => { if (L.includes(target)) return []; if (!d) return null;
+      for (let i = 0; i < L.length; i++) for (let j = 0; j < L.length; j++) { if (i === j) continue; for (const o of OPS) { if ((o === '+' || o === '·') && i > j) continue; const r = calc(L[i], o, L[j]); if (r === null || r < 0) continue; const w = go(L.filter((x, q) => q !== i && q !== j).concat(r), d - 1); if (w) return [[L[i], o, L[j], r]].concat(w); } }
+      return null; };
+    for (let d = 0; d < L.length; d++) { const w = go(L, d); if (w) return w; } return null; };
+  let tip = 0;
   const make = () => { for (;;) { st = [R(1, 9), R(2, 9), R(2, 10), pick([10, 12, 15, 20, 25])]; let L = st.slice(), ok = true; sol = []; const len = pick([2, 3, 3]);
       while (ok && sol.length < len) { const i = R(0, L.length - 1); let j; do j = R(0, L.length - 1); while (j === i); const a = Math.max(L[i], L[j]), b = Math.min(L[i], L[j]), o = pick(OPS), r = calc(a, o, b);
         if (r === null || r < 1 || r > 300 || (b === 1 && (o === '·' || o === ':'))) ok = false; else { sol.push(`${a} ${o} ${b} = ${r}`); L = L.filter((x, q) => q !== i && q !== j).concat(r); } }
       target = L[L.length - 1]; if (ok && target >= 11 && target <= 150 && !st.includes(target)) break; }
-    st.sort(() => Math.random() - .5); v = st.slice(); hist = []; selA = null; op = null; msg = ''; n = 0; };
+    st.sort(() => Math.random() - .5); v = st.slice(); hist = []; selA = null; op = null; msg = ''; n = 0;  tip = 0; };
   const draw = () => { const won = v.includes(target);
     app.innerHTML = gtop('Zielzahl') + `<div class="card"><div class="sm dim thema">Erreiche die Zahl</div><div class="zt">${target}</div>
     <div class="zrow">${v.map((x, i) => `<button class="zc${i === selA ? ' on' : ''}${won && x === target ? ' hit' : ''}" data-i="${i}">${x}</button>`).join('')}</div>
     ${won ? '' : `<div class="zrow">${OPS.map(o => `<button class="zo${o === op ? ' on' : ''}" data-o="${o}">${o}</button>`).join('')}</div>`}
     <p class="zm">${won ? `Geschafft mit ${n === 1 ? 'einer Rechnung' : n + ' Rechnungen'}.` : msg || (selA === null ? 'Tippe eine Zahl an, dann ein Rechenzeichen, dann die zweite Zahl.' : op === null ? 'Jetzt ein Rechenzeichen.' : 'Jetzt die zweite Zahl.')}</p>
-    <div class="row">${won ? '<button class="btn" id="zn">Neue Zahlen</button>' : `<button class="btn alt" id="zu"${hist.length ? '' : ' disabled'}>Zurück</button><button class="btn alt" id="zn">Neue Zahlen</button>`}</div>
+    <div class="row">${won ? '<button class="btn" id="zn">Neue Zahlen</button>' : `<button class="btn alt" id="zu"${hist.length ? '' : ' disabled'}>Zurück</button><button class="btn alt" id="zt">Tipp</button><button class="btn alt" id="zn">Neue Zahlen</button>`}</div>
     ${won ? '' : '<button class="link nyet" id="zl" type="button">Einen Weg zeigen</button>'}<p class="sm dim" style="margin:.6rem 0 0">Du musst nicht alle Zahlen verwenden. Jede Zahl gilt nur einmal.</p></div>`;
-    gbind(); $('#zn').onclick = () => { make(); draw(); }; if ($('#zu')) $('#zu').onclick = () => { v = hist.pop(); selA = null; op = null; msg = ''; n--; draw(); };
+    gbind(); $('#zn').onclick = () => { make(); draw(); }; if ($('#zu')) $('#zu').onclick = () => { v = hist.pop(); selA = null; op = null; msg = ''; n--; tip = 0; draw(); };
+    if ($('#zt')) $('#zt').onclick = () => { const w = weg(v); if (!w) msg = 'Von hier aus ist die Zielzahl nicht mehr zu erreichen. Nimm eine Rechnung zurück.'; else { const [a, o, b] = w[0]; tip++; msg = tip === 1 ? `Tipp: Nimm zuerst ${a} und ${b}.` : `Tipp: Rechne ${M(`${a} ${o} ${b}`)}.`; } draw(); };
     if ($('#zl')) $('#zl').onclick = () => { msg = 'Ein Weg: ' + sol.map(x => M(x)).join(', dann '); draw(); };
     if (won) return;
     document.querySelectorAll('.zo').forEach(b => b.onclick = () => { if (selA === null) return; op = b.dataset.o; msg = ''; draw(); });
@@ -1235,7 +1244,7 @@ function gameZiel() {
       if (i === selA) return;
       const r = calc(v[selA], op, v[i]);
       if (r === null) msg = `${v[selA]} : ${v[i]} geht nicht ohne Rest auf.`; else if (r < 0) msg = `${v[selA]} − ${v[i]} wäre negativ. Tausche die Reihenfolge.`;
-      else { hist.push(v.slice()); const w = v.filter((x, q) => q !== selA && q !== i); w.push(r); v = w; selA = v.length - 1; op = null; n++; }
+      else { hist.push(v.slice()); const w = v.filter((x, q) => q !== selA && q !== i); w.push(r); v = w; selA = v.length - 1; op = null; n++; tip = 0; }
       draw(); });
   };
   make(); draw();
@@ -1362,7 +1371,7 @@ function viewPractice(id) {
   };
   const finish = (ok, msg) => {
     const bk = book(ok && tries === 1), end = !!bk.end, l4 = !!bk.star;
-    $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><b class="h">${ok ? (tries === 1 ? 'Richtig' : 'Richtig im zweiten Versuch') : 'Lösung'}</b>${msg ? msg + ' ' : ''}${t.sol}</div>` + (l4 ? `<div class="fb ok"><b class="h">★ Beherrscht</b>Vier der letzten fünf Aufgaben waren im ersten Versuch richtig. In ${STEPS[0]} Tagen kommt eine kurze Auffrischung.</div>` : '') + (end ? `<div class="fb ${rec(id).lv === 4 ? 'ok' : 'no'}"><b class="h">Auffrischung</b>${rec(id).lv === 4 ? (r.due ? `Sitzt weiterhin. Nächste Auffrischung in ${STEPS[r.stage]} Tagen.` : 'Bestätigt. Diese Fertigkeit sitzt dauerhaft.') : 'Hier lohnt sich noch eine Übungsrunde. Die Fertigkeit steht wieder auf „fast sicher“.'}</div>` : '');
+    $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><b class="h">${ok ? (tries === 1 ? 'Richtig' : 'Richtig im zweiten Versuch') : 'Lösung'}</b>${msg ? msg + ' ' : ''}${t.sol}</div>` + (l4 ? `<div class="fb ok"><b class="h">★ Beherrscht</b>Vier der letzten fünf Aufgaben waren im ersten Versuch richtig.</div>` : '') + (end ? `<div class="fb ${rec(id).lv === 4 ? 'ok' : 'no'}"><b class="h">Auffrischung</b>${rec(id).lv === 4 ? (r.due ? `Sitzt weiterhin. Nächste Auffrischung in ${STEPS[r.stage]} Tagen.` : 'Bestätigt. Diese Fertigkeit sitzt dauerhaft.') : 'Hier lohnt sich noch eine Übungsrunde. Die Fertigkeit steht wieder auf „fast sicher“.'}</div>` : '');
     document.querySelectorAll('.ans input, .ans button').forEach(e => e.disabled = true); if (t.kind === 'plot') { t.lock = true; t.draw(!ok); }
     const s2 = stat(id); $('#stt').innerHTML = `<span class="st ${s2[0]}">${s2[1]}</span>${review ? '' : dots()}`;
     const nx = nextSkill();
