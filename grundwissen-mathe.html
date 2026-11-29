@@ -157,6 +157,12 @@ h2{font:700 1.3rem/1.1 var(--f-display);text-transform:uppercase;letter-spacing:
 .btn.go{white-space:nowrap}
 .fig{max-width:17rem}
 .merk .fig,.er .fig{max-width:13rem}
+.wy .sk{border-top:0;padding:.22rem 0}
+.wy.sp{background:var(--warn-bg);border-left:.3rem solid var(--lamp);border-radius:.6rem;padding:.15rem .4rem}
+.wy .id{white-space:nowrap}
+.wy .sk{grid-template-columns:3.4rem 1fr auto}
+.bau{margin:0 0 .6rem;display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.bau .st{padding:.25rem .4rem}
 
 </style>
 </head>
@@ -912,18 +918,33 @@ let CH = S.ch || 'B', SKILLS = [];
 const KL = { Z1: 5, Z2: 5, Z3: 5, Z4: 5, Z5: 5, Z6: 5, B1: 6, B2: 6, B3: 6, B4: 6, B5: 6, B6: 6, B7: 6, B8: 6, B9: 6, T1: 7, T2: 7, T3: 7, T4: 7, T5: 7, T6: 7, T7: 7, T8: 8, G0: 5, G1: 7, G2: 7, G3: 8, G4: 7, G5: 8, G6: 8, G7: 8, G8: 9, F1: 5, F2: 8, F3: 8, F4: 8, F5: 8, F6: 9, F7: 9, F8: 10, F9: 8, F10: 10, F11: 10, V1: 5, V2: 5, V3: 5, V4: 6, V5: 7, V6: 8, Z7: 5, Z8: 5, W1: 5, W2: 6, W3: 6, W4: 6, W5: 8, W6: 10, D6: 7, D7: 9, D8: 9, D9: 9, P1: 8, P2: 9, P3: 9, P4: 10, D1: 5, D2: 5, D3: 5, D4: 6, D5: 6 };
 const CHKL = {};   /* erste Klasse der Kapitel, die noch in Vorbereitung sind */
 ALL.forEach(s => { s.kl = KL[s.id]; });
-const inKl = s => s.kl <= (S.kl || 10);
+/* Direkte Voraussetzungen, auch über Kapitelgrenzen */
+const NEEDS = { Z1: [], Z2: ['Z1'], Z3: ['Z2'], Z4: ['Z3'], Z5: ['Z4'], Z6: ['Z4'], Z7: ['Z1'], Z8: ['Z5'], G0: ['Z3', 'Z4'], F1: ['Z2'], V1: ['Z1'], V2: ['V1'], V3: ['V1'], D1: [], D2: ['V1'], D3: ['D2'], W1: [],
+  B1: [], B2: ['B1', 'Z6'], B3: ['B2'], B4: ['B2'], B5: ['B2'], B6: ['B5'], B7: ['B2'], B8: ['B7'], B9: ['B4', 'B6', 'Z5'], V4: ['B7', 'V2'], D4: ['D2', 'B5'], D5: ['D2', 'V1'], W2: [], W3: ['B2', 'B7'], W4: [],
+  T1: ['Z5'], T2: ['Z8'], T3: ['T2', 'Z3'], T4: ['T3', 'Z4'], T5: ['T4'], T6: ['T4', 'Z6'], T7: ['Z5'], G1: ['T3', 'Z4', 'G0'], G2: ['G1', 'T4', 'B9'], G4: ['G1', 'T1'], V5: ['V4', 'B8'], D6: ['D1', 'Z3'],
+  T8: ['T6', 'B2', 'T7'], G3: ['G1', 'B6'], G5: ['G1', 'Z2'], G6: ['G2'], G7: ['G2', 'T8'], F2: ['F1', 'T1'], F3: ['F2', 'B1'], F4: ['F3', 'B9', 'G1'], F5: ['F3', 'G1'], F9: ['F2'], V6: ['V2', 'B5'], P1: ['T7', 'B8'], W5: ['W3'],
+  G8: ['G1', 'T6', 'P2'], F6: ['F2', 'T5'], F7: ['F6', 'G8'], P2: ['Z6', 'T7'], P3: ['P2'], D7: ['P2', 'D2'], D8: ['V6', 'G3'], D9: ['D7', 'G3'],
+  F8: ['F2', 'V5', 'T7'], F10: ['F2', 'D9'], F11: ['F6', 'G8'], P4: ['T7', 'F8'], W6: ['W5', 'B4', 'B5'] };
+ALL.forEach(s => { s.needs = NEEDS[s.id] || []; });
+let ALLE = false;   /* nur für Tests: alles bis zur Klasse anbieten */
+const klasse = () => S.kl || 10;
+/* eigenes Jahr: die Fertigkeit oder eine ihrer Aufgabensorten gehört zur gewählten Klasse */
+const own = s => ALLE ? s.kl <= klasse() : s.kl === klasse() || (s.kl < klasse() && s.gens.some(g => g.kl === klasse()));
+const OFFC = {};
+const offered = () => { const k = klasse(); if (OFFC[k]) return OFFC[k]; const set = new Set(), add = id => { if (set.has(id)) return; set.add(id); (NEEDS[id] || []).forEach(add); }; ALL.filter(s => s.kl === k || (s.kl < k && s.gens.some(g => g.kl === k))).forEach(s => add(s.id)); return (OFFC[k] = set); };
+const inKl = s => ALLE ? s.kl <= klasse() : offered().has(s.id);
 const gensOf = s => s.gens.filter(g => (g.kl || 0) <= (S.kl || 10));
 const setCh = c => { CH = S.ch = c; SKILLS = ALL.filter(s => s.id[0] === c && inKl(s)); };
 const chName = () => CHAPTERS.find(c => c[0] === CH)[1];
-const pendL = () => SKILLS.filter(s => !rec(s.id).later && (rec(s.id).lv === 0 || (S.pend[CH] || []).includes(s.id))).map(s => s.id);
+const pendL = () => (S.pend[CH] || []).filter(id => SKILLS.some(s => s.id === id) && !rec(id).later);
+const untested = s => rec(s.id).lv === 0 && !rec(s.id).later;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const now = () => Date.now() + (S.shift || 0);
 const rec = id => S.sk[id] || (S.sk[id] = { lv: 0, hist: [] });   /* lv: 0 ungeprüft, 1 offen, 2 unsicher, 3 sicher, 4 beherrscht */
 const due = id => { const r = rec(id); return r.lv === 4 && r.due && r.due <= now(); };
 const stat = id => { const r = rec(id); return r.later && !r.lv ? ['n', 'später'] : due(id) ? ['b', 'auffrischen'] : [['n', 'noch nicht angeschaut'], ['r', 'noch zu üben'], ['y', 'fast sicher'], ['g', 'sicher'], ['g', '★ beherrscht']][r.lv]; };
 const green = id => rec(id).lv >= 3;
-function nextSkill() { const open = SKILLS.filter(s => due(s.id) || (rec(s.id).lv > 0 && rec(s.id).lv < 3)); const ready = open.filter(s => s.needs.every(green)); return open.find(s => due(s.id)) || ready.find(s => s.core) || ready[0] || open.find(s => s.core) || open[0] || null; }
+function nextSkill() { const open = SKILLS.filter(s => due(s.id) || (rec(s.id).lv > 0 && rec(s.id).lv < 3)); const ready = open.filter(s => s.needs.every(n => !(rec(n).lv > 0 && rec(n).lv < 3))); return open.find(s => due(s.id)) || ready.find(s => s.core) || ready[0] || open.find(s => s.core) || open[0] || null; }
 const datum = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 /* ---------- Eingabe und Prüfung ---------- */
@@ -991,39 +1012,51 @@ const top = extra => `<div class="top"><button class="logo" id="home">Grundwisse
 const bindHome = () => { const h = $('#home'); if (h) h.onclick = viewHome; };
 function viewHome() {
   const skOf = c => ALL.filter(s => s.id[0] === c && inKl(s));
-  const st = c => { const sk = skOf(c), any = sk.some(s => rec(s.id).lv > 0 || rec(s.id).later), pend = sk.some(s => !rec(s.id).later && (rec(s.id).lv === 0 || (S.pend[c] || []).includes(s.id))); return any && pend ? 1 : any ? 2 : 0; };
-  const chaps = !S.kl ? '<p class="dim" style="margin:0">Wähle zuerst deine Klasse.</p>' : CHAPTERS.map(c => { const n = skOf(c[0]).length; if (c[2] ? !n : CHKL[c[0]] > S.kl) return ''; return `<div class="chap"><span><b>${c[0]}</b> · ${c[1]}${c[2] ? `<br><span class="sm dim">${n === 1 ? 'eine Fertigkeit' : n + ' Fertigkeiten'}</span>` : ''}</span>${c[2] ? `<span class="row"><button class="btn go" data-c="${c[0]}" id="go-${c[0]}">${['Los geht’s', 'Weitermachen', 'Übersicht'][st(c[0])]}</button></span>` : '<span class="pill">in Vorbereitung</span>'}</div>`; }).join('');
+  /* 1 weitermachen, 0 anfangen, 2 Übersicht */
+  const st = c => { const sk = skOf(c), pend = (S.pend[c] || []).some(id => sk.some(s => s.id === id) && !rec(id).later); if (pend) return 1; const o = sk.filter(own); return (o.length ? o : sk).some(untested) && !(o.length ? o : sk).some(s => rec(s.id).lv > 0 || rec(s.id).later) ? 0 : (o.length ? o : sk).some(untested) ? 0 : 2; };
+  const line = c => { const sk = skOf(c[0]), o = sk.filter(own).length, b = sk.length - o; return `<div class="chap"><span><b>${c[0]}</b> · ${c[1]}<br><span class="sm dim">${o ? (o === 1 ? 'eine Fertigkeit' : o + ' Fertigkeiten') + (S.kl > 5 && b ? ' aus Klasse ' + S.kl : '') : ''}${o && b ? ', ' : ''}${b ? b + (b === 1 ? ' Grundlage' : ' Grundlagen') : ''}</span></span><span class="row"><button class="btn go${o ? '' : ' alt'}" data-c="${c[0]}" id="go-${c[0]}">${['Los geht’s', 'Weitermachen', 'Übersicht'][st(c[0])]}</button></span></div>`; };
+  const act = S.kl ? CHAPTERS.filter(c => skOf(c[0]).length) : [], main = act.filter(c => skOf(c[0]).some(own)), base = act.filter(c => !skOf(c[0]).some(own));
   app.innerHTML = top() + `<div class="eyebrow">Mathematik 5 bis 10</div><h1>Was sitzt schon, <span>was kommt als Nächstes?</span></h1>
   <div class="card"><p class="lead">Hier gibt es keine Note. Du findest heraus, was schon sitzt und was du als Nächstes übst. Danach hilft dir die Seite, genau das zu üben.</p>
   <label class="sm dim" for="nm">Name oder Fantasiename (erscheint auf der Übersicht)</label><input class="name" id="nm" maxlength="40" autocomplete="off" placeholder="z. B. Sternenfuchs" value="${S.name.replace(/"/g, '&quot;')}">
   <div class="sm dim" style="margin:.5rem 0 .3rem">Ich bin in Klasse</div><div class="row kls">${[5, 6, 7, 8, 9, 10].map(k => `<button class="kl${S.kl === k ? ' on' : ''}" type="button" data-k="${k}">${k}</button>`).join('')}</div>
-  <p class="sm dim" style="margin:.5rem 0 0">Du bekommst nur Aufgaben zu dem, was bis zu deiner Klasse im Unterricht dran ist. Der Lernstand bleibt auf diesem Gerät. Niemand sonst sieht ihn.</p></div>
-  <div class="card"><h2>Kapitel${S.kl ? ' für Klasse ' + S.kl : ''}</h2>${chaps}</div>
-  <div class="card sm dim">So läuft es ab: Die Standortbestimmung eines Kapitels besteht aus kurzen Runden mit höchstens sechs Aufgaben. Du kannst nach jeder Runde aufhören und später weitermachen. „Das übe ich noch“ ist eine gute Antwort: Sie zeigt, wo das Üben am meisten bringt. War ein Thema im Unterricht noch nicht dran, tippst du auf „Hatten wir noch nicht“. Am Ende steht eine Übersicht, die mit dem Gekonnten beginnt. Beim Üben gibt es zu jeder Aufgabe einen Hinweis und die Lösung.</div>`;
+  <p class="sm dim" style="margin:.5rem 0 0">Du bekommst den Stoff deiner Klasse und die Grundlagen, auf denen er aufbaut. Der Lernstand bleibt auf diesem Gerät. Niemand sonst sieht ihn.</p></div>
+  <div class="card"><h2>${S.kl ? 'Stoff der Klasse ' + S.kl : 'Kapitel'}</h2>${S.kl ? main.map(line).join('') : '<p class="dim" style="margin:0">Wähle zuerst deine Klasse.</p>'}</div>
+  ${base.length ? `<div class="card"><h2>Grundlagen aus früheren Jahren</h2><p class="sm dim" style="margin:0 0 .3rem">Darauf baut der Stoff der Klasse ${S.kl} auf. Diese Kapitel werden von selbst geprüft, wenn etwas nicht klappt. Du kannst sie auch gleich angehen.</p>${base.map(line).join('')}</div>` : ''}
+  <div class="card sm dim">So läuft es ab: Die Standortbestimmung eines Kapitels besteht aus kurzen Runden mit höchstens sechs Aufgaben. Du kannst nach jeder Runde aufhören und später weitermachen. „Das übe ich noch“ ist eine gute Antwort: Sie zeigt, wo das Üben am meisten bringt. War ein Thema im Unterricht noch nicht dran, tippst du auf „Hatten wir noch nicht“. Klappt etwas nicht, zeigt „Woran liegt es?“, welche Grundlage dahintersteckt. Beim Üben gibt es zu jeder Aufgabe einen Hinweis und die Lösung.</div>`;
   bindHome(); $('#nm').oninput = e => { S.name = e.target.value.trim(); save(); };
   document.querySelectorAll('.kl').forEach(b => b.onclick = () => { S.kl = +b.dataset.k; save(); viewHome(); });
   document.querySelectorAll('.go').forEach(b => b.onclick = () => { const c = b.dataset.c, k = st(c); setCh(c); save(); k === 1 ? runRound() : k === 2 ? viewReport() : startDiag(); });
 }
 /* Standortbestimmung: kurze Runden, je drei Fertigkeiten mit zwei Aufgaben; nach jeder Runde gespeichert */
 const RND = 3;
-function startDiag() { S.pend[CH] = SKILLS.map(s => s.id); SKILLS.forEach(s => { rec(s.id).later = false; }); save(); runRound(); }
-function runRound() {
-  const P = pendL(), ids = P.slice(0, RND), k = Math.floor((SKILLS.length - P.length) / RND) + 1, tot = k - 1 + Math.ceil(P.length / RND);
+/* mode: undefined = noch nicht angeschaute Fertigkeiten des eigenen Jahres (sonst der Grundlagen), 'neu' = alles neu, 'basis' = Grundlagen */
+function startDiag(mode) {
+  const o = SKILLS.filter(own), b = SKILLS.filter(s => !own(s));
+  let L = mode === 'neu' ? (o.length ? o : b) : mode === 'basis' ? b.filter(untested) : (o.filter(untested).length ? o.filter(untested) : b.filter(untested));
+  if (mode === 'neu') L.forEach(s => { rec(s.id).later = false; });
+  S.pend[CH] = L.map(s => s.id); S.tot = S.tot || {}; S.tot[CH] = L.length; save(); if (!L.length) return viewReport(); runRound();
+}
+/* o: { ids, label, done } für die Ursachenprüfung; ohne o läuft die Runde des Kapitels */
+function runRound(o) {
+  o = o && o.ids ? o : null;
+  const P = pendL(), ids = o ? o.ids : P.slice(0, RND), n0 = Math.max((S.tot || {})[CH] || 0, P.length), k = Math.floor((n0 - P.length) / RND) + 1, tot = k - 1 + Math.ceil(P.length / RND);
   let list = []; ids.forEach(id => { const s = byId(id), g = gensOf(s).sort(() => Math.random() - .5); list.push({ s, t: g[0]() }, { s, t: (g[1] || g[0])() }); });
   const res = {}, later = {}; let i = 0;
   const step = () => {
     if (i >= list.length) {
       ids.forEach(id => { const r = rec(id), x = res[id]; r.hist = []; r.due = 0; r.stage = 0; if (later[id] || !x) { r.later = true; r.lv = 0; r.err = []; r.note = ''; return; } r.later = false; r.diag = x.ok; r.note = x.note || ''; r.err = x.err || []; r.lv = [1, 2, 3][x.ok.filter(Boolean).length]; });
-      S.pend[CH] = (S.pend[CH] || []).filter(id => !ids.includes(id)); curId = null; save();
+      curId = null; if (o) { save(); return o.done(); }
+      S.pend[CH] = (S.pend[CH] || []).filter(id => !ids.includes(id)); save();
       if (!pendL().length) return viewReport();
       const left = tot - k;
       app.innerHTML = top() + `<div class="eyebrow">Standortbestimmung ${chName()}</div><div class="card"><h2>Runde ${k} von ${tot} ist geschafft</h2><p class="lead">${left === 1 ? 'Eine kurze Runde kommt noch.' : left + ' kurze Runden kommen noch.'} Du kannst gleich weitermachen oder später. Dein Stand ist gespeichert.</p><div class="row"><button class="btn" id="cont">Nächste Runde</button><button class="btn alt" id="later">Später weiter</button></div></div>`;
-      bindHome(); $('#cont').onclick = runRound; $('#later').onclick = viewReport; return;
+      bindHome(); $('#cont').onclick = () => runRound(); $('#later').onclick = viewReport; return;
     }
     const { s, t } = list[i]; cur = t; curId = s.id;
-    app.innerHTML = top('<button class="link" id="quit">Pause</button>') + `<div class="eyebrow">Standortbestimmung ${chName()} · Runde ${k} von ${tot}</div><div class="prog"><i style="width:${i / list.length * 100}%"></i></div>
+    app.innerHTML = top(`<button class="link" id="quit">${o ? 'Abbrechen' : 'Pause'}</button>`) + `<div class="eyebrow">${o ? o.label : `Standortbestimmung ${chName()} · Runde ${k} von ${tot}`}</div><div class="prog"><i style="width:${i / list.length * 100}%"></i></div>
     <div class="card"><div class="sm dim thema">${s.name}</div>${askHtml(t)}<div class="row"><button class="btn" id="ok">Weiter</button><button class="btn alt" id="skip">Das übe ich noch</button></div><button class="link nyet" id="nyet" type="button">Hatten wir noch nicht</button></div>`;
-    bindHome(); $('#quit').onclick = viewHome;
+    bindHome(); $('#quit').onclick = o ? o.quit : viewHome;
     const done = v => { const x = res[s.id] || (res[s.id] = { ok: [] }); const c = v === null ? { ok: false, msg: null } : check(t, v); x.ok.push(c.ok); if (!c.ok && c.msg && !x.note) x.note = c.msg; if (!c.ok) (x.err = x.err || []).push({ q: t.q + (t.pic || ''), a: v === null ? null : fmt(t, v), msg: c.msg || '', sol: t.sol }); i++; step(); };
     const go = () => { const v = read(t); if (v === null) { const f = $('#iz') || $('#iv') || $('.sin'); if (f) f.focus(); return; } done(v); };
     wire(t, go); $('#ok').onclick = go; $('#skip').onclick = () => done(null);
@@ -1031,13 +1064,36 @@ function runRound() {
   };
   step();
 }
-/* Übersicht: beginnt mit dem Gekonnten, nennt genau eine nächste Fertigkeit; zum Abfotografieren */
+/* ---------- Woran liegt es? Voraussetzungen zurückverfolgen ---------- */
+const sure = id => rec(id).lv >= 3;
+/* noch nicht angeschaute Voraussetzungen, die über unsichere Fertigkeiten erreichbar sind */
+function frontier(root) { const out = [], seen = new Set(); const walk = id => { byId(id).needs.forEach(n => { if (seen.has(n)) return; seen.add(n); const r = rec(n); if (r.later) return; if (r.lv === 0) out.push(n); else if (r.lv < 3) walk(n); }); }; walk(root); return out; }
+function analyse(root) {
+  const F = frontier(root); if (!F.length) return viewWhy(root);
+  runRound({ ids: F.slice(0, RND), label: `Woran liegt es? · Grundlagen zu ${root}`, done: () => analyse(root), quit: () => viewWhy(root) });
+}
+/* Startpunkt: tiefste unsichere Fertigkeit, deren eigene Voraussetzungen alle sicher sind */
+function startPoint(root) { let best = null; const seen = new Set(); const walk = (id, d) => { if (seen.has(id)) return; seen.add(id); const r = rec(id), s = byId(id); if (id !== root && (r.lv === 0 || r.lv >= 3)) return; const open = s.needs.filter(n => rec(n).lv > 0 && rec(n).lv < 3); if (!open.length && (!best || d > best[1])) best = [id, d]; open.forEach(n => walk(n, d + 1)); }; walk(root, 0); return best ? best[0] : root; }
+function viewWhy(root) {
+  const R0 = byId(root), sp = startPoint(root), open = frontier(root), seen = new Set();
+  const node = (id, d) => { const s = byId(id), st = stat(id), r = rec(id), dup = seen.has(id); seen.add(id); const kids = !dup && (id === root || (r.lv > 0 && r.lv < 3)) ? s.needs : [];
+    return `<div class="wy${id === sp ? ' sp' : ''}" style="margin-left:${Math.min(d, 4) * .85}rem"><button class="sk" data-id="${id}"><span class="id">${d ? '↳ ' : ''}${id}</span><span class="nm">${s.name}${s.kl < klasse() ? ` <span class="dim sm">· Klasse ${s.kl}</span>` : ''}</span><span class="st ${st[0]}">${st[1]}</span>${r.lv > 0 && r.lv < 3 && r.note ? `<span class="nt">Tipp: ${r.note}</span>` : ''}</button></div>` + kids.map(n => node(n, d + 1)).join(''); };
+  const tree = node(root, 0), spS = byId(sp), allSure = R0.needs.length && R0.needs.every(sure);
+  app.innerHTML = top('<button class="link" id="back">Übersicht</button>') + `<div class="card rep"><div class="eyebrow">Woran liegt es?${S.kl ? ' · Klasse ' + S.kl : ''}</div>
+  <div class="hd"><span class="who">${S.name ? S.name.replace(/</g, '&lt;') : R0.name}</span><span class="sm dim">Stand ${datum(now())}</span></div>
+  <p class="sm dim" style="margin:.1rem 0 .4rem">Unter jeder Fertigkeit stehen die Grundlagen, auf denen sie aufbaut.</p>${tree}
+  <div class="next pad" style="margin-top:.6rem"><b class="h">${sp === root ? (allSure || !R0.needs.length ? 'Die Grundlagen sitzen' : 'Hier anfangen') : 'Hier anfangen'}</b>${sp === root ? (R0.needs.length ? `Die Grundlagen zu „${R0.name}“ sind sicher. Es liegt an dieser Fertigkeit selbst.` : `„${R0.name}“ hat keine Voraussetzungen. Es liegt an dieser Fertigkeit selbst.`) : `${sp} · ${spS.name}. Alles, worauf diese Fertigkeit aufbaut, sitzt. Von hier aus geht es wieder nach oben bis zu „${R0.name}“.`}</div></div>
+  <div class="row"><button class="btn" id="pr">${sp} üben</button>${open.length ? '<button class="btn alt" id="more">Grundlagen weiter prüfen</button>' : ''}</div>`;
+  bindHome(); $('#back').onclick = () => { setCh(root[0]); viewReport(); }; $('#pr').onclick = () => viewPractice(sp); if ($('#more')) $('#more').onclick = () => analyse(root);
+  document.querySelectorAll('.sk').forEach(b => b.onclick = () => viewPractice(b.dataset.id));
+}
 /* Die nicht gelösten Aufgaben der Standortbestimmung mit eigener Antwort und Lösung */
 function nach() {
   const L = SKILLS.filter(s => rec(s.id).lv > 0 && rec(s.id).lv < 3 && (rec(s.id).err || []).length), n = L.reduce((a, s) => a + rec(s.id).err.length, 0);
   if (!n) return '';
   return `<details class="card nach"><summary>Zum Nachsehen: ${n === 1 ? 'eine Aufgabe' : n + ' Aufgaben'} mit Lösung</summary>${L.map(s => `<div class="sec">${s.id} · ${s.name}</div>${rec(s.id).err.map(e => `<div class="er"><div class="eq">${e.q}</div><div class="ea"><span class="dim">Deine Antwort:</span> ${e.a === null ? '„Das übe ich noch“' : e.a}</div>${e.msg ? `<div class="et">Tipp: ${e.msg}</div>` : ''}<div class="es"><span class="dim">Lösung:</span> ${e.sol}</div></div>`).join('')}`).join('')}</details>`;
 }
+/* Übersicht: beginnt mit dem Gekonnten, nennt genau eine nächste Fertigkeit; zum Abfotografieren */
 function viewReport() {
   const pend = pendL(), nx0 = nextSkill(), nx = nx0 && (rec(nx0.id).lv > 0) ? nx0 : null;
   const greens = ALL.filter(s => rec(s.id).lv >= 3).map(s => s.id), today = datum(now());
@@ -1046,18 +1102,20 @@ function viewReport() {
   S.lastGreen = greens; save();
   const neu = greens.filter(id => id[0] === CH && !S.base.green.includes(id));
   const row = (s, tip) => { const st = stat(s.id), r = rec(s.id); return `<button class="sk" data-id="${s.id}"><span class="id">${s.id}</span><span class="nm">${s.name}</span><span class="st ${st[0]}">${st[1]}</span>${tip && r.lv > 0 && r.lv < 3 && r.note ? `<span class="nt">Tipp: ${r.note}</span>` : ''}</button>`; };
-  const A = SKILLS.filter(s => rec(s.id).lv >= 3 && !(nx && nx.id === s.id)), B = SKILLS.filter(s => rec(s.id).lv > 0 && rec(s.id).lv < 3 && !(nx && nx.id === s.id)), C = SKILLS.filter(s => rec(s.id).lv === 0 && !rec(s.id).later), Lt = SKILLS.filter(s => rec(s.id).lv === 0 && rec(s.id).later);
+  const A = SKILLS.filter(s => rec(s.id).lv >= 3 && !(nx && nx.id === s.id)), B = SKILLS.filter(s => rec(s.id).lv > 0 && rec(s.id).lv < 3 && !(nx && nx.id === s.id)), C = SKILLS.filter(s => untested(s) && own(s)), Cb = SKILLS.filter(s => untested(s) && !own(s)), Lt = SKILLS.filter(s => rec(s.id).lv === 0 && rec(s.id).later);
+  const why = nx && nx.needs.length && !due(nx.id);
   app.innerHTML = top(pend.length ? '' : '<button class="link" id="again">Neu bestimmen</button>') + `<div class="card rep"><div class="eyebrow">Grundwissen Mathematik${S.kl ? ' · Klasse ' + S.kl : ''} · ${chName()}</div>
   <div class="hd"><span class="who">${S.name ? S.name.replace(/</g, '&lt;') : 'Übersicht'}</span><span class="sm dim">Stand ${today}</span></div>
   ${neu.length ? `<div class="neu"><b>Neu dazugekommen:</b> ${neu.map(id => byId(id).name).join(', ')}</div>` : ''}
   ${A.length ? `<div class="sec g">Das sitzt schon</div>${A.map(s => row(s)).join('')}` : ''}
-  ${nx ? `<div class="sec w">Das kommt als Nächstes</div><div class="next">${row(nx, 1)}</div>` : (!pend.length && !B.length && A.length ? `<div class="next pad">${Lt.length ? 'Alles, was schon dran war, ist sicher.' : 'Alle Fertigkeiten dieses Kapitels sind sicher.'}</div>` : '')}
+  ${nx ? `<div class="sec w">Das kommt als Nächstes</div><div class="next">${row(nx, 1)}</div>` : (!pend.length && !B.length && !C.length && A.length ? `<div class="next pad">${Lt.length ? 'Alles, was schon dran war, ist sicher.' : 'Alles Geprüfte in diesem Kapitel ist sicher.'}</div>` : '')}
   ${B.length ? `<div class="sec">Danach</div>${B.map(s => row(s, 1)).join('')}` : ''}
   ${C.length ? `<div class="sec">Noch nicht angeschaut</div><div class="sm dim">${C.map(s => s.name).join(' · ')}</div>` : ''}
+  ${Cb.length ? `<div class="sec">Grundlagen aus früheren Jahren, noch nicht angeschaut</div><div class="sm dim">${Cb.map(s => s.name).join(' · ')}</div>` : ''}
   ${Lt.length ? `<div class="sec">Kommt noch im Unterricht</div>${Lt.map(s => `<button class="sk" data-id="${s.id}"><span class="id">${s.id}</span><span class="nm">${s.name}</span><span class="st n">später</span></button>`).join('')}` : ''}</div>
-  <div class="row">${pend.length ? '<button class="btn" id="cont">Nächste Runde</button>' : ''}${nx ? `<button class="btn${pend.length ? ' alt' : ''}" id="pr">${nx.id} üben</button>` : ''}<span class="sm dim">Eine Zeile antippen, um diese Fertigkeit zu üben.</span></div>${nach()}`;
-  bindHome(); if ($('#again')) $('#again').onclick = () => { if (confirm('Den Standort neu bestimmen? Der bisherige Stand bleibt, bis die neue Runde ihn ersetzt.')) startDiag(); };
-  if ($('#cont')) $('#cont').onclick = runRound;
+  <div class="row">${pend.length ? '<button class="btn" id="cont">Nächste Runde</button>' : (C.length ? '<button class="btn" id="rest">Weiter bestimmen</button>' : '')}${nx ? `<button class="btn${pend.length || C.length ? ' alt' : ''}" id="pr">${nx.id} üben</button>` : ''}${why ? '<button class="btn alt" id="why">Woran liegt es?</button>' : ''}${!pend.length && !C.length && Cb.length ? '<button class="btn alt" id="basis">Grundlagen prüfen</button>' : ''}<span class="sm dim">Eine Zeile antippen, um diese Fertigkeit zu üben.</span></div>${nach()}`;
+  bindHome(); if ($('#again')) $('#again').onclick = () => { if (confirm('Den Standort neu bestimmen? Der bisherige Stand bleibt, bis die neue Runde ihn ersetzt.')) startDiag('neu'); };
+  if ($('#cont')) $('#cont').onclick = () => runRound(); if ($('#rest')) $('#rest').onclick = () => startDiag(); if ($('#basis')) $('#basis').onclick = () => startDiag('basis'); if ($('#why')) $('#why').onclick = () => analyse(nx.id);
   if (nx) $('#pr').onclick = () => viewPractice(nx.id);
   document.querySelectorAll('.sk').forEach(b => b.onclick = () => viewPractice(b.dataset.id));
 }
@@ -1084,9 +1142,9 @@ function viewPractice(id) {
     const st = stat(id);
     app.innerHTML = top('<button class="link" id="back">Übersicht</button>') + `<div class="eyebrow">${review ? 'Auffrischen' : 'Üben'} · ${s.id}</div><h2>${s.name}</h2>
     <div class="row" id="stt" style="margin-bottom:.7rem"><span class="st ${st[0]}">${st[1]}</span>${review ? `<span class="sm dim">Aufgabe ${rv.length + 1} von 2</span>` : dots()}</div>
-    <details class="merk"${r.hist.length || review ? '' : ' open'}><summary>Merksatz</summary><p>${s.merk}</p></details>
+    ${s.needs.length && r.lv < 3 && !review ? `<div class="bau sm"><span class="dim">Baut auf:</span> ${s.needs.map(n => `<span class="st ${stat(n)[0]}">${n}</span>`).join(' ')} <button class="link" id="whyp" type="button">Woran liegt es?</button></div>` : ''}<details class="merk"${r.hist.length || review ? '' : ' open'}><summary>Merksatz</summary><p>${s.merk}</p></details>
     <div class="card" id="tk">${askHtml(t)}<div id="fb"></div><div class="row" id="act"><button class="btn" id="ok">Prüfen</button></div></div>`;
-    bindHome(); $('#back').onclick = viewReport; wire(t, go); $('#ok').onclick = go;
+    bindHome(); $('#back').onclick = () => { setCh(id[0]); viewReport(); }; wire(t, go); $('#ok').onclick = go; if ($('#whyp')) $('#whyp').onclick = () => analyse(id);
   };
   const finish = (ok, msg) => {
     const bk = book(ok && tries === 1), end = !!bk.end, l4 = !!bk.star;
@@ -1095,7 +1153,7 @@ function viewPractice(id) {
     const s2 = stat(id); $('#stt').innerHTML = `<span class="st ${s2[0]}">${s2[1]}</span>${review ? '' : dots()}`;
     const nx = nextSkill();
     $('#act').innerHTML = (end || l4) ? `<button class="btn" id="rep">Zur Übersicht</button>${nx && nx.id !== id ? `<button class="btn ghost" id="nx">${nx.id} üben</button>` : ''}${end ? '' : '<button class="btn ghost" id="more">Weiter üben</button>'}` : '<button class="btn" id="more">Nächste Aufgabe</button>';
-    if ($('#rep')) $('#rep').onclick = viewReport; if ($('#nx')) $('#nx').onclick = () => viewPractice(nx.id); if ($('#more')) $('#more').onclick = () => end ? viewPractice(id) : task();
+    if ($('#rep')) $('#rep').onclick = () => { setCh(id[0]); viewReport(); }; if ($('#nx')) $('#nx').onclick = () => viewPractice(nx.id); if ($('#more')) $('#more').onclick = () => end ? viewPractice(id) : task();
   };
   function go() {
     if (!$('#ok')) return; const v = read(t); if (v === null) { const f = $('#iz') || $('#iv') || $('.sin'); if (f) f.focus(); return; }
