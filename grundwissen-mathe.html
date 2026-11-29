@@ -1214,19 +1214,26 @@ const gbind = () => { bindHome(); $('#gb').onclick = viewGames; };
 function gameZiel() {
   const OPS = ['+', '−', '·', ':'], calc = (a, o, b) => o === '+' ? a + b : o === '−' ? a - b : o === '·' ? a * b : (b && a % b === 0 ? a / b : null);
   let st, target, sol, v, hist, selA, op, msg, n;
+  /* kürzester Weg vom jetzigen Stand zur Zielzahl; null, wenn es von hier aus nicht mehr geht */
+  const weg = L => { const go = (L, d) => { if (L.includes(target)) return []; if (!d) return null;
+      for (let i = 0; i < L.length; i++) for (let j = 0; j < L.length; j++) { if (i === j) continue; for (const o of OPS) { if ((o === '+' || o === '·') && i > j) continue; const r = calc(L[i], o, L[j]); if (r === null || r < 0) continue; const w = go(L.filter((x, q) => q !== i && q !== j).concat(r), d - 1); if (w) return [[L[i], o, L[j], r]].concat(w); } }
+      return null; };
+    for (let d = 0; d < L.length; d++) { const w = go(L, d); if (w) return w; } return null; };
+  let tip = 0;
   const make = () => { for (;;) { st = [R(1, 9), R(2, 9), R(2, 10), pick([10, 12, 15, 20, 25])]; let L = st.slice(), ok = true; sol = []; const len = pick([2, 3, 3]);
       while (ok && sol.length < len) { const i = R(0, L.length - 1); let j; do j = R(0, L.length - 1); while (j === i); const a = Math.max(L[i], L[j]), b = Math.min(L[i], L[j]), o = pick(OPS), r = calc(a, o, b);
         if (r === null || r < 1 || r > 300 || (b === 1 && (o === '·' || o === ':'))) ok = false; else { sol.push(`${a} ${o} ${b} = ${r}`); L = L.filter((x, q) => q !== i && q !== j).concat(r); } }
       target = L[L.length - 1]; if (ok && target >= 11 && target <= 150 && !st.includes(target)) break; }
-    st.sort(() => Math.random() - .5); v = st.slice(); hist = []; selA = null; op = null; msg = ''; n = 0; };
+    st.sort(() => Math.random() - .5); v = st.slice(); hist = []; selA = null; op = null; msg = ''; n = 0;  tip = 0; };
   const draw = () => { const won = v.includes(target);
     app.innerHTML = gtop('Zielzahl') + `<div class="card"><div class="sm dim thema">Erreiche die Zahl</div><div class="zt">${target}</div>
     <div class="zrow">${v.map((x, i) => `<button class="zc${i === selA ? ' on' : ''}${won && x === target ? ' hit' : ''}" data-i="${i}">${x}</button>`).join('')}</div>
     ${won ? '' : `<div class="zrow">${OPS.map(o => `<button class="zo${o === op ? ' on' : ''}" data-o="${o}">${o}</button>`).join('')}</div>`}
     <p class="zm">${won ? `Geschafft mit ${n === 1 ? 'einer Rechnung' : n + ' Rechnungen'}.` : msg || (selA === null ? 'Tippe eine Zahl an, dann ein Rechenzeichen, dann die zweite Zahl.' : op === null ? 'Jetzt ein Rechenzeichen.' : 'Jetzt die zweite Zahl.')}</p>
-    <div class="row">${won ? '<button class="btn" id="zn">Neue Zahlen</button>' : `<button class="btn alt" id="zu"${hist.length ? '' : ' disabled'}>Zurück</button><button class="btn alt" id="zn">Neue Zahlen</button>`}</div>
+    <div class="row">${won ? '<button class="btn" id="zn">Neue Zahlen</button>' : `<button class="btn alt" id="zu"${hist.length ? '' : ' disabled'}>Zurück</button><button class="btn alt" id="zt">Tipp</button><button class="btn alt" id="zn">Neue Zahlen</button>`}</div>
     ${won ? '' : '<button class="link nyet" id="zl" type="button">Einen Weg zeigen</button>'}<p class="sm dim" style="margin:.6rem 0 0">Du musst nicht alle Zahlen verwenden. Jede Zahl gilt nur einmal.</p></div>`;
-    gbind(); $('#zn').onclick = () => { make(); draw(); }; if ($('#zu')) $('#zu').onclick = () => { v = hist.pop(); selA = null; op = null; msg = ''; n--; draw(); };
+    gbind(); $('#zn').onclick = () => { make(); draw(); }; if ($('#zu')) $('#zu').onclick = () => { v = hist.pop(); selA = null; op = null; msg = ''; n--; tip = 0; draw(); };
+    if ($('#zt')) $('#zt').onclick = () => { const w = weg(v); if (!w) msg = 'Von hier aus ist die Zielzahl nicht mehr zu erreichen. Nimm eine Rechnung zurück.'; else { const [a, o, b] = w[0]; tip++; msg = tip === 1 ? `Tipp: Nimm zuerst ${a} und ${b}.` : `Tipp: Rechne ${M(`${a} ${o} ${b}`)}.`; } draw(); };
     if ($('#zl')) $('#zl').onclick = () => { msg = 'Ein Weg: ' + sol.map(x => M(x)).join(', dann '); draw(); };
     if (won) return;
     document.querySelectorAll('.zo').forEach(b => b.onclick = () => { if (selA === null) return; op = b.dataset.o; msg = ''; draw(); });
@@ -1235,7 +1242,7 @@ function gameZiel() {
       if (i === selA) return;
       const r = calc(v[selA], op, v[i]);
       if (r === null) msg = `${v[selA]} : ${v[i]} geht nicht ohne Rest auf.`; else if (r < 0) msg = `${v[selA]} − ${v[i]} wäre negativ. Tausche die Reihenfolge.`;
-      else { hist.push(v.slice()); const w = v.filter((x, q) => q !== selA && q !== i); w.push(r); v = w; selA = v.length - 1; op = null; n++; }
+      else { hist.push(v.slice()); const w = v.filter((x, q) => q !== selA && q !== i); w.push(r); v = w; selA = v.length - 1; op = null; n++; tip = 0; }
       draw(); });
   };
   make(); draw();
