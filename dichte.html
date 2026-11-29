@@ -251,7 +251,7 @@ body.paged{height:100vh;height:100dvh;overflow:hidden;display:grid;grid-template
     <div><h3>Deine Ausrüstung</h3><p>Eine Waage, ein Messzylinder mit Wasser und ein wacher Kopf. Mehr brauchte Archimedes auch nicht.</p></div>
     <div><h3>Dein Weg</h3><p>Jede Station besteht aus mehreren Spuren, jede Aufgabe hat ihren eigenen Bildschirm. Erst wenn eine Aufgabe gelöst ist, geht es weiter. Die nächste Station öffnet sich, sobald die vorige abgeschlossen ist.</p></div>
     <div><h3>Punkte</h3><p>Jede Aufgabe bringt bis zu 3 Punkte: 3 im ersten Anlauf, 2 nach einem Fehlversuch, 1 nach mehreren. Wer nach drei Fehlversuchen den Lösungsweg ansieht, kommt weiter, bekommt für diese Aufgabe aber 0 Punkte.</p></div>
-    <div><h3>Dein Fortschritt</h3><p>Gelbe Punkte zeigen volle Punktzahl, hellgelbe eine gelöste Aufgabe nach Fehlversuchen, blaue den Lösungsweg. Alles wird auf diesem Gerät gespeichert. Du kannst jederzeit unterbrechen und später weitermachen.</p></div>
+    <div><h3>Dein Fortschritt</h3><p>Gelbe Punkte zeigen volle Punktzahl, hellgelbe eine gelöste Aufgabe nach Fehlversuchen, blaue den Lösungsweg. Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.</p></div>
   </div>
   <details class="lehr">
     <summary>Für die Lehrkraft</summary>
@@ -260,7 +260,7 @@ body.paged{height:100vh;height:100dvh;overflow:hidden;display:grid;grid-template
       <p><b>Zeitbedarf:</b> etwa vier bis fünf Unterrichtsstunden. Station 7 enthält das Protokollgerüst nach ZABMA und einen Rechner für das reale Schülerexperiment.</p>
       <p><b>Material für das reale Experiment je Gruppe:</b> Waage (auf 1 g oder 0,1 g), Messzylinder 100 ml mit 1-ml-Teilung, Wasser, Faden, unregelmäßige Körper (Schlüssel, Schrauben, Steine, kleine Metallfiguren).</p>
       <p><b>Ablauf und Punkte:</b> Die Aufgaben einer Station erscheinen einzeln, „Weiter“ wird erst nach dem Lösen frei. Stationen öffnen sich nacheinander, ein Überspringen ist nicht möglich. Punkte je Aufgabe: 3 im ersten Anlauf, 2 nach einem Fehlversuch, 1 nach mehreren, 0 mit Lösungsweg (wählbar nach drei Fehlversuchen). Höchstpunktzahl: 171. Die Urkunde zeigt die Punkte und einen Rang (ab 90 % goldene, ab 70 % silberne, ab 50 % bronzene Lupe).</p>
-      <p><b>Technik:</b> Die Datei lädt nichts aus dem Internet nach und überträgt keine Daten. Der Fortschritt liegt nur im Browser des jeweiligen Geräts.</p>
+      <p><b>Technik:</b> Die Datei lädt nichts aus dem Internet nach und überträgt keine Daten. Dauerhaft gespeichert wird nichts; der Stand gilt, solange die Seite offen ist.</p>
       <p><b>Vorschau aller Aufgaben mit Lösungen:</b> die separate Kontrollansicht.</p>
       <div class="row"><button type="button" id="all">Alle Spuren einblenden</button><button type="button" id="reset">Fortschritt löschen</button></div>
     </div>
@@ -908,14 +908,14 @@ const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelect
 const KEY='dichte-kurs-eule-v1';
 let state={done:{},pts:{},name:'',all:false};
 /* Gespeicherten Stand nur übernehmen, soweit er plausibel ist */
-try{const o=JSON.parse(localStorage.getItem(KEY)),obj=x=>x&&typeof x=='object'&&!Array.isArray(x)?x:{};
+try{const o=JSON.parse((function(){try{localStorage.removeItem(KEY)}catch(e){}return sessionStorage.getItem(KEY)})()),obj=x=>x&&typeof x=='object'&&!Array.isArray(x)?x:{};
   if(o&&typeof o=='object'&&!Array.isArray(o)){
     for(const[k,v]of Object.entries(obj(o.done)))if(v===1||v===2||v===3)state.done[k]=v;
     for(const[k,v]of Object.entries(obj(o.pts)))if([0,1,2,3].includes(v)&&state.done[k])state.pts[k]=state.done[k]==2?0:v;
     if(typeof o.name=='string')state.name=o.name.slice(0,40);
     state.all=o.all===true}}catch(e){}
 if(!state.pts)state.pts={};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
+const save=()=>{try{sessionStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
 const de=x=>String(x).replace('.',',');
 const num=(s,big)=>{s=String(s).trim().replace(/\s/g,'');if(big&&/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'');return parseFloat(s.replace(',','.'))};
 const TAB=[['Aluminium','2,7',2.7],['Zink','7,1',7.1],['Eisen','7,9',7.9],['Messing','etwa 8,5',8.5],['Kupfer','8,9',8.9],['Silber','10,5',10.5],['Blei','11,3',11.3],['Gold','19,3',19.3]];
@@ -1133,7 +1133,7 @@ const nm=$('#nm');nm.value=state.name||'';$('#cert-name').textContent=nm.value;n
 const allB=$('#all'),lab=()=>allB.textContent=PAGED?(state.all?'Freischaltung aufheben':'Alle Aufgaben freischalten'):(state.all?'Spuren wieder nacheinander zeigen':'Alle Spuren einblenden');lab();
 allB.onclick=()=>{state.all=!state.all;save();lab();refresh()};
 let armed=false;$('#reset').onclick=e=>{if(!armed){armed=true;e.target.textContent='Wirklich löschen? Noch einmal tippen';return}
-  try{localStorage.removeItem(KEY)}catch(x){}state={done:{},name:'',all:false};try{location.hash='';location.reload()}catch(x){}};
+  try{sessionStorage.removeItem(KEY)}catch(x){}state={done:{},name:'',all:false};try{location.hash='';location.reload()}catch(x){}};
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();const id=a.getAttribute('href').slice(1);if(a.getAttribute('aria-disabled'))return show(id);show(id);try{location.hash=id}catch(x){}});
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)||'start'));
 booting=false;if(!self.KTR)pager();refresh();show(location.hash.slice(1)||'start');
