@@ -163,9 +163,13 @@ h2{font:700 1.3rem/1.1 var(--f-display);text-transform:uppercase;letter-spacing:
 .wy .sk{grid-template-columns:3.4rem 1fr auto}
 .bau{margin:0 0 .6rem;display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
 .bau .st{padding:.25rem .4rem}
-.kompass{display:block;width:min(64vw,15.5rem);height:auto;margin:.5rem auto .9rem;filter:drop-shadow(0 .5rem 1.4rem rgba(0,0,0,.45))}
+.kompass{display:block;width:min(42vw,10.5rem);height:auto;margin:.5rem auto .9rem;filter:drop-shadow(0 .5rem 1.4rem rgba(0,0,0,.45))}
 .kompass{cursor:pointer}
 h1.mitte{text-align:center}
+.auftakt{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:var(--bg);background-image:radial-gradient(circle at 50% 46%,rgba(127,176,255,.10),transparent 62%);cursor:pointer;opacity:1;transition:opacity .6s ease}
+.auftakt.aus{opacity:0;pointer-events:none}
+.auftakt .kompass{width:min(84vw,62vh,30rem);margin:0}
+body.zu{overflow:hidden}
 
 </style>
 </head>
@@ -1020,7 +1024,7 @@ function check(t, v) {
 
 /* Kompassnadel: erst wildes Drehen, dann gedämpftes Einpendeln auf Norden.
    Gesetzt wird das SVG-Attribut transform; das läuft in jedem Browser gleich. */
-let gedreht = false, nadelLauf = 0;
+let nadelLauf = 0;
 const nadelRuhig = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 /* Winkel der Nadel zur Zeit t (Sekunden). Sie beginnt ausgelenkt: ohne Einschränkung nach wildem Drehen, sonst aus 75° Auslenkung. */
 function nadelWinkel(t, ruhig) {
@@ -1028,11 +1032,18 @@ function nadelWinkel(t, ruhig) {
   if (t < T) return A - (1980 + A) * Math.pow(1 - t / T, 3);
   const u = t - T; return A * Math.cos(2 * Math.PI * u / 1.3) * Math.exp(-.7 * u);
 }
-function dreheNadel(delay) {
-  const lauf = ++nadelLauf, ruhig = nadelRuhig(), ende = (ruhig ? 0 : 3.2) + 8;
-  const set = w => { const n = $('.kompass .nadel'); if (n) n.setAttribute('transform', `rotate(${w.toFixed(2)} 120 120)`); return !!n; };
+function dreheNadel(delay, root, done) {
+  const lauf = ++nadelLauf, ruhig = nadelRuhig(), ende = (ruhig ? 0 : 3.2) + 5.4;
+  const set = w => { const n = (root || document).querySelector('.kompass .nadel'); if (n) n.setAttribute('transform', `rotate(${w.toFixed(2)} 120 120)`); return !!n; };
   set(nadelWinkel(0, ruhig));
-  setTimeout(() => { const t0 = performance.now(); const tick = now => { if (lauf !== nadelLauf) return; const t = (now - t0) / 1000; if (t > ende) { set(0); return; } if (set(nadelWinkel(t, ruhig))) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, delay);
+  setTimeout(() => { const t0 = performance.now(); const tick = now => { if (lauf !== nadelLauf) return; const t = (now - t0) / 1000; if (t > ende) { set(0); if (done) done(); return; } if (set(nadelWinkel(t, ruhig))) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, delay);
+}
+/* Erster Bildschirm: nur der Kompass. Wenn die Nadel Norden gefunden hat oder beim Antippen geht es zur Startseite. */
+function zeigeAuftakt() {
+  const o = document.createElement('div'); o.className = 'auftakt'; o.setAttribute('role', 'button'); o.setAttribute('aria-label', 'Mathe-Kompass. Antippen, um zu beginnen.');
+  o.innerHTML = KOMPASS(nadelWinkel(0, nadelRuhig())); document.body.appendChild(o); document.body.classList.add('zu');
+  let weg = false; const raus = () => { if (weg) return; weg = true; nadelLauf++; o.classList.add('aus'); document.body.classList.remove('zu'); setTimeout(() => o.remove(), 650); };
+  o.onclick = raus; dreheNadel(700, o, () => setTimeout(raus, 500));
 }
 /* ---------- Ansichten ---------- */
 const app = $('#app');
@@ -1044,7 +1055,7 @@ function viewHome() {
   const st = c => { const sk = skOf(c), pend = (S.pend[c] || []).some(id => sk.some(s => s.id === id) && !rec(id).later); if (pend) return 1; const o = sk.filter(own); return (o.length ? o : sk).some(untested) && !(o.length ? o : sk).some(s => rec(s.id).lv > 0 || rec(s.id).later) ? 0 : (o.length ? o : sk).some(untested) ? 0 : 2; };
   const line = c => { const sk = skOf(c[0]), o = sk.filter(own).length, b = sk.length - o; return `<div class="chap"><span><b>${c[0]}</b> · ${c[1]}<br><span class="sm dim">${o ? (o === 1 ? 'eine Fertigkeit' : o + ' Fertigkeiten') + (S.kl > 5 && b ? ' aus Klasse ' + S.kl : '') : ''}${o && b ? ', ' : ''}${b ? b + (b === 1 ? ' Grundlage' : ' Grundlagen') : ''}</span></span><span class="row"><button class="btn go${o ? '' : ' alt'}" data-c="${c[0]}" id="go-${c[0]}">${['Los geht’s', 'Weitermachen', 'Übersicht'][st(c[0])]}</button></span></div>`; };
   const act = S.kl ? CHAPTERS.filter(c => skOf(c[0]).length) : [], main = act.filter(c => skOf(c[0]).some(own)), base = act.filter(c => !skOf(c[0]).some(own));
-  app.innerHTML = top() + `<div class="eyebrow">Mathematik · Klasse 5 bis 10</div>${KOMPASS(gedreht ? 0 : nadelWinkel(0, nadelRuhig()))}<h1 class="mitte">Was sitzt schon, <span>was kommt als Nächstes?</span></h1>
+  app.innerHTML = top() + `<div class="eyebrow">Mathematik · Klasse 5 bis 10</div>${KOMPASS(0)}<h1 class="mitte">Was sitzt schon, <span>was kommt als Nächstes?</span></h1>
   <div class="card"><p class="lead">Hier gibt es keine Note. Du findest heraus, was schon sitzt und was du als Nächstes übst. Danach hilft dir die Seite, genau das zu üben.</p>
   <label class="sm dim" for="nm">Name oder Fantasiename (erscheint auf der Übersicht)</label><input class="name" id="nm" maxlength="40" autocomplete="off" placeholder="z. B. Sternenfuchs" value="${S.name.replace(/"/g, '&quot;')}">
   <div class="sm dim" style="margin:.5rem 0 .3rem">Ich bin in Klasse</div><div class="row kls">${[5, 6, 7, 8, 9, 10].map(k => `<button class="kl${S.kl === k ? ' on' : ''}" type="button" data-k="${k}">${k}</button>`).join('')}</div>
@@ -1053,7 +1064,7 @@ function viewHome() {
   ${base.length ? `<div class="card"><h2>Grundlagen aus früheren Jahren</h2><p class="sm dim" style="margin:0 0 .3rem">Darauf baut der Stoff der Klasse ${S.kl} auf. Diese Kapitel werden von selbst geprüft, wenn etwas nicht klappt. Du kannst sie auch gleich angehen.</p>${base.map(line).join('')}</div>` : ''}
   <div class="card sm dim">So läuft es ab: Die Standortbestimmung eines Kapitels besteht aus kurzen Runden mit höchstens sechs Aufgaben. Du kannst nach jeder Runde aufhören und später weitermachen. „Das übe ich noch“ ist eine gute Antwort: Sie zeigt, wo das Üben am meisten bringt. War ein Thema im Unterricht noch nicht dran, tippst du auf „Hatten wir noch nicht“. Klappt etwas nicht, zeigt „Woran liegt es?“, welche Grundlage dahintersteckt. Beim Üben gibt es zu jeder Aufgabe einen Hinweis und die Lösung.</div>`;
   bindHome(); $('#nm').oninput = e => { S.name = e.target.value.trim(); save(); };
-  if ($('.kompass')) { $('.kompass').onclick = () => dreheNadel(0); if (!gedreht) { gedreht = true; dreheNadel(700); } }
+  if ($('.kompass')) $('.kompass').onclick = () => dreheNadel(0, app);
   document.querySelectorAll('.kl').forEach(b => b.onclick = () => { S.kl = +b.dataset.k; save(); viewHome(); });
   document.querySelectorAll('.go').forEach(b => b.onclick = () => { const c = b.dataset.c, k = st(c); setCh(c); save(); k === 1 ? runRound() : k === 2 ? viewReport() : startDiag(); });
 }
@@ -1195,6 +1206,7 @@ function viewPractice(id) {
 }
 setCh(CH);
 viewHome();
+if (location.hash !== '#test') zeigeAuftakt();
 
 })();
 
