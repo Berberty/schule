@@ -163,12 +163,9 @@ h2{font:700 1.3rem/1.1 var(--f-display);text-transform:uppercase;letter-spacing:
 .wy .sk{grid-template-columns:3.4rem 1fr auto}
 .bau{margin:0 0 .6rem;display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
 .bau .st{padding:.25rem .4rem}
-.kompass{display:block;width:min(42vw,10.5rem);height:auto;margin:.5rem auto .9rem;filter:drop-shadow(0 .5rem 1.4rem rgba(0,0,0,.45))}
+.kompass{display:block;position:relative;z-index:3;will-change:transform;width:min(42vw,10.5rem);height:auto;margin:.5rem auto .9rem;filter:drop-shadow(0 .5rem 1.4rem rgba(0,0,0,.45))}
 .kompass{cursor:pointer}
 h1.mitte{text-align:center}
-.auftakt{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:var(--bg);background-image:radial-gradient(circle at 50% 46%,rgba(127,176,255,.10),transparent 62%);cursor:pointer;opacity:1;transition:opacity .6s ease}
-.auftakt.aus{opacity:0;pointer-events:none}
-.auftakt .kompass{width:min(84vw,62vh,30rem);margin:0}
 body.zu{overflow:hidden}
 
 </style>
@@ -1038,12 +1035,23 @@ function dreheNadel(delay, root, done) {
   set(nadelWinkel(0, ruhig));
   setTimeout(() => { const t0 = performance.now(); const tick = now => { if (lauf !== nadelLauf) return; const t = (now - t0) / 1000; if (t > ende) { set(0); if (done) done(); return; } if (set(nadelWinkel(t, ruhig))) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, delay);
 }
-/* Erster Bildschirm: nur der Kompass. Wenn die Nadel Norden gefunden hat oder beim Antippen geht es zur Startseite. */
+/* Auftakt: Zuerst ist nur der Kompass zu sehen, groß in der Bildschirmmitte. Während die Nadel auspendelt,
+   rückt er an seinen Platz und der Text der Startseite erscheint nach und nach. Antippen kürzt ab. */
 function zeigeAuftakt() {
-  const o = document.createElement('div'); o.className = 'auftakt'; o.setAttribute('role', 'button'); o.setAttribute('aria-label', 'Mathe-Kompass. Antippen, um zu beginnen.');
-  o.innerHTML = KOMPASS(nadelWinkel(0, nadelRuhig())); document.body.appendChild(o); document.body.classList.add('zu');
-  let weg = false; const raus = () => { if (weg) return; weg = true; nadelLauf++; o.classList.add('aus'); document.body.classList.remove('zu'); setTimeout(() => o.remove(), 650); };
-  o.onclick = raus; dreheNadel(700, o, () => setTimeout(raus, 500));
+  const k = app.querySelector('.kompass'); if (!k) return;
+  const els = [app.querySelector('.top'), app.querySelector('.eyebrow'), app.querySelector('h1')].concat([...app.querySelectorAll('.card')]).filter(Boolean);
+  els.forEach(e => { e.style.opacity = '0'; e.style.pointerEvents = 'none'; });
+  const r = k.getBoundingClientRect(), sc = Math.min(.84 * innerWidth, .62 * innerHeight, 480) / r.width, dy = innerHeight / 2 - (r.top + r.height / 2);
+  k.style.transformOrigin = '50% 50%'; k.style.transform = `translateY(${dy.toFixed(1)}px) scale(${sc.toFixed(3)})`; k.style.pointerEvents = 'none'; document.body.classList.add('zu');
+  let los = false;
+  const zeig = schnell => { if (los) return; los = true; document.removeEventListener('pointerdown', tap, true);
+    k.style.transition = `transform ${schnell ? .7 : 2.2}s cubic-bezier(.45,0,.2,1)`; k.style.transform = 'none';
+    els.forEach((e, i) => { e.style.transition = `opacity ${schnell ? .5 : 1.5}s ease ${((schnell ? .05 : .45) * i).toFixed(2)}s`; e.style.opacity = '1'; });
+    setTimeout(() => { els.forEach(e => { e.style.pointerEvents = ''; }); k.style.pointerEvents = ''; document.body.classList.remove('zu'); }, schnell ? 400 : 1500);
+    setTimeout(() => { els.forEach(e => { e.style.transition = ''; e.style.opacity = ''; }); k.style.transition = ''; k.style.transform = ''; }, 7000); };
+  const tap = () => zeig(true);
+  document.addEventListener('pointerdown', tap, true);
+  dreheNadel(700, app); setTimeout(() => zeig(false), 700 + ((nadelRuhig() ? 0 : 3.2) + 1.7) * 1000);
 }
 /* ---------- Ansichten ---------- */
 const app = $('#app');
