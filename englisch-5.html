@@ -1486,6 +1486,40 @@ function card(ctx, title, lines, label) {
   return s;
 }
 
+/* ===================== Gemeinsame Bilder für alle Jahrgänge ===================== */
+/* Zeitstrahl allgemein. x in Pixeln (24 … 392), jetzt bei 270.
+   o.pts: [[x, Beschriftung, Farbe]]  o.bands: [[x1, x2, Beschriftung, Farbe]]  o.arrows: [[x1, x2, Farbe]] */
+function tl(ctx, o = {}) {
+  const s = board(ctx, 420, 170, o.label || 'Zeitstrahl'), y = 96, NOW = 270;
+  s.append(sv('line', { class: 'ax', x1: 24, y1: y, x2: 392, y2: y }), sv('path', { class: 'ah', d: `M400 ${y}l-10 -5v10z` }));
+  if (!o.nonow) { s.append(sv('line', { class: 'bk y', x1: NOW, y1: y - 34, x2: NOW, y2: y + 20 })); tx(s, NOW, y - 42, 'now', 'y'); }
+  tx(s, 40, y + 40, 'past', 'dim sm', 'start'); tx(s, 392, y + 40, 'future', 'dim sm', 'end');
+  (o.bands || []).forEach(([a, b, l, c]) => { s.append(sv('path', { class: 'bk ' + c, 'stroke-width': 6, d: `M${a} ${y}` + Array.from({ length: Math.max(1, Math.round((b - a) / 25)) }, () => `q${(b - a) / Math.max(1, Math.round((b - a) / 25)) / 2} -14 ${(b - a) / Math.max(1, Math.round((b - a) / 25))} 0`).join('') })); if (l) tx(s, (a + b) / 2, y + 26, l, c + ' sm'); });
+  (o.arrows || []).forEach(([a, b, c]) => { s.append(sv('path', { class: 'bk ' + c, d: `M${a} ${y - 10}Q${(a + b) / 2} ${y - 58} ${b} ${y - 12}` }), sv('path', { class: 'fill-' + c, d: `M${b} ${y - 10}l-9 -6l1 9z` })); });
+  (o.pts || []).forEach(([x, l, c, up]) => { s.append(sv('circle', { class: 'fill-' + c, cx: x, cy: y, r: 9 })); tx(s, x, up === false ? y + 30 : y - 20, l, c + ' sm'); });
+  if (o.cap) tx(s, 210, 156, o.cap, 'sm');
+  return s;
+}
+/* Säulen maßstäblich: [[Name, Wert, Farbe]] */
+function towers(ctx, items, unit, label) {
+  const s = board(ctx, 420, 220, label || 'Säulen im Maßstab'), max = Math.max(...items.map(i => i[1])), w = 300 / items.length;
+  items.forEach(([n, v, c], i) => { const h = v / max * 150, x = 70 + i * w; s.append(sv('rect', { class: 'fill-' + c, x: x + w * 0.2, y: 186 - h, width: w * 0.6, height: h, rx: 4 })); tx(s, x + w / 2, 180 - h, v + ' ' + unit, c + ' sm'); tx(s, x + w / 2, 206, n, 'sm'); });
+  s.append(sv('line', { class: 'ax', x1: 50, y1: 186, x2: 390, y2: 186 }));
+  return s;
+}
+/* Startbild: zwei Personen im Gespräch */
+function talkHero(a, b) {
+  return host => {
+    const s = sv('svg', { viewBox: '0 0 420 230', class: 'board fd', role: 'img', 'aria-label': 'Zwei Personen im Gespräch' }); host.append(s);
+    person(s, 110, 205, { col: 'fill-g', hair: 'dk', long: 1, k: 1.45 }); person(s, 310, 205, { col: 'fill-b', hair: 'bl', k: 1.45 });
+    const B = [[a, 16, 16], [b, 196, 62]].map(([t, x, y]) => { const g = sv('g', { class: 'hit2' }); g.append(sv('rect', { class: 'tile on', x, y, width: 208, height: 38, rx: 14 })); tx(g, x + 104, y + 25, t, 'y'); g.addEventListener('click', () => say(t)); s.append(g); return g; });
+    host.append(el('div', { class: 'sc-cap', text: 'Tippe auf eine Sprechblase und hör zu.' }));
+    if (REDUCED) return;
+    const o = { t: 0, tick(dt) { this.t += dt; const p = (this.t % 6) < 3; B[0].setAttribute('opacity', p ? 1 : 0.35); B[1].setAttribute('opacity', p ? 0.35 : 1); } }; cur.objs.push(o); TICK.add(o);
+  };
+}
+const roadTxt = (t, cls = 'y') => s => { t.split('\n').forEach((l, i, a) => tx(s, 100, 66 - (a.length - 1) * 11 + i * 22, l, cls).setAttribute('style', 'font-size:18px')); };
+
 /* ===================== Die Stationen: Englisch 5 ===================== */
 BLOCKS = ['Menschen und Dinge', 'Fragen und Antworten', 'Gewohnheit, jetzt, gestern', 'Uhr, Laute, Länder'];
 const NUMW = ['zero', 'one', 'two', 'three', 'four', 'five', 'six'];
@@ -2050,7 +2084,7 @@ function showSum() {
   const open = COURSE.some((c, i) => !stScore(i).all);
   const lows = COURSE.filter((c, i) => { const s = stScore(i); return s.all && s.m && s.p / s.m < 0.7; });
   if (!open && S.confetti !== t.p) { S.confetti = t.p; save(); confetti(); }
-  const verdict = open ? 'Noch sind nicht alle Stationen bearbeitet.' : pct >= 0.85 ? 'Stark: Das Fundament steht.' : lows.length ? 'Eine solide Grundlage. Bei den gelb markierten Stationen lohnt sich ein zweiter Durchgang.' : 'Eine solide Grundlage.';
+  const verdict = open ? 'Noch sind nicht alle Stationen bearbeitet.' : pct >= 0.85 ? 'Stark: Das sitzt.' : lows.length ? 'Eine solide Grundlage. Bei den gelb markierten Stationen lohnt sich ein zweiter Durchgang.' : 'Eine solide Grundlage.';
   const ring = sv('svg', { viewBox: '0 0 190 190', role: 'img', 'aria-label': `${t.p} von ${t.m} Punkten` },
     sv('circle', { class: 'ring-bg', cx: 95, cy: 95, r: 80 }),
     sv('circle', { class: 'ring', cx: 95, cy: 95, r: 80, 'stroke-dasharray': C.toFixed(1), 'stroke-dashoffset': (C * (1 - pct)).toFixed(1), transform: 'rotate(-90 95 95)' }),
