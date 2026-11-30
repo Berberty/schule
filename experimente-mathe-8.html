@@ -331,33 +331,38 @@ const WEITER = wo => `<p class="sm weiter">Die Messung bleibt offen: Jeder weite
 /* ---------- Experimente Mathematik: Messlabor ----------
    c: { teile:[[key,label]…] (ein oder zwei Reihen), stufen?:{ name, opt:[[wert,label]…], start, neu? }, x:{ name, min, max, step, start?, text(st) },
         X:{ sym, einheit, nk }, Y:{ sym, einheit, nk }, punkt(st) → { X, Y } oder { fehlt:'…' }, szene(st, punkt) → SVG,
-        dia:{ kopf, titel, xmax, xt, ymax, yt }, fit:{ key:{ art:'gerade'|'ausgleich'|'hyperbel'|'linie' } }, min, minText,
-        quot?:{ kopf, f(X,Y), nk, text }, fragen, echt:{ intro, mat, schritte, sicher?, xlab, ylab, xlo, xhi, ylo, yhi, urteil(liste) → HTML } } */
+        dia:{ kopf, titel, xmax, xt, ymax, yt, ymin? }, fit:{ key:{ art:'gerade'|'ausgleich'|'hyperbel'|'parabel'|'linie'|'punkte' } }, min, minText,
+        quot?:{ kopf, f(X,Y), nk, text, fmt?(X,Y) }, zusatz?(d) → HTML über den Fragen, aktion?:{ name, tun(st) }, x darf fehlen (dann nur Stufen), fragen, echt:{ intro, mat, schritte, sicher?, xlab, ylab, xlo, xhi, ylo, yhi, urteil(liste) → HTML, ohne?: true (keine Eingabe eigener Werte) } } */
+const RUHE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DREI = (x, y, c) => `<path d="M${P2(x, y - 5.8)}L${P2(x + 5.4, y + 4)}L${P2(x - 5.4, y + 4)}z" fill="${c}" stroke="#0b1022"/>`;
 const mitEinheit = g => `${M(g.sym)}${g.einheit ? ' in ' + g.einheit : ''}`;
 function MLAB(root, c) {
   const T = c.teile, zwei = T.length > 1, E = c.echt;
-  const st = { c: T[0][0], p: c.stufen ? c.stufen.start : null, x: c.x.start === undefined ? c.x.min : c.x.start, d: {}, e: [], frei: false };
+  const st = { c: T[0][0], p: c.stufen ? c.stufen.start : null, x: !c.x ? 0 : c.x.start === undefined ? c.x.min : c.x.start, d: {}, e: [], frei: false };
   T.forEach(t => st.d[t[0]] = {});
   const xs = k => Object.keys(st.d[k]).map(Number).sort((a, b) => a - b), alle = () => [...new Set([].concat(...T.map(t => xs(t[0]))))].sort((a, b) => a - b);
+  const qz = (x, y) => c.quot.fmt ? c.quot.fmt(x, y) : D(c.quot.f(x, y), c.quot.nk);
   const leer = '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Messwerte.</p>';
   const tabelle = () => { const X = alle(); if (!X.length) return leer; const q = !zwei && c.quot;
-    return `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${mitEinheit(c.Y)}${zwei ? '<br>' + t[1] : ''}</th>`).join('')}${q ? `<th>${c.quot.kopf}</th>` : ''}</tr>${X.map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? D(st.d[t[0]][x], c.Y.nk) : ''}</td>`).join('')}${q ? `<td>${x > 0 ? D(c.quot.f(x, st.d[T[0][0]][x]), c.quot.nk) : ''}</td>` : ''}</tr>`).join('')}</table>`; };
-  const quot = () => `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${c.quot.kopf}<br>${t[1]}</th>`).join('')}</tr>${alle().filter(x => x > 0).map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? D(c.quot.f(x, st.d[t[0]][x]), c.quot.nk) : ''}</td>`).join('')}</tr>`).join('')}</table>`;
+    return `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${mitEinheit(c.Y)}${zwei ? '<br>' + t[1] : ''}</th>`).join('')}${q ? `<th>${c.quot.kopf}</th>` : ''}</tr>${X.map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? D(st.d[t[0]][x], c.Y.nk) : ''}</td>`).join('')}${q ? `<td>${x > 0 ? qz(x, st.d[T[0][0]][x]) : ''}</td>` : ''}</tr>`).join('')}</table>`; };
+  const quot = () => `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${c.quot.kopf}<br>${t[1]}</th>`).join('')}</tr>${alle().filter(x => x > 0).map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? qz(x, st.d[t[0]][x]) : ''}</td>`).join('')}</tr>`).join('')}</table>`;
   /* Achsen wachsen mit, wenn eigene Messwerte über den Rand hinausgehen */
-  const achsen = () => { const a = { xmax: c.dia.xmax, xt: c.dia.xt, ymax: c.dia.ymax, yt: c.dia.yt };
+  const achsen = () => { const a = { xmax: c.dia.xmax, xt: c.dia.xt, ymax: c.dia.ymax, yt: c.dia.yt, ymin: c.dia.ymin || 0 };
     st.e.forEach(([x, y]) => { if (x > a.xmax) a.xmax = Math.ceil(x / a.xt) * a.xt; if (y > a.ymax) a.ymax = Math.ceil(y / a.yt) * a.yt; });
-    while (a.xmax / a.xt > 10) a.xt *= 2; while (a.ymax / a.yt > 10) a.yt *= 2; a.xmax = Math.ceil(a.xmax / a.xt) * a.xt; a.ymax = Math.ceil(a.ymax / a.yt) * a.yt; return a; };
-  const diagramm = () => { const ax = achsen(), X = x => 44 + x * 258 / ax.xmax, Y = y => 210 - y * 180 / ax.ymax; let s = '';
-    for (let x = 0; x <= ax.xmax + 1e-9; x += ax.xt) s += LN(X(x), Y(0), X(x), Y(ax.ymax), '#22305a', 1) + TX(X(x), 226, D(x, 2), 'middle', 'currentColor', 11);
-    for (let y = 0; y <= ax.ymax + 1e-9; y += ax.yt) s += LN(X(0), Y(y), X(ax.xmax), Y(y), '#22305a', 1) + TX(38, Y(y) + 4, D(y, 2), 'end', 'currentColor', 11);
-    s += LN(X(0), Y(0), X(ax.xmax) + 8, Y(0), CL, 1.8) + LN(X(0), Y(0), X(0), Y(ax.ymax) - 8, CL, 1.8) + TX(X(ax.xmax) + 6, 242, SVGT(`${c.X.sym}${c.X.einheit ? ' in ' + c.X.einheit : ''}`), 'end', 'currentColor', 11) + TX(8, 14, SVGT(`${c.Y.sym} in ${c.Y.einheit}`), 'start', 'currentColor', 11);
-    const kurve = (g, col) => { let p = '', auf = true; for (let i = 0; i <= 80; i++) { const x = ax.xmax * i / 80, y = g(x); if (!isFinite(y) || y < -1e-9 || y > ax.ymax * 1.0001) { auf = true; continue; } p += (auf ? 'M' : 'L') + P2(X(x), Y(y)); auf = false; } return p ? `<path d="${p}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="6 4"/>` : ''; };
+    while (a.xmax / a.xt > 10) a.xt *= 2; while ((a.ymax - a.ymin) / a.yt > 10) a.yt *= 2; a.xmax = Math.ceil(a.xmax / a.xt) * a.xt; a.ymax = Math.ceil(a.ymax / a.yt) * a.yt; return a; };
+  const diagramm = () => { const ax = achsen(), X = x => 44 + x * 258 / ax.xmax, Y = y => 210 - (y - ax.ymin) * 180 / (ax.ymax - ax.ymin), Y0 = Y(Math.max(0, ax.ymin)); let s = '';
+    for (let x = 0; x <= ax.xmax + 1e-9; x += ax.xt) s += LN(X(x), Y(ax.ymin), X(x), Y(ax.ymax), '#22305a', 1) + TX(X(x), 226, D(x, 2), 'middle', 'currentColor', 11);
+    for (let y = ax.ymin; y <= ax.ymax + 1e-9; y += ax.yt) s += LN(X(0), Y(y), X(ax.xmax), Y(y), '#22305a', 1) + TX(38, Y(y) + 4, D(y, 2), 'end', 'currentColor', 11);
+    s += LN(X(0), Y0, X(ax.xmax) + 8, Y0, CL, 1.8) + LN(X(0), Y(ax.ymin), X(0), Y(ax.ymax) - 8, CL, 1.8) + TX(X(ax.xmax) + 6, 242, SVGT(`${c.X.sym}${c.X.einheit ? ' in ' + c.X.einheit : ''}`), 'end', 'currentColor', 11) + TX(8, 14, SVGT(`${c.Y.sym}${c.Y.einheit ? ' in ' + c.Y.einheit : ''}`), 'start', 'currentColor', 11);
+    const kurve = (g, col) => { let p = '', auf = true; for (let i = 0; i <= 80; i++) { const x = ax.xmax * i / 80, y = g(x); if (!isFinite(y) || y < ax.ymin - 1e-9 || y > ax.ymax + 1e-9) { auf = true; continue; } p += (auf ? 'M' : 'L') + P2(X(x), Y(y)); auf = false; } return p ? `<path d="${p}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="6 4"/>` : ''; };
     T.forEach(([k], i) => { const col = i ? CB : CY, f = c.fit[k], p = xs(k), y = x => st.d[k][x], q = p.filter(x => x > 0), sum = (l, h) => l.reduce((a, x) => a + h(x), 0);
       if (f.art === 'gerade' && q.length >= 2) { const m = sum(q, x => x * y(x)) / sum(q, x => x * x); s += kurve(x => m * x, col); }
       else if (f.art === 'ausgleich' && p.length >= 2) { const n = p.length, sx = sum(p, x => x), sy = sum(p, y), sxx = sum(p, x => x * x), sxy = sum(p, x => x * y(x)), m = (n * sxy - sx * sy) / (n * sxx - sx * sx), t = (sy - m * sx) / n; s += kurve(x => m * x + t, col); }
       else if (f.art === 'hyperbel' && q.length >= 2) { const k0 = sum(q, x => x * y(x)) / q.length; s += kurve(x => x > 0 ? k0 / x : Infinity, col); }
-      else if (f.art === 'linie' && p.length >= 3) s += `<path d="${p.map((x, n) => (n ? 'L' : 'M') + P2(X(x), Y(Math.min(y(x), ax.ymax)))).join('')}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="6 4"/>`; });
+      else if (f.art === 'parabel' && p.length >= 3) { const S = k2 => sum(p, x => Math.pow(x, k2)), R = k2 => sum(p, x => Math.pow(x, k2) * y(x)), A = [[S(4), S(3), S(2), R(2)], [S(3), S(2), S(1), R(1)], [S(2), S(1), p.length, R(0)]];
+        for (let i = 0; i < 3; i++) { let m = i; for (let r = i + 1; r < 3; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r; [A[i], A[m]] = [A[m], A[i]]; for (let r = 0; r < 3; r++) if (r !== i) { const q0 = A[r][i] / A[i][i]; for (let k2 = i; k2 < 4; k2++) A[r][k2] -= q0 * A[i][k2]; } }
+        const a2 = A[0][3] / A[0][0], b2 = A[1][3] / A[1][1], c2 = A[2][3] / A[2][2]; s += kurve(x => a2 * x * x + b2 * x + c2, col); }
+      else if (f.art === 'linie' && p.length >= 3) s += `<path d="${p.map((x, n) => (n ? 'L' : 'M') + P2(X(x), Y(Math.max(ax.ymin, Math.min(y(x), ax.ymax))))).join('')}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="6 4"/>`; });
     xs(T[0][0]).forEach(x => { s += `<circle cx="${X(x).toFixed(1)}" cy="${Y(st.d[T[0][0]][x]).toFixed(1)}" r="4.6" fill="${CY}" stroke="#0b1022"/>`; });
     if (zwei) xs(T[1][0]).forEach(x => { s += `<rect x="${(X(x) - 4.4).toFixed(1)}" y="${(Y(st.d[T[1][0]][x]) - 4.4).toFixed(1)}" width="8.8" height="8.8" fill="${CB}" stroke="#0b1022"/>`; });
     st.e.forEach(([x, y]) => { s += DREI(X(x), Y(y), CG); });
@@ -366,33 +371,33 @@ function MLAB(root, c) {
     if (st.e.length) leg += DREI(zwei ? 50 : 206, zwei ? 277 : 259, CG) + TX(zwei ? 60 : 216, zwei ? 281 : 262, 'selbst gemessen', 'start', 'currentColor', 11);
     return SK(s + leg, 320, zwei && st.e.length ? 288 : 268, c.dia.titel); };
   const eigen = () => { if (!st.e.length) return ''; const l = st.e.slice().sort((a, b) => a[0] - b[0]);
-    return `<table class="mt"><tr><th>${mitEinheit(c.X)}</th><th>${mitEinheit(c.Y)}</th>${c.quot ? `<th>${c.quot.kopf}</th>` : ''}</tr>${l.map(([x, y]) => `<tr><td>${D(x, 2)}</td><td>${D(y, 2)}</td>${c.quot ? `<td>${x > 0 ? D(c.quot.f(x, y), c.quot.nk) : ''}</td>` : ''}</tr>`).join('')}</table><div class="fb ok" style="margin:.2rem 0 0"><b class="h">Deine Auswertung</b>${E.urteil(l)}</div>`; };
+    return `<table class="mt"><tr><th>${mitEinheit(c.X)}</th><th>${mitEinheit(c.Y)}</th>${c.quot ? `<th>${c.quot.kopf}</th>` : ''}</tr>${l.map(([x, y]) => `<tr><td>${D(x, 2)}</td><td>${D(y, 2)}</td>${c.quot ? `<td>${x > 0 ? qz(x, y) : ''}</td>` : ''}</tr>`).join('')}</table><div class="fb ok" style="margin:.2rem 0 0"><b class="h">Deine Auswertung</b>${E.urteil(l)}</div>`; };
   root.innerHTML = `<div id="sz"></div>
     <div class="card"><h2>Aufbau bedienen</h2>
       ${zwei ? `<div class="chips" role="group" aria-label="Auswahl">${T.map((t, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-c="${t[0]}">${t[1]}</button>`).join('')}</div>` : ''}
       ${c.stufen ? `<p class="sm dim chl">${c.stufen.name}</p><div class="chips" role="group" aria-label="${c.stufen.name}">${c.stufen.opt.map(o => `<button type="button" class="chip${o[0] === st.p ? ' on' : ''}" data-p="${o[0]}">${o[1]}</button>`).join('')}</div>` : ''}
       <p class="sm" id="stl" style="margin:0 0 .3rem"></p>
-      <div class="regler"><button type="button" class="btn ghost" id="um" aria-label="${c.x.name} verringern">−</button><input type="range" id="us" min="${c.x.min}" max="${c.x.max}" step="${c.x.step}" value="${st.x}" aria-label="${c.x.name}"><button type="button" class="btn ghost" id="up" aria-label="${c.x.name} erhöhen">+</button></div>
-      <div class="row"><button type="button" class="btn" id="mess">Messwert eintragen</button><button type="button" class="link" id="neu">Messung neu beginnen</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
+      ${c.x ? `<div class="regler"><button type="button" class="btn ghost" id="um" aria-label="${c.x.name} verringern">−</button><input type="range" id="us" min="${c.x.min}" max="${c.x.max}" step="${c.x.step}" value="${st.x}" aria-label="${c.x.name}"><button type="button" class="btn ghost" id="up" aria-label="${c.x.name} erhöhen">+</button></div>` : ''}
+      <div class="row"><button type="button" class="btn" id="mess">Messwert eintragen</button>${c.aktion ? `<button type="button" class="btn alt" id="akt">${c.aktion.name}</button>` : ''}<button type="button" class="link" id="neu">Messung neu beginnen</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
     <div class="card"><h2>Messtabelle</h2><div id="tb"></div></div>
-    <div class="card" id="dgk"><h2>${c.dia.kopf}</h2><div id="dg"></div><p class="sm dim" style="margin:0">Gestrichelt: die Linie durch deine Messpunkte.</p></div>
+    <div class="card" id="dgk"><h2>${c.dia.kopf}</h2><div id="dg"></div>${T.every(t => c.fit[t[0]].art === 'punkte') ? '' : '<p class="sm dim" style="margin:0">Gestrichelt: die Linie durch deine Messpunkte.</p>'}</div>
     <div class="card"><h2>Auswertung</h2><div id="aw"></div></div>
     <div class="card echt"><h2>Mit echten Dingen</h2><p style="margin:0 0 .2rem">${E.intro}</p>
       <h3>Du brauchst</h3><ul>${E.mat.map(x => `<li>${x}</li>`).join('')}</ul>
       ${E.sicher ? `<div class="fb warn" style="margin:.7rem 0 0"><b class="h">Achtung</b>${E.sicher}</div>` : ''}
       <h3>So geht es</h3><ol>${E.schritte.map(x => `<li>${x}</li>`).join('')}</ol>
-      <h3>Deine Messwerte</h3><p class="sm dim" style="margin:0 0 .4rem">Sie erscheinen als grüne Dreiecke im Diagramm, neben den Punkten vom Bildschirm.</p>
+      ${E.ohne ? '' : `<h3>Deine Messwerte</h3><p class="sm dim" style="margin:0 0 .4rem">Sie erscheinen als grüne Dreiecke im Diagramm, neben den Punkten vom Bildschirm.</p>
       <div class="mw"><label for="ex">${E.xlab}</label><input id="ex" class="nin" inputmode="decimal" autocomplete="off"><b>${c.X.einheit}</b><label for="ey">${E.ylab}</label><input id="ey" class="nin" inputmode="decimal" autocomplete="off"><b>${c.Y.einheit}</b></div>
       <div class="row"><button type="button" class="btn alt" id="eadd">Eintragen</button><button type="button" class="link" id="eneu">Eigene Werte löschen</button><button type="button" class="link" id="edia">Zum Diagramm ↑</button></div>
-      <p class="sm mz" id="ez" aria-live="polite"></p><div id="etb"></div></div>`;
-  const zeig = () => { $('#sz', root).innerHTML = c.szene(st, c.punkt(st)); $('#us', root).value = st.x; $('#stl', root).innerHTML = c.x.text(st); };
+      <p class="sm mz" id="ez" aria-live="polite"></p><div id="etb"></div>`}</div>`;
+  const zeig = () => { $('#sz', root).innerHTML = c.szene(st, c.punkt(st)); if (c.x) $('#us', root).value = st.x; $('#stl', root).innerHTML = (c.x || c.stufen).text(st); };
   const daten = () => { $('#tb', root).innerHTML = tabelle(); $('#dg', root).innerHTML = diagramm(); const n = T.map(t => xs(t[0]).length);
-    if (n.every(v => v >= c.min)) { if (!st.frei) { st.frei = true; $('#aw', root).innerHTML = WEITER('Tabelle, Diagramm und Auswertung') + (zwei && c.quot ? `<p style="margin:0 0 .4rem">${c.quot.text}</p><div id="qt"></div>` : '') + `<div id="fr">${fragenHtml(c.fragen)}</div>`; } if (zwei && c.quot) $('#qt', root).innerHTML = quot(); }
+    if (n.every(v => v >= c.min)) { if (!st.frei) { st.frei = true; $('#aw', root).innerHTML = WEITER('Tabelle, Diagramm und Auswertung') + (zwei && c.quot ? `<p style="margin:0 0 .4rem">${c.quot.text}</p><div id="qt"></div>` : '') + (c.zusatz ? '<div id="zs"></div>' : '') + `<div id="fr">${fragenHtml(c.fragen)}</div>`; } if (zwei && c.quot) $('#qt', root).innerHTML = quot(); if (c.zusatz) $('#zs', root).innerHTML = c.zusatz(st.d); }
     else { st.frei = false; $('#aw', root).innerHTML = `<p class="sm" style="margin:0">${c.minText}<br>${T.map((t, i) => `${zwei ? t[1] + ': ' : ''}${n[i]} von ${c.min}`).join(' · ')}</p>`; } };
-  const rund = x => Math.round(Math.round(x / c.x.step) * c.x.step * 1000) / 1000, mE = (v, g) => D(v, g.nk) + (g.einheit ? ' ' + g.einheit : '');
+  const rund = x => Math.round(Math.round(x / c.x.step) * c.x.step * 1000) / 1000, x0 = () => !c.x ? 0 : c.x.start === undefined ? c.x.min : c.x.start, mE = (v, g) => D(v, g.nk) + (g.einheit ? ' ' + g.einheit : '');
   root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return;
     if (t.dataset.c) { st.c = t.dataset.c; root.querySelectorAll('.chip[data-c]').forEach(b => b.classList.toggle('on', b === t)); $('#mz', root).innerHTML = ''; zeig(); }
-    else if (t.dataset.p) { st.p = +t.dataset.p; root.querySelectorAll('.chip[data-p]').forEach(b => b.classList.toggle('on', b === t)); if (c.stufen.neu) st.x = c.x.start === undefined ? c.x.min : c.x.start; $('#mz', root).innerHTML = ''; zeig(); }
+    else if (t.dataset.p) { st.p = +t.dataset.p; root.querySelectorAll('.chip[data-p]').forEach(b => b.classList.toggle('on', b === t)); if (c.stufen.neu) st.x = x0(); $('#mz', root).innerHTML = ''; zeig(); }
     else if (t.id === 'um') { st.x = Math.max(c.x.min, rund(st.x - c.x.step)); zeig(); } else if (t.id === 'up') { st.x = Math.min(c.x.max, rund(st.x + c.x.step)); zeig(); }
     else if (t.id === 'mess') { const p = c.punkt(st), mz = $('#mz', root);
       if (p.fehlt) { mz.innerHTML = `<span style="color:var(--warn)">${p.fehlt}</span>`; return; }
@@ -400,21 +405,28 @@ function MLAB(root, c) {
       mz.innerHTML = `${neu ? 'Eingetragen' : 'Steht schon in der Tabelle'}: ${zwei ? T.find(q => q[0] === st.c)[1] + ', ' : ''}${M(c.X.sym)} = ${mE(p.X, c.X)}, ${M(c.Y.sym)} = ${mE(p.Y, c.Y)}`; }
     else if (t.id === 'hoch') $('#sz', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
     else if (t.id === 'edia') $('#dgk', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else if (t.id === 'neu') { T.forEach(q => st.d[q[0]] = {}); st.x = c.x.start === undefined ? c.x.min : c.x.start; $('#mz', root).innerHTML = ''; zeig(); daten(); }
+    else if (t.id === 'akt') c.aktion.tun(st);
+    else if (t.id === 'neu') { T.forEach(q => st.d[q[0]] = {}); st.x = x0(); $('#mz', root).innerHTML = ''; zeig(); daten(); }
     else if (t.id === 'eadd') { const x = zahl($('#ex', root).value), y = zahl($('#ey', root).value), ez = $('#ez', root);
       if (isNaN(x) || isNaN(y)) { ez.innerHTML = '<span style="color:var(--warn)">Trage beide Werte als Zahl ein, zum Beispiel 12,5.</span>'; return; }
       if (x < E.xlo || x > E.xhi || y < E.ylo || y > E.yhi) { ez.innerHTML = `<span style="color:var(--warn)">Bitte prüfen: Ein Wert liegt weit außerhalb dessen, was bei diesem Experiment vorkommt. Stimmen die Einheiten (${[c.X.einheit, c.Y.einheit].filter(Boolean).join(', ')})?</span>`; return; }
-      st.e.push([x, y]); $('#ex', root).value = ''; $('#ey', root).value = ''; ez.innerHTML = `Eingetragen: ${M(c.X.sym)} = ${D(x, 2)}${c.X.einheit ? ' ' + c.X.einheit : ''}, ${M(c.Y.sym)} = ${D(y, 2)} ${c.Y.einheit}`; $('#etb', root).innerHTML = eigen(); $('#dg', root).innerHTML = diagramm(); }
+      st.e.push([x, y]); $('#ex', root).value = ''; $('#ey', root).value = ''; ez.innerHTML = `Eingetragen: ${M(c.X.sym)} = ${D(x, 2)}${c.X.einheit ? ' ' + c.X.einheit : ''}, ${M(c.Y.sym)} = ${D(y, 2)}${c.Y.einheit ? ' ' + c.Y.einheit : ''}`; $('#etb', root).innerHTML = eigen(); $('#dg', root).innerHTML = diagramm(); }
     else if (t.id === 'eneu') { st.e = []; $('#ez', root).innerHTML = ''; $('#etb', root).innerHTML = ''; $('#dg', root).innerHTML = diagramm(); }
     else fragenKlick(t, c.fragen, st.d); });
-  $('#us', root).addEventListener('input', ev => { st.x = rund(+ev.target.value); zeig(); });
-  root.querySelectorAll('.mw input').forEach(inp => inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') $('#eadd', root).click(); }));
+  if (c.x) $('#us', root).addEventListener('input', ev => { st.x = rund(+ev.target.value); zeig(); });
+  if (!E.ohne) root.querySelectorAll('.mw input').forEach(inp => inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') $('#eadd', root).click(); }));
   zeig(); daten();
 }
-/* ---------- Experimente Mathematik 8 ---------- */
-const KLASSE = { nr: 8, pfad: 'mathe-8.html', lead: 'Drei Experimente zeigen, woher die Mathematik der 8. Klasse kommt und wozu man sie braucht.' };
+/* ---------- gemeinsame Hilfen der Klassen ---------- */
 const mittel = l => l.reduce((a, b) => a + b, 0) / l.length;
-const WASSER = '#3d8fd6', KUPFER = '#dc8f50';
+const median = l => { const s = l.slice().sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+const WASSER = '#3d8fd6', KUPFER = '#dc8f50', GLAS = '#dfe6fa';
+/* feste Zufallsfolge: bei jedem Besuch dieselben Werte */
+const FOLGE = (seed, n, p) => { let s = seed, k = 0; const l = [0]; for (let i = 1; i <= n; i++) { s = (s * 1103515245 + 12345) % 2147483648; if (s / 2147483648 < p) k++; l.push(k); } return l; };
+let AC = null;
+const TON = f => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 1.25); } catch (e) { } };
+/* ---------- Experimente Mathematik 8 ---------- */
+const KLASSE = { nr: 8, pfad: 'mathe-8.html' };
 
 /* 1 · Der tropfende Wasserhahn: lineare Funktion */
 const HAHN_V = (c, t) => c === 'A' ? Math.round(5 * t * WACKEL(t, 0.7)) : 30 + Math.round(2 * t * WACKEL(t, 2.1));
@@ -425,8 +437,12 @@ const HAHN = { teile: [['A', 'Hahn A · leerer Becher', 'Hahn A'], ['B', 'Hahn B
   szene: (st, p) => { const y0 = 222, k = 2.6, yw = y0 - p.Y * k, bx = 96, bw = 76; let s = '';
     /* Hahn */
     s += `<path d="M20 40H112Q134 40 134 60V70" fill="none" stroke="${CL}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 40V22M56 22H84" stroke="${CL}" stroke-width="5" stroke-linecap="round"/>`;
-    const tr = (x, y) => `<path d="M${x} ${y - 6}Q${x + 4.5} ${y + 1} ${x} ${y + 4}Q${x - 4.5} ${y + 1} ${x} ${y - 6}z" fill="${WASSER}"/>`;
-    s += tr(134, 88) + (yw > 132 ? tr(134, 118) : '');
+    /* Tropfen: hängt kurz am Hahn, fällt bis zum Wasserspiegel (oder Becherboden), Hahn A tropft schneller als Hahn B */
+    const tr = (x, y, inner) => `<path d="M${x} ${y - 6}Q${x + 4.5} ${y + 1} ${x} ${y + 4}Q${x - 4.5} ${y + 1} ${x} ${y - 6}z" fill="#6fb6f2">${inner || ''}</path>`;
+    const ziel = Math.min(yw, y0) - 4, T = st.c === 'A' ? 1 : 2.5, hang = (1 - 0.42 / T).toFixed(2);
+    if (RUHE) s += tr(134, 84) + (ziel > 132 ? tr(134, 116) : '');
+    else s += tr(134, 82, `<animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 ${(ziel - 82).toFixed(1)}" keyTimes="0;${hang};1" dur="${T}s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;0.6 0 1 1"/><animate attributeName="opacity" values="0;1;1" keyTimes="0;${(hang * 0.6).toFixed(2)};1" dur="${T}s" repeatCount="indefinite"/>`)
+      + `<ellipse cx="134" cy="${(ziel + 4).toFixed(1)}" rx="3" ry="1.6" fill="none" stroke="#bfe0ff" stroke-width="1.4"><animate attributeName="rx" values="3;20;20" keyTimes="0;0.5;1" dur="${T}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0;0" keyTimes="0;0.5;1" dur="${T}s" repeatCount="indefinite"/></ellipse>`;
     /* Messbecher mit Skala */
     s += `<rect x="${bx + 2}" y="${yw.toFixed(1)}" width="${bw - 4}" height="${(y0 - yw).toFixed(1)}" fill="${WASSER}" opacity=".75"/>`;
     s += `<path d="M${bx} 58V${y0}Q${bx} ${y0 + 6} ${bx + 6} ${y0 + 6}H${bx + bw - 6}Q${bx + bw} ${y0 + 6} ${bx + bw} ${y0}V58" fill="none" stroke="#dfe6fa" stroke-width="2.4" stroke-linejoin="round"/>`;
@@ -519,15 +535,15 @@ const KREIS = { teile: [['U', 'Umfang']], min: 4,
     urteil: l => { const q = mittel(l.map(p => p[1] / p[0])); return `Bei dir ist ${M('U : d')} im Mittel <b>${D(q, 2)}</b>` + (l.length > 1 ? ` (aus ${l.length} Gegenständen)` : '') + '. ' + (Math.abs(q - Math.PI) <= 0.2 ? `Das passt gut zu ${M('π ≈ 3,1')}.` : 'Erwartet ist rund 3,1. Ist der Durchmesser an der breitesten Stelle gemessen, und lag der Faden straff an?'); } } };
 
 const LABS = [
-  { id: 'hahn', titel: 'Der tropfende Wasserhahn', frage: 'Wie viel Wasser verliert ein tropfender Hahn in einem Jahr?', lb: 'Lernbereich 1 · Lineare Funktionen', bauen: r => MLAB(r, HAHN),
+  { id: 'hahn', titel: 'Der tropfende Wasserhahn', frage: 'Wie viel Wasser verliert ein tropfender Hahn in einem Jahr?', lb: 'Lernbereich 1 · Lineare Funktionen', cfg: HAHN,
     wozu: 'Ein Hahn wie A verliert 300 ml in der Stunde, über 7 Liter am Tag und mehr als 2600 Liter im Jahr. Aus wenigen Minuten Messung lässt sich das hochrechnen, weil der Zusammenhang linear ist. Nach demselben Muster rechnen Handytarif, Taxameter und Stromrechnung: Grundbetrag plus Preis mal Menge.',
     los: ['Wähle einen Hahn und stelle mit dem Regler die Zeit ein. Der Becher füllt sich.', 'Lies den Füllstand ab und trage den Messwert ein.', 'Miss zu mindestens vier Zeiten, dann dasselbe mit dem anderen Hahn.'],
     dahinter: `Tropft ein Hahn gleichmäßig, kommt in jeder Minute gleich viel dazu. Der Graph ist eine Gerade mit der Gleichung ${M('V = m · t + V<sub>0</sub>')}. Die Steigung ${M('m')} ist die Tropfrate, ${M('V<sub>0</sub>')} das Wasser, das am Anfang schon im Becher war. Ist der Becher am Anfang leer, sind Füllstand und Zeit direkt proportional.` },
-  { id: 'wippe', titel: 'Die Münzwippe', frage: 'Wo müssen drei Münzen liegen, damit sie zwei Münzen die Waage halten?', lb: 'Lernbereich 1 · Indirekte Proportionalität', bauen: r => MLAB(r, WIPPE),
+  { id: 'wippe', titel: 'Die Münzwippe', frage: 'Wo müssen drei Münzen liegen, damit sie zwei Münzen die Waage halten?', lb: 'Lernbereich 1 · Indirekte Proportionalität', cfg: WIPPE,
     wozu: 'Auf der Wippe sitzt das leichtere Kind weiter außen. Schraubenschlüssel, Schubkarre und Nussknacker nutzen dasselbe: langer Hebel, kleine Kraft. Indirekt proportional sind auch Geschwindigkeit und Fahrzeit auf einer festen Strecke: doppelt so schnell, halbe Zeit.',
     los: ['Wähle einen Aufbau. Die Münzen links bleiben liegen.', 'Wähle, wie viele Münzen rechts liegen, und verschiebe sie mit dem Regler, bis die Wippe waagrecht steht.', 'Trage das Gleichgewicht ein. Miss mit mindestens vier verschiedenen Anzahlen, dann dasselbe mit dem anderen Aufbau.'],
     dahinter: `Die Wippe steht waagrecht, wenn Anzahl mal Abstand auf beiden Seiten gleich ist. Bleibt die linke Seite fest, gilt rechts ${M('n · d = 12')}: Anzahl und Abstand sind indirekt proportional, der Graph ist eine Hyperbel. Sie erreicht keine der Achsen, denn weder null Münzen noch der Abstand null halten das Gleichgewicht.` },
-  { id: 'kreis', titel: '<span class="kl">π</span> aus der Küche', frage: 'Wie oft passt der Durchmesser eines Kreises in seinen Umfang?', lb: 'Lernbereich 4 · Kreis', bauen: r => MLAB(r, KREIS),
+  { id: 'kreis', titel: '<span class="kl">π</span> aus der Küche', frage: 'Wie oft passt der Durchmesser eines Kreises in seinen Umfang?', lb: 'Lernbereich 4 · Kreis', cfg: KREIS,
     wozu: 'Ein Fahrradtacho zählt nur die Umdrehungen des Rades. Die Strecke berechnet er aus dem Umfang, und der folgt aus dem Durchmesser. Dieselbe Rechnung steckt im Messrad der Vermesser und in jeder Kabeltrommel.',
     los: ['Wähle einen Gegenstand. Sein Durchmesser steht dabei.', 'Rolle ihn mit dem Regler genau eine Umdrehung weit ab: Die gelbe Marke muss wieder unten sein.', 'Die abgerollte Strecke ist der Umfang. Trage sie ein und miss mindestens vier Gegenstände.'],
     dahinter: `Alle Kreise sind zueinander ähnlich: Wird der Durchmesser doppelt so groß, wird es auch der Umfang. Deshalb ist ${M('U : d')} bei jedem Kreis dieselbe Zahl, die Kreiszahl ${M('π = 3,14159…')} Es gilt ${M('U = π · d')}; in Mathematik rechnen wir mit ${M('π ≈ 3,1')}.` },
@@ -538,7 +554,7 @@ const kopf = () => `<div class="top"><a class="logo" href="#">Experi<b>mente</b>
 const ACCL = ['#ff8a4c', '#5aa2ff', '#a58bff', '#3cc6d8', '#ff6f9f', '#5fd17a'];
 function viewStart() {
   app.innerHTML = kopf() + `<div class="eyebrow">Mathematik ${KLASSE.nr} · Experimente</div><h1>Experi<span>mente</span></h1>
-  <p class="lead">${KLASSE.lead} Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
+  <p class="lead">Drei Experimente zeigen, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
   <div class="hub">${LABS.map((l, i) => `<a class="hc" style="--acc:${ACCL[i % ACCL.length]}" href="#${l.id}"><span class="hn">${i + 1}</span><span class="ht"><b>${l.titel}</b><span>${l.frage}</span><small>${l.lb}</small></span><span class="hg">Experiment öffnen&nbsp;→</span></a>`).join('')}</div>
   <div class="card" style="margin-top:.8rem"><h2>Am Bildschirm oder mit echten Dingen</h2><p class="sm" style="margin:0">Jedes Experiment lässt sich hier am Bildschirm durchführen: aufbauen, messen, auswerten. Wer mag, baut es mit Dingen aus dem Haushalt nach und trägt die eigenen Messwerte dazu ein.</p></div>
   <p class="sm dim" style="margin:.2rem 0 .8rem">Gespeichert wird nichts: Deine Werte gelten, solange diese Seite offen ist.</p>
@@ -554,7 +570,7 @@ function viewLab(l) {
   <div id="lab"></div>
   <div class="card"><h2>Was steckt dahinter?</h2><p style="margin:0 0 .6rem">${brk(l.dahinter)}</p><div class="row"><a class="link" href="${KLASSE.pfad}">Grundlagen: Lernpfad Mathematik ${KLASSE.nr}</a></div></div>
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a>${LABS.length > 1 ? `<a class="btn alt" href="#${nx.id}">Nächstes Experiment</a>` : ''}</div>`;
-  window.scrollTo(0, 0); l.bauen($('#lab'));
+  window.scrollTo(0, 0); MLAB($('#lab'), l.cfg);
 }
 /* Navigation: Das Ziel steht in ZIEL, nicht nur in der Adresse. So funktionieren Übersicht und Experimente auch dort, wo die Seite
    eingebettet angezeigt wird (Vorschau, Datei aus einer App) und der Browser Sprünge über die Adresse nicht ausführt. */
