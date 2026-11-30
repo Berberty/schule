@@ -887,6 +887,16 @@ function ptx(c, s, x, y, o = {}) {
 }
 
 /* Kreisbewegung von oben. cfg: Td, style, bodies, showV, showF, fLab, ghost ('v'|'T'|'w'|'f'|'F'), rat, half, many, aAfter, msg, note */
+/* Sitz eines Karussells von oben; mit Farbe sitzt eine Person darauf (Schultern und Kopf). w: Winkel des Sitzes auf der Kreisbahn */
+function sitz(c, x, y, w, col, gr = 2.1, ohne = false) {
+  c.save(); c.translate(x, y); c.rotate(-w); c.scale(gr, gr); c.lineJoin = 'round';
+  const rr = (x0, y0, b, h, r) => { c.beginPath(); c.moveTo(x0 + r, y0); c.lineTo(x0 + b - r, y0); c.quadraticCurveTo(x0 + b, y0, x0 + b, y0 + r); c.lineTo(x0 + b, y0 + h - r); c.quadraticCurveTo(x0 + b, y0 + h, x0 + b - r, y0 + h); c.lineTo(x0 + r, y0 + h); c.quadraticCurveTo(x0, y0 + h, x0, y0 + h - r); c.lineTo(x0, y0 + r); c.quadraticCurveTo(x0, y0, x0 + r, y0); c.closePath(); };
+  if (!ohne) { rr(-9, -13, 18, 26, 5); c.fillStyle = col ? '#c9d3ee' : 'rgba(143,156,192,.5)'; c.fill(); c.strokeStyle = '#0d1630'; c.lineWidth = 1.5; c.stroke();
+  rr(-9, 9, 18, 4, 2); c.fillStyle = col ? '#8f9cc0' : 'rgba(143,156,192,.75)'; c.fill(); }
+  if (col) { c.beginPath(); c.ellipse(0, 0, 7.5, 14, 0, 0, TAU); c.fillStyle = col; c.fill(); c.strokeStyle = '#0d1630'; c.lineWidth = 1.6; c.stroke();
+    c.beginPath(); c.arc(0, 0, 7.5, 0, TAU); c.fillStyle = '#f3d2b3'; c.fill(); c.stroke(); c.beginPath(); c.arc(0, 0, 7.5, Math.PI * 0.5, Math.PI * 1.5, false); c.closePath(); c.fillStyle = '#5a3a22'; c.fill(); }
+  c.restore();
+}
 SC.kreis = (cfg = {}) => ctx => {
   const st = new Stage(ctx), say = sayer(ctx), cx = 360, cy = 250;
   const bodies = cfg.bodies || [{ r: 1, label: cfg.label }], Rm = Math.max(...bodies.map(b => b.r)), S = (cfg.style === 'erde' ? 150 : 168) / Rm, om = TAU / (cfg.Td || 4);
@@ -897,10 +907,13 @@ SC.kreis = (cfg = {}) => ctx => {
     a += om * dt; const R0 = Rm * S;
     st.polar(cx, cy, 228, 4);
     if (cfg.style === 'karussell') {
-      const gd = c.createRadialGradient(cx, cy, 10, cx, cy, R0 + 16); gd.addColorStop(0, '#34477f'); gd.addColorStop(1, '#19254f'); c.fillStyle = gd; c.beginPath(); c.arc(cx, cy, R0 + 16, 0, TAU); c.fill();
-      for (let k = 0; k < 8; k++) { const w = a + k * TAU / 8; seg(c, cx, cy, cx + (R0 + 16) * Math.cos(w), cy - (R0 + 16) * Math.sin(w), COL.grid2, 2, { glow: false }); }
-      circ(c, cx, cy, R0 + 16, COL.amber, 2.5, { a: 0.75 });
-      for (let k = 0; k < 16; k++) { const w = a + k * TAU / 16; ball(c, cx + (R0 + 16) * Math.cos(w), cy - (R0 + 16) * Math.sin(w), 3.2, k % 2 ? COL.amber : COL.coral); }
+      /* Karussell von oben: Drehscheibe in acht Feldern, Lichterkranz am Rand, Sitze auf jeder Bahn, Mast in der Mitte */
+      const RP = R0 + 34;
+      for (let k = 0; k < 8; k++) { c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, RP, -(a + k * TAU / 8), -(a + (k + 1) * TAU / 8), true); c.closePath(); c.fillStyle = k % 2 ? '#3d2a52' : '#243769'; c.fill(); }
+      for (let k = 0; k < 8; k++) { const w = a + k * TAU / 8; seg(c, cx, cy, cx + RP * Math.cos(w), cy - RP * Math.sin(w), '#0d1630', 2, { glow: false }); }
+      if (bodies.length === 1) for (let k = 1; k < 8; k++) { const w = a + k * TAU / 8; sitz(c, cx + R0 * Math.cos(w), cy - R0 * Math.sin(w), w, null); }   /* mehrere Personen: glatte Drehscheibe ohne Sitze */
+      circ(c, cx, cy, RP, COL.amber, 2.5, { a: 0.75 });
+      for (let k = 0; k < 16; k++) { const w = a + k * TAU / 16; ball(c, cx + RP * Math.cos(w), cy - RP * Math.sin(w), 3.2, k % 2 ? COL.amber : COL.coral); }
     }
     if (cfg.style === 'erde') earth(c, cx, cy, R0 - 6, a);
     if (cfg.style === 'rad') { circ(c, cx, cy, R0 + 9, '#3a4670', 11, { glow: false }); circ(c, cx, cy, R0 + 2, COL.ink, 2); for (let k = 0; k < 12; k++) { const w = a + k * TAU / 12; seg(c, cx, cy, cx + R0 * Math.cos(w), cy - R0 * Math.sin(w), COL.ink2, 1.2, { glow: false, a: 0.55 }); } }
@@ -918,9 +931,10 @@ SC.kreis = (cfg = {}) => ctx => {
         const L = R * 0.52; varrow(c, x, y, x + (cx - x) / R * L, y + (cy - y) / R * L, COL.mint, fl, 'Z');
         if (ratio !== null && cfg.ghost === 'F' && i === bodies.length - 1) { const ux = (cx - x) / R, uy = (cy - y) / R, ox = -uy * 20, oy = ux * 20, Lg = clamp(L * ratio, 10, R * 2.05); arrow(c, x + ox, y + oy, x + ox + ux * Lg, y + oy + uy * Lg, COL.pink, { w: 3.5, dash: [8, 6] }); pill(c, 'dein Wert', x + ox * 2.6 + ux * Lg * 0.5, y + oy * 2.6 + uy * Lg * 0.5, COL.pink); }
       }
-      ball(c, x, y, 12, col);
-      if (b.label) pill(c, b.label, x + (x < cx ? -1 : 1) * 46, y + (y < cy ? -22 : 24), col === COL.amber ? COL.ink : col);
+      if (cfg.style === 'karussell') sitz(c, x, y, a, col, bodies.length > 1 ? 1.7 : 2.1, bodies.length > 1); else ball(c, x, y, 12, col);
+      if (b.label) pill(c, b.label, x + (x < cx ? -1 : 1) * (cfg.style === 'karussell' && bodies.length === 1 ? 58 : 46), y + (y < cy ? -1 : 1) * (cfg.style === 'karussell' && bodies.length === 1 ? 36 : 23), col === COL.amber ? COL.ink : col);
     });
+    if (cfg.style === 'karussell') { ball(c, cx, cy, 13, '#8f9cc0', { glow: false }); ball(c, cx, cy, 5, '#0d1630', { glow: false }); } else
     ball(c, cx, cy, 5, COL.ink, { glow: false });
     const gq = cfg.ghost;
     if (ratio !== null && gq && gq !== 'F') {
@@ -1491,7 +1505,7 @@ const kanSl = val => SC.kanone({ slider: { val } });
 const COURSE = [
 /* ---------------- Block I: Kreisbewegungen ---------------- */
 station(0, 'Karussell und Modellauto', 'Umfang, Bahngeschwindigkeit, Umlaufdauer', [
-  G('Kinderkarussell', 'Ein Kinderkarussell hat den Radius $r = 3 m$ und braucht für eine Umdrehung $T = 6 s$. Rechne mit $π ≈ 3$.', K({ Td: 6, style: 'karussell', showV: true, label: 'Kind', note: 'Blick von oben · Echtzeit: eine Runde in 6 s', msg: 'Das Kind am Rand läuft auf einer Kreisbahn.' }), [
+  G('Kinderkarussell', 'Ein Kinderkarussell hat den Radius $r = 3 m$ und braucht für eine Umdrehung $T = 6 s$. Rechne mit $π ≈ 3$.', K({ Td: 6, style: 'karussell', showV: true, label: 'Kind', note: 'Echtzeit: eine Runde in 6 s', msg: 'Blick von oben auf das Karussell: Das Kind sitzt außen und bewegt sich auf einer Kreisbahn.' }), [
     n('Berechne den Weg einer Runde, also den Kreisumfang.', '$U$', 18, 'm', '$U = 2π·r$', '$U = 2·3·3 m = 18 m$', { lo: 17.5, hi: 19 }),
     n('Berechne die Bahngeschwindigkeit eines Kindes am Rand.', '$v$', 3, 'm/s', 'Weg einer Runde geteilt durch die Zeit einer Runde.', '$v = {2π·r|T} = {18 m|6 s} = 3 m/s$ (genau: $π$ m/s)', { lo: 2.9, hi: 3.2, sc: K({ Td: 6, style: 'karussell', showV: true, label: 'Kind', ghost: 'v', note: 'Blick von oben · Echtzeit: eine Runde in 6 s' }) })]),
   G('Modellauto', 'Ein Modellauto fährt mit $v = 6 m/s$ auf einer Kreisbahn mit $r = 2 m$. Rechne mit $π ≈ 3$.', K({ Td: 2, showV: true, label: 'Auto', note: 'Echtzeit', msg: 'Der blaue Pfeil zeigt die Bahngeschwindigkeit.' }), [
