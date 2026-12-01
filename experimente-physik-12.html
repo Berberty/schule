@@ -282,8 +282,9 @@ h3.kap span{display:grid;place-items:center;width:1.5rem;height:1.5rem;border-ra
 .ht .tg .tag{margin-bottom:.25rem}
 
 /* Ablesen: Anzeigen im Bild und die neue Tabellenzeile leuchten kurz auf */
-#sz.lies .anz rect{animation:lies 1.1s ease-out}
-#sz.lies svg{animation:liesr 1.1s ease-out}
+#sz.lies .anz rect,#dsz.lies .anz rect{animation:lies 1.1s ease-out}
+#sz.lies svg,#dsz.lies svg{animation:liesr 1.1s ease-out}
+.mw input.neu{animation:neuz 1.6s ease-out}
 @keyframes lies{0%,35%{stroke:#ffc52e;stroke-width:3.5;fill:#2e2600}100%{stroke:#2c3b66;stroke-width:1;fill:#04101c}}
 @keyframes liesr{0%,30%{box-shadow:0 0 0 2px rgba(255,197,46,.75)}100%{box-shadow:0 0 0 2px rgba(255,197,46,0)}}
 table.mt tr.neu td{animation:neuz 1.6s ease-out}
@@ -376,7 +377,7 @@ function AUFBAU(el, c) { const st = c.st;
   const zeig = () => { $('#dsz', el).innerHTML = c.szene(st); el.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', String(st[b.dataset.g]) === b.dataset.v)); $('#dz', el).innerHTML = c.nach ? c.nach(st) : ''; if (c.text) c.knoepfe.forEach(k => { const t = c.text(k[0], st); if (t) $('#' + k[0], el).textContent = t; }); };
   const lauf = f => { const takt = () => { if (!el.isConnected) return; const w = f(JETZT()); zeig(); if (w !== false) requestAnimationFrame(takt); }; requestAnimationFrame(takt); };
   el.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.classList.contains('chip')) { const v = t.dataset.v; st[t.dataset.g] = isNaN(+v) ? v : +v; if (c.wahl) c.wahl(st, t.dataset.g); zeig(); } else if (c.klick) c.klick(t.id, st, zeig, lauf); });
-  zeig(); }
+  zeig(); return { st, zeig }; }
 /* Tiefstellung für Text in Skizzen: <sub> ist innerhalb von SVG nicht erlaubt und würde das Bild abbrechen */
 const SVGT = t => t.replace(/<sub>(.*?)<\/sub>(.*)$/, '<tspan dy="3" font-size="8">$1</tspan><tspan dy="-3">$2</tspan>');
 /* Hinweis über der Auswertung: Die Messung bleibt offen */
@@ -449,6 +450,7 @@ const EXPS = [
     sicher: 'Nichts aus Metall ins Gerät, auch keine Alufolie. Das Gerät nie leer laufen lassen. Geschmolzene Schokolade ist heiß.',
     schritte: ['Nimm den Drehteller und das Drehkreuz heraus, damit die Schokolade ruht.', 'Lege die Schokolade ohne Verpackung auf den umgedrehten Teller und erhitze sie bei voller Leistung 20 bis 30 Sekunden.', 'Sobald die ersten Stellen glänzen: herausnehmen und den Abstand zwischen den Mitten zweier benachbarter Schmelzstellen messen.', 'Lies die Frequenz vom Typenschild ab; meist sind es 2450 MHz.'],
     digi: { los: ['Die Tafel Schokolade liegt ruhig in der Mikrowelle, ohne Drehteller. Lies die Frequenz vom Typenschild ab.', 'Tippe auf „Erhitzen“. An einigen Stellen schmilzt die Schokolade zuerst.', 'Lies am Lineal ab, wie weit die Mitten zweier benachbarter Schmelzstellen auseinanderliegen, und trage Abstand und Frequenz unten ein.'],
+      lies: st => { const ok = st.p >= 1, w = [['f', 2450, 'Typenschild']]; if (ok) w.push(['d', 6.1, 'Lineal, von grünem Strich zu grünem Strich']); return { w, leer: ok ? [] : ['d'], fehlt: ok ? '' : 'Erhitze die Tafel, bis die Schmelzstellen zu sehen sind.' }; },
       bau: el => AUFBAU(el, { st: { p: 0, an: 0 }, knoepfe: [['heiz', '30 Sekunden erhitzen'], ['neu', 'Neue Tafel', 'ghost']],
         klick: (id, st, zeig, lauf) => { if (id === 'neu') { st.p = 0; st.an = 0; zeig(); return; } if (st.an || st.p >= 1) return; const t0 = JETZT(); st.an = 1; lauf(n => { st.p = Math.min(1, (n - t0) / 1600); if (st.p >= 1) { st.an = 0; return false; } }); },
         nach: st => st.p >= 1 ? 'Die grünen Striche markieren die Mitten der Schmelzstellen.' : '',
@@ -470,6 +472,7 @@ const EXPS = [
     schritte: ['Nimm eine magnetische Handyhülle ab und lege das Handy flach auf den Tisch.', 'Starte in phyphox das „Magnetometer“. Lies den Betrag des Feldes und die z-Komponente ab; z steht senkrecht zum Display.', 'Drehe das Handy flach auf dem Tisch im Kreis. Betrag und z-Komponente bleiben gleich, x und y ändern sich.'],
     phy: 'Hänge eine magnetisierte Nähnadel waagrecht ausbalanciert an einen Faden: Sie stellt sich in Nord-Süd-Richtung ein und kippt mit dem Nordende nach unten.',
     digi: { los: ['Das Handy liegt flach auf dem Tisch. Rechts steht, was das Magnetometer in phyphox anzeigt.', 'Tippe auf „Handy weiterdrehen“ und beobachte, welche Werte sich ändern und welche gleich bleiben.', 'Trage den Betrag des Feldes und die z-Komponente ohne Vorzeichen unten ein.'],
+      lies: () => ({ w: [['B', 48, 'Magnetometer, Betrag'], ['z', 43, 'Magnetometer, z ohne Vorzeichen']] }),
       bau: el => AUFBAU(el, { st: { phi: 0 }, knoepfe: [['dreh', 'Handy weiterdrehen']], klick: (id, st, zeig) => { st.phi = (st.phi + 45) % 360; zeig(); },
         nach: st => st.phi ? `Das Handy ist um ${st.phi}° gedreht.` : '',
         szene: st => { const H = 21.3, r = st.phi * Math.PI / 180, bx = -H * Math.sin(r), by = H * Math.cos(r), f = v => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1).replace('.', ',').replace('-', '−');
@@ -746,7 +749,7 @@ function viewExp(e) {
   <p class="lead">${e.frage}</p>
   ${dg ? `<div class="modus" role="group" aria-label="Art der Durchführung"><button type="button" class="mchip on" data-m="d">Am Bildschirm</button><button type="button" class="mchip" data-m="r">In Wirklichkeit</button></div>
   <div id="md"><div class="card"><h2>So geht es am Bildschirm</h2><ol>${dg.los.map(x => `<li>${x}</li>`).join('')}</ol></div><div id="digi"></div></div><div id="mr" hidden>${echt}</div>` : echt}
-  <div class="card"><h2>Deine Messwerte</h2>${dg ? '<p class="sm" id="mwh" style="margin:0 0 .6rem"></p>' : ''}
+  <div class="card"><h2>Deine Messwerte</h2>${dg ? '<p class="sm" id="mwh" style="margin:0 0 .6rem"></p><div id="ablz"><div class="row" style="margin:0 0 .4rem"><button class="btn alt" id="abl" type="button">Ablesen und eintragen</button></div><p class="sm mz" id="abm" aria-live="polite" style="margin:0 0 .7rem"></p></div>' : ''}
     <div class="mw">${e.ein.map(f => `<label for="in-${f.k}">${f.lab}</label><input id="in-${f.k}" inputmode="decimal" autocomplete="off" placeholder="${f.ph || ''}" aria-label="${f.lab.replace(/<[^>]+>/g, '')}"><b>${f.unit}</b>`).join('')}</div>
     <div class="row"><button class="btn" id="ausw" type="button">Auswerten</button></div>
     <div id="erg" aria-live="polite"></div></div>
@@ -754,9 +757,26 @@ function viewExp(e) {
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a>${EXPS.length > 1 ? `<a class="btn alt" href="#${EXPS[(i + 1) % EXPS.length].id}">Anderes Experiment</a>` : ''}</div>`;
   /* Zwei Wege zum selben Ergebnis: erst am Bildschirm, dann in Wirklichkeit. Die Auswertung ist dieselbe. */
   const setM = m => { modus = m; $('#md').hidden = m !== 'd'; $('#mr').hidden = m !== 'r'; app.querySelectorAll('.mchip').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-    $('#mwh').textContent = m === 'd' ? 'Lies die Werte im Bild ab und trage sie ein.' : 'Trage ein, was du in Wirklichkeit gemessen hast.';
+    $('#mwh').textContent = m === 'd' ? 'Ein Druck auf „Ablesen und eintragen“ liest die Geräte im Bild ab und trägt die Werte ein. Du kannst sie auch selbst ablesen und eintippen.' : 'Trage ein, was du in Wirklichkeit gemessen hast.';
+    $('#ablz').hidden = m !== 'd'; $('#abm').innerHTML = ''; satz = null;
     e.ein.forEach(f => { const inp = $('#in-' + f.k); inp.value = ''; inp.placeholder = m === 'd' ? '' : (f.ph || ''); }); $('#erg').innerHTML = ''; };
-  if (dg) { setM('d'); dg.bau($('#digi')); app.querySelector('.modus').addEventListener('click', ev => { const t = ev.target.closest('.mchip'); if (t && t.dataset.m !== modus) setM(t.dataset.m); }); }
+  let satz = null;
+  if (dg) { const ger = dg.bau($('#digi')) || {}; setM('d');
+    /* Ablesen per Knopfdruck: lies() liefert { w: [[Feld, Wert, wo abgelesen]…], fehlt?, satz?, leer?, weiter? } */
+    const lese = () => ger.lies ? ger.lies() : dg.lies ? dg.lies(ger.st, ger.zeig) : null, txt = v => String(v).replace('.', ','), nackt = s => s.replace(/<[^>]+>/g, '');
+    $('#abl').addEventListener('click', () => {
+      let r = lese(); if (!r) return;
+      if (r.weiter && r.w.every(([k, v]) => $('#in-' + k).value === txt(v)) && r.weiter()) r = lese();
+      if (r.satz !== undefined && r.satz !== satz) { if (satz !== null) e.ein.forEach(f => { $('#in-' + f.k).value = ''; }); satz = r.satz; }
+      (r.leer || []).forEach(k => { $('#in-' + k).value = ''; });
+      r.w.forEach(([k, v]) => { const i = $('#in-' + k); i.value = txt(v); i.classList.remove('neu'); void i.offsetWidth; i.classList.add('neu'); });
+      const z = $('#dsz', app); if (z) { z.classList.remove('lies'); void z.offsetWidth; z.classList.add('lies'); }
+      const un = k => { const u = e.ein.find(f => f.k === k).unit; return u ? ' ' + u : ''; }, offen = e.ein.filter(f => $('#in-' + f.k).value.trim() === '');
+      $('#abm').innerHTML = (r.w.length ? '<b>Abgelesen und eingetragen</b> – ' + r.w.map(([k, v, q]) => `${q}: ${txt(v)}${un(k)}`).join(' · ') + '. ' : '')
+        + (r.fehlt ? r.fehlt : offen.length ? 'Noch offen: ' + offen.map(f => nackt(f.lab)).join(', ') + '.' + (r.weiter ? ' Der nächste Druck stellt weiter und liest wieder ab.' : '') : 'Alle Werte sind eingetragen: Jetzt auswerten.');
+      $('#erg').innerHTML = '';
+    });
+    app.querySelector('.modus').addEventListener('click', ev => { const t = ev.target.closest('.mchip'); if (t && t.dataset.m !== modus) setM(t.dataset.m); }); }
   window.scrollTo(0, 0);
   const go = () => {
     const v = {}, erg = $('#erg'); let fehlt = null, raus = null;
