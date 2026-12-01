@@ -425,6 +425,11 @@ const WASSER = '#3d8fd6', KUPFER = '#dc8f50', GLAS = '#dfe6fa';
 const FOLGE = (seed, n, p) => { let s = seed, k = 0; const l = [0]; for (let i = 1; i <= n; i++) { s = (s * 1103515245 + 12345) % 2147483648; if (s / 2147483648 < p) k++; l.push(k); } return l; };
 let AC = null;
 const TON = f => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 1.25); } catch (e) { } };
+/* zwei Würfel, feste Zufallsfolge: Häufigkeit jeder Augensumme nach n Würfen */
+const WUERFE = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let k = 2; k <= 12; k++) h[k] = 0; for (let i = 0; i < n; i++) h[z() + z()]++; return h; };
+/* Binomialverteilung: P(X ≥ k); zehn Würfel: Häufigkeit jeder Augensumme nach n Durchgängen (feste Zufallsfolge) */
+const BINAB = (n, p, k) => { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); c = c * (n - i) / (i + 1); } return s; };
+const ZEHN = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < 10; j++) t += z(); h[t] = (h[t] || 0) + 1; } return h; };
 /* ---------- Experimente Mathematik 7 ---------- */
 const KLASSE = { nr: 7, pfad: 'mathe-7.html' };
 
@@ -526,13 +531,44 @@ const LABS = [
     los: ['Wähle eine Hand und stelle mit dem Regler den Versuch ein.', 'Lies die Fallstrecke an der Hand ab und trage sie ein.', 'Miss alle neun Versuche, dann dasselbe mit der anderen Hand.'],
     dahinter: 'Der Median ist der mittlere Wert einer der Größe nach geordneten Liste: Die Hälfte der Werte liegt darunter, die Hälfte darüber. Anders als das arithmetische Mittel reagiert er kaum auf einzelne Ausreißer. Je länger das Lineal fällt, desto länger war die Reaktionszeit.' },
 ];
+/* ---------- Mathematik 7: weiteres Kapitel ---------- */
+const thW = (c, f) => { const r = c === 'H' ? 5 : 3, x = r * Math.cos(f * Math.PI / 180), y = r * Math.sin(f * Math.PI / 180), a = [-5 - x, -y], b = [5 - x, -y]; return Math.round(Math.acos((a[0] * b[0] + a[1] * b[1]) / Math.hypot(a[0], a[1]) / Math.hypot(b[0], b[1])) * 1800 / Math.PI) / 10; };
+const THALES = { teile: [['H', 'C auf dem Halbkreis', 'C auf dem Halbkreis'], ['I', 'C innerhalb des Halbkreises', 'C innerhalb']], min: 5,
+  x: { name: 'Lage von C', min: 20, max: 160, step: 10, start: 60, text: st => `Der Punkt C steht bei <b>${st.x}°</b>, gemessen am Mittelpunkt M.` },
+  X: { sym: 'φ', einheit: '°', nk: 0 }, Y: { sym: 'γ', einheit: '°', nk: 1 },
+  punkt: st => ({ X: st.x, Y: thW(st.c, st.x) }),
+  szene: (st, p) => { const k = 24, cx = 160, yb = 178, r = (st.c === 'H' ? 5 : 3) * k, f = st.x * Math.PI / 180, C = [cx + r * Math.cos(f), yb - r * Math.sin(f)], A = [cx - 5 * k, yb], B = [cx + 5 * k, yb]; let s = '';
+    s += `<path d="M${A[0]} ${yb}A${5 * k} ${5 * k} 0 0 1 ${B[0]} ${yb}" fill="none" stroke="${GLAS}" stroke-width="1.8"/>` + (st.c === 'I' ? `<path d="M${cx - r} ${yb}A${r} ${r} 0 0 1 ${cx + r} ${yb}" fill="none" stroke="#56618a" stroke-dasharray="4 4"/>` : '') + LN(A[0], yb, B[0], yb, GLAS, 1.8);
+    s += `<path d="M${A[0]} ${yb}L${C[0].toFixed(1)} ${C[1].toFixed(1)}L${B[0]} ${yb}" fill="rgba(255,197,46,.12)" stroke="${CY}" stroke-width="2" stroke-linejoin="round"/>`;
+    const u = [A[0] - C[0], A[1] - C[1]], v = [B[0] - C[0], B[1] - C[1]], nu = Math.hypot(u[0], u[1]), nv = Math.hypot(v[0], v[1]), q = 16;
+    s += Math.abs(p.Y - 90) < 0.05 ? `<path d="M${(C[0] + u[0] / nu * q).toFixed(1)} ${(C[1] + u[1] / nu * q).toFixed(1)}l${(v[0] / nv * q).toFixed(1)} ${(v[1] / nv * q).toFixed(1)}l${(-u[0] / nu * q).toFixed(1)} ${(-u[1] / nu * q).toFixed(1)}" fill="none" stroke="${CG}" stroke-width="1.8"/>` : `<path d="M${(C[0] + u[0] / nu * q).toFixed(1)} ${(C[1] + u[1] / nu * q).toFixed(1)}A${q} ${q} 0 0 0 ${(C[0] + v[0] / nv * q).toFixed(1)} ${(C[1] + v[1] / nv * q).toFixed(1)}" fill="none" stroke="${CR}" stroke-width="1.8"/>`;
+    s += `<circle cx="${cx}" cy="${yb}" r="3" fill="${GLAS}"/><circle cx="${C[0].toFixed(1)}" cy="${C[1].toFixed(1)}" r="5" fill="${CY}" stroke="#0b1022"/>` + TX(A[0] - 4, yb + 16, 'A', 'middle', 'currentColor', 12) + TX(B[0] + 4, yb + 16, 'B', 'middle', 'currentColor', 12) + TX(cx, yb + 16, 'M', 'middle', 'currentColor', 12) + TX(C[0], C[1] - 10, 'C', 'middle', CY, 12);
+    s += ANZ(116, 4 + 18, 88, `${D(p.Y, 1)}°`, 'Winkel γ bei C');
+    return SK(s, 320, 204, 'Ein Halbkreis über der Strecke AB; der Punkt C bildet mit A und B ein Dreieck, markiert ist der Winkel bei C'); },
+  dia: { kopf: 'γ über der Lage von C', titel: 'Winkel bei C über der Lage von C', xmax: 180, xt: 30, ymax: 180, yt: 30 }, fit: { H: { art: 'ausgleich' }, I: { art: 'linie' } },
+  minText: 'Für die Auswertung brauchst du je Fall mindestens fünf verschiedene Lagen von C.',
+  fragen: [
+    { q: 'Wie groß ist der Winkel γ, wenn C auf dem Halbkreis liegt?', num: 90, tol: 0.5, unit: '°', tip: 'Sieh in die Messtabelle: Ändert sich der Wert, wenn C wandert?', ok: 'Immer 90°, wo auch immer C auf dem Halbkreis liegt. Das ist der Satz des Thales.' },
+    { q: 'Was gilt, wenn C innerhalb des Halbkreises liegt?', opt: [['γ ist größer als 90°.', null], ['γ ist kleiner als 90°.', 'Sieh in die Messtabelle. Kleiner als 90° wird der Winkel erst außerhalb des Halbkreises.'], ['γ bleibt 90°.', 'Sieh in die Messtabelle: Die Werte für „C innerhalb“ sind andere.']], ok: 'Innerhalb ist der Winkel stumpf, außerhalb spitz, genau auf dem Halbkreis ein rechter. Das ist die Umkehrung: Ein rechter Winkel über AB liegt immer auf dem Halbkreis.' },
+    { q: 'Warum ist der Winkel auf dem Halbkreis ein rechter?', opt: [[`M ist von A, B und C gleich weit entfernt. Die Strecke MC zerlegt das Dreieck in zwei gleichschenklige Dreiecke; daraus folgt ${M('2 · α + 2 · β = 180°')}.`, null], ['Weil der Halbkreis halb so groß ist wie der Kreis, 180° : 2.', 'Die Zahl stimmt, die Begründung nicht: Sie erklärt nicht, warum der Winkel bei jeder Lage von C gleich ist.'], ['Weil das Dreieck gleichschenklig ist.', 'Das Dreieck ABC ist nur gleichschenklig, wenn C genau über M steht.']], ok: `Bei C treffen sich ${M('α')} und ${M('β')}, also ist ${M('γ = α + β = 90°')}.` },
+    { q: 'Schiebt man die rechtwinklige Ecke eines Blattes zwischen zwei Stecknadeln A und B hin und her, wandert die Ecke. Auf welcher Linie?', opt: [['Auf einem Halbkreis über AB.', null], ['Auf einer Geraden parallel zu AB.', 'Auf einer Parallelen wäre der Winkel bei C nicht überall gleich groß.'], ['Auf der Mittelsenkrechten von AB.', 'Dort wäre das Dreieck gleichschenklig, der Winkel aber je nach Höhe verschieden.']], ok: 'So zeichnen Handwerker ohne Zirkel einen Halbkreis, und so prüft man umgekehrt, ob eine Ecke wirklich rechtwinklig ist.' },
+  ],
+  echt: { intro: 'Ein Blatt Papier und zwei Stecknadeln genügen.', mat: ['ein Blatt Papier mit rechtwinkliger Ecke', 'zwei Stecknadeln, eine weiche Unterlage und einen Stift', 'ein Geodreieck'],
+    schritte: ['Stecke die Nadeln im Abstand von 10 cm ein.', 'Schiebe die Ecke des Blattes so zwischen die Nadeln, dass beide Kanten anliegen, und markiere die Ecke. Wiederhole das an vielen Stellen.', 'Miss für einige Marken den Winkel am Mittelpunkt und den Winkel bei C und trage sie hier ein.'],
+    xlab: 'Lage von C (Winkel bei M)', ylab: 'Winkel γ bei C', xlo: 1, xhi: 179, ylo: 1, yhi: 179,
+    urteil: l => { const m = mittel(l.map(p => p[1])); return `Dein Winkel bei C beträgt im Mittel <b>${D(m, 1)}°</b>. ` + (Math.abs(m - 90) <= 3 ? 'Das passt zum Satz des Thales.' : 'Erwartet sind 90°. Liegen deine Marken wirklich auf dem Halbkreis über AB?'); } } };
+LABS.push({ id: 'thales', titel: 'Immer 90 Grad', frage: 'Wie groß ist der Winkel in einem Dreieck, dessen Ecke auf einem Halbkreis wandert?', lb: 'Lernbereich 4 · Dreiecke', cfg: THALES,
+  wozu: 'Rechte Winkel braucht man auf jeder Baustelle und in jeder Werkstatt. Mit dem Satz des Thales lassen sie sich ohne Winkelmesser herstellen und prüfen: Ein Halbkreis genügt. Auch die Tangente an einen Kreis konstruiert man so.',
+  los: ['Wähle, ob C auf dem Halbkreis oder innerhalb liegt.', 'Verschiebe C mit dem Regler und lies den Winkel bei C ab.', 'Trage mindestens fünf Lagen ein, dann dasselbe für den anderen Fall.'],
+  dahinter: `Liegt C auf dem Halbkreis über AB, dann ist der Winkel bei C ein rechter (Satz des Thales). Der Grund: M ist von allen drei Ecken gleich weit entfernt, die Dreiecke AMC und MBC sind gleichschenklig. Die Winkelsumme im Dreieck ABC liefert ${M('2 · α + 2 · β = 180°')}.` });
+LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
 /* ---------- Ansichten ---------- */
 const app = $('#app');
 const kopf = () => `<div class="top"><a class="logo" href="#">Experi<b>mente</b></a><a class="link" href="index.html">Alle Lernseiten</a></div>`;
 const ACCL = ['#ff8a4c', '#5aa2ff', '#a58bff', '#3cc6d8', '#ff6f9f', '#5fd17a'];
 function viewStart() {
   app.innerHTML = kopf() + `<div class="eyebrow">Mathematik ${KLASSE.nr} · Experimente</div><h1>Experi<span>mente</span></h1>
-  <p class="lead">Drei Experimente zeigen, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
+  <p class="lead">${['', 'Ein Experiment zeigt', 'Zwei Experimente zeigen', 'Drei Experimente zeigen', 'Vier Experimente zeigen', 'Fünf Experimente zeigen', 'Sechs Experimente zeigen'][LABS.length] || LABS.length + ' Experimente zeigen'}, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
   <div class="hub">${LABS.map((l, i) => `<a class="hc" style="--acc:${ACCL[i % ACCL.length]}" href="#${l.id}"><span class="hn">${i + 1}</span><span class="ht"><b>${l.titel}</b><span>${l.frage}</span><small>${l.lb}</small></span><span class="hg">Experiment öffnen&nbsp;→</span></a>`).join('')}</div>
   <div class="card" style="margin-top:.8rem"><h2>Am Bildschirm oder mit echten Dingen</h2><p class="sm" style="margin:0">Jedes Experiment lässt sich hier am Bildschirm durchführen: aufbauen, messen, auswerten. Wer mag, baut es mit Dingen aus dem Haushalt nach und trägt die eigenen Messwerte dazu ein.</p></div>
   <p class="sm dim" style="margin:.2rem 0 .8rem">Gespeichert wird nichts: Deine Werte gelten, solange diese Seite offen ist.</p>
