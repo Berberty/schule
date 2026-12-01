@@ -280,6 +280,15 @@ h3.kap span{display:grid;place-items:center;width:1.5rem;height:1.5rem;border-ra
 .fb.wirk{margin-top:.8rem}
 .tag.bs{color:#ffc52e}
 .ht .tg .tag{margin-bottom:.25rem}
+
+/* Ablesen: Anzeigen im Bild und die neue Tabellenzeile leuchten kurz auf */
+#sz.lies .anz rect{animation:lies 1.1s ease-out}
+#sz.lies svg{animation:liesr 1.1s ease-out}
+@keyframes lies{0%,35%{stroke:#ffc52e;stroke-width:3.5;fill:#2e2600}100%{stroke:#2c3b66;stroke-width:1;fill:#04101c}}
+@keyframes liesr{0%,30%{box-shadow:0 0 0 2px rgba(255,197,46,.75)}100%{box-shadow:0 0 0 2px rgba(255,197,46,0)}}
+table.mt tr.neu td{animation:neuz 1.6s ease-out}
+@keyframes neuz{0%,40%{background:rgba(255,197,46,.28)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){#sz.lies .anz rect,#sz.lies svg,table.mt tr.neu td{animation-duration:.01s}}
 </style>
 </head>
 <body>
@@ -325,7 +334,10 @@ const fragenKlick = (t, F, d) => { const text = f => typeof f.ok === 'function' 
   return false; };
 /* Gemeinsame Zeichenhilfen der Labore */
 const WACKEL = (x, ph) => 1 + 0.015 * Math.sin(37 * x + ph);   /* bis 1,5 % Abweichung, bei gleicher Einstellung immer gleich */
-const ANZ = (x, y, w, txt, lab) => `<rect x="${x}" y="${y}" width="${w}" height="22" rx="4" fill="#04101c" stroke="#2c3b66"/>` + TX(x + w / 2, y + 16, txt, 'middle', CG, 13) + (lab ? TX(x + w / 2, y - 5, lab, 'middle', 'currentColor', 11) : '');
+const ANZ = (x, y, w, txt, lab) => `<g class="anz"><rect x="${x}" y="${y}" width="${w}" height="22" rx="4" fill="#04101c" stroke="#2c3b66"/>` + TX(x + w / 2, y + 16, txt, 'middle', CG, 13) + (lab ? TX(x + w / 2, y - 5, lab, 'middle', 'currentColor', 11) : '') + '</g>';
+/* Ablesen sichtbar machen: Die Anzeigen im Bild leuchten auf; ANZTXT liefert [Beschriftung, Wert] jeder Anzeige */
+const BLITZ = root => { const z = $('#sz', root); if (!z) return; z.classList.remove('lies'); void z.offsetWidth; z.classList.add('lies'); };
+const ANZTXT = root => [...root.querySelectorAll('#sz .anz')].map(g => { const t = g.querySelectorAll('text'); return [t[1] ? t[1].textContent : '', t[0].innerHTML.replace(/<tspan[^>]*font-size="8"[^>]*>(.*?)<\/tspan>/g, '<sub>$1</sub>').replace(/<\/?tspan[^>]*>/g, '')]; });
 const P2 = (x, y) => `${x.toFixed(1)} ${y.toFixed(1)}`;
 const STR = (x1, y1, x2, y2, o = 1, w = 2.6, c = CY) => `<path d="M${P2(x1, y1)}L${P2(x2, y2)}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" opacity="${o}"/>`;
 /* ---------- Beobachtungslabor: Auswahlgruppen, Bild, Beobachtungstabelle, Auswertung ----------
@@ -336,16 +348,17 @@ function BEOB(root, c) {
   const L = k => { const g = c.gruppen.find(x => x.k === k); return g.opt.find(o => o[0] === st.s[k])[1]; }, key = () => c.gruppen.map(g => st.s[g.k]).join('|');
   root.innerHTML = `<div id="sz"></div>
     <div class="card"><h2>Aufbau bedienen</h2>${c.gruppen.map(g => `<p class="sm" style="margin:0 0 .35rem">${g.name}</p><div class="chips" role="group" aria-label="${g.name}">${g.opt.map((o, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-g="${g.k}" data-k="${o[0]}">${o[1]}</button>`).join('')}</div>`).join('')}
-      <div class="row"><button type="button" class="btn" id="mess">Beobachtung eintragen</button><button type="button" class="link" id="neu">Neu beginnen</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
+      <p class="sm dim" style="margin:0 0 .5rem">Jede Auswahl wird sofort beobachtet und in die Tabelle eingetragen.</p><div class="row"><button type="button" class="btn ghost" id="mess">Diese Einstellung eintragen</button><button type="button" class="link" id="neu">Neu beginnen</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
     <div class="card"><h2>Beobachtungen</h2><div id="tb"></div></div><div class="card"><h2>Auswertung</h2><div id="aw"></div></div>`;
   const zeig = () => { $('#sz', root).innerHTML = c.szene(st.s); root.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', st.s[b.dataset.g] === b.dataset.k)); };
-  const daten = () => { $('#tb', root).innerHTML = st.d.length ? `<table class="mt bt"><tr>${c.kopf.map(h => `<th>${h}</th>`).join('')}</tr>${st.d.map(r => `<tr>${r.z.map(z => `<td>${z}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Beobachtungen.</p>';
+  const daten = () => { $('#tb', root).innerHTML = st.d.length ? `<table class="mt bt"><tr>${c.kopf.map(h => `<th>${h}</th>`).join('')}</tr>${st.d.map(r => `<tr${r.k === st.neu ? ' class="neu"' : ''}>${r.z.map(z => `<td>${z}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Beobachtungen.</p>';
     if (c.fertig ? c.fertig(st.d.map(r => r.s)) : st.d.length >= c.min) { if (!st.frei) { st.frei = true; $('#aw', root).innerHTML = WEITER('der Tabelle') + fragenHtml(c.fragen); } }
     else { st.frei = false; $('#aw', root).innerHTML = `<p class="sm" style="margin:0">${c.minText}<br>Eingetragen: ${st.d.length} von ${c.min}</p>`; } };
   root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return;
-    if (t.classList.contains('chip')) { st.s[t.dataset.g] = t.dataset.k; $('#mz', root).innerHTML = ''; zeig(); }
-    else if (t.id === 'mess') { const k = key(), z = c.zeile(st.s, L), neu = !st.d.some(r => r.k === k); if (neu) st.d.push({ k, s: Object.assign({}, st.s), z }); daten(); $('#mz', root).innerHTML = `${neu ? 'Eingetragen' : 'Steht schon in der Tabelle'}: ${z.join(' · ')}`; }
-    else if (t.id === 'neu') { st.d = []; anfang(); $('#mz', root).innerHTML = ''; zeig(); daten(); }
+    const nimm = () => { const k = key(), z = c.zeile(st.s, L), neu = !st.d.some(r => r.k === k); if (neu) st.d.push({ k, s: Object.assign({}, st.s), z }); st.neu = k; daten(); BLITZ(root); $('#mz', root).innerHTML = `${neu ? 'Beobachtet und eingetragen' : 'Steht schon in der Tabelle'}: ${z.join(' · ')}`; };
+    if (t.classList.contains('chip')) { st.s[t.dataset.g] = t.dataset.k; zeig(); nimm(); }
+    else if (t.id === 'mess') nimm();
+    else if (t.id === 'neu') { st.d = []; st.neu = null; anfang(); $('#mz', root).innerHTML = ''; zeig(); daten(); }
     else if (t.id === 'hoch') $('#sz', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
     else fragenKlick(t, c.fragen, st.d); });
   zeig(); daten();
@@ -374,7 +387,7 @@ function MESSLABOR(root, c) {
   const [TA, TB] = c.teile, xs = k => Object.keys(st.d[k]).map(Number).sort((a, b) => a - b), mit = k => xs(k).filter(x => st.d[k][x] !== null), alle = () => [...new Set([...xs(TA[0]), ...xs(TB[0])])].sort((a, b) => a - b);
   const zelle = (k, x, f, nk) => !(x in st.d[k]) ? '' : st.d[k][x] === null ? (f === null ? c.leer : '') : D(f ? f(x, st.d[k][x], k) : st.d[k][x], nk);
   const tabelle = () => { const X = alle(); if (!X.length) return '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Messwerte.</p>';
-    return `<table class="mt"><tr><th>${M(c.x.sym)} in ${c.x.einheit}</th><th>${M(c.y.sym)} in ${c.y.einheit}<br>${TA[1]}</th><th>${M(c.y.sym)} in ${c.y.einheit}<br>${TB[1]}</th></tr>${X.map(x => `<tr><td>${D(x, c.x.nk)}</td><td>${zelle(TA[0], x, null, c.y.nk)}</td><td>${zelle(TB[0], x, null, c.y.nk)}</td></tr>`).join('')}</table>`; };
+    return `<table class="mt"><tr><th>${M(c.x.sym)} in ${c.x.einheit}</th><th>${M(c.y.sym)} in ${c.y.einheit}<br>${TA[1]}</th><th>${M(c.y.sym)} in ${c.y.einheit}<br>${TB[1]}</th></tr>${X.map(x => `<tr${x === st.neu ? ' class="neu"' : ''}><td>${D(x, c.x.nk)}</td><td>${zelle(TA[0], x, null, c.y.nk)}</td><td>${zelle(TB[0], x, null, c.y.nk)}</td></tr>`).join('')}</table>`; };
   const diagramm = () => { const ax = c.dia, X = x => 44 + x * 258 / ax.xmax, Y = y => 210 - y * 180 / ax.ymax; let s = '';
     for (let x = 0; x <= ax.xmax + 1e-9; x += ax.xt) s += LN(X(x), Y(0), X(x), Y(ax.ymax), '#22305a', 1) + TX(X(x), 226, D(x, 2), 'middle', 'currentColor', 11);
     for (let y = 0; y <= ax.ymax + 1e-9; y += ax.yt) s += LN(X(0), Y(y), X(ax.xmax), Y(y), '#22305a', 1) + TX(38, Y(y) + 4, D(y, 2), 'end', 'currentColor', 11);
@@ -392,7 +405,8 @@ function MESSLABOR(root, c) {
       <div class="chips" role="group" aria-label="Auswahl">${c.teile.map((t, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-c="${t[0]}">${t[1]}</button>`).join('')}</div>
       <p class="sm" id="stl" style="margin:0 0 .3rem"></p>
       <div class="regler"><button type="button" class="btn ghost" id="um" aria-label="${c.x.name} verringern">−</button><input type="range" id="us" min="${c.x.min}" max="${c.x.max}" step="${c.x.step}" value="${st.x}" aria-label="${c.x.name}"><button type="button" class="btn ghost" id="up" aria-label="${c.x.name} erhöhen">+</button></div>
-      <div class="row"><button type="button" class="btn" id="mess">Messwert eintragen</button><button type="button" class="link" id="neu">Messung neu beginnen</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
+      <div class="row"><button type="button" class="btn" id="mess">Messen</button><button type="button" class="btn ghost" id="reihe">Ganze Messreihe</button><button type="button" class="link" id="neu">Neu beginnen</button></div><p class="sm mz" id="mz" aria-live="polite"></p>
+      <p class="sm dim" style="margin:.3rem 0 0">Jeder Druck auf „Messen“ liest die Geräte im Bild ab, trägt den Wert ein und nimmt beim nächsten Mal die nächste Einstellung.</p></div>
     <div class="card"><h2>Messtabelle</h2><div id="tb"></div></div>
     <div class="card"><h2>${c.dia.kopf}</h2><div id="dg"></div><p class="sm dim" style="margin:0">Gestrichelt: die Linie durch deine Messpunkte.</p></div>
     <div class="card"><h2>Auswertung</h2><div id="aw"></div></div>`;
@@ -401,15 +415,25 @@ function MESSLABOR(root, c) {
     if (nA >= c.min && nB >= c.min) { if (!st.frei) { st.frei = true; $('#aw', root).innerHTML = WEITER('Tabelle, Diagramm und Auswertung') + (c.quot ? `<p style="margin:0 0 .4rem">${c.quot.text}</p><div id="qt"></div>` : '') + `<div id="fr">${fragenHtml(c.fragen)}</div>`; } if (c.quot) $('#qt', root).innerHTML = quot(); }
     else { st.frei = false; $('#aw', root).innerHTML = `<p class="sm" style="margin:0">${c.minText}<br>${TA[1]}: ${nA} von ${c.min} · ${TB[1]}: ${nB} von ${c.min}</p>`; } };
   const rund = x => Math.round(Math.round(x / c.x.step) * c.x.step * 1000) / 1000;
-  root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return;
-    if (t.dataset.c) { st.c = t.dataset.c; root.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b === t)); zeig(); }
+  const mE = (v, nk, e) => D(v, nk) + (e === '°' ? '' : ' ') + e, name = k => c.teile.find(q => q[0] === k)[1], chipAn = () => root.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.c === st.c));
+  const werte = () => { const a = []; for (let x = c.x.min; x <= c.x.max + 1e-9; x = rund(x + c.x.step)) a.push(rund(x)); return a; }, offen = k => werte().filter(x => !(x in st.d[k]));
+  /* Was wurde abgelesen? Erst die eigene Angabe des Experiments, dann die beschrifteten Anzeigen im Bild, sonst die Größen der Tabelle */
+  const gelesen = y => { if (c.lies) return c.lies(st.c, st.x, y); const a = ANZTXT(root); if (a.length >= 2 && a.every(q => q[0])) return a.map(q => `${q[0]}: <b>${q[1]}</b>`).join(' · ');
+    return `${c.x.name}: <b>${M(c.x.sym)} = ${mE(st.x, c.x.nk, c.x.einheit)}</b> · ${c.y.name || 'Messwert'}: <b>${y === null ? c.leer : `${M(c.y.sym)} = ${mE(y, c.y.nk, c.y.einheit)}`}</b>`; };
+  const nimm = vor => { const neu = !(st.x in st.d[st.c]), y = c.wert(st.c, st.x); st.d[st.c][st.x] = y; st.neu = st.x; daten(); BLITZ(root); $('#mz', root).innerHTML = `${vor || ''}${neu ? 'Abgelesen und eingetragen' : 'Steht schon in der Tabelle'} (${name(st.c)}) – ${gelesen(y)}`; };
+  const halt = () => { if (st.t) clearTimeout(st.t); st.t = 0; const b = $('#reihe', root); if (b) b.textContent = 'Ganze Messreihe'; };
+  const lauf = () => { st.t = 0; if (!root.isConnected) return; const f = offen(st.c); if (!f.length) { halt(); const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); $('#mz', root).innerHTML = `Die Messreihe für „${name(st.c)}“ ist vollständig.${o ? ` Wähle jetzt „${o[1]}“.` : ''}`; return; } st.x = f[0]; zeig(); nimm(); st.t = setTimeout(lauf, 800); };
+  root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.id !== 'reihe') halt();
+    if (t.dataset.c) { st.c = t.dataset.c; chipAn(); zeig(); }
     else if (t.id === 'um') { st.x = Math.max(c.x.min, rund(st.x - c.x.step)); zeig(); } else if (t.id === 'up') { st.x = Math.min(c.x.max, rund(st.x + c.x.step)); zeig(); }
-    else if (t.id === 'mess') { const neu = !(st.x in st.d[st.c]), y = c.wert(st.c, st.x), mE = (v, nk, e) => D(v, nk) + (e === '°' ? '' : ' ') + e; st.d[st.c][st.x] = y; daten();
-      $('#mz', root).innerHTML = `${neu ? 'Eingetragen' : 'Steht schon in der Tabelle'}: ${c.teile.find(q => q[0] === st.c)[1]}, ${M(c.x.sym)} = ${mE(st.x, c.x.nk, c.x.einheit)}, ${y === null ? c.leer : `${M(c.y.sym)} = ${mE(y, c.y.nk, c.y.einheit)}`}`; }
+    else if (t.id === 'mess') { let vor = '';   /* schon gemessen? Dann zur nächsten offenen Einstellung, notfalls beim anderen Objekt */
+      if (st.x in st.d[st.c]) { let f = offen(st.c); if (!f.length) { const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); if (!o) { $('#mz', root).innerHTML = 'Alle Einstellungen sind gemessen.'; return; } st.c = o[0]; chipAn(); f = offen(st.c); vor = `Weiter mit „${o[1]}“. `; st.x = f[0]; } else { const g = f.find(x => x > st.x); st.x = g === undefined ? f[0] : g; } zeig(); }
+      nimm(vor); }
+    else if (t.id === 'reihe') { if (st.t) halt(); else { t.textContent = 'Anhalten'; lauf(); } }
     else if (t.id === 'hoch') $('#sz', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else if (t.id === 'neu') { c.teile.forEach(q => st.d[q[0]] = {}); st.x = c.x.start === undefined ? c.x.min : c.x.start; $('#mz', root).innerHTML = ''; zeig(); daten(); }
+    else if (t.id === 'neu') { c.teile.forEach(q => st.d[q[0]] = {}); st.x = c.x.start === undefined ? c.x.min : c.x.start; st.neu = null; $('#mz', root).innerHTML = ''; zeig(); daten(); }
     else fragenKlick(t, c.fragen, st.d); });
-  $('#us', root).addEventListener('input', ev => { st.x = rund(+ev.target.value); zeig(); });
+  $('#us', root).addEventListener('input', ev => { halt(); st.x = rund(+ev.target.value); zeig(); });
   zeig(); daten();
 }
 /* Höchster und niedrigster gemessener Wert eines Objekts (für Rückmeldungen mit den eigenen Zahlen) */
