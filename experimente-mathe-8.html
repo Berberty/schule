@@ -425,6 +425,11 @@ const WASSER = '#3d8fd6', KUPFER = '#dc8f50', GLAS = '#dfe6fa';
 const FOLGE = (seed, n, p) => { let s = seed, k = 0; const l = [0]; for (let i = 1; i <= n; i++) { s = (s * 1103515245 + 12345) % 2147483648; if (s / 2147483648 < p) k++; l.push(k); } return l; };
 let AC = null;
 const TON = f => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 1.25); } catch (e) { } };
+/* zwei Würfel, feste Zufallsfolge: Häufigkeit jeder Augensumme nach n Würfen */
+const WUERFE = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let k = 2; k <= 12; k++) h[k] = 0; for (let i = 0; i < n; i++) h[z() + z()]++; return h; };
+/* Binomialverteilung: P(X ≥ k); zehn Würfel: Häufigkeit jeder Augensumme nach n Durchgängen (feste Zufallsfolge) */
+const BINAB = (n, p, k) => { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); c = c * (n - i) / (i + 1); } return s; };
+const ZEHN = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < 10; j++) t += z(); h[t] = (h[t] || 0) + 1; } return h; };
 /* ---------- Experimente Mathematik 8 ---------- */
 const KLASSE = { nr: 8, pfad: 'mathe-8.html' };
 
@@ -548,13 +553,74 @@ const LABS = [
     los: ['Wähle einen Gegenstand. Sein Durchmesser steht dabei.', 'Rolle ihn mit dem Regler genau eine Umdrehung weit ab: Die gelbe Marke muss wieder unten sein.', 'Die abgerollte Strecke ist der Umfang. Trage sie ein und miss mindestens vier Gegenstände.'],
     dahinter: `Alle Kreise sind zueinander ähnlich: Wird der Durchmesser doppelt so groß, wird es auch der Umfang. Deshalb ist ${M('U : d')} bei jedem Kreis dieselbe Zahl, die Kreiszahl ${M('π = 3,14159…')} Es gilt ${M('U = π · d')}; in Mathematik rechnen wir mit ${M('π ≈ 3,1')}.` },
 ];
+/* ---------- Mathematik 8: weitere Kapitel ---------- */
+/* Zwei Hähne, ein Eimer: Bruchterme */
+const eimerT = (a, b) => Math.round(a * b / (a + b) * 100) / 100;
+const EIMER = { teile: [['12', 'Hahn A braucht allein 12 min', 'A: 12 min'], ['6', 'Hahn A braucht allein 6 min', 'A: 6 min']], min: 4,
+  stufen: { name: 'So lange braucht Hahn B allein', opt: [[2, '2 min'], [3, '3 min'], [4, '4 min'], [6, '6 min'], [12, '12 min']], start: 12, text: st => `Hahn A füllt den Eimer allein in <b>${st.c} min</b>, Hahn B allein in <b>${st.p} min</b>. Jetzt laufen beide.` },
+  X: { sym: 'b', einheit: 'min', nk: 0 }, Y: { sym: 't', einheit: 'min', nk: 2 },
+  punkt: st => ({ X: st.p, Y: eimerT(+st.c, st.p) }),
+  szene: (st, p) => { const a = +st.c, b = st.p; let s = '';
+    const hahn = (x, dir, w, name) => `<path d="M${x - dir * 70} 46H${x - dir * 8}Q${x} 46 ${x} 56V66" fill="none" stroke="${CL}" stroke-width="9" stroke-linecap="round"/><rect x="${(x - w / 2).toFixed(1)}" y="68" width="${w.toFixed(1)}" height="108" fill="${WASSER}" opacity=".85"/><path d="M${x} 68V176" stroke="#bfe0ff" stroke-width="1.2" stroke-dasharray="5 8">${RUHE ? '' : '<animate attributeName="stroke-dashoffset" values="26;0" dur="0.7s" repeatCount="indefinite"/>'}</path>` + TX(x - dir * 44, 34, name, 'middle', 'currentColor', 11);
+    s += hahn(128, 1, 36 / a + 1.5, `Hahn A · ${a} min`) + hahn(192, -1, 36 / b + 1.5, `Hahn B · ${b} min`);
+    s += `<rect x="102" y="150" width="116" height="52" fill="${WASSER}" opacity=".6"/><path d="M98 120L106 204H214L222 120" fill="none" stroke="${GLAS}" stroke-width="2.6" stroke-linejoin="round"/>`;
+    s += ANZ(106, 214 + 12, 108, `${D(p.Y, 2)} min`, 'gemeinsame Füllzeit t');
+    return SK(s, 320, 252, 'Zwei Wasserhähne füllen gemeinsam einen Eimer; der schnellere Hahn hat den dickeren Strahl'); },
+  dia: { kopf: 'Gemeinsame Füllzeit über der Füllzeit von B', titel: 'Gemeinsame Füllzeit über der Füllzeit von Hahn B', xmax: 12, xt: 2, ymax: 6, yt: 1 }, fit: { 12: { art: 'linie' }, 6: { art: 'linie' } },
+  minText: 'Für die Auswertung brauchst du je Hahn A mindestens vier verschiedene Hähne B.',
+  quot: { kopf: `${M('1 : t')} (Eimer je min)`, f: (b, t) => 1 / t, nk: 3, text: 'Aus deinen Messwerten: der Anteil des Eimers, den beide zusammen in einer Minute füllen.' },
+  fragen: [
+    { q: 'Beide Hähne brauchen allein je 12 Minuten. Wie lange brauchen sie zusammen?', num: 6, tol: 0.1, unit: 'min', tip: 'Wähle „A: 12 min“ und für B ebenfalls 12 min.', ok: 'Zwei gleiche Hähne schaffen es in der halben Zeit: 6 Minuten.', no: [[24, 'Zusammen geht es schneller, nicht langsamer. Die Zeiten werden nicht addiert.']] },
+    { q: 'Hahn A braucht allein 12 Minuten. Welchen Anteil des Eimers füllt er in einer Minute?', opt: [[M('1/12'), null], [M('12'), 'In einer Minute füllt er nur einen kleinen Teil des Eimers, nicht 12 Eimer.'], [M('1/6'), 'Dann wäre der Eimer schon nach 6 Minuten voll.']], ok: 'Wer für das Ganze 12 Minuten braucht, schafft in einer Minute ein Zwölftel. Die Anteile je Minute darf man addieren, die Zeiten nicht.' },
+    { q: `Welche Gleichung liefert die gemeinsame Füllzeit ${M('t')}?`, opt: [[M('1/t = 1/12 + 1/b'), null], [M('t = 12 + b'), 'Dann würde es zu zweit länger dauern als allein.'], [M('t = (12 + b) : 2'), 'Probiere 12 und 4: Das ergäbe 8 Minuten. Gemessen hast du 3.']], ok: `Auflösen ergibt ${M('t = 12 · b : (12 + b)')}: ein Bruchterm. Für ${M('b = 4')} ist ${M('t = 48 : 16 = 3')}.` },
+    { q: 'Hahn A braucht 12 Minuten, Hahn B 4 Minuten. Wie lange brauchen sie zusammen?', num: 3, tol: 0.05, unit: 'min', tip: `Addiere die Anteile je Minute: ${M('1/12 + 1/4')}.`, ok: `${M('1/12 + 3/12 = 4/12 = 1/3')}: In einer Minute ein Drittel, also 3 Minuten.`, no: [[8, 'Das ist der Mittelwert der beiden Zeiten. Zusammen sind die Hähne schneller als jeder allein.']] },
+  ],
+  echt: { intro: 'Zwei Gießkannen oder zwei Wasserhähne genügen.', mat: ['zwei Wasserhähne oder zwei verschieden große Gießkannen', 'einen Eimer mit einer Marke und eine Stoppuhr'],
+    schritte: ['Miss, wie lange jeder Hahn allein bis zur Marke braucht.', 'Berechne die gemeinsame Füllzeit aus den Anteilen je Minute.', 'Lass beide laufen, stoppe die Zeit und trage die Füllzeit des zweiten Hahns und die gemeinsame Zeit hier ein.'],
+    xlab: 'Füllzeit des zweiten Hahns allein', ylab: 'gemeinsame Füllzeit', xlo: 0.1, xhi: 120, ylo: 0.05, yhi: 120,
+    urteil: l => { const z = l[l.length - 1], a = 1 / (1 / z[1] - 1 / z[0]); return z[1] >= z[0] ? 'Gemeinsam muss es schneller gehen als mit dem zweiten Hahn allein. Prüfe die Werte.' : `Aus deiner letzten Messung folgt: Der erste Hahn bräuchte allein rund <b>${D(a, 1)} min</b>. Stimmt das mit deiner Einzelmessung überein?`; } } };
+
+/* Welche Augensumme gewinnt? */
+const WU = { 1: WUERFE(21, 100), 2: WUERFE(3, 1000) }, WN = { 1: 100, 2: 1000 };
+const SUMME = { teile: [['1', '100 Würfe', '100 Würfe'], ['2', '1000 Würfe', '1000 Würfe']], min: 7,
+  x: { name: 'Augensumme', min: 2, max: 12, step: 1, start: 7, text: st => `Augensumme <b>${st.x}</b>: gefallen in <b>${WU[st.c][st.x]}</b> von ${WN[st.c]} Würfen.` },
+  X: { sym: 'Augensumme', einheit: '', nk: 0 }, Y: { sym: 'Anteil', einheit: '%', nk: 1 },
+  punkt: st => ({ X: st.x, Y: Math.round(WU[st.c][st.x] / WN[st.c] * 1000) / 10 }),
+  szene: (st, p) => { const k = 24, x0 = 44, y0 = 40; let s = '', n = 0;
+    for (let i = 1; i <= 6; i++) { s += TX(x0 + (i - 0.5) * k, y0 - 6, i, 'middle', CB, 11) + TX(x0 - 8, y0 + (i - 0.5) * k + 4, i, 'end', CY, 11);
+      for (let j = 1; j <= 6; j++) { const an = i + j === st.x; if (an) n++; s += `<rect x="${x0 + (i - 1) * k}" y="${y0 + (j - 1) * k}" width="${k - 2}" height="${k - 2}" rx="3" fill="${an ? CG : '#1b2547'}" stroke="#33406c"/>` + TX(x0 + (i - 0.5) * k - 1, y0 + (j - 0.5) * k + 3, i + j, 'middle', an ? '#0b1022' : '#8e9ac0', 10); } }
+    s += TX(x0 + 3 * k, y0 - 22, 'erster Würfel', 'middle', CB, 11) + `<g transform="rotate(-90 14 ${y0 + 3 * k})"><text x="14" y="${y0 + 3 * k}" text-anchor="middle" font-size="11" fill="${CY}">zweiter Würfel</text></g>`;
+    s += ANZ(212, 60, 96, `${n} von 36`, 'Möglichkeiten') + ANZ(212, 120, 96, `${D(p.Y, 1)} %`, 'gewürfelter Anteil') + TX(x0, 206, `Grün: alle Felder mit der Summe ${st.x}`, 'start', 'currentColor', 11);
+    return SK(s, 320, 214, 'Eine Tabelle mit 36 Feldern zeigt alle Augensummen zweier Würfel; die Felder der gewählten Summe sind grün'); },
+  dia: { kopf: 'Anteil über der Augensumme', titel: 'Gewürfelter Anteil über der Augensumme', xmax: 12, xt: 2, ymax: 20, yt: 5 }, fit: { 1: { art: 'linie' }, 2: { art: 'linie' } },
+  minText: 'Für die Auswertung brauchst du je Versuchsreihe mindestens sieben verschiedene Augensummen.',
+  fragen: [
+    { q: 'Welche Augensumme fällt am häufigsten?', num: 7, tol: 0, unit: '', tip: 'Suche im Diagramm den höchsten Punkt.', ok: 'Die 7. Für sie gibt es sechs Möglichkeiten: 1 + 6, 2 + 5, 3 + 4 und umgekehrt.' },
+    { q: `Wie groß ist ${M('P(Augensumme 7)')}?`, opt: [[M('6/36 = 1/6'), null], [M('1/11'), 'Es gibt zwar elf verschiedene Summen, aber sie sind nicht gleich wahrscheinlich. Zähle die grünen Felder.'], [M('7/36'), 'Zähle die grünen Felder der Summe 7: Es sind nicht sieben.']], ok: 'Die 36 Felder sind gleich wahrscheinlich, die elf Summen nicht. Deshalb zählt man Felder und nicht Summen.' },
+    { q: 'Welche Versuchsreihe liegt näher an den berechneten Wahrscheinlichkeiten?', opt: [['Die mit 1000 Würfen.', null], ['Die mit 100 Würfen.', 'Vergleiche im Diagramm, welche Linie gleichmäßiger zur 7 hin ansteigt und wieder abfällt.'], ['Beide gleich gut.', 'Vergleiche im Diagramm die beiden Linien: Eine ist deutlich unruhiger.']], ok: 'Je mehr Würfe, desto näher liegen die relativen Häufigkeiten an den Wahrscheinlichkeiten. Bei 100 Würfen sind Ausrutscher normal.' },
+    { q: 'In einem Brettspiel bringt ein Feld Ertrag, wenn seine Zahl gewürfelt wird (die 7 ist ausgenommen). Welche Zahlen sind am wertvollsten?', opt: [['6 und 8.', null], ['2 und 12.', 'Für die 2 und die 12 gibt es je nur ein einziges Feld von 36.'], ['Alle Zahlen sind gleich gut.', 'Zähle in der Tabelle die Felder für die 6 und für die 2.']], ok: `Für die 6 und die 8 gibt es je fünf Möglichkeiten: ${M('P = 5/36')}. Für die 2 und die 12 nur je eine.` },
+  ],
+  echt: { intro: 'Zwei Würfel und eine Strichliste genügen.', mat: ['zwei Würfel', 'Zettel und Stift für eine Strichliste'],
+    schritte: ['Lege eine Strichliste für die Augensummen 2 bis 12 an.', 'Würfle 100-mal mit beiden Würfeln und mache für jede Summe einen Strich.', 'Bei 100 Würfen ist die Zahl der Striche zugleich der Anteil in Prozent. Trage Augensumme und Anteil hier ein.'],
+    xlab: 'Augensumme', ylab: 'Anteil', xlo: 2, xhi: 12, ylo: 0, yhi: 100,
+    urteil: l => { const m = l.reduce((a, p) => p[1] > a[1] ? p : a); return `Am häufigsten fiel bei dir die <b>${D(m[0], 0)}</b> mit ${D(m[1], 1)} %. Berechnet ist die 7 mit 16,7 % am häufigsten; bei 100 Würfen kann auch die 6 oder die 8 vorn liegen.`; } } };
+LABS.push(
+  { id: 'eimer', titel: 'Zwei Hähne, ein Eimer', frage: 'Wie lange brauchen zwei Hähne zusammen, wenn man weiß, wie lange jeder allein braucht?', lb: 'Lernbereich 2 · Bruchterme', cfg: EIMER,
+    wozu: 'Zwei Pumpen leeren einen Keller, zwei Maschinen erledigen einen Auftrag, zwei Widerstände leiten parallel den Strom: Überall addieren sich nicht die Zeiten, sondern die Anteile je Zeiteinheit. Die Rechnung führt jedes Mal auf denselben Bruchterm.',
+    los: ['Wähle, wie lange Hahn A allein braucht.', 'Wähle die Füllzeit von Hahn B und lies die gemeinsame Füllzeit ab.', 'Trage mindestens vier Hähne B ein, dann dasselbe mit dem anderen Hahn A.'],
+    dahinter: `Hahn A füllt in einer Minute ${M('1/a')} des Eimers, Hahn B ${M('1/b')}. Zusammen sind es ${M('1/a + 1/b = (a + b) : (a · b)')}. Der Kehrwert ist die gemeinsame Füllzeit: ${M('t = a · b : (a + b)')}.` },
+  { id: 'summe', titel: 'Welche Augensumme gewinnt?', frage: 'Warum fällt mit zwei Würfeln die 7 so viel öfter als die 12?', lb: 'Lernbereich 3 · Zufallsexperimente', cfg: SUMME,
+    wozu: 'Viele Brettspiele sind um die Augensumme zweier Würfel gebaut. Wer die Wahrscheinlichkeiten kennt, setzt seine Figuren klüger. Nach demselben Muster berechnet man Chancen bei Glücksspielen, die bewusst so gestaltet sind, dass der Anbieter gewinnt.',
+    los: ['Wähle eine Versuchsreihe und stelle mit dem Regler eine Augensumme ein.', 'Die grünen Felder zeigen alle Möglichkeiten. Trage den gewürfelten Anteil ein.', 'Miss mindestens sieben Augensummen, dann dasselbe mit der anderen Reihe.'],
+    dahinter: `Zwei Würfel liefern 36 gleich wahrscheinliche Ergebnisse. Die Wahrscheinlichkeit einer Augensumme ist die Zahl ihrer Felder geteilt durch 36, zum Beispiel ${M('P(Augensumme 7) = 6/36')}. Die relativen Häufigkeiten nähern sich diesen Werten, je öfter man würfelt.` });
+LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
 /* ---------- Ansichten ---------- */
 const app = $('#app');
 const kopf = () => `<div class="top"><a class="logo" href="#">Experi<b>mente</b></a><a class="link" href="index.html">Alle Lernseiten</a></div>`;
 const ACCL = ['#ff8a4c', '#5aa2ff', '#a58bff', '#3cc6d8', '#ff6f9f', '#5fd17a'];
 function viewStart() {
   app.innerHTML = kopf() + `<div class="eyebrow">Mathematik ${KLASSE.nr} · Experimente</div><h1>Experi<span>mente</span></h1>
-  <p class="lead">Drei Experimente zeigen, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
+  <p class="lead">${['', 'Ein Experiment zeigt', 'Zwei Experimente zeigen', 'Drei Experimente zeigen', 'Vier Experimente zeigen', 'Fünf Experimente zeigen', 'Sechs Experimente zeigen'][LABS.length] || LABS.length + ' Experimente zeigen'}, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
   <div class="hub">${LABS.map((l, i) => `<a class="hc" style="--acc:${ACCL[i % ACCL.length]}" href="#${l.id}"><span class="hn">${i + 1}</span><span class="ht"><b>${l.titel}</b><span>${l.frage}</span><small>${l.lb}</small></span><span class="hg">Experiment öffnen&nbsp;→</span></a>`).join('')}</div>
   <div class="card" style="margin-top:.8rem"><h2>Am Bildschirm oder mit echten Dingen</h2><p class="sm" style="margin:0">Jedes Experiment lässt sich hier am Bildschirm durchführen: aufbauen, messen, auswerten. Wer mag, baut es mit Dingen aus dem Haushalt nach und trägt die eigenen Messwerte dazu ein.</p></div>
   <p class="sm dim" style="margin:.2rem 0 .8rem">Gespeichert wird nichts: Deine Werte gelten, solange diese Seite offen ist.</p>

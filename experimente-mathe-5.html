@@ -425,6 +425,11 @@ const WASSER = '#3d8fd6', KUPFER = '#dc8f50', GLAS = '#dfe6fa';
 const FOLGE = (seed, n, p) => { let s = seed, k = 0; const l = [0]; for (let i = 1; i <= n; i++) { s = (s * 1103515245 + 12345) % 2147483648; if (s / 2147483648 < p) k++; l.push(k); } return l; };
 let AC = null;
 const TON = f => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 1.25); } catch (e) { } };
+/* zwei Würfel, feste Zufallsfolge: Häufigkeit jeder Augensumme nach n Würfen */
+const WUERFE = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let k = 2; k <= 12; k++) h[k] = 0; for (let i = 0; i < n; i++) h[z() + z()]++; return h; };
+/* Binomialverteilung: P(X ≥ k); zehn Würfel: Häufigkeit jeder Augensumme nach n Durchgängen (feste Zufallsfolge) */
+const BINAB = (n, p, k) => { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); c = c * (n - i) / (i + 1); } return s; };
+const ZEHN = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < 10; j++) t += z(); h[t] = (h[t] || 0) + 1; } return h; };
 /* ---------- Experimente Mathematik 5 ---------- */
 const KLASSE = { nr: 5, pfad: 'mathe-5.html' };
 
@@ -523,13 +528,74 @@ const LABS = [
     los: ['Stelle mit dem Regler ein, wie viele Löffel ausgezählt werden.', 'Trage die Zahl der gezählten Körner ein.', 'Miss mit mindestens vier verschiedenen Löffelzahlen.'],
     dahinter: 'Sind in jedem Löffel ungefähr gleich viele Körner, dann gehören zur doppelten Löffelzahl doppelt so viele Körner. Deshalb genügt eine Stichprobe: Körner je Löffel mal Zahl der Löffel. Das Ergebnis ist ein Überschlag, sinnvoll gerundet auf Tausender.' },
 ];
+/* ---------- Mathematik 5: weitere Kapitel ---------- */
+/* Der Zeiger als Winkelmesser */
+const ZEIGER = { teile: [['M', 'Minutenzeiger', 'Minutenzeiger'], ['S', 'Stundenzeiger', 'Stundenzeiger']], min: 5,
+  x: { name: 'Zeit seit 12 Uhr', min: 0, max: 60, step: 10, start: 10, text: st => `Seit 12 Uhr sind <b>${st.x} min</b> vergangen.` },
+  X: { sym: 't', einheit: 'min', nk: 0 }, Y: { sym: 'α', einheit: '°', nk: 0 },
+  punkt: st => ({ X: st.x, Y: st.c === 'M' ? 6 * st.x : st.x / 2 }),
+  szene: (st, p) => { const cx = 112, cy = 118, R = 84, wm = 6 * st.x, ws = st.x / 2, pol = (w, r) => [cx + r * Math.sin(w * Math.PI / 180), cy - r * Math.cos(w * Math.PI / 180)]; let s = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="#0b1022" stroke="${GLAS}" stroke-width="2.4"/>`;
+    for (let i = 0; i < 60; i++) { const g = i % 5 === 0, a = pol(i * 6, R - 3), b = pol(i * 6, R - (g ? 12 : 7)); s += LN(a[0], a[1], b[0], b[1], GLAS, g ? 1.8 : 0.8); }
+    [12, 3, 6, 9].forEach((z, i) => { const q = pol(i * 90, R - 23); s += TX(q[0], q[1] + 4, z, 'middle', 'currentColor', 12); });
+    const w = p.Y, ra = 34, e = pol(w, ra); if (w > 0 && w < 360) s += `<path d="M${cx} ${cy}L${cx} ${cy - ra}A${ra} ${ra} 0 ${w > 180 ? 1 : 0} 1 ${e[0].toFixed(1)} ${e[1].toFixed(1)}z" fill="${CY}" opacity=".3"/>`; if (w === 360) s += `<circle cx="${cx}" cy="${cy}" r="${ra}" fill="${CY}" opacity=".3"/>`;
+    s += DASH(cx, cy, cx, cy - R + 14, CL); const m = pol(wm, R - 18), h = pol(ws, R - 42);
+    s += LN(cx, cy, h[0], h[1], st.c === 'S' ? CY : '#8e9ac0', 5) + LN(cx, cy, m[0], m[1], st.c === 'M' ? CY : '#8e9ac0', 3) + `<circle cx="${cx}" cy="${cy}" r="4" fill="${GLAS}"/>`;
+    s += ANZ(218, 70, 88, `${D(p.Y, 0)}°`, 'Winkel α') + ANZ(218, 130, 88, `${st.x} min`, 'seit 12 Uhr') + TX(cx, 226, 'Gelb: der gewählte Zeiger und sein Winkel', 'middle', 'currentColor', 11);
+    return SK(s, 320, 234, 'Eine Uhr mit Minuten- und Stundenzeiger; markiert ist der Winkel, den der gewählte Zeiger seit 12 Uhr überstrichen hat'); },
+  dia: { kopf: 'Winkel über der Zeit', titel: 'Überstrichener Winkel über der Zeit für beide Zeiger', xmax: 60, xt: 10, ymax: 360, yt: 60 }, fit: { M: { art: 'gerade' }, S: { art: 'gerade' } },
+  minText: 'Für die Auswertung brauchst du je Zeiger mindestens fünf Messwerte zu verschiedenen Zeiten.',
+  fragen: [
+    { q: 'Um wie viel Grad dreht sich der Minutenzeiger in 10 Minuten?', num: 60, tol: 0, unit: '°', tip: 'Stelle 10 Minuten ein und trage den Messwert ein.', ok: 'In 10 Minuten sind es 60°, in 60 Minuten eine volle Drehung von 360°.' },
+    { q: 'Und in einer einzigen Minute?', num: 6, tol: 0, unit: '°', tip: 'Teile den Winkel für 10 Minuten durch 10.', ok: `${M('360° : 60 = 6°')}. Jeder Minutenstrich auf dem Zifferblatt steht für 6°.` },
+    { q: 'Welchen Winkel hat der Minutenzeiger nach 15 Minuten überstrichen?', opt: [['Einen rechten Winkel, 90°.', null], ['Einen spitzen Winkel.', 'Nach 15 Minuten zeigt der Zeiger auf die 3. Vergleiche mit der Ecke eines Blattes.'], ['Einen gestreckten Winkel, 180°.', 'Das wäre nach 30 Minuten der Fall, wenn der Zeiger auf die 6 zeigt.']], ok: `${M('15 · 6° = 90°')}: ein Viertel der vollen Drehung.` },
+    { q: 'Um wie viel Grad dreht sich der Stundenzeiger in einer ganzen Stunde?', num: 30, tol: 0, unit: '°', tip: 'Stelle 60 Minuten ein und wähle den Stundenzeiger.', ok: `Er rückt von einer Zahl zur nächsten: ${M('360° : 12 = 30°')}.`, no: [[360, 'Das ist der Minutenzeiger. Gefragt ist der Stundenzeiger.']] },
+  ],
+  echt: { intro: 'Eine Uhr mit Zeigern und ein Geodreieck genügen.', mat: ['eine Uhr mit Zeigern, deren Zeiger sich verstellen lassen', 'ein Geodreieck'],
+    schritte: ['Stelle die Uhr auf 12 Uhr.', 'Drehe den Minutenzeiger weiter und miss den Winkel zwischen der 12 und dem Zeiger.', 'Trage die Minuten und den Winkel hier ein.'],
+    xlab: 'Minuten seit 12 Uhr', ylab: 'Winkel', xlo: 0, xhi: 60, ylo: 0, yhi: 360,
+    urteil: l => { const q = l.filter(p => p[0] > 0).map(p => p[1] / p[0]); return q.length ? `Bei dir kommen im Mittel <b>${D(mittel(q), 0)}° je Minute</b> heraus. Beim Minutenzeiger sind 6° zu erwarten.` : 'Miss zu einer Zeit nach 12 Uhr, dann rechnet die Seite den Winkel je Minute aus.'; } } };
+
+/* Papier falten */
+const FALTEN = { teile: [['P', 'Papier']], min: 5,
+  x: { name: 'Zahl der Faltungen', min: 0, max: 7, step: 1, text: st => `Das Blatt ist <b>${st.x}-mal</b> gefaltet.` },
+  X: { sym: 'Faltungen', einheit: '', nk: 0 }, Y: { sym: 'Lagen', einheit: '', nk: 0 },
+  punkt: st => ({ X: st.x, Y: Math.pow(2, st.x) }),
+  szene: (st, p) => { const w = 150 / Math.pow(2, Math.ceil(st.x / 2)), h = 104 / Math.pow(2, Math.floor(st.x / 2)), n = p.Y, hs = Math.min(n, 128) * 1.1; let s = '';
+    s += `<rect x="24" y="54" width="150" height="104" fill="none" stroke="#56618a" stroke-dasharray="4 4"/><rect x="24" y="54" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="#f4f0e2" stroke="#8a7a3c"/>` + TX(24, 176, 'von oben: so groß ist das Päckchen noch', 'start', 'currentColor', 11);
+    s += `<rect x="214" y="${(196 - hs).toFixed(1)}" width="76" height="${hs.toFixed(1)}" fill="#f4f0e2" stroke="#8a7a3c"/>`;
+    for (let i = 1; i < Math.min(n, 32); i++) s += LN(214, 196 - i * hs / Math.min(n, 32), 290, 196 - i * hs / Math.min(n, 32), '#8a7a3c', 0.6);
+    s += LN(200, 197, 304, 197, CL, 2) + TX(252, 212, 'von der Seite: der Stapel', 'middle', 'currentColor', 11) + ANZ(24, 26, 110, D(n, 0), 'Lagen übereinander');
+    return SK(s, 320, 220, 'Ein gefaltetes Blatt von oben und der Stapel der Lagen von der Seite'); },
+  dia: { kopf: 'Lagen über der Zahl der Faltungen', titel: 'Zahl der Lagen über der Zahl der Faltungen', xmax: 7, xt: 1, ymax: 140, yt: 20 }, fit: { P: { art: 'linie' } },
+  minText: 'Für die Auswertung brauchst du mindestens fünf verschiedene Faltzahlen.',
+  fragen: [
+    { q: 'Wie viele Lagen liegen nach 5 Faltungen übereinander?', num: 32, tol: 0, unit: 'Lagen', tip: 'Stelle 5 Faltungen ein und trage den Messwert ein.', ok: 'Mit jeder Faltung verdoppelt sich die Zahl der Lagen: 1, 2, 4, 8, 16, 32.', no: [[10, 'Du hast 5 · 2 gerechnet. Bei jeder Faltung wird verdoppelt, nicht 2 addiert.']] },
+    { q: 'Wie schreibt man diese Zahl als Potenz?', opt: [[M('2<sup>5</sup>'), null], [M('5<sup>2</sup>'), `${M('5<sup>2</sup> = 25')}. Gezählt hast du 32 Lagen.`], [M('2 · 5'), `${M('2 · 5 = 10')}. Gezählt hast du 32 Lagen.`]], ok: `${M('2 · 2 · 2 · 2 · 2 = 2<sup>5</sup> = 32')}: fünfmal verdoppelt.` },
+    { q: 'Wie viele Lagen wären es nach 10 Faltungen?', num: 1024, tol: 0, unit: 'Lagen', tip: 'Nach 7 Faltungen sind es 128. Verdopple noch dreimal.', ok: `${M('2<sup>10</sup> = 1024')}. Schon nach zehn Faltungen sind es über tausend Lagen.`, no: [[20, 'Du hast 10 · 2 gerechnet. Bei jeder Faltung wird verdoppelt.']] },
+    { q: 'Zehn Blätter sind zusammen etwa 1 mm dick. Wie dick wäre der Stapel nach 10 Faltungen ungefähr?', opt: [['Etwa 10 cm.', null], ['Etwa 1 cm.', '1024 Lagen sind rund 100-mal zehn Blätter, also rund 100 mm.'], ['Etwa 1 m.', '1024 Lagen sind rund 100-mal zehn Blätter, also rund 100 mm.']], ok: 'Rund 100 mm, also 10 cm. Deshalb lässt sich kein Blatt viel öfter als siebenmal falten: Das Päckchen wird zu dick und zu klein.' },
+  ],
+  echt: { intro: 'Ein Blatt Zeitungspapier genügt.', mat: ['ein großes, dünnes Blatt Papier, zum Beispiel eine Zeitungsseite'],
+    schritte: ['Falte das Blatt in der Mitte und zähle die Lagen an der offenen Kante.', 'Falte immer wieder in der Mitte, abwechselnd längs und quer.', 'Trage nach jeder Faltung die Zahl der Faltungen und der Lagen hier ein. Wie oft schaffst du es?'],
+    xlab: 'Zahl der Faltungen', ylab: 'Zahl der Lagen', xlo: 0, xhi: 12, ylo: 1, yhi: 5000,
+    urteil: l => { const f = l.filter(p => p[1] !== Math.pow(2, p[0])).length; return f ? `Bei ${f} deiner Einträge passt die Zahl der Lagen nicht zur Verdopplung. Zähle an der offenen Kante noch einmal nach.` : `Alle deine Werte passen: Nach ${D(Math.max(...l.map(p => p[0])), 0)} Faltungen sind es ${D(Math.max(...l.map(p => p[1])), 0)} Lagen.`; } } };
+
+LABS.push(
+  { id: 'zeiger', titel: 'Der Zeiger als Winkelmesser', frage: 'Um wie viel Grad dreht sich ein Uhrzeiger in einer Minute?', lb: 'Lernbereich 2 · Winkel', cfg: ZEIGER,
+    wozu: 'Winkel beschreiben Drehungen und Richtungen. Seeleute und Piloten geben ihren Kurs in Grad an, Skater und Turner ihre Drehungen, und jede Zeigeruhr ist ein Winkelmesser, den man täglich abliest.',
+    los: ['Wähle einen Zeiger und stelle mit dem Regler die Zeit seit 12 Uhr ein.', 'Lies den überstrichenen Winkel ab und trage ihn ein.', 'Miss zu mindestens fünf Zeiten, dann dasselbe mit dem anderen Zeiger.'],
+    dahinter: 'Eine volle Drehung hat 360°. Der Minutenzeiger schafft sie in 60 Minuten, also 6° in jeder Minute. Der Stundenzeiger braucht dafür 12 Stunden und rückt in einer Stunde nur um 30° weiter. Ein Viertel der Drehung ist ein rechter Winkel, die Hälfte ein gestreckter.' },
+  { id: 'falten', titel: 'Papier falten', frage: 'Wie viele Lagen entstehen, wenn man ein Blatt immer wieder faltet?', lb: 'Lernbereich 3 · Potenzen', cfg: FALTEN,
+    wozu: 'Verdoppeln wächst viel schneller, als man denkt. So verbreitet sich ein Gerücht, so vermehren sich Bakterien, und so rechnet jeder Computer: mit Potenzen von 2. Speichergrößen wie 64, 128 oder 256 sind solche Zahlen.',
+    los: ['Stelle mit dem Regler ein, wie oft das Blatt gefaltet ist.', 'Lies die Zahl der Lagen ab und trage sie ein.', 'Miss mindestens fünf verschiedene Faltzahlen.'],
+    dahinter: `Jede Faltung verdoppelt die Zahl der Lagen. Nach ${M('n')} Faltungen sind es ${M('2 · 2 · … · 2')} mit ${M('n')} Faktoren, kurz ${M('2<sup>n</sup>')}. Das ist eine Potenz mit der Basis 2 und dem Exponenten ${M('n')}.` });
+LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
 /* ---------- Ansichten ---------- */
 const app = $('#app');
 const kopf = () => `<div class="top"><a class="logo" href="#">Experi<b>mente</b></a><a class="link" href="index.html">Alle Lernseiten</a></div>`;
 const ACCL = ['#ff8a4c', '#5aa2ff', '#a58bff', '#3cc6d8', '#ff6f9f', '#5fd17a'];
 function viewStart() {
   app.innerHTML = kopf() + `<div class="eyebrow">Mathematik ${KLASSE.nr} · Experimente</div><h1>Experi<span>mente</span></h1>
-  <p class="lead">Drei Experimente zeigen, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
+  <p class="lead">${['', 'Ein Experiment zeigt', 'Zwei Experimente zeigen', 'Drei Experimente zeigen', 'Vier Experimente zeigen', 'Fünf Experimente zeigen', 'Sechs Experimente zeigen'][LABS.length] || LABS.length + ' Experimente zeigen'}, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
   <div class="hub">${LABS.map((l, i) => `<a class="hc" style="--acc:${ACCL[i % ACCL.length]}" href="#${l.id}"><span class="hn">${i + 1}</span><span class="ht"><b>${l.titel}</b><span>${l.frage}</span><small>${l.lb}</small></span><span class="hg">Experiment öffnen&nbsp;→</span></a>`).join('')}</div>
   <div class="card" style="margin-top:.8rem"><h2>Am Bildschirm oder mit echten Dingen</h2><p class="sm" style="margin:0">Jedes Experiment lässt sich hier am Bildschirm durchführen: aufbauen, messen, auswerten. Wer mag, baut es mit Dingen aus dem Haushalt nach und trägt die eigenen Messwerte dazu ein.</p></div>
   <p class="sm dim" style="margin:.2rem 0 .8rem">Gespeichert wird nichts: Deine Werte gelten, solange diese Seite offen ist.</p>

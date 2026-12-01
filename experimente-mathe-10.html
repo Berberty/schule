@@ -425,6 +425,11 @@ const WASSER = '#3d8fd6', KUPFER = '#dc8f50', GLAS = '#dfe6fa';
 const FOLGE = (seed, n, p) => { let s = seed, k = 0; const l = [0]; for (let i = 1; i <= n; i++) { s = (s * 1103515245 + 12345) % 2147483648; if (s / 2147483648 < p) k++; l.push(k); } return l; };
 let AC = null;
 const TON = f => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 1.25); } catch (e) { } };
+/* zwei Würfel, feste Zufallsfolge: Häufigkeit jeder Augensumme nach n Würfen */
+const WUERFE = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let k = 2; k <= 12; k++) h[k] = 0; for (let i = 0; i < n; i++) h[z() + z()]++; return h; };
+/* Binomialverteilung: P(X ≥ k); zehn Würfel: Häufigkeit jeder Augensumme nach n Durchgängen (feste Zufallsfolge) */
+const BINAB = (n, p, k) => { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); c = c * (n - i) / (i + 1); } return s; };
+const ZEHN = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < 10; j++) t += z(); h[t] = (h[t] || 0) + 1; } return h; };
 /* ---------- Experimente Mathematik 10 ---------- */
 const KLASSE = { nr: 10, pfad: 'mathe-10.html' };
 
@@ -519,13 +524,42 @@ const LABS = [
     los: ['Wähle ein Glas und stelle mit dem Regler die Füllhöhe ein.', 'Lies das Volumen ab und trage es ein.', 'Miss mindestens fünf Füllhöhen, dann dasselbe mit dem anderen Glas.'],
     dahinter: `Für den Kegel gilt ${M('V = 1/3 · π · r² · h')}. Der Wasserkegel im Glas ist dem ganzen Glas ähnlich: Mit der Höhe wächst auch sein Radius. Deshalb gilt ${M('V ~ h³')}, während beim Zylinder ${M('V ~ h')} gilt.` },
 ];
+/* ---------- Mathematik 10: weiteres Kapitel ---------- */
+const ZG = { W: FOLGE(16, 200, 2 / 3), B: FOLGE(17, 200, 1 / 3) };
+const BECHER = { teile: [['W', 'immer wechseln', 'immer wechseln'], ['B', 'immer bleiben', 'immer bleiben']], min: 5,
+  x: { name: 'Zahl der Spiele', min: 10, max: 200, step: 10, text: st => `<b>${st.x} Spiele</b> mit der Strategie „${st.c === 'W' ? 'immer wechseln' : 'immer bleiben'}“, davon <b>${ZG[st.c][st.x]}</b> gewonnen.` },
+  X: { sym: 'Spiele', einheit: '', nk: 0 }, Y: { sym: 'Anteil', einheit: '%', nk: 0 },
+  punkt: st => ({ X: st.x, Y: Math.round(ZG[st.c][st.x] / st.x * 100) }),
+  szene: (st, p) => { const k = ZG[st.c][st.x], w = 264 * k / st.x; let s = '';
+    const becher = (x, col, t) => `<path d="M${x - 22} 62L${x - 16} 112H${x + 16}L${x + 22} 62z" fill="#3b4674" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>` + TX(x, 128, t, 'middle', col === GLAS ? 'currentColor' : col, 11);
+    s += becher(70, CY, 'erste Wahl') + becher(160, '#8e9ac0', 'leer, aufgedeckt') + becher(250, st.c === 'W' ? CG : GLAS, st.c === 'W' ? 'dorthin wechseln' : 'bleibt zu');
+    s += TX(160, 40, 'Unter einem der drei Becher liegt der Gewinn.', 'middle', 'currentColor', 11);
+    s += `<rect x="28" y="150" width="264" height="22" rx="4" fill="#33406c"/><rect x="28" y="150" width="${w.toFixed(1)}" height="22" rx="4" fill="${CG}"/>` + TX(34, 165, `${k}`, 'start', '#0b1022', 12) + TX(286, 165, `${st.x - k}`, 'end', GLAS, 12) + TX(160, 190, `Grün: ${k} von ${st.x} Spielen gewonnen (${p.Y} %)`, 'middle', 'currentColor', 11);
+    return SK(s, 320, 200, 'Drei umgedrehte Becher: der zuerst gewählte, ein aufgedeckter leerer und ein dritter; darunter ein Balken mit dem Anteil der gewonnenen Spiele'); },
+  dia: { kopf: 'Gewinnanteil über der Zahl der Spiele', titel: 'Anteil der gewonnenen Spiele für beide Strategien', xmax: 200, xt: 50, ymax: 100, yt: 20 }, fit: { W: { art: 'linie' }, B: { art: 'linie' } },
+  minText: 'Für die Auswertung brauchst du je Strategie mindestens fünf Messwerte, auch bei vielen Spielen.',
+  fragen: [
+    { q: 'Bei welchem Wert pendelt sich der Gewinnanteil von „immer wechseln“ ein?', num: 67, tol: 4, unit: '%', tip: 'Sieh dir im Diagramm die Werte bei 150 und 200 Spielen an.', ok: `Rund 67 %, also ${M('2/3')}. Wer wechselt, gewinnt doppelt so oft wie jemand, der bleibt.`, no: [[50, 'Zwei Becher sind noch zu, aber die Chancen sind nicht gleich. Sieh in deine Messwerte.']] },
+    { q: `Wie groß ist ${M('P(Gewinn beim Bleiben)')}?`, opt: [[M('1/3'), null], [M('1/2'), 'Zwei Becher sind noch zu, aber sie sind nicht gleichwertig: Der Spielleiter hat den leeren Becher wissentlich aufgedeckt.'], [M('2/3'), 'Das ist die Wahrscheinlichkeit beim Wechseln. Sieh in deine Messwerte für „immer bleiben“.']], ok: 'Die erste Wahl trifft mit Wahrscheinlichkeit 1/3. Daran ändert das Aufdecken nichts, wenn man bleibt.' },
+    { q: 'Warum gewinnt man beim Wechseln in zwei von drei Fällen?', opt: [['Die erste Wahl ist in 2 von 3 Fällen falsch. Dann bleibt nach dem Aufdecken nur der Gewinnbecher übrig.', null], ['Weil der Spielleiter beim Wechseln hilft.', 'Der Spielleiter deckt immer einen leeren Becher auf, egal welche Strategie man verfolgt.'], ['Das ist Zufall und gleicht sich bei mehr Spielen aus.', 'Sieh ins Diagramm: Mit mehr Spielen wird der Abstand der beiden Linien nicht kleiner, sondern deutlicher.']], ok: `Im Baumdiagramm: erste Wahl falsch (${M('2/3')}) und wechseln führt sicher zum Gewinn; erste Wahl richtig (${M('1/3')}) und wechseln verliert.` },
+    { q: 'Wie viele von 300 Spielen gewinnt man mit „immer wechseln“ ungefähr?', num: 200, tol: 15, unit: 'Spiele', tip: `Rechne ${M('2/3')} von 300.`, ok: `${M('2/3 · 300 = 200')}. Eine Simulation kann eine Rechnung nicht beweisen, aber sie zeigt, wenn das Bauchgefühl danebenliegt.` },
+  ],
+  echt: { intro: 'Drei Becher, eine Münze und eine zweite Person genügen.', mat: ['drei gleiche, undurchsichtige Becher und eine Münze', 'eine zweite Person als Spielleitung', 'eine Strichliste'],
+    schritte: ['Die Spielleitung versteckt die Münze, du zeigst auf einen Becher.', 'Sie deckt einen leeren der beiden anderen Becher auf. Du wechselst jedes Mal zum verbleibenden Becher.', 'Trage nach 20, 40 und 60 Spielen die Zahl der Spiele und den Gewinnanteil in Prozent hier ein.'],
+    xlab: 'Zahl der Spiele', ylab: 'Gewinnanteil', xlo: 1, xhi: 5000, ylo: 0, yhi: 100,
+    urteil: l => { const z = l[l.length - 1]; return `Nach ${D(z[0], 0)} Spielen liegt dein Gewinnanteil bei <b>${D(z[1], 0)} %</b>. Beim Wechseln sind rund 67 % zu erwarten, beim Bleiben rund 33 %; bei wenigen Spielen sind größere Abweichungen normal.`; } } };
+LABS.push({ id: 'becher', titel: 'Drei Becher, ein Gewinn', frage: 'Soll man bei seiner ersten Wahl bleiben oder wechseln?', lb: 'Lernbereich 2 · Zufall und Simulation', cfg: BECHER,
+  wozu: 'Bei Wahrscheinlichkeiten täuscht das Bauchgefühl oft, auch Fachleute. Eine Simulation mit vielen Durchgängen zeigt in Minuten, welche Antwort stimmt. So prüfen Versicherungen, Wetterdienste und Ingenieure Modelle, die sich nicht mehr von Hand durchrechnen lassen.',
+  los: ['Wähle eine Strategie und stelle mit dem Regler die Zahl der Spiele ein.', 'Trage den Anteil der gewonnenen Spiele ein.', 'Miss mindestens fünf Stellen, dann dasselbe mit der anderen Strategie.'],
+  dahinter: `Der Spielleiter weiß, wo der Gewinn liegt, und deckt immer einen leeren Becher auf. Im Baumdiagramm führt „erste Wahl falsch“ (${M('2/3')}) beim Wechseln sicher zum Gewinn, „erste Wahl richtig“ (${M('1/3')}) zum Verlust. Also ist ${M('P(Gewinn beim Wechseln) = 2/3')}.` });
+LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
 /* ---------- Ansichten ---------- */
 const app = $('#app');
 const kopf = () => `<div class="top"><a class="logo" href="#">Experi<b>mente</b></a><a class="link" href="index.html">Alle Lernseiten</a></div>`;
 const ACCL = ['#ff8a4c', '#5aa2ff', '#a58bff', '#3cc6d8', '#ff6f9f', '#5fd17a'];
 function viewStart() {
   app.innerHTML = kopf() + `<div class="eyebrow">Mathematik ${KLASSE.nr} · Experimente</div><h1>Experi<span>mente</span></h1>
-  <p class="lead">Drei Experimente zeigen, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
+  <p class="lead">${['', 'Ein Experiment zeigt', 'Zwei Experimente zeigen', 'Drei Experimente zeigen', 'Vier Experimente zeigen', 'Fünf Experimente zeigen', 'Sechs Experimente zeigen'][LABS.length] || LABS.length + ' Experimente zeigen'}, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
   <div class="hub">${LABS.map((l, i) => `<a class="hc" style="--acc:${ACCL[i % ACCL.length]}" href="#${l.id}"><span class="hn">${i + 1}</span><span class="ht"><b>${l.titel}</b><span>${l.frage}</span><small>${l.lb}</small></span><span class="hg">Experiment öffnen&nbsp;→</span></a>`).join('')}</div>
   <div class="card" style="margin-top:.8rem"><h2>Am Bildschirm oder mit echten Dingen</h2><p class="sm" style="margin:0">Jedes Experiment lässt sich hier am Bildschirm durchführen: aufbauen, messen, auswerten. Wer mag, baut es mit Dingen aus dem Haushalt nach und trägt die eigenen Messwerte dazu ein.</p></div>
   <p class="sm dim" style="margin:.2rem 0 .8rem">Gespeichert wird nichts: Deine Werte gelten, solange diese Seite offen ist.</p>

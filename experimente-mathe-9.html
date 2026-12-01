@@ -425,6 +425,11 @@ const WASSER = '#3d8fd6', KUPFER = '#dc8f50', GLAS = '#dfe6fa';
 const FOLGE = (seed, n, p) => { let s = seed, k = 0; const l = [0]; for (let i = 1; i <= n; i++) { s = (s * 1103515245 + 12345) % 2147483648; if (s / 2147483648 < p) k++; l.push(k); } return l; };
 let AC = null;
 const TON = f => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 1.25); } catch (e) { } };
+/* zwei Würfel, feste Zufallsfolge: Häufigkeit jeder Augensumme nach n Würfen */
+const WUERFE = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let k = 2; k <= 12; k++) h[k] = 0; for (let i = 0; i < n; i++) h[z() + z()]++; return h; };
+/* Binomialverteilung: P(X ≥ k); zehn Würfel: Häufigkeit jeder Augensumme nach n Durchgängen (feste Zufallsfolge) */
+const BINAB = (n, p, k) => { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); c = c * (n - i) / (i + 1); } return s; };
+const ZEHN = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < 10; j++) t += z(); h[t] = (h[t] || 0) + 1; } return h; };
 /* ---------- Experimente Mathematik 9 ---------- */
 const KLASSE = { nr: 9, pfad: 'mathe-9.html' };
 
@@ -520,13 +525,43 @@ const LABS = [
     los: ['Wähle Baum oder Turm und stelle mit dem Regler deine Entfernung ein.', 'Lies den Höhenwinkel ab und trage ihn ein.', 'Miss aus mindestens vier Entfernungen, dann dasselbe mit dem anderen Bauwerk.'],
     dahinter: `Blicklinie, Waagrechte und Bauwerk bilden ein rechtwinkliges Dreieck. Darin ist ${M('tan α')} das Verhältnis von Gegenkathete zu Ankathete, also Höhe über dem Auge geteilt durch Entfernung. Umgestellt: ${M('h = e · tan α')}, dazu die Augenhöhe.` },
 ];
+/* ---------- Mathematik 9: weiteres Kapitel ---------- */
+const DAUMEN = { teile: [['E', 'Arm 60 cm · Augenabstand 6 cm', 'Erwachsener'], ['K', 'Arm 48 cm · Augenabstand 6 cm', 'kürzerer Arm']], min: 4,
+  x: { name: 'Entfernung des Ziels', min: 10, max: 100, step: 10, start: 40, text: st => `Das Ziel ist <b>${st.x} m</b> entfernt. Erst peilt das linke Auge über den Daumen, dann das rechte.` },
+  X: { sym: 'e', einheit: 'm', nk: 0 }, Y: { sym: 's', einheit: 'm', nk: 1 },
+  punkt: st => ({ X: st.x, Y: Math.round(st.x / (st.c === 'E' ? 10 : 8) * WACKEL(st.x, st.c === 'E' ? 0.9 : 1.9) * 10) / 10 }),
+  szene: (st, p) => { const xa = 30, xd = st.c === 'E' ? 92 : 80, xz = 92 + st.x * 2, ym = 110, da = 14, f = (xz - xd) / (xd - xa), hs = da * f; let s = '';
+    s += LN(xz, 24, xz, 196, '#56618a', 1.4) + TX(xz, 214, 'Ziel', 'middle', 'currentColor', 11);
+    s += LN(xa, ym - da, xz, ym + hs, CY, 1.4) + LN(xa, ym + da, xz, ym - hs, CB, 1.4);
+    s += `<circle cx="${xa}" cy="${ym - da}" r="5" fill="${CY}" stroke="#0b1022"/><circle cx="${xa}" cy="${ym + da}" r="5" fill="${CB}" stroke="#0b1022"/><rect x="${xd - 3}" y="${ym - 9}" width="6" height="18" rx="3" fill="#e8b48a" stroke="#0b1022"/>` + TX(xa, ym - da - 10, 'Augen', 'middle', 'currentColor', 11) + TX(xd, ym - 14, 'Daumen', 'middle', 'currentColor', 11);
+    s += MASS(xz + 10, ym - Math.min(hs, 84), xz + 10, ym + Math.min(hs, 84)) + ANZ(214, 22 + 4, 96, `${D(p.Y, 1)} m`, 'Sprungweite s');
+    s += TX(20, 232, 'Blick von oben. Gelb: linkes Auge, blau: rechtes Auge.', 'start', 'currentColor', 11);
+    return `<svg class="sk" viewBox="0 0 320 240" role="img" aria-label="Blick von oben: Beide Augen peilen nacheinander über den Daumen; die Blicklinien treffen das Ziel an zwei verschiedenen Stellen"><clipPath id="dc"><rect width="320" height="240"/></clipPath><g clip-path="url(#dc)">${s}</g></svg>`; },
+  dia: { kopf: 'Sprungweite über der Entfernung', titel: 'Sprungweite des Daumens über der Entfernung des Ziels', xmax: 100, xt: 20, ymax: 14, yt: 2 }, fit: { E: { art: 'gerade' }, K: { art: 'gerade' } },
+  minText: 'Für die Auswertung brauchst du je Armlänge mindestens vier verschiedene Entfernungen.',
+  quot: { kopf: M('e : s'), f: (e, s) => e / s, nk: 1, text: 'Aus deinen Messwerten: Entfernung geteilt durch Sprungweite.' },
+  fragen: [
+    { q: `Arm 60 cm, Augenabstand 6 cm: Wie groß ist ${M('e : s')} ungefähr?`, num: 10, tol: 0.4, unit: '', tip: 'Sieh in die Tabelle unter „Auswertung“.', ok: 'Die Entfernung ist rund zehnmal so groß wie die Sprungweite: genau das Verhältnis von Armlänge zu Augenabstand.' },
+    { q: 'Warum gilt das?', opt: [['Die Blicklinien kreuzen sich am Daumen. Davor und dahinter entstehen zwei ähnliche Dreiecke; der Strahlensatz verbindet ihre Seiten.', null], ['Weil der Daumen 10 cm breit ist.', 'Die Breite des Daumens spielt keine Rolle. Entscheidend ist, wo sich die beiden Blicklinien kreuzen.'], ['Weil jedes Auge zehnmal so weit sieht wie das andere.', 'Beide Augen sehen gleich weit. Sie blicken nur aus verschiedenen Stellen am Daumen vorbei.']], ok: `${M('e : s = Armlänge : Augenabstand')}. Streng genommen zählt die Entfernung ab dem Daumen; bei großen Entfernungen fällt die Armlänge nicht ins Gewicht.` },
+    { q: 'Dein Daumen springt an einer Hauswand um drei Autolängen, also rund 12 m. Wie weit ist die Wand entfernt (Arm 60 cm)?', num: 120, tol: 5, unit: 'm', tip: 'Die Entfernung ist das Zehnfache der Sprungweite.', ok: `${M('12 m · 10 = 120 m')}. Man muss nur eine Breite am Ziel abschätzen können.` },
+    { q: 'Was ändert ein kürzerer Arm bei gleichem Augenabstand?', opt: [['Der Faktor wird kleiner: Aus 10 wird 8.', null], ['Nichts, der Faktor bleibt 10.', 'Vergleiche in der Tabelle unter „Auswertung“ die beiden Spalten.'], ['Der Faktor wird größer.', 'Vergleiche in der Tabelle unter „Auswertung“ die beiden Spalten.']], ok: `${M('48 cm : 6 cm = 8')}. Deshalb lohnt es sich, den eigenen Faktor einmal auszumessen.` },
+  ],
+  echt: { intro: 'Du brauchst nur deinen Daumen und eine bekannte Strecke.', mat: ['ein Maßband für Armlänge und Augenabstand', 'ein Ziel mit bekannter Breite in bekannter Entfernung, zum Beispiel ein Fußballtor'],
+    schritte: ['Miss die Entfernung vom Auge zum Daumen am gestreckten Arm und den Abstand deiner Pupillen. Der Quotient ist dein Faktor.', 'Peile mit dem linken Auge über den Daumen eine Kante an, wechsle das Auge und schätze, wie weit der Daumen am Ziel springt.', 'Schreite die Entfernung ab und trage Entfernung und Sprungweite hier ein.'],
+    xlab: 'Entfernung', ylab: 'Sprungweite', xlo: 1, xhi: 2000, ylo: 0.05, yhi: 300,
+    urteil: l => `Dein Faktor ${M('e : s')} ist im Mittel <b>${D(mittel(l.map(p => p[0] / p[1])), 1)}</b>. Er sollte zu Armlänge geteilt durch Augenabstand passen; bei den meisten Menschen liegt er nahe bei 10.` } };
+LABS.push({ id: 'daumen', titel: 'Der Daumensprung', frage: 'Wie schätzt man eine Entfernung mit nichts als dem eigenen Daumen?', lb: 'Lernbereich 3 · Ähnlichkeit', cfg: DAUMEN,
+  wozu: 'Wanderer, Segler und Förster schätzen so Entfernungen im Gelände. Dasselbe Prinzip nutzt die Astronomie: Aus zwei Blickrichtungen von verschiedenen Stellen der Erdbahn ergibt sich die Entfernung eines Sterns. Auch unser räumliches Sehen beruht darauf.',
+  los: ['Wähle eine Armlänge und stelle mit dem Regler die Entfernung des Ziels ein.', 'Lies ab, wie weit der Daumen am Ziel springt, und trage den Messwert ein.', 'Miss mindestens vier Entfernungen, dann dasselbe mit der anderen Armlänge.'],
+  dahinter: `Die beiden Blicklinien kreuzen sich am Daumen. Das kleine Dreieck aus Augen und Daumen und das große aus Daumen und Ziel sind ähnlich. Nach dem Strahlensatz gilt ${M('s : Augenabstand = e : Armlänge')}, wenn man die Entfernung ab dem Daumen misst. Die kleinen Abweichungen in deiner Tabelle sind Messfehler.` });
+LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
 /* ---------- Ansichten ---------- */
 const app = $('#app');
 const kopf = () => `<div class="top"><a class="logo" href="#">Experi<b>mente</b></a><a class="link" href="index.html">Alle Lernseiten</a></div>`;
 const ACCL = ['#ff8a4c', '#5aa2ff', '#a58bff', '#3cc6d8', '#ff6f9f', '#5fd17a'];
 function viewStart() {
   app.innerHTML = kopf() + `<div class="eyebrow">Mathematik ${KLASSE.nr} · Experimente</div><h1>Experi<span>mente</span></h1>
-  <p class="lead">Drei Experimente zeigen, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
+  <p class="lead">${['', 'Ein Experiment zeigt', 'Zwei Experimente zeigen', 'Drei Experimente zeigen', 'Vier Experimente zeigen', 'Fünf Experimente zeigen', 'Sechs Experimente zeigen'][LABS.length] || LABS.length + ' Experimente zeigen'}, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
   <div class="hub">${LABS.map((l, i) => `<a class="hc" style="--acc:${ACCL[i % ACCL.length]}" href="#${l.id}"><span class="hn">${i + 1}</span><span class="ht"><b>${l.titel}</b><span>${l.frage}</span><small>${l.lb}</small></span><span class="hg">Experiment öffnen&nbsp;→</span></a>`).join('')}</div>
   <div class="card" style="margin-top:.8rem"><h2>Am Bildschirm oder mit echten Dingen</h2><p class="sm" style="margin:0">Jedes Experiment lässt sich hier am Bildschirm durchführen: aufbauen, messen, auswerten. Wer mag, baut es mit Dingen aus dem Haushalt nach und trägt die eigenen Messwerte dazu ein.</p></div>
   <p class="sm dim" style="margin:.2rem 0 .8rem">Gespeichert wird nichts: Deine Werte gelten, solange diese Seite offen ist.</p>
