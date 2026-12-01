@@ -282,8 +282,9 @@ h3.kap span{display:grid;place-items:center;width:1.5rem;height:1.5rem;border-ra
 .ht .tg .tag{margin-bottom:.25rem}
 
 /* Ablesen: Anzeigen im Bild und die neue Tabellenzeile leuchten kurz auf */
-#sz.lies .anz rect{animation:lies 1.1s ease-out}
-#sz.lies svg{animation:liesr 1.1s ease-out}
+#sz.lies .anz rect,#dsz.lies .anz rect{animation:lies 1.1s ease-out}
+#sz.lies svg,#dsz.lies svg{animation:liesr 1.1s ease-out}
+.mw input.neu{animation:neuz 1.6s ease-out}
 @keyframes lies{0%,35%{stroke:#ffc52e;stroke-width:3.5;fill:#2e2600}100%{stroke:#2c3b66;stroke-width:1;fill:#04101c}}
 @keyframes liesr{0%,30%{box-shadow:0 0 0 2px rgba(255,197,46,.75)}100%{box-shadow:0 0 0 2px rgba(255,197,46,0)}}
 table.mt tr.neu td{animation:neuz 1.6s ease-out}
@@ -376,7 +377,7 @@ function AUFBAU(el, c) { const st = c.st;
   const zeig = () => { $('#dsz', el).innerHTML = c.szene(st); el.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', String(st[b.dataset.g]) === b.dataset.v)); $('#dz', el).innerHTML = c.nach ? c.nach(st) : ''; if (c.text) c.knoepfe.forEach(k => { const t = c.text(k[0], st); if (t) $('#' + k[0], el).textContent = t; }); };
   const lauf = f => { const takt = () => { if (!el.isConnected) return; const w = f(JETZT()); zeig(); if (w !== false) requestAnimationFrame(takt); }; requestAnimationFrame(takt); };
   el.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.classList.contains('chip')) { const v = t.dataset.v; st[t.dataset.g] = isNaN(+v) ? v : +v; if (c.wahl) c.wahl(st, t.dataset.g); zeig(); } else if (c.klick) c.klick(t.id, st, zeig, lauf); });
-  zeig(); }
+  zeig(); return { st, zeig }; }
 /* Tiefstellung für Text in Skizzen: <sub> ist innerhalb von SVG nicht erlaubt und würde das Bild abbrechen */
 const SVGT = t => t.replace(/<sub>(.*?)<\/sub>(.*)$/, '<tspan dy="3" font-size="8">$1</tspan><tspan dy="-3">$2</tspan>');
 /* Hinweis über der Auswertung: Die Messung bleibt offen */
@@ -450,6 +451,7 @@ const EXPS = [
     schritte: ['Miss die Höhe einer Stufe und zähle die Stufen.', 'Lass stoppen, wie lange du für die ganze Treppe brauchst, wenn du zügig hinaufgehst.', 'Wiederhole es einmal ganz gemächlich und vergleiche.'],
     phy: 'Hat dein Handy einen Luftdrucksensor, misst phyphox mit dem Experiment „Aufzug“ die Höhe direkt. Vergleiche sie mit Stufenzahl mal Stufenhöhe.',
     digi: { los: ['Lies die Masse an der Waage ab, zähle die Stufen und lies im kleinen Bild die Höhe einer Stufe ab.', 'Wähle ein Tempo und tippe auf „Loslaufen“. Die Stoppuhr läuft mit und hält oben an.', 'Trage Masse, Stufenzahl, Stufenhöhe und Zeit unten ein. Vergleiche danach zügig mit gemächlich.'],
+      lies: st => { const w = [['m', st.p, 'Waage'], ['n', 12, 'Stufen gezählt'], ['hs', 18, 'Lineal an der Stufe']], ok = !st.an && st.t > 0; if (ok) w.push(['t', Math.round(st.t * 10) / 10, 'Stoppuhr']); return { w, leer: ok ? [] : ['t'], fehlt: ok ? '' : st.an ? 'Die Figur läuft noch.' : 'Tippe auf „Loslaufen“, dann zeigt die Stoppuhr die Zeit.' }; },
       bau: el => AUFBAU(el, { st: { p: 50, tempo: 'z', t: 0, pos: 0, an: 0 }, gruppen: [{ k: 'p', name: 'Person', opt: [[50, 'Person A'], [70, 'Person B']] }, { k: 'tempo', name: 'Tempo', opt: [['z', 'zügig'], ['g', 'gemächlich']] }], knoepfe: [['los', 'Loslaufen']],
         wahl: st => { st.t = 0; st.pos = 0; st.an = 0; },
         klick: (id, st, zeig, lauf) => { if (st.an) return; const t0 = JETZT(), T = st.tempo === 'z' ? 6 : 12; st.an = 1; lauf(n => { if (!st.an) return false; st.t = Math.min(T, (n - t0) / 1000); st.pos = st.t / T; if (st.t >= T) { st.an = 0; return false; } }); },
@@ -472,6 +474,7 @@ const EXPS = [
     sicher: 'Kochendes Wasser und Dampf verbrühen. Fülle mindestens die Mindestmenge ein, lass den Deckel zu und fasse den Kocher nur am Griff an.',
     schritte: ['Lies die Leistung vom Typenschild ab.', 'Fülle 0,5 Liter kaltes Leitungswasser ein. Miss seine Temperatur oder rechne mit 15 °C.', 'Schalte ein und stoppe die Zeit, bis der Kocher von selbst abschaltet. Dann hat das Wasser 100 °C.'],
     digi: { los: ['Lies die Leistung vom Typenschild ab, die Wassermenge am Sichtfenster und die Temperatur am Anfang.', 'Tippe auf „Einschalten“. Der Kocher schaltet bei 100 °C von selbst ab; die Stoppuhr zeigt dann die Zeit. Das Bild läuft im Zeitraffer.', 'Trage die vier Werte unten ein und werte aus.'],
+      lies: st => { const w = [['P', st.P, 'Typenschild'], ['V', st.V, 'Sichtfenster'], ['T', 15, 'Thermometer am Anfang']]; if (st.aus) w.push(['t', Math.round(st.t), 'Stoppuhr']); return { w, leer: st.aus ? [] : ['t'], fehlt: st.aus ? '' : st.an ? 'Der Kocher heizt noch.' : 'Schalte den Kocher ein. Die Stoppuhr hält beim Abschalten an.' }; },
       bau: el => AUFBAU(el, { st: { P: 2000, V: 0.5, t: 0, T: 15, an: 0, aus: 0 }, gruppen: [{ k: 'P', name: 'Wasserkocher', opt: [[2000, 'Kocher A'], [1000, 'Kocher B']] }, { k: 'V', name: 'Wasser', opt: [[0.5, 'wenig Wasser'], [1, 'viel Wasser']] }], knoepfe: [['ein', 'Einschalten']],
         wahl: st => { st.t = 0; st.T = 15; st.an = 0; st.aus = 0; }, text: (id, st) => st.aus ? 'Mit kaltem Wasser neu beginnen' : 'Einschalten',
         klick: (id, st, zeig, lauf) => { if (st.an) return; if (st.aus) { st.t = 0; st.T = 15; st.aus = 0; zeig(); return; } const t0 = JETZT(), te = 420000 * st.V / st.P; st.an = 1; lauf(n => { if (!st.an) return false; st.t = Math.min(te, (n - t0) / 1000 * 20); st.T = 15 + 85 * st.t / te; if (st.t >= te) { st.an = 0; st.aus = 1; return false; } }); },
@@ -756,7 +759,7 @@ function viewExp(e) {
   <p class="lead">${e.frage}</p>
   ${dg ? `<div class="modus" role="group" aria-label="Art der Durchführung"><button type="button" class="mchip on" data-m="d">Am Bildschirm</button><button type="button" class="mchip" data-m="r">In Wirklichkeit</button></div>
   <div id="md"><div class="card"><h2>So geht es am Bildschirm</h2><ol>${dg.los.map(x => `<li>${x}</li>`).join('')}</ol></div><div id="digi"></div></div><div id="mr" hidden>${echt}</div>` : echt}
-  <div class="card"><h2>Deine Messwerte</h2>${dg ? '<p class="sm" id="mwh" style="margin:0 0 .6rem"></p>' : ''}
+  <div class="card"><h2>Deine Messwerte</h2>${dg ? '<p class="sm" id="mwh" style="margin:0 0 .6rem"></p><div id="ablz"><div class="row" style="margin:0 0 .4rem"><button class="btn alt" id="abl" type="button">Ablesen und eintragen</button></div><p class="sm mz" id="abm" aria-live="polite" style="margin:0 0 .7rem"></p></div>' : ''}
     <div class="mw">${e.ein.map(f => `<label for="in-${f.k}">${f.lab}</label><input id="in-${f.k}" inputmode="decimal" autocomplete="off" placeholder="${f.ph || ''}" aria-label="${f.lab.replace(/<[^>]+>/g, '')}"><b>${f.unit}</b>`).join('')}</div>
     <div class="row"><button class="btn" id="ausw" type="button">Auswerten</button></div>
     <div id="erg" aria-live="polite"></div></div>
@@ -764,9 +767,26 @@ function viewExp(e) {
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a>${EXPS.length > 1 ? `<a class="btn alt" href="#${EXPS[(i + 1) % EXPS.length].id}">Anderes Experiment</a>` : ''}</div>`;
   /* Zwei Wege zum selben Ergebnis: erst am Bildschirm, dann in Wirklichkeit. Die Auswertung ist dieselbe. */
   const setM = m => { modus = m; $('#md').hidden = m !== 'd'; $('#mr').hidden = m !== 'r'; app.querySelectorAll('.mchip').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-    $('#mwh').textContent = m === 'd' ? 'Lies die Werte im Bild ab und trage sie ein.' : 'Trage ein, was du in Wirklichkeit gemessen hast.';
+    $('#mwh').textContent = m === 'd' ? 'Ein Druck auf „Ablesen und eintragen“ liest die Geräte im Bild ab und trägt die Werte ein. Du kannst sie auch selbst ablesen und eintippen.' : 'Trage ein, was du in Wirklichkeit gemessen hast.';
+    $('#ablz').hidden = m !== 'd'; $('#abm').innerHTML = ''; satz = null;
     e.ein.forEach(f => { const inp = $('#in-' + f.k); inp.value = ''; inp.placeholder = m === 'd' ? '' : (f.ph || ''); }); $('#erg').innerHTML = ''; };
-  if (dg) { setM('d'); dg.bau($('#digi')); app.querySelector('.modus').addEventListener('click', ev => { const t = ev.target.closest('.mchip'); if (t && t.dataset.m !== modus) setM(t.dataset.m); }); }
+  let satz = null;
+  if (dg) { const ger = dg.bau($('#digi')) || {}; setM('d');
+    /* Ablesen per Knopfdruck: lies() liefert { w: [[Feld, Wert, wo abgelesen]…], fehlt?, satz?, leer?, weiter? } */
+    const lese = () => ger.lies ? ger.lies() : dg.lies ? dg.lies(ger.st, ger.zeig) : null, txt = v => String(v).replace('.', ','), nackt = s => s.replace(/<[^>]+>/g, '');
+    $('#abl').addEventListener('click', () => {
+      let r = lese(); if (!r) return;
+      if (r.weiter && r.w.every(([k, v]) => $('#in-' + k).value === txt(v)) && r.weiter()) r = lese();
+      if (r.satz !== undefined && r.satz !== satz) { if (satz !== null) e.ein.forEach(f => { $('#in-' + f.k).value = ''; }); satz = r.satz; }
+      (r.leer || []).forEach(k => { $('#in-' + k).value = ''; });
+      r.w.forEach(([k, v]) => { const i = $('#in-' + k); i.value = txt(v); i.classList.remove('neu'); void i.offsetWidth; i.classList.add('neu'); });
+      const z = $('#dsz', app); if (z) { z.classList.remove('lies'); void z.offsetWidth; z.classList.add('lies'); }
+      const un = k => { const u = e.ein.find(f => f.k === k).unit; return u ? ' ' + u : ''; }, offen = e.ein.filter(f => $('#in-' + f.k).value.trim() === '');
+      $('#abm').innerHTML = (r.w.length ? '<b>Abgelesen und eingetragen</b> – ' + r.w.map(([k, v, q]) => `${q}: ${txt(v)}${un(k)}`).join(' · ') + '. ' : '')
+        + (r.fehlt ? r.fehlt : offen.length ? 'Noch offen: ' + offen.map(f => nackt(f.lab)).join(', ') + '.' + (r.weiter ? ' Der nächste Druck stellt weiter und liest wieder ab.' : '') : 'Alle Werte sind eingetragen: Jetzt auswerten.');
+      $('#erg').innerHTML = '';
+    });
+    app.querySelector('.modus').addEventListener('click', ev => { const t = ev.target.closest('.mchip'); if (t && t.dataset.m !== modus) setM(t.dataset.m); }); }
   window.scrollTo(0, 0);
   const go = () => {
     const v = {}, erg = $('#erg'); let fehlt = null, raus = null;

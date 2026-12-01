@@ -282,8 +282,9 @@ h3.kap span{display:grid;place-items:center;width:1.5rem;height:1.5rem;border-ra
 .ht .tg .tag{margin-bottom:.25rem}
 
 /* Ablesen: Anzeigen im Bild und die neue Tabellenzeile leuchten kurz auf */
-#sz.lies .anz rect{animation:lies 1.1s ease-out}
-#sz.lies svg{animation:liesr 1.1s ease-out}
+#sz.lies .anz rect,#dsz.lies .anz rect{animation:lies 1.1s ease-out}
+#sz.lies svg,#dsz.lies svg{animation:liesr 1.1s ease-out}
+.mw input.neu{animation:neuz 1.6s ease-out}
 @keyframes lies{0%,35%{stroke:#ffc52e;stroke-width:3.5;fill:#2e2600}100%{stroke:#2c3b66;stroke-width:1;fill:#04101c}}
 @keyframes liesr{0%,30%{box-shadow:0 0 0 2px rgba(255,197,46,.75)}100%{box-shadow:0 0 0 2px rgba(255,197,46,0)}}
 table.mt tr.neu td{animation:neuz 1.6s ease-out}
@@ -376,7 +377,7 @@ function AUFBAU(el, c) { const st = c.st;
   const zeig = () => { $('#dsz', el).innerHTML = c.szene(st); el.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', String(st[b.dataset.g]) === b.dataset.v)); $('#dz', el).innerHTML = c.nach ? c.nach(st) : ''; if (c.text) c.knoepfe.forEach(k => { const t = c.text(k[0], st); if (t) $('#' + k[0], el).textContent = t; }); };
   const lauf = f => { const takt = () => { if (!el.isConnected) return; const w = f(JETZT()); zeig(); if (w !== false) requestAnimationFrame(takt); }; requestAnimationFrame(takt); };
   el.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.classList.contains('chip')) { const v = t.dataset.v; st[t.dataset.g] = isNaN(+v) ? v : +v; if (c.wahl) c.wahl(st, t.dataset.g); zeig(); } else if (c.klick) c.klick(t.id, st, zeig, lauf); });
-  zeig(); }
+  zeig(); return { st, zeig }; }
 /* Tiefstellung für Text in Skizzen: <sub> ist innerhalb von SVG nicht erlaubt und würde das Bild abbrechen */
 const SVGT = t => t.replace(/<sub>(.*?)<\/sub>(.*)$/, '<tspan dy="3" font-size="8">$1</tspan><tspan dy="-3">$2</tspan>');
 /* Hinweis über der Auswertung: Die Messung bleibt offen */
@@ -449,6 +450,7 @@ const EXPS = [
     mat: ['ein rohes Ei', 'ein hohes Glas und einen Messbecher', 'Salz und einen Teelöffel', 'wenn vorhanden: eine Küchenwaage'],
     schritte: ['Fülle 200 ml Leitungswasser in das Glas und lege das Ei hinein. Es sinkt.', 'Nimm das Ei heraus, rühre einen gestrichenen Teelöffel Salz ein, bis nichts mehr am Boden liegt, und lege das Ei wieder hinein.', 'Wiederhole das, bis das Ei gerade schwebt. Zähle die Teelöffel: Ein gestrichener Teelöffel Salz wiegt etwa 5 g.'],
     digi: { los: ['Lies am Glas ab, wie viel Wasser darin ist. Das Ei liegt am Boden.', 'Rühre einen gestrichenen Teelöffel Salz nach dem anderen ein, bis das Ei gerade schwebt. Ein gestrichener Teelöffel Salz wiegt etwa 5 g.', 'Zähle die Teelöffel, rechne die Salzmenge aus und trage Wasser und Salz unten ein.'],
+      lies: st => { const soll = st.ei === 'a' ? 5 : 3, ok = st.n === soll, w = [['V', 200, 'Skala am Glas']]; if (ok) w.push(['m', st.n * 5, `${st.n} Teelöffel zu je 5 g`]); return { w, satz: st.ei, leer: ok ? [] : ['m'], fehlt: ok ? '' : st.n < soll ? 'Das Ei schwebt noch nicht: Rühre weiter Salz ein.' : 'Das Ei schwimmt schon oben: Beginne mit frischem Wasser.' }; },
       bau: el => AUFBAU(el, { st: { ei: 'a', n: 0 }, gruppen: [{ k: 'ei', name: 'Ei', opt: [['a', 'Ei A'], ['b', 'Ei B']] }], knoepfe: [['salz', '1 Teelöffel Salz einrühren'], ['neu', 'Frisches Wasser', 'ghost']],
         wahl: st => { st.n = 0; }, klick: (id, st, zeig) => { if (id === 'salz' && st.n < 9) st.n++; if (id === 'neu') st.n = 0; zeig(); },
         nach: st => st.n ? `Eingerührt: ${st.n} gestrichene${st.n === 1 ? 'r' : ''} Teelöffel Salz` : 'Noch kein Salz im Wasser.',
@@ -471,6 +473,7 @@ const EXPS = [
     mat: ['Handylampe oder Taschenlampe', 'einen Stift oder eine Spielfigur, die von selbst steht', 'Lineal oder Maßband', 'eine helle Wand in einem dunklen Zimmer'],
     schritte: ['Lege die Lampe auf den Boden, sodass sie zur Wand leuchtet.', 'Stelle den Gegenstand zwischen Lampe und Wand.', 'Miss die Abstände a und b von der Lampe aus und die Höhe h des Gegenstands.', 'Miss erst zum Schluss die Höhe H des Schattens an der Wand.'],
     digi: { los: ['Stelle Gegenstand und Wand auf. Lies am Boden ab, wie weit beide von der Lampe entfernt sind, und am kleinen Lineal, wie hoch der Gegenstand ist.', 'Sage voraus, wie hoch der Schatten wird.', 'Schalte erst dann die Lampe ein, lies die Höhe des Schattens an der Wand ab und trage alle vier Werte unten ein.'],
+      lies: st => { const w = [['a', st.a, 'Skala am Boden, bis zum Gegenstand'], ['b', st.b, 'Skala am Boden, bis zur Wand'], ['h', 10, 'kleines Lineal']]; if (st.an) w.push(['H', Math.round(100 * st.b / st.a) / 10, 'Lineal an der Wand']); return { w, leer: st.an ? [] : ['H'], fehlt: st.an ? '' : 'Sage die Höhe des Schattens voraus und schalte dann die Lampe ein.' }; },
       bau: el => AUFBAU(el, { st: { a: 20, b: 60, an: 0 }, gruppen: [{ k: 'a', name: 'Gegenstand', opt: [[15, 'Stellung 1'], [20, 'Stellung 2'], [30, 'Stellung 3']] }, { k: 'b', name: 'Wand', opt: [[60, 'Wand nah'], [75, 'Wand weiter weg']] }], knoepfe: [['lampe', 'Lampe einschalten']],
         wahl: st => { st.an = 0; }, klick: (id, st, zeig) => { st.an = st.an ? 0 : 1; zeig(); }, text: (id, st) => st.an ? 'Lampe ausschalten' : 'Lampe einschalten',
         szene: st => { const k = 3.2, x0 = 20, yb = 196, xa = x0 + st.a * k, xw = x0 + st.b * k, H = 10 * st.b / st.a, yH = yb - H * k;
@@ -796,7 +799,7 @@ function viewExp(e) {
   <p class="lead">${e.frage}</p>
   ${dg ? `<div class="modus" role="group" aria-label="Art der Durchführung"><button type="button" class="mchip on" data-m="d">Am Bildschirm</button><button type="button" class="mchip" data-m="r">In Wirklichkeit</button></div>
   <div id="md"><div class="card"><h2>So geht es am Bildschirm</h2><ol>${dg.los.map(x => `<li>${x}</li>`).join('')}</ol></div><div id="digi"></div></div><div id="mr" hidden>${echt}</div>` : echt}
-  <div class="card"><h2>Deine Messwerte</h2>${dg ? '<p class="sm" id="mwh" style="margin:0 0 .6rem"></p>' : ''}
+  <div class="card"><h2>Deine Messwerte</h2>${dg ? '<p class="sm" id="mwh" style="margin:0 0 .6rem"></p><div id="ablz"><div class="row" style="margin:0 0 .4rem"><button class="btn alt" id="abl" type="button">Ablesen und eintragen</button></div><p class="sm mz" id="abm" aria-live="polite" style="margin:0 0 .7rem"></p></div>' : ''}
     <div class="mw">${e.ein.map(f => `<label for="in-${f.k}">${f.lab}</label><input id="in-${f.k}" inputmode="decimal" autocomplete="off" placeholder="${f.ph || ''}" aria-label="${f.lab.replace(/<[^>]+>/g, '')}"><b>${f.unit}</b>`).join('')}</div>
     <div class="row"><button class="btn" id="ausw" type="button">Auswerten</button></div>
     <div id="erg" aria-live="polite"></div></div>
@@ -804,9 +807,26 @@ function viewExp(e) {
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a>${EXPS.length > 1 ? `<a class="btn alt" href="#${EXPS[(i + 1) % EXPS.length].id}">Anderes Experiment</a>` : ''}</div>`;
   /* Zwei Wege zum selben Ergebnis: erst am Bildschirm, dann in Wirklichkeit. Die Auswertung ist dieselbe. */
   const setM = m => { modus = m; $('#md').hidden = m !== 'd'; $('#mr').hidden = m !== 'r'; app.querySelectorAll('.mchip').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-    $('#mwh').textContent = m === 'd' ? 'Lies die Werte im Bild ab und trage sie ein.' : 'Trage ein, was du in Wirklichkeit gemessen hast.';
+    $('#mwh').textContent = m === 'd' ? 'Ein Druck auf „Ablesen und eintragen“ liest die Geräte im Bild ab und trägt die Werte ein. Du kannst sie auch selbst ablesen und eintippen.' : 'Trage ein, was du in Wirklichkeit gemessen hast.';
+    $('#ablz').hidden = m !== 'd'; $('#abm').innerHTML = ''; satz = null;
     e.ein.forEach(f => { const inp = $('#in-' + f.k); inp.value = ''; inp.placeholder = m === 'd' ? '' : (f.ph || ''); }); $('#erg').innerHTML = ''; };
-  if (dg) { setM('d'); dg.bau($('#digi')); app.querySelector('.modus').addEventListener('click', ev => { const t = ev.target.closest('.mchip'); if (t && t.dataset.m !== modus) setM(t.dataset.m); }); }
+  let satz = null;
+  if (dg) { const ger = dg.bau($('#digi')) || {}; setM('d');
+    /* Ablesen per Knopfdruck: lies() liefert { w: [[Feld, Wert, wo abgelesen]…], fehlt?, satz?, leer?, weiter? } */
+    const lese = () => ger.lies ? ger.lies() : dg.lies ? dg.lies(ger.st, ger.zeig) : null, txt = v => String(v).replace('.', ','), nackt = s => s.replace(/<[^>]+>/g, '');
+    $('#abl').addEventListener('click', () => {
+      let r = lese(); if (!r) return;
+      if (r.weiter && r.w.every(([k, v]) => $('#in-' + k).value === txt(v)) && r.weiter()) r = lese();
+      if (r.satz !== undefined && r.satz !== satz) { if (satz !== null) e.ein.forEach(f => { $('#in-' + f.k).value = ''; }); satz = r.satz; }
+      (r.leer || []).forEach(k => { $('#in-' + k).value = ''; });
+      r.w.forEach(([k, v]) => { const i = $('#in-' + k); i.value = txt(v); i.classList.remove('neu'); void i.offsetWidth; i.classList.add('neu'); });
+      const z = $('#dsz', app); if (z) { z.classList.remove('lies'); void z.offsetWidth; z.classList.add('lies'); }
+      const un = k => { const u = e.ein.find(f => f.k === k).unit; return u ? ' ' + u : ''; }, offen = e.ein.filter(f => $('#in-' + f.k).value.trim() === '');
+      $('#abm').innerHTML = (r.w.length ? '<b>Abgelesen und eingetragen</b> – ' + r.w.map(([k, v, q]) => `${q}: ${txt(v)}${un(k)}`).join(' · ') + '. ' : '')
+        + (r.fehlt ? r.fehlt : offen.length ? 'Noch offen: ' + offen.map(f => nackt(f.lab)).join(', ') + '.' + (r.weiter ? ' Der nächste Druck stellt weiter und liest wieder ab.' : '') : 'Alle Werte sind eingetragen: Jetzt auswerten.');
+      $('#erg').innerHTML = '';
+    });
+    app.querySelector('.modus').addEventListener('click', ev => { const t = ev.target.closest('.mchip'); if (t && t.dataset.m !== modus) setM(t.dataset.m); }); }
   window.scrollTo(0, 0);
   const go = () => {
     const v = {}, erg = $('#erg'); let fehlt = null, raus = null;
