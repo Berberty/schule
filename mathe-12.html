@@ -622,6 +622,7 @@ html.fit .scene > .sc-panels{flex:0 1 auto;min-height:0}
 .vec > span{display:block;white-space:nowrap}
 .pf{position:relative;display:inline-block}
 .pf::after{content:'→';position:absolute;left:-.1em;right:-.1em;top:-.72em;font-size:.62em;font-style:normal;text-align:center;line-height:1}
+.nb{white-space:nowrap}
 
 /* Klassenseite nach claude/klassenseite-vorlage.html. Alle Klassen tragen „ks-“, weil diese Seite zugleich der Lernpfad ist. */
 body.at-start .top{display:none}
@@ -694,6 +695,26 @@ body.at-start .top{display:none}
   .ks-go{grid-column:2;justify-self:start}
 }
 @media (prefers-reduced-motion:reduce){.ks-kap,.ks-st summary::before{transition:none}}
+/* Mathe-Kompass: Fundament unter dem Kopf, Kompass je Kapitel, Hinweis am Kapitelende. Blau, durchgezogene Linie. */
+.ks-ko{width:1.45rem;height:1.45rem;flex:none}
+.ks-fu{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.2rem .7rem;align-items:center;padding:.6rem .9rem .65rem;border:2px solid var(--el);border-radius:.75rem;background:var(--paper);text-decoration:none}
+.ks-fu .ks-ko{width:2.9rem;height:2.9rem}
+.ks-fu b{display:block;font:700 1.05rem/1.05 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--el)}
+.ks-fu small{display:block;margin-top:.15rem;color:var(--ink2);font-size:.8rem;line-height:1.25}
+.ks-fu .ks-pille{--acc:var(--el);grid-column:3;grid-row:1}
+.ks-kom{display:flex;flex-wrap:wrap;gap:.4rem .45rem;align-items:center;margin:0 .7rem .55rem;padding:.5rem .7rem .55rem;border:1.5px solid rgba(110,160,255,.75);border-radius:.75rem;background:var(--paper)}
+.ks-kol{flex:0 0 auto;display:flex;align-items:center;gap:.3rem;margin-right:.15rem;font:700 .82rem/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--el)}
+.ks-kol i{margin-left:.35rem;font:400 .8rem/1 var(--f-body);letter-spacing:0;text-transform:none;color:var(--ink2)}
+.ks-kom a{display:inline-flex;align-items:center;gap:.45rem;min-height:2.15rem;padding:.25rem .8rem;border:1.5px solid var(--el);border-radius:1.3rem;text-decoration:none;font:600 .9rem/1.2 var(--f-body)}
+.ks-kom a::after{content:"→";color:var(--el);font-weight:700}
+.ks-kom a:hover{background:rgba(110,160,255,.12)}
+.ks-ende{display:grid;gap:.35rem;padding:.8rem .9rem .85rem;border:2px solid var(--el);border-left:.6rem solid var(--acc);border-radius:.8rem;background:var(--paper)}
+.ks-ende b{font:700 1.3rem/1.08 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.ks-ende div{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.3rem}
+.ks-ende a{display:inline-flex;align-items:center;gap:.4rem;min-height:2.7rem;padding:.3rem 1rem;border-radius:.65rem;border:2px solid var(--el);text-decoration:none;font:700 1rem/1 var(--f-display);letter-spacing:.07em;text-transform:uppercase}
+.ks-ende a.ks-eb{background:var(--el);color:#0a1126 !important}
+.ks-stand{display:flex;flex-wrap:wrap;align-items:center;gap:.1rem 1.1rem;margin:-.35rem 0 -.25rem;font-size:.95rem;color:var(--ink2)}
+.ks-stand a{display:inline-flex;align-items:center;min-height:2.4rem;color:var(--el) !important;font-weight:600;text-decoration:none}
 /* Folie überspringen */
 .nav .skip{color:var(--ink2);font-size:.85rem;letter-spacing:.01em;padding-left:.1rem;padding-right:.1rem;text-decoration:underline;text-underline-offset:.2em}
 @media (max-width:400px){.nav{gap:.4rem}}
@@ -1998,7 +2019,7 @@ function fresh() { return { v: 1, names: [], secs: 0, st: 0, sp: 0, view: 'start
 function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ohne Speicher geht es auch */ } }
 function load() { try { const s = JSON.parse((function(){try{localStorage.removeItem(KEY)}catch(e){}return sessionStorage.getItem(KEY)})() || 'null'); if (s && s.v === 1 && s.res) return s; } catch (e) { /* kein Speicher */ } return null; }
 function clock(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
-function stScore(si) { let p = 0, m = 0, n = 0, sk = 0; for (const s of COURSE[si].steps) { m += s.pts; const r = S.res[s.id]; if (r) { p += r.p; n++; if (r.skip) sk++; } } return { p, m, n, sk, all: n === COURSE[si].steps.length }; }
+function stScore(si) { let p = 0, m = 0, n = 0, sk = 0; for (const s of COURSE[si].steps) { const r = S.res[s.id]; if (!(r && r.skip && s.ein)) m += s.pts; if (r) { p += r.p; n++; if (r.skip && !s.ein) sk++; } } return { p, m, n, sk, all: n === COURSE[si].steps.length }; }
 function total() { let p = 0, m = 0; COURSE.forEach((c, i) => { const s = stScore(i); p += s.p; m += s.m; }); return { p, m }; }
 function started() { return Object.keys(S.res).length > 0 || S.st > 0 || S.sp > 0; }
 
@@ -2053,16 +2074,30 @@ function showStart() {
   const ACC = ['#ff8a4c', '#5aa2ff', '#a58bff', '#ff6f9f', '#5fd17a'];
   const KOLBEN = '<svg class="ks-kb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 15.5h8.8l2 3.6a.6.6 0 0 1-.5.9H6.1a.6.6 0 0 1-.5-.9z" fill="currentColor"/></svg>';
   const GIPFEL = '<svg viewBox="0 0 56 48" aria-hidden="true"><path d="M3 44L22 14L31 27L37 19L53 44Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M22 14V3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M22 3L33 6.5L22 10Z" fill="currentColor"/></svg>';
+  /* Zeichen des Mathe-Kompasses (goldener Ring, gelb-silberne Nadel), vereinfacht für kleine Größen */
+  const KOMP = '<svg class="ks-ko" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="112" fill="#0b1022" stroke="#ffc52e" stroke-width="10"/><circle cx="120" cy="120" r="103" fill="#141d3d"/><line x1="120.0" y1="20.0" x2="120.0" y2="38.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="170.0" y1="33.4" x2="165.0" y2="42.1" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="206.6" y1="70.0" x2="197.9" y2="75.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="220.0" y1="120.0" x2="202.0" y2="120.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="206.6" y1="170.0" x2="197.9" y2="165.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="170.0" y1="206.6" x2="165.0" y2="197.9" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="120.0" y1="220.0" x2="120.0" y2="202.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="70.0" y1="206.6" x2="75.0" y2="197.9" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="33.4" y1="170.0" x2="42.1" y2="165.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="20.0" y1="120.0" x2="38.0" y2="120.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="33.4" y1="70.0" x2="42.1" y2="75.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="70.0" y1="33.4" x2="75.0" y2="42.1" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><path d="M120 44L136 120L120 130L104 120Z" fill="#ffc52e"/><path d="M120 44L120 130L104 120Z" fill="#e0a800"/><path d="M120 196L136 120L120 110L104 120Z" fill="#c9d3f2"/><path d="M120 196L120 110L104 120Z" fill="#8f9cc0"/><circle cx="120" cy="120" r="11" fill="#0b1022" stroke="#ffc52e" stroke-width="5"/></svg>';
+  const KOMD = 0;   /* { k: Klasse in der Adresse des Mathe-Kompasses, kap: Kapitel, die der Kompass kennt } oder 0 */
+  const KOM = KOMD ? KOMD.k : 0, komK = b => !!KOMD && KOMD.kap.includes(b + 1);
+  let KST = {}; try { KST = JSON.parse(sessionStorage.getItem('kompass-kap')) || {}; } catch (e) {}
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const going = started() && S.viewWas !== 'sum';
   const folien = COURSE.reduce((a, c) => a + c.steps.length, 0);
   const blk = bi => { const idx = []; COURSE.forEach((c, i) => { if (c.block === bi) idx.push(i); }); return idx; };
-  let h = `<section class="ks-kopf"><div><a class="ks-up" href="index.html">← Alle Lernseiten</a><div class="ks-eye">${D.eye}</div><h1 class="ks-h1">Mathematik <span>${D.zahl}</span></h1><p class="ks-lead">${D.lead}</p></div><a class="ks-los" href="#" data-ks="los">${going ? 'Weiter bei Station ' + (S.st + 1) : 'Loslegen'}&nbsp;→</a></section>`;
+  let h = '';
+  if (KOM && S.kapEnde != null && D.kap[S.kapEnde]) {
+    const b = S.kapEnde, nx = COURSE.findIndex(c => c.block === b + 1), nn = nochListe(b).length;
+    h += `<div class="ks-ende" style="--acc:${ACC[b % ACC.length]}"><b>Kapitel ${b + 1} ist geschafft: ${D.kap[b].name}</b>${nn ? `<span>Bei ${nn === 1 ? 'einer Aufgabe' : nn + ' Aufgaben'} fehlen noch Punkte. Beim zweiten Anlauf zählt die volle Punktzahl.</span>` : ''}${komK(b) ? '<span>Sitzt es jetzt? Der Mathe-Kompass stellt zu jeder Fertigkeit des Kapitels zwei frische Aufgaben.</span>' : ''}<div>${nn ? `<a href="#" data-ks="noch" data-b="${b}">Noch einmal: ${nn} Aufgabe${nn > 1 ? 'n' : ''}</a>` : ''}${komK(b) ? `<a class="ks-eb" href="grundwissen-mathe.html#kap=${KOM}-${b + 1}-n">${KOMP}Sitzt es jetzt?</a>` : ''}<a href="#" data-ks="${nx < 0 ? 'sum' : 'st'}" data-i="${nx}">${nx < 0 ? 'Auswertung ansehen' : 'Weiter mit Kapitel ' + (b + 2)}&nbsp;→</a></div></div>`;
+    S.kapEnde = null; save();
+  }
+  h += `<section class="ks-kopf"><div><a class="ks-up" href="index.html">← Alle Lernseiten</a><div class="ks-eye">${D.eye}</div><h1 class="ks-h1">Mathematik <span>${D.zahl}</span></h1><p class="ks-lead">${D.lead}</p></div><a class="ks-los" href="#" data-ks="los">${going ? 'Weiter bei Station ' + (S.st + 1) : 'Loslegen'}&nbsp;→</a></section>`;
+  if (Object.keys(S.res).length) { const t = total(), nn = nochListe(null).length; h += `<p class="ks-stand"><span>Bisher ${t.p} Punkt${t.p === 1 ? '' : 'e'}</span><a href="#" data-ks="sum">Auswertung&nbsp;→</a>${nn ? `<a href="#" data-ks="noch">Noch einmal: ${nn} Aufgabe${nn > 1 ? 'n' : ''}&nbsp;→</a>` : ''}</p>`; }
+  if (KOM) h += `<a class="ks-fu" href="grundwissen-mathe.html#fund=${KOM}">${KOMP}<span><b>Zuerst das Fundament</b><small>Sitzt, worauf alles aufbaut?</small></span><span class="ks-pille">Mathe-Kompass</span></a>`;
   if (OPEN) h += '<div class="fb warn"><span class="fb-i">!</span><div><span class="fb-p">Prüfansicht</span>Alle Stationen und Folien sind frei. „Weiter“ geht auch ohne Lösen, am Rechner blättern die Pfeiltasten ← und →. Oben in der Leiste lässt sich jede Station direkt anspringen.</div></div>';
   h += `<div class="ks-h2"><b>Die ${D.kap.length} Lernbereiche</b><span>Der Stoff des Lehrplans · ${COURSE.length} Stationen · ${folien} Folien</span></div><section class="ks-list" aria-label="Die Lernbereiche">`;
   D.kap.forEach((k, bi) => {
     const idx = blk(bi), f = idx.reduce((s, i) => s + COURSE[i].steps.length, 0), hier = going && idx.includes(S.st);
     h += `<div class="ks-kap" style="--acc:${ACC[bi % ACC.length]}"><a class="ks-ch" href="#" data-ks="kap" data-b="${bi}"><span class="ks-pic"><svg viewBox="0 0 96 96" role="img" aria-label="${k.alt}">${k.pic}</svg><span class="ks-n">${bi + 1}</span></span><span class="ks-tx"><b>${k.name}</b><span class="ks-fr">${k.frage}</span><small>${k.klein} · ${f}&nbsp;Folien</small></span><span class="ks-go">Kapitel öffnen&nbsp;→</span></a>`;
+    if (komK(bi)) { const z = KST[KOM + '-' + (bi + 1)]; h += `<div class="ks-kom"><span class="ks-kol">${KOMP}Kompass${z && (z[0] || z[2]) ? `<i>${z[0]} von ${z[1]} sicher</i>` : ''}</span><a href="grundwissen-mathe.html#kap=${KOM}-${bi + 1}"><span>Vorher: Was brauche ich?</span></a><a href="grundwissen-mathe.html#kap=${KOM}-${bi + 1}-n"><span>Nachher: Sitzt es jetzt?</span></a></div>`; }
     h += `<details class="ks-st"${hier ? ' open' : ''}><summary>Einzelne Station wählen (${idx.length})</summary><ol>` + idx.map(i => { const sc = stScore(i); return `<li><a href="#" data-ks="st" data-i="${i}"${sc.all ? ' class="ks-done"' : ''}><b>${i + 1}</b><span>${esc(COURSE[i].title)}</span><small>${sc.all ? 'geschafft' : COURSE[i].steps.length + '&nbsp;Folien'}</small></a></li>`; }).join('') + '</ol></details>';
     if (D.exp && k.ex.length) h += `<div class="ks-exl"><span class="ks-el">${KOLBEN}${k.ex.length === 1 ? 'Experiment' : 'Experimente'}</span>` + k.ex.map(e => `<a href="${D.exp.href}#${e[0]}"><span>${e[1]}</span></a>`).join('') + '</div>';
     h += '</div>';
@@ -2074,7 +2109,7 @@ function showStart() {
     if (D.wg) h += `<a class="ks-mini ks-wg" href="${D.wg.href}"><b><span class="ks-gipfel">${GIPFEL}</span>Weiter gedacht</b><small>über das Grundwissen hinaus · ${D.wg.n}&nbsp;Aufgabenarten</small><span class="ks-pille">Ansehen</span></a>`;
     h += '</section>';
   }
-  h += '<details class="ks-wie"><summary>So funktioniert es</summary><p>Jede Folie stellt eine Aufgabe. Jedes Kapitel und jede Station kann für sich begonnen werden. Nach einem eigenen Versuch lässt sich die Lösung einblenden; eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.</p><div class="ks-names"></div></details>';
+  h += '<details class="ks-wie"><summary>So funktioniert es</summary><p>Jede Folie stellt eine Aufgabe. Jedes Kapitel und jede Station kann für sich begonnen werden. Nach einem eigenen Versuch lässt sich die Lösung einblenden; eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl.' + (COURSE.some(c => c.steps.some(x => x.ein)) ? ' Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt. Mit „Kann ich schon“ lassen sie sich auslassen, dann zählen sie nicht mit.' : '') + (KOM ? ' Vor und nach jedem Kapitel zeigt der Mathe-Kompass, was schon sitzt und welche Station sich lohnt.' : '') + ' Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.</p><div class="ks-names"></div></details>';
   const root = el('div', { class: 'ks' }); root.innerHTML = h;
   const name = el('input', { type: 'text', id: 'name-0', maxlength: 30, placeholder: 'Dein Name', 'aria-label': 'Dein Name für die Auswertung', autocomplete: 'off', value: S.names[0] || '' });
   name.addEventListener('input', () => { S.names = name.value.trim() ? [name.value.trim()] : []; save(); });
@@ -2085,6 +2120,8 @@ function showStart() {
     if (t === 'los') { if (going) showStep(S.st, S.sp); else { const i = COURSE.findIndex((c, j) => !stScore(j).all); gotoStation(i < 0 ? 0 : i); } }
     else if (t === 'kap') { const idx = blk(+a.dataset.b); if (going && idx.includes(S.st)) showStep(S.st, S.sp); else { const n = idx.find(i => !stScore(i).all); gotoStation(n === undefined ? idx[0] : n); } }
     else if (t === 'st') gotoStation(+a.dataset.i);
+    else if (t === 'sum') showSum();
+    else if (t === 'noch') nochStart(a.dataset.b === undefined ? null : +a.dataset.b, 'start');
   });
   main.append(root);
   fit();
@@ -2105,22 +2142,35 @@ function heroAnim(host) {
 }
 
 /* ---------- Eine Folie anzeigen ---------- */
+/* ---------- Noch einmal: Aufgaben ohne volle Punktzahl auf Knopfdruck erneut stellen ---------- */
+function nochListe(block) { const q = []; COURSE.forEach((c, si) => { if (block != null && c.block !== block) return; c.steps.forEach((s, pi) => { const r = S.res[s.id]; if (r && s.pts > 0 && r.p < s.pts && !(s.ein && r.skip)) q.push([si, pi]); }); }); return q; }
+function nochStart(block, von) { const q = nochListe(block); if (!q.length) return; S.wdh = { q, k: 0, von, b: block, d: {}, ok: 0, st: S.st, sp: S.sp }; save(); showStep(q[0][0], q[0][1]); }
+function nochEnde() {
+  const w = S.wdh; S.wdh = null; if (!w) return showStart();
+  S.st = w.st; S.sp = w.sp; const n = Object.keys(w.d).length;
+  if (w.von !== 'sum' && w.b != null) S.kapEnde = w.b;
+  save(); if (n) toast(`Noch einmal: ${w.ok} von ${n} jetzt mit voller Punktzahl`);
+  if (w.von === 'sum') showSum(); else showStart();
+}
 function showStep(si, pi) {
   teardown();
   const st = COURSE[si], step = st.steps[pi];
+  const W = S.wdh && S.wdh.q[S.wdh.k] && S.wdh.q[S.wdh.k][0] === si && S.wdh.q[S.wdh.k][1] === pi ? S.wdh : null;
+  if (!W && S.wdh) S.wdh = null;
+  const alt = S.res[step.id], redo = !!W && !!alt && !W.d[step.id];
   S.view = 'step'; S.viewWas = 'step'; S.st = si; S.sp = pi; if (si > S.open) S.open = si; save();
   cur = { timers: [], objs: [] };
   const main = $('#main'); main.innerHTML = ''; window.scrollTo(0, 0);
   const sceneEl = el('div', { class: 'scene' }), ui = el('div', { class: 'ui' });
   const fb = el('div', { class: 'fb', role: 'status', 'aria-live': 'polite' }, el('span', { class: 'fb-i' }), el('div', { class: 'fb-b' })); fb.hidden = true;
   const hintHost = el('div', { class: 'ui' });
-  const next = el('button', { class: 'btn', type: 'button', id: 'next', text: pi + 1 < st.steps.length ? 'Weiter' : si + 1 < COURSE.length ? 'Nächste Station' : 'Zur Auswertung' });
+  const next = el('button', { class: 'btn', type: 'button', id: 'next', text: W ? (W.k + 1 < W.q.length ? 'Weiter' : 'Fertig') : pi + 1 < st.steps.length ? 'Weiter' : si + 1 < COURSE.length ? 'Nächste Station' : 'Zur Auswertung' });
   const back = el('button', { class: 'btn plain small', type: 'button', text: 'Zurück' });
   const solveBtn = el('button', { class: 'btn plain small solve', type: 'button', text: 'Lösung zeigen' }); solveBtn.hidden = true;
-  const skipBtn = el('button', { class: 'btn plain small skip', type: 'button', text: 'Überspringen' });
-  const locked = !!S.res[step.id];
-  next.disabled = !(locked || S.free);
-  skipBtn.hidden = locked || !!S.free;
+  const skipBtn = el('button', { class: 'btn plain small skip', type: 'button', text: step.ein ? 'Kann ich schon' : 'Überspringen' });
+  const locked = !!S.res[step.id] && !redo;
+  next.disabled = !(locked || S.free || W);
+  skipBtn.hidden = locked || !!S.free || !!W;
   const setFb = (kind, html) => { fb.hidden = false; fb.className = 'fb ' + kind; fb.firstChild.textContent = kind === 'ok' ? '✓' : kind === 'no' ? '✗' : kind === 'warn' ? '!' : 'i'; fb.lastChild.innerHTML = html; refit(); };
   let capEl = null, hintBtn = null;
   const ctx = {
@@ -2143,10 +2193,11 @@ function showStep(si, pi) {
       if (ctx.over) return;
       p = clamp(Math.round(p - ctx.penalty), 0, ctx.max);
       let rec = S.res[step.id];
-      if (!rec) { rec = S.res[step.id] = { p, m: step.pts }; save(); }
+      if (redo) { rec = S.res[step.id] = { p: Math.max(p, alt.p), m: step.pts, w: 1 }; W.d[step.id] = 1; if (p === step.pts) W.ok++; save(); }
+      else if (!rec) { rec = S.res[step.id] = { p, m: step.pts }; save(); }
       /* richtig, aber erst im zweiten Anlauf und ohne Punkte: neutral statt grün */
       const k = kind === 'part' ? (p > 0 ? 'ok' : 'no') : (kind === 'ok' && p === 0 && step.pts > 0 && !locked) ? 'info' : kind;
-      const label = !step.pts ? 'Ohne Wertung' : locked ? (rec.skip ? 'Übersprungen: 0 Punkte' : `Bereits gewertet: ${rec.p} von ${rec.m} Punkten`) : `${p} von ${step.pts} Punkten` + (ctx.penalty ? ', 1 Punkt für den Hinweis abgezogen' : '');
+      const label = !step.pts ? 'Ohne Wertung' : locked ? (rec.skip ? (step.ein ? 'Einstieg ausgelassen' : 'Übersprungen: 0 Punkte') : `Bereits gewertet: ${rec.p} von ${rec.m} Punkten`) : `${p} von ${step.pts} Punkten` + (ctx.penalty ? ', 1 Punkt für den Hinweis abgezogen' : '') + (redo && alt.p > p ? ` · es bleibt bei ${alt.p} von ${step.pts}` : '');
       setFb(k, `<span class="fb-p">${label}</span>${lead}${html}`);
       ctx.over = true; next.disabled = false; if (hintBtn) hintBtn.remove(); solveBtn.hidden = true; skipBtn.hidden = true;
       if (!locked && p > 0) {
@@ -2158,7 +2209,7 @@ function showStep(si, pi) {
     }
   };
   const task = el('div', { class: 'task' },
-    el('div', { class: 'task-meta' }, el('span', { text: `Folie ${pi + 1} von ${st.steps.length}` }), el('span', { text: !step.pts ? 'ohne Wertung' : locked ? (S.res[step.id].skip ? 'übersprungen · 0 Punkte' : `gewertet: ${S.res[step.id].p} von ${step.pts}`) : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}` })),
+    el('div', { class: 'task-meta' }, el('span', { text: W ? `Noch einmal · Aufgabe ${W.k + 1} von ${W.q.length}` : `Folie ${pi + 1} von ${st.steps.length}` }), el('span', { text: step.ein && locked && S.res[step.id].skip ? 'Einstieg · ausgelassen' : (step.ein ? 'Einstieg · ' : '') + (!step.pts ? 'ohne Wertung' : locked ? (S.res[step.id].skip ? 'übersprungen · 0 Punkte' : `gewertet: ${S.res[step.id].p} von ${step.pts}`) : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}`) })),
     step.info ? el('div', { class: 'info' }, el('b', { text: step.infoT || 'Neu' }), el('div', { html: step.info })) : null,
     el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveBtn, skipBtn, next));
   main.append(
@@ -2172,12 +2223,15 @@ function showStep(si, pi) {
   let skipArmed = false;
   skipBtn.addEventListener('click', () => {
     if (ctx.over || S.res[step.id]) return;
-    if (step.pts && !skipArmed) { skipArmed = true; skipBtn.textContent = 'Sicher? 0 Punkte'; refit(); return; }
-    S.res[step.id] = { p: 0, m: step.pts, skip: true }; save(); renderTop();
+    if (step.pts && !step.ein && !skipArmed) { skipArmed = true; skipBtn.textContent = 'Sicher? 0 Punkte'; refit(); return; }
+    /* Einstiegsfolien (ein: 1, je 1 Punkt) sind freiwillig: Ausgelassene zählen nicht mit, weiter zur nächsten Kapitelaufgabe */
+    if (step.ein) { let k = pi; while (k < st.steps.length && st.steps[k].ein) { const id = st.steps[k].id; if (!S.res[id]) S.res[id] = { p: 0, m: 0, skip: true }; k++; } save(); renderTop(); if (k < st.steps.length) return showStep(si, k); }
+    else { S.res[step.id] = { p: 0, m: step.pts, skip: true }; save(); renderTop(); }
     next.disabled = false; next.click();
   });
-  back.addEventListener('click', () => { if (pi > 0) showStep(si, pi - 1); else if (si > 0) showStep(si - 1, COURSE[si - 1].steps.length - 1); else { S.viewWas = 'step'; showStart(); } });
+  back.addEventListener('click', () => { if (W) { if (W.k > 0) { W.k--; save(); return showStep(W.q[W.k][0], W.q[W.k][1]); } return nochEnde(); } if (pi > 0) showStep(si, pi - 1); else if (si > 0) showStep(si - 1, COURSE[si - 1].steps.length - 1); else { S.viewWas = 'step'; showStart(); } });
   next.addEventListener('click', () => {
+    if (W) { if (W.k + 1 < W.q.length) { W.k++; save(); return showStep(W.q[W.k][0], W.q[W.k][1]); } return nochEnde(); }
     if (pi + 1 < st.steps.length) return showStep(si, pi + 1);
     const sc = stScore(si);
     if (sc.all) toast(`Station ${si + 1} abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : ''));
@@ -2217,12 +2271,14 @@ function showSum() {
     sv('text', { class: 'big', x: 95, y: 104, 'text-anchor': 'middle', text: String(t.p) }), sv('text', { class: 'of', x: 95, y: 128, 'text-anchor': 'middle', text: `VON ${t.m} PUNKTEN` }));
   const d = S.date ? new Date(S.date) : new Date();
   const again = el('button', { class: 'btn ghost small', type: 'button', text: 'Zurück zu den Stationen' }); again.addEventListener('click', () => gotoStation(0));
+  const nq = nochListe(null).length, nochB = nq ? el('button', { class: 'btn small', type: 'button', text: `Noch einmal: ${nq} Aufgabe${nq > 1 ? 'n' : ''}` }) : null;
+  if (nochB) nochB.addEventListener('click', () => nochStart(null, 'sum'));
   main.append(
     el('section', { class: 'st-head' }, el('div', { class: 'st-tt' }, el('div', { class: 'eyebrow', text: 'Wachstum, Zufall, Raum · Mathematik 12' }), el('h1', { text: 'Auswertung' }))),
     el('div', { class: 'sum' },
       el('div', { class: 'card score' }, ring, el('p', { class: 'who', text: S.names[0] || '' }),
         el('p', { class: 'note', text: `${d.toLocaleDateString('de-DE')} · Arbeitszeit ${clock(S.secs)} min · ${Math.round(pct * 100)} %` }), el('p', { text: verdict })),
-      el('div', { class: 'card' }, el('h2', { text: 'Stationen' }), el('div', { class: 'srows', style: `--n:${Math.ceil(COURSE.length / 2)}` }, stationRows(true)), el('div', { class: 'nav' }, again))));
+      el('div', { class: 'card' }, el('h2', { text: 'Stationen' }), el('div', { class: 'srows', style: `--n:${Math.ceil(COURSE.length / 2)}` }, stationRows(true)), nq ? el('p', { class: 'note', text: `Bei ${nq === 1 ? 'einer Aufgabe' : nq + ' Aufgaben'} fehlen noch Punkte. Beim zweiten Anlauf zählt die volle Punktzahl.` }) : null, el('div', { class: 'nav' }, again, nochB))));
   fit();
 }
 
@@ -2300,6 +2356,9 @@ function start() {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   showStart();
+  const hs = /^#st=(\d+)$/.exec(location.hash);
+  if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
+  addEventListener('pageshow', e => { if (e.persisted && S.view === 'start') showStart(); });
 }
 start();
 
