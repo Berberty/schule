@@ -805,6 +805,16 @@ table.mini td{font:700 1.125rem var(--f-display)}
 .bld{fill:#8f9cc0;stroke:#0d1630;stroke-width:1.4;stroke-linejoin:round}
 .skin{stroke:#7a4a22;stroke-width:1.7;stroke-linejoin:round}
 .crease{fill:none;stroke:#b27a4c;stroke-width:1.4;stroke-linecap:round}
+
+/* Einstieg, Überspringen und Kapitelende (wie Mathematik) */
+.skip{color:var(--ink2);font-size:.85rem;letter-spacing:.01em;padding-left:.1rem;padding-right:.1rem;text-decoration:underline;text-underline-offset:.2em}
+.ks-ko{width:1.45rem;height:1.45rem;flex:none}
+.task-meta span:last-child{flex:none;white-space:nowrap}
+.ks-ende{display:grid;gap:.35rem;margin:0 0 1rem;padding:.8rem .9rem .85rem;border:2px solid var(--el);border-left:.6rem solid var(--acc,var(--el));border-radius:.8rem;background:var(--paper)}
+.ks-ende b{font:700 1.3rem/1.08 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.ks-ende div{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.3rem}
+.ks-ende a{display:inline-flex;align-items:center;gap:.4rem;min-height:2.7rem;padding:.3rem 1rem;border-radius:.65rem;border:2px solid var(--el);color:var(--ink);text-decoration:none;font:700 1rem/1 var(--f-display);letter-spacing:.07em;text-transform:uppercase}
+.ks-ende a.ks-eb{background:var(--el);color:#0a1126 !important}
 </style>
 </head>
 <body>
@@ -915,8 +925,8 @@ const ICON = {
 };
 
 /* ===== Aufgabentypen ===== */
-function scoreTries(max, tries) { return tries <= 1 ? max : tries === 2 ? Math.floor(max / 2) : 0; }
-const SECOND = 'Ein zweiter Versuch bringt noch die halbe Punktzahl.';
+function scoreTries(max, tries) { return tries <= 1 ? max : tries === 2 ? (max === 1 ? 1 : Math.floor(max / 2)) : 0; }   /* Einstieg (1 Punkt): auch im zweiten Versuch 1 Punkt */
+const second = ctx => ctx.step.ein ? 'Ein zweiter Versuch bringt den Punkt noch.' : 'Ein zweiter Versuch bringt noch die halbe Punktzahl.';
 const Task = {};
 
 /* Eine richtige Antwort */
@@ -938,7 +948,7 @@ Task.mc = o => ctx => { ctx.okText = o.ok;
         b.classList.add('is-no'); b.disabled = true;
         const why = op.fb ? T(op.fb) + ' ' : '';
         if (tries >= maxTries) { over = true; btns.find(x => x.op.ok).b.classList.add('is-ok'); end(); ctx.finish(0, why + T(o.ok), 'no'); }
-        else ctx.note('no', why + SECOND);
+        else ctx.note('no', why + second(ctx));
       }
       if (over && o.after) o.after(ctx, !!op.ok);
     });
@@ -1058,7 +1068,7 @@ Task.num = o => ctx => { ctx.okText = o.ok;
     if (hit) { over = true; lock(); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else {
       const msg = T((o.diag && o.diag(v, unit)) || 'Dieses Ergebnis stimmt noch nicht.') + ' ';
-      if (tries >= 2) { over = true; lock(); ctx.finish(0, msg + T(o.ok), 'no'); } else ctx.note('no', msg + SECOND);
+      if (tries >= 2) { over = true; lock(); ctx.finish(0, msg + T(o.ok), 'no'); } else ctx.note('no', msg + second(ctx));
     }
     if (over && o.after) o.after(ctx, !!hit);
   };
@@ -1155,7 +1165,7 @@ Task.table = o => ctx => { ctx.okText = o.ok;
       ctx.finish(scoreFirst(ctx.max, first, n, tries), (why ? why + ' ' : '') + T(o.ok), 'part', lead + (n > 1 ? 'Die richtigen Werte stehen jetzt in den rot umrandeten Feldern. ' : ''));
     } else {
       const why = o.diag ? T(o.diag(vals, ok, ctx) || '') : '';
-      ctx.note('no', (n > 1 ? `${right} von ${n} Feldern stimmen. ` : 'Dieser Wert stimmt noch nicht. ') + (why ? why + ' ' : '') + (tries === 1 && n === 1 ? SECOND : T('{Verbessere|Verbessert} die rot markierten Felder.')));
+      ctx.note('no', (n > 1 ? `${right} von ${n} Feldern stimmen. ` : 'Dieser Wert stimmt noch nicht. ') + (why ? why + ' ' : '') + (tries === 1 && n === 1 ? second(ctx) : T('{Verbessere|Verbessert} die rot markierten Felder.')));
       const w = ins.find((x, k) => !ok[k]); if (w) w.i.select();
     }
   };
@@ -1220,7 +1230,7 @@ Task.cloze = o => ctx => { ctx.okText = o.ok;
       over = true; gaps.forEach((g, k) => { if (!ok[k]) { put(g, g.want); g.b.classList.add('is-sol'); } }); refresh(); check.remove();
       ctx.finish(scoreFirst(ctx.max, first, n, tries), T(o.ok), 'part', lead + 'Die richtigen Wörter stehen jetzt in den rot umrandeten Lücken. '); if (o.after) o.after(ctx);
     } else {
-      ctx.note('no', T(`${right} von ${n} Lücken stimmen. Die falschen Wörter kommen in den Wortkasten zurück.`) + (tries === 1 && n === 1 ? ' ' + SECOND : ''));
+      ctx.note('no', T(`${right} von ${n} Lücken stimmen. Die falschen Wörter kommen in den Wortkasten zurück.`) + (tries === 1 && n === 1 ? ' ' + second(ctx) : ''));
       ctx.later(() => { gaps.forEach((g, k) => { if (!ok[k] && !over) put(g, null); }); sel = gaps.find(x => x.val == null) || null; refresh(); }, 900);
     }
   });
@@ -1398,7 +1408,7 @@ function showStart() {
       card.append(el('p', { text: 'Eine Person tippt, die andere begründet die Antwort. Bei jeder Station wird getauscht.' }), names,
         el('p', { class: 'note', text: 'Jede Station lässt sich für sich bearbeiten. Am besten fangt ihr vorne an.' }), sheets);
     }
-    card.append(el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Ein Hinweis kostet 1 Punkt, Überspringen kostet 1 Punkt.' }));
+    card.append(el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt. Mit „Kann ich schon“ lassen sie sich auslassen, dann zählen sie nicht mit. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl.' }));
     right.append(card);
   }
   const left = el('div', { style: 'display:flex;flex-direction:column;gap:16px' },
@@ -1567,20 +1577,130 @@ class Crash {
 const sn = (...ks) => ctx => ctx.scene.all || ks.every(k => ctx.scene.seen[k]);
 const sc = (C, o) => ctx => add(ctx, new C(ctx.sceneEl, o));
 
+/* ---------- Bewegte Bilder der Einstiegsfolien: Fahrt (Körper auf der Bahn), Pfeile (Kästchenpapier), Bus (Trägheit) ---------- */
+/* Fahrt: Ein Körper mit Masse m hat die Geschwindigkeit v0; die Kraft F wirkt T Sekunden lang, danach rollt er „nach“ Sekunden weiter.
+   kopf, frage, antwort: Text oder Funktion der Kraft. Die Antwort erscheint erst nach dem Lösen (reveal) oder für die Kräfte in „offen“. */
+class Fahrt {
+  constructor(host, o = {}) {
+    this.o = o = Object.assign({ v0: 0, F: 0, T: 1, m: 1, nach: 1, art: 'wagen', kopf: '', frage: '', antwort: '', marken: [], spur: 0, chips: null, offen: [], ph: ['Die Kraft wirkt', 'Die Kraft wirkt nicht mehr.'], uhr: 1, tempo: 1, kl: 0 }, o);
+    this.F = o.F; this.seen = {}; this.auf = false;
+    const W = 360, H = 184, svg = this.svg = stage(host, W, H, o.alt || 'Ein Körper bewegt sich auf einer geraden Bahn'); panel(svg, W, H);
+    this.rd = tlab(W / 2, 30, '', 't2'); this.ph = tlab(W / 2, 48, '', 't1'); this.lay = sv('g'); this.erg = tlab(W / 2, 168, '', 't2');
+    svg.append(fl('M14 118H346', '#8fa0c8', 3), this.lay, this.rd, this.ph, this.erg);
+    if (o.chips) benchChips(host, 'Kraft', o.chips, this.F, v => v + ' N', v => { this.F = v; this.start(); });
+    const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Start', () => this.start()); host.append(row); this.start(); this.tick(0);
+  }
+  txt(x) { return typeof x === 'function' ? x(this.F) : x; }
+  ort(t) { const o = this.o, a = this.F / o.m, tp = Math.min(t, o.T), v = o.v0 + a * tp; return [o.v0 * tp + 0.5 * a * tp * tp + v * Math.max(0, t - o.T), v]; }
+  start() {
+    const o = this.o; this.D = o.T + o.nach; this.xe = o.weit || Math.max(0.1, this.ort(this.D)[0]); this.t = 0; this.run = true; this.n = 0; this.seen['F' + this.F] = 1;
+    this.x0 = this.F > 0 ? 82 : 38; this.x1 = this.F < 0 ? 272 : 318;
+    this.M = o.spur ? Array.from({ length: Math.floor(this.D / o.spur + 1e-6) + 1 }, (_, k) => k * o.spur) : o.marken;
+    this.lay.innerHTML = ''; this.sp = sv('g');
+    this.body = o.art === 'wagen' ? wagon(FC.v, o.kl) : sv('g', {}, o.art === 'ball' ? sv('circle', { cx: 0, cy: -5, r: 11, fill: FC.v, stroke: FC.k, 'stroke-width': 1.4 }) : sv('ellipse', { cx: 0, cy: 1, rx: 14, ry: 5, fill: FC.v, stroke: FC.k, 'stroke-width': 1.4 }));
+    if (this.F) { const s = Math.sign(this.F); this.fa = sv('g', {}, vArrow(-s * 64, -8, -s * 27, -8, FC.f, 6), tlab(-s * 47, -22, 'F', 't2')); this.body.append(this.fa); } else this.fa = null;
+    this.lay.append(this.sp, this.body);
+  }
+  reveal() { this.auf = true; }
+  fill() { this.all = 1; this.auf = true; }
+  tick(dt) {
+    dt = Math.min(dt, 0.05); const o = this.o;
+    if (this.run) { this.t += dt * o.tempo; if (this.t >= this.D) { this.t = this.D; this.run = false; } }
+    const X = x => this.x0 + x / this.xe * (this.x1 - this.x0), [x] = this.ort(this.t);
+    this.body.setAttribute('transform', `translate(${X(x).toFixed(1)} 110)`); if (this.fa) this.fa.style.opacity = this.t < o.T ? 1 : 0;
+    while (this.n < this.M.length && this.t >= this.M[this.n] - 1e-6) {   /* Marken: wo der Körper zu festen Zeiten war */
+      const s = this.M[this.n], [xs, vs] = this.ort(s); this.sp.append(sv('circle', { cx: X(xs).toFixed(1), cy: 128, r: 3.5, fill: FC.d }));
+      if (!o.spur) this.sp.append(tlab(180 + (this.n - (this.M.length - 1) / 2) * 104, 146, `${fmtNum(s)} s: ${fmtNum(Math.abs(vs))} m/s`, 't1'));
+      this.n++;
+    }
+    this.rd.textContent = this.txt(o.kopf);
+    this.ph.textContent = this.t < o.T ? (o.uhr ? `${o.ph[0]}: ${de(Math.floor(this.t * 10) / 10, 1)} s` : o.ph[0]) : o.ph[1];
+    this.erg.textContent = this.txt(this.auf || o.offen.includes(this.F) ? o.antwort : o.frage);
+  }
+  destroy() { this.svg.remove(); }
+}
+
+/* Pfeile: Pfeile wachsen nacheinander über das Kästchenpapier. p: [[von, bis, Zeile, Farbe]…] in Kästchen */
+class Pfeile {
+  constructor(host, o = {}) {
+    this.o = o = Object.assign({ p: [], n: 8, kopf: '', frage: '', antwort: '' }, o); this.seen = {}; this.auf = false;
+    const W = 360, H = 176, K = this.K = 36, x0 = this.x0 = (W - o.n * K) / 2, y0 = this.y0 = 52, svg = this.svg = stage(host, W, H, o.alt || 'Pfeile auf Kästchenpapier'); panel(svg, W, H);
+    for (let i = 0; i <= o.n; i++) svg.append(fl(`M${x0 + i * K} ${y0}V${y0 + 2 * K}`, FC.g, 1));
+    for (let j = 0; j <= 2; j++) svg.append(fl(`M${x0} ${y0 + j * K}H${x0 + o.n * K}`, FC.g, 1));
+    this.lay = sv('g'); this.erg = tlab(W / 2, 156, '', 't2'); svg.append(this.lay, tlab(W / 2, 32, o.kopf, 't2'), this.erg);
+    const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Noch einmal zeichnen', () => { this.t = 0; this.fest = 0; }); host.append(row); this.t = 0; this.fest = 0; this.tick(0);
+  }
+  reveal() { this.auf = true; }
+  fill() { this.all = 1; this.auf = true; }
+  tick(dt) {
+    const o = this.o, K = this.K; this.erg.textContent = this.auf ? o.antwort : o.frage;
+    if (this.fest) return;
+    this.t += Math.min(dt, 0.05); this.lay.innerHTML = ''; let t = this.t - 0.4;
+    o.p.forEach(([von, bis, zeile, farbe]) => {
+      const f = clamp(t / 1.1, 0, 1); t -= 1.4; if (f <= 0) return;
+      const xa = this.x0 + von * K, xb = this.x0 + (von + (bis - von) * f) * K, y = this.y0 + (zeile + 0.5) * K;
+      this.lay.append(sv('circle', { cx: xa, cy: y, r: 4.5, fill: FC.r }));
+      if (Math.abs(xb - xa) > 15) this.lay.append(vArrow(xa, y, xb, y, farbe || FC.v, 5)); else this.lay.append(fl(`M${xa} ${y}H${xb.toFixed(1)}`, farbe || FC.v, 5));
+    });
+    if (t > 0) this.fest = 1;
+  }
+  destroy() { this.svg.remove(); }
+}
+
+/* Bus: Der Bus fährt gleichmäßig nach rechts, auf dem Boden liegt ein Ball. Beim Bremsen behält der Ball seine Geschwindigkeit. */
+class Bus {
+  constructor(host) {
+    this.seen = {}; const W = 360, H = 176, svg = this.svg = stage(host, W, H, 'Ein Bus fährt nach rechts, auf seinem Boden liegt ein Ball'); panel(svg, W, H);
+    this.rd = tlab(W / 2, 30, '', 't2'); this.bus = sv('g', { transform: 'translate(170 134)' });
+    this.dash = [0, 1, 2, 3, 4, 5].map(() => sv('rect', { y: 152, width: 26, height: 4, rx: 2, fill: FC.g }));
+    svg.append(fl('M14 144H346', '#8fa0c8', 3), ...this.dash, this.bus, this.rd, tlab(W / 2, 48, 'Im Bus liegt ein Ball.', 't1'), tlab(338, 168, 'Fahrtrichtung →', 't1', 'end'));
+    this.bus.append(sv('rect', { x: -100, y: -64, width: 200, height: 62, rx: 10, fill: '#1b2750', stroke: FC.ax, 'stroke-width': 2 }));
+    [-88, -40, 8, 56].forEach(x => this.bus.append(sv('rect', { x, y: -56, width: 36, height: 22, rx: 4, fill: '#2f3f72' })));
+    this.bus.append(fl('M-94 -8H94', FC.ax, 1.5)); this.ball = sv('circle', { cy: -16, r: 8, fill: FC.v, stroke: FC.k, 'stroke-width': 1.3 }); this.bus.append(this.ball);
+    this.rad = [-62, 62].map(x => { const g = sv('g', {}, sv('circle', { r: 11, fill: FC.k, stroke: FC.ax, 'stroke-width': 2 }), fl('M-7 0H7', FC.ax, 1.5)); this.bus.append(g); g.x = x; return g; });
+    const row = el('div', { class: 'sc-row' }); this.btn = benchBtn(row, 'Bremsen', () => { if (this.zu) this.neu(); else { this.zu = 1; this.seen.b = 1; this.btn.textContent = 'Noch einmal'; } }); host.append(row); this.neu(); this.tick(0);
+  }
+  neu() { this.zu = 0; this.v = 1; this.bx = 0; this.s = 0; if (this.btn) this.btn.textContent = 'Bremsen'; }
+  fill() { this.all = 1; }
+  tick(dt) {
+    dt = Math.min(dt, 0.05); if (this.zu) this.v = Math.max(0, this.v - dt * 1.5);
+    this.s += this.v * dt * 170;
+    if (this.zu) this.bx = Math.min(126, this.bx + (1 - this.v) * dt * 170);   /* der Ball behält seine Geschwindigkeit: Im Bus rollt er nach vorn */
+    this.dash.forEach((r, k) => r.setAttribute('x', (((k * 60 - this.s) % 360 + 360) % 360 - 10).toFixed(1)));
+    this.rad.forEach(g => g.setAttribute('transform', `translate(${g.x} 0) rotate(${(this.s * 5.2 % 360).toFixed(0)})`));
+    this.ball.setAttribute('cx', (-40 + this.bx).toFixed(1));
+    this.rd.textContent = !this.zu ? 'Der Bus fährt gleichmäßig.' : this.v > 0 ? 'Der Bus bremst.' : 'Der Bus steht.';
+  }
+  destroy() { this.svg.remove(); }
+}
+
 const COURSE = [
 /* ---------------------------------------------------------------- 1 */
 {
   title: 'Die Kraft ändert die Geschwindigkeit', sub: 'Station 1 · Drei Pfeile', min: 6, acc: '#1971c2', acc2: '#e1ecfa',
   steps: [
+    { id: 'f1e1', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Ein Puck gleitet auf glattem Eis mit 4 m/s geradeaus. Nichts berührt ihn. Die Punkte zeigen, wo er nach jeder halben Sekunde ist. Wie schnell ist er eine Sekunde später?',
+      scene: sc(Fahrt, { art: 'puck', v0: 4, T: 2, nach: 0, spur: 0.5, uhr: 0, ph: ['Keine Kraft wirkt.', 'Keine Kraft wirkt.'], kopf: 'Puck auf glattem Eis: 4 m/s', frage: 'eine Sekunde später: ?', antwort: 'eine Sekunde später: immer noch 4 m/s', alt: 'Ein Puck gleitet gleichmäßig über das Eis, die Punkte auf der Bahn haben gleiche Abstände' }),
+      ui: rev(Task.mc({ opts: [{ t: 'immer noch 4 m/s', ok: 1 }, { t: 'langsamer, weil jede Bewegung von selbst nachlässt', fb: 'Auf glattem Eis bremst ihn fast nichts. Die Abstände der Punkte bleiben gleich.' }, { t: 'schneller', fb: 'Dafür müsste ihn etwas anschieben.' }],
+        ok: 'Ohne Kraft bleibt die Geschwindigkeit, wie sie ist. Was eine Kraft daran ändert, zeigt die nächste Aufgabe.' })) },
     { id: 'f1a', ref: 'Richtung von Δv', pts: 3,
       q: 'Ein Puck gleitet mit 4 m/s nach rechts. Eine Kraft wirkt kurz auf ihn. Probiere die drei Richtungen aus. Wohin zeigt der blaue Pfeil der Geschwindigkeitsänderung Δv?',
       scene: sc(VGrid),
       ui: Task.mc({ gate: sn('up', 'back', 'fwd'), gateMsg: 'Zuerst alle drei Richtungen ansehen.', opts: [{ t: 'immer in die Richtung der Kraft', ok: 1 }, { t: 'immer in die Bewegungsrichtung', fb: 'Sieh dir den Fall „quer“ an.' }, { t: 'immer nach oben', fb: 'Sieh dir den Fall „gegen die Bewegung“ an.' }],
         ok: '<b>Eine Kraft ändert die Geschwindigkeit in ihrer eigenen Richtung.</b> Der Pfeil Δv zeigt, was die Kraft dazugibt.' }) },
+    { id: 'f1e2', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Pfeile lassen sich aneinanderhängen: Der erste zeigt 5 Kästchen nach rechts, der zweite hängt an seiner Spitze und zeigt 2 Kästchen zurück. Wie viele Kästchen rechts vom Start endet der zweite Pfeil?',
+      scene: sc(Pfeile, { p: [[0, 5, 0], [5, 3, 1, '#5cd2ff']], kopf: 'erst 5 Kästchen vor, dann 2 zurück', frage: 'Ende: ? Kästchen vom Start', antwort: 'Ende: 3 Kästchen vom Start', alt: 'Ein Pfeil zeigt 5 Kästchen nach rechts, ein zweiter von seiner Spitze 2 Kästchen zurück' }),
+      ui: rev(Task.table({ list: [{ pre: 'Ende bei', a: 3, unit: 'Kästchen' }], ok: '5 − 2 = 3. Genau so hängst du gleich die Geschwindigkeitsänderung an die Geschwindigkeit.' })) },
     { id: 'f1b', ref: 'Pfeile aneinanderhängen', pts: 4,
       q: 'Die Kraft wirkt gegen die Bewegung. Hänge Δv an die Spitze von v vorher. Wie schnell ist der Puck danach?', how: 'Zähle die Kästchen des weißen Pfeils.',
       scene: sc(VGrid, { dir: 'back', fix: 1 }),
       ui: Task.table({ list: [{ pre: 'v nachher =', a: 1, unit: 'm/s' }], ok: '4 Kästchen vor, 3 zurück: 1 m/s. Die Kraft hat den Puck gebremst.' }) },
+    { id: 'f1e3', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Im Bild steht ein Kästchen für 1 m/s. Zähle die Kästchen unter dem Pfeil. Welche Geschwindigkeit stellt er dar?',
+      scene: sc(Pfeile, { p: [[1, 7, 0]], kopf: '1 Kästchen ≙ 1 m/s', frage: 'v = ?', antwort: 'v = 6 m/s', alt: 'Ein Pfeil, der 6 Kästchen lang ist' }),
+      ui: rev(Task.table({ list: [{ pre: '<i>v</i> =', a: 6, unit: 'm/s' }], ok: '6 Kästchen sind 6 m/s. Bei einem schrägen Pfeil lassen sich die Kästchen nicht abzählen; dafür liegt gleich ein Lineal am Pfeil.' })) },
     { id: 'f1c', ref: 'Kraft quer', pts: 4,
       q: 'Jetzt wirkt die Kraft quer zur Bewegung. Der weiße Pfeil reicht vom Anfang des gelben bis zur Spitze des blauen. Er liegt schräg, deshalb hilft das Lineal: Wie schnell ist der Puck danach?', how: 'Am weißen Pfeil liegt ein Lineal mit derselben Einteilung wie die Kästchen. Lies die Länge an der Pfeilspitze ab.',
       scene: sc(VGrid, { dir: 'up', fix: 1 }),
@@ -1608,6 +1728,10 @@ const COURSE = [
       scene: sc(Duo, { lanes: [{ T: 1, label: '1 s lang' }, { T: 2, label: '2 s lang' }] }),
       ui: Task.mc({ gate: sn('run'), gateMsg: 'Zuerst die beiden Wagen starten.', opts: [{ t: 'Die Geschwindigkeitsänderung verdoppelt sich', ok: 1 }, { t: 'Sie bleibt gleich', fb: 'Zähle die blauen Kästchen beider Wagen.' }, { t: 'Sie vervierfacht sich', fb: 'Zähle die blauen Kästchen beider Wagen.' }],
         ok: 'Doppelte Dauer, doppelte Geschwindigkeitsänderung. Es kommt auf <b>Kraft mal Zeit</b> an.' }) },
+    { id: 'f2e1', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Der Wagen mit 1 kg wird 1 s lang mit 1 N angeschoben und ist danach um 1 m/s schneller. Stelle 3 N ein und starte: Die Kraft wirkt wieder 1 s lang. Wie groß ist die Geschwindigkeitsänderung jetzt?',
+      scene: sc(Fahrt, { F: 1, T: 1, m: 1, nach: 1.5, weit: 6, chips: [1, 3], offen: [1], kopf: F => `F = ${F} N · Δt = 1 s · m = 1 kg`, frage: 'Δv = ?', antwort: F => `Δv = ${F} m/s`, alt: 'Ein Wagen wird eine Sekunde lang angeschoben und rollt dann gleichmäßig weiter' }),
+      ui: rev(Task.table({ list: [{ pre: 'Δ<i>v</i> =', a: 3, unit: 'm/s' }], ok: 'Dreifache Kraft, dreifache Änderung: 3 m/s. In der nächsten Aufgabe ändern sich Kraft und Dauer zugleich.' })) },
     { id: 'f2c', ref: 'Vorhersage', pts: 4,
       q: 'Sage vorher: 2 N wirken 2 s lang auf den Wagen mit 1 kg. Wie groß ist die Geschwindigkeitsänderung? Prüfe danach.',
       scene: sc(Push, { chips: ['F', 'T'] }),
@@ -1628,6 +1752,14 @@ const COURSE = [
       scene: sc(Duo, { lanes: [{ F: 2, T: 2, m: 1, label: 'Masse 1 kg' }, { F: 2, T: 2, m: 2, label: 'Masse 2 kg' }] }),
       ui: Task.mc({ gate: sn('run'), gateMsg: 'Zuerst die beiden Wagen starten.', opts: [{ t: 'Die Geschwindigkeitsänderung halbiert sich', ok: 1 }, { t: 'Sie verdoppelt sich', fb: 'Zähle die blauen Kästchen beider Wagen.' }, { t: 'Sie bleibt gleich', fb: 'Zähle die blauen Kästchen beider Wagen.' }],
         ok: 'Der schwere Wagen ist träger: doppelte Masse, halbe Geschwindigkeitsänderung.' }) },
+    { id: 'f3e1', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Eine Kraft von 4 N wirkt 3 s lang auf den Wagen. Wie groß ist das Produkt Kraft mal Zeit?',
+      scene: sc(Fahrt, { F: 4, T: 3, m: 4, nach: 1, kopf: 'F = 4 N wirkt 3 s lang', frage: 'F · Δt = ?', antwort: 'F · Δt = 12 N·s', alt: 'Ein Wagen wird drei Sekunden lang angeschoben' }),
+      ui: rev(Task.table({ list: [{ pre: '<i>F</i> · Δ<i>t</i> =', a: 12, unit: 'N·s' }], ok: '4 N · 3 s = 12 N·s. Dieses Produkt entscheidet, wie stark sich die Geschwindigkeit ändert.' })) },
+    { id: 'f3e2', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Diese 12 N·s wirken auf den Wagen mit 4 kg. Doppelte Masse bedeutet halbe Änderung, vierfache Masse ein Viertel. Um wie viel ändert sich seine Geschwindigkeit?',
+      scene: sc(Fahrt, { F: 4, T: 3, m: 4, nach: 1, kopf: 'F · Δt = 12 N·s · m = 4 kg', frage: 'Δv = ?', antwort: 'Δv = 3 m/s', alt: 'Ein Wagen mit vier Kilogramm wird drei Sekunden lang angeschoben' }),
+      ui: rev(Task.table({ list: [{ pre: 'Δ<i>v</i> =', a: 3, unit: 'm/s' }], ok: '12 : 4 = 3, also 3 m/s. Umgekehrt gelesen: 4 kg · 3 m/s = 12. Das ist schon das Gesetz der nächsten Aufgabe.' })) },
     { id: 'f3b', ref: 'Das Gesetz', pts: 4,
       q: 'Alles zusammen ergibt das zweite Newton’sche Gesetz: <b><i>F</i> · Δ<i>t</i> = <i>m</i> · Δ<i>v</i></b>. Prüfe es am Wagen mit 2 kg, 2 N und 2 s. Wie groß ist Δ<i>v</i>?',
       scene: sc(Duo, { lanes: [{ F: 2, T: 2, m: 2, label: '2 kg · 2 s' }] }),
@@ -1637,6 +1769,14 @@ const COURSE = [
       scene: sc(Push, { chips: [] }),
       ui: Task.mc({ opts: [{ t: '1 N ändert die Geschwindigkeit von 1 kg in 1 s um 1 m/s', ok: 1 }, { t: '1 N ist die Masse von 1 kg', fb: 'Newton ist die Einheit der Kraft, Kilogramm die der Masse.' }, { t: '1 N ist eine Geschwindigkeit von 1 m/s', fb: 'Newton ist die Einheit der Kraft.' }],
         ok: 'Genau das zeigt der Wagen: 1 N, 1 s, 1 kg ergibt ein Kästchen, also 1 m/s.' }) },
+    { id: 'f3e3', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Ein Ball mit 0,5 kg wird angestoßen und ist danach um 4 m/s schneller. Wie groß ist <i>m</i> · Δ<i>v</i>?',
+      scene: sc(Fahrt, { art: 'ball', F: 4, T: 0.5, m: 0.5, nach: 1, tempo: 0.6, kopf: 'm = 0,5 kg · Δv = 4 m/s', frage: 'm · Δv = ?', antwort: 'm · Δv = 2 kg·m/s', alt: 'Ein Ball wird kurz angestoßen und rollt dann gleichmäßig weiter' }),
+      ui: rev(Task.table({ list: [{ pre: '<i>m</i> · Δ<i>v</i> =', a: 2, unit: 'kg·m/s' }], ok: '0,5 · 4 = 2, also 2 kg·m/s.' })) },
+    { id: 'f3e4', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Der Stoß dauert 0,5 s. Aus <i>F</i> · Δ<i>t</i> = <i>m</i> · Δ<i>v</i> folgt: Die Kraft ist <i>m</i> · Δ<i>v</i> geteilt durch die Zeit. Wie groß ist sie?',
+      scene: sc(Fahrt, { art: 'ball', F: 4, T: 0.5, m: 0.5, nach: 1, tempo: 0.6, kopf: 'm · Δv = 2 kg·m/s · Δt = 0,5 s', frage: 'F = ?', antwort: 'F = 4 N', alt: 'Ein Ball wird eine halbe Sekunde lang angestoßen' }),
+      ui: rev(Task.table({ list: [{ pre: '<i>F</i> =', a: 4, unit: 'N' }], ok: '2 : 0,5 = 4, also 4 N. Durch 0,5 teilen heißt verdoppeln. Beim Schuss in der nächsten Aufgabe ist die Zeit viel kürzer und die Kraft entsprechend größer.' })) },
     { id: 'f3d', ref: 'Kraft berechnen', pts: 5,
       q: 'Ein Ball mit 0,5 kg wird in 0,1 s von 0 auf 20 m/s geschossen. Wie groß ist die Kraft des Fußes?', how: 'Rechne erst m · Δv, teile dann durch Δt.',
       scene: sc(Push, { chips: [] }),
@@ -1652,14 +1792,26 @@ const COURSE = [
       scene: sc(Accel),
       ui: Task.mc({ gate: sn('r2'), gateMsg: 'Zuerst den Wagen starten.', opts: [{ t: 'In jeder Sekunde kommen gleich viele Kästchen dazu', ok: 1 }, { t: 'Die Türme sind alle gleich hoch', fb: 'Vergleiche die Türme nach 1 s und nach 2 s.' }, { t: 'Es kommen jedes Mal mehr Kästchen dazu', fb: 'Zähle den Zuwachs von Turm zu Turm.' }],
         ok: 'In jeder Sekunde 2 m/s mehr. Der Wagen wird gleichmäßig schneller.' }) },
+    { id: 'f4e1', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Der Wagen wird gleichmäßig schneller. Unter der Bahn steht, wie schnell er nach 1 s, 2 s und 3 s ist. Um wie viel wächst seine Geschwindigkeit in jeder Sekunde?',
+      scene: sc(Fahrt, { F: 3, T: 3, m: 1, nach: 0, marken: [1, 2, 3], kopf: 'Der Wagen wird gleichmäßig schneller', frage: 'Zuwachs je Sekunde: ?', antwort: 'Zuwachs je Sekunde: 3 m/s', alt: 'Ein Wagen wird schneller: nach einer Sekunde 3, nach zwei Sekunden 6, nach drei Sekunden 9 Meter je Sekunde' }),
+      ui: rev(Task.table({ list: [{ pre: 'Zuwachs je Sekunde:', a: 3, unit: 'm/s' }], ok: 'Jede Sekunde kommen 3 m/s dazu. Für diesen Zuwachs je Sekunde gibt es gleich einen eigenen Namen.' })) },
     { id: 'f4b', ref: 'Beschleunigung', pts: 4,
       q: 'Die <b>Beschleunigung</b> <i>a</i> gibt an, um wie viel sich die Geschwindigkeit in jeder Sekunde ändert: <i>a</i> = Δ<i>v</i> : Δ<i>t</i>. Lies am Wagen mit dem starken Antrieb ab: Wie groß ist seine Beschleunigung?', how: 'Um wie viele m/s wächst die Geschwindigkeit in 1 s?',
       scene: sc(Accel, { chip: 1 }),
       ui: Task.table({ list: [{ pre: '<i>a</i> =', a: 2, unit: 'm/s²' }], ok: '2 m/s mehr in jeder Sekunde: <i>a</i> = 2 m/s². Gelesen: „2 Meter pro Sekunde, pro Sekunde“.' }) },
+    { id: 'f4e2', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Ein Wagen wird in 2 s um 10 m/s schneller. Wie groß ist seine Beschleunigung?',
+      scene: sc(Fahrt, { F: 5, T: 2, m: 1, nach: 0, marken: [2], kopf: 'a = Δv : Δt', frage: 'a = ?', antwort: 'a = 5 m/s²', alt: 'Ein Wagen wird in zwei Sekunden um 10 Meter je Sekunde schneller' }),
+      ui: rev(Task.table({ list: [{ pre: '<i>a</i> =', a: 5, unit: 'm/s²' }], ok: '10 : 2 = 5, also 5 m/s².' })) },
     { id: 'f4c', ref: 'Berechnen', pts: 4,
       q: 'Ein Auto wird in 5 s von 0 auf 20 m/s schneller. Wie groß ist seine Beschleunigung?',
       scene: sc(Accel, { chip: 1 }),
       ui: Task.table({ list: [{ pre: '<i>a</i> =', a: 4, unit: 'm/s²' }], ok: '<i>a</i> = 20 m/s : 5 s = 4 m/s².' }) },
+    { id: 'f4e3', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Eine Kraft beschleunigt einen Wagen mit 2 kg mit 3 m/s². Masse mal Beschleunigung ergibt die Kraft. Wie groß ist sie?',
+      scene: sc(Fahrt, { F: 6, T: 2, m: 2, nach: 0, kl: 2, marken: [1, 2], kopf: 'm = 2 kg · a = 3 m/s²', frage: 'F = ?', antwort: 'F = 6 N', alt: 'Ein Wagen mit zwei Kilogramm wird mit 3 Meter je Sekunde zum Quadrat beschleunigt' }),
+      ui: rev(Task.table({ list: [{ pre: '<i>F</i> =', a: 6, unit: 'N' }], ok: '2 · 3 = 6, also 6 N. Woher diese Formel kommt, zeigt die nächste Aufgabe.' })) },
     { id: 'f4d', ref: 'F = m · a', pts: 4,
       q: 'Teilt man <i>F</i> · Δ<i>t</i> = <i>m</i> · Δ<i>v</i> durch Δ<i>t</i>, erhält man <b><i>F</i> = <i>m</i> · <i>a</i></b>. Das Auto hat 1000 kg und beschleunigt mit 4 m/s². Welche Kraft treibt es an?',
       scene: sc(Accel, { chip: 1 }),
@@ -1675,6 +1827,11 @@ const COURSE = [
 {
   title: 'Sicher im Auto', sub: 'Station 5 · Bremszeit verlängern', min: 7, acc: '#c2255c', acc2: '#fbe1ea',
   steps: [
+    { id: 'f5e1', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Im Bus liegt ein Ball auf dem Boden. Der Bus fährt gleichmäßig, dann bremst er plötzlich. Probiere es aus: Wohin rollt der Ball?',
+      scene: sc(Bus),
+      ui: Task.mc({ gate: sn('b'), gateMsg: 'Zuerst auf „Bremsen“ tippen.', opts: [{ t: 'nach vorn', ok: 1 }, { t: 'nach hinten', fb: 'Beobachte den Ball noch einmal beim Bremsen.' }, { t: 'er bleibt liegen', fb: 'Beobachte den Ball noch einmal beim Bremsen.' }],
+        ok: 'Der Ball behält seine Geschwindigkeit, bis eine Kraft ihn bremst. Der Bus wird langsamer, der Ball noch nicht. Dir geht es im Bus genauso.' }) },
     { id: 'f5a', ref: 'Trägheit', pts: 3,
       q: 'Das Auto prallt mit 10 m/s auf eine Wand. Seine Front wird zusammengedrückt, dann steht es. Starte den Versuch ohne Gurt. Was macht die Person im ersten Moment?',
       scene: sc(Crash),
@@ -1685,6 +1842,14 @@ const COURSE = [
       scene: sc(Crash),
       ui: Task.mc({ gate: sn('r0', 'r1'), gateMsg: 'Zuerst beide Versuche starten.', opts: [{ t: 'Das Abbremsen dauert zehnmal so lang', ok: 1 }, { t: 'Die Person ist mit Gurt leichter', fb: 'Die Masse ist beide Male 50 kg.' }, { t: 'Das Auto war langsamer', fb: 'Das Tempo ist beide Male 10 m/s.' }],
         ok: '<i>F</i> · Δ<i>t</i> = <i>m</i> · Δ<i>v</i>: Die rechte Seite ist gleich. <b>Zehnmal so lange Bremszeit, ein Zehntel der Kraft.</b>' }) },
+    { id: 'f5e2', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Ein Wagen mit 50 kg rollt mit 10 m/s und wird bis zum Stillstand gebremst. Wie groß ist <i>m</i> · Δ<i>v</i>?',
+      scene: sc(Fahrt, { v0: 10, F: -250, T: 2, m: 50, nach: 0.6, ph: ['Die Bremskraft wirkt', 'Der Wagen steht.'], kopf: 'm = 50 kg · von 10 m/s auf 0', frage: 'm · Δv = ?', antwort: 'm · Δv = 500 kg·m/s', alt: 'Ein Wagen wird gleichmäßig bis zum Stillstand gebremst' }),
+      ui: rev(Task.table({ list: [{ pre: '<i>m</i> · Δ<i>v</i> =', a: 500, unit: 'kg·m/s' }], ok: '50 · 10 = 500, also 500 kg·m/s. Für eine Person mit 50 kg im Auto ist es derselbe Wert, mit und ohne Gurt.' })) },
+    { id: 'f5e3', ref: 'Folie', pts: 1, ein: 1,
+      q: 'Das Bremsen dauert 2 s. Welche Kraft bremst den Wagen?',
+      scene: sc(Fahrt, { v0: 10, F: -250, T: 2, m: 50, nach: 0.6, ph: ['Die Bremskraft wirkt', 'Der Wagen steht.'], kopf: 'm · Δv = 500 kg·m/s · Bremszeit 2 s', frage: 'F = ?', antwort: 'F = 250 N', alt: 'Ein Wagen wird in zwei Sekunden bis zum Stillstand gebremst' }),
+      ui: rev(Task.table({ list: [{ pre: '<i>F</i> =', a: 250, unit: 'N' }], ok: '500 : 2 = 250, also 250 N. Bei einem Aufprall ist die Bremszeit viel kürzer; die nächste Aufgabe zeigt, was das für die Kraft heißt.' })) },
     { id: 'f5c', ref: 'Berechnen', pts: 5,
       q: 'Rechne nach: 50 kg, Δ<i>v</i> = 10 m/s. Wie groß ist die Kraft bei einer Bremszeit von 0,1 s und von 0,01 s?',
       scene: sc(Crash),
@@ -1700,7 +1865,8 @@ const COURSE = [
 }
 ];
 
-const CH = { key: 'kraft8', name: 'Kraft-Werkstatt', grade: 8, home: 'physik8.html', back: '← Physik 8 · Kraft und Beschleunigung', h1: 'Kraft-<span>Werkstatt</span>',
+const KOMP = '<svg class="ks-ko" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="112" fill="#0b1022" stroke="#ffc52e" stroke-width="10"/><circle cx="120" cy="120" r="103" fill="#141d3d"/><line x1="120.0" y1="20.0" x2="120.0" y2="38.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="170.0" y1="33.4" x2="165.0" y2="42.1" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="206.6" y1="70.0" x2="197.9" y2="75.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="220.0" y1="120.0" x2="202.0" y2="120.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="206.6" y1="170.0" x2="197.9" y2="165.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="170.0" y1="206.6" x2="165.0" y2="197.9" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="120.0" y1="220.0" x2="120.0" y2="202.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="70.0" y1="206.6" x2="75.0" y2="197.9" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="33.4" y1="170.0" x2="42.1" y2="165.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="20.0" y1="120.0" x2="38.0" y2="120.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="33.4" y1="70.0" x2="42.1" y2="75.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="70.0" y1="33.4" x2="75.0" y2="42.1" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><path d="M120 44L136 120L120 130L104 120Z" fill="#ffc52e"/><path d="M120 44L120 130L104 120Z" fill="#e0a800"/><path d="M120 196L136 120L120 110L104 120Z" fill="#c9d3f2"/><path d="M120 196L120 110L104 120Z" fill="#8f9cc0"/><circle cx="120" cy="120" r="11" fill="#0b1022" stroke="#ffc52e" stroke-width="5"/></svg>';
+const CH = { kom: '8-6', kapn: 6, kapname: 'Kraft und Beschleunigung', next: ['kraefte.html', 7], key: 'kraft8', name: 'Kraft-Werkstatt', grade: 8, home: 'physik8.html', back: '← Physik 8 · Kraft und Beschleunigung', h1: 'Kraft-<span>Werkstatt</span>',
   lead: 'Kräfte ändern Geschwindigkeiten. Hier findet ihr heraus, wovon die Änderung abhängt und warum ein Gurt Leben rettet.', mins: 'rund 35 Minuten',
   hero: h => { const t = new Push(h, { F: 2, T: 2 }); t.run = true; const tk = t.tick.bind(t); let w = 0; t.tick = dt => { tk(dt); if (!t.run) { w += dt; if (w > 1.2) { w = 0; t.reset(); t.run = true; } } }; return t; },
   cap: 'Die Kraft wirkt 2 s lang, danach rollt der Wagen gleich schnell weiter.',
@@ -1718,7 +1884,16 @@ function fresh() { return { v: 1, mode: 'team', names: TEACHER ? ['Person A', 'P
 function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ohne Speicher geht es auch */ } }
 function load() { try { const s = JSON.parse((function(){try{localStorage.removeItem(KEY)}catch(e){}return sessionStorage.getItem(KEY)})() || 'null'); if (s && s.v === 1 && s.res) return s; } catch (e) { /* kein Speicher */ } return null; }
 function clock(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
-function stScore(si) { let p = 0, m = 0, n = 0; for (const s of COURSE[si].steps) { m += s.pts; const r = S.res[s.id]; if (r) { p += r.p; n++; } } return { p, m, n, all: n === COURSE[si].steps.length }; }
+function stScore(si) { let p = 0, m = 0, n = 0, sk = 0; for (const s of COURSE[si].steps) { const r = S.res[s.id]; if (!(r && r.skip && s.ein)) m += s.pts; if (r) { p += r.p; n++; if (r.skip && !s.ein) sk++; } } return { p, m, n, sk, all: n === COURSE[si].steps.length }; }
+/* Noch einmal: alle Aufgaben mit Ergebnis, aber ohne volle Punktzahl (ausgelassene Einstiege nicht) */
+function nochListe() { const q = []; COURSE.forEach((c, si) => c.steps.forEach((s, pi) => { const r = S.res[s.id]; if (r && s.pts > 0 && r.p < s.pts && !(s.ein && r.skip)) q.push([si, pi]); })); return q; }
+function nochStart(von) { const q = nochListe(); if (!q.length) return; S.wdh = { q, k: 0, von, d: {}, ok: 0, st: S.st, sp: S.sp }; save(); showStep(q[0][0], q[0][1]); }
+function nochEnde() {
+  const w = S.wdh; S.wdh = null; if (!w) return showStart();
+  S.st = w.st; S.sp = w.sp; const n = Object.keys(w.d).length;
+  save(); if (n) toast(`Noch einmal: ${w.ok} von ${n} jetzt mit voller Punktzahl`);
+  if (w.von === 'sum') showSum(); else showStart();
+}
 function total() { let p = 0, m = 0; COURSE.forEach((c, i) => { const s = stScore(i); p += s.p; m += s.m; }); return { p, m }; }
 function started() { return Object.keys(S.res).length > 0 || S.st > 0 || S.sp > 0; }
 
@@ -1759,6 +1934,10 @@ function showStep(si, pi) {
   teardown();
   const st = COURSE[si], step = st.steps[pi];
   if (TEACHER) { delete S.res[step.id]; window.__lastO = null; }
+  /* „Noch einmal“ (wie Mathematik): S.wdh = { q: [[Station, Folie]…], k, von, d: {erledigt}, ok, st, sp } */
+  const W = S.wdh && S.wdh.q[S.wdh.k] && S.wdh.q[S.wdh.k][0] === si && S.wdh.q[S.wdh.k][1] === pi ? S.wdh : null;
+  if (!W && S.wdh) S.wdh = null;
+  const alt = S.res[step.id], redo = !!W && !!alt && !W.d[step.id];
   S.view = 'step'; S.viewWas = 'step'; S.st = si; S.sp = pi; if (si > S.open) S.open = si; save();
   MODE = 'team';
   cur = { timers: [], objs: [] };
@@ -1766,11 +1945,12 @@ function showStep(si, pi) {
   const sceneEl = el('div', { class: 'scene' }), ui = el('div', { class: 'ui' });
   const fb = el('div', { class: 'fb', role: 'status', 'aria-live': 'polite' }, el('span', { class: 'fb-i' }), el('div', { class: 'fb-b' })); fb.hidden = true;
   const hintHost = el('div', { class: 'ui' });
-  const next = el('button', { class: 'btn', type: 'button', id: 'next', text: pi + 1 < st.steps.length ? 'Weiter' : si + 1 < COURSE.length ? 'Nächste Station' : 'Zur Auswertung' });
+  const next = el('button', { class: 'btn', type: 'button', id: 'next', text: W ? (W.k + 1 < W.q.length ? 'Weiter' : 'Fertig') : pi + 1 < st.steps.length ? 'Weiter' : si + 1 < COURSE.length ? 'Nächste Station' : 'Zur Auswertung' });
   const back = el('button', { class: 'btn plain small', type: 'button', text: 'Zurück' });
   const solveB = TEACHER ? el('button', { class: 'btn small ghost', type: 'button', text: 'Lösung zeigen' }) : null;
-  const locked = !!S.res[step.id];
-  const nextLabel = next.textContent, canSkip = !(locked || S.free) && step.pts > 0; next.disabled = !(locked || S.free || canSkip); if (canSkip) { next.textContent = 'Überspringen (−1 Punkt)'; next.classList.add('ghost'); }
+  const locked = !!S.res[step.id] && !redo;
+  const nextLabel = next.textContent; next.disabled = !(locked || S.free || W);
+  const skipBtn = el('button', { class: 'btn plain small skip', type: 'button', text: step.ein ? 'Kann ich schon' : 'Überspringen' }); skipBtn.hidden = locked || !!S.free || TEACHER || !step.pts || !!W; let skipArmed = false;
   const setFb = (kind, html) => { fb.hidden = false; fb.className = 'fb ' + kind; fb.firstChild.textContent = kind === 'ok' ? '✓' : kind === 'no' ? '✗' : kind === 'warn' ? '!' : 'i'; fb.lastChild.innerHTML = html; };
   let capEl = null, hintBtn = null;
   const ctx = {
@@ -1783,8 +1963,8 @@ function showStep(si, pi) {
     clearNote() { if (!ctx.over) fb.hidden = true; },
     hint(html) {
       const box = el('div', { class: 'fb warn' }, el('span', { class: 'fb-i', text: 'i' }), el('div', { html })); box.hidden = true;
-      hintBtn = el('button', { class: 'btn plain small', type: 'button', text: locked ? 'Hinweis anzeigen' : 'Hinweis anzeigen (kostet 1 Punkt)', style: 'align-self:flex-start' });
-      hintBtn.addEventListener('click', () => { if (!locked) ctx.penalty = 1; box.hidden = false; hintBtn.remove(); hintBtn = null; });
+      hintBtn = el('button', { class: 'btn plain small', type: 'button', text: 'Hinweis anzeigen', style: 'align-self:flex-start' });
+      hintBtn.addEventListener('click', () => { box.hidden = false; hintBtn.remove(); hintBtn = null; });
       hintHost.append(hintBtn, box);
     },
     finish(p, html, kind = 'ok', lead = '') {
@@ -1792,16 +1972,17 @@ function showStep(si, pi) {
       p = clamp(Math.round(p - ctx.penalty), 0, ctx.max);
       let rec = S.res[step.id];
       if (!rec) { rec = S.res[step.id] = { p, m: step.pts }; save(); }
+      if (redo) { rec = S.res[step.id] = { p: Math.max(p, alt.p), m: step.pts, w: 1 }; W.d[step.id] = 1; if (p === step.pts) W.ok++; save(); }   /* es zählt das bessere Ergebnis */
       const k = kind === 'part' ? (p > 0 ? 'ok' : 'no') : kind;
-      const label = !step.pts ? 'Ohne Wertung' : locked ? `Bereits gewertet: ${rec.p} von ${rec.m} Punkten` : `${p} von ${step.pts} Punkten` + (ctx.penalty ? ', 1 Punkt für den Hinweis abgezogen' : '');
+      const label = !step.pts ? 'Ohne Wertung' : locked ? (rec.skip ? (step.ein ? 'Einstieg ausgelassen' : 'Übersprungen: 0 Punkte') : `Bereits gewertet: ${rec.p} von ${rec.m} Punkt${rec.m > 1 ? 'en' : ''}`) : `${p} von ${step.pts} Punkt${step.pts > 1 ? 'en' : ''}` + (redo && alt.p > p ? ` · es bleibt bei ${alt.p} von ${step.pts}` : '');
       setFb(k, `<span class="fb-p">${label}</span>${lead}${html}`);
-      ctx.over = true; next.disabled = false; next.textContent = nextLabel; next.classList.remove('ghost'); if (hintBtn) hintBtn.remove(); if (solveB) { solveB.disabled = true; solveB.textContent = 'Gelöst'; }
+      ctx.over = true; next.disabled = false; next.textContent = nextLabel; skipBtn.hidden = true; if (hintBtn) hintBtn.remove(); if (solveB) { solveB.disabled = true; solveB.textContent = 'Gelöst'; }
       renderTop();
     }
   };
   const task = el('div', { class: 'task' },
-    el('div', { class: 'task-meta' }, el('span', { text: `${step.ref || 'Aufgabe'} · ${pi + 1} von ${st.steps.length}` }), el('span', { text: !step.pts ? 'ohne Wertung' : locked ? `gewertet: ${S.res[step.id].p} von ${step.pts}` : `${step.pts} Punkte` })),
-    el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveB, next));
+    el('div', { class: 'task-meta' }, el('span', { text: W ? `Noch einmal · Aufgabe ${W.k + 1} von ${W.q.length}` : `${step.ref || 'Aufgabe'} · ${pi + 1} von ${st.steps.length}` }), el('span', { text: step.ein && locked && S.res[step.id].skip ? 'Einstieg · ausgelassen' : (step.ein ? 'Einstieg · ' : '') + (!step.pts ? 'ohne Wertung' : locked ? (S.res[step.id].skip ? 'übersprungen · 0 Punkte' : `gewertet: ${S.res[step.id].p} von ${step.pts}`) : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}`) })),
+    el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveB, skipBtn, next));
   /* Weg zurück, in jeder Station sichtbar: zur Klassenseite und zur Übersicht der Stationen */
   const kl = typeof CH !== 'undefined' && CH.home ? CH : { home: 'physik8.html', back: '← Physik 8' }, zuSt = el('button', { class: 'eyebrow', type: 'button', text: 'Stationen' });
   zuSt.addEventListener('click', showStart);
@@ -1814,9 +1995,17 @@ function showStep(si, pi) {
         el('h1', { text: st.title })), rolesEl(si)),
     el('div', { class: 'work' + (step.scene ? '' : ' no-scene') }, step.scene ? sceneEl : null, task));
   main.style.setProperty('--acc', st.acc || 'var(--el)'); main.style.setProperty('--acc2', st.acc2 || 'var(--el-soft)');
-  back.addEventListener('click', () => { if (pi > 0) showStep(si, pi - 1); else if (si > 0) showStep(si - 1, COURSE[si - 1].steps.length - 1); else { S.viewWas = 'step'; showStart(); } });
+  skipBtn.addEventListener('click', () => {
+    if (ctx.over || S.res[step.id]) return;
+    if (step.pts && !step.ein && !skipArmed) { skipArmed = true; skipBtn.textContent = 'Sicher? 0 Punkte'; fit(); return; }
+    /* Einstiegsfolien (ein: 1, je 1 Punkt) sind freiwillig: Ausgelassene zählen nicht mit, weiter zur nächsten Kapitelaufgabe */
+    if (step.ein) { let k = pi; while (k < st.steps.length && st.steps[k].ein) { const id = st.steps[k].id; if (!S.res[id]) S.res[id] = { p: 0, m: 0, skip: true }; k++; } save(); renderTop(); if (k < st.steps.length) return showStep(si, k); }
+    else { S.res[step.id] = { p: 0, m: step.pts, skip: true }; save(); renderTop(); }
+    next.disabled = false; next.click();
+  });
+  back.addEventListener('click', () => { if (W) { if (W.k > 0) { W.k--; save(); return showStep(W.q[W.k][0], W.q[W.k][1]); } return nochEnde(); } if (pi > 0) showStep(si, pi - 1); else if (si > 0) showStep(si - 1, COURSE[si - 1].steps.length - 1); else { S.viewWas = 'step'; showStart(); } });
   next.addEventListener('click', () => {
-    if (!ctx.over && !S.res[step.id] && !S.free && step.pts) { S.res[step.id] = { p: -1, m: step.pts, skip: 1 }; save(); toast('Übersprungen: 1 Punkt Abzug'); }
+    if (W) { if (W.k + 1 < W.q.length) { W.k++; save(); return showStep(W.q[W.k][0], W.q[W.k][1]); } return nochEnde(); }
     if (pi + 1 < st.steps.length) return showStep(si, pi + 1);
     const sc = stScore(si);
     if (sc.all) toast(`Station ${si + 1} abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : ''));
@@ -1835,7 +2024,7 @@ function stationRows(withAgain) {
   return COURSE.map((c, i) => {
     const sc = stScore(i), ratio = sc.m ? Math.max(0, sc.p / sc.m) : 1, low = sc.all && sc.m > 0 && ratio < 0.7;
     const row = el('div', { class: 'srow' }, el('span', { class: 'n', text: String(i + 1) }),
-      el('span', { class: 't' }, c.title, el('small', { text: c.sub + ((S.runs[i] || 1) > 1 ? ` · ${S.runs[i]}. Durchgang` : '') })),
+      el('span', { class: 't' }, c.title, el('small', { text: c.sub + ((S.runs[i] || 1) > 1 ? ` · ${S.runs[i]}. Durchgang` : '') + (sc.sk ? ` · ${sc.sk} übersprungen` : '') })),
       el('span', { class: 'p', text: !sc.m ? (sc.all ? 'angesehen' : 'offen') : sc.n === 0 ? 'offen' : `${sc.p} / ${sc.m}` + (sc.all ? '' : ' …') }));
     if (sc.m) row.append(el('div', { class: 'bar' + (low ? ' low' : '') }, el('i', { style: `width:${Math.round(ratio * 100 * (sc.n ? 1 : 0))}%` })));
     if (withAgain && low) { const b = el('button', { class: 'btn plain small again', type: 'button', text: 'Station noch einmal bearbeiten' }); b.addEventListener('click', () => resetStation(i)); row.append(b); }
@@ -1856,12 +2045,16 @@ function showSum() {
   const who = S.names.length ? S.names.join(' und ') : 'Team';
   const d = S.date ? new Date(S.date) : new Date();
   const again = el('button', { class: 'btn ghost small', type: 'button', text: 'Zurück zu den Stationen' }); again.addEventListener('click', () => gotoStation(0));
+  const nq = TEACHER ? 0 : nochListe().length, nochB = nq ? el('button', { class: 'btn small', type: 'button', text: `Noch einmal: ${nq} Aufgabe${nq > 1 ? 'n' : ''}` }) : null;
+  if (nochB) nochB.addEventListener('click', () => nochStart('sum'));
   main.append(
     el('section', { class: 'st-head' }, el('div', { class: 'st-tt' }, el('div', { class: 'eyebrow', text: CH.name + ' · Physik ' + (CH.grade || 9) }), el('h1', { text: 'Auswertung' }))),
     el('div', { class: 'sum' },
       el('div', { class: 'card score' }, ring, el('p', { class: 'who', text: who }),
         el('p', { class: 'note', text: `${d.toLocaleDateString('de-DE')} · Arbeitszeit ${clock(S.secs)} min · ${Math.round(pct * 100)} %` }), el('p', { text: verdict })),
-      el('div', { class: 'card' }, el('h2', { text: 'Stationen' }), el('div', {}, stationRows(true)), el('div', { class: 'nav' }, again))));
+      el('div', { class: 'card' }, el('h2', { text: 'Stationen' }), el('div', {}, stationRows(true)), nq ? el('p', { class: 'note', text: `Bei ${nq === 1 ? 'einer Aufgabe' : nq + ' Aufgaben'} fehlen noch Punkte. Beim zweiten Anlauf zählt die volle Punktzahl.` }) : null, el('div', { class: 'nav' }, again, nochB))));
+  /* Kapitelende: Hinweis auf den Kompass, sobald alle Stationen bearbeitet sind */
+  if (CH.kom && !open && !TEACHER) { const e = el('div', { class: 'ks-ende' }); e.innerHTML = `<b>Kapitel ${CH.kapn} ist geschafft: ${CH.kapname}</b><span>Sitzt es jetzt? Der Physik-Kompass stellt zu jeder Fertigkeit des Kapitels zwei frische Aufgaben.</span><div><a class="ks-eb" href="grundwissen-physik.html#kap=${CH.kom}-n">${KOMP}Sitzt es jetzt?</a><a href="${CH.next ? CH.next[0] : CH.home}">${CH.next ? 'Weiter mit Kapitel ' + CH.next[1] : 'Zurück zu Physik ' + CH.grade}&nbsp;→</a></div>`; main.insertBefore(e, main.children[1]); }
   fit();
 }
 
@@ -1938,6 +2131,8 @@ function start(data) {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   if (data && data.S && S.view === 'step') showStep(S.st, S.sp); else if (data && data.S && S.view === 'sum') showSum(); else showStart();
+  /* Sprung aus dem Physik-Kompass zu einer Station: kraft.html#st=4 */
+  const hs = /^#st=(\d+)$/.exec(location.hash); if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ S })); } catch (e) { /* nur im Viewer vorhanden */ }
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start); else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
