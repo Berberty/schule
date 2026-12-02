@@ -681,6 +681,9 @@ body.at-start .top{display:none}
 .ks-mini small{grid-column:1;color:var(--ink2);font-size:.8rem;line-height:1.25}
 .ks-pille{grid-column:2;grid-row:1 / 3;align-self:center;display:inline-flex;align-items:center;gap:.5rem;min-height:2.1rem;padding:.2rem .8rem;border:1.5px solid var(--acc);border-radius:1.3rem;font:600 .88rem/1.25 var(--f-body)}
 .ks-pille::after{content:"→";color:var(--acc);font-weight:700}
+.ks-mini.ks-gs{--acc:var(--el);border:2px solid var(--line)}
+.ks-gsl{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.25rem}
+.ks-gsl .ks-pille{grid-column:auto;grid-row:auto;text-decoration:none}
 .ks-wie{border:1px solid var(--line);border-radius:.8rem;background:var(--ksb);padding:.15rem .9rem}
 .ks-wie summary{cursor:pointer;padding:.55rem 0;font:700 1rem/1.1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
 .ks-wie p{margin:.1rem 0 .7rem;font-size:.95rem}
@@ -715,6 +718,17 @@ body.at-start .top{display:none}
 .ks-ende a.ks-eb{background:var(--el);color:#0a1126 !important}
 .ks-stand{display:flex;flex-wrap:wrap;align-items:center;gap:.1rem 1.1rem;margin:-.35rem 0 -.25rem;font-size:.95rem;color:var(--ink2)}
 .ks-stand a{display:inline-flex;align-items:center;min-height:2.4rem;color:var(--el) !important;font-weight:600;text-decoration:none}
+/* Kopf der Aufgabe: Klasse und offene Aufgaben; Pausenseite nach jeder Station */
+.st-kl{color:var(--ink);font-weight:700}
+/* Einheit hinter dem Eingabefeld: erst die Zahl, dann die Einheit, in derselben Schrift wie die Beschriftung */
+.numrow > .mx{font:700 1.5rem var(--f-display);font-style:normal}
+.st-rest{margin-top:.4rem;font:600 .9rem/1.2 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--lamp)}
+.st-rest:empty{display:none}
+.ks-pause{margin:1.2rem auto 0;width:min(36rem,100%);border:2px solid var(--el);gap:.7rem}
+.ks-pause h1{font:700 1.9rem/1.05 var(--f-display);letter-spacing:.01em;text-transform:uppercase;text-wrap:balance}
+.ks-pause .ks-pp{font-size:1.1rem;line-height:1.35}
+.ks-pause .nav{margin-top:.4rem}
+.ks-pause .btn.plain{border:2px solid var(--line);color:var(--ink);padding-left:.9rem;padding-right:.9rem}
 /* Folie überspringen */
 .nav .skip{color:var(--ink2);font-size:.85rem;letter-spacing:.01em;padding-left:.1rem;padding-right:.1rem;text-decoration:underline;text-underline-offset:.2em}
 @media (max-width:400px){.nav{gap:.4rem}}
@@ -1049,6 +1063,7 @@ function parseNum(s) {
 Task.num = o => ctx => {
   const id = 'num-' + ctx.step.id, inp = el('input', { type: 'text', inputmode: o.frac ? 'text' : 'decimal', id, autocomplete: 'off', placeholder: o.ph || (o.frac ? 'z. B. −3/4' : '0') });
   let unit = null, tries = 0, over = false;
+  if (!o.sym) inp.setAttribute('aria-label', 'Ergebnis' + (o.post ? ' in ' + String(o.post).replace(/<[^>]+>/g, '') : ''));
   const chips = el('div', { class: 'chips', role: 'group', 'aria-label': 'Einheit' });
   (o.units || []).forEach(u => { const b = el('button', { class: 'chip sym', type: 'button', text: u, 'aria-pressed': 'false' }); b.addEventListener('click', () => { if (over) return; unit = u; [...chips.children].forEach(c => c.setAttribute('aria-pressed', String(c === b))); }); chips.append(b); });
   const check = el('button', { class: 'btn small ghost', type: 'button', text: 'Prüfen' });
@@ -1078,7 +1093,7 @@ Task.num = o => ctx => {
   });
   check.addEventListener('click', go);
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  ctx.ui.append(el('div', { class: 'numrow' }, el('label', { for: id, html: o.sym + '&nbsp;=' }), inp, o.post ? el('span', { class: 'mx', html: o.post }) : null, o.nopm ? null : pm, o.units ? chips : null), check);
+  ctx.ui.append(el('div', { class: 'numrow' }, o.sym ? el('label', { for: id, html: o.sym + '&nbsp;=' }) : null, inp, o.post ? el('span', { class: 'mx', html: o.post }) : null, o.nopm ? null : pm, o.units ? chips : null), check);
 };
 
 /* Lücken füllen: Karte antippen, dann Lücke antippen */
@@ -1987,6 +2002,7 @@ function renderTop() {
     chain.append(b);
   });
   $('#pts').textContent = total().p; $('#time').textContent = clock(S.secs);
+  const rs = $('#st-rest'); if (rs && S.view === 'step') rs.textContent = restTxt(S.st);
 }
 function gotoStation(i) { if (!S.date) S.date = new Date().toISOString(); const k = S.free ? 0 : COURSE[i].steps.findIndex(s => !S.res[s.id]); showStep(i, k < 0 ? 0 : k); }
 
@@ -1995,7 +2011,7 @@ function showStart() {
   teardown(); S.view = 'start'; renderTop();
   const main = $('#main'); main.innerHTML = ''; window.scrollTo(0, 0);
   cur = { timers: [], objs: [] };
-  const D = {"eye": "Gymnasium · Jahrgangsstufe 13", "zahl": "13", "lead": "Das Integral, die Normalverteilung, Geraden und Ebenen im Raum.", "kap": [{"name": "Integral­rechnung", "alt": "Ein Becken, in das Wasser fließt", "pic": "<rect x=\"13\" y=\"58\" width=\"70\" height=\"25\" fill=\"var(--acc)\" fill-opacity=\".35\"/><path d=\"M10 40V80a4 4 0 0 0 4 4H82a4 4 0 0 0 4-4V40\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><path d=\"M13 58H83\" stroke=\"var(--acc)\" stroke-width=\"3\"/><path d=\"M4 14H34V26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"6\" stroke-linejoin=\"round\"/><path d=\"M34 34Q38 41 34 45Q30 41 34 34Z\" fill=\"var(--acc)\"/>", "frage": "Der Zufluss in ein Becken wird immer stärker. Wie viel Wasser ist nach 3&nbsp;Minuten darin?", "klein": "Integral, Stammfunktion, Flächen", "ex": [["vase", "Wie viel passt in die Vase?"]]}, {"name": "Normal­verteilung", "alt": "Ein Testbogen zum Ankreuzen", "pic": "<rect x=\"18\" y=\"10\" width=\"60\" height=\"76\" rx=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\"/><rect x=\"27\" y=\"22\" width=\"11\" height=\"11\" rx=\"2\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"2.5\"/><path d=\"M46 28H69\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><rect x=\"27\" y=\"42\" width=\"11\" height=\"11\" rx=\"2\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"2.5\"/><path d=\"M46 48H69\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><rect x=\"27\" y=\"62\" width=\"11\" height=\"11\" rx=\"2\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"2.5\"/><path d=\"M46 68H69\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><path d=\"M29 27l3 4l6-8\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "frage": "Wie viel Prozent der Menschen haben einen IQ über 130?", "klein": "Glockenkurve, Sigma-Regeln", "ex": [["glocke", "Zehn Würfel, eine Glocke"]]}, {"name": "Geraden und Ebenen", "alt": "Eine Lampe, ein Stab und sein Schatten", "pic": "<path d=\"M8 84H90\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><path d=\"M26 4V14\" stroke=\"currentColor\" stroke-width=\"3\"/><path d=\"M13 29L26 14L39 29Z\" fill=\"var(--acc)\" fill-opacity=\".3\" stroke=\"var(--acc)\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/><path d=\"M26 29L72 84\" stroke=\"currentColor\" stroke-width=\"2\" stroke-dasharray=\"5 5\"/><path d=\"M50 84V58\" stroke=\"currentColor\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M50 90H72\" stroke=\"var(--acc)\" stroke-width=\"4.5\" stroke-linecap=\"round\"/>", "frage": "Wohin fällt der Schatten einer Stabspitze, wenn die Lampe höher hängt?", "klein": "Geraden, Ebenen, Abstände", "ex": [["schatten", "Schatten berechnen"]]}, {"name": "Anwendungen der Analysis", "alt": "Eine offene Schachtel", "pic": "<path d=\"M16 46H60V84H16ZM60 46L82 32V70L60 84\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/><path d=\"M16 46L38 32H82L60 46Z\" fill=\"var(--acc)\" fill-opacity=\".2\" stroke=\"var(--acc)\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/>", "frage": "Aus einem Karton wird eine offene Schachtel gefaltet. Welche Höhe fasst am meisten?", "klein": "Extremwerte, Funktionenscharen", "ex": [["retter", "Der schnellste Weg"]]}], "exp": {"href": "experimente-mathe-13.html", "n": 4}, "wg": {"href": "vertiefung-mathe-13.html", "n": 18}};
+  const D = {"eye": "Gymnasium · Jahrgangsstufe 13", "zahl": "13", "lead": "Das Integral, die Normalverteilung, Geraden und Ebenen im Raum.", "kap": [{"name": "Integral­rechnung", "alt": "Ein Becken, in das Wasser fließt", "pic": "<rect x=\"13\" y=\"58\" width=\"70\" height=\"25\" fill=\"var(--acc)\" fill-opacity=\".35\"/><path d=\"M10 40V80a4 4 0 0 0 4 4H82a4 4 0 0 0 4-4V40\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><path d=\"M13 58H83\" stroke=\"var(--acc)\" stroke-width=\"3\"/><path d=\"M4 14H34V26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"6\" stroke-linejoin=\"round\"/><path d=\"M34 34Q38 41 34 45Q30 41 34 34Z\" fill=\"var(--acc)\"/>", "frage": "Der Zufluss in ein Becken wird immer stärker. Wie viel Wasser ist nach 3&nbsp;Minuten darin?", "klein": "Integral, Stammfunktion, Flächen", "ex": [["vase", "Wie viel passt in die Vase?"], ["tacho", "Aus dem Tacho wird ein Weg"]]}, {"name": "Normal­verteilung", "alt": "Ein Testbogen zum Ankreuzen", "pic": "<rect x=\"18\" y=\"10\" width=\"60\" height=\"76\" rx=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\"/><rect x=\"27\" y=\"22\" width=\"11\" height=\"11\" rx=\"2\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"2.5\"/><path d=\"M46 28H69\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><rect x=\"27\" y=\"42\" width=\"11\" height=\"11\" rx=\"2\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"2.5\"/><path d=\"M46 48H69\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><rect x=\"27\" y=\"62\" width=\"11\" height=\"11\" rx=\"2\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"2.5\"/><path d=\"M46 68H69\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><path d=\"M29 27l3 4l6-8\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "frage": "Wie viel Prozent der Menschen haben einen IQ über 130?", "klein": "Glockenkurve, Sigma-Regeln", "ex": [["glocke", "Zehn Würfel, eine Glocke"]]}, {"name": "Geraden und Ebenen", "alt": "Eine Lampe, ein Stab und sein Schatten", "pic": "<path d=\"M8 84H90\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><path d=\"M26 4V14\" stroke=\"currentColor\" stroke-width=\"3\"/><path d=\"M13 29L26 14L39 29Z\" fill=\"var(--acc)\" fill-opacity=\".3\" stroke=\"var(--acc)\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/><path d=\"M26 29L72 84\" stroke=\"currentColor\" stroke-width=\"2\" stroke-dasharray=\"5 5\"/><path d=\"M50 84V58\" stroke=\"currentColor\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M50 90H72\" stroke=\"var(--acc)\" stroke-width=\"4.5\" stroke-linecap=\"round\"/>", "frage": "Wohin fällt der Schatten einer Stabspitze, wenn die Lampe höher hängt?", "klein": "Geraden, Ebenen, Abstände", "ex": [["schatten", "Schatten berechnen"], ["faden", "Der kürzeste Faden"]]}, {"name": "Anwendungen der Analysis", "alt": "Eine offene Schachtel", "pic": "<path d=\"M16 46H60V84H16ZM60 46L82 32V70L60 84\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/><path d=\"M16 46L38 32H82L60 46Z\" fill=\"var(--acc)\" fill-opacity=\".2\" stroke=\"var(--acc)\" stroke-width=\"3.5\" stroke-linejoin=\"round\"/>", "frage": "Aus einem Karton wird eine offene Schachtel gefaltet. Welche Höhe fasst am meisten?", "klein": "Extremwerte, Funktionenscharen", "ex": [["retter", "Der schnellste Weg"]]}], "exp": {"href": "experimente-mathe-13.html", "n": 6}, "wg": {"href": "vertiefung-mathe-13.html", "n": 18}};
   const ACC = ['#ff8a4c', '#5aa2ff', '#a58bff', '#ff6f9f', '#5fd17a'];
   const KOLBEN = '<svg class="ks-kb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 15.5h8.8l2 3.6a.6.6 0 0 1-.5.9H6.1a.6.6 0 0 1-.5-.9z" fill="currentColor"/></svg>';
   const GIPFEL = '<svg viewBox="0 0 56 48" aria-hidden="true"><path d="M3 44L22 14L31 27L37 19L53 44Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M22 14V3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M22 3L33 6.5L22 10Z" fill="currentColor"/></svg>';
@@ -2018,23 +2034,24 @@ function showStart() {
   if (Object.keys(S.res).length) { const t = total(), nn = nochListe(null).length; h += `<p class="ks-stand"><span>Bisher ${t.p} Punkt${t.p === 1 ? '' : 'e'}</span><a href="#" data-ks="sum">Auswertung&nbsp;→</a>${nn ? `<a href="#" data-ks="noch">Noch einmal: ${nn} Aufgabe${nn > 1 ? 'n' : ''}&nbsp;→</a>` : ''}</p>`; }
   if (KOM) h += `<a class="ks-fu" href="grundwissen-mathe.html#fund=${KOM}">${KOMP}<span><b>Zuerst das Fundament</b><small>Sitzt, worauf alles aufbaut?</small></span><span class="ks-pille">Mathe-Kompass</span></a>`;
   if (OPEN) h += '<div class="fb warn"><span class="fb-i">!</span><div><span class="fb-p">Prüfansicht</span>Alle Stationen und Folien sind frei. „Weiter“ geht auch ohne Lösen, am Rechner blättern die Pfeiltasten ← und →. Oben in der Leiste lässt sich jede Station direkt anspringen.</div></div>';
-  h += `<div class="ks-h2"><b>Die ${D.kap.length} Lernbereiche</b><span>Der Stoff des Lehrplans · ${COURSE.length} Stationen · ${folien} Folien</span></div><section class="ks-list" aria-label="Die Lernbereiche">`;
+  h += `<div class="ks-h2"><b>Die ${D.kap.length} Lernbereiche</b><span>Der Stoff des Lehrplans · ${COURSE.length} Stationen · ${folien} Aufgaben</span></div><section class="ks-list" aria-label="Die Lernbereiche">`;
   D.kap.forEach((k, bi) => {
     const idx = blk(bi), f = idx.reduce((s, i) => s + COURSE[i].steps.length, 0), hier = going && idx.includes(S.st);
-    h += `<div class="ks-kap" style="--acc:${ACC[bi % ACC.length]}"><a class="ks-ch" href="#" data-ks="kap" data-b="${bi}"><span class="ks-pic"><svg viewBox="0 0 96 96" role="img" aria-label="${k.alt}">${k.pic}</svg><span class="ks-n">${bi + 1}</span></span><span class="ks-tx"><b>${k.name}</b><span class="ks-fr">${k.frage}</span><small>${k.klein} · ${f}&nbsp;Folien</small></span><span class="ks-go">Kapitel öffnen&nbsp;→</span></a>`;
-    if (komK(bi)) { const z = KST[KOM + '-' + (bi + 1)]; h += `<div class="ks-kom"><span class="ks-kol">${KOMP}Kompass${z && (z[0] || z[2]) ? `<i>${z[0]} von ${z[1]} sicher</i>` : ''}</span><a href="grundwissen-mathe.html#kap=${KOM}-${bi + 1}"><span>Vorher: Was brauche ich?</span></a><a href="grundwissen-mathe.html#kap=${KOM}-${bi + 1}-n"><span>Nachher: Sitzt es jetzt?</span></a></div>`; }
-    h += `<details class="ks-st"${hier ? ' open' : ''}><summary>Einzelne Station wählen (${idx.length})</summary><ol>` + idx.map(i => { const sc = stScore(i); return `<li><a href="#" data-ks="st" data-i="${i}"${sc.all ? ' class="ks-done"' : ''}><b>${i + 1}</b><span>${esc(COURSE[i].title)}</span><small>${sc.all ? 'geschafft' : COURSE[i].steps.length + '&nbsp;Folien'}</small></a></li>`; }).join('') + '</ol></details>';
+    h += `<div class="ks-kap" style="--acc:${ACC[bi % ACC.length]}"><a class="ks-ch" href="#" data-ks="kap" data-b="${bi}"><span class="ks-pic"><svg viewBox="0 0 96 96" role="img" aria-label="${k.alt}">${k.pic}</svg><span class="ks-n">${bi + 1}</span></span><span class="ks-tx"><b>${k.name}</b><span class="ks-fr">${k.frage}</span><small>${k.klein} · ${idx.length}&nbsp;Station${idx.length > 1 ? 'en' : ''} · ${f}&nbsp;Aufgaben</small></span><span class="ks-go">Kapitel öffnen&nbsp;→</span></a>`;
+    if (komK(bi)) { const z = KST[KOM + '-' + (bi + 1)]; h += `<div class="ks-kom"><span class="ks-kol">${KOMP}Kompass${z && (z[0] || z[2]) ? `<i>${z[0]} von ${z[1]} sicher</i>` : ''}</span><a href="grundwissen-mathe.html#kap=${KOM}-${bi + 1}"><span>Vorher: Was brauche ich?</span></a><a href="grundwissen-mathe.html#kap=${KOM}-${bi + 1}-n"><span>Nachher: Sitzt es jetzt?</span></a><a href="grundwissen-mathe.html#tr=${KOM}-${bi + 1}"><span>Trainieren</span></a></div>`; }
+    h += `<details class="ks-st"${hier ? ' open' : ''}><summary>Einzelne Station wählen (${idx.length})</summary><ol>` + idx.map(i => { const sc = stScore(i); return `<li><a href="#" data-ks="st" data-i="${i}"${sc.all ? ' class="ks-done"' : ''}><b>${i + 1}</b><span>${esc(COURSE[i].title)}</span><small>${sc.all ? 'geschafft' : COURSE[i].steps.length + '&nbsp;Aufgaben'}</small></a></li>`; }).join('') + '</ol></details>';
     if (D.exp && k.ex.length) h += `<div class="ks-exl"><span class="ks-el">${KOLBEN}${k.ex.length === 1 ? 'Experiment' : 'Experimente'}</span>` + k.ex.map(e => `<a href="${D.exp.href}#${e[0]}"><span>${e[1]}</span></a>`).join('') + '</div>';
     h += '</div>';
   });
   h += '</section>';
-  if (D.exp || D.wg) {
+  if (D.exp || D.wg || D.gs) {
     h += '<div class="ks-h2 ks-klein"><b>Außerdem</b></div><section class="ks-plus" aria-label="Zusätze">';
     if (D.exp) h += `<a class="ks-mini ks-ex" href="${D.exp.href}"><b>${KOLBEN}Experimente</b><small>alle ${D.exp.n} auf einen Blick</small><span class="ks-pille">Ansehen</span></a>`;
     if (D.wg) h += `<a class="ks-mini ks-wg" href="${D.wg.href}"><b><span class="ks-gipfel">${GIPFEL}</span>Weiter gedacht</b><small>über das Grundwissen hinaus · ${D.wg.n}&nbsp;Aufgabenarten</small><span class="ks-pille">Ansehen</span></a>`;
+    if (D.gs) h += '<div class="ks-mini ks-gs"><b>Aus der Grundschule</b><small>Jahrgangsstufe 1 bis 4</small><span class="ks-gsl">' + D.gs.map(g => `<a class="ks-pille" href="${g[0]}">${g[1]}</a>`).join('') + '</span></div>';
     h += '</section>';
   }
-  h += '<details class="ks-wie"><summary>So funktioniert es</summary><p>Jede Folie stellt eine Aufgabe. Jedes Kapitel und jede Station kann für sich begonnen werden. Nach einem eigenen Versuch lässt sich die Lösung einblenden; eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl.' + (COURSE.some(c => c.steps.some(x => x.ein)) ? ' Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt. Mit „Kann ich schon“ lassen sie sich auslassen, dann zählen sie nicht mit.' : '') + (KOM ? ' Vor und nach jedem Kapitel zeigt der Mathe-Kompass, was schon sitzt und welche Station sich lohnt.' : '') + ' Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.</p><div class="ks-names"></div></details>';
+  h += '<details class="ks-wie"><summary>So funktioniert es</summary><p>Jede Folie stellt eine Aufgabe. Nach jeder Station folgt eine Pausenseite. Jedes Kapitel und jede Station kann für sich begonnen werden. Nach einem eigenen Versuch lässt sich die Lösung einblenden; eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl.' + (COURSE.some(c => c.steps.some(x => x.ein)) ? ' Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt. Mit „Kann ich schon“ lassen sie sich auslassen, dann zählen sie nicht mit.' : '') + (KOM ? ' Vor und nach jedem Kapitel zeigt der Mathe-Kompass, was schon sitzt und welche Station sich lohnt. Unter „Trainieren“ gibt es zu jedem Kapitel Serien von zehn Aufgaben mit neuen Zahlen, so oft man will.' : '') + ' Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.</p><div class="ks-names"></div></details>';
   const root = el('div', { class: 'ks' }); root.innerHTML = h;
   const name = el('input', { type: 'text', id: 'name-0', maxlength: 30, placeholder: 'Dein Name', 'aria-label': 'Dein Name für die Auswertung', autocomplete: 'off', value: S.names[0] || '' });
   name.addEventListener('input', () => { S.names = name.value.trim() ? [name.value.trim()] : []; save(); });
@@ -2076,6 +2093,24 @@ function nochEnde() {
   if (w.von !== 'sum' && w.b != null) S.kapEnde = w.b;
   save(); if (n) toast(`Noch einmal: ${w.ok} von ${n} jetzt mit voller Punktzahl`);
   if (w.von === 'sum') showSum(); else showStart();
+}
+/* ---------- Kürzere Einheiten (Norbert, 02.12.2026): oben stehen Klasse und offene Aufgaben, nach jeder Station folgt eine Pausenseite ---------- */
+function restTxt(si) { if (S.wdh) return ''; const n = COURSE[si].steps.filter(s => !S.res[s.id]).length; return n ? `Noch ${n} Aufgabe${n > 1 ? 'n' : ''} bis zur ${si + 1 < COURSE.length ? 'Pause' : 'Auswertung'}` : 'Alle Aufgaben dieser Station sind bearbeitet'; }
+function showPause(si) {
+  teardown(); S.view = 'pause'; S.viewWas = 'step'; S.st = si + 1; S.sp = 0; save(); renderTop();
+  const main = $('#main'); main.innerHTML = ''; window.scrollTo(0, 0); cur = { timers: [], objs: [] };
+  const st = COURSE[si], nx = COURSE[si + 1], sc = stScore(si), t = total();
+  const weiter = el('button', { class: 'btn', type: 'button', id: 'pweiter', text: `Weiter mit Station ${si + 2}` });
+  const genug = el('button', { class: 'btn plain', type: 'button', id: 'pgenug', text: 'Für heute genug' });
+  weiter.addEventListener('click', () => gotoStation(si + 1)); genug.addEventListener('click', () => showStart());
+  main.append(el('section', { class: 'card ks-pause' },
+    el('div', { class: 'eyebrow', text: 'Mathematik 13 · Pause' }),
+    el('h1', { text: `Station ${si + 1} von ${COURSE.length} ist geschafft` }),
+    el('p', { class: 'ks-pp', text: st.title + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : '') + (sc.sk ? ` · ${sc.sk} übersprungen` : '') + `. Insgesamt bisher ${t.p} Punkt${t.p === 1 ? '' : 'e'}.` }),
+    nx.block !== st.block ? el('p', { class: 'ks-pp', text: `Damit ist das Kapitel „${String(BLOCKS[st.block]).replace(/\u00ad/g, '')}“ abgeschlossen.` }) : null,
+    el('p', { class: 'note', text: `Als Nächstes: Station ${si + 2}, ${nx.title}, mit ${nx.steps.length} Aufgaben. Der Stand gilt, solange diese Seite offen ist. Später lässt sich jede Station auf der Übersicht einzeln wählen.` }),
+    el('div', { class: 'nav' }, genug, weiter)));
+  fit();
 }
 function showStep(si, pi) {
   teardown();
@@ -2134,15 +2169,16 @@ function showStep(si, pi) {
     }
   };
   const task = el('div', { class: 'task' },
-    el('div', { class: 'task-meta' }, el('span', { text: W ? `Noch einmal · Aufgabe ${W.k + 1} von ${W.q.length}` : `Folie ${pi + 1} von ${st.steps.length}` }), el('span', { text: step.ein && locked && S.res[step.id].skip ? 'Einstieg · ausgelassen' : (step.ein ? 'Einstieg · ' : '') + (!step.pts ? 'ohne Wertung' : locked ? (S.res[step.id].skip ? 'übersprungen · 0 Punkte' : `gewertet: ${S.res[step.id].p} von ${step.pts}`) : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}`) })),
+    el('div', { class: 'task-meta' }, el('span', { text: W ? `Noch einmal · Aufgabe ${W.k + 1} von ${W.q.length}` : `Aufgabe ${pi + 1} von ${st.steps.length}` }), el('span', { text: step.ein && locked && S.res[step.id].skip ? 'Einstieg · ausgelassen' : (step.ein ? 'Einstieg · ' : '') + (!step.pts ? 'ohne Wertung' : locked ? (S.res[step.id].skip ? 'übersprungen · 0 Punkte' : `gewertet: ${S.res[step.id].p} von ${step.pts}`) : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}`) })),
     step.info ? el('div', { class: 'info' }, el('b', { text: step.infoT || 'Neu' }), el('div', { html: step.info })) : null,
     el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveBtn, skipBtn, next));
   main.append(
     el('section', { class: 'st-head' },
       el('span', { class: 'st-no', text: String(si + 1).padStart(2, '0') }),
       el('div', { class: 'st-tt' },
-        el('div', { class: 'eyebrow', text: `Station ${si + 1} von ${COURSE.length} · ${BLOCKS[st.block]} · ${st.sub}` + ((S.runs[si] || 1) > 1 ? ` · ${S.runs[si]}. Durchgang` : '') }),
-        el('h1', { text: st.title }))),
+        el('div', { class: 'eyebrow', html: `<b class="st-kl">Mathematik 13</b> · Station ${si + 1} von ${COURSE.length} · ${BLOCKS[st.block]} · ${st.sub}` + ((S.runs[si] || 1) > 1 ? ` · ${S.runs[si]}. Durchgang` : '') }),
+        el('h1', { text: st.title }),
+        el('div', { class: 'st-rest', id: 'st-rest', text: restTxt(si) }))),
     el('div', { class: 'work' + (step.scene ? '' : ' no-scene') }, step.scene ? sceneEl : null, task));
   solveBtn.addEventListener('click', () => { if (!ctx.over && ctx.solveFn) ctx.solveFn(); });
   let skipArmed = false;
@@ -2159,7 +2195,8 @@ function showStep(si, pi) {
     if (W) { if (W.k + 1 < W.q.length) { W.k++; save(); return showStep(W.q[W.k][0], W.q[W.k][1]); } return nochEnde(); }
     if (pi + 1 < st.steps.length) return showStep(si, pi + 1);
     const sc = stScore(si);
-    if (sc.all) toast(`Station ${si + 1} abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : ''));
+    if (sc.all && (S.free || si + 1 === COURSE.length || (false && COURSE[si + 1].block !== st.block))) toast(`Station ${si + 1} abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : ''));
+    if (!S.free && si + 1 < COURSE.length) return showPause(si);
     if (si + 1 < COURSE.length) showStep(si + 1, 0); else showSum();
   });
   if (step.scene) ctx.scene = step.scene(ctx);
