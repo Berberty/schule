@@ -278,6 +278,8 @@ table.bt td:last-child{font-weight:600}
 .echt .mw{margin-bottom:.6rem}
 .hg{white-space:normal}
 .kl{text-transform:none}
+.vec{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.25;padding:.05em .35em;margin:0 .12em;border-left:.09em solid currentColor;border-right:.09em solid currentColor;border-radius:.55em/50%}
+.vec > span{display:block;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -344,7 +346,7 @@ function MLAB(root, c) {
   const qz = (x, y) => c.quot.fmt ? c.quot.fmt(x, y) : D(c.quot.f(x, y), c.quot.nk);
   const leer = '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Messwerte.</p>';
   const tabelle = () => { const X = alle(); if (!X.length) return leer; const q = !zwei && c.quot;
-    return `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${mitEinheit(c.Y)}${zwei ? '<br>' + t[1] : ''}</th>`).join('')}${q ? `<th>${c.quot.kopf}</th>` : ''}</tr>${X.map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? D(st.d[t[0]][x], c.Y.nk) : ''}</td>`).join('')}${q ? `<td>${x > 0 ? qz(x, st.d[T[0][0]][x]) : ''}</td>` : ''}</tr>`).join('')}</table>`; };
+    return `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${mitEinheit(c.Y)}${zwei ? '<br>' + t[1] : ''}</th>`).join('')}${q ? `<th>${c.quot.kopf}</th>` : ''}</tr>${X.map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? D(st.d[t[0]][x], c.Y.nk) : ''}</td>`).join('')}${q ? `<td>${x > 0 || c.quot.ab0 ? qz(x, st.d[T[0][0]][x]) : ''}</td>` : ''}</tr>`).join('')}</table>`; };
   const quot = () => `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${c.quot.kopf}<br>${t[1]}</th>`).join('')}</tr>${alle().filter(x => x > 0).map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? qz(x, st.d[t[0]][x]) : ''}</td>`).join('')}</tr>`).join('')}</table>`;
   /* Achsen wachsen mit, wenn eigene Messwerte über den Rand hinausgehen */
   const achsen = () => { const a = { xmax: c.dia.xmax, xt: c.dia.xt, ymax: c.dia.ymax, yt: c.dia.yt, ymin: c.dia.ymin || 0 };
@@ -430,6 +432,9 @@ const WUERFE = (seed, n) => { let s = seed; const z = () => { s = (s * 110351524
 /* Binomialverteilung: P(X ≥ k); zehn Würfel: Häufigkeit jeder Augensumme nach n Durchgängen (feste Zufallsfolge) */
 const BINAB = (n, p, k) => { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); c = c * (n - i) / (i + 1); } return s; };
 const ZEHN = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < 10; j++) t += z(); h[t] = (h[t] || 0) + 1; } return h; };
+
+/* Spaltenvektor wie im Lernpfad */
+const VEC = (a, b, c) => `<span class="vec"><span>${a}</span><span>${b}</span><span>${c}</span></span>`;
 /* ---------- Experimente Mathematik 10 ---------- */
 const KLASSE = { nr: 10, pfad: 'mathe-10.html' };
 
@@ -553,13 +558,75 @@ LABS.push({ id: 'becher', titel: 'Drei Becher, ein Gewinn', frage: 'Soll man bei
   los: ['Wähle eine Strategie und stelle mit dem Regler die Zahl der Spiele ein.', 'Trage den Anteil der gewonnenen Spiele ein.', 'Miss mindestens fünf Stellen, dann dasselbe mit der anderen Strategie.'],
   dahinter: `Der Spielleiter weiß, wo der Gewinn liegt, und deckt immer einen leeren Becher auf. Im Baumdiagramm führt „erste Wahl falsch“ (${M('2/3')}) beim Wechseln sicher zum Gewinn, „erste Wahl richtig“ (${M('1/3')}) zum Verlust. Also ist ${M('P(Gewinn beim Wechseln) = 2/3')}.` });
 LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
+/* ---------- Mathematik 10: zwei weitere Experimente (Dezember 2026) ---------- */
+/* Rechnen mit zwei Papierstreifen: Logarithmus */
+const STREIFEN_Y = v => Math.round(20 * Math.log10(v) * 100) / 100;
+const STREIFEN = { teile: [['L', 'Skala']], min: 6,
+  x: { name: 'Zahl auf der Skala', min: 1, max: 10, step: 1, start: 2, text: st => `Gemessen wird der Abstand vom Anfang der Skala bis zur Zahl <b>${st.x}</b>.` },
+  X: { sym: 'Zahl', einheit: '', nk: 0 }, Y: { sym: 'Abstand', einheit: 'cm', nk: 2 },
+  punkt: st => ({ X: st.x, Y: STREIFEN_Y(st.x) }),
+  szene: (st, p) => { const x0 = 30, k = 13, X = v => x0 + k * 20 * Math.log10(v), xo = X(st.x); let s = '';
+    s += `<rect x="${x0 - 12}" y="126" width="${k * 20 + 24}" height="32" rx="3" fill="#f4e7b0" stroke="#8a7a3c"/>`;
+    for (let v = 1; v <= 10; v++) s += LN(X(v), 127, X(v), 138, '#3d3516', 1.4) + TX(X(v).toFixed(1), 152, v, 'middle', '#3d3516', 11);
+    for (const v of [1.5, 2.5, 3.5, 4.5]) s += LN(X(v), 127, X(v), 133, '#3d3516', 0.9);
+    s += `<rect x="${(xo - 12).toFixed(1)}" y="92" width="${(302 - xo + 12).toFixed(1)}" height="32" rx="3" fill="#cfe0ff" stroke="#3d5a99"/>`;
+    for (let v = 1; v <= 10; v++) { const x = xo + k * 20 * Math.log10(v); if (x > 296) break; s += LN(x, 112, x, 123, '#1d2f5c', 1.4) + TX(x.toFixed(1), 107, v, 'middle', '#1d2f5c', 11); }
+    s += MASS(X(1), 176, Math.max(xo, X(1) + 0.1), 176) + TX(x0 - 12, 196, `Abstand der ${st.x} vom Anfang der unteren Skala`, 'start', 'currentColor', 11);
+    s += ANZ(30, 30, 110, `${D(p.Y, 2)} cm`, 'Abstand') + ANZ(170, 30, 110, D(st.x, 0), 'Zahl auf der Skala');
+    s += TX(x0 - 12, 82, st.x > 1 && st.x <= 5 ? `Oben liegt die 1 über der ${st.x}. Unter der 2 steht dann die ${2 * st.x}.` : st.x === 1 ? 'Beide Streifen tragen dieselbe Skala.' : `Oben liegt die 1 über der ${st.x}.`, 'start', 'currentColor', 11);
+    return SK(s, 320, 206, 'Zwei Papierstreifen mit derselben ungleichmäßig geteilten Skala von 1 bis 10; der obere ist gegen den unteren verschoben'); },
+  dia: { kopf: 'Abstand über der Zahl', titel: 'Abstand vom Anfang der Skala über der Zahl', xmax: 10, xt: 1, ymax: 20, yt: 5 }, fit: { L: { art: 'linie' } },
+  minText: 'Für die Auswertung brauchst du die Abstände von mindestens sechs Zahlen.',
+  quot: { kopf: M('Abstand : 20 cm'), f: (x, y) => y / 20, nk: 3 },
+  fragen: [
+    { q: 'Die 2 steht 6,02 cm vom Anfang entfernt. Wie weit ist die 4 entfernt?', num: 12.04, tol: 0.03, unit: 'cm', tip: 'Stelle die Zahl 4 ein und trage den Messwert ein.', ok: `Genau doppelt so weit: ${M('2 · 6,02 = 12,04')}. Denn ${M('4 = 2 · 2')}.` },
+    { q: 'Addiere die Abstände der 2 und der 3. Bei welcher Zahl der Skala landest du?', num: 6, tol: 0, unit: '', tip: `${M('6,02 + 9,54 = 15,56')}. Suche diesen Abstand in deiner Tabelle.`, ok: `Bei der 6. Wer Abstände addiert, multipliziert die Zahlen: ${M('2 · 3 = 6')}. Dafür schiebt man die 1 des oberen Streifens über die 2 und liest unter der 3 ab.`, no: [[5, 'Die Abstände werden addiert, dabei werden die Zahlen multipliziert. Suche 15,56 cm in deiner Tabelle.']] },
+    { q: 'Welches Gesetz steckt dahinter?', opt: [[M('lg(a · b) = lg a + lg b'), null], [M('lg(a + b) = lg a + lg b'), 'Probiere 2 und 3: Zur 5 gehören 13,98 cm, die Summe der Abstände ist aber 15,56 cm.'], [M('lg(a · b) = lg a · lg b'), 'Die Abstände werden addiert, nicht multipliziert.']], ok: `Der Abstand einer Zahl ist ${M('20 cm · lg(Zahl)')}; das zeigt die Spalte ${M('Abstand : 20 cm')}. Die Skala ist eine logarithmische Skala.` },
+    { q: 'Die Skala wird nach rechts verlängert. In welchem Abstand vom Anfang steht die 100?', num: 40, tol: 0.05, unit: 'cm', tip: `${M('100 = 10 · 10')}: Addiere zweimal den Abstand der 10.`, ok: `${M('20 cm + 20 cm = 40 cm')}, denn ${M('lg 100 = 2')}. Jede Verzehnfachung kostet dieselbe Strecke. So passen auf logarithmischen Skalen sehr kleine und sehr große Werte in ein Bild.`, no: [[200, 'Die Skala ist nicht gleichmäßig geteilt. Zerlege 100 in 10 · 10 und addiere die Abstände.']] },
+  ],
+  echt: { ohne: true, intro: 'Zwei Streifen aus festem Papier genügen. Eigene Werte brauchst du hier nicht einzutragen: Die Streifen rechnen selbst.', mat: ['zwei Streifen aus festem Papier oder Karton, je etwa 24 cm lang', 'ein Lineal mit Millimeterteilung und einen spitzen Stift'],
+    schritte: ['Markiere auf beiden Streifen einen Anfangsstrich und beschrifte ihn mit 1. Trage die Abstände aus deiner Messtabelle ab und beschrifte die Striche mit 2 bis 10.', 'Multipliziere: Schiebe die 1 des oberen Streifens über die 2 des unteren. Unter der 3 des oberen Streifens steht das Ergebnis.', 'Probiere 2 · 4, 3 · 3 und 2 · 5. Dividieren geht auch: Lege die 2 über die 8 und lies unter der 1 ab.'] } };
+
+/* Die Orange und ihre Schale: Oberfläche der Kugel */
+const ORANGE = { teile: [['O', 'Orange']], min: 5,
+  x: { name: 'Durchmesser der Frucht', min: 4, max: 10, step: 1, start: 6, text: st => `Die Frucht hat den Durchmesser <b>${st.x} cm</b>. Ihre Schale wird in Stücke gerissen und flach ausgelegt.` },
+  X: { sym: 'd', einheit: 'cm', nk: 0 }, Y: { sym: 'O', einheit: 'cm²', nk: 1 },
+  punkt: st => ({ X: st.x, Y: Math.round(3.1 * st.x * st.x * 10) / 10 }),
+  szene: (st, p) => { const k = 6, r = st.x / 2 * k, ox = 56, cy = 122, kx = 196, a = r + 3; let s = '';
+    s += `<circle cx="${ox}" cy="${cy}" r="${r}" fill="#f29a2e" stroke="#b96a12" stroke-width="1.6"/><ellipse cx="${(ox - r * 0.35).toFixed(1)}" cy="${(cy - r * 0.4).toFixed(1)}" rx="${(r * 0.22).toFixed(1)}" ry="${(r * 0.13).toFixed(1)}" fill="#ffd08a" opacity=".8"/><circle cx="${ox}" cy="${(cy - r + 2).toFixed(1)}" r="2" fill="#3d6b2a"/>`;
+    s += MASS(ox - r, cy + r + 12, ox + r, cy + r + 12) + TX(ox, cy + r + 28, `d = ${st.x} cm`, 'middle', 'currentColor', 11) + PF(ox + r + 8, cy, kx - 2 * a - 6, cy, CL, 1.8);
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) s += `<circle cx="${kx + dx * a}" cy="${cy + dy * a}" r="${r}" fill="#f29a2e" fill-opacity=".85" stroke="${GLAS}" stroke-width="1.6"/><path d="M${kx + dx * a - r * 0.6} ${cy + dy * a - r * 0.2}l${(r * 0.5).toFixed(1)} ${(r * 0.55).toFixed(1)}M${kx + dx * a + r * 0.1} ${cy + dy * a - r * 0.7}l${(r * 0.3).toFixed(1)} ${(r * 0.9).toFixed(1)}" stroke="#b96a12" stroke-width="1" fill="none"/>`;
+    s += ANZ(20, 26, 110, `${st.x} cm`, 'Durchmesser d') + ANZ(160, 26, 140, `${D(p.Y, 1)} cm²`, 'Fläche der Schale O') + TX(20, 214, 'Rechts: Kreise mit dem Radius der Frucht, gefüllt mit Schale.', 'start', 'currentColor', 11);
+    return SK(s, 320, 222, 'Eine Orange und daneben vier gleich große Kreise, die mit den Stücken ihrer Schale gefüllt sind'); },
+  dia: { kopf: 'Fläche der Schale über dem Durchmesser', titel: 'Fläche der Schale über dem Durchmesser der Frucht', xmax: 10, xt: 2, ymax: 350, yt: 50 }, fit: { O: { art: 'parabel' } },
+  minText: 'Für die Auswertung brauchst du mindestens fünf verschieden große Früchte.',
+  quot: { kopf: 'gefüllte Kreise', f: (d, o) => o / (3.1 * d * d / 4), nk: 1 },
+  fragen: [
+    { q: 'Wie viele Kreise mit dem Radius der Frucht füllt die Schale?', num: 4, tol: 0, unit: 'Kreise', tip: 'Zähle im Bild oder sieh in die letzte Spalte deiner Tabelle.', ok: 'Vier, bei jeder Größe. Eine Mandarine und eine Grapefruit unterscheiden sich darin nicht.' },
+    { q: 'Welche Formel für die Oberfläche der Kugel folgt daraus?', opt: [[M('O = 4 · π · r²'), null], [M('O = π · r²'), 'Das ist der Flächeninhalt eines einzigen Kreises. Die Schale füllt mehrere.'], [M('O = 2 · π · r'), 'Das ist der Umfang eines Kreises, also eine Länge und kein Flächeninhalt.']], ok: `Vier Kreise mit dem Radius ${M('r')}: ${M('O = 4 · π · r²')}. Mit dem Durchmesser geschrieben ist das ${M('O = π · d²')}.` },
+    { q: 'Der Durchmesser verdoppelt sich von 5 cm auf 10 cm. Was geschieht mit der Fläche der Schale?', opt: [['Sie vervierfacht sich.', null], ['Sie verdoppelt sich.', 'Vergleiche in deiner Tabelle die Zeilen für 5 cm und 10 cm.'], ['Sie verachtfacht sich.', 'Achtmal so groß wird das Volumen. Vergleiche in deiner Tabelle die Zeilen für 5 cm und 10 cm.']], ok: `Von 77,5 cm² auf 310 cm²: Der Radius geht im Quadrat ein. Das Volumen wächst dabei auf das Achtfache; große Früchte haben deshalb im Verhältnis weniger Schale.` },
+    { q: `Welche Oberfläche hat eine Kugel mit dem Radius 5 cm? Rechne mit ${M('π ≈ 3,1')}.`, num: 310, tol: 5, unit: 'cm²', tip: `${M('O = 4 · π · r²')} mit ${M('r² = 25')}.`, ok: `${M('4 · 3,1 · 25 cm² = 310 cm²')}.`, no: [[77.5, 'Das ist der Flächeninhalt eines Kreises. Die Kugel hat viermal so viel Oberfläche.'], [155, 'Du hast mit zwei Kreisen gerechnet. Die Schale füllt vier.']] },
+  ],
+  echt: { ohne: true, intro: 'Eine möglichst runde Orange oder Mandarine genügt. Eigene Werte brauchst du nicht einzutragen: Du siehst das Ergebnis vor dir liegen.', mat: ['eine möglichst runde Orange oder Mandarine', 'ein Blatt Papier, einen Stift und ein Messer'],
+    schritte: ['Halbiere die Frucht quer. Stelle eine Hälfte mit der Schnittfläche auf das Papier und umfahre sie mit dem Stift: fünf Kreise nebeneinander.', 'Schäle beide Hälften und reiße die Schale in kleine Stücke.', 'Lege die Kreise lückenlos mit Schale aus, mit der Außenseite nach oben. Wie viele Kreise werden voll?'] } };
+
+LABS.push(
+  { id: 'streifen', titel: 'Rechnen mit zwei Papierstreifen', frage: 'Wie multipliziert man, indem man zwei Längen aneinanderlegt?', lb: 'Lernbereich 1 · Logarithmus', cfg: STREIFEN,
+    wozu: 'Bevor es Taschenrechner gab, rechneten Ingenieure, Piloten und Schüler mit dem Rechenschieber: zwei gegeneinander verschiebbare Skalen. Dieselbe Idee steckt in jeder logarithmischen Skala, etwa bei Lautstärke, Erdbebenstärke oder pH-Wert.',
+    los: ['Stelle mit dem Regler eine Zahl ein.', 'Lies ab, wie weit sie vom Anfang der Skala entfernt ist, und trage den Messwert ein.', 'Miss mindestens sechs Zahlen und achte auf die Abstände von 2, 4 und 8.'],
+    dahinter: `Auf der Skala steht jede Zahl im Abstand ${M('20 cm · lg(Zahl)')} vom Anfang. Wegen ${M('lg(a · b) = lg a + lg b')} entspricht dem Aneinanderlegen zweier Strecken das Multiplizieren der Zahlen. Der Logarithmus macht aus einer Multiplikation eine Addition.` },
+  { id: 'orange', titel: 'Die Orange und ihre Schale', frage: 'Wie groß ist die Oberfläche einer Kugel?', lb: 'Lernbereich 4 · Kugel', cfg: ORANGE,
+    wozu: 'Wie viel Leder braucht ein Fußball, wie viel Farbe ein Gastank, wie viel Wärme verliert ein kugelförmiger Speicher? Eine gekrümmte Fläche lässt sich nicht mit dem Lineal ausmessen. Die Schale einer Orange zeigt, wie groß sie ist.',
+    los: ['Stelle mit dem Regler den Durchmesser der Frucht ein.', 'Lies ab, welche Fläche die ausgelegte Schale bedeckt, und trage den Messwert ein.', 'Miss mindestens fünf verschieden große Früchte.'],
+    dahinter: `Die Oberfläche einer Kugel ist genau viermal so groß wie der Kreis durch ihren Mittelpunkt: ${M('O = 4 · π · r²')}. Die Werte am Bildschirm sind mit ${M('π ≈ 3,1')} gerechnet. Beweisen lässt sich die Formel erst mit Methoden der Oberstufe; die Schale macht sie sichtbar.` });
+LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
 /* ---------- Ansichten ---------- */
 const app = $('#app');
 const kopf = () => `<div class="top"><a class="logo" href="#">Experi<b>mente</b></a><a class="link" href="index.html">Alle Lernseiten</a></div>`;
 const ACCL = ['#ff8a4c', '#5aa2ff', '#a58bff', '#3cc6d8', '#ff6f9f', '#5fd17a'];
 function viewStart() {
   app.innerHTML = kopf() + `<div class="eyebrow">Mathematik ${KLASSE.nr} · Experimente</div><h1>Experi<span>mente</span></h1>
-  <p class="lead">${['', 'Ein Experiment zeigt', 'Zwei Experimente zeigen', 'Drei Experimente zeigen', 'Vier Experimente zeigen', 'Fünf Experimente zeigen', 'Sechs Experimente zeigen'][LABS.length] || LABS.length + ' Experimente zeigen'}, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
+  <p class="lead">${['', 'Ein Experiment zeigt', 'Zwei Experimente zeigen', 'Drei Experimente zeigen', 'Vier Experimente zeigen', 'Fünf Experimente zeigen', 'Sechs Experimente zeigen', 'Sieben Experimente zeigen', 'Acht Experimente zeigen'][LABS.length] || LABS.length + ' Experimente zeigen'}, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
   <div class="hub">${LABS.map((l, i) => `<a class="hc" style="--acc:${ACCL[i % ACCL.length]}" href="#${l.id}"><span class="hn">${i + 1}</span><span class="ht"><b>${l.titel}</b><span>${l.frage}</span><small>${l.lb}</small></span><span class="hg">Experiment öffnen&nbsp;→</span></a>`).join('')}</div>
   <div class="card" style="margin-top:.8rem"><h2>Am Bildschirm oder mit echten Dingen</h2><p class="sm" style="margin:0">Jedes Experiment lässt sich hier am Bildschirm durchführen: aufbauen, messen, auswerten. Wer mag, baut es mit Dingen aus dem Haushalt nach und trägt die eigenen Messwerte dazu ein.</p></div>
   <p class="sm dim" style="margin:.2rem 0 .8rem">Gespeichert wird nichts: Deine Werte gelten, solange diese Seite offen ist.</p>
