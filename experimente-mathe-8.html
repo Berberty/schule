@@ -278,6 +278,8 @@ table.bt td:last-child{font-weight:600}
 .echt .mw{margin-bottom:.6rem}
 .hg{white-space:normal}
 .kl{text-transform:none}
+.vec{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.25;padding:.05em .35em;margin:0 .12em;border-left:.09em solid currentColor;border-right:.09em solid currentColor;border-radius:.55em/50%}
+.vec > span{display:block;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -344,7 +346,7 @@ function MLAB(root, c) {
   const qz = (x, y) => c.quot.fmt ? c.quot.fmt(x, y) : D(c.quot.f(x, y), c.quot.nk);
   const leer = '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Messwerte.</p>';
   const tabelle = () => { const X = alle(); if (!X.length) return leer; const q = !zwei && c.quot;
-    return `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${mitEinheit(c.Y)}${zwei ? '<br>' + t[1] : ''}</th>`).join('')}${q ? `<th>${c.quot.kopf}</th>` : ''}</tr>${X.map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? D(st.d[t[0]][x], c.Y.nk) : ''}</td>`).join('')}${q ? `<td>${x > 0 ? qz(x, st.d[T[0][0]][x]) : ''}</td>` : ''}</tr>`).join('')}</table>`; };
+    return `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${mitEinheit(c.Y)}${zwei ? '<br>' + t[1] : ''}</th>`).join('')}${q ? `<th>${c.quot.kopf}</th>` : ''}</tr>${X.map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? D(st.d[t[0]][x], c.Y.nk) : ''}</td>`).join('')}${q ? `<td>${x > 0 || c.quot.ab0 ? qz(x, st.d[T[0][0]][x]) : ''}</td>` : ''}</tr>`).join('')}</table>`; };
   const quot = () => `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${c.quot.kopf}<br>${t[1]}</th>`).join('')}</tr>${alle().filter(x => x > 0).map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? qz(x, st.d[t[0]][x]) : ''}</td>`).join('')}</tr>`).join('')}</table>`;
   /* Achsen wachsen mit, wenn eigene Messwerte über den Rand hinausgehen */
   const achsen = () => { const a = { xmax: c.dia.xmax, xt: c.dia.xt, ymax: c.dia.ymax, yt: c.dia.yt, ymin: c.dia.ymin || 0 };
@@ -430,6 +432,9 @@ const WUERFE = (seed, n) => { let s = seed; const z = () => { s = (s * 110351524
 /* Binomialverteilung: P(X ≥ k); zehn Würfel: Häufigkeit jeder Augensumme nach n Durchgängen (feste Zufallsfolge) */
 const BINAB = (n, p, k) => { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); c = c * (n - i) / (i + 1); } return s; };
 const ZEHN = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < 10; j++) t += z(); h[t] = (h[t] || 0) + 1; } return h; };
+
+/* Spaltenvektor wie im Lernpfad */
+const VEC = (a, b, c) => `<span class="vec"><span>${a}</span><span>${b}</span><span>${c}</span></span>`;
 /* ---------- Experimente Mathematik 8 ---------- */
 const KLASSE = { nr: 8, pfad: 'mathe-8.html' };
 
@@ -614,13 +619,76 @@ LABS.push(
     los: ['Wähle eine Versuchsreihe und stelle mit dem Regler eine Augensumme ein.', 'Die grünen Felder zeigen alle Möglichkeiten. Trage den gewürfelten Anteil ein.', 'Miss mindestens sieben Augensummen, dann dasselbe mit der anderen Reihe.'],
     dahinter: `Zwei Würfel liefern 36 gleich wahrscheinliche Ergebnisse. Die Wahrscheinlichkeit einer Augensumme ist die Zahl ihrer Felder geteilt durch 36, zum Beispiel ${M('P(Augensumme 7) = 6/36')}. Die relativen Häufigkeiten nähern sich diesen Werten, je öfter man würfelt.` });
 LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
+/* ---------- Mathematik 8: zwei weitere Experimente (Dezember 2026) ---------- */
+/* Becher stapeln: lineare Funktion mit y-Achsenabschnitt */
+const STAPEL = { teile: [['P', 'Pappbecher', 'Pappbecher'], ['J', 'Joghurtbecher', 'Joghurtbecher']], min: 4,
+  x: { name: 'Zahl der Becher', min: 1, max: 10, step: 1, start: 1, text: st => `<b>${st.x} ${st.c === 'P' ? 'Pappbecher' : 'Joghurtbecher'}</b> ${st.x === 1 ? 'steht auf dem Tisch' : 'stecken ineinander'}.` },
+  X: { sym: 'n', einheit: '', nk: 0 }, Y: { sym: 'h', einheit: 'cm', nk: 0 },
+  punkt: st => ({ X: st.x, Y: st.c === 'P' ? 8 + st.x : 5 + 2 * st.x }),
+  szene: (st, p) => { const k = 6, yb = 204, P = st.c === 'P', H = (P ? 9 : 7) * k, dy = (P ? 1 : 2) * k, tw = P ? 48 : 42, bw = P ? 32 : 30, cx = 142; let s = `<rect x="38" y="${yb - 26 * k - 6}" width="22" height="${26 * k + 12}" rx="3" fill="#f4e7b0" stroke="#8a7a3c"/>`;
+    for (let i = 0; i <= 26; i++) s += LN(59, yb - i * k, 59 - (i % 2 ? 5 : 9), yb - i * k, '#3d3516', 1) + (i % 4 ? '' : TX(32, yb - i * k + 4, i, 'end', 'currentColor', 11));
+    for (let i = st.x - 1; i >= 0; i--) { const u = yb - i * dy, o = u - H; s += `<path d="M${cx - tw / 2} ${o}L${cx + tw / 2} ${o}L${cx + bw / 2} ${u}L${cx - bw / 2} ${u}z" fill="${P ? '#f4f0e2' : '#dfe9f6'}" stroke="#6f6233" stroke-width="1.2" stroke-linejoin="round"/>` + LN(cx - tw / 2 - 1, o, cx + tw / 2 + 1, o, P ? '#c9463b' : '#5b8fff', 2.6); }
+    s += LN(62, yb + 1, 226, yb + 1, CL, 2) + DASH(60, yb - p.Y * k, cx - tw / 2 - 4, yb - p.Y * k, CY) + TX(20, 34, 'cm', 'start', 'currentColor', 11) + ANZ(236, 70, 76, `${D(p.Y, 0)} cm`, 'Höhe h') + ANZ(236, 130, 76, D(st.x, 0), 'Becher n');
+    return SK(s, 320, 222, 'Ineinander gesteckte Becher neben einem Lineal; von jedem weiteren Becher schaut nur der Rand heraus'); },
+  dia: { kopf: 'Höhe über der Zahl der Becher', titel: 'Höhe des Stapels über der Zahl der Becher für zwei Bechersorten', xmax: 10, xt: 1, ymax: 30, yt: 5 }, fit: { P: { art: 'ausgleich' }, J: { art: 'ausgleich' } },
+  minText: 'Für die Auswertung brauchst du je Bechersorte mindestens vier verschiedene Stapel.',
+  fragen: [
+    { q: 'Wie hoch ist ein Stapel aus 10 Pappbechern?', num: 18, tol: 0, unit: 'cm', tip: 'Wähle die Pappbecher und stelle 10 Becher ein.', ok: 'Nur 18 cm: Ein Becher ist 9 cm hoch, von jedem weiteren schaut nur 1 cm heraus.', no: [[90, 'So hoch wären zehn Becher, die man aufeinander stellt. Ineinander gesteckt schaut von jedem weiteren Becher nur der Rand heraus.']] },
+    { q: 'Um wie viel wächst der Stapel der Pappbecher mit jedem weiteren Becher?', num: 1, tol: 0, unit: 'cm', tip: 'Vergleiche zwei benachbarte Zeilen deiner Tabelle.', ok: 'Je Becher 1 cm: Das ist die Steigung der Geraden.', no: [[9, 'So hoch ist ein einzelner Becher. Gefragt ist der Zuwachs je weiterem Becher.']] },
+    { q: `Welche Funktion beschreibt die Höhe ${M('h')} eines Stapels aus ${M('n')} Pappbechern (in cm)?`, opt: [[M('h = n + 8'), null], [M('h = 9 · n'), 'Dann wären zwei Becher 18 cm hoch. Gemessen hast du 10 cm.'], [M('h = n + 9'), `Probe mit ${M('n = 1')}: Ein Becher ist 9 cm hoch, nicht 10 cm.`]], ok: `Steigung 1, y-Achsenabschnitt 8: Das ist der Teil des untersten Bechers unter dem Rand. Die Gerade geht nicht durch den Ursprung; doppelt so viele Becher sind deshalb nicht doppelt so hoch. Für die Joghurtbecher gilt ${M('h = 2n + 5')}.` },
+    { q: 'Unter einem Regalbrett ist 31 cm Platz. Wie viele Joghurtbecher passen höchstens in einen Stapel?', num: 13, tol: 0, unit: 'Becher', tip: `Löse ${M('2n + 5 = 31')}.`, ok: `${M('2n + 5 = 31')} ergibt ${M('2n = 26')}, also ${M('n = 13')}.`, no: [[15, `Du hast ${M('31 : 2')} gerechnet. Ziehe zuerst die 5 cm des Achsenabschnitts ab.`]] },
+  ],
+  echt: { intro: 'Ein Stapel gleicher Becher und ein Lineal genügen.', mat: ['mindestens sechs gleiche Becher, zum Beispiel Pappbecher oder leere Joghurtbecher', 'ein Lineal'],
+    schritte: ['Miss die Höhe eines einzelnen Bechers.', 'Stecke einen Becher nach dem anderen dazu und miss jedes Mal die Höhe des Stapels.', 'Trage die Zahl der Becher und die Höhe hier ein. Sage voraus, wie hoch 20 Becher wären.'],
+    xlab: 'Zahl der Becher', ylab: 'Höhe des Stapels', xlo: 1, xhi: 200, ylo: 1, yhi: 400,
+    urteil: l => { const a = l[0], b = l[l.length - 1]; if (b[0] === a[0]) return 'Trage mindestens zwei verschiedene Stapel ein, dann bestimmt die Seite die Gerade durch deine Werte.'; const m = (b[1] - a[1]) / (b[0] - a[0]), t = a[1] - m * a[0]; return `Aus deinem kleinsten und deinem größten Stapel: Je Becher kommen rund <b>${D(m, 1)} cm</b> dazu, und es gilt ungefähr ${M(`h = ${D(m, 1)} · n + ${D(t, 1)}`)}. 20 Becher wären rund ${D(20 * m + t, 0)} cm hoch.`; } } };
+
+/* Ein Blatt, zwei Röhren: Zylinder */
+const ROHR_G = { H: 400 / 12.4, B: 900 / 12.4 };
+const ROHR = { teile: [['H', 'hohe Röhre', 'hohe Röhre'], ['B', 'breite Röhre', 'breite Röhre']], min: 4,
+  x: { name: 'Füllhöhe', min: 5, max: 30, step: 5, start: 10, text: st => st.c === 'B' && st.x > 20 ? 'Die breite Röhre ist nur <b>20 cm</b> hoch. Mehr passt nicht hinein.' : `Die ${st.c === 'H' ? 'hohe Röhre (30 cm hoch, Umfang 20 cm)' : 'breite Röhre (20 cm hoch, Umfang 30 cm)'} ist <b>${st.x} cm</b> hoch gefüllt.` },
+  X: { sym: 'h', einheit: 'cm', nk: 0 }, Y: { sym: 'V', einheit: 'cm³', nk: 0 },
+  punkt: st => st.c === 'B' && st.x > 20 ? { fehlt: 'Die breite Röhre ist nur 20 cm hoch. Wähle höchstens 20 cm.' } : { X: st.x, Y: Math.round(ROHR_G[st.c] * st.x) },
+  szene: (st, p) => { const k = 5, yb = 190, f = Math.min(st.x, st.c === 'H' ? 30 : 20);
+    const zyl = (cx, hw, h, fl, an) => { const ry = hw * 0.3, yt = yb - h * k, yf = yb - fl * k, col = an ? CY : GLAS, w = an ? 2.4 : 1.6; let q = '';
+      if (fl > 0) q += `<path d="M${P2(cx - hw, yf)}V${yb}A${P2(hw, ry)} 0 0 0 ${P2(cx + hw, yb)}V${yf.toFixed(1)}z" fill="#e9d9a8" opacity=".9"/><ellipse cx="${cx}" cy="${yf.toFixed(1)}" rx="${hw.toFixed(1)}" ry="${ry.toFixed(1)}" fill="#f6ecc4"/>`;
+      return q + `<path d="M${P2(cx - hw, yt)}V${yb}A${P2(hw, ry)} 0 0 0 ${P2(cx + hw, yb)}V${yt.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${w}"/><ellipse cx="${cx}" cy="${yt.toFixed(1)}" rx="${hw.toFixed(1)}" ry="${ry.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${w}"/>`; };
+    let s = `<rect x="26" y="${yb - 30 * k - 6}" width="22" height="${30 * k + 12}" rx="3" fill="#f4e7b0" stroke="#8a7a3c"/>`;
+    for (let i = 0; i <= 30; i += 5) s += LN(47, yb - i * k, 47 - (i % 10 ? 6 : 10), yb - i * k, '#3d3516', 1) + (i % 10 ? '' : TX(21, yb - i * k + 4, i, 'end', 'currentColor', 11));
+    s += zyl(100, 20 / 6.2 * k, 30, st.c === 'H' ? f : 0, st.c === 'H') + zyl(186, 30 / 6.2 * k, 20, st.c === 'B' ? f : 0, st.c === 'B');
+    s += TX(100, yb + 24, 'Umfang 20 cm', 'middle', 'currentColor', 11) + TX(186, yb + 24, 'Umfang 30 cm', 'middle', 'currentColor', 11) + ANZ(236, 70, 78, p.fehlt ? 'voll' : `${D(p.Y, 0)} cm³`, 'Volumen V') + ANZ(236, 130, 78, `${f} cm`, 'Füllhöhe h');
+    return SK(s, 320, 224, 'Zwei Röhren aus demselben Blatt: eine hohe, schmale und eine niedrige, breite; die gewählte Röhre ist teilweise gefüllt'); },
+  dia: { kopf: 'Volumen über der Füllhöhe', titel: 'Eingefülltes Volumen über der Füllhöhe für beide Röhren', xmax: 30, xt: 5, ymax: 1500, yt: 250 }, fit: { H: { art: 'gerade' }, B: { art: 'gerade' } },
+  minText: 'Für die Auswertung brauchst du je Röhre mindestens vier verschiedene Füllhöhen.',
+  quot: { kopf: `${M('V : h')}<br>(cm²)`, f: (x, y) => y / x, nk: 0, text: 'Aus deinen Messwerten: Volumen geteilt durch Füllhöhe. Das ist die Grundfläche der Röhre.' },
+  fragen: [
+    { q: 'Beide Röhren sind aus dem gleichen Blatt gerollt. Welche fasst bis zum Rand gefüllt mehr?', opt: [['Die breite Röhre.', null], ['Die hohe Röhre.', 'Fülle beide Röhren bis zum Rand und vergleiche die Messwerte: 30 cm in der hohen, 20 cm in der breiten.'], ['Beide gleich viel, es ist ja dasselbe Blatt.', 'Gleich groß ist nur die Mantelfläche. Fülle beide Röhren bis zum Rand und vergleiche.']], ok: 'Die breite Röhre fasst 1452 cm³, die hohe nur 968 cm³. Gleicher Mantel bedeutet nicht gleiches Volumen.' },
+    { q: 'Wie viel mal so viel fasst die volle breite Röhre wie die volle hohe?', num: 1.5, tol: 0.02, unit: 'mal', tip: `Teile die beiden Volumina: ${M('1452 : 968')}.`, ok: `${M('1452 : 968 = 1,5')}. Genau das Verhältnis der Blattseiten: ${M('30 : 20')}.` },
+    { q: 'Die breite Röhre hat den 1,5-fachen Umfang und damit den 1,5-fachen Radius. Was folgt für ihre Grundfläche?', opt: [['Sie ist 2,25-mal so groß, denn der Radius geht im Quadrat ein.', null], ['Sie ist 1,5-mal so groß.', `Vergleiche in der Tabelle unter „Auswertung“ die beiden Spalten ${M('V : h')}.`], ['Sie ist genauso groß.', `Vergleiche in der Tabelle unter „Auswertung“ die beiden Spalten ${M('V : h')}.`]], ok: `${M('G = π · r²')}, also ${M('1,5² = 2,25')}. Die Höhe schrumpft nur auf zwei Drittel: ${M('2,25 · 2/3 = 1,5')}.` },
+    { q: `Die hohe Röhre hat den Umfang 20 cm. Wie groß ist ihr Radius? Rechne mit ${M('π ≈ 3,1')} und runde auf eine Dezimale.`, num: 3.2, tol: 0.06, unit: 'cm', tip: `${M('U = 2 · π · r')}, also ${M('r = 20 : 6,2')}.`, ok: `${M('r = 20 cm : 6,2 ≈ 3,2 cm')}. Damit ist ${M('G = 3,1 · 3,2² ≈ 32 cm²')}, wie in deiner Tabelle.`, no: [[6.45, 'Das ist der Durchmesser. Der Radius ist halb so groß.']] },
+  ],
+  echt: { intro: 'Zwei Blätter Papier, Klebeband und eine Tüte Reis genügen.', mat: ['zwei gleiche Blätter Papier, am besten auf 30 cm × 20 cm zugeschnitten', 'Klebeband und einen tiefen Teller', 'Reis, Linsen oder Popcorn und einen Messbecher'],
+    schritte: ['Rolle ein Blatt der Länge nach zu einer hohen, das andere quer zu einer breiten Röhre. Klebe die Kanten ohne Überlappung zusammen.', 'Stelle eine Röhre auf den Teller, fülle sie bis zu einer Marke und miss die Füllhöhe.', 'Hebe die Röhre an, schütte den Inhalt in den Messbecher und trage Füllhöhe und Volumen hier ein. 1 ml ist 1 cm³.'],
+    xlab: 'Füllhöhe', ylab: 'Volumen', xlo: 1, xhi: 60, ylo: 5, yhi: 5000,
+    urteil: l => { const g = mittel(l.map(p => p[1] / p[0])); return `Deine Röhre hat eine Grundfläche von rund <b>${D(g, 0)} cm²</b>. Dazu gehört ein Umfang von rund ${D(Math.sqrt(12.4 * g), 0)} cm. Passt das zur Blattkante, die du gerollt hast?`; } } };
+
+LABS.push(
+  { id: 'stapel', titel: 'Becher stapeln', frage: 'Sind doppelt so viele Becher doppelt so hoch?', lb: 'Lernbereich 1 · Lineare Funktionen', cfg: STAPEL,
+    wozu: 'Einkaufswagen, Stühle, Becher: Was sich ineinander schieben lässt, wächst gleichmäßig, aber nicht proportional. Wer die Gerade kennt, weiß vorher, wie viele Stühle in den Abstellraum passen oder wie lang eine Reihe von 50 Einkaufswagen wird.',
+    los: ['Wähle eine Bechersorte und stelle mit dem Regler die Zahl der Becher ein.', 'Lies am Lineal die Höhe des Stapels ab und trage sie ein.', 'Miss mindestens vier Stapel, dann dasselbe mit der anderen Sorte.'],
+    dahinter: `Der erste Becher bringt seine ganze Höhe mit, jeder weitere nur den Rand, der herausschaut. Deshalb ist ${M('h = m · n + t')} mit der Steigung ${M('m')} (Zuwachs je Becher) und dem y-Achsenabschnitt ${M('t')}. Weil ${M('t')} nicht null ist, liegt keine direkte Proportionalität vor.` },
+  { id: 'rohr', titel: 'Ein Blatt, zwei Röhren', frage: 'Hoch und schmal oder niedrig und breit: Welche Röhre fasst mehr?', lb: 'Lernbereich 4 · Zylinder', cfg: ROHR,
+    wozu: 'Dosen, Silos, Tanks und Trinkgläser sind Zylinder. Wer Material sparen will, muss wissen, wie Radius und Höhe das Volumen bestimmen. Ein breites, niedriges Glas fasst oft mehr als ein hohes, schmales, auch wenn es kleiner wirkt.',
+    los: ['Wähle eine Röhre und stelle mit dem Regler die Füllhöhe ein.', 'Lies das eingefüllte Volumen ab und trage es ein.', 'Miss mindestens vier Füllhöhen, dann dasselbe mit der anderen Röhre.'],
+    dahinter: `Für jeden Zylinder gilt ${M('V = G · h = π · r² · h')}. Beide Röhren haben denselben Mantel, ${M('30 cm · 20 cm')}. Bei der breiten Röhre ist der Radius 1,5-mal so groß, die Grundfläche also 2,25-mal, die Höhe aber nur zwei Drittel: Das Volumen ist 1,5-mal so groß. Der Radius zählt doppelt, weil er im Quadrat eingeht.` });
+LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
 /* ---------- Ansichten ---------- */
 const app = $('#app');
 const kopf = () => `<div class="top"><a class="logo" href="#">Experi<b>mente</b></a><a class="link" href="index.html">Alle Lernseiten</a></div>`;
 const ACCL = ['#ff8a4c', '#5aa2ff', '#a58bff', '#3cc6d8', '#ff6f9f', '#5fd17a'];
 function viewStart() {
   app.innerHTML = kopf() + `<div class="eyebrow">Mathematik ${KLASSE.nr} · Experimente</div><h1>Experi<span>mente</span></h1>
-  <p class="lead">${['', 'Ein Experiment zeigt', 'Zwei Experimente zeigen', 'Drei Experimente zeigen', 'Vier Experimente zeigen', 'Fünf Experimente zeigen', 'Sechs Experimente zeigen'][LABS.length] || LABS.length + ' Experimente zeigen'}, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
+  <p class="lead">${['', 'Ein Experiment zeigt', 'Zwei Experimente zeigen', 'Drei Experimente zeigen', 'Vier Experimente zeigen', 'Fünf Experimente zeigen', 'Sechs Experimente zeigen', 'Sieben Experimente zeigen', 'Acht Experimente zeigen'][LABS.length] || LABS.length + ' Experimente zeigen'}, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
   <div class="hub">${LABS.map((l, i) => `<a class="hc" style="--acc:${ACCL[i % ACCL.length]}" href="#${l.id}"><span class="hn">${i + 1}</span><span class="ht"><b>${l.titel}</b><span>${l.frage}</span><small>${l.lb}</small></span><span class="hg">Experiment öffnen&nbsp;→</span></a>`).join('')}</div>
   <div class="card" style="margin-top:.8rem"><h2>Am Bildschirm oder mit echten Dingen</h2><p class="sm" style="margin:0">Jedes Experiment lässt sich hier am Bildschirm durchführen: aufbauen, messen, auswerten. Wer mag, baut es mit Dingen aus dem Haushalt nach und trägt die eigenen Messwerte dazu ein.</p></div>
   <p class="sm dim" style="margin:.2rem 0 .8rem">Gespeichert wird nichts: Deine Werte gelten, solange diese Seite offen ist.</p>
