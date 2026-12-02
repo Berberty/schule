@@ -278,6 +278,8 @@ table.bt td:last-child{font-weight:600}
 .echt .mw{margin-bottom:.6rem}
 .hg{white-space:normal}
 .kl{text-transform:none}
+.vec{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.25;padding:.05em .35em;margin:0 .12em;border-left:.09em solid currentColor;border-right:.09em solid currentColor;border-radius:.55em/50%}
+.vec > span{display:block;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -344,7 +346,7 @@ function MLAB(root, c) {
   const qz = (x, y) => c.quot.fmt ? c.quot.fmt(x, y) : D(c.quot.f(x, y), c.quot.nk);
   const leer = '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Messwerte.</p>';
   const tabelle = () => { const X = alle(); if (!X.length) return leer; const q = !zwei && c.quot;
-    return `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${mitEinheit(c.Y)}${zwei ? '<br>' + t[1] : ''}</th>`).join('')}${q ? `<th>${c.quot.kopf}</th>` : ''}</tr>${X.map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? D(st.d[t[0]][x], c.Y.nk) : ''}</td>`).join('')}${q ? `<td>${x > 0 ? qz(x, st.d[T[0][0]][x]) : ''}</td>` : ''}</tr>`).join('')}</table>`; };
+    return `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${mitEinheit(c.Y)}${zwei ? '<br>' + t[1] : ''}</th>`).join('')}${q ? `<th>${c.quot.kopf}</th>` : ''}</tr>${X.map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? D(st.d[t[0]][x], c.Y.nk) : ''}</td>`).join('')}${q ? `<td>${x > 0 || c.quot.ab0 ? qz(x, st.d[T[0][0]][x]) : ''}</td>` : ''}</tr>`).join('')}</table>`; };
   const quot = () => `<table class="mt"><tr><th>${mitEinheit(c.X)}</th>${T.map(t => `<th>${c.quot.kopf}<br>${t[1]}</th>`).join('')}</tr>${alle().filter(x => x > 0).map(x => `<tr><td>${D(x, c.X.nk)}</td>${T.map(t => `<td>${x in st.d[t[0]] ? qz(x, st.d[t[0]][x]) : ''}</td>`).join('')}</tr>`).join('')}</table>`;
   /* Achsen wachsen mit, wenn eigene Messwerte über den Rand hinausgehen */
   const achsen = () => { const a = { xmax: c.dia.xmax, xt: c.dia.xt, ymax: c.dia.ymax, yt: c.dia.yt, ymin: c.dia.ymin || 0 };
@@ -430,6 +432,9 @@ const WUERFE = (seed, n) => { let s = seed; const z = () => { s = (s * 110351524
 /* Binomialverteilung: P(X ≥ k); zehn Würfel: Häufigkeit jeder Augensumme nach n Durchgängen (feste Zufallsfolge) */
 const BINAB = (n, p, k) => { let s = 0, c = 1; for (let i = 0; i <= n; i++) { if (i >= k) s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); c = c * (n - i) / (i + 1); } return s; };
 const ZEHN = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(s / 2147483648 * 6); }, h = {}; for (let i = 0; i < n; i++) { let t = 0; for (let j = 0; j < 10; j++) t += z(); h[t] = (h[t] || 0) + 1; } return h; };
+
+/* Spaltenvektor wie im Lernpfad */
+const VEC = (a, b, c) => `<span class="vec"><span>${a}</span><span>${b}</span><span>${c}</span></span>`;
 /* ---------- Experimente Mathematik 6 ---------- */
 const KLASSE = { nr: 6, pfad: 'mathe-6.html' };
 
@@ -557,13 +562,78 @@ LABS.push({ id: 'schachtel', titel: 'Wie viel passt in die Schachtel?', frage: '
   los: ['Wähle eine Schachtel und stelle mit dem Regler die Füllhöhe ein.', 'Lies das Volumen ab und trage es ein.', 'Miss mindestens vier Füllhöhen, dann dasselbe mit der anderen Schachtel.'],
   dahinter: `Das Volumen eines Quaders ist ${M('V = l · b · h')}. Man kann es als Schichten denken: Jede Schicht von 1 cm Höhe enthält so viele Kubikzentimeter, wie die Grundfläche Quadratzentimeter hat. Deshalb ist ${M('V = G · h')}.` });
 LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
+/* ---------- Mathematik 6: zwei weitere Experimente (Dezember 2026) ---------- */
+/* Wie dick ist ein Blatt? */
+const DICK = { teile: [['P', 'Kopierpapier', 'Kopierpapier'], ['K', 'Karteikarten', 'Karteikarten']], min: 4,
+  x: { name: 'Zahl der Blätter', min: 50, max: 500, step: 50, start: 100, text: st => `Im Stapel liegen <b>${st.x} ${st.c === 'P' ? 'Blatt Kopierpapier' : 'Karteikarten'}</b>.` },
+  X: { sym: 'Anzahl', einheit: '', nk: 0 }, Y: { sym: 'h', einheit: 'mm', nk: 0 },
+  punkt: st => ({ X: st.x, Y: Math.round(st.x * (st.c === 'P' ? 1 : 2) / 10) }),
+  szene: (st, p) => { const k = 1.7, yb = 204, hs = p.Y * k; let s = `<rect x="56" y="${yb - 100 * k - 6}" width="22" height="${100 * k + 12}" rx="3" fill="#f4e7b0" stroke="#8a7a3c"/>`;
+    for (let i = 0; i <= 100; i += 5) s += LN(77, yb - i * k, 77 - (i % 10 ? 6 : 10), yb - i * k, '#3d3516', 1) + (i % 20 ? '' : TX(50, yb - i * k + 4, i, 'end', 'currentColor', 11));
+    s += `<rect x="92" y="${(yb - hs).toFixed(1)}" width="124" height="${hs.toFixed(1)}" fill="${st.c === 'P' ? '#f4f0e2' : '#e9d9a8'}" stroke="#8a7a3c"/>`;
+    for (let i = 1; i < p.Y / 5; i++) s += LN(93, yb - i * 5 * k, 215, yb - i * 5 * k, '#8a7a3c', 0.5);
+    s += LN(80, yb + 1, 226, yb + 1, CL, 2) + DASH(78, yb - hs, 92, yb - hs, CY) + ANZ(232, 70, 80, `${D(p.Y, 0)} mm`, 'Stapelhöhe h') + ANZ(232, 130, 80, D(st.x, 0), 'Anzahl') + TX(30, 20, 'mm', 'start', 'currentColor', 11);
+    return SK(s, 320, 222, 'Ein Papierstapel neben einem Lineal mit Millimeterteilung'); },
+  dia: { kopf: 'Stapelhöhe über der Zahl der Blätter', titel: 'Stapelhöhe über der Zahl der Blätter für Kopierpapier und Karteikarten', xmax: 500, xt: 100, ymax: 100, yt: 20 }, fit: { P: { art: 'gerade' }, K: { art: 'gerade' } },
+  minText: 'Für die Auswertung brauchst du je Papiersorte mindestens vier verschiedene Stapel.',
+  quot: { kopf: `${M('h : Anzahl')}<br>(mm je Blatt)`, f: (x, y) => y / x, nk: 2, text: 'Aus deinen Messwerten: Stapelhöhe geteilt durch die Zahl der Blätter. Das ist die Dicke eines einzelnen Blattes.' },
+  fragen: [
+    { q: 'Wie hoch ist ein Stapel aus 500 Blatt Kopierpapier?', num: 50, tol: 0, unit: 'mm', tip: 'Wähle Kopierpapier und stelle 500 Blatt ein.', ok: '50 mm, also 5 cm. So hoch ist eine Packung Kopierpapier.' },
+    { q: 'Wie dick ist ein einzelnes Blatt Kopierpapier?', num: 0.1, tol: 0.001, unit: 'mm', tip: `Teile die Stapelhöhe durch die Zahl der Blätter: ${M('50 mm : 500')}.`, ok: `${M('50 mm : 500 = 0,1 mm')}: ein Zehntel Millimeter.`, no: [[10, `Du hast ${M('500 : 50')} gerechnet. Gesucht ist die Höhe geteilt durch die Anzahl.`]] },
+    { q: 'Warum misst man einen ganzen Stapel und nicht ein einzelnes Blatt?', opt: [['Am Lineal lassen sich nur ganze Millimeter sicher ablesen. 0,1 mm sieht man nicht, 50 mm schon.', null], ['Weil ein einzelnes Blatt keine Dicke hat.', 'Dann hätte auch der Stapel keine Höhe.'], ['Weil die Blätter im Stapel dicker sind.', 'Die Blätter bleiben dieselben. Es geht darum, was das Lineal anzeigen kann.']], ok: 'Was zu klein zum Messen ist, misst man vielfach und teilt. So bestimmt man auch die Masse eines Reiskorns oder die Dauer einer einzelnen Pendelschwingung.' },
+    { q: 'Ein Buch hat 300 Seiten und ist ohne Deckel 15 mm dick. Wie dick ist ein Blatt?', num: 0.1, tol: 0.001, unit: 'mm', tip: 'Jedes Blatt hat zwei Seiten. Bestimme zuerst die Zahl der Blätter.', ok: `300 Seiten sind 150 Blätter. ${M('15 mm : 150 = 0,1 mm')}.`, no: [[0.05, 'Du hast durch 300 geteilt. Ein Blatt hat aber zwei Seiten: 300 Seiten sind 150 Blätter.']] },
+  ],
+  echt: { intro: 'Ein dickes Buch und ein Lineal genügen.', mat: ['ein dickes Buch oder einen Packen Papier', 'ein Lineal mit Millimeterteilung'],
+    schritte: ['Miss die Dicke aller Seiten zusammen, ohne die Buchdeckel. Drücke die Seiten dabei leicht zusammen.', 'Bestimme die Zahl der Blätter: die letzte Seitenzahl geteilt durch 2, denn jedes Blatt hat zwei Seiten.', 'Trage die Zahl der Blätter und die Höhe hier ein. Probiere auch ein Taschenbuch und ein Schulheft.'],
+    xlab: 'Zahl der Blätter', ylab: 'Höhe des Stapels', xlo: 1, xhi: 5000, ylo: 0.5, yhi: 500,
+    urteil: l => `Bei dir ist ein Blatt im Mittel <b>${D(mittel(l.map(p => p[1] / p[0])), 3)} mm</b> dick. Kopierpapier liegt bei 0,1 mm; Buchpapier ist je nach Sorte etwas dünner oder dicker.` } };
+
+/* Die Spitze wandert: Flächeninhalt des Dreiecks */
+const DREIECK = { teile: [['D', 'Dreieck', 'Dreieck'], ['R', 'Rechteck mit gleicher Grundseite und Höhe', 'Rechteck']], min: 4,
+  stufen: { name: 'Lage der Spitze', opt: [[0, 'über der linken Ecke'], [4, 'über der Mitte'], [8, 'über der rechten Ecke'], [12, 'weit rechts außen']], start: 4 },
+  x: { name: 'Höhe', min: 1, max: 6, step: 1, start: 3, text: st => `Grundseite <b>8 cm</b>, Höhe <b>${st.x} cm</b>. Gezählt werden die Kästchen im ${st.c === 'D' ? 'Dreieck' : 'Rechteck'}.` },
+  X: { sym: 'h', einheit: 'cm', nk: 0 }, Y: { sym: 'A', einheit: 'cm²', nk: 0 },
+  punkt: st => ({ X: st.x, Y: (st.c === 'D' ? 4 : 8) * st.x }),
+  szene: (st, p) => { const k = 16, x0 = 40, yb = 168, h = st.x, sx = st.p, X = c => x0 + c * k, Y = c => yb - c * k, dr = st.c === 'D'; let s = '';
+    for (let i = 0; i <= 13; i++) s += LN(X(i), Y(0), X(i), Y(6), '#22305a', 1);
+    for (let j = 0; j <= 6; j++) s += LN(X(0), Y(j), X(13), Y(j), '#22305a', 1);
+    s += `<rect x="${X(0)}" y="${Y(h)}" width="${8 * k}" height="${h * k}" fill="${CB}" fill-opacity="${dr ? 0 : .28}" stroke="${CB}" stroke-width="${dr ? 1.2 : 2.2}"${dr ? ' stroke-dasharray="5 4"' : ''}/>`;
+    s += `<path d="M${X(0)} ${Y(0)}L${X(8)} ${Y(0)}L${X(sx)} ${Y(h)}z" fill="${CY}" fill-opacity="${dr ? .32 : .08}" stroke="${CY}" stroke-width="${dr ? 2.4 : 1.4}" stroke-linejoin="round"/>`;
+    if (sx > 8) s += DASH(X(8), Y(0), X(sx), Y(0), CL);
+    s += DASH(X(sx), Y(h), X(sx), Y(0), CG) + TX(X(sx) + 5, Y(h / 2) + 4, 'h', 'start', CG, 12) + TX(X(4), Y(0) + 15, 'g = 8 cm', 'middle', 'currentColor', 11);
+    s += ANZ(40, 26, 130, `${D(p.Y, 0)} cm²`, dr ? 'Flächeninhalt Dreieck' : 'Flächeninhalt Rechteck') + ANZ(190, 26, 90, `${h} cm`, 'Höhe h') + TX(40, 204, 'Ein Kästchen ist 1 cm² groß.', 'start', 'currentColor', 11);
+    return SK(s, 320, 212, 'Ein Dreieck auf Kästchenpapier, dessen Spitze sich verschieben lässt, und das Rechteck mit gleicher Grundseite und Höhe'); },
+  dia: { kopf: 'Flächeninhalt über der Höhe', titel: 'Flächeninhalt von Dreieck und Rechteck über der Höhe', xmax: 6, xt: 1, ymax: 50, yt: 10 }, fit: { D: { art: 'gerade' }, R: { art: 'gerade' } },
+  minText: 'Für die Auswertung brauchst du für Dreieck und Rechteck je mindestens vier verschiedene Höhen.',
+  quot: { kopf: M('A : h'), f: (x, y) => y / x, nk: 0, text: 'Aus deinen Messwerten: Flächeninhalt geteilt durch Höhe (in cm).' },
+  fragen: [
+    { q: 'Grundseite 8 cm, Höhe 5 cm: Welchen Flächeninhalt hat das Dreieck?', num: 20, tol: 0, unit: 'cm²', tip: 'Wähle „Dreieck“ und stelle die Höhe 5 cm ein.', ok: `${M('8 cm · 5 cm : 2 = 20 cm²')}: die Hälfte des Rechtecks.`, no: [[40, 'Das ist der Flächeninhalt des Rechtecks. Das Dreieck ist halb so groß.']] },
+    { q: 'Die Spitze wird bei gleicher Höhe weit nach rechts außen geschoben. Was geschieht mit dem Flächeninhalt?', opt: [['Er bleibt gleich.', null], ['Er wird größer, weil das Dreieck länger wird.', 'Stelle eine Höhe ein und wechsle die Lage der Spitze. Vergleiche die Anzeige.'], ['Er wird kleiner, weil das Dreieck schmaler wird.', 'Stelle eine Höhe ein und wechsle die Lage der Spitze. Vergleiche die Anzeige.']], ok: 'Grundseite und Höhe bleiben gleich, also auch der Flächeninhalt. Nur der Umfang wächst. Die Höhe steht dabei senkrecht auf der verlängerten Grundseite.' },
+    { q: 'Welche Formel passt zu deinen Messwerten für das Dreieck?', opt: [[M('A = g · h : 2'), null], [M('A = g · h'), 'Das ist der Flächeninhalt des Rechtecks. Vergleiche die beiden Spalten deiner Tabelle.'], [M('A = (g + h) · 2'), 'Das wäre der Umfang eines Rechtecks, eine Länge und kein Flächeninhalt.']], ok: `Das Dreieck ist immer halb so groß wie das Rechteck mit gleicher Grundseite und Höhe: ${M('A = 1/2 · g · h')}.` },
+    { q: 'Ein Dreieck hat den Flächeninhalt 24 cm² und die Grundseite 8 cm. Wie hoch ist es?', num: 6, tol: 0, unit: 'cm', tip: 'Das Rechteck dazu ist doppelt so groß: 48 cm².', ok: `${M('2 · 24 cm² : 8 cm = 6 cm')}.`, no: [[3, `Du hast ${M('24 : 8')} gerechnet. Das Dreieck ist aber nur die Hälfte des Rechtecks.`]] },
+  ],
+  echt: { intro: 'Karopapier und eine Schere genügen.', mat: ['Karopapier (zwei Kästchen sind 1 cm lang)', 'Lineal, Stift und Schere'],
+    schritte: ['Zeichne ein Rechteck, 8 cm lang und so hoch, wie du willst. Markiere irgendwo auf der oberen Seite einen Punkt und verbinde ihn mit den beiden unteren Ecken.', 'Schneide das Dreieck aus. Lege die beiden Reststücke auf das Dreieck: Sie bedecken es genau.', 'Zähle den Flächeninhalt des Dreiecks aus (vier Kästchen sind 1 cm²) und trage Höhe und Flächeninhalt hier ein.'],
+    xlab: 'Höhe', ylab: 'Flächeninhalt', xlo: 0.5, xhi: 30, ylo: 0.5, yhi: 200,
+    urteil: l => `Bei dir ist ${M('A : h')} im Mittel <b>${D(mittel(l.map(p => p[1] / p[0])), 1)} cm</b>. Bei der Grundseite 8 cm sind 4 cm zu erwarten: die halbe Grundseite.` } };
+
+LABS.push(
+  { id: 'dick', titel: 'Wie dick ist ein Blatt?', frage: 'Wie misst man etwas, das dünner ist als der kleinste Strich am Lineal?', lb: 'Lernbereich 1 · Dezimalbrüche', cfg: DICK,
+    wozu: 'Ein Blatt Papier, ein Haar, eine Folie: Vieles ist zu dünn für das Lineal. Wer viele gleiche Dinge zusammen misst und teilt, kommt trotzdem auf den Zehntel Millimeter genau. Dabei entstehen ganz von selbst Dezimalbrüche.',
+    los: ['Wähle eine Papiersorte und stelle mit dem Regler die Zahl der Blätter ein.', 'Lies am Lineal die Höhe des Stapels ab und trage sie ein.', 'Miss mindestens vier Stapel, dann dasselbe mit der anderen Sorte.'],
+    dahinter: `Der Stapel ist so hoch wie alle Blätter zusammen. Teilt man die Höhe durch die Anzahl, erhält man die Dicke eines Blattes: ${M('50 mm : 500 = 0,1 mm')}. Das Ergebnis ist kleiner als 1 und lässt sich nur als Bruch oder Dezimalbruch schreiben: ${M('1/10 mm = 0,1 mm')}.` },
+  { id: 'spitze', titel: 'Die Spitze wandert', frage: 'Ändert sich der Flächeninhalt eines Dreiecks, wenn man seine Spitze verschiebt?', lb: 'Lernbereich 2 · Flächeninhalt', cfg: DREIECK,
+    wozu: 'Dachdecker, Segelmacher und Landvermesser zerlegen Flächen in Dreiecke, weil sich jedes Vieleck so berechnen lässt. Dafür braucht man nur zwei Längen: eine Grundseite und die Höhe darauf.',
+    los: ['Wähle „Dreieck“, stelle eine Höhe ein und trage den Flächeninhalt ein.', 'Verschiebe die Spitze mit den Knöpfen und beobachte die Anzeige.', 'Miss mindestens vier Höhen, dann dasselbe für das Rechteck.'],
+    dahinter: `Jedes Dreieck ist halb so groß wie das Rechteck mit gleicher Grundseite und Höhe: ${M('A = 1/2 · g · h')}. Wo die Spitze liegt, spielt keine Rolle, solange sie gleich hoch über der Grundseite bleibt. Liegt sie außerhalb, misst man die Höhe bis zur verlängerten Grundseite.` });
+LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
 /* ---------- Ansichten ---------- */
 const app = $('#app');
 const kopf = () => `<div class="top"><a class="logo" href="#">Experi<b>mente</b></a><a class="link" href="index.html">Alle Lernseiten</a></div>`;
 const ACCL = ['#ff8a4c', '#5aa2ff', '#a58bff', '#3cc6d8', '#ff6f9f', '#5fd17a'];
 function viewStart() {
   app.innerHTML = kopf() + `<div class="eyebrow">Mathematik ${KLASSE.nr} · Experimente</div><h1>Experi<span>mente</span></h1>
-  <p class="lead">${['', 'Ein Experiment zeigt', 'Zwei Experimente zeigen', 'Drei Experimente zeigen', 'Vier Experimente zeigen', 'Fünf Experimente zeigen', 'Sechs Experimente zeigen'][LABS.length] || LABS.length + ' Experimente zeigen'}, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
+  <p class="lead">${['', 'Ein Experiment zeigt', 'Zwei Experimente zeigen', 'Drei Experimente zeigen', 'Vier Experimente zeigen', 'Fünf Experimente zeigen', 'Sechs Experimente zeigen', 'Sieben Experimente zeigen', 'Acht Experimente zeigen'][LABS.length] || LABS.length + ' Experimente zeigen'}, woher die Mathematik der ${KLASSE.nr}. Klasse kommt und wozu man sie braucht. Die Grundlagen stehen im <a class="lk" href="${KLASSE.pfad}">Lernpfad Mathematik ${KLASSE.nr}</a>.</p>
   <div class="hub">${LABS.map((l, i) => `<a class="hc" style="--acc:${ACCL[i % ACCL.length]}" href="#${l.id}"><span class="hn">${i + 1}</span><span class="ht"><b>${l.titel}</b><span>${l.frage}</span><small>${l.lb}</small></span><span class="hg">Experiment öffnen&nbsp;→</span></a>`).join('')}</div>
   <div class="card" style="margin-top:.8rem"><h2>Am Bildschirm oder mit echten Dingen</h2><p class="sm" style="margin:0">Jedes Experiment lässt sich hier am Bildschirm durchführen: aufbauen, messen, auswerten. Wer mag, baut es mit Dingen aus dem Haushalt nach und trägt die eigenen Messwerte dazu ein.</p></div>
   <p class="sm dim" style="margin:.2rem 0 .8rem">Gespeichert wird nichts: Deine Werte gelten, solange diese Seite offen ist.</p>
