@@ -842,7 +842,7 @@ class Lab {
       const p = sv('path', { d: o.d, fill: 'none' }); this.gGeom.append(p); br.sm = samplePath(p); p.remove();
       if (!o.noE && br.sm.L > 6) {
         br.n = Math.max(1, Math.round(br.sm.L / this.cfg.sp)); br.sp = br.sm.L / br.n; br.gE = sv('g'); br.els = [];
-        for (let i = 0; i < br.n; i++) { const g = sv('g', { class: 'e' }, sv('circle', { r: 3.4 }), sv('path', { d: 'M-1.8 0H1.8' })); br.gE.append(g); br.els.push(g); }
+        this._els(br, br.n + 2);
         this.gE.append(br.gE);
       }
     }
@@ -913,17 +913,46 @@ class Lab {
     for (const w of this.wires) if (w.el) w.el.classList.toggle('hot', Math.abs(w.br.I) > hot);
     for (const p of this.parts.values()) if (p.update) p.update();
     for (const p of this.parts.values()) if (p.check) p.check();
+    this._kette();
     if (this.cfg.onSolve) this.cfg.onSolve(this);
   }
   I(id) { const p = this.parts.get(id); return p && p.br ? p.br.I : 0; }
   U(a, b) { return (this.V.get(a) || 0) - (this.V.get(b) || 0); }
+  /* Elektronen eines Zweigs anlegen (mindestens n Stück; überzählige bleiben verborgen) */
+  _els(br, n) { while (br.els.length < n) { const g = sv('g', { class: 'e' }, sv('circle', { r: 3.4 }), sv('path', { d: 'M-1.8 0H1.8' })); br.gE.append(g); br.els.push(g); } }
+  /* Elektronen ohne Lücke über die Buchsen (03.12.2026): Zweige, die an Buchsen mit genau zwei leitenden Anschlüssen aneinanderstoßen,
+     bilden eine Kette mit gemeinsamer Zählung x = sg · s + cc (s: Weg auf dem Zweig). Elektronen sitzen bei x ≡ Φ (mod sp).
+     Ein geschlossener Kreis bekommt den Abstand Gesamtlänge : Anzahl, damit er genau aufgeht. Zählfenster bleiben Bezugszweig. */
+  _kette(r0) {
+    const B = this.branches.filter(b => b.n && b.sm && !(b.gE && b.gE.style.display === 'none')), inB = new Set(B), an = new Map(), fertig = new Set();
+    for (const b of this.branches) { let g = 0; try { g = b.cond(); } catch (e) {} if (!(g > 1e-9)) continue; for (const [nd, e] of [[b.a, 0], [b.b, 1]]) { if (!an.has(nd)) an.set(nd, []); an.get(nd).push([b, e]); } }
+    for (const r of (r0 ? [r0] : []).concat(this.gates.map(g => g.br), B)) {
+      if (fertig.has(r) || !inB.has(r)) continue;
+      const K = [[r, 1, 0]]; fertig.add(r); let zu = false;
+      for (const ende of [1, 0]) {
+        let cur = r, sg = 1, cc = 0, e = ende;
+        for (let n = 0; n < 200; n++) {
+          const L = an.get(e ? cur.b : cur.a) || []; if (L.length !== 2) break;
+          const [nb, ne] = L[0][0] === cur && L[0][1] === e ? L[1] : L[0];
+          if (nb === r) { zu = true; break; } if (!inB.has(nb) || fertig.has(nb)) break;
+          const xN = sg * (e ? cur.sm.L : 0) + cc, del = sg * (e ? 1 : -1), sB = del * (ne ? -1 : 1), cB = xN - sB * (ne ? nb.sm.L : 0);
+          K.push([nb, sB, cB]); fertig.add(nb); cur = nb; sg = sB; cc = cB; e = 1 - ne;
+        }
+        if (zu) break;
+      }
+      const Lg = K.reduce((a, k) => a + k[0].sm.L, 0), sp = zu ? Lg / Math.max(1, Math.round(Lg / this.cfg.sp)) : this.cfg.sp, Phi = r.off + r.adv;
+      for (const [b, sg, cc] of K) { b.sp = sp; b.sg = sg; b.cc = cc; b.kr = r; if (b !== r) b.off = sg * (Phi - cc) - b.adv; this._els(b, Math.ceil(b.sm.L / sp) + 2); b._shift = NaN; }
+    }
+  }
   _place(br, shift) {
     const sm = br.sm, L = sm.L, sp = br.sp, els = br.els, m = sm.n - 1;
-    let base = (br.off + shift) % L; if (base < 0) base += L;
-    for (let i = 0; i < br.n; i++) {
-      let s = base + i * sp; if (s >= L) s -= L;
-      const u = s / L * m, k = Math.min(m - 1, u | 0), f = u - k;
-      els[i].setAttribute('transform', 'translate(' + (sm.xs[k] + (sm.xs[k + 1] - sm.xs[k]) * f).toFixed(1) + ' ' + (sm.ys[k] + (sm.ys[k + 1] - sm.ys[k]) * f).toFixed(1) + ')');
+    let base = (br.off + shift) % sp; if (base < 0) base += sp;
+    for (let i = 0; i < els.length; i++) {
+      const s = base + i * sp, e = els[i];
+      if (s > L + 0.01) { if (!e._aus) { e.style.display = 'none'; e._aus = 1; } continue; }
+      if (e._aus) { e.style.display = ''; e._aus = 0; }
+      const u = Math.min(s, L) / L * m, k = Math.min(m - 1, u | 0), f = u - k;
+      e.setAttribute('transform', 'translate(' + (sm.xs[k] + (sm.xs[k + 1] - sm.xs[k]) * f).toFixed(1) + ' ' + (sm.ys[k] + (sm.ys[k + 1] - sm.ys[k]) * f).toFixed(1) + ')');
     }
   }
   tick(dt) {
@@ -945,9 +974,11 @@ class Lab {
   }
   /* Zählfenster */
   addGate(w, frac, o = {}) {
-    const br = w.br, s = br.sm.L * frac, p = at(br.sm, s), q = at(br.sm, Math.min(br.sm.L, s + 2));
+    const br = w.br; let s = br.sm.L * frac; this._kette();
+    if (this.gates.some(g => g.br === br.kr && g.br !== br)) { const ps = br.off + br.adv - br.sp / 2; s = ps - Math.round((ps - s) / br.sp) * br.sp; if (s < 0) s += br.sp; if (s > br.sm.L) s -= br.sp; }
+    else { br.off = (s + br.sp / 2) % br.sp - br.adv; br._shift = NaN; this._kette(br); }
+    const p = at(br.sm, s), q = at(br.sm, Math.min(br.sm.L, s + 2));
     const ang = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI;
-    br.off = (s + br.sp / 2) % br.sp; br._shift = NaN;
     const txt = sv('text', { x: 0, y: 5, 'text-anchor': 'middle', class: 'gate-t' });
     const g = sv('g', { class: 'gate', transform: `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})` },
       sv('rect', { x: -5, y: -14, width: 10, height: 28, rx: 4, transform: `rotate(${ang.toFixed(1)})`, class: 'gate-f' }),
