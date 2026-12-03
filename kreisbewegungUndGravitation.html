@@ -560,6 +560,16 @@ html.fit .scene > canvas.stage{flex:0 1 auto;min-height:0}
 .srow .again{grid-column:3;grid-row:2;min-height:0;padding:0 .25rem;font-size:.8125rem;line-height:1;justify-self:end;color:var(--el)}
 .srow:has(.again) .bar{grid-column:2 / 3}
 @media (max-width:560px){.chain button{flex:0 1 .6rem;width:.6rem;min-width:.4rem}.chain svg{width:.55rem}.chain button.blk-start{margin-left:.2rem}}
+
+/* Leiste oben: die Etappen als Bänder, Länge = Zahl der Folien (03.12.2026) */
+.chain{gap:5px;justify-content:stretch}
+.chain button.etp{min-width:0;width:auto;padding:.5rem 0;margin:0;display:block}
+.chain button.etp::before,.chain button.etp::after{display:none}
+.chain .fb2{position:relative;display:block;width:100%;height:.5rem;border-radius:3px;background:var(--line);overflow:hidden}
+.chain .fb2 i{position:absolute;left:0;top:0;bottom:0;background:var(--lamp)}
+.chain .etp.is-done .fb2{background:var(--lamp)}
+.chain .etp.is-cur .fb2{height:.75rem;outline:2px solid var(--el);outline-offset:1px}
+@media (min-width:1000px){.chain .fb2::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100% / var(--n) - 1px),var(--paper) calc(100% / var(--n) - 1px) calc(100% / var(--n)))}}
 </style>
 </head>
 <body>
@@ -1816,6 +1826,19 @@ function fresh() { return { v: 1, names: [], secs: 0, st: 0, sp: 0, view: 'start
 function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ohne Speicher geht es auch */ } }
 function load() { try { const s = JSON.parse((function(){try{localStorage.removeItem(KEY)}catch(e){}return sessionStorage.getItem(KEY)})() || 'null'); if (s && s.v === 1 && s.res) return s; } catch (e) { /* kein Speicher */ } return null; }
 function clock(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+/* ---------- Etappen und Folienzahl (03.12.2026) ---------- */
+function etappe(b) { const st = []; COURSE.forEach((c, i) => { if (c.block === b) st.push(i); }); let n = 0, d = 0; st.forEach(i => COURSE[i].steps.forEach(s => { n++; if (S.res[s.id]) d++; })); return { st, n, d, rest: n - d }; }
+function folRest() {
+  if (S.view !== 'step') return;
+  const e = $('#fol-rest'), r = COURSE[S.st].steps.filter(s => !S.res[s.id]).length; if (e) e.textContent = r ? ` · noch ${r} offen` : ' · alle bearbeitet';
+  const g = $('#etap-rest'), E = etappe(COURSE[S.st].block); if (g) g.textContent = E.rest ? ` · noch ${E.rest} Folie${E.rest > 1 ? 'n' : ''} bis zum Etappenziel` : ' · Etappenziel erreicht';
+}
+function stationFertig(si) {
+  const sc = stScore(si), b = COURSE[si].block, E = etappe(b), offen = E.st.filter(i => !stScore(i).all).length;
+  const fertig = BLOCKS.filter((x, k) => etappe(k).rest === 0).length;
+  if (!offen) return toast(`Etappe ${b + 1} von ${BLOCKS.length} geschafft: ${BLOCKS[b]}.` + (fertig < BLOCKS.length ? ` Noch ${BLOCKS.length - fertig} Etappe${BLOCKS.length - fertig > 1 ? 'n' : ''}.` : ''));
+  toast(`Station ${si + 1} geschafft` + (sc.m ? ` (${sc.p} von ${sc.m} Punkten)` : '') + `. Noch ${offen} Station${offen > 1 ? 'en' : ''} bis zum Etappenziel.`);
+}
 function stScore(si) { let p = 0, m = 0, n = 0; for (const s of COURSE[si].steps) { m += s.pts; const r = S.res[s.id]; if (r) { p += r.p; n++; } } return { p, m, n, all: n === COURSE[si].steps.length }; }
 function total() { let p = 0, m = 0; COURSE.forEach((c, i) => { const s = stScore(i); p += s.p; m += s.m; }); return { p, m }; }
 function started() { return Object.keys(S.res).length > 0 || S.st > 0 || S.sp > 0; }
@@ -1850,14 +1873,16 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 function renderTop() {
   const chain = $('#chain'); chain.innerHTML = '';
-  COURSE.forEach((c, i) => {
-    const sc = stScore(i), open = true;
-    const b = el('button', { type: 'button', class: (sc.all ? 'is-done ' : '') + (S.view === 'step' && S.st === i ? 'is-cur ' : '') + (i > 0 && c.block !== COURSE[i - 1].block ? 'blk-start' : ''), title: `${i + 1} ${c.title}`, 'aria-label': `Station ${i + 1}: ${c.title}` + (sc.all && sc.m ? `, ${sc.p} von ${sc.m} Punkten` : ''), html: DOT });
-    b.disabled = !open;
-    b.addEventListener('click', () => gotoStation(i));
+  BLOCKS.forEach((name, k) => {
+    const E = etappe(k), cur = S.view === 'step' && COURSE[S.st] && COURSE[S.st].block === k;
+    const b = el('button', { type: 'button', class: 'etp' + (E.rest === 0 ? ' is-done' : '') + (cur ? ' is-cur' : ''), title: `Etappe ${k + 1}: ${name} · ${E.st.length} Stationen, ${E.n} Folien`, 'aria-label': `Etappe ${k + 1}: ${name}, ${E.n} Folien, ${E.d} bearbeitet`,
+      html: `<span class="fb2"><i style="width:${Math.round(E.d / E.n * 100)}%"></i></span>` });
+    b.style.flex = `${E.n} 1 0`; b.style.setProperty('--n', E.n);
+    b.addEventListener('click', () => { const i = E.st.find(i => !stScore(i).all); gotoStation(i == null ? E.st[0] : i); });
     chain.append(b);
   });
   $('#pts').textContent = total().p; $('#time').textContent = clock(S.secs);
+  folRest();
 }
 function gotoStation(i) { if (!S.date) S.date = new Date().toISOString(); const k = S.free ? 0 : COURSE[i].steps.findIndex(s => !S.res[s.id]); showStep(i, k < 0 ? 0 : k); }
 
@@ -1969,7 +1994,7 @@ function showStep(si, pi) {
     }
   };
   const task = el('div', { class: 'task' },
-    el('div', { class: 'task-meta' }, el('span', { text: `Folie ${pi + 1} von ${st.steps.length}` }), el('span', { text: !step.pts ? 'ohne Wertung' : locked ? `gewertet: ${S.res[step.id].p} von ${step.pts}` : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}` })),
+    el('div', { class: 'task-meta' }, el('span', {}, `Folie ${pi + 1} von ${st.steps.length}`, el('span', { id: 'fol-rest' })), el('span', { text: !step.pts ? 'ohne Wertung' : locked ? `gewertet: ${S.res[step.id].p} von ${step.pts}` : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}` })),
     step.info ? el('div', { class: 'info' }, el('b', { text: step.infoT || 'Neu' }), el('div', { html: step.info })) : null,
     el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveBtn, next));
   /* Weg zurück, in jeder Station sichtbar: zur Klassenseite und zur Übersicht der Stationen */
@@ -1980,7 +2005,7 @@ function showStep(si, pi) {
     el('section', { class: 'st-head' },
       el('span', { class: 'st-no', text: String(si + 1).padStart(2, '0') }),
       el('div', { class: 'st-tt' },
-        el('div', { class: 'eyebrow', text: `Station ${si + 1} von ${COURSE.length} · ${BLOCKS[st.block]} · ${st.sub}` + ((S.runs[si] || 1) > 1 ? ` · ${S.runs[si]}. Durchgang` : '') }),
+        el('div', { class: 'eyebrow' }, `Etappe ${st.block + 1} von ${BLOCKS.length} · ${BLOCKS[st.block]} · Station ${etappe(st.block).st.indexOf(si) + 1} von ${etappe(st.block).st.length} · ${st.steps.length} Folien` + ((S.runs[si] || 1) > 1 ? ` · ${S.runs[si]}. Durchgang` : ''), el('span', { id: 'etap-rest' })),
         el('h1', { text: st.title }))),
     el('div', { class: 'work' + (step.scene ? '' : ' no-scene') }, step.scene ? sceneEl : null, task));
   solveBtn.addEventListener('click', () => { if (!ctx.over && ctx.solveFn) ctx.solveFn(); });
@@ -1988,7 +2013,7 @@ function showStep(si, pi) {
   next.addEventListener('click', () => {
     if (pi + 1 < st.steps.length) return showStep(si, pi + 1);
     const sc = stScore(si);
-    if (sc.all) toast(`Station ${si + 1} abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : ''));
+    if (sc.all) stationFertig(si);
     if (si + 1 < COURSE.length) showStep(si + 1, 0); else showSum();
   });
   if (step.scene) ctx.scene = step.scene(ctx);
@@ -2007,7 +2032,7 @@ function stationRows(withAgain) {
   return COURSE.map((c, i) => {
     const sc = stScore(i), ratio = sc.m ? sc.p / sc.m : 1, low = sc.all && sc.m > 0 && ratio < 0.7;
     const row = el('div', { class: 'srow' + (i % Math.ceil(COURSE.length / 3) === 0 ? ' colstart' : '') }, el('span', { class: 'n', text: String(i + 1) }),
-      el('span', { class: 't' }, c.title, el('small', { text: c.sub + ((S.runs[i] || 1) > 1 ? ` · ${S.runs[i]}. Durchgang` : '') })),
+      el('span', { class: 't' }, c.title, el('small', { text: c.sub + ` · ${c.steps.length} Folien` + ((S.runs[i] || 1) > 1 ? ` · ${S.runs[i]}. Durchgang` : '') })),
       el('span', { class: 'p', text: !sc.m ? (sc.all ? 'angesehen' : 'offen') : sc.n === 0 ? 'offen' : `${sc.p} / ${sc.m}` + (sc.all ? '' : ' …') }));
     if (sc.m) row.append(el('div', { class: 'bar' + (low ? ' low' : '') }, el('i', { style: `width:${Math.round(ratio * 100 * (sc.n ? 1 : 0))}%` })));
     if (withAgain && sc.all && sc.p < sc.m) { const b = el('button', { class: 'btn plain small again', type: 'button', text: 'Nochmal', 'aria-label': `Station ${i + 1} noch einmal bearbeiten` }); b.addEventListener('click', () => resetStation(i)); row.append(b); }
