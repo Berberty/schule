@@ -380,6 +380,7 @@ x-b{display:inline-flex;flex-direction:column;align-items:stretch;vertical-align
 x-z{display:block;padding:0 .12em .05em;border-bottom:1.2px solid currentColor}
 x-n{display:block;padding:.05em .12em 0}
 th x-b,.mt x-b{font-size:.88em}
+sup x-b,sub x-b{font-size:.85em;margin:0 .05em}
 </style>
 </head>
 <body>
@@ -477,18 +478,18 @@ const SVGT = t => t.replace(/<sub>(.*?)<\/sub>(.*)$/, '<tspan dy="3" font-size="
 const WEITER = wo => `<p class="sm weiter">Die Messung bleibt offen: Jeder weitere Messwert erscheint sofort in ${wo}. <button type="button" class="link" id="hoch">Zum Aufbau ↑</button></p>`;
 /* ---------- Messlabor: zwei Objekte, eine einstellbare Größe, Messtabelle, Diagramm, Auswertung ---------- */
 function MESSLABOR(root, c) {
-  const st = { c: c.teile[0][0], x: c.x.start === undefined ? c.x.min : c.x.start, d: {}, frei: false }; c.teile.forEach(t => st.d[t[0]] = {});
+  const W0 = c.x.werte, AB = c.abgleich, st = { c: c.teile[0][0], x: c.x.start === undefined ? (W0 ? W0[0] : c.x.min) : c.x.start, z: AB ? AB.min : 0, d: {}, frei: false }; c.teile.forEach(t => st.d[t[0]] = {});
   const [TA, TB] = c.teile, xs = k => Object.keys(st.d[k]).map(Number).sort((a, b) => a - b), mit = k => xs(k).filter(x => st.d[k][x] !== null), alle = () => [...new Set([...xs(TA[0]), ...xs(TB[0])])].sort((a, b) => a - b);
   const zelle = (k, x, f, nk) => !(x in st.d[k]) ? '' : st.d[k][x] === null ? (f === null ? c.leer : '') : D(f ? f(x, st.d[k][x], k) : st.d[k][x], nk);
   const tabelle = () => { const X = alle(); if (!X.length) return '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Messwerte.</p>';
     return `<table class="mt"><tr><th>${M(c.x.sym)} in ${c.x.einheit}</th><th>${M(c.y.sym)} in ${c.y.einheit}<br>${TA[1]}</th><th>${M(c.y.sym)} in ${c.y.einheit}<br>${TB[1]}</th></tr>${X.map(x => `<tr${x === st.neu ? ' class="neu"' : ''}><td>${D(x, c.x.nk)}</td><td>${zelle(TA[0], x, null, c.y.nk)}</td><td>${zelle(TB[0], x, null, c.y.nk)}</td></tr>`).join('')}</table>`; };
   /* Diagramm. Mit c.dia.tausch steht die gemessene Größe waagrecht und die eingestellte senkrecht (I-U-Diagramm: I nach rechts, U nach oben, die Steigung ist der Widerstand; Norbert, 03.12.2026).
      xmax/xt gehören immer zur eingestellten Größe c.x, ymax/yt zur gemessenen c.y. */
-  const diagramm = () => { const ax = c.dia, T = !!ax.tausch, hm = T ? ax.ymax : ax.xmax, ht = T ? ax.yt : ax.xt, vm = T ? ax.xmax : ax.ymax, vt = T ? ax.xt : ax.yt, hq = T ? c.y : c.x, vq = T ? c.x : c.y;
-    const X = h => 44 + h * 258 / hm, Y = v => 210 - v * 180 / vm, pt = (k, x) => T ? [st.d[k][x], x] : [x, st.d[k][x]]; let s = '';
-    for (let x = 0; x <= hm + 1e-9; x += ht) s += LN(X(x), Y(0), X(x), Y(vm), '#22305a', 1) + TX(X(x), 226, D(x, 2), 'middle', 'currentColor', 11);
-    for (let y = 0; y <= vm + 1e-9; y += vt) s += LN(X(0), Y(y), X(hm), Y(y), '#22305a', 1) + TX(38, Y(y) + 4, D(y, 2), 'end', 'currentColor', 11);
-    s += LN(X(0), Y(0), X(hm) + 8, Y(0), CL, 1.8) + LN(X(0), Y(0), X(0), Y(vm) - 8, CL, 1.8) + TX(X(hm) + 6, 242, SVGT(`${hq.sym} in ${hq.einheit}`), 'end', 'currentColor', 11) + TX(8, 14, SVGT(`${vq.sym} in ${vq.einheit}`), 'start', 'currentColor', 11);
+  const diagramm = () => { const ax = c.dia, T = !!ax.tausch, hm = T ? ax.ymax : ax.xmax, ht = T ? ax.yt : ax.xt, vm = T ? ax.xmax : ax.ymax, vt = T ? ax.xt : ax.yt, hq = T ? c.y : c.x, vq = T ? c.x : c.y, h0 = T ? 0 : ax.xmin || 0;  /* xmin: waagrechte Achse beginnt nicht bei 0 (03.12.2026) */
+    const X = h => 44 + (h - h0) * 258 / (hm - h0), Y = v => 210 - v * 180 / vm, pt = (k, x) => T ? [st.d[k][x], x] : [x, st.d[k][x]]; let s = '';
+    for (let x = h0; x <= hm + 1e-9; x += ht) s += LN(X(x), Y(0), X(x), Y(vm), '#22305a', 1) + TX(X(x), 226, D(x, 2), 'middle', 'currentColor', 11);
+    for (let y = 0; y <= vm + 1e-9; y += vt) s += LN(X(h0), Y(y), X(hm), Y(y), '#22305a', 1) + TX(38, Y(y) + 4, D(y, 2), 'end', 'currentColor', 11);
+    s += LN(X(h0), Y(0), X(hm) + 8, Y(0), CL, 1.8) + LN(X(h0), Y(0), X(h0), Y(vm) - 8, CL, 1.8) + TX(X(hm) + 6, 242, SVGT(`${hq.sym} in ${hq.einheit}`), 'end', 'currentColor', 11) + TX(8, 14, SVGT(`${vq.sym} in ${vq.einheit}`), 'start', 'currentColor', 11);
     if (ax.diag) { const e = Math.min(hm, vm); s += LN(X(0), Y(0), X(e), Y(e), '#56618a', 1.2, 'stroke-dasharray="2 4"') + TX(X(e) - 4, Y(e) + 14, ax.diag, 'end', '#8e9ac0', 10); }
     c.teile.forEach(([k], i) => { const col = i ? CB : CY, f = c.fit[k], p = mit(k), q = p.filter(x => x > 0 && (!f.bis || x <= f.bis)).map(x => pt(k, x));
       if (f.art === 'gerade' && q.length >= 2) { const m = q.reduce((a, P) => a + P[0] * P[1], 0) / q.reduce((a, P) => a + P[0] * P[0], 0), lim = f.bis ? (T ? Math.max(...q.map(P => P[0])) : f.bis) : hm, xe = Math.min(lim, hm, vm / m); s += LN(X(0), Y(0), X(xe), Y(m * xe), col, 1.6, 'stroke-dasharray="6 4"'); }
@@ -501,35 +502,41 @@ function MESSLABOR(root, c) {
     <div class="card bed"><div class="ctl">
       <div class="chips" role="group" aria-label="Auswahl">${c.teile.map((t, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-c="${t[0]}">${t[1]}</button>`).join('')}</div>
       <p class="sm" id="stl" style="margin:0 0 .3rem"></p>
-      <div class="regler"><button type="button" class="btn ghost" id="um" aria-label="${c.x.name} verringern">−</button><input type="range" id="us" min="${c.x.min}" max="${c.x.max}" step="${c.x.step}" value="${st.x}" aria-label="${c.x.name}"><button type="button" class="btn ghost" id="up" aria-label="${c.x.name} erhöhen">+</button></div>
+      <div class="regler"><button type="button" class="btn ghost" id="um" aria-label="${c.x.name} verringern">−</button><input type="range" id="us" min="${W0 ? 0 : c.x.min}" max="${W0 ? W0.length - 1 : c.x.max}" step="${W0 ? 1 : c.x.step}" value="${W0 ? W0.indexOf(st.x) : st.x}" aria-label="${c.x.name}"><button type="button" class="btn ghost" id="up" aria-label="${c.x.name} erhöhen">+</button></div>${AB ? `<p class="sm" id="zl" style="margin:0 0 .3rem"></p><div class="regler"><button type="button" class="btn ghost" id="zm" aria-label="${AB.name} verringern">−</button><input type="range" id="zs" min="${AB.min}" max="${AB.max}" step="${AB.step}" value="${AB.min}" aria-label="${AB.name}"><button type="button" class="btn ghost" id="zp" aria-label="${AB.name} erhöhen">+</button></div>` : ''}
       <div class="row"><button type="button" class="btn" id="mess">Messen</button><button type="button" class="btn ghost" id="reihe">Ganze Messreihe</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
       <div class="tbw"><div id="tb"></div><button type="button" class="link" id="neu">Neu beginnen</button></div></div></div>
     <div class="card dgc"><h2>${c.dia.kopf}</h2><div id="dg"></div><p class="sm dim" style="margin:0">Gestrichelt: die Linie durch deine Messpunkte.</p></div></div>
     <div class="card"><h2>Auswertung</h2><div id="aw"></div></div>`;
-  const zeig = () => { $('#sz', root).innerHTML = c.szene(st.c, st.x, c.wert(st.c, st.x)); $('#us', root).value = st.x; $('#stl', root).innerHTML = c.x.text(st.x); };
+  const zeig = () => { $('#sz', root).innerHTML = c.szene(st.c, st.x, c.wert(st.c, st.x), st.z); $('#us', root).value = W0 ? W0.indexOf(st.x) : st.x; $('#stl', root).innerHTML = c.x.text(st.x);
+    if (AB) { $('#zs', root).value = st.z; $('#zl', root).innerHTML = AB.text(st.z); } };
   const daten = () => { $('#tb', root).innerHTML = tabelle(); $('#dg', root).innerHTML = diagramm(); const nA = xs(TA[0]).filter(x => x > 0).length, nB = xs(TB[0]).filter(x => x > 0).length;
     if (nA >= c.min && nB >= c.min) { if (!st.frei) { st.frei = true; $('#aw', root).innerHTML = WEITER('Tabelle, Diagramm und Auswertung') + (c.quot ? `<p style="margin:0 0 .4rem">${c.quot.text}</p><div id="qt"></div>` : '') + `<div id="fr">${fragenHtml(c.fragen)}</div>`; } if (c.quot) $('#qt', root).innerHTML = quot(); }
     else { st.frei = false; $('#aw', root).innerHTML = `<p class="sm" style="margin:0">${c.minText}<br>${TA[1]}: ${nA} von ${c.min} · ${TB[1]}: ${nB} von ${c.min}</p>`; } };
-  const rund = x => Math.round(Math.round(x / c.x.step) * c.x.step * 1000) / 1000;
+  const rund = x => W0 ? x : Math.round(Math.round(x / c.x.step) * c.x.step * 1000) / 1000, nachbar = d => { const a = werte(), i = a.indexOf(st.x); return a[Math.max(0, Math.min(a.length - 1, i + d))]; };
+  const zr = z => Math.round(Math.max(AB ? AB.min : 0, Math.min(AB ? AB.max : 0, Math.round(z / (AB ? AB.step : 1)) * (AB ? AB.step : 1))) * 1000) / 1000;
   const mE = (v, nk, e) => D(v, nk) + (e === '°' ? '' : ' ') + e, name = k => c.teile.find(q => q[0] === k)[1], chipAn = () => root.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.c === st.c));
-  const werte = () => { const a = []; for (let x = c.x.min; x <= c.x.max + 1e-9; x = rund(x + c.x.step)) a.push(rund(x)); return a; }, offen = k => werte().filter(x => !(x in st.d[k]));
+  const werte = () => { if (W0) return W0.slice(); const a = []; for (let x = c.x.min; x <= c.x.max + 1e-9; x = rund(x + c.x.step)) a.push(rund(x)); return a; }, offen = k => werte().filter(x => !(x in st.d[k]));
   /* Was wurde abgelesen? Erst die eigene Angabe des Experiments, dann die beschrifteten Anzeigen im Bild, sonst die Größen der Tabelle */
   const gelesen = y => { if (c.lies) return c.lies(st.c, st.x, y); const a = ANZTXT(root); if (a.length >= 2 && a.every(q => q[0])) return a.map(q => `${q[0]}: <b>${q[1]}</b>`).join(' · ');
     return `${c.x.name}: <b>${M(c.x.sym)} = ${mE(st.x, c.x.nk, c.x.einheit)}</b> · ${c.y.name || 'Messwert'}: <b>${y === null ? c.leer : `${M(c.y.sym)} = ${mE(y, c.y.nk, c.y.einheit)}`}</b>`; };
-  const nimm = vor => { const neu = !(st.x in st.d[st.c]), y = c.wert(st.c, st.x); st.d[st.c][st.x] = y; st.neu = st.x; daten(); BLITZ(root); $('#mz', root).innerHTML = `${vor || ''}${neu ? 'Abgelesen und eingetragen' : 'Steht schon in der Tabelle'} (${name(st.c)}) – ${gelesen(y)}`; };
+  const nimm = vor => { if (AB && !st.auto) { const w = c.wert(st.c, st.x); if (st.z < w - 1e-9) { $('#mz', root).innerHTML = AB.zuklein(st.c, st.x, st.z); BLITZ(root); return; } if (st.z > w + AB.tol + 1e-9) { $('#mz', root).innerHTML = AB.zugross(st.c, st.x, st.z); BLITZ(root); return; } }
+    const neu = !(st.x in st.d[st.c]), y = AB ? st.z : c.wert(st.c, st.x); st.d[st.c][st.x] = y; st.neu = st.x; daten(); BLITZ(root); $('#mz', root).innerHTML = `${vor || ''}${neu ? 'Abgelesen und eingetragen' : 'Steht schon in der Tabelle'} (${name(st.c)}) – ${gelesen(y)}`; };
   const halt = () => { if (st.t) clearTimeout(st.t); st.t = 0; const b = $('#reihe', root); if (b) b.textContent = 'Ganze Messreihe'; };
-  const lauf = () => { st.t = 0; if (!root.isConnected) return; const f = offen(st.c); if (!f.length) { halt(); const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); $('#mz', root).innerHTML = `Die Messreihe für „${name(st.c)}“ ist vollständig.${o ? ` Wähle jetzt „${o[1]}“.` : ''}`; return; } st.x = f[0]; zeig(); nimm(); st.t = setTimeout(lauf, 800); };
+  const lauf = () => { st.t = 0; if (!root.isConnected) return; const f = offen(st.c); if (!f.length) { halt(); const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); $('#mz', root).innerHTML = `Die Messreihe für „${name(st.c)}“ ist vollständig.${o ? ` Wähle jetzt „${o[1]}“.` : ''}`; return; } st.x = f[0]; if (AB) st.z = zr(Math.ceil(c.wert(st.c, st.x) / AB.step - 1e-9) * AB.step); zeig(); st.auto = 1; nimm(); st.auto = 0; st.t = setTimeout(lauf, 800); };
   root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.id !== 'reihe') halt();
-    if (t.dataset.c) { st.c = t.dataset.c; chipAn(); zeig(); }
-    else if (t.id === 'um') { st.x = Math.max(c.x.min, rund(st.x - c.x.step)); zeig(); } else if (t.id === 'up') { st.x = Math.min(c.x.max, rund(st.x + c.x.step)); zeig(); }
+    if (t.dataset.c) { st.c = t.dataset.c; if (AB) st.z = AB.min; chipAn(); zeig(); }
+    else if (t.id === 'um') { st.x = W0 ? nachbar(-1) : Math.max(c.x.min, rund(st.x - c.x.step)); if (AB) st.z = AB.min; zeig(); } else if (t.id === 'up') { st.x = W0 ? nachbar(1) : Math.min(c.x.max, rund(st.x + c.x.step)); if (AB) st.z = AB.min; zeig(); }
+    else if (t.id === 'zm' || t.id === 'zp') { st.z = zr(st.z + (t.id === 'zp' ? 1 : -1) * AB.step); zeig(); }
     else if (t.id === 'mess') { let vor = '';   /* schon gemessen? Dann zur nächsten offenen Einstellung, notfalls beim anderen Objekt */
-      if (st.x in st.d[st.c]) { let f = offen(st.c); if (!f.length) { const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); if (!o) { $('#mz', root).innerHTML = 'Alle Einstellungen sind gemessen.'; return; } st.c = o[0]; chipAn(); f = offen(st.c); vor = `Weiter mit „${o[1]}“. `; st.x = f[0]; } else { const g = f.find(x => x > st.x); st.x = g === undefined ? f[0] : g; } zeig(); }
+      if (st.x in st.d[st.c]) { if (AB) st.sprung = 1; let f = offen(st.c); if (!f.length) { const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); if (!o) { $('#mz', root).innerHTML = 'Alle Einstellungen sind gemessen.'; return; } st.c = o[0]; chipAn(); f = offen(st.c); vor = `Weiter mit „${o[1]}“. `; st.x = f[0]; } else { const g = f.find(x => x > st.x); st.x = g === undefined ? f[0] : g; } zeig(); }
+      if (AB && st.sprung) { st.sprung = 0; st.z = AB.min; zeig(); $('#mz', root).innerHTML = vor + AB.weiter(name(st.c), st.x); return; }
       nimm(vor); }
     else if (t.id === 'reihe') { if (st.t) halt(); else { t.textContent = 'Anhalten'; lauf(); } }
     else if (t.id === 'hoch') $('#sz', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else if (t.id === 'neu') { c.teile.forEach(q => st.d[q[0]] = {}); st.x = c.x.start === undefined ? c.x.min : c.x.start; st.neu = null; $('#mz', root).innerHTML = ''; zeig(); daten(); }
+    else if (t.id === 'neu') { c.teile.forEach(q => st.d[q[0]] = {}); st.x = c.x.start === undefined ? (W0 ? W0[0] : c.x.min) : c.x.start; if (AB) st.z = AB.min; st.neu = null; $('#mz', root).innerHTML = ''; zeig(); daten(); }
     else fragenKlick(t, c.fragen, st.d); });
-  $('#us', root).addEventListener('input', ev => { halt(); st.x = rund(+ev.target.value); zeig(); });
+  $('#us', root).addEventListener('input', ev => { halt(); st.x = W0 ? W0[+ev.target.value] : rund(+ev.target.value); if (AB) st.z = AB.min; zeig(); });
+  if (AB) $('#zs', root).addEventListener('input', ev => { halt(); st.z = zr(+ev.target.value); zeig(); });
   zeig(); daten();
 }
 /* Höchster und niedrigster gemessener Wert eines Objekts (für Rückmeldungen mit den eigenen Zahlen) */
@@ -603,6 +610,55 @@ const EBEUG = { teile: [['i', 'innerer Ring'], ['a', 'äußerer Ring']], min: 4,
     { q: 'Warum gibt es zwei Ringe?', opt: [['Im Graphit gibt es zwei verschiedene Abstände von Netzebenen; der kleinere Abstand erzeugt den größeren Ring.', null], ['Es gibt zwei Sorten von Elektronen.', 'Alle Elektronen haben dieselbe Energie. Der Unterschied liegt im Kristall.'], ['Der äußere Ring ist ein Spiegelbild des inneren.', 'Der Unterschied liegt im Kristall.']], ok: `Für kleine Winkel gilt ${M('r ≈ <x-b><x-z>L · λ</x-z><x-n>d</x-n></x-b>')} mit dem Abstand ${M('L')} von der Folie zum Schirm. Die Netzebenenabstände sind 213 pm und 123 pm.` },
   ] };
 
+/* 1b · Photoeffekt mit der Gegenfeldmethode (03.12.2026) */
+const LFARBE = l => { const s = (a, b) => Math.max(0, Math.min(1, (l - a) / (b - a))); if (l < 380) return '#b48cff'; const r = l < 440 ? 0.55 * (1 - s(380, 440)) : l < 490 ? 0 : s(490, 580), g = l < 440 ? 0 : l < 490 ? s(440, 490) : l < 580 ? 1 : 1 - s(580, 645), b = l < 490 ? 1 : 1 - s(490, 510); const h = v => Math.round(80 + 175 * v).toString(16).padStart(2, '0'); return '#' + h(r) + h(g) + h(b); };
+const HGL = { 5.19: ['gelbe', 578], 5.49: ['grüne', 546], 6.88: ['blaue', 436], 7.41: ['violette', 405], 8.21: ['ultraviolette', 365] };
+const FOTO = { teile: [['k', 'Kalium-Kathode'], ['c', 'Cäsium-Kathode']], min: 3,
+  x: { sym: 'f', einheit: '10¹⁴ Hz', name: 'Frequenz des Lichts', werte: [5.19, 5.49, 6.88, 7.41, 8.21], start: 6.88, nk: 2, text: f => `Filter für die <b>${HGL[f][0]} Linie</b> (${HGL[f][1]} nm) · Frequenz ${M(`f = ${D(f, 2)} · 10¹⁴ Hz`)}` }, y: { sym: 'U', einheit: 'V', nk: 2 },
+  abgleich: { sym: 'U', einheit: 'V', name: 'Gegenspannung', min: 0, max: 2, step: 0.02, tol: 0.04, text: z => `Gegenspannung am Netzgerät: <b>${D(z, 2)} V</b>. Erhöhe sie in kleinen Schritten, bis der Zeiger des Messverstärkers gerade auf null steht.`,
+    zuklein: () => 'Der Zeiger steht noch nicht auf null: Einige Elektronen erreichen die Anode noch. Erhöhe die Gegenspannung.',
+    zugross: () => 'Der Zeiger steht auf null, aber die Gegenspannung ist größer als nötig. Verringere sie, bis der Zeiger gerade eben null erreicht.',
+    weiter: (nm, f) => `Diese Linie ist schon gemessen. Eingestellt ist jetzt die ${HGL[f][0]} Linie (${nm}); stelle die Gegenspannung neu ein und miss dann.` },
+  wert: (c, f) => Math.max(0, Math.round((0.414 * f - (c === 'k' ? 2.25 : 1.94)) * WACKEL(f * 10, c === 'k' ? 0.4 : 1.9) * 100) / 100),
+  lies: (c, f, U) => `Linie ${HGL[f][1]} nm: <b>${M(`f = ${D(f, 2)} · 10¹⁴ Hz`)}</b> · Gegenspannung am Voltmeter, bei der der Zeiger gerade null erreicht: <b>${M(`U = ${D(U, 2)} V`)}</b>`,
+  szene: (c, f, Ug, z) => { const l = HGL[f][1], col = LFARBE(l), uv = l < 380, cx = 172, cy = 82, ka = 198, an = 152, I = Ug > 0 ? 8 * Math.max(0, 1 - z / Ug) : 0;
+    /* optische Bank */
+    let g = `<rect x="4" y="128" width="214" height="7" rx="2" fill="#3a4466" stroke="#0b1022"/><path d="M14 135v10M206 135v10" stroke="#3a4466" stroke-width="4"/>`;
+    g += `<rect x="8" y="58" width="44" height="50" rx="6" fill="#1a2547" stroke="${CL}" stroke-width="1.4"/><path d="M14 66h22M14 72h22M14 78h22" stroke="#2c3b66" stroke-width="2"/><rect x="44" y="74" width="8" height="18" fill="#dfe8ff" opacity=".85"/><path d="M30 108v20" stroke="${CL}" stroke-width="3"/>` + TX(30, 52, 'Hg-Lampe', 'middle', 'currentColor', 9.5);
+    g += `<path d="M52 79L72 74M52 87L72 92" stroke="#dfe8ff" stroke-width="2" opacity=".5"/><ellipse cx="74" cy="83" rx="4" ry="15" fill="#9fd4ff" fill-opacity=".35" stroke="#9fd4ff" stroke-width="1.2"/><path d="M74 98v30" stroke="${CL}" stroke-width="2.5"/>` + TX(74, 62, 'Linse', 'middle', 'currentColor', 9.5);
+    g += `<path d="M78 80H100M78 86H100" stroke="#dfe8ff" stroke-width="2" opacity=".55"/><rect x="100" y="70" width="7" height="26" fill="${col}" fill-opacity=".75" stroke="#0b1022"/><path d="M103.5 96v32" stroke="${CL}" stroke-width="2.5"/>` + TX(104, 52, 'Filter', 'middle', 'currentColor', 9.5) + TX(104, 64, uv ? 'UV' : `${l} nm`, 'middle', col, 9.5);
+    g += `<path d="M107 83H${(cx + 26).toFixed(0)}" stroke="${col}" stroke-width="4" opacity="${uv ? 0.5 : 0.75}" ${uv ? 'stroke-dasharray="4 4"' : ''}/>`;
+    /* Photozelle: Glaskolben, Kathode als Metallbelag, Ringanode */
+    g += `<circle cx="${cx}" cy="${cy}" r="36" fill="#0d1733" fill-opacity=".5" stroke="${W13}" stroke-width="1.6"/><rect x="${cx - 10}" y="${cy + 34}" width="20" height="10" fill="#1a2547" stroke="${CL}"/><path d="M${cx} ${cy + 44}v${84 - cy - 44 + 44}" stroke="${CL}" stroke-width="3"/>`;
+    const kp = w => [cx + 30 * Math.cos(w * Math.PI / 180), cy + 30 * Math.sin(w * Math.PI / 180)], k1 = kp(-58), k2 = kp(58);
+    g += `<path d="M${k1[0].toFixed(1)} ${k1[1].toFixed(1)}A30 30 0 0 1 ${k2[0].toFixed(1)} ${k2[1].toFixed(1)}" fill="none" stroke="#c9d3ee" stroke-width="5"/><ellipse cx="${an}" cy="${cy}" rx="3" ry="9" fill="none" stroke="${CY}" stroke-width="2"/>` + TX(cx + 26, cy + 50, 'Photozelle', 'start', 'currentColor', 9.5) + TX(cx + 40, cy + 4, 'K', 'start', 'currentColor', 10) + TX(an - 6, cy - 12, 'A', 'end', CY, 10);
+    if (Ug > 0) [0.2, 0.4, 0.6, 0.8, 0.95, 1].forEach((k, i) => { const P = kp(-40 + i * 16), xa = P[0] - 4, y0 = P[1], E = k * Ug, kommt = z <= 0 || E > z, s = kommt ? 1 : E / z, x1 = xa - (xa - an - 4) * s, y1 = y0 + (cy - y0) * 0.6 * s, d = (0.8 + 0.15 * i).toFixed(2), b = (-0.21 * i).toFixed(2);
+      g += kommt ? `<circle r="2.6" fill="${CB}" stroke="#0b1022" stroke-width=".7"><animateMotion dur="${d}s" begin="${b}s" repeatCount="indefinite" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines="${z > 0 ? '0 0 .58 1' : '0 0 1 1'}" path="M${xa.toFixed(1)} ${y0.toFixed(1)}L${(an + 4).toFixed(1)} ${(y0 + (cy - y0) * 0.6).toFixed(1)}"/></circle>`
+        : `<circle r="2.6" fill="${CB}" stroke="#0b1022" stroke-width=".7"><animateMotion dur="${d}s" begin="${b}s" repeatCount="indefinite" calcMode="spline" keyPoints="0;1;0" keyTimes="0;0.5;1" keySplines="0 0 .58 1;.42 0 1 1" path="M${xa.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}"/></circle>`; });
+    else g += TX(cx, cy + 22, 'keine Elektronen', 'middle', CR, 9.5);
+    /* Leitungen zu den Geräten */
+    g += `<path d="M${an} ${cy + 9}C${an} ${cy + 22} 162 ${cy + 22} 164 ${cy + 34}M${k2[0].toFixed(1)} ${k2[1].toFixed(1)}C${(k2[0] - 2).toFixed(1)} ${cy + 30} 182 ${cy + 28} 180 ${cy + 34}" fill="none" stroke="#8e9ac0" stroke-width="1"/>`
+      + `<path d="M162 ${cy + 40}C140 ${cy + 46} 124 160 120 182M182 ${cy + 40}C214 ${cy + 46} 232 150 236 176M236 244C236 262 82 262 80 244" fill="none" stroke="${CL}" stroke-width="1.5"/>`;
+    /* Netzgerät mit Drehknopf und Voltmeter */
+    const wk = -130 + 260 * z / 2;
+    g += `<rect x="14" y="182" width="124" height="62" rx="6" fill="#1a2547" stroke="${CL}" stroke-width="1.4"/>` + TX(76, 176, 'Netzgerät (Gegenspannung)', 'middle', 'currentColor', 9.5) + `<circle cx="40" cy="214" r="14" fill="#0b1022" stroke="${CL}" stroke-width="1.4"/><path d="M40 214l${(11 * Math.sin(wk * Math.PI / 180)).toFixed(1)} ${(-11 * Math.cos(wk * Math.PI / 180)).toFixed(1)}" stroke="${CY}" stroke-width="2.4" stroke-linecap="round"/>`;
+    g += `<g class="anz"><rect x="64" y="200" width="66" height="26" rx="4" fill="#04101c" stroke="#2c3b66"/>` + TX(97, 218, `${D(z, 2)} V`, 'middle', CG, 13) + TX(97, 238, 'Voltmeter', 'middle', 'currentColor', 9) + `</g>`;
+    /* Messverstärker mit Zeigerinstrument */
+    const wz = -55 + 110 * Math.min(1, I / 10), r = 34, mx = 260, my = 226;
+    g += `<rect x="198" y="176" width="116" height="68" rx="6" fill="#1a2547" stroke="${CL}" stroke-width="1.4"/>` + TX(256, 170, 'Messverstärker', 'middle', 'currentColor', 9.5) + `<g class="anz"><path d="M${mx - r * Math.sin(55 * Math.PI / 180)} ${my - r * Math.cos(55 * Math.PI / 180)}A${r} ${r} 0 0 1 ${mx + r * Math.sin(55 * Math.PI / 180)} ${my - r * Math.cos(55 * Math.PI / 180)}" fill="none" stroke="${CL}" stroke-width="1.2"/>`;
+    for (let k = 0; k <= 10; k += 2) { const w = (-55 + 11 * k) * Math.PI / 180; g += `<path d="M${(mx + r * Math.sin(w)).toFixed(1)} ${(my - r * Math.cos(w)).toFixed(1)}L${(mx + (r - 5) * Math.sin(w)).toFixed(1)} ${(my - (r - 5) * Math.cos(w)).toFixed(1)}" stroke="${CL}" stroke-width="1.2"/>` + TX(mx + (r + 7) * Math.sin(w), my - (r + 7) * Math.cos(w) + 3, String(k), 'middle', 'currentColor', 8); }
+    g += `<path d="M${mx} ${my}L${(mx + (r - 3) * Math.sin(wz * Math.PI / 180)).toFixed(1)} ${(my - (r - 3) * Math.cos(wz * Math.PI / 180)).toFixed(1)}" stroke="${I > 0.05 ? CY : CG}" stroke-width="2.2" stroke-linecap="round"/><circle cx="${mx}" cy="${my}" r="3" fill="${CL}"/>` + TX(mx, my + 13, I > 0.05 ? 'I in nA' : 'I = 0', 'middle', I > 0.05 ? 'currentColor' : CG, 9) + `</g>`;
+    g += TX(312, 22, 'Blau: herausgelöste Elektronen', 'end', CB, 9.5) + TX(312, 35, 'K: Kathode · A: Anode', 'end', 'currentColor', 9.5);
+    return SK(g, 320, 262, 'Hg-Lampe, Linse und Farbfilter auf einer optischen Bank beleuchten die Kathode einer Photozelle; unten ein Netzgerät mit Voltmeter für die Gegenspannung und ein Messverstärker mit Zeigerinstrument'); },
+  dia: { kopf: 'Frequenz und Gegenspannung', titel: 'Gegenspannung über der Frequenz des Lichts für Kalium und Cäsium', xmin: 4, xmax: 9, xt: 1, ymax: 2, yt: 0.5 }, fit: { k: { art: 'linie' }, c: { art: 'linie' } },
+  minText: 'Für die Auswertung brauchst du von jeder Kathode mindestens drei Messwerte.',
+  fragen: [
+    { q: 'Bei der Kalium-Kathode steht der Zeiger mit gelbem Licht schon ohne Gegenspannung auf null, auch wenn die Lampe heller wäre. Woran liegt das?', opt: [['Ein Photon des gelben Lichts hat zu wenig Energie, um ein Elektron aus dem Kalium zu lösen.', null], ['Das Licht ist zu schwach.', 'Mehr Licht heißt mehr Photonen, nicht energiereichere. Es kommt auf die Frequenz an.'], ['Die Gegenspannung ist zu groß.', 'Auch ganz ohne Gegenspannung kommt hier kein Elektron frei.']], ok: 'Unterhalb der Grenzfrequenz löst kein Photon ein Elektron, wie hell die Lampe auch ist. Mit Wellen allein ist das nicht zu erklären; Albert Einstein deutete es 1905 mit Lichtquanten.' },
+    { q: 'Bestimme die Steigung der Geraden im Diagramm.', num: 0.414, tol: 0.03, unit: 'V pro 10¹⁴ Hz', tip: `Nimm zwei Messpunkte weit auseinander und rechne ${M('<x-b><x-z>ΔU</x-z><x-n>Δf</x-n></x-b>')}.`, ok: `Aus ${M('e · U = h · f − W')} folgt: Steigung ${M('= <x-b><x-z>h</x-z><x-n>e</x-n></x-b>')}. Also ${M('h ≈ 1,6 · 10⁻¹⁹ C')} ${M('· 0,414 · 10⁻¹⁴ V·s')} ${M('≈ 6,6 · 10⁻³⁴ J·s')}.`, no: [[0.2, 'Nimm Punkte oberhalb der Grenzfrequenz; dort, wo die Spannung null ist, gilt die Gerade nicht.']] },
+    { q: 'Warum laufen die Geraden für Kalium und Cäsium parallel?', opt: [[`Die Steigung ist ${M('<x-b><x-z>h</x-z><x-n>e</x-n></x-b>')} und hängt nicht vom Metall ab; die Metalle unterscheiden sich nur in der Austrittsarbeit.`, null], ['Das ist Zufall bei diesen beiden Metallen.', `Vergleiche die Steigung mit der Gleichung ${M('e · U = h · f − W')}.`], ['Weil dieselbe Lampe verwendet wird.', 'Die Lampe bestimmt die Frequenz, nicht die Steigung.']], ok: 'Das Plancksche Wirkungsquantum ist eine Naturkonstante. Die Austrittsarbeit dagegen ist eine Eigenschaft des Metalls und verschiebt die Gerade nur nach rechts oder links.' },
+    { q: 'Ab welcher Frequenz löst Licht Elektronen aus Kalium? Verlängere die Gerade bis zur waagrechten Achse.', num: 5.4, tol: 0.2, unit: '10¹⁴ Hz', tip: 'Wo schneidet die Gerade für Kalium die Achse U = 0?', ok: `Die Grenzfrequenz von Kalium liegt bei rund ${M('5,4 · 10¹⁴ Hz')}, knapp unter dem grünen Licht. Die Austrittsarbeit ist ${M('W = h · f<sub>G</sub> ≈ 2,2 eV')}.`, no: [[4.7, 'Das ist Cäsium.']] },
+  ] };
+
 /* 2 · Doppelspalt mit einzelnen Quantenobjekten */
 const QDS = (() => { const dichte = (x, s) => Math.exp(-x * x / 9000) * (s === 'b' ? Math.pow(Math.cos(Math.PI * x / 38), 2) : 0.55);
   const treffer = s => { const rnd = ZUF(s.s === 'b' ? 2024 : s.s === 'e' ? 77 : 4242), n = +s.n, P = []; while (P.length < n) { const x = (rnd() * 2 - 1) * 124, q = rnd(); if (q < dichte(x, s.s)) P.push([x, rnd()]); } return P; };
@@ -672,16 +728,138 @@ const ZERF = { teile: [['o', 'ohne Abschirmung'], ['b', 'hinter 1 cm Blei']], mi
   dia: { kopf: 'Zeit und Zählrate', titel: 'Zählrate über der Zeit ohne Abschirmung und hinter Blei', xmax: 10, xt: 2, ymax: 320, yt: 40 }, fit: { o: { art: 'linie' }, b: { art: 'linie' } },
   minText: 'Für die Auswertung brauchst du von jeder Anordnung mindestens fünf Messwerte nach dem Start.',
   fragen: [
-    { q: 'Wie verläuft die Zerfallskurve?', opt: [['Die Zählrate halbiert sich immer wieder in derselben Zeitspanne.', null], ['Die Zählrate sinkt jede Minute um denselben Betrag.', 'Vergleiche in der Tabelle die Abnahme in den ersten und in den letzten Minuten.'], ['Die Zählrate bleibt gleich.', 'Sieh in die Tabelle.']], ok: `Das ist das Zerfallsgesetz: ${M('N = N<sub>0</sub> · (½)<sup><x-b><x-z>t</x-z><x-n>T</sup></x-n></x-b>')} mit der Halbwertszeit ${M('T')}.` },
+    { q: 'Wie verläuft die Zerfallskurve?', opt: [['Die Zählrate halbiert sich immer wieder in derselben Zeitspanne.', null], ['Die Zählrate sinkt jede Minute um denselben Betrag.', 'Vergleiche in der Tabelle die Abnahme in den ersten und in den letzten Minuten.'], ['Die Zählrate bleibt gleich.', 'Sieh in die Tabelle.']], ok: `Das ist das Zerfallsgesetz: ${M('N = N<sub>0</sub> · (½)<sup><x-b><x-z>t</x-z><x-n>T</x-n></x-b></sup>')} mit der Halbwertszeit ${M('T')}.` },
     { q: 'Wie groß ist die Halbwertszeit des Präparats?', num: 2.5, tol: 0.3, unit: 'min', tip: 'Suche im Diagramm die Zeit, nach der die Zählrate von 300 auf 150 je Sekunde gefallen ist.', ok: 'Barium-137m hat eine Halbwertszeit von rund 2,5 Minuten. Deshalb eignet es sich für eine Messung in einer Schulstunde.', no: [[5, 'Nach 5 Minuten ist schon nur noch ein Viertel übrig.']] },
     { q: 'Was ändert der Bleiblock?', opt: [['Die Zählrate ist zu jeder Zeit auf etwa ein Drittel verringert; die Halbwertszeit bleibt gleich.', null], ['Der Zerfall verläuft langsamer.', 'Bestimme die Halbwertszeit auch für die Kurve hinter Blei.'], ['Hinter Blei kommt nichts mehr an.', 'Sieh in die Tabelle.']], ok: 'Das Blei schwächt die Gammastrahlung um einen festen Faktor. Auf den Zerfall der Kerne hat es keinen Einfluss: Er lässt sich von außen nicht beschleunigen oder bremsen.' },
     { q: 'Welche Zählrate ist ohne Abschirmung nach drei Halbwertszeiten zu erwarten?', num: 37.5, tol: 4, unit: '1/s', tip: 'Halbiere 300 dreimal.', ok: `${M('300 → 150 → 75 → 37,5')}: Nach drei Halbwertszeiten ist noch ein Achtel übrig. Wann ein einzelner Kern zerfällt, ist dabei reiner Zufall.`, no: [[100, 'Nach jeder Halbwertszeit halbiert sich die Zählrate; sie sinkt nicht um ein Drittel.']] },
   ] };
 
+/* ---------- Ergänzungen Oberstufe (03.12.2026): Röntgenspektren, Wasserstoffspektrum, Natriumflamme ---------- */
+/* Zeigerinstrument: Skala 0 bis voll, Zeigerstellung q zwischen 0 und 1 */
+const ZINST = (mx, my, r, q, unten, skala) => { let g = `<path d="M${(mx - r * Math.sin(0.96)).toFixed(1)} ${(my - r * Math.cos(0.96)).toFixed(1)}A${r} ${r} 0 0 1 ${(mx + r * Math.sin(0.96)).toFixed(1)} ${(my - r * Math.cos(0.96)).toFixed(1)}" fill="none" stroke="${CL}" stroke-width="1.2"/>`;
+  skala.forEach((s, i) => { const w = -0.96 + 1.92 * i / (skala.length - 1); g += `<path d="M${(mx + r * Math.sin(w)).toFixed(1)} ${(my - r * Math.cos(w)).toFixed(1)}L${(mx + (r - 5) * Math.sin(w)).toFixed(1)} ${(my - (r - 5) * Math.cos(w)).toFixed(1)}" stroke="${CL}" stroke-width="1.1"/>` + TX(mx + (r + 7) * Math.sin(w), my - (r + 7) * Math.cos(w) + 3, s, 'middle', 'currentColor', 8); });
+  const w = -0.96 + 1.92 * Math.max(0, Math.min(1, q)); return g + `<path d="M${mx} ${my}L${(mx + (r - 3) * Math.sin(w)).toFixed(1)} ${(my - (r - 3) * Math.cos(w)).toFixed(1)}" stroke="${CY}" stroke-width="2.2" stroke-linecap="round"/><circle cx="${mx}" cy="${my}" r="3" fill="${CL}"/>` + TX(mx, my + 13, unten, 'middle', 'currentColor', 9); };
+/* Röntgenröhre mit Glühkathode und schräger Anode, Strahl nach rechts ab (x0, y0) */
+const RROHR = (x, y, anode, U) => `<ellipse cx="${x + 50}" cy="${y}" rx="50" ry="22" fill="#0d1733" fill-opacity=".55" stroke="${W13}" stroke-width="1.5"/><path d="M${x + 10} ${y - 6}l4 6l-4 6" fill="none" stroke="${CY}" stroke-width="1.6"/><path d="M${x + 4} ${y}H${x + 10}" stroke="${CL}" stroke-width="1.5"/>`
+  + `<path d="M${x + 70} ${y - 12}L${x + 84} ${y - 4}V${y + 10}H${x + 70}Z" fill="${anode === 'cu' ? '#d38a55' : '#a9b3c6'}" stroke="#0b1022"/><path d="M${x + 84} ${y + 2}H${x + 100}" stroke="${CL}" stroke-width="3"/><path d="M${x + 16} ${y}H${x + 68}" stroke="${CB}" stroke-width="1.2" stroke-dasharray="3 3"/>`
+  + TX(x + 50, y - 28, `Röntgenröhre, ${U} kV`, 'middle', 'currentColor', 9.5) + TX(x + 12, y + 34, 'Kathode', 'middle', 'currentColor', 9) + TX(x + 78, y + 34, anode === 'cu' ? 'Kupfer' : 'Molybdän', 'middle', 'currentColor', 9);
+/* Spektrum: Zählrate über der Wellenlänge (Bremsstrahlung nach Kramers, dazu K-Linien oberhalb der Anregungsspannung) */
+const XLIN = { cu: { a: 154, b: 139, k: 8.98 }, mo: { a: 71, b: 63, k: 20.0 } };
+const XRATE = (an, U, l) => { const g = 1240 / U; let r = 20; if (l > g) r += 2600 * (l / g - 1) / (l * l / 1000) * (U / 25); const L = XLIN[an]; if (U > L.k + 0.5) r += 900 * (U / 25) * (Math.exp(-Math.pow((l - L.a) / 1.6, 2)) + 0.35 * Math.exp(-Math.pow((l - L.b) / 1.6, 2))); return Math.round(r); };
+const XPLOT = (x0, y0, w, h, an, U, bis, lmax) => { const X = l => x0 + (l - 20) * w / (lmax - 20), m = Math.max(...Array.from({ length: 160 }, (_, i) => XRATE(an, U, 20 + i * (lmax - 20) / 159))), Y = r => y0 - r / m * h * 0.92; let d = '';
+  for (let l = 20; l <= Math.min(bis, lmax) + 1e-9; l += 0.5) d += (d ? 'L' : 'M') + X(l).toFixed(1) + ' ' + Y(XRATE(an, U, l)).toFixed(1);
+  let g = LN(x0, y0, x0 + w + 6, y0, CL, 1.3) + LN(x0, y0, x0, y0 - h - 4, CL, 1.3) + TX(x0 + w + 6, y0 + 22, 'λ in pm', 'end', 'currentColor', 9) + TX(x0 - 2, y0 - h - 8, 'Zählrate', 'start', 'currentColor', 9);
+  for (let l = 20; l <= lmax; l += 20) g += `<path d="M${X(l).toFixed(1)} ${y0}v4" stroke="${CL}"/>` + TX(X(l), y0 + 13, String(l), 'middle', 'currentColor', 8.5);
+  return g + (d ? `<path d="${d}" fill="none" stroke="${CG}" stroke-width="1.6"/>` : '') + (bis <= lmax ? `<path d="M${X(bis).toFixed(1)} ${y0}V${y0 - h}" stroke="${CY}" stroke-width="1.2" stroke-dasharray="3 3"/>` : ''); };
+
+/* 1c · Röntgen-Bremsspektrum: h aus der Grenzwellenlänge */
+const XBREMS = { teile: [['cu', 'Kupfer-Anode'], ['mo', 'Molybdän-Anode']], min: 3,
+  x: { sym: 'U', einheit: 'kV', name: 'Röhrenspannung', min: 15, max: 35, step: 5, start: 20, nk: 0, text: U => `Röhrenspannung: <b>${U} kV</b>` }, y: { sym: 'λ<sub>G</sub>', einheit: 'pm', nk: 0 },
+  abgleich: { sym: 'λ', einheit: 'pm', name: 'Einstellung des Drehkristalls', min: 20, max: 100, step: 1, tol: 2, text: z => `Drehkristall auf ${M(`λ = ${z} pm`)} gestellt (Glanzwinkel ${D(Math.asin(z / 564) * 180 / Math.PI, 1)}°). Erhöhe λ von kleinen Werten aus, bis das Zählrohr gerade mehr zählt als den Nulleffekt.`,
+    zuklein: () => 'Das Zählrohr zählt nur den Nulleffekt: Bei dieser Wellenlänge kommt noch keine Röntgenstrahlung an. Erhöhe λ.',
+    zugross: () => 'Hier zählt das Zählrohr schon deutlich mehr als den Nulleffekt. Geh zurück, bis die Zählrate gerade eben ansteigt.',
+    weiter: (nm, U) => `Diese Spannung ist schon gemessen. Eingestellt sind jetzt ${U} kV (${nm}); stelle den Drehkristall neu ein.` },
+  wert: (c, U) => Math.round(1240 / U * WACKEL(U, c === 'cu' ? 0.3 : 1.7)),
+  lies: (c, U, l) => `Röhrenspannung: <b>${U} kV</b> · kleinste Wellenlänge, bei der das Zählrohr anspricht: <b>${M(`λ<sub>G</sub> = ${l} pm`)}</b>`,
+  szene: (c, U, lg, z) => { const th = Math.asin(z / 564), cx = 186, cy = 62, r = XRATE(c, U, z);
+    let g = RROHR(6, cy, c, U) + `<path d="M106 ${cy}H${cx - 18}" stroke="#d8c7ff" stroke-width="3" opacity=".7"/><rect x="${cx - 20}" y="${cy - 8}" width="4" height="16" fill="${CL}"/>` + TX(cx - 18, cy + 22, 'Blende', 'middle', 'currentColor', 9);
+    g += `<g transform="rotate(${(-th * 180 / Math.PI).toFixed(1)} ${cx} ${cy})"><rect x="${cx - 2}" y="${cy - 14}" width="5" height="28" fill="#9fd4ff" fill-opacity=".6" stroke="#9fd4ff"/></g>` + TX(cx, cy - 24, 'NaCl-Kristall', 'middle', 'currentColor', 9);
+    const ax = cx + 82 * Math.cos(2 * th), ay = cy - 82 * Math.sin(2 * th);
+    g += `<path d="M${cx} ${cy}L${ax.toFixed(1)} ${ay.toFixed(1)}" stroke="#d8c7ff" stroke-width="${r > 25 ? 2.4 : 0.8}" opacity="${r > 25 ? 0.8 : 0.3}"/><g transform="rotate(${(-2 * th * 180 / Math.PI).toFixed(1)} ${cx} ${cy})"><rect x="${cx + 82}" y="${cy - 6}" width="34" height="12" rx="3" fill="#0b1022" stroke="${CY}" stroke-width="1.6"/></g>` + TX(Math.min(300, ax + 30), Math.max(12, ay - 10), 'Zählrohr', 'middle', CY, 9);
+    g += `<g class="anz"><rect x="208" y="98" width="104" height="24" rx="4" fill="#04101c" stroke="#2c3b66"/>` + TX(260, 115, `${r} 1/s`, 'middle', r > 25 ? CY : CG, 12) + TX(260, 134, 'Zählrate, Nulleffekt 20 1/s', 'middle', 'currentColor', 8.5) + '</g>';
+    g += XPLOT(36, 236, 260, 76, c, U, z, 100) + TX(166, 150, 'bisher aufgenommenes Spektrum', 'middle', 'currentColor', 9.5);
+    return SK(g, 320, 262, 'Röntgenröhre, Blende, Drehkristall und Zählrohr; darunter das Spektrum bis zur eingestellten Wellenlänge'); },
+  dia: { kopf: 'Spannung und Grenzwellenlänge', titel: 'Grenzwellenlänge über der Röhrenspannung für zwei Anoden', xmin: 10, xmax: 35, xt: 5, ymax: 100, yt: 20 }, fit: { cu: { art: 'linie' }, mo: { art: 'linie' } },
+  minText: 'Für die Auswertung brauchst du von jeder Anode mindestens drei Messwerte.',
+  quot: { kopf: `${M('λ<sub>G</sub> · U')} in pm·kV`, f: (U, l) => l * U, nk: 0, text: 'Aus deinen Messwerten: Grenzwellenlänge mal Röhrenspannung.' },
+  fragen: [
+    { q: 'Was fällt beim Vergleich der beiden Anoden auf?', opt: [['Die Grenzwellenlänge ist gleich; sie hängt nur von der Röhrenspannung ab.', null], ['Molybdän hat die kleinere Grenzwellenlänge.', 'Vergleiche in der Tabelle die beiden Spalten bei derselben Spannung.'], ['Die Grenzwellenlänge wächst mit der Spannung.', 'Vergleiche in der Tabelle 15 kV und 35 kV.']], ok: 'Das Anodenmaterial bestimmt nur die scharfen Linien, nicht das Ende des Bremsspektrums.' },
+    { q: 'Warum gibt es überhaupt eine kürzeste Wellenlänge?', opt: [[`Ein Elektron kann höchstens seine ganze Energie ${M('e · U')} an ein einziges Photon abgeben.`, null], ['Der Kristall lässt kürzere Wellen nicht durch.', 'Die Grenze verschiebt sich mit der Röhrenspannung, nicht mit dem Kristall.'], ['Kürzere Wellen werden in der Luft verschluckt.', 'Die Grenze verschiebt sich mit der Röhrenspannung.']], ok: `Für das energiereichste Photon gilt ${M('e · U = h · f = <x-b><x-z>h · c</x-z><x-n>λ<sub>G</sub></x-n></x-b>')}. Das ist der Photoeffekt rückwärts.` },
+    { q: `Wie groß ist das Produkt ${M('λ<sub>G</sub> · U')} ungefähr?`, num: 1240, tol: 50, unit: 'pm·kV', tip: 'Sieh in die zweite Tabelle.', ok: `${M('h = <x-b><x-z>e · U · λ<sub>G</sub></x-z><x-n>c</x-n></x-b>')} ${M('= <x-b><x-z>1,6 · 10⁻¹⁹ C · 1,24 · 10⁻⁶ V·m</x-z><x-n>3 · 10⁸ m/s</x-n></x-b>')} ${M('≈ 6,6 · 10⁻³⁴ J·s')}: wieder das Plancksche Wirkungsquantum.`, no: [[62, 'Das ist eine einzelne Grenzwellenlänge. Gefragt ist das Produkt mit der Spannung.']] },
+    { q: 'Bei Molybdän erscheinen ab 25 kV im Spektrum zwei scharfe Spitzen. Was sind sie?', opt: [['Charakteristische Linien: Übergänge in der Atomhülle des Anodenmaterials.', null], ['Fehler des Zählrohrs.', 'Sie liegen immer bei denselben Wellenlängen, aber nur bei Molybdän.'], ['Noch einmal die Grenzwellenlänge.', 'Die Grenzwellenlänge ist der Anfang des Spektrums.']], ok: 'Mehr dazu im Experiment „Charakteristisches Röntgenspektrum“.' },
+  ] };
+
+/* 2b · Wasserstoffspektrum am Gitterspektrometer */
+const HBAL = { 3: 656.5, 4: 486.3, 5: 434.2, 6: 410.3 }, HFARB = { 3: '#ff5a4a', 4: '#3fd0ff', 5: '#6a7dff', 6: '#a070ff' }, GITT = 1667;
+const HWINK = (n, k) => Math.asin(k * HBAL[n] / GITT) * 180 / Math.PI;
+const BALMER = { teile: [['a', '1. Ordnung'], ['b', '2. Ordnung']], min: 2,
+  x: { sym: 'n', einheit: 'Nr.', name: 'oberes Energieniveau', werte: [3, 4, 5, 6], start: 3, nk: 0, text: n => `Gesucht: die Linie vom Niveau <b>n = ${n}</b> auf n = 2 (${['', '', '', 'rot', 'türkis', 'blau', 'violett'][n]})` }, y: { sym: 'α', einheit: '°', nk: 1 },
+  abgleich: { sym: 'α', einheit: '°', name: 'Winkel des Fernrohrs', min: 10, max: 60, step: 0.2, tol: 0.4, text: z => `Fernrohr bei ${M(`α = ${D(z, 1)}°`)}. Drehe es, bis die gesuchte Linie genau auf dem Fadenkreuz liegt.`,
+    zuklein: () => 'Die gesuchte Linie liegt noch nicht auf dem Fadenkreuz. Vergrößere den Winkel.',
+    zugross: () => 'Du bist über die gesuchte Linie hinaus. Verkleinere den Winkel, bis sie genau auf dem Fadenkreuz liegt.',
+    weiter: (nm, n) => `Diese Linie ist schon gemessen. Gesucht ist jetzt n = ${n} (${nm}); drehe das Fernrohr neu.` },
+  wert: (c, n) => Math.round(HWINK(n, c === 'a' ? 1 : 2) * 10) / 10,
+  lies: (c, n, a) => `Gesuchte Linie: <b>n = ${n} → 2</b>, ${c === 'a' ? '1.' : '2.'} Ordnung · Fernrohr mit der Linie im Fadenkreuz: <b>${M(`α = ${D(a, 1)}°`)}</b>`,
+  szene: (c, n, a, z) => { const k = c === 'a' ? 1 : 2, gx = 132, gy = 150, w = z * Math.PI / 180, fx = gx + 120 * Math.cos(w), fy = gy - 120 * Math.sin(w);
+    let g = `<circle cx="${gx}" cy="${gy}" r="34" fill="#1a2547" stroke="${CL}" stroke-width="1.4"/>`;
+    for (let t = 0; t < 360; t += 10) { const q = t * Math.PI / 180; g += `<path d="M${(gx + 34 * Math.cos(q)).toFixed(1)} ${(gy - 34 * Math.sin(q)).toFixed(1)}L${(gx + 30 * Math.cos(q)).toFixed(1)} ${(gy - 30 * Math.sin(q)).toFixed(1)}" stroke="${CL}" stroke-width=".8"/>`; }
+    g += `<rect x="8" y="${gy - 12}" width="22" height="24" rx="4" fill="#3a1830" stroke="#ff8ab0" stroke-width="1.4"/>` + TX(19, gy + 26, 'H₂-Röhre', 'middle', 'currentColor', 9) + `<rect x="36" y="${gy - 7}" width="62" height="14" fill="#1a2547" stroke="${CL}"/>` + TX(67, gy - 12, 'Spalt, Kollimator', 'middle', 'currentColor', 9) + `<path d="M98 ${gy}H${gx}" stroke="#ffc8e0" stroke-width="2.5" opacity=".7"/>`;
+    g += `<rect x="${gx - 2}" y="${gy - 14}" width="4" height="28" fill="#9fd4ff"/>` + TX(gx, gy + 48, 'Gitter, 600 Striche je mm', 'middle', 'currentColor', 9) + DASH(gx, gy, gx + 150, gy, '#55638c');
+    g += `<path d="M${gx + 44} ${gy}A44 44 0 0 0 ${(gx + 44 * Math.cos(w)).toFixed(1)} ${(gy - 44 * Math.sin(w)).toFixed(1)}" fill="none" stroke="${CB}" stroke-width="1.3"/>` + TX(gx + 56 * Math.cos(w / 2), gy - 56 * Math.sin(w / 2) + 4, `${D(z, 1)}°`, 'middle', CB, 10);
+    g += `<g transform="rotate(${-z} ${gx} ${gy})"><rect x="${gx + 60}" y="${gy - 8}" width="70" height="16" rx="3" fill="#1a2547" stroke="${CY}" stroke-width="1.6"/><rect x="${gx + 130}" y="${gy - 5}" width="10" height="10" fill="#0b1022" stroke="${CY}"/></g>` + TX(fx + 6, fy - 12, 'Fernrohr', 'start', CY, 9.5);
+    const ox = 262, oy = 214, R = 40; g += `<defs><clipPath id="okl"><circle cx="${ox}" cy="${oy}" r="${R}"/></clipPath></defs><circle cx="${ox}" cy="${oy}" r="${R}" fill="#020409" stroke="${CL}" stroke-width="1.6"/><g clip-path="url(#okl)">`;
+    [3, 4, 5, 6].forEach(m => [1, 2].forEach(o => { const d = (HWINK(m, o) - z) * 14; if (Math.abs(d) < R + 4) g += `<rect x="${(ox + d - 1.6).toFixed(1)}" y="${oy - R}" width="3.2" height="${2 * R}" fill="${HFARB[m]}" opacity="${o === 1 ? 0.95 : 0.6}"/>`; }));
+    g += `</g><path d="M${ox} ${oy - R}V${oy + R}M${ox - R} ${oy}H${ox + R}" stroke="#e8eefc" stroke-width=".8"/>` + TX(ox, oy - R - 6, 'Blick ins Fernrohr', 'middle', 'currentColor', 9);
+    return SK(g, 320, 262, 'Gitterspektrometer von oben: Wasserstoffröhre, Spalt, Gitter auf dem Drehtisch und schwenkbares Fernrohr; rechts unten der Blick ins Fernrohr mit Fadenkreuz'); },
+  dia: { kopf: 'Linie und Ablenkwinkel', titel: 'Ablenkwinkel über dem oberen Energieniveau für die 1. und 2. Ordnung', xmin: 2, xmax: 6, xt: 1, ymax: 60, yt: 10 }, fit: { a: { art: 'linie' }, b: { art: 'linie' } },
+  minText: 'Für die Auswertung brauchst du in jeder Ordnung mindestens zwei Linien.',
+  quot: { kopf: `${M('λ')} in nm`, f: (n, a, k) => GITT * Math.sin(a * Math.PI / 180) / (k === 'a' ? 1 : 2), nk: 0, text: `Aus deinen Messwerten: ${M('λ = <x-b><x-z>g · sin α</x-z><x-n>k</x-n></x-b>')} mit ${M('g = 1667 nm')} und der Ordnung ${M('k')}.` },
+  fragen: [
+    { q: 'Welche Wellenlänge hat die rote Linie (n = 3)?', num: 656, tol: 6, unit: 'nm', tip: 'Sieh in die zweite Tabelle.', ok: 'Die rote Wasserstofflinie liegt bei 656 nm.', no: [[328, 'Bei der 2. Ordnung musst du durch 2 teilen, nicht zweimal.']] },
+    { q: 'Welche Energie hat ein Photon der roten Linie?', opt: [['1,89 eV, genau die Differenz der Niveaus n = 3 und n = 2', null], ['13,6 eV', `Rechne ${M('E = <x-b><x-z>h · c</x-z><x-n>λ</x-n></x-b>')} mit ${M('h · c = 1240 eV·nm')}.`], ['656 eV', `Rechne ${M('E = <x-b><x-z>h · c</x-z><x-n>λ</x-n></x-b>')} mit ${M('h · c = 1240 eV·nm')}.`]], ok: `${M('E<sub>3</sub> − E<sub>2</sub> = −1,51 eV − (−3,40 eV)')} ${M('= 1,89 eV')} mit ${M('E<sub>n</sub> = −<x-b><x-z>13,6 eV</x-z><x-n>n²</x-n></x-b>')}.` },
+    { q: 'Warum liefert die 2. Ordnung dieselbe Wellenlänge, obwohl der Winkel größer ist?', opt: [['In der 2. Ordnung ist der Gangunterschied zweier Strahlen zwei Wellenlängen; man teilt durch k = 2.', null], ['Weil die Linie in der 2. Ordnung schwächer ist.', 'Die Helligkeit spielt für die Lage keine Rolle.'], ['Zufall.', 'Sieh dir die Formel über der zweiten Tabelle an.']], ok: 'Die 2. Ordnung ist genauer: Der größere Winkel lässt sich mit kleinerem relativem Fehler ablesen.' },
+    { q: 'Was bestätigt die Messung?', opt: [[`Die Linien entstehen bei Übergängen auf das Niveau n = 2; die gemessenen Energien passen zu ${M('E<sub>n</sub> = −<x-b><x-z>13,6 eV</x-z><x-n>n²</x-n></x-b>')}.`, null], ['Wasserstoff sendet alle Farben aus.', 'Im Fernrohr erscheinen nur einzelne Linien.'], ['Die Energie der Elektronen ist beliebig.', 'Nur ganz bestimmte Wellenlängen kommen vor.']], ok: 'Das Energieniveauschema aus dem Atommodell der Quantenphysik ist damit experimentell geprüft. Johann Balmer fand die Regel 1885, ohne sie erklären zu können.' },
+  ] };
+
+/* 2c · Emission und Absorption: die Natriumflamme */
+const NATR = (() => { const Q = { na: 'Natriumdampflampe', w: 'Glühlampe', x: 'Lampe aus' }, F = { '0': 'Brenner aus', o: 'Flamme ohne Salz', s: 'Flamme mit Kochsalz' };
+  const beob = s => s.b === 'sch' ? (s.q === 'x' ? (s.f === 's' ? 'Flamme leuchtet gelb, kein Schatten' : 'Schirm dunkel') : s.f === 's' ? (s.q === 'na' ? 'dunkler Schatten der Flamme' : 'kaum ein Schatten') : s.q === 'na' ? 'Schirm gleichmäßig gelb' : 'Schirm gleichmäßig weiß')
+    : s.q === 'x' ? (s.f === 's' ? 'helle gelbe Linie bei 589 nm' : 'kein Spektrum') : s.q === 'na' ? (s.f === 's' ? 'gelbe Linie deutlich schwächer' : 'eine gelbe Linie bei 589 nm') : s.f === 's' ? 'Regenbogen mit dunkler Linie bei 589 nm' : 'lückenloser Regenbogen';
+  return { gruppen: [{ k: 'q', name: 'Lichtquelle', opt: [['na', 'Natriumdampflampe'], ['w', 'Glühlampe (weiß)'], ['x', 'Lampe aus']] }, { k: 'f', name: 'Brenner', opt: [['0', 'aus'], ['o', 'Flamme ohne Salz'], ['s', 'Flamme mit Kochsalz']] }, { k: 'b', name: 'Beobachtet wird', opt: [['sch', 'Schatten auf dem Schirm'], ['sp', 'Spektrum hinter dem Gitter']] }],
+    szene: s => { const lc = s.q === 'na' ? '#ffd23e' : s.q === 'w' ? '#ffffff' : null; let g = '';
+      g += `<rect x="8" y="70" width="40" height="46" rx="6" fill="#1a2547" stroke="${CL}" stroke-width="1.4"/>` + (lc ? `<rect x="40" y="82" width="8" height="22" fill="${lc}"/>` : '') + TX(6, 130, Q[s.q], 'start', 'currentColor', 9);
+      const bx = 112; g += `<path d="M${bx - 6} 150h12v-34h-12Z" fill="#3a4466" stroke="#0b1022"/><path d="M${bx - 16} 152h32" stroke="#3a4466" stroke-width="4"/>` + TX(bx, 168, 'Bunsenbrenner', 'middle', 'currentColor', 9);
+      if (s.f !== '0') g += `<path d="M${bx} 116c-12-10-10-30 0-52c10 22 12 42 0 52Z" fill="${s.f === 's' ? '#ffc52e' : '#5aa2ff'}" fill-opacity="${s.f === 's' ? 0.85 : 0.45}"/>` + (s.f === 's' ? TX(bx + 18, 70, 'NaCl', 'start', '#ffc52e', 9) : '');
+      if (lc) g += `<path d="M48 93H${s.b === 'sch' ? 268 : 170}" stroke="${lc}" stroke-width="10" opacity=".22"/>`;
+      if (s.b === 'sch') { const sh = s.f === 's' && s.q === 'na', fa = s.q === 'x' ? '#0b1022' : lc; g += `<rect x="268" y="40" width="12" height="120" fill="${fa}" fill-opacity="${s.q === 'x' ? 1 : 0.55}" stroke="${CL}"/>` + (sh ? `<path d="M274 128c-8-14-6-38 0-64c6 26 8 50 0 64Z" fill="#101626"/>` : s.f === 's' && s.q === 'w' ? `<path d="M274 128c-8-14-6-38 0-64c6 26 8 50 0 64Z" fill="#000" opacity=".08"/>` : '') + TX(274, 176, 'Schirm', 'middle', 'currentColor', 9); }
+      else { g += `<rect x="168" y="80" width="6" height="26" fill="#1a2547" stroke="${CL}"/>` + TX(171, 74, 'Spalt', 'middle', 'currentColor', 9) + `<rect x="196" y="78" width="4" height="30" fill="#9fd4ff"/>` + TX(198, 120, 'Gitter', 'middle', 'currentColor', 9);
+        const sx = 214, sw = 98, sy = 150, X = l => sx + (l - 400) / 300 * sw; g += `<rect x="${sx}" y="${sy}" width="${sw}" height="26" fill="#05070d" stroke="${CL}"/>`;
+        const kont = s.q === 'w', lin = s.q === 'na' || (s.q === 'x' && s.f === 's'), dunkel = s.q === 'w' && s.f === 's', schw = s.q === 'na' && s.f === 's';
+        if (kont) { g += `<defs><linearGradient id="rgb13" x1="0" x2="1"><stop offset="0" stop-color="#7a3cff"/><stop offset=".25" stop-color="#3060ff"/><stop offset=".45" stop-color="#2fd07a"/><stop offset=".63" stop-color="#ffe03a"/><stop offset=".8" stop-color="#ff8a2a"/><stop offset="1" stop-color="#ff2a2a"/></linearGradient></defs><rect x="${sx}" y="${sy}" width="${sw}" height="26" fill="url(#rgb13)" opacity=".85"/>`; if (dunkel) g += `<rect x="${(X(589) - 1.3).toFixed(1)}" y="${sy}" width="2.6" height="26" fill="#000"/>`; }
+        if (lin) g += `<rect x="${(X(589) - 1.5).toFixed(1)}" y="${sy}" width="3" height="26" fill="#ffd23e" opacity="${schw ? 0.35 : 1}"/>`;
+        g += TX(X(589), sy + 38, '589 nm', 'middle', 'currentColor', 8.5) + TX(sx + sw / 2, sy - 8, 'Schirm', 'middle', 'currentColor', 9); }
+      return SK(g + ANZ(70, 222, 180, beob(s), 'Beobachtung'), 320, 250, 'Lampe, Bunsenbrenner mit Flamme und Schirm, wahlweise mit Spalt und Gitter für das Spektrum'); },
+    zeile: s => [Q[s.q], F[s.f], beob(s)], kopf: ['Licht', 'Brenner', 'Beobachtung'], min: 5,
+    fertig: l => l.length >= 5 && l.some(s => s.q === 'na' && s.f === 's' && s.b === 'sch') && l.some(s => s.q === 'w' && s.f === 's' && s.b === 'sp') && l.some(s => s.q === 'x' && s.f === 's' && s.b === 'sp'),
+    minText: 'Für die Auswertung brauchst du mindestens fünf Beobachtungen, darunter: Natriumlampe mit Salzflamme auf dem Schirm, weißes Licht durch die Salzflamme im Spektrum und die Salzflamme allein im Spektrum.',
+    fragen: [
+      { q: 'Warum wirft die Salzflamme im Licht der Natriumlampe einen dunklen Schatten?', opt: [['Die Natriumatome in der Flamme absorbieren genau die Photonen, die Natriumatome aussenden.', null], ['Der Rauch der Flamme ist undurchsichtig.', 'Ohne Salz wirft dieselbe Flamme keinen Schatten.'], ['Die Flamme ist heißer als die Lampe.', 'Ohne Salz wirft dieselbe Flamme keinen Schatten.']], ok: 'Das heißt Resonanzabsorption: Ein Photon wird nur aufgenommen, wenn seine Energie genau zu einem Übergang im Atom passt.' },
+      { q: 'Woher kommt die dunkle Linie im Spektrum des weißen Lichts?', opt: [['Die Natriumatome nehmen Licht von 589 nm auf und geben es in alle Richtungen wieder ab; in Strahlrichtung fehlt es.', null], ['Das Gitter ist an dieser Stelle verschmutzt.', 'Ohne Salzflamme ist die Linie weg.'], ['Weißes Licht enthält diese Farbe nicht.', 'Ohne Salzflamme ist das Spektrum lückenlos.']], ok: 'Absorption und Emission gehören zusammen: Die Flamme allein leuchtet genau bei derselben Wellenlänge.' },
+      { q: 'Welche Energie haben die Photonen der Natriumlinie?', num: 2.1, tol: 0.05, unit: 'eV', tip: `Rechne ${M('E = <x-b><x-z>1240 eV·nm</x-z><x-n>589 nm</x-n></x-b>')}.`, ok: 'Rund 2,1 eV: Das ist der Abstand zwischen dem Grundzustand und dem ersten angeregten Zustand des Natriumatoms.', no: [[589, 'Das ist die Wellenlänge in nm. Gefragt ist die Energie.']] },
+      { q: 'Was verraten dunkle Linien im Spektrum der Sonne?', opt: [['Welche Elemente in der kühleren Gashülle der Sonne vorkommen.', null], ['Dass die Sonne an diesen Stellen nicht leuchtet.', 'Die Linien entstehen auf dem Weg durch die Gashülle.'], ['Dass die Sonne kalt ist.', 'Die Linien entstehen auf dem Weg durch die Gashülle.']], ok: 'Joseph von Fraunhofer zählte schon 1814 Hunderte solcher Linien. Gustav Kirchhoff und Robert Bunsen erklärten sie 1859 mit genau diesem Versuch.' },
+    ] }; })();
+
+/* 2d · Charakteristisches Röntgenspektrum */
+const XCHAR = (() => { const A = { cu: 'Kupfer', mo: 'Molybdän' };
+  const linien = (a, U) => U > XLIN[a].k + 0.5 ? `Kα ${XLIN[a].a} pm, Kβ ${XLIN[a].b} pm` : 'keine Linien';
+  return { gruppen: [{ k: 'a', name: 'Anode der Röntgenröhre', opt: [['cu', 'Kupfer'], ['mo', 'Molybdän']] }, { k: 'u', name: 'Röhrenspannung', opt: [['15', '15 kV'], ['20', '20 kV'], ['25', '25 kV'], ['35', '35 kV']] }],
+    szene: s => { const U = +s.u; let g = RROHR(6, 56, s.a, U) + `<path d="M106 56H160" stroke="#d8c7ff" stroke-width="3" opacity=".7"/><rect x="160" y="44" width="5" height="24" fill="#9fd4ff" fill-opacity=".6" stroke="#9fd4ff"/>` + TX(162, 36, 'Drehkristall', 'middle', 'currentColor', 9) + `<rect x="200" y="30" width="34" height="12" rx="3" fill="#0b1022" stroke="${CY}" stroke-width="1.6" transform="rotate(-20 200 36)"/>` + TX(262, 26, 'Zählrohr', 'middle', CY, 9) + TX(250, 70, 'Der Kristall dreht sich,', 'middle', 'currentColor', 9) + TX(250, 82, 'das Zählrohr folgt.', 'middle', 'currentColor', 9);
+      g += XPLOT(36, 226, 260, 104, s.a, U, 170, 170) + TX(166, 100, 'aufgenommenes Spektrum', 'middle', 'currentColor', 9.5);
+      return SK(g, 320, 254, 'Röntgenröhre mit Drehkristall und Zählrohr, darunter das aufgenommene Spektrum'); },
+    zeile: s => [A[s.a], s.u + ' kV', linien(s.a, +s.u), Math.round(1240 / +s.u) + ' pm'], kopf: ['Anode', 'Spannung', 'scharfe Linien', 'λ<sub>G</sub>'], min: 5,
+    fertig: l => l.length >= 5 && l.some(s => s.a === 'cu') && l.some(s => s.a === 'mo' && +s.u <= 20) && l.some(s => s.a === 'mo' && +s.u >= 25),
+    minText: 'Für die Auswertung brauchst du mindestens fünf Spektren, darunter Kupfer und Molybdän bei kleiner und großer Spannung.',
+    fragen: [
+      { q: 'Hängt die Lage der scharfen Linien von der Röhrenspannung ab?', opt: [['Nein, nur vom Material der Anode.', null], ['Ja, sie wandern mit der Grenzwellenlänge.', 'Vergleiche Molybdän bei 25 kV und 35 kV.'], ['Ja, sie werden mit der Spannung langwelliger.', 'Vergleiche Molybdän bei 25 kV und 35 kV.']], ok: 'Deshalb heißen sie charakteristisch: Sie sind der Fingerabdruck des Anodenmaterials. Henry Moseley ordnete damit 1913 die Elemente nach ihrer Kernladung.' },
+      { q: 'Warum fehlen die Linien von Molybdän bei 15 kV und 20 kV?', opt: [['Die Elektronen müssen ein Elektron aus der innersten Schale herausschlagen; dafür reicht ihre Energie noch nicht.', null], ['Molybdän leuchtet nur bei hoher Temperatur.', 'Es kommt auf die Energie der einzelnen Elektronen an.'], ['Der Kristall ist zu klein.', 'Bei Kupfer erscheinen die Linien schon bei 15 kV.']], ok: 'Bei Molybdän braucht man dafür rund 20 keV, bei Kupfer nur rund 9 keV.' },
+      { q: 'Wie entsteht die Kα-Linie?', opt: [['Ein Elektron aus der zweiten Schale füllt das Loch in der innersten Schale und sendet die Energiedifferenz als Photon aus.', null], ['Die Elektronen werden in der Anode abgebremst.', 'Das erzeugt das lückenlose Bremsspektrum.'], ['Der Kristall sendet sie aus.', 'Der Kristall zerlegt nur die Strahlung nach Wellenlängen.']], ok: 'Kβ entsteht, wenn das Elektron aus der dritten Schale kommt; der Energiesprung ist größer, die Wellenlänge kleiner.' },
+      { q: 'Welche Energie hat ein Photon der Kα-Linie von Molybdän (71 pm)?', num: 17.5, tol: 0.5, unit: 'keV', tip: `Rechne ${M('E = <x-b><x-z>1240 keV·pm</x-z><x-n>λ</x-n></x-b>')}.`, ok: 'Rund 17,5 keV, gut tausendmal so viel wie bei sichtbarem Licht.', no: [[71, 'Das ist die Wellenlänge.']] },
+    ] }; })();
+
 /* Kapitel der Klassenseite physik13.html mit ihren Experimenten */
 const KAP = [
-  { nr: 1, titel: 'Grundideen der Quantenphysik', href: 'quanten.html', labs: ['b1', 'q1'], heim: [] },
-  { nr: 2, titel: 'Ein Atommodell der Quantenphysik', href: 'atommodell.html', labs: ['h1'], heim: [] },
+  { nr: 1, titel: 'Grundideen der Quantenphysik', href: 'quanten.html', labs: ['b1', 'q1', 'p1', 'x1'], heim: [] },
+  { nr: 2, titel: 'Ein Atommodell der Quantenphysik', href: 'atommodell.html', labs: ['h1', 'w1', 'n1', 'k1'], heim: [] },
   { nr: 3, titel: 'Aufbau der Materie', href: 'teilchen.html', labs: ['r1'], heim: [] },
   { nr: 5, titel: 'Radioaktivität und Kernenergie', href: 'radioaktiv.html', labs: ['z1'], heim: ['e1', 'e2'] },
 ];
@@ -694,6 +872,26 @@ const LABS = [
     frage: 'Was geschieht, wenn Elektronen einzeln durch einen Doppelspalt geschickt werden?',
     los: ['Elektronen treffen einzeln auf einen Doppelspalt; dahinter registriert ein Schirm jeden Treffer. Wähle, wie viele Elektronen registriert werden.', 'Vergleiche: beide Spalte offen, nur einer offen, beide offen mit Messung des Wegs.', 'Trage mindestens sieben Beobachtungen ein.'],
     dahinter: `Die Wellenfunktion ${M('ψ')} beschreibt das Verhalten eines Quantenobjekts; ${M('|ψ|²')} gibt die Wahrscheinlichkeit an, es an einem Ort nachzuweisen. Die Treffer sind hier mit einem festen Zufallsgenerator nach dieser Verteilung gezogen.`, pfad: { name: 'Quanten-Werkstatt', href: 'quanten.html' } },
+  { id: 'p1', titel: 'Der Photoeffekt: Bestimmung des Planckschen Wirkungsquantums', h1: 'Photoeffekt und Wirkungsquantum', lb: '1', art: 'Demonstrationsexperiment', bauen: r => MESSLABOR(r, FOTO),
+    frage: 'Wie hängt die Energie der Elektronen, die Licht aus einem Metall löst, von der Frequenz des Lichts ab?',
+    los: ['Eine Quecksilberdampflampe beleuchtet über Linse und Farbfilter die Kathode einer Photozelle. Wähle die Kathode und mit dem oberen Regler die Spektrallinie.', 'Erhöhe mit dem unteren Regler die Gegenspannung, bis der Zeiger des Messverstärkers gerade auf null steht. Dann erreicht auch das schnellste Elektron die Anode nicht mehr. Drücke „Messen“.', 'Miss bei mindestens drei Linien, dann dasselbe mit der anderen Kathode.'],
+    dahinter: `Ein Photon gibt seine ganze Energie ${M('h · f')} an ein Elektron ab. Davon geht die Austrittsarbeit ${M('W')} ab; der Rest ist die größte Bewegungsenergie, die die Gegenspannung gerade aufhebt: ${M('e · U = h · f − W')}. Gerechnet ist mit ${M('e = 1,6 · 10⁻¹⁹ C')}; die Messwerte schwanken leicht wie bei einer echten Messung.`, pfad: { name: 'Quanten-Werkstatt', href: 'quanten.html' } },
+  { id: 'x1', titel: 'Das Röntgen-Bremsspektrum: Bestimmung des Planckschen Wirkungsquantums', h1: 'Röntgen-Bremsspektrum', lb: '1', art: 'Demonstrationsexperiment', bauen: r => MESSLABOR(r, XBREMS),
+    frage: 'Wo endet das Spektrum einer Röntgenröhre zu kurzen Wellenlängen hin, und wovon hängt das ab?',
+    los: ['Die Röntgenstrahlung einer Röhre fällt auf einen drehbaren NaCl-Kristall; ein Zählrohr misst, wie viel Strahlung unter dem passenden Winkel reflektiert wird. Wähle die Anode und die Röhrenspannung.', 'Stelle den Drehkristall von kleinen Wellenlängen aus höher, bis das Zählrohr gerade mehr zählt als den Nulleffekt. Drücke „Messen“.', 'Miss bei mindestens drei Spannungen, dann dasselbe mit der anderen Anode.'],
+    dahinter: `Am Kristall wird nur die Wellenlänge reflektiert, für die die Bragg-Bedingung ${M('2 · d · sin θ = λ')} gilt (NaCl: ${M('d = 282 pm')}). So zerlegt der Drehkristall die Strahlung wie ein Gitter. Für die Grenzwellenlänge gilt ${M('e · U = <x-b><x-z>h · c</x-z><x-n>λ<sub>G</sub></x-n></x-b>')} (Duane-Hunt-Gesetz). Dieses Experiment gehört in die Hand der Lehrkraft.`, pfad: { name: 'Quanten-Werkstatt', href: 'quanten.html' } },
+  { id: 'w1', titel: 'Das Wasserstoffspektrum am Gitterspektrometer', h1: 'Wasserstoffspektrum', lb: '2', art: 'Demonstrationsexperiment', bauen: r => MESSLABOR(r, BALMER),
+    frage: 'Bei welchen Wellenlängen leuchtet Wasserstoff, und passt das zum Energieniveauschema?',
+    los: ['Das Licht einer Wasserstoffröhre fällt durch Spalt und Kollimator auf ein Gitter. Wähle die Ordnung und mit dem oberen Regler die gesuchte Linie.', 'Drehe das Fernrohr mit dem unteren Regler, bis die Linie genau auf dem Fadenkreuz liegt, und drücke „Messen“.', 'Miss in jeder Ordnung mindestens zwei Linien.'],
+    dahinter: `Am Gitter gilt für die Maxima ${M('g · sin α = k · λ')}. Die sichtbaren Linien des Wasserstoffs (Balmer-Serie) entstehen bei Übergängen von ${M('n ≥ 3')} auf ${M('n = 2')}: ${M('<x-b><x-z>h · c</x-z><x-n>λ</x-n></x-b> = E<sub>n</sub> − E<sub>2</sub>')}.`, pfad: { name: 'Atom-Werkstatt', href: 'atommodell.html' } },
+  { id: 'n1', titel: 'Emission und Absorption: die Natriumflamme', h1: 'Natriumflamme', lb: '2', art: 'Demonstrationsexperiment', bauen: r => BEOB(r, NATR),
+    frage: 'Nehmen Atome Licht derselben Wellenlänge auf, die sie selbst aussenden?',
+    los: ['Eine Lampe beleuchtet einen Schirm; dazwischen steht ein Bunsenbrenner. Wähle Lampe, Flamme und was du beobachtest.', 'Streue Kochsalz in die Flamme und vergleiche Natriumlampe und Glühlampe, auf dem Schirm und im Spektrum.', 'Trage mindestens fünf Beobachtungen ein.'],
+    dahinter: 'Ein Atom kann nur Photonen aufnehmen, deren Energie genau zu einem Übergang zwischen zwei seiner Energieniveaus passt, und gibt sie danach in beliebige Richtung wieder ab. Deshalb sind Emissions- und Absorptionslinien eines Elements dieselben.', pfad: { name: 'Atom-Werkstatt', href: 'atommodell.html' } },
+  { id: 'k1', titel: 'Das charakteristische Röntgenspektrum', h1: 'Charakteristisches Röntgenspektrum', lb: '2', art: 'Demonstrationsexperiment', bauen: r => BEOB(r, XCHAR),
+    frage: 'Woraus besteht das Spektrum einer Röntgenröhre, und was verrät es über die Anode?',
+    los: ['Die Strahlung einer Röntgenröhre wird mit Drehkristall und Zählrohr in ihre Wellenlängen zerlegt. Wähle die Anode und die Röhrenspannung.', 'Vergleiche das lückenlose Bremsspektrum und die scharfen Linien.', 'Trage mindestens fünf Spektren ein.'],
+    dahinter: 'Die scharfen Linien entstehen, wenn ein schnelles Elektron ein Elektron aus der innersten Schale eines Anodenatoms herausschlägt und ein Elektron aus einer äußeren Schale das Loch füllt. Die Energiedifferenz der Schalen ist für jedes Element typisch. Dieses Experiment gehört in die Hand der Lehrkraft.', pfad: { name: 'Atom-Werkstatt', href: 'atommodell.html' } },
   { id: 'h1', titel: 'Der Franck-Hertz-Versuch', lb: '2', art: 'Demonstrationsexperiment', bauen: r => MESSLABOR(r, FHV),
     frage: 'Nehmen Atome beim Stoß mit Elektronen beliebige Energiebeträge auf?',
     los: ['Elektronen werden in einer gasgefüllten Röhre beschleunigt; gemessen wird der Strom am Auffänger. Wähle die Röhre.', 'Wähle ein Maximum der Kennlinie, lies seine Spannung ab und trage sie ein.', 'Lies bei jeder Röhre mindestens drei Maxima ab.'],
@@ -705,7 +903,7 @@ const LABS = [
   { id: 'z1', titel: 'Zerfallskurve und Abschirmung mit dem Zählrohr', h1: 'Zerfallskurve aufnehmen', lb: '4', art: 'Demonstrationsexperiment', bauen: r => MESSLABOR(r, ZERF),
     frage: 'Wie nimmt die Aktivität eines kurzlebigen Präparats ab, und ändert eine Abschirmung daran etwas?',
     los: ['Aus einem Isotopengenerator wird frisches Barium-137m gewonnen. Wähle, ob ein Bleiblock vor dem Zählrohr steht.', 'Stelle die Zeit ein, lies die Zählrate ab und trage sie ein.', 'Miss zu mindestens fünf Zeiten, dann dasselbe für die andere Anordnung.'],
-    dahinter: `Für den radioaktiven Zerfall gilt ${M('N = N<sub>0</sub> · (½)<sup><x-b><x-z>t</x-z><x-n>T</sup></x-n></x-b>')}; die Zählrate nimmt auf dieselbe Weise ab. Jede Zählung schwankt zufällig, deshalb liegen die Messpunkte nicht genau auf der Kurve. Dieses Experiment gehört in die Hand der Lehrkraft.`, pfad: { name: 'Strahlungs-Werkstatt', href: 'radioaktiv.html' } },
+    dahinter: `Für den radioaktiven Zerfall gilt ${M('N = N<sub>0</sub> · (½)<sup><x-b><x-z>t</x-z><x-n>T</x-n></x-b></sup>')}; die Zählrate nimmt auf dieselbe Weise ab. Jede Zählung schwankt zufällig, deshalb liegen die Messpunkte nicht genau auf der Kurve. Dieses Experiment gehört in die Hand der Lehrkraft.`, pfad: { name: 'Strahlungs-Werkstatt', href: 'radioaktiv.html' } },
 ];
 
 /* ---------- Ansichten ---------- */
