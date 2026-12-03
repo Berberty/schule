@@ -380,6 +380,7 @@ x-b{display:inline-flex;flex-direction:column;align-items:stretch;vertical-align
 x-z{display:block;padding:0 .12em .05em;border-bottom:1.2px solid currentColor}
 x-n{display:block;padding:.05em .12em 0}
 th x-b,.mt x-b{font-size:.88em}
+sup x-b,sub x-b{font-size:.85em;margin:0 .05em}
 </style>
 </head>
 <body>
@@ -477,18 +478,18 @@ const SVGT = t => t.replace(/<sub>(.*?)<\/sub>(.*)$/, '<tspan dy="3" font-size="
 const WEITER = wo => `<p class="sm weiter">Die Messung bleibt offen: Jeder weitere Messwert erscheint sofort in ${wo}. <button type="button" class="link" id="hoch">Zum Aufbau ↑</button></p>`;
 /* ---------- Messlabor: zwei Objekte, eine einstellbare Größe, Messtabelle, Diagramm, Auswertung ---------- */
 function MESSLABOR(root, c) {
-  const st = { c: c.teile[0][0], x: c.x.start === undefined ? c.x.min : c.x.start, d: {}, frei: false }; c.teile.forEach(t => st.d[t[0]] = {});
+  const W0 = c.x.werte, AB = c.abgleich, st = { c: c.teile[0][0], x: c.x.start === undefined ? (W0 ? W0[0] : c.x.min) : c.x.start, z: AB ? AB.min : 0, d: {}, frei: false }; c.teile.forEach(t => st.d[t[0]] = {});
   const [TA, TB] = c.teile, xs = k => Object.keys(st.d[k]).map(Number).sort((a, b) => a - b), mit = k => xs(k).filter(x => st.d[k][x] !== null), alle = () => [...new Set([...xs(TA[0]), ...xs(TB[0])])].sort((a, b) => a - b);
   const zelle = (k, x, f, nk) => !(x in st.d[k]) ? '' : st.d[k][x] === null ? (f === null ? c.leer : '') : D(f ? f(x, st.d[k][x], k) : st.d[k][x], nk);
   const tabelle = () => { const X = alle(); if (!X.length) return '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Messwerte.</p>';
     return `<table class="mt"><tr><th>${M(c.x.sym)} in ${c.x.einheit}</th><th>${M(c.y.sym)} in ${c.y.einheit}<br>${TA[1]}</th><th>${M(c.y.sym)} in ${c.y.einheit}<br>${TB[1]}</th></tr>${X.map(x => `<tr${x === st.neu ? ' class="neu"' : ''}><td>${D(x, c.x.nk)}</td><td>${zelle(TA[0], x, null, c.y.nk)}</td><td>${zelle(TB[0], x, null, c.y.nk)}</td></tr>`).join('')}</table>`; };
   /* Diagramm. Mit c.dia.tausch steht die gemessene Größe waagrecht und die eingestellte senkrecht (I-U-Diagramm: I nach rechts, U nach oben, die Steigung ist der Widerstand; Norbert, 03.12.2026).
      xmax/xt gehören immer zur eingestellten Größe c.x, ymax/yt zur gemessenen c.y. */
-  const diagramm = () => { const ax = c.dia, T = !!ax.tausch, hm = T ? ax.ymax : ax.xmax, ht = T ? ax.yt : ax.xt, vm = T ? ax.xmax : ax.ymax, vt = T ? ax.xt : ax.yt, hq = T ? c.y : c.x, vq = T ? c.x : c.y;
-    const X = h => 44 + h * 258 / hm, Y = v => 210 - v * 180 / vm, pt = (k, x) => T ? [st.d[k][x], x] : [x, st.d[k][x]]; let s = '';
-    for (let x = 0; x <= hm + 1e-9; x += ht) s += LN(X(x), Y(0), X(x), Y(vm), '#22305a', 1) + TX(X(x), 226, D(x, 2), 'middle', 'currentColor', 11);
-    for (let y = 0; y <= vm + 1e-9; y += vt) s += LN(X(0), Y(y), X(hm), Y(y), '#22305a', 1) + TX(38, Y(y) + 4, D(y, 2), 'end', 'currentColor', 11);
-    s += LN(X(0), Y(0), X(hm) + 8, Y(0), CL, 1.8) + LN(X(0), Y(0), X(0), Y(vm) - 8, CL, 1.8) + TX(X(hm) + 6, 242, SVGT(`${hq.sym} in ${hq.einheit}`), 'end', 'currentColor', 11) + TX(8, 14, SVGT(`${vq.sym} in ${vq.einheit}`), 'start', 'currentColor', 11);
+  const diagramm = () => { const ax = c.dia, T = !!ax.tausch, hm = T ? ax.ymax : ax.xmax, ht = T ? ax.yt : ax.xt, vm = T ? ax.xmax : ax.ymax, vt = T ? ax.xt : ax.yt, hq = T ? c.y : c.x, vq = T ? c.x : c.y, h0 = T ? 0 : ax.xmin || 0;  /* xmin: waagrechte Achse beginnt nicht bei 0 (03.12.2026) */
+    const X = h => 44 + (h - h0) * 258 / (hm - h0), Y = v => 210 - v * 180 / vm, pt = (k, x) => T ? [st.d[k][x], x] : [x, st.d[k][x]]; let s = '';
+    for (let x = h0; x <= hm + 1e-9; x += ht) s += LN(X(x), Y(0), X(x), Y(vm), '#22305a', 1) + TX(X(x), 226, D(x, 2), 'middle', 'currentColor', 11);
+    for (let y = 0; y <= vm + 1e-9; y += vt) s += LN(X(h0), Y(y), X(hm), Y(y), '#22305a', 1) + TX(38, Y(y) + 4, D(y, 2), 'end', 'currentColor', 11);
+    s += LN(X(h0), Y(0), X(hm) + 8, Y(0), CL, 1.8) + LN(X(h0), Y(0), X(h0), Y(vm) - 8, CL, 1.8) + TX(X(hm) + 6, 242, SVGT(`${hq.sym} in ${hq.einheit}`), 'end', 'currentColor', 11) + TX(8, 14, SVGT(`${vq.sym} in ${vq.einheit}`), 'start', 'currentColor', 11);
     if (ax.diag) { const e = Math.min(hm, vm); s += LN(X(0), Y(0), X(e), Y(e), '#56618a', 1.2, 'stroke-dasharray="2 4"') + TX(X(e) - 4, Y(e) + 14, ax.diag, 'end', '#8e9ac0', 10); }
     c.teile.forEach(([k], i) => { const col = i ? CB : CY, f = c.fit[k], p = mit(k), q = p.filter(x => x > 0 && (!f.bis || x <= f.bis)).map(x => pt(k, x));
       if (f.art === 'gerade' && q.length >= 2) { const m = q.reduce((a, P) => a + P[0] * P[1], 0) / q.reduce((a, P) => a + P[0] * P[0], 0), lim = f.bis ? (T ? Math.max(...q.map(P => P[0])) : f.bis) : hm, xe = Math.min(lim, hm, vm / m); s += LN(X(0), Y(0), X(xe), Y(m * xe), col, 1.6, 'stroke-dasharray="6 4"'); }
@@ -501,35 +502,41 @@ function MESSLABOR(root, c) {
     <div class="card bed"><div class="ctl">
       <div class="chips" role="group" aria-label="Auswahl">${c.teile.map((t, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-c="${t[0]}">${t[1]}</button>`).join('')}</div>
       <p class="sm" id="stl" style="margin:0 0 .3rem"></p>
-      <div class="regler"><button type="button" class="btn ghost" id="um" aria-label="${c.x.name} verringern">−</button><input type="range" id="us" min="${c.x.min}" max="${c.x.max}" step="${c.x.step}" value="${st.x}" aria-label="${c.x.name}"><button type="button" class="btn ghost" id="up" aria-label="${c.x.name} erhöhen">+</button></div>
+      <div class="regler"><button type="button" class="btn ghost" id="um" aria-label="${c.x.name} verringern">−</button><input type="range" id="us" min="${W0 ? 0 : c.x.min}" max="${W0 ? W0.length - 1 : c.x.max}" step="${W0 ? 1 : c.x.step}" value="${W0 ? W0.indexOf(st.x) : st.x}" aria-label="${c.x.name}"><button type="button" class="btn ghost" id="up" aria-label="${c.x.name} erhöhen">+</button></div>${AB ? `<p class="sm" id="zl" style="margin:0 0 .3rem"></p><div class="regler"><button type="button" class="btn ghost" id="zm" aria-label="${AB.name} verringern">−</button><input type="range" id="zs" min="${AB.min}" max="${AB.max}" step="${AB.step}" value="${AB.min}" aria-label="${AB.name}"><button type="button" class="btn ghost" id="zp" aria-label="${AB.name} erhöhen">+</button></div>` : ''}
       <div class="row"><button type="button" class="btn" id="mess">Messen</button><button type="button" class="btn ghost" id="reihe">Ganze Messreihe</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
       <div class="tbw"><div id="tb"></div><button type="button" class="link" id="neu">Neu beginnen</button></div></div></div>
     <div class="card dgc"><h2>${c.dia.kopf}</h2><div id="dg"></div><p class="sm dim" style="margin:0">Gestrichelt: die Linie durch deine Messpunkte.</p></div></div>
     <div class="card"><h2>Auswertung</h2><div id="aw"></div></div>`;
-  const zeig = () => { $('#sz', root).innerHTML = c.szene(st.c, st.x, c.wert(st.c, st.x)); $('#us', root).value = st.x; $('#stl', root).innerHTML = c.x.text(st.x); };
+  const zeig = () => { $('#sz', root).innerHTML = c.szene(st.c, st.x, c.wert(st.c, st.x), st.z); $('#us', root).value = W0 ? W0.indexOf(st.x) : st.x; $('#stl', root).innerHTML = c.x.text(st.x);
+    if (AB) { $('#zs', root).value = st.z; $('#zl', root).innerHTML = AB.text(st.z); } };
   const daten = () => { $('#tb', root).innerHTML = tabelle(); $('#dg', root).innerHTML = diagramm(); const nA = xs(TA[0]).filter(x => x > 0).length, nB = xs(TB[0]).filter(x => x > 0).length;
     if (nA >= c.min && nB >= c.min) { if (!st.frei) { st.frei = true; $('#aw', root).innerHTML = WEITER('Tabelle, Diagramm und Auswertung') + (c.quot ? `<p style="margin:0 0 .4rem">${c.quot.text}</p><div id="qt"></div>` : '') + `<div id="fr">${fragenHtml(c.fragen)}</div>`; } if (c.quot) $('#qt', root).innerHTML = quot(); }
     else { st.frei = false; $('#aw', root).innerHTML = `<p class="sm" style="margin:0">${c.minText}<br>${TA[1]}: ${nA} von ${c.min} · ${TB[1]}: ${nB} von ${c.min}</p>`; } };
-  const rund = x => Math.round(Math.round(x / c.x.step) * c.x.step * 1000) / 1000;
+  const rund = x => W0 ? x : Math.round(Math.round(x / c.x.step) * c.x.step * 1000) / 1000, nachbar = d => { const a = werte(), i = a.indexOf(st.x); return a[Math.max(0, Math.min(a.length - 1, i + d))]; };
+  const zr = z => Math.round(Math.max(AB ? AB.min : 0, Math.min(AB ? AB.max : 0, Math.round(z / (AB ? AB.step : 1)) * (AB ? AB.step : 1))) * 1000) / 1000;
   const mE = (v, nk, e) => D(v, nk) + (e === '°' ? '' : ' ') + e, name = k => c.teile.find(q => q[0] === k)[1], chipAn = () => root.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.c === st.c));
-  const werte = () => { const a = []; for (let x = c.x.min; x <= c.x.max + 1e-9; x = rund(x + c.x.step)) a.push(rund(x)); return a; }, offen = k => werte().filter(x => !(x in st.d[k]));
+  const werte = () => { if (W0) return W0.slice(); const a = []; for (let x = c.x.min; x <= c.x.max + 1e-9; x = rund(x + c.x.step)) a.push(rund(x)); return a; }, offen = k => werte().filter(x => !(x in st.d[k]));
   /* Was wurde abgelesen? Erst die eigene Angabe des Experiments, dann die beschrifteten Anzeigen im Bild, sonst die Größen der Tabelle */
   const gelesen = y => { if (c.lies) return c.lies(st.c, st.x, y); const a = ANZTXT(root); if (a.length >= 2 && a.every(q => q[0])) return a.map(q => `${q[0]}: <b>${q[1]}</b>`).join(' · ');
     return `${c.x.name}: <b>${M(c.x.sym)} = ${mE(st.x, c.x.nk, c.x.einheit)}</b> · ${c.y.name || 'Messwert'}: <b>${y === null ? c.leer : `${M(c.y.sym)} = ${mE(y, c.y.nk, c.y.einheit)}`}</b>`; };
-  const nimm = vor => { const neu = !(st.x in st.d[st.c]), y = c.wert(st.c, st.x); st.d[st.c][st.x] = y; st.neu = st.x; daten(); BLITZ(root); $('#mz', root).innerHTML = `${vor || ''}${neu ? 'Abgelesen und eingetragen' : 'Steht schon in der Tabelle'} (${name(st.c)}) – ${gelesen(y)}`; };
+  const nimm = vor => { if (AB && !st.auto) { const w = c.wert(st.c, st.x); if (st.z < w - 1e-9) { $('#mz', root).innerHTML = AB.zuklein(st.c, st.x, st.z); BLITZ(root); return; } if (st.z > w + AB.tol + 1e-9) { $('#mz', root).innerHTML = AB.zugross(st.c, st.x, st.z); BLITZ(root); return; } }
+    const neu = !(st.x in st.d[st.c]), y = AB ? st.z : c.wert(st.c, st.x); st.d[st.c][st.x] = y; st.neu = st.x; daten(); BLITZ(root); $('#mz', root).innerHTML = `${vor || ''}${neu ? 'Abgelesen und eingetragen' : 'Steht schon in der Tabelle'} (${name(st.c)}) – ${gelesen(y)}`; };
   const halt = () => { if (st.t) clearTimeout(st.t); st.t = 0; const b = $('#reihe', root); if (b) b.textContent = 'Ganze Messreihe'; };
-  const lauf = () => { st.t = 0; if (!root.isConnected) return; const f = offen(st.c); if (!f.length) { halt(); const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); $('#mz', root).innerHTML = `Die Messreihe für „${name(st.c)}“ ist vollständig.${o ? ` Wähle jetzt „${o[1]}“.` : ''}`; return; } st.x = f[0]; zeig(); nimm(); st.t = setTimeout(lauf, 800); };
+  const lauf = () => { st.t = 0; if (!root.isConnected) return; const f = offen(st.c); if (!f.length) { halt(); const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); $('#mz', root).innerHTML = `Die Messreihe für „${name(st.c)}“ ist vollständig.${o ? ` Wähle jetzt „${o[1]}“.` : ''}`; return; } st.x = f[0]; if (AB) st.z = zr(Math.ceil(c.wert(st.c, st.x) / AB.step - 1e-9) * AB.step); zeig(); st.auto = 1; nimm(); st.auto = 0; st.t = setTimeout(lauf, 800); };
   root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.id !== 'reihe') halt();
-    if (t.dataset.c) { st.c = t.dataset.c; chipAn(); zeig(); }
-    else if (t.id === 'um') { st.x = Math.max(c.x.min, rund(st.x - c.x.step)); zeig(); } else if (t.id === 'up') { st.x = Math.min(c.x.max, rund(st.x + c.x.step)); zeig(); }
+    if (t.dataset.c) { st.c = t.dataset.c; if (AB) st.z = AB.min; chipAn(); zeig(); }
+    else if (t.id === 'um') { st.x = W0 ? nachbar(-1) : Math.max(c.x.min, rund(st.x - c.x.step)); if (AB) st.z = AB.min; zeig(); } else if (t.id === 'up') { st.x = W0 ? nachbar(1) : Math.min(c.x.max, rund(st.x + c.x.step)); if (AB) st.z = AB.min; zeig(); }
+    else if (t.id === 'zm' || t.id === 'zp') { st.z = zr(st.z + (t.id === 'zp' ? 1 : -1) * AB.step); zeig(); }
     else if (t.id === 'mess') { let vor = '';   /* schon gemessen? Dann zur nächsten offenen Einstellung, notfalls beim anderen Objekt */
-      if (st.x in st.d[st.c]) { let f = offen(st.c); if (!f.length) { const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); if (!o) { $('#mz', root).innerHTML = 'Alle Einstellungen sind gemessen.'; return; } st.c = o[0]; chipAn(); f = offen(st.c); vor = `Weiter mit „${o[1]}“. `; st.x = f[0]; } else { const g = f.find(x => x > st.x); st.x = g === undefined ? f[0] : g; } zeig(); }
+      if (st.x in st.d[st.c]) { if (AB) st.sprung = 1; let f = offen(st.c); if (!f.length) { const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); if (!o) { $('#mz', root).innerHTML = 'Alle Einstellungen sind gemessen.'; return; } st.c = o[0]; chipAn(); f = offen(st.c); vor = `Weiter mit „${o[1]}“. `; st.x = f[0]; } else { const g = f.find(x => x > st.x); st.x = g === undefined ? f[0] : g; } zeig(); }
+      if (AB && st.sprung) { st.sprung = 0; st.z = AB.min; zeig(); $('#mz', root).innerHTML = vor + AB.weiter(name(st.c), st.x); return; }
       nimm(vor); }
     else if (t.id === 'reihe') { if (st.t) halt(); else { t.textContent = 'Anhalten'; lauf(); } }
     else if (t.id === 'hoch') $('#sz', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else if (t.id === 'neu') { c.teile.forEach(q => st.d[q[0]] = {}); st.x = c.x.start === undefined ? c.x.min : c.x.start; st.neu = null; $('#mz', root).innerHTML = ''; zeig(); daten(); }
+    else if (t.id === 'neu') { c.teile.forEach(q => st.d[q[0]] = {}); st.x = c.x.start === undefined ? (W0 ? W0[0] : c.x.min) : c.x.start; if (AB) st.z = AB.min; st.neu = null; $('#mz', root).innerHTML = ''; zeig(); daten(); }
     else fragenKlick(t, c.fragen, st.d); });
-  $('#us', root).addEventListener('input', ev => { halt(); st.x = rund(+ev.target.value); zeig(); });
+  $('#us', root).addEventListener('input', ev => { halt(); st.x = W0 ? W0[+ev.target.value] : rund(+ev.target.value); if (AB) st.z = AB.min; zeig(); });
+  if (AB) $('#zs', root).addEventListener('input', ev => { halt(); st.z = zr(+ev.target.value); zeig(); });
   zeig(); daten();
 }
 /* Höchster und niedrigster gemessener Wert eines Objekts (für Rückmeldungen mit den eigenen Zahlen) */
@@ -603,7 +610,7 @@ const RCG = { teile: [['a', 'Aufladen'], ['e', 'Entladen']], min: 5,
     { q: 'Welche Spannung liegt beim Entladen nach 10 s noch am Kondensator?', num: 3.7, tol: 0.3, unit: 'V', tip: 'Lies in der Tabelle oder im Diagramm ab.', ok: `Nach der Zeitkonstante ${M('τ = R · C = 10 s')} ist die Spannung auf ${M('<x-b><x-z>1</x-z><x-n>e</x-n></x-b> ≈ 37 %')} gefallen.`, no: [[6.3, 'Das ist der Wert beim Aufladen.']] },
     { q: 'Der Widerstand wird verdoppelt. Wie ändern sich die Kurven?', opt: [['Auf- und Entladen dauern doppelt so lang.', null], ['Auf- und Entladen gehen doppelt so schnell.', 'Ein größerer Widerstand lässt weniger Strom fließen.'], ['Nichts ändert sich.', `Die Zeitkonstante ist ${M('τ = R · C')}.`]], ok: 'Ein größerer Widerstand begrenzt den Strom stärker; die Ladung fließt langsamer auf die Platten und wieder ab.' },
     { q: 'Nach welcher Zeit ist die Spannung beim Entladen auf die Hälfte gefallen?', num: 7, tol: 1, unit: 's', tip: 'Suche im Diagramm die Stelle, an der die Entladekurve 5 V erreicht.', ok: `Die Halbwertszeit ist ${M('τ · ln 2 ≈ 6,9 s')}. Nach jeder weiteren Halbwertszeit halbiert sich die Spannung erneut.`, no: [[10, 'Nach 10 s sind es schon nur noch 37 %.'], [25, 'Die Kurve fällt nicht gleichmäßig. Lies bei 5 V ab.']] },
-    { q: 'Wann ist der Kondensator praktisch vollständig geladen?', opt: [['Nach etwa fünf Zeitkonstanten, hier nach 50 s.', null], ['Sofort nach dem Einschalten.', 'Sieh ins Diagramm: Wie groß ist die Spannung nach 5 s?'], ['Nach genau einer Zeitkonstante.', 'Sieh ins Diagramm: Wie groß ist die Spannung nach 10 s?']], ok: `Die Kurve nähert sich 10 V immer langsamer: ${M('U<sub>C</sub> = U<sub>0</sub> · (1 − <x-b><x-z>e<sup>−t</x-z><x-n>τ</sup></x-n></x-b>)')}. Nach ${M('5 · τ')} fehlen weniger als 1 %.` },
+    { q: 'Wann ist der Kondensator praktisch vollständig geladen?', opt: [['Nach etwa fünf Zeitkonstanten, hier nach 50 s.', null], ['Sofort nach dem Einschalten.', 'Sieh ins Diagramm: Wie groß ist die Spannung nach 5 s?'], ['Nach genau einer Zeitkonstante.', 'Sieh ins Diagramm: Wie groß ist die Spannung nach 10 s?']], ok: `Die Kurve nähert sich 10 V immer langsamer: ${M('U<sub>C</sub> = U<sub>0</sub> · (1 − e<sup><x-b><x-z>−t</x-z><x-n>τ</x-n></x-b></sup>)')}. Nach ${M('5 · τ')} fehlen weniger als 1 %.` },
   ] };
 
 /* 2 · Äquipotentiallinien */
@@ -751,22 +758,125 @@ const GITTER = { teile: [['r', 'rote LED'], ['b', 'blaue LED']], min: 4,
     { q: 'Eine weiße LED wird vor das Gitter gestellt. Was erscheint an der Stelle der Nebenmaxima?', opt: [['Je ein Farbband, innen blau und außen rot.', null], ['Je ein weißer Fleck.', 'Jede Farbe wird um einen anderen Winkel abgelenkt.'], ['Nichts.', 'Weißes Licht enthält viele Farben. Jede wird um einen anderen Winkel abgelenkt.']], ok: 'Das Gitter zerlegt weißes Licht in sein Spektrum. Nur in der Mitte, beim Maximum nullter Ordnung, bleibt das Licht weiß.' },
   ] };
 
+/* ---------- Ergänzungen Oberstufe (03.12.2026): Kondensatorladung, Mikrowellen, weißes Licht am Gitter ---------- */
+const ZINST12 = (mx, my, r, q, unten, skala) => { let g = `<path d="M${(mx - r * Math.sin(0.96)).toFixed(1)} ${(my - r * Math.cos(0.96)).toFixed(1)}A${r} ${r} 0 0 1 ${(mx + r * Math.sin(0.96)).toFixed(1)} ${(my - r * Math.cos(0.96)).toFixed(1)}" fill="none" stroke="${CL}" stroke-width="1.2"/>`;
+  skala.forEach((s, i) => { const w = -0.96 + 1.92 * i / (skala.length - 1); g += `<path d="M${(mx + r * Math.sin(w)).toFixed(1)} ${(my - r * Math.cos(w)).toFixed(1)}L${(mx + (r - 5) * Math.sin(w)).toFixed(1)} ${(my - (r - 5) * Math.cos(w)).toFixed(1)}" stroke="${CL}" stroke-width="1.1"/>` + TX(mx + (r + 7) * Math.sin(w), my - (r + 7) * Math.cos(w) + 3, s, 'middle', 'currentColor', 8); });
+  const w = -0.96 + 1.92 * Math.max(0, Math.min(1, q)); return g + `<path d="M${mx} ${my}L${(mx + (r - 3) * Math.sin(w)).toFixed(1)} ${(my - (r - 3) * Math.cos(w)).toFixed(1)}" stroke="${CY}" stroke-width="2.2" stroke-linecap="round"/><circle cx="${mx}" cy="${my}" r="3" fill="${CL}"/>` + TX(mx, my + 13, unten, 'middle', 'currentColor', 9); };
+const HORN = (x, y, f) => `<rect x="${x}" y="${y - 12}" width="28" height="24" rx="3" fill="#1a2547" stroke="${CL}" stroke-width="1.4"/><path d="M${x + 28} ${y - 6}L${x + 46} ${y - 16}V${y + 16}L${x + 28} ${y + 6}Z" fill="#2c3b66" stroke="${CL}" stroke-width="1.2"/>` + TX(x + 22, y + 30, `Sender ${f}`, 'middle', 'currentColor', 9);
+
+/* 1b · Ladung eines Plattenkondensators */
+const KONDQ = { teile: [['a', 'Abstand 2 mm'], ['b', 'Abstand 4 mm']], min: 4,
+  x: { sym: 'U', einheit: 'V', name: 'Ladespannung', min: 0, max: 200, step: 25, start: 50, nk: 0, text: U => `Ladespannung am Netzgerät: <b>${U} V</b> · Plattenradius 12,5 cm` }, y: { sym: 'Q', einheit: 'nC', nk: 1 },
+  wert: (c, U) => Math.round(U * (c === 'a' ? 0.217 : 0.109) * WACKEL(U / 10, c === 'a' ? 0.5 : 2.1) * 10) / 10,
+  lies: (c, U, Q) => `Ladespannung: <b>${U} V</b> · Anzeige des Ladungsmessgeräts nach dem Umschalten: <b>${M(`Q = ${D(Q, 1)} nC`)}</b>`,
+  szene: (c, U, Q) => { const d = c === 'a' ? 8 : 16, px = 150, n = Math.min(9, Math.round(Q / 5));
+    let g = `<rect x="${px - d / 2 - 6}" y="40" width="6" height="96" rx="2" fill="#c9d3ee"/><rect x="${px + d / 2}" y="40" width="6" height="96" rx="2" fill="#c9d3ee"/><path d="M${px - d / 2 - 3} 136V160M${px + d / 2 + 3} 136V160" stroke="#3a4466" stroke-width="4"/><path d="M${px - 40} 162H${px + 40}" stroke="#3a4466" stroke-width="5"/>` + TX(px, 30, `Plattenkondensator, d = ${c === 'a' ? 2 : 4} mm`, 'middle', 'currentColor', 9.5);
+    for (let i = 0; i < n; i++) { const y = 48 + i * 10; g += TX(px - d / 2 - 14, y + 4, '+', 'middle', CR, 11) + TX(px + d / 2 + 14, y + 4, '−', 'middle', CB, 12); }
+    g += `<rect x="12" y="176" width="100" height="56" rx="6" fill="#1a2547" stroke="${CL}" stroke-width="1.4"/>` + TX(62, 170, 'Netzgerät', 'middle', 'currentColor', 9.5) + `<g class="anz"><rect x="24" y="190" width="76" height="24" rx="4" fill="#04101c" stroke="#2c3b66"/>` + TX(62, 207, `${U} V`, 'middle', CG, 13) + '</g>';
+    g += `<circle cx="160" cy="204" r="5" fill="${CL}"/><path d="M160 204L${U ? 176 : 144} 192" stroke="${CY}" stroke-width="3" stroke-linecap="round"/><circle cx="144" cy="190" r="3" fill="${CL}"/><circle cx="176" cy="190" r="3" fill="${CL}"/>` + TX(160, 226, 'Umschalter', 'middle', 'currentColor', 9) + TX(140, 182, 'laden', 'middle', 'currentColor', 8.5) + TX(182, 182, 'messen', 'middle', 'currentColor', 8.5);
+    g += `<rect x="206" y="176" width="106" height="56" rx="6" fill="#1a2547" stroke="${CL}" stroke-width="1.4"/>` + TX(259, 170, 'Ladungsmessgerät', 'middle', 'currentColor', 9.5) + `<g class="anz"><rect x="220" y="190" width="78" height="24" rx="4" fill="#04101c" stroke="#2c3b66"/>` + TX(259, 207, `${D(Q, 1)} nC`, 'middle', CG, 13) + '</g>';
+    g += `<path d="M${px - d / 2 - 3} 88H70V176M${px + d / 2 + 3} 88H${px + 40}V120H160V199M144 190H112M176 190H206" fill="none" stroke="${CL}" stroke-width="1.3"/>`;
+    return SK(g, 320, 244, 'Plattenkondensator auf Stativen, darunter Netzgerät, Umschalter und Ladungsmessgerät'); },
+  dia: { kopf: 'Spannung und Ladung', titel: 'Ladung über der Spannung für zwei Plattenabstände', xmax: 200, xt: 50, ymax: 50, yt: 10 }, fit: { a: { art: 'gerade' }, b: { art: 'gerade' } },
+  minText: 'Für die Auswertung brauchst du von jedem Abstand mindestens vier Messwerte.',
+  quot: { kopf: `${M('<x-b><x-z>Q</x-z><x-n>U</x-n></x-b>')} in pF`, f: (U, Q) => U ? Q / U * 1000 : 0, nk: 0, text: 'Aus deinen Messwerten: Ladung geteilt durch Spannung, die Kapazität.' },
+  fragen: [
+    { q: 'Wie hängt die Ladung von der Spannung ab?', opt: [['Sie ist proportional: doppelte Spannung, doppelte Ladung.', null], ['Sie wächst mit dem Quadrat der Spannung.', 'Sieh in die zweite Tabelle: Der Quotient bleibt gleich.'], ['Sie hängt nicht von der Spannung ab.', 'Sieh in die erste Tabelle.']], ok: `${M('Q = C · U')}: Der Proportionalitätsfaktor ${M('C')} ist die Kapazität.` },
+    { q: 'Wie groß ist die Kapazität beim Abstand 2 mm?', num: 217, tol: 10, unit: 'pF', tip: 'Sieh in die zweite Tabelle.', ok: `${M('C = ε<sub>0</sub> · <x-b><x-z>A</x-z><x-n>d</x-n></x-b>')} ${M('= 8,85 · 10⁻¹² <x-b><x-z>F</x-z><x-n>m</x-n></x-b>')} ${M('· <x-b><x-z>0,049 m²</x-z><x-n>0,002 m</x-n></x-b> ≈ 217 pF')}.`, no: [[109, 'Das ist der Abstand 4 mm.']] },
+    { q: 'Was bewirkt der doppelte Plattenabstand?', opt: [['Die Kapazität halbiert sich.', null], ['Die Kapazität verdoppelt sich.', 'Vergleiche die Quotienten der beiden Spalten.'], ['Nichts.', 'Vergleiche die Quotienten der beiden Spalten.']], ok: `${M('C ∼ <x-b><x-z>1</x-z><x-n>d</x-n></x-b>')}: Bei gleicher Spannung ist das Feld zwischen weiter entfernten Platten schwächer, es sitzt weniger Ladung auf den Platten.` },
+    { q: 'Die Spannung wird verdoppelt. Wie ändert sich die gespeicherte Energie?', opt: [['Sie vervierfacht sich.', null], ['Sie verdoppelt sich.', `Es gilt ${M('E = ½ · C · U²')}.`], ['Sie bleibt gleich.', `Es gilt ${M('E = ½ · C · U²')}.`]], ok: `Doppelte Spannung heißt doppelte Ladung, die bei doppelter Spannung bewegt wird: ${M('E = ½ · Q · U = ½ · C · U²')}.` },
+  ] };
+
+/* 4b · Mikrowellen: stehende Welle vor einer Metallplatte */
+const MWL = { a: 3.19, b: 2.86 };
+const STEHMW = { teile: [['a', 'Sender 9,4 GHz'], ['b', 'Sender 10,5 GHz']], min: 4,
+  x: { sym: 'k', einheit: 'Nr.', name: 'Nummer des Minimums', min: 1, max: 6, step: 1, start: 1, nk: 0, text: k => `Gesucht: das <b>${k}. Minimum</b>, von der Metallplatte aus gezählt` }, y: { sym: 'd', einheit: 'cm', nk: 2 },
+  abgleich: { sym: 'd', einheit: 'cm', name: 'Abstand des Empfängers von der Platte', min: 0, max: 10, step: 0.05, tol: 0.1, text: z => `Empfänger ${M(`d = ${D(z, 2)} cm`)} vor der Platte. Schiebe ihn von der Platte weg, bis der Zeiger im gesuchten Minimum steht.`,
+    zuklein: () => 'Das gesuchte Minimum ist noch nicht erreicht. Schiebe den Empfänger weiter von der Platte weg und zähle die Minima mit.',
+    zugross: () => 'Du bist über das gesuchte Minimum hinaus. Schiebe den Empfänger zurück, bis der Zeiger gerade im Minimum steht.',
+    weiter: (nm, k) => `Dieses Minimum ist schon gemessen. Gesucht ist jetzt das ${k}. Minimum (${nm}); schiebe den Empfänger neu.` },
+  wert: (c, k) => Math.round(k * MWL[c] / 2 * WACKEL(k, c === 'a' ? 0.8 : 2.4) * 100) / 100,
+  lies: (c, k, d) => `${k}. Minimum: Abstand am Maßstab <b>${M(`d = ${D(d, 2)} cm`)}</b>`,
+  szene: (c, k, dw, z) => { const lam = MWL[c], A = Math.abs(Math.sin(2 * Math.PI * z / lam)), px = 290, s = 22, ex = px - z * s;
+    let g = HORN(8, 90, c === 'a' ? '9,4 GHz' : '10,5 GHz') + `<path d="M56 90H${px}" stroke="#7fb0ff" stroke-width="12" opacity=".08"/>`;
+    g += `<rect x="${px}" y="40" width="8" height="100" fill="#a9b3c6" stroke="#0b1022"/>` + TX(px + 4, 32, 'Metallplatte', 'end', 'currentColor', 9);
+    g += `<path d="M${ex} 84V140" stroke="${CL}" stroke-width="2"/><rect x="${ex - 4}" y="80" width="8" height="12" rx="2" fill="#0b1022" stroke="${CY}" stroke-width="1.6"/>` + TX(ex, 74, 'Empfänger', 'middle', CY, 9);
+    g += `<rect x="${px - 10 * s}" y="142" width="${10 * s}" height="12" fill="#e8dcb6" stroke="#0b1022"/>`;
+    for (let i = 0; i <= 10; i++) g += `<path d="M${px - i * s} 142v${i % 5 ? 5 : 8}" stroke="#0b1022"/>` + (i % 2 ? '' : TX(px - i * s, 166, String(i), 'middle', 'currentColor', 8.5));
+    g += TX(px - 5 * s, 178, 'Maßstab in cm, von der Platte aus', 'middle', 'currentColor', 9) + `<path d="M${ex} 140V150" stroke="${CY}" stroke-width="2"/>`;
+    g += `<rect x="180" y="190" width="132" height="58" rx="6" fill="#1a2547" stroke="${CL}" stroke-width="1.4"/>` + `<g class="anz">` + ZINST12(246, 236, 30, A, 'Empfangssignal', ['0', '', '', '', 'max']) + '</g>';
+    g += `<path d="M${ex} 140C${ex} 186 190 170 196 196" fill="none" stroke="${CL}" stroke-width="1.2"/>` + TX(90, 214, `${D(z, 2)} cm`, 'middle', CG, 13);
+    return SK(g, 320, 256, 'Mikrowellensender vor einer Metallplatte, dazwischen ein verschiebbarer Empfänger über einem Maßstab, unten das Messinstrument'); },
+  dia: { kopf: 'Lage der Minima', titel: 'Abstand der Minima von der Platte über ihrer Nummer für zwei Sender', xmax: 6, xt: 1, ymax: 10, yt: 2 }, fit: { a: { art: 'gerade' }, b: { art: 'gerade' } },
+  minText: 'Für die Auswertung brauchst du von jedem Sender mindestens vier Minima.',
+  quot: { kopf: `${M('<x-b><x-z>d</x-z><x-n>k</x-n></x-b>')} in cm`, f: (k, d) => d / k, nk: 2, text: 'Aus deinen Messwerten: Abstand geteilt durch die Nummer des Minimums.' },
+  fragen: [
+    { q: 'Wie groß ist der Abstand benachbarter Minima?', opt: [['Eine halbe Wellenlänge.', null], ['Eine ganze Wellenlänge.', 'Zwischen zwei Knoten einer stehenden Welle liegt ein Bauch.'], ['Eine Viertelwellenlänge.', 'Das ist der Abstand von Knoten zu Bauch.']], ok: 'Vor der Platte überlagern sich die hinlaufende und die reflektierte Welle zu einer stehenden Welle mit Knoten im Abstand λ/2.' },
+    { q: 'Welche Wellenlänge hat der Sender mit 9,4 GHz?', num: 3.2, tol: 0.12, unit: 'cm', tip: 'Verdopple den Quotienten aus der zweiten Tabelle.', ok: `${M('c = λ · f = 0,032 m · 9,4 · 10⁹ Hz')} ${M('≈ 3,0 · 10⁸ <x-b><x-z>m</x-z><x-n>s</x-n></x-b>')}: Mikrowellen breiten sich mit Lichtgeschwindigkeit aus.`, no: [[1.6, 'Das ist der Abstand zweier Minima, also λ/2.']] },
+    { q: 'Warum liegt direkt an der Platte ein Minimum?', opt: [['Im Metall ist das elektrische Feld null; dort ist immer ein Knoten.', null], ['Die Platte verschluckt die Welle.', 'Dann gäbe es keine stehende Welle.'], ['Zufall.', 'Es liegt bei beiden Sendern an derselben Stelle.']], ok: 'Die reflektierte Welle hat an der Platte einen Phasensprung um π und löscht die ankommende dort aus.' },
+    { q: 'Was zeigt der Vergleich der beiden Sender?', opt: [['Höhere Frequenz, kleinere Wellenlänge, Minima dichter beieinander.', null], ['Beide Sender haben dieselbe Wellenlänge.', 'Vergleiche die Quotienten der beiden Spalten.'], ['Höhere Frequenz, größere Wellenlänge.', 'Vergleiche die Quotienten der beiden Spalten.']], ok: `Es gilt ${M('λ = <x-b><x-z>c</x-z><x-n>f</x-n></x-b>')}: Das Produkt aus Wellenlänge und Frequenz ist bei beiden gleich.` },
+  ] };
+
+/* 4c · Mikrowellen am Doppelspalt */
+const MWDS = { teile: [['d', 'Doppelspalt'], ['e', 'Einzelspalt']], min: 7,
+  x: { sym: 'α', einheit: '°', name: 'Winkel des Empfängers', min: 0, max: 60, step: 5, start: 0, nk: 0, text: a => `Empfänger unter <b>${a}°</b> zur Mittelachse · Wellenlänge 3,2 cm` }, y: { sym: 'S', einheit: 'Skt', nk: 0 },
+  wert: (c, a) => { const s = Math.sin(a * Math.PI / 180), b = Math.PI * 2 * s / 3.2, env = b ? Math.pow(Math.sin(b) / b, 2) : 1, dd = c === 'd' ? Math.pow(Math.cos(Math.PI * 6.4 * s / 3.2), 2) : 1; return Math.round((c === 'd' ? 100 : 45) * env * dd * WACKEL(a, c === 'd' ? 1 : 3)); },
+  szene: (c, a, S) => { const cx = 150, cy = 118, w = a * Math.PI / 180, R = 96;
+    let g = HORN(6, cy, '9,4 GHz') + `<path d="M52 ${cy}H${cx - 2}" stroke="#7fb0ff" stroke-width="16" opacity=".08"/>`;
+    g += c === 'd' ? `<rect x="${cx - 3}" y="48" width="6" height="${cy - 22 - 48}" fill="#a9b3c6"/><rect x="${cx - 3}" y="${cy - 8}" width="6" height="16" fill="#a9b3c6"/><rect x="${cx - 3}" y="${cy + 22}" width="6" height="${188 - cy - 22}" fill="#a9b3c6"/>` : `<rect x="${cx - 3}" y="48" width="6" height="${cy - 7 - 48}" fill="#a9b3c6"/><rect x="${cx - 3}" y="${cy + 7}" width="6" height="${188 - cy - 7}" fill="#a9b3c6"/>`;
+    g += TX(cx, 22, c === 'd' ? 'Doppelspalt: Spalte 2 cm breit, Mitten 6,4 cm auseinander' : 'Einzelspalt: 2 cm breit', 'middle', 'currentColor', 9) + DASH(cx, cy, cx + R + 20, cy, '#55638c');
+    g += `<path d="M${cx} ${cy}L${(cx + R * Math.cos(w)).toFixed(1)} ${(cy - R * Math.sin(w)).toFixed(1)}" stroke="${CL}" stroke-width="2"/><g transform="rotate(${-a} ${cx} ${cy})"><rect x="${cx + R - 6}" y="${cy - 10}" width="22" height="20" rx="3" fill="#0b1022" stroke="${CY}" stroke-width="1.6"/></g>` + TX(Math.min(296, cx + (R + 22) * Math.cos(w)), Math.max(12, cy - (R + 22) * Math.sin(w) - 10), 'Empfänger', 'middle', CY, 9);
+    if (a) g += `<path d="M${cx + 30} ${cy}A30 30 0 0 0 ${(cx + 30 * Math.cos(w)).toFixed(1)} ${(cy - 30 * Math.sin(w)).toFixed(1)}" fill="none" stroke="${CB}" stroke-width="1.3"/>` + TX(cx + 42 * Math.cos(w / 2), cy - 42 * Math.sin(w / 2) + 4, a + '°', 'middle', CB, 10);
+    g += `<rect x="20" y="186" width="120" height="58" rx="6" fill="#1a2547" stroke="${CL}" stroke-width="1.4"/><g class="anz">` + ZINST12(80, 232, 30, S / 100, 'Signal in Skt', ['0', '25', '50', '75', '100']) + '</g>' + TX(230, 214, `S = ${S} Skt`, 'middle', CG, 13);
+    return SK(g, 320, 254, 'Mikrowellensender vor einer Metallwand mit Spalt oder Doppelspalt; ein Empfänger lässt sich auf einem Kreis um die Spalte schwenken'); },
+  dia: { kopf: 'Winkel und Signal', titel: 'Empfangssignal über dem Winkel für Doppelspalt und Einzelspalt', xmax: 60, xt: 10, ymax: 100, yt: 20 }, fit: { d: { art: 'linie' }, e: { art: 'linie' } },
+  minText: 'Für die Auswertung brauchst du von jeder Anordnung mindestens sieben Messwerte.',
+  fragen: [
+    { q: 'Unter welchem Winkel liegt beim Doppelspalt das erste Maximum neben der Mitte?', num: 30, tol: 3, unit: '°', tip: 'Suche in der Tabelle den größten Wert außerhalb von 0°.', ok: 'Bei 30° ist der Gangunterschied der beiden Teilwellen genau eine Wellenlänge.', no: [[15, 'Dort liegt ein Minimum.']] },
+    { q: 'Warum empfängt man beim Doppelspalt unter 15° fast nichts?', opt: [['Der Gangunterschied ist eine halbe Wellenlänge: Die Teilwellen löschen sich aus.', null], ['Der Empfänger steht im Schatten der Wand.', 'Beim Einzelspalt kommt unter 15° noch viel an.'], ['Die Mikrowellen werden dort verschluckt.', 'Beim Einzelspalt kommt unter 15° noch viel an.']], ok: `Minimum bei ${M('d · sin α = <x-b><x-z>λ</x-z><x-n>2</x-n></x-b>')}: ${M('sin α = <x-b><x-z>1,6 cm</x-z><x-n>6,4 cm</x-n></x-b>')}, also ${M('α ≈ 14,5°')}.` },
+    { q: 'Berechne aus dem ersten Maximum die Wellenlänge.', num: 3.2, tol: 0.2, unit: 'cm', tip: `${M('λ = d · sin α')} mit ${M('d = 6,4 cm')}.`, ok: `${M('λ = 6,4 cm · sin 30° = 3,2 cm')}: dieselbe Wellenlänge wie bei der stehenden Welle.`, no: [[6.4, 'Das ist der Abstand der Spaltmitten.']] },
+    { q: 'Was zeigt der Einzelspalt?', opt: [['Ein breites Maximum in der Mitte, das nach außen abfällt, ohne Auslöschung bei 15°.', null], ['Dasselbe Muster wie der Doppelspalt.', 'Vergleiche die beiden Spalten der Tabelle bei 15° und 30°.'], ['Gar kein Signal.', 'Sieh in die Tabelle.']], ok: 'Das Doppelspaltmuster ist das Einzelspaltmuster, durchzogen von den Interferenzstreifen der beiden Spalte.' },
+  ] };
+
+/* 4d · Weißes und farbiges Licht am Gitter */
+const WEISS = (() => { const Q = { w: 'Glühlampe', r: 'rote LED', g: 'grüne LED', b: 'blaue LED' }, LL = { r: [625, '#ff4a3a'], g: [525, '#3fe07a'], b: [465, '#4a7dff'] };
+  const pos = (l, gs, k) => { const s = k * l * 1e-6 * gs; return s >= 1 ? null : Math.tan(Math.asin(s)) * 100; };
+  const beob = s => { const gs = +s.g; if (s.q === 'w') { const o = [1, 2, 3, 4].filter(k => pos(400, gs, k) !== null && pos(400, gs, k) < 150); const ue = pos(780, gs, 2) !== null && pos(400, gs, 3) !== null && pos(780, gs, 2) > pos(400, gs, 3); return `Mitte weiß, Spektren bis ${o.length}. Ordnung` + (ue ? ', 2. und 3. überlappen' : ''); } const p = pos(LL[s.q][0], gs, 1); return `${Q[s.q]}: Linie 1. Ordnung bei ${D(p, 1)} cm`; };
+  return { gruppen: [{ k: 'q', name: 'Lichtquelle', opt: [['w', 'Glühlampe (weiß)'], ['r', 'rote LED'], ['g', 'grüne LED'], ['b', 'blaue LED']] }, { k: 'g', name: 'Gitter', opt: [['100', '100 Striche je mm'], ['300', '300 Striche je mm'], ['600', '600 Striche je mm']] }],
+    szene: s => { const gs = +s.g, sx = 30, sw = 260, sy = 150, X = p => 160 + p * sw / 300; let g = '';
+      g += `<rect x="140" y="20" width="40" height="26" rx="5" fill="#1a2547" stroke="${CL}" stroke-width="1.4"/>` + TX(196, 36, Q[s.q], 'start', 'currentColor', 9) + `<rect x="150" y="56" width="20" height="5" fill="#1a2547" stroke="${CL}"/>` + TX(126, 62, 'Spalt', 'end', 'currentColor', 9) + `<ellipse cx="160" cy="76" rx="16" ry="4" fill="#9fd4ff" fill-opacity=".35" stroke="#9fd4ff"/>` + TX(126, 80, 'Linse', 'end', 'currentColor', 9) + `<rect x="144" y="96" width="32" height="4" fill="#9fd4ff"/>` + TX(126, 102, `Gitter, ${gs} Striche je mm`, 'end', 'currentColor', 9);
+      g += `<rect x="${sx}" y="${sy}" width="${sw}" height="30" fill="#05070d" stroke="${CL}"/>` + TX(160, sy + 46, 'Schirm 1 m hinter dem Gitter, Mitte ±150 cm', 'middle', 'currentColor', 9);
+      const strich = (p, col, op, wd = 3) => p === null || Math.abs(p) > 150 ? '' : `<rect x="${(X(p) - wd / 2).toFixed(1)}" y="${sy}" width="${wd}" height="30" fill="${col}" opacity="${op}"/>`;
+      if (s.q === 'w') { for (let k = 1; k <= 4; k++) for (let l = 400; l <= 780; l += 10) { const p = pos(l, gs, k), c = LL.r[1]; if (p === null) continue; const hue = 270 - (l - 400) / 380 * 270; g += strich(p, `hsl(${hue},95%,58%)`, 0.55 / Math.sqrt(k), 2.2) + strich(-p, `hsl(${hue},95%,58%)`, 0.55 / Math.sqrt(k), 2.2); } g += strich(0, '#ffffff', 1, 4); }
+      else { const [l, col] = LL[s.q]; g += strich(0, col, 1, 4); for (let k = 1; k <= 5; k++) { const p = pos(l, gs, k); g += strich(p, col, 0.9 / Math.sqrt(k)) + strich(p === null ? null : -p, col, 0.9 / Math.sqrt(k)); } }
+      g += `<path d="M160 100L${X(-60)} ${sy}M160 100L${X(60)} ${sy}" stroke="${s.q === 'w' ? '#ffffff' : LL[s.q][1]}" stroke-width="1" opacity=".25"/>` + TX(X(0), sy - 6, '0', 'middle', 'currentColor', 8.5);
+      return SK(g + ANZ(40, 224, 240, beob(s), 'Beobachtung'), 320, 252, 'Lampe, Spalt, Linse und Gitter über einem breiten Schirm, auf dem die Spektren erscheinen'); },
+    zeile: s => [Q[s.q], s.g + '/mm', beob(s)], kopf: ['Licht', 'Gitter', 'Beobachtung'], min: 5,
+    fertig: l => l.length >= 5 && l.some(s => s.q === 'w' && s.g === '100') && l.some(s => s.q === 'w' && s.g === '600') && l.some(s => s.q !== 'w'),
+    minText: 'Für die Auswertung brauchst du mindestens fünf Beobachtungen, darunter weißes Licht an zwei verschiedenen Gittern und eine LED.',
+    fragen: [
+      { q: 'Warum ist das Licht in der Mitte des Schirms weiß?', opt: [['In der 0. Ordnung gibt es für alle Wellenlängen keinen Gangunterschied; alle Farben treffen sich dort.', null], ['Das Gitter lässt in der Mitte nur Weiß durch.', 'Mit einer LED ist die Mitte farbig.'], ['Weißes Licht wird nicht gebeugt.', 'Daneben erscheinen doch die Spektren.']], ok: 'Erst in den höheren Ordnungen fächert das Gitter das Licht nach Wellenlängen auf.' },
+      { q: 'Welche Farbe wird am stärksten abgelenkt?', opt: [['Rot, weil es die größte Wellenlänge hat.', null], ['Violett.', `Für das Maximum gilt ${M('g · sin α = k · λ')}: größere Wellenlänge, größerer Winkel.`], ['Alle gleich stark.', 'Sieh auf den Schirm.']], ok: 'Beim Prisma ist es umgekehrt: Dort wird Violett am stärksten gebrochen.' },
+      { q: 'Warum überlappen beim Gitter mit 100 Strichen je mm die 2. und 3. Ordnung?', opt: [['Das Rot der 2. Ordnung wird weiter abgelenkt als das Violett der 3. Ordnung: 2 · 780 nm > 3 · 400 nm.', null], ['Das Gitter ist zu grob gearbeitet.', 'Es liegt an den Wellenlängen, nicht an der Qualität.'], ['Weil die Lampe zu hell ist.', 'Es liegt an den Wellenlängen.']], ok: 'Deshalb misst man Wellenlängen am besten in der 1. Ordnung oder mit Farbfiltern.' },
+      { q: 'Die rote LED wird mit dem Gitter mit 300 Strichen je mm beobachtet. Wie weit von der Mitte liegt die Linie 1. Ordnung?', num: 19.1, tol: 0.8, unit: 'cm', tip: 'Wähle rote LED und 300 Striche je mm und lies am Schirm ab.', ok: `${M('sin α = 625 nm · 300 mm⁻¹ = 0,1875')}, ${M('α ≈ 10,8°')}, ${M('a = 1 m · tan α ≈ 19,1 cm')}.`, no: [[38, 'Das ist die 2. Ordnung oder das Gitter mit 600 Strichen.']] },
+    ] }; })();
+
 /* Kapitel der Klassenseite physik12.html mit ihren Experimenten */
 const KAP = [
-  { nr: 1, titel: 'Elektrisches Feld und Kondensator', href: 'efeld.html', labs: ['c1', 'a1', 'k1'], heim: [] },
+  { nr: 1, titel: 'Elektrisches Feld und Kondensator', href: 'efeld.html', labs: ['c1', 'a1', 'k1', 'kq'], heim: [] },
   { nr: 2, titel: 'Geladene Teilchen in Feldern', href: 'teilchenbahnen.html', labs: ['m1', 'f1'], heim: ['e2'] },
   { nr: 3, titel: 'Induktion und Schwingungen', href: 'schwingkreis.html', labs: ['i1', 's1'], heim: [] },
-  { nr: 4, titel: 'Elektromagnetische Wellen', href: 'emwellen.html', labs: ['d1', 'l1'], heim: ['e1'] },
+  { nr: 4, titel: 'Elektromagnetische Wellen', href: 'emwellen.html', labs: ['d1', 'sw', 'mg', 'l1', 'wl'], heim: ['e1'] },
 ];
 const LABS = [
   { id: 'c1', titel: 'Auf- und Entladevorgang bei einem RC-Glied', h1: 'Kondensator laden und entladen', lb: '1', art: 'Schülerexperiment', bauen: r => MESSLABOR(r, RCG),
     frage: 'Wie verläuft die Spannung an einem Kondensator, der über einen Widerstand geladen und entladen wird?',
     los: ['Wähle „Aufladen“ oder „Entladen“. Die Uhr startet mit dem Umschalten.', 'Stelle die Zeit ein, lies die Spannung am Kondensator ab und trage den Messwert ein.', 'Miss bei mindestens fünf Zeiten, dann dasselbe für den anderen Vorgang.'],
-    dahinter: `Beim Entladen gilt ${M('U<sub>C</sub> = <x-b><x-z>U<sub>0</sub> · e<sup>−t</x-z><x-n>τ</sup></x-n></x-b>')} mit der Zeitkonstante ${M('τ = R · C')}; hier sind das ${M('10 kΩ · 1000 µF = 10 s')}. Beim Aufladen nähert sich die Spannung auf dieselbe Weise dem Endwert.`, pfad: { name: 'Feld-Werkstatt', href: 'efeld.html' } },
+    dahinter: `Beim Entladen gilt ${M('U<sub>C</sub> = U<sub>0</sub> · e<sup><x-b><x-z>−t</x-z><x-n>τ</x-n></x-b></sup>')} mit der Zeitkonstante ${M('τ = R · C')}; hier sind das ${M('10 kΩ · 1000 µF = 10 s')}. Beim Aufladen nähert sich die Spannung auf dieselbe Weise dem Endwert.`, pfad: { name: 'Feld-Werkstatt', href: 'efeld.html' } },
   { id: 'a1', titel: 'Äquipotentiallinien und Potentialmessungen im elektrischen Feld', h1: 'Äquipotentiallinien messen', lb: '1', art: 'Schülerexperiment', bauen: r => MESSLABOR(r, AEQUI),
     frage: 'Wie ändert sich das Potential zwischen zwei Elektroden, und was verrät das über das Feld?',
     los: ['In einer flachen Wanne mit Wasser liegen zwei Elektroden an 0 V und 10 V. Wähle die Anordnung.', 'Stelle den Abstand der Messspitze ein, lies das Potential ab und trage den Messwert ein.', 'Miss an mindestens fünf Stellen, dann dasselbe mit der anderen Anordnung.'],
-    dahinter: 'Punkte gleichen Potentials liegen auf Äquipotentiallinien; die Feldlinien stehen senkrecht darauf. Je dichter die Äquipotentiallinien, desto größer die Feldstärke. In der flachen Wanne fällt das Potential um den Stift logarithmisch ab, im Raum um eine Kugel dagegen mit <x-b><x-z>1</x-z><x-n>r.</x-n></x-b>', pfad: { name: 'Feld-Werkstatt', href: 'efeld.html' } },
+    dahinter: 'Punkte gleichen Potentials liegen auf Äquipotentiallinien; die Feldlinien stehen senkrecht darauf. Je dichter die Äquipotentiallinien, desto größer die Feldstärke. In der flachen Wanne fällt das Potential um den Stift logarithmisch ab, im Raum um eine Kugel dagegen mit <x-b><x-z>1</x-z><x-n>r</x-n></x-b>.', pfad: { name: 'Feld-Werkstatt', href: 'efeld.html' } },
   { id: 'k1', titel: 'Feldlinienbilder und Feldstärke im Plattenkondensator', h1: 'Feldstärke im Plattenkondensator', lb: '1', art: 'Demonstrationsexperiment', bauen: r => MESSLABOR(r, PLATT),
     frage: 'Wie hängt die Feldstärke zwischen zwei Platten von Spannung und Abstand ab?',
     los: ['Wähle den Plattenabstand und stelle die Spannung ein.', 'Ein Feldstärkemessgerät misst zwischen den Platten. Trage den Messwert ein.', 'Miss bei mindestens vier Spannungen, dann dasselbe mit dem anderen Abstand.'],
@@ -795,6 +905,22 @@ const LABS = [
     frage: 'Welche Wellenlänge hat das Licht einer Leuchtdiode?',
     los: ['Das Licht einer LED fällt durch ein Gitter mit 100 Linien je Millimeter auf einen Schirm. Wähle die LED.', 'Stelle den Schirmabstand ein, miss den Abstand von der Mitte bis zum ersten Nebenmaximum und trage ihn ein.', 'Miss bei mindestens vier Abständen, dann dasselbe mit der anderen LED.'],
     dahinter: `Am Gitter überlagern sich die Wellen aus sehr vielen Spalten; die Maxima sind deshalb scharf. Für das erste Nebenmaximum gilt ${M('sin α = <x-b><x-z>λ</x-z><x-n>g</x-n></x-b>')}, für kleine Winkel ${M('λ ≈ <x-b><x-z>g · s</x-z><x-n>a</x-n></x-b>')}. Hier hat die rote LED 630 nm, die blaue 470 nm.`, pfad: { name: 'Wellen-Werkstatt', href: 'emwellen.html' } },
+  { id: 'kq', titel: 'Ladung und Spannung beim Plattenkondensator', h1: 'Ladung des Kondensators', lb: '1', art: 'Demonstrationsexperiment', bauen: r => MESSLABOR(r, KONDQ),
+    frage: 'Wie viel Ladung nimmt ein Plattenkondensator auf, und wovon hängt das ab?',
+    los: ['Ein Plattenkondensator wird am Netzgerät geladen und dann über den Umschalter auf ein Ladungsmessgerät entladen. Wähle den Plattenabstand.', 'Stelle die Ladespannung ein, lies die Ladung ab und trage sie ein.', 'Miss bei mindestens vier Spannungen, dann dasselbe mit dem anderen Abstand.'],
+    dahinter: `Für den Plattenkondensator gilt ${M('Q = C · U')} mit ${M('C = ε<sub>0</sub> · <x-b><x-z>A</x-z><x-n>d</x-n></x-b>')}. Die Platten haben hier 12,5 cm Radius, also ${M('A ≈ 0,049 m²')}; der Rand des Feldes ist vernachlässigt.`, pfad: { name: 'Feld-Werkstatt', href: 'efeld.html' } },
+  { id: 'sw', titel: 'Stehende Mikrowellen vor einer Metallplatte', h1: 'Stehende Mikrowellen', lb: '3', art: 'Demonstrationsexperiment', bauen: r => MESSLABOR(r, STEHMW),
+    frage: 'Wie lässt sich die Wellenlänge von Mikrowellen mit einem Maßstab messen?',
+    los: ['Ein Mikrowellensender strahlt auf eine Metallplatte; dazwischen steht ein Empfänger auf einem Maßstab. Wähle den Sender und mit dem oberen Regler das gesuchte Minimum.', 'Schiebe den Empfänger mit dem unteren Regler von der Platte weg, bis der Zeiger im gesuchten Minimum steht, und drücke „Messen“.', 'Miss mindestens vier Minima, dann dasselbe mit dem anderen Sender.'],
+    dahinter: `Hinlaufende und reflektierte Welle überlagern sich zu einer stehenden Welle. Ihre Knoten liegen im Abstand ${M('<x-b><x-z>λ</x-z><x-n>2</x-n></x-b>')}; an der Metallplatte selbst liegt ein Knoten des elektrischen Feldes.`, pfad: { name: 'Wellen-Werkstatt', href: 'emwellen.html' } },
+  { id: 'mg', titel: 'Interferenz von Mikrowellen am Doppelspalt', h1: 'Mikrowellen am Doppelspalt', lb: '3', art: 'Demonstrationsexperiment', bauen: r => MESSLABOR(r, MWDS),
+    frage: 'Zeigen Mikrowellen hinter einem Doppelspalt dasselbe Muster wie Licht?',
+    los: ['Ein Mikrowellensender strahlt auf eine Metallwand mit Doppelspalt oder Einzelspalt. Wähle die Anordnung.', 'Schwenke den Empfänger auf einen Winkel, lies das Signal ab und trage es ein.', 'Miss bei mindestens sieben Winkeln, dann dasselbe mit der anderen Anordnung.'],
+    dahinter: `Hinter dem Doppelspalt überlagern sich zwei Teilwellen. Maxima liegen bei ${M('d · sin α = k · λ')}. Mit Mikrowellen ist alles hundertausendmal größer als bei Licht und lässt sich mit dem Lineal nachmessen.`, pfad: { name: 'Wellen-Werkstatt', href: 'emwellen.html' } },
+  { id: 'wl', titel: 'Weißes und farbiges Licht am Gitter', h1: 'Weißes Licht am Gitter', lb: '3', art: 'Demonstrationsexperiment', bauen: r => BEOB(r, WEISS),
+    frage: 'Was macht ein Gitter aus weißem Licht, und was aus dem Licht einer LED?',
+    los: ['Licht fällt durch Spalt, Linse und Gitter auf einen breiten Schirm. Wähle Lichtquelle und Gitter.', 'Vergleiche weißes Licht und LEDs an verschiedenen Gittern.', 'Trage mindestens fünf Beobachtungen ein.'],
+    dahinter: `Für die Maxima gilt ${M('g · sin α = k · λ')} mit der Gitterkonstante ${M('g')}. Weißes Licht enthält alle Wellenlängen von etwa 400 nm bis 780 nm; jede Farbe hat ihr eigenes Maximum, so entsteht ein Spektrum.`, pfad: { name: 'Wellen-Werkstatt', href: 'emwellen.html' } },
 ];
 
 /* ---------- Ansichten ---------- */
