@@ -325,6 +325,19 @@ table.mt tr.neu td{animation:neuz 1.6s ease-out}
   .blick>#sz,#dsz{position:sticky;top:0;z-index:4;background:var(--bg);padding:.15rem 0 .1rem}
   .blick>#sz .sk,#dsz .sk{margin:0 auto;max-height:34vh}
 }
+/* Modell zum Glühdraht: Elektronen (blau) zwischen Atomrümpfen; die Farbe von Draht und Atomrümpfen setzt DRAHTMODELL je nach Temperatur */
+.dm{margin:.2rem 0 .8rem;padding:.7rem .75rem .8rem;border:1.5px solid var(--line);border-radius:.75rem;background:#0d1630}
+.dm h3{margin:0 0 .4rem;font:700 1.05rem/1.1 var(--f-display);letter-spacing:.08em;text-transform:uppercase}
+.dmsv{display:block;width:100%;max-width:26rem;margin:0 auto .2rem}
+.dmw{fill:#1a2445;stroke:#3a4a7a;stroke-width:1.2}
+.dmk{fill:#8a94b8;stroke:#0d1630;stroke-width:1}
+.dmkp{stroke:#0d1630;stroke-width:1.6;stroke-linecap:round}
+.hit .dmk{fill:#ffe07a !important}
+.dme{fill:#6ea0ff;stroke:#0d1630;stroke-width:1}
+.dmt{font:700 17px var(--f-display);fill:#c9d3ee}
+.dml{font:600 10.5px var(--f-body);fill:#9aa7c7}
+.dmp{stroke:#6ea0ff;stroke-width:1.6}
+.dmpk{fill:#6ea0ff}
 </style>
 </head>
 <body>
@@ -830,11 +843,55 @@ const KAP = [
   { nr: 6, titel: 'Kraft und Beschleunigung', href: 'kraft.html', labs: ['a1', 'f1'], heim: [] },
   { nr: 7, titel: 'Kräfte und ihre Wirkungen', href: 'kraefte.html', labs: ['h1', 'e1x'], heim: ['e1'] },
 ];
+/* ---------- Modell zum Glühdraht (Norbert, 03.12.2026): Elektronen bewegen sich durch den Draht und stoßen gegen die Atomrümpfe.
+   Je heißer der Draht, desto heftiger schwingen die Atomrümpfe, desto öfter stoßen die Elektronen an: Der Widerstand wird größer. ---------- */
+const DRAHTMODELL = host => {
+  const W = 340, H = 176, Y0 = 26, Y1 = 162, NS = 'http://www.w3.org/2000/svg', ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  host.innerHTML = `<div class="dm"><h3>Das Modell: Elektronen im Draht</h3>
+    <svg class="dmsv" viewBox="0 0 ${W} ${H}" role="img" aria-label="Ausschnitt aus einem Draht: Elektronen bewegen sich von links nach rechts zwischen schwingenden Atomrümpfen hindurch und stoßen gegen sie">
+      <defs><clipPath id="dmc"><rect x="0" y="${Y0}" width="${W}" height="${Y1 - Y0}" rx="8"/></clipPath></defs>
+      <rect x="0" y="${Y0}" width="${W}" height="${Y1 - Y0}" rx="8" class="dmw"/>
+      <text x="4" y="16" class="dmt">−</text><text x="${W - 4}" y="16" class="dmt" text-anchor="end">+</text>
+      <path d="M${W / 2 - 60} 12H${W / 2 + 54}" class="dmp"/><path d="M${W / 2 + 54} 8l8 4l-8 4z" class="dmpk"/><text x="${W / 2}" y="9" class="dml" text-anchor="middle">Elektronen</text>
+      <g clip-path="url(#dmc)"><g id="dmk"></g><g id="dme"></g></g></svg>
+    <div class="regler"><button type="button" class="btn ghost" id="dmm" aria-label="Temperatur senken">−</button><input type="range" id="dmr" min="20" max="2500" step="10" value="20" aria-label="Temperatur des Drahts"><button type="button" class="btn ghost" id="dmp" aria-label="Temperatur erhöhen">+</button></div>
+    <p class="sm" style="margin:.1rem 0 .2rem">Temperatur des Drahts: <b id="dmT">20 °C</b></p>
+    <p class="sm dim" id="dmz" aria-live="polite" style="margin:0 0 .5rem">&nbsp;</p>
+    <p style="margin:0">Im Draht bewegen sich Elektronen, angetrieben von der Spannung. Überall sitzen Atomrümpfe, gegen die sie stoßen. Je heißer der Draht, desto größer die Bewegungsenergie der Atomrümpfe: Sie schwingen heftiger, die Elektronen stoßen öfter an und kommen schlechter voran. Der Widerstand wird größer. Darum krümmt sich die Kennlinie der Glühlampe: Mit jeder höheren Spannung ist der Glühdraht heißer.</p></div>`;
+  const svg = host.querySelector('svg'), gk = svg.querySelector('#dmk'), ge = svg.querySelector('#dme'), rg = host.querySelector('#dmr'), zt = host.querySelector('#dmz');
+  const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const C = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) { const g = el('g', {}); g.append(el('circle', { r: 6.5, class: 'dmk' }), el('path', { d: 'M-3 0h6M0 -3v6', class: 'dmkp' })); gk.append(g); C.push({ x: 21 + c * 42 + (r % 2) * 21, y: Y0 + 17 + r * 34, px: rnd() * 6.3, py: rnd() * 6.3, w: 7 + rnd() * 4, g, b: 0 }); }
+  const E = Array.from({ length: 18 }, () => { const g = el('circle', { r: 3.4, class: 'dme' }); ge.append(g); return { x: rnd() * W, y: Y0 + 5 + rnd() * (Y1 - Y0 - 10), vx: 30 * (rnd() - .3), vy: 30 * (rnd() - .5), g }; });
+  let T = 20, t = 0, last = 0, durch = [], stoss = [];
+  const setT = v => { T = Math.max(20, Math.min(2500, Math.round(v / 10) * 10)); rg.value = T; host.querySelector('#dmT').textContent = T.toLocaleString('de-DE') + ' °C' + (T >= 1500 ? ' · der Draht glüht' : '');
+    const f = (T - 20) / 2480, mix = (a, b, q) => 'rgb(' + [0, 2, 4].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - q) + parseInt(b.substr(i, 2), 16) * q)).join(',') + ')';
+    svg.querySelector('.dmw').style.fill = mix('1a2445', '5a2c1c', f); C.forEach(c => c.g.firstChild.style.fill = mix('8a94b8', 'ff9a3c', f)); durch = []; stoss = []; };
+  rg.addEventListener('input', () => setT(+rg.value)); host.querySelector('#dmm').onclick = () => setT(T - 250); host.querySelector('#dmp').onclick = () => setT(T + 250);
+  const schritt = dt => { const f = (T - 20) / 2480, A = 0.6 + 4.6 * f, RC = 9.5 + 0.8 * A, a = 110, v0 = 40;
+    C.forEach(c => { c.cx = c.x + A * Math.sin(c.w * t + c.px); c.cy = c.y + A * Math.sin(c.w * 1.3 * t + c.py); if (c.b > 0) c.b -= dt; });
+    for (const e of E) { e.vx += a * dt; const sp = Math.hypot(e.vx, e.vy); if (sp > 150) { e.vx *= 150 / sp; e.vy *= 150 / sp; }
+      e.x += e.vx * dt; e.y += e.vy * dt;
+      if (e.y < Y0 + 4) { e.y = Y0 + 4; e.vy = Math.abs(e.vy); } if (e.y > Y1 - 4) { e.y = Y1 - 4; e.vy = -Math.abs(e.vy); }
+      if (e.x > W + 4) { e.x -= W + 8; durch.push(t); } if (e.x < -4) e.x += W + 8;
+      for (const c of C) { const dx = e.x - c.cx, dy = e.y - c.cy, d = Math.hypot(dx, dy);
+        if (d < RC) { const g = rnd() * 6.283; e.vx = v0 * Math.cos(g); e.vy = v0 * Math.sin(g); e.x = c.cx + dx / d * (RC + .5); e.y = c.cy + dy / d * (RC + .5); c.b = .12; stoss.push(t); break; } } }
+    t += dt; };
+  const zeig = () => { C.forEach(c => { c.g.setAttribute('transform', `translate(${c.cx.toFixed(1)} ${c.cy.toFixed(1)})`); c.g.classList.toggle('hit', c.b > 0); });
+    E.forEach(e => { e.g.setAttribute('cx', e.x.toFixed(1)); e.g.setAttribute('cy', e.y.toFixed(1)); });
+    durch = durch.filter(x => x > t - 10); stoss = stoss.filter(x => x > t - 1);
+    if (t > 3) zt.textContent = `In den letzten ${Math.min(10, Math.floor(t))} Sekunden sind ${durch.length} Elektronen durch diesen Abschnitt gekommen; Stöße je Sekunde: ${stoss.length}.`; };
+  setT(20); schritt(0); zeig();
+  if (ruhig) { zt.textContent = 'Die Bewegung ist ausgeschaltet, weil dein Gerät weniger Bewegung wünscht.'; return; }
+  let sicht = true; if ('IntersectionObserver' in window) new IntersectionObserver(z => { sicht = z[0].isIntersecting; }).observe(svg);
+  const takt = ms => { if (!svg.isConnected) return; const dt = Math.min(.05, (ms - (last || ms)) / 1000); last = ms; if (sicht && !document.hidden) { schritt(dt); zeig(); } requestAnimationFrame(takt); };
+  requestAnimationFrame(takt);
+};
 const LABS = [
   { id: 'k1', titel: 'Kennlinien von Widerstand und Glühlampe', h1: 'Kennlinien aufnehmen', lb: '1', art: 'Schülerexperiment', bauen: r => MESSLABOR(r, KENN),
     frage: 'Wie hängt die Stromstärke von der Spannung ab: bei einem Widerstand und bei einer Glühlampe?',
     los: ['Wähle ein Bauteil und stelle am Netzgerät eine Spannung ein.', 'Lies Spannung und Stromstärke ab und trage den Messwert ein.', 'Miss bei mindestens fünf Spannungen, dann dasselbe mit dem anderen Bauteil.'],
-    dahinter: `Bei einem Widerstand aus Konstantandraht ist die Stromstärke proportional zur Spannung: ${M('U = R · I')} mit festem ${M('R')}. Das ist das Gesetz von Ohm. In der Glühlampe heizt der Strom den Wolframdraht auf über 2000 °C; mit der Temperatur wächst sein Widerstand, die Kennlinie krümmt sich.`, pfad: { name: 'Ohm-Werkstatt', href: 'ohm-werkstatt.html' } },
+    dahinter: `Bei einem Widerstand aus Konstantandraht ist die Stromstärke proportional zur Spannung: ${M('U = R · I')} mit festem ${M('R')}. Das ist das Gesetz von Ohm. In der Glühlampe heizt der Strom den Wolframdraht auf über 2000 °C; mit der Temperatur wächst sein Widerstand, die Kennlinie krümmt sich. Warum, zeigt das Modell.`, modell: DRAHTMODELL, pfad: { name: 'Ohm-Werkstatt', href: 'ohm-werkstatt.html' } },
   { id: 'r1', titel: 'Stromstärken und Spannungen in Reihen- und Parallelschaltungen', h1: 'Reihen- und Parallelschaltung', lb: '1', art: 'Schülerexperiment', bauen: SCHALT,
     frage: 'Wie verteilen sich Stromstärke und Spannung, wenn zwei Widerstände hintereinander oder nebeneinander geschaltet sind?',
     los: ['Wähle die Schaltung. Die Quelle liefert 6 V, die Widerstände haben 100 Ω und 200 Ω.', 'Tippe eine der sechs Messstellen an, im Schaltplan oder in den Kacheln darunter: Das Messgerät wird dort angeschlossen, der Messwert erscheint sofort.', 'Miss an allen sechs Stellen, dann dasselbe in der anderen Schaltung.'],
@@ -909,9 +966,9 @@ function viewLab(l) {
   <div class="fb tp"><b class="h">Aus dem Lehrplan</b>Dieses Experiment steht im LehrplanPLUS und wird im Unterricht mit echten Geräten durchgeführt. Hier ist es am Bildschirm nachgebaut.</div>
   <div class="card"><h2>So geht es</h2><ol>${l.los.map(x => `<li>${x}</li>`).join('')}</ol></div>
   <div id="lab"></div>
-  <div class="card"><h2>Was steckt dahinter?</h2><p style="margin:0 0 .6rem">${brk(l.dahinter)}</p><div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
+  <div class="card"><h2>Was steckt dahinter?</h2><p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a></div>`;
-  window.scrollTo(0, 0); l.bauen($('#lab'));
+  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell'));
 }
 function viewExp(e) {
   const i = EXPS.indexOf(e), dg = e.digi; let modus = dg ? 'd' : 'r';
