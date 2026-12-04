@@ -2664,8 +2664,7 @@ const IKARUS = 'Dädalus und sein Sohn Ikarus waren auf Kreta gefangen. Aus Fede
 function fluegel(k, n, cls) { return `<g class="${cls}">${Array.from({ length: n }, (_, i) => `<path class="fe" d="M0 0Q${-6 - i * 4} ${-10 - i} ${-14 - i * 6} ${-4 + i * 3}Q${-8 - i * 4} ${2 + i} 0 3Z" fill="url(#${k}fd)" stroke="#c8b89a" stroke-width=".5"/>`).join('')}</g>`; }
 function flieger(k, alt) {
   return `<g><g class="flA">${fluegel(k, 7, 'wA')}</g>
-    <path d="M-5 -2Q-8 14 -3 22H5Q8 14 5 -2Z" fill="${alt ? '#8a5a3a' : '#c8503a'}"/><path d="M-3 22l-2 8M3 22l2 8" stroke="#d8a87a" stroke-width="2.6" stroke-linecap="round"/>
-    <circle cy="-8" r="6.5" fill="#e8b88a"/>${alt ? '<path d="M-5 -5q5 9 10 0" fill="#d8d4cc"/><path d="M-6 -11q6 -6 12 0" fill="#d8d4cc"/>' : '<path d="M-6 -11q6 -7 12 0l-1 3q-5 -4 -10 0z" fill="#4a2a14"/>'}<circle cx="3" cy="-9" r="1" fill="#1a1a1a"/>
+    <g class="leib" transform="translate(0 28.6)">${figur(alt ? { kleid: '#7a5a3a', frisur: 'grau', bart: 1, seite: 1 } : { kleid: '#c8503a', frisur: 'locken', haar: '#4a2a14', seite: 1 })}</g>
     <g class="flB">${fluegel(k, 7, 'wB')}</g></g>`;
 }
 function ikarusFlug(ctx, o = {}) {
@@ -2680,10 +2679,10 @@ function ikarusFlug(ctx, o = {}) {
     <text x="46" y="140" text-anchor="middle" style="font:700 10px var(--f-display);fill:#4a3418;letter-spacing:.1em">KRETA</text>
     <g class="ring" opacity="0"><ellipse rx="10" ry="3" fill="none" stroke="#fff" stroke-width="2"/><ellipse rx="22" ry="6" fill="none" stroke="#fff" stroke-width="1.5" opacity=".6"/></g>
     <g class="lose"></g>
-    <g class="dae" transform="translate(70 96)">${flieger(k, 1)}</g><g class="ika" transform="translate(84 100)">${flieger(k, 0)}</g>
+    <g class="ika" transform="translate(58 68)">${flieger(k, 0)}</g><g class="dae" transform="translate(86 75)">${flieger(k, 1)}</g>
     <g class="tropfen"></g>`;
   const dae = Q(s, '.dae'), ika = Q(s, '.ika'), lose = Q(s, '.lose'), tr = Q(s, '.tropfen'), ring = Q(s, '.ring'), wl = Q(s, '.wl'), so = Q(s, '.sonne'), B = blase(s);
-  const fl = g => [g.querySelector('.flA'), g.querySelector('.flB')], ikFe = [...ika.querySelectorAll('.fe')];
+  const fl = g => [g.querySelector('.flA'), g.querySelector('.flB')], leib = g => g.querySelector('.leib'), ikFe = [...ika.querySelectorAll('.fe')];
   const H = hint(ctx, 'Tippe auf <b>Abflug</b>.', 'unten'); let ph = 0, t0 = 0, tF = 0, hoehe = 0, ziel = 0, nah = 0, fx = 0, fy = 0, vy = 0, flug = [];
   const kn = el('button', { class: 'sc-btn sc-over', type: 'button', text: 'Abflug ▸' }); ctx.sceneEl.append(kn);
   const reset = () => { ph = 0; t0 = 0; tF = 0; hoehe = 0; ziel = 0; nah = 0; vy = 0; lose.innerHTML = ''; tr.innerHTML = ''; flug = []; ikFe.forEach(f => f.setAttribute('opacity', 1)); ring.setAttribute('opacity', 0); ika.setAttribute('opacity', 1); B.weg(); kn.textContent = 'Abflug ▸'; hintDa(H, 'Tippe auf <b>Abflug</b>.'); };
@@ -2691,13 +2690,20 @@ function ikarusFlug(ctx, o = {}) {
   tickOn(ctx, (t, dt) => {
     t0 += dt; const flap = RUHIG ? 0 : Math.sin(t * 9) * 26;
     wl.setAttribute('transform', `translate(${RUHIG ? 0 : (-(t * 8) % 37).toFixed(1)} 0)`); so.setAttribute('r', (52 + (RUHIG ? 0 : Math.sin(t * 2) * 3)).toFixed(1));
-    if (ph === 0) { dae.setAttribute('transform', 'translate(70 96)'); ika.setAttribute('transform', 'translate(84 100)'); [...fl(dae), ...fl(ika)].forEach((f, i) => f.setAttribute('transform', `rotate(${i % 2 ? 20 : -20})`)); return; }
-    tF += dt; const x = 70 + Math.min(1, tF / 4) * 130 + tF * 6;
-    const dy = 96 + Math.sin(t * 2) * 3; dae.setAttribute('transform', `translate(${Math.min(x, 250).toFixed(1)} ${dy.toFixed(1)})`); fl(dae).forEach((f, i) => f.setAttribute('transform', `rotate(${(i ? -1 : 1) * (flap - 10)})`));
+    /* Haltung: p = 0 stehend mit angelegten Flügeln, p = 1 waagrecht im Flug; jeder hat eigenen Takt */
+    const pose = (g, p, sw, kipp) => { const e = ease(Math.max(0, Math.min(1, p))); leib(g).setAttribute('transform', `rotate(${(e * (60 + kipp)).toFixed(1)}) translate(0 28.6)`);
+      fl(g).forEach((f, i) => { const zu = i ? -74 : -84, auf = (i ? -1 : 1) * (sw - 10) + (i ? 6 : 0); f.setAttribute('transform', `rotate(${lerp(zu, auf, e).toFixed(1)}) scale(${lerp(.6, 1, e).toFixed(2)})`); }); };
+    const schlag = (frq, ph0, gl) => RUHIG ? 0 : Math.sin(t * frq + ph0) * (gl ? 8 + 18 * Math.max(0, Math.sin(t * .8 + ph0)) : 26);
+    if (ph === 0) { dae.setAttribute('transform', 'translate(86 75)'); ika.setAttribute('transform', 'translate(58 68)'); pose(dae, 0, 0, 0); pose(ika, 0, 0, 0); return; }
+    tF += dt; const pD = tF / 1, pI = (tF - .7) / 1, eD = ease(Math.min(1, pD)), eI = ease(Math.max(0, Math.min(1, pI)));
+    const sD = schlag(7.4, 0, 1), xd = Math.min(86 + Math.min(1, tF / 4) * 118 + tF * 5, 232), yd = lerp(75, 100 + (RUHIG ? 0 : Math.sin(t * 1.7) * 4 + Math.sin(t * 7.4) * 1.2), eD);
+    dae.setAttribute('transform', `translate(${lerp(86, xd, eD).toFixed(1)} ${yd.toFixed(1)})`); pose(dae, pD, sD, RUHIG ? 0 : Math.sin(t * 7.4) * 2);
     if (ph === 1 || ph === 2) {
-      hoehe += (ziel - hoehe) * Math.min(1, dt * 2); const ix = Math.min(x + 30, 250) + hoehe * 6, iy = 100 - hoehe * 17 + Math.sin(t * 2.3) * 3; fx = ix; fy = iy;
-      ika.setAttribute('transform', `translate(${ix.toFixed(1)} ${iy.toFixed(1)}) rotate(${(-hoehe * 4).toFixed(1)})`); fl(ika).forEach((f, i) => f.setAttribute('transform', `rotate(${(i ? -1 : 1) * (flap - 10)})`));
-      if (ziel >= 2 && ph === 1) B.sag(16, 120, 'Ikarus! Flieg nicht zu hoch!', Math.min(x, 250), 88);
+      hoehe += (ziel - hoehe) * Math.min(1, dt * 1.6); const sI = schlag(9.2, 1.7, 0);
+      const tx = xd - 50 + hoehe * hoehe * 6 + (RUHIG ? 0 : Math.sin(t * .9) * 5), ty = 80 - hoehe * 12 + (RUHIG ? 0 : Math.sin(t * 2.3 + 1) * 5 + Math.sin(t * 9.2 + 1.7) * 1.5);
+      const ix = lerp(58, tx, eI), iy = lerp(68, ty, eI); fx = ix; fy = iy;
+      ika.setAttribute('transform', `translate(${ix.toFixed(1)} ${iy.toFixed(1)}) rotate(${(-hoehe * 5 * eI).toFixed(1)})`); pose(ika, pI, sI, RUHIG ? 0 : Math.sin(t * 9.2 + 1.7) * 3);
+      if (ziel >= 2 && ph === 1) B.sag(16, 120, 'Ikarus! Flieg nicht zu hoch!', Math.min(xd, 232) + 12, yd - 4);
       if (hoehe > 3.3) { nah += dt; if (ph === 1) { ph = 2; hintDa(H, 'Die Sonne schmilzt das <b>Wachs</b> …'); } }
       if (ph === 2) { if (Math.random() < dt * 9) { const d = sv('ellipse', { cx: ix, cy: iy + 6, rx: 1.6, ry: 2.4, fill: '#f4c040' }); tr.append(d); flug.push({ el: d, x: ix, y: iy + 6, vx: 0, vy: 30, rot: 0, w: 0, typ: 'w' }); }
         const n = Math.floor(nah * 5); ikFe.forEach((f, i) => { if (i < n && f.getAttribute('opacity') !== '0') { f.setAttribute('opacity', 0); const c = sv('g', {}); c.innerHTML = `<path d="M0 0Q-8 -8 -16 -2Q-8 3 0 3Z" fill="url(#${k}fd)" stroke="#c8b89a" stroke-width=".5"/>`; lose.append(c); flug.push({ el: c, x: ix, y: iy, vx: (Math.random() - .5) * 40, vy: -10, rot: Math.random() * 360, w: (Math.random() - .5) * 200, typ: 'f' }); } });
@@ -2715,11 +2721,38 @@ function ikarusFlug(ctx, o = {}) {
 }
 
 /* Stilisierte Figur ohne Hände (Leitlinie kulturelles Erbe): Kopf, Gewand, Beine; Ursprung an den Füßen */
-function mensch(kleid, haar, o = {}) {
-  const h = o.h || 1;
-  return `<g transform="scale(${h})"><path d="M-3 0l-1 -10M3 0l1 -10" stroke="#d8a87a" stroke-width="2.6" stroke-linecap="round"/><path d="M-7 -10Q-8 -28 0 -30Q8 -28 7 -10Z" fill="${kleid}"/>
-    <circle cy="-36" r="6.5" fill="#e8b88a"/><path d="M-6.5 -38q6.5 -9 13 0l-1 2q-5 -4 -11 0z" fill="${haar}"/>${o.helm ? '<path d="M-7 -39q7 -11 14 0z" fill="#c8a040"/><path d="M0 -47q8 -2 10 6" stroke="#c8402a" stroke-width="3" fill="none"/>' : ''}<circle cx="2.6" cy="-37" r="1" fill="#1a1a1a"/></g>`;
+/* Stilisierte, freundliche Figur (Leitlinie kulturelles Erbe: keine ausgearbeiteten Hände). Ursprung an den Füßen, Höhe etwa 44 × h.
+   o: h, haar, frisur ('kurz' | 'locken' | 'lang' | 'grau'), bart, helm, umhang, seite (Profil nach rechts) */
+let FIG_N = 0;
+function mischen(hex, f) { const n = parseInt(hex.slice(1), 16), z = f > 0 ? 255 : 0, a = Math.abs(f); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v + (z - v) * a)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); }
+function figur(o = {}) {
+  const id = 'fg' + (FIG_N++), kl = o.kleid || '#3a6ad0', haar = o.haar || '#3a2414', sk = '#f2c49c', S = o.seite;
+  const defs = `<defs><linearGradient id="${id}k" x1="0" x2="1"><stop offset="0" stop-color="${mischen(kl, .28)}"/><stop offset=".55" stop-color="${kl}"/><stop offset="1" stop-color="${mischen(kl, -.3)}"/></linearGradient>
+    <radialGradient id="${id}h" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fbdcbc"/><stop offset="1" stop-color="#d89a6e"/></radialGradient></defs>`;
+  const umhang = o.umhang ? `<path d="M-9 -43Q-22 -24 -18 -4Q-10 -1 -2 -7L-4 -40Z" fill="${o.umhang}"/><path d="M-9 -43Q-22 -24 -18 -4" stroke="${mischen(o.umhang, -.3)}" stroke-width="1.2" fill="none"/>` : '';
+  const beine = `<path d="M-4.5 -13L-5 -2M4.5 -13L5 -2" stroke="${sk}" stroke-width="3.8" stroke-linecap="round"/><path d="M-8.5 -.5h6M2.5 -.5h6" stroke="#6a4424" stroke-width="2.6" stroke-linecap="round"/><path d="M-5.5 -6l2 -2M4.5 -6l2 -2" stroke="#6a4424" stroke-width="1.1"/>`;
+  const kleid = `<path d="M-9 -42Q-12.5 -30 -12.5 -13Q0 -9.5 12.5 -13Q12.5 -30 9 -42Q0 -45.5 -9 -42Z" fill="url(#${id}k)"/><path d="M-4 -25L-6.5 -12.5M3 -25L5 -12.5M0 -25V-11" stroke="${mischen(kl, -.35)}" stroke-width=".9" opacity=".55"/>
+    <path d="M-11 -27Q0 -24.5 11 -27" stroke="#e0b84a" stroke-width="2"/><path d="M-4.5 -43.5Q0 -39 4.5 -43.5" stroke="${mischen(kl, -.35)}" stroke-width="1" fill="none"/>`;
+  const arme = S ? `<path d="M2 -40Q9 -32 10 -24" stroke="${mischen(kl, .1)}" stroke-width="4.6" stroke-linecap="round" fill="none"/><circle cx="10.4" cy="-22.6" r="2.3" fill="${sk}"/>`
+    : `<path d="M-9 -40Q-14 -31 -13.5 -23M9 -40Q14 -31 13.5 -23" stroke="${mischen(kl, .1)}" stroke-width="4.6" stroke-linecap="round" fill="none"/><circle cx="-13.4" cy="-21.6" r="2.3" fill="${sk}"/><circle cx="13.4" cy="-21.6" r="2.3" fill="${sk}"/>`;
+  const hals = `<rect x="-2.2" y="-47" width="4.4" height="5" fill="${sk}"/>`;
+  const fr = o.frisur || 'kurz', hc = fr === 'grau' ? '#d8d4cc' : haar;
+  const haare = fr === 'locken' ? [[-7, -58], [-4, -62], [0, -63], [4, -62], [7, -58], [-8, -54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.6" fill="${hc}"/>`).join('')
+    : fr === 'lang' ? `<path d="M-9 -54Q-10 -64 0 -64Q10 -64 9 -54Q10 -46 8 -41Q6 -50 4 -58Q0 -60 -4 -58Q-6 -50 -8 -41Q-10 -46 -9 -54Z" fill="${hc}"/>`
+    : fr === 'grau' ? (S
+      ? `<path d="M7.5 -58Q6 -65.5 -1 -65Q-9.8 -64 -9.6 -54Q-9.8 -47 -6.5 -44.5Q-7.4 -47 -5.2 -48.2Q-6.2 -50.5 -4 -51.5Q-5 -54 -2.4 -55.6Q1 -59.5 7.5 -58Z" fill="${hc}"/><path d="M-6 -61Q-2 -63 3 -62M-8 -55Q-6.5 -51 -6.8 -48" stroke="${mischen(hc, -.18)}" stroke-width=".7" fill="none"/>`
+      : `<path d="M-9.4 -49Q-11 -65.5 0 -65.5Q11 -65.5 9.4 -49Q8 -51 7.8 -54Q7.2 -59 3 -59.6Q0 -58.4 -3 -59.6Q-7.2 -59 -7.8 -54Q-8 -51 -9.4 -49Z" fill="${hc}"/><path d="M-5 -62Q0 -64 5 -62" stroke="${mischen(hc, -.18)}" stroke-width=".7" fill="none"/>`)
+    : S ? `<path d="M7.5 -58Q6 -65 -1 -64.8Q-9.6 -64 -9.4 -54Q-9.4 -49.5 -7.6 -48Q-6.6 -52 -4 -54.5Q0 -58.6 7.5 -58Z" fill="${hc}"/>`
+    : `<path d="M-8.8 -54Q-9.5 -64.5 0 -64.5Q9.5 -64.5 8.8 -54Q7 -59.5 0 -59.5Q-7 -59.5 -8.8 -54Z" fill="${hc}"/>`;
+  const bart = o.bart ? `<path d="M-7 -52Q-7 -42 0 -40.5Q7 -42 7 -52Q4 -47.5 0 -47.5Q-4 -47.5 -7 -52Z" fill="${fr === 'grau' ? '#e4e0d8' : mischen(haar, .1)}"/>` : '';
+  const helm = o.helm ? `<path d="M-9.6 -55Q-10.5 -67 0 -67.5Q10.5 -67 9.6 -55L7 -54V-58Q0 -61 -7 -58V-54Z" fill="#d8b04a" stroke="#a8802a" stroke-width=".8"/><path d="M-8 -66Q0 -79 9 -66" fill="#c8402a"/><path d="M-6 -68Q0 -76 7 -68" stroke="#e86a4a" stroke-width="1" fill="none"/>` : '';
+  const gesicht = S ? `<path d="M8.4 -55q2.4 1.6 .2 3.2" fill="${sk}"/><ellipse cx="4.2" cy="-55" rx="1.3" ry="1.6" fill="#2a1a10"/><circle cx="4.6" cy="-55.6" r=".45" fill="#fff"/><path d="M2.6 -58.2h3" stroke="${mischen(hc, -.2)}" stroke-width=".9"/><path d="M4 -50.2q2 .9 3.6 -.4" stroke="#9a4a3a" stroke-width="1" fill="none"/><circle cx="2" cy="-51.5" r="1.7" fill="#ff8a80" opacity=".3"/>`
+    : `<ellipse cx="-3" cy="-54.5" rx="1.3" ry="1.6" fill="#2a1a10"/><ellipse cx="3" cy="-54.5" rx="1.3" ry="1.6" fill="#2a1a10"/><circle cx="-2.6" cy="-55.1" r=".45" fill="#fff"/><circle cx="3.4" cy="-55.1" r=".45" fill="#fff"/>
+       <path d="M-4.6 -57.8h3M1.6 -57.8h3" stroke="${mischen(hc, -.2)}" stroke-width=".9"/><path d="M-2.2 -50.3q2.2 1.6 4.4 0" stroke="#9a4a3a" stroke-width="1" fill="none"/><circle cx="-5.2" cy="-51.6" r="1.7" fill="#ff8a80" opacity=".3"/><circle cx="5.2" cy="-51.6" r="1.7" fill="#ff8a80" opacity=".3"/>`;
+  const kopf = `<circle cy="-54" r="8.6" fill="url(#${id}h)"/>${S ? '' : `<circle cx="-8.6" cy="-53.5" r="1.8" fill="#e8b088"/><circle cx="8.6" cy="-53.5" r="1.8" fill="#e8b088"/>`}`;
+  return `<g transform="scale(${((o.h || 1) * .68).toFixed(3)})">${defs}${umhang}${beine}${kleid}${arme}${hals}${kopf}${haare}${bart}${gesicht}${helm}</g>`;
 }
+function mensch(kleid, haar, o = {}) { return figur(Object.assign({ kleid, haar }, o)); }
 
 /* Prometheus bringt den Menschen das Feuer. „Weiter“ führt durch vier Bilder. */
 const PROM = ['Die Menschen frieren im Dunkeln.', 'Prometheus holt heimlich eine Glut.', 'Licht und Wärme für die Menschen!', 'Zeus straft Prometheus mit Blitz und Fels.'];
@@ -2736,8 +2769,8 @@ function prometheus(ctx, o = {}) {
     ${[[300, 142], [360, 140]].map(([x, y]) => `<path d="M${x - 16} ${y}v-14l16 -12l16 12v14z" fill="#2a3040"/>`).join('')}
     <g class="herd" transform="translate(230 166)">${[-14, -6, 2, 10].map(x => `<ellipse cx="${x}" cy="2" rx="5" ry="3.5" fill="#4a4a54"/>`).join('')}<g class="flamme" opacity="0">
       <path class="f1" d="M0 0C-12 -6 -10 -22 -2 -32C-2 -22 4 -20 6 -26C10 -16 14 -6 0 0Z" fill="#ffb347"/><path class="f2" d="M0 0C-6 -4 -4 -14 0 -18C2 -12 6 -8 0 0Z" fill="#fff2b0"/><circle r="34" cy="-12" fill="url(#${k}gl)"/></g></g>
-    <g class="leute">${[[178, 176, '#5a6a9a'], [196, 182, '#6a5a8a'], [272, 180, '#5a7a8a']].map(([x, y, c], i) => `<g class="lp" data-x="${x}" data-y="${y}" transform="translate(${x} ${y})">${mensch(c, '#2a1a10', { h: .85 })}</g>`).join('')}</g>
-    <g class="pro" transform="translate(96 60)">${mensch('#c8402a', '#5a3018', { h: 1 })}<path d="M4 -24L22 -52" stroke="#8a7a3a" stroke-width="3" stroke-linecap="round"/><circle class="glut" cx="22" cy="-53" r="4" fill="#ffb347"/><circle cx="22" cy="-53" r="11" fill="url(#${k}gl)"/></g>
+    <g class="leute">${[[178, 176, '#5a6a9a'], [196, 182, '#6a5a8a'], [272, 180, '#5a7a8a']].map(([x, y, c], i) => `<g class="lp" data-x="${x}" data-y="${y}" transform="translate(${x} ${y})">${figur({ kleid: c, haar: ['#2a1a10', '#6a3a1a', '#1a1a1a'][i], frisur: ['kurz', 'lang', 'locken'][i], h: .85 })}</g>`).join('')}</g>
+    <g class="pro" transform="translate(96 60)">${figur({ kleid: '#d8c8a0', umhang: '#c8402a', haar: '#4a2410', frisur: 'locken', bart: 1 })}<path d="M5 -27L22 -52" stroke="#8a7a3a" stroke-width="3" stroke-linecap="round"/><circle class="glut" cx="22" cy="-53" r="4" fill="#ffb347"/><circle cx="22" cy="-53" r="11" fill="url(#${k}gl)"/></g>
     <g class="spur"></g>`;
   const pro = Q(s, '.pro'), fl = Q(s, '.flamme'), f1 = Q(s, '.f1'), f2 = Q(s, '.f2'), warm = Q(s, '.warm'), bl = Q(s, '.blitz'), bh = Q(s, '.blitzhell'), lp = [...s.querySelectorAll('.lp')], spur = Q(s, '.spur'), B = blase(s);
   const H = hint(ctx, PROM[0], 'unten lo'); let ph = o.start || 0, t0 = 0;
@@ -2752,8 +2785,8 @@ function prometheus(ctx, o = {}) {
     pro.setAttribute('transform', `translate(${px.toFixed(1)} ${py.toFixed(1)})`); pro.setAttribute('opacity', op.toFixed(2)); Q(s, '.glut').setAttribute('r', (3.6 + Math.sin(t * 7) * .8).toFixed(2));
     fl.setAttribute('opacity', w.toFixed(2)); warm.setAttribute('opacity', (w * .8 + (w ? Math.sin(t * 9) * .04 : 0)).toFixed(2));
     if (!RUHIG) { f1.setAttribute('transform', `scale(${(1 + Math.sin(t * 11) * .07).toFixed(3)} ${(1 + Math.sin(t * 7) * .12).toFixed(3)})`); f2.setAttribute('transform', `scale(1 ${(1 + Math.sin(t * 13) * .15).toFixed(3)})`); }
-    lp.forEach((g, i) => { const x0 = +g.dataset.x, y0 = +g.dataset.y, zit = w < .5 && !RUHIG ? Math.sin(t * 40 + i) * 1.2 : 0, x = lerp(x0, 230 + [-36, -20, 30][i], w); g.setAttribute('transform', `translate(${(x + zit).toFixed(1)} ${y0})`); });
-    if (ph === 2 && u > 1.6 && u < 4.4) B.sag(130, 100, 'Licht und Wärme!', 190, 140);
+    lp.forEach((g, i) => { const x0 = +g.dataset.x, y0 = +g.dataset.y, zit = w < .5 && !RUHIG ? Math.sin(t * 40 + i) * 1.2 : 0, x = lerp(x0, 230 + [-50, 38, 60][i], w); g.setAttribute('transform', `translate(${(x + zit).toFixed(1)} ${y0})`); });
+    if (ph === 2 && u > 1.6 && u < 4.4) B.sag(40, 104, 'Licht und Wärme!', 176, 146);
   });
   return s;
 }
@@ -2766,10 +2799,16 @@ function zyklop(ctx, o = {}) {
   s.innerHTML = `<defs>${rad(k + 'ho', [[0, '#5a4a3a'], [1, '#1a140e']], .4, .5, .9)}${rad(k + 'li', [[0, '#fff4c8', .9], [1, '#fff4c8', 0]])}${rad(k + 'ri', [[0, '#d8a070'], [1, '#a8704a']], .4, .35, .8)}${lin(k + 'st', [[0, '#8a8a90'], [1, '#4a4a52']])}</defs>
     <rect width="420" height="200" fill="url(#${k}ho)"/><path d="M332 200V96Q370 60 420 70V200Z" fill="#e8dcb0"/><ellipse cx="380" cy="130" rx="60" ry="70" fill="url(#${k}li)" class="tag" opacity=".6"/>
     <circle class="stein" cx="362" cy="112" r="46" fill="url(#${k}st)"/><path d="M0 140Q210 130 420 144V200H0Z" fill="#3a2e22"/>
-    <g class="riese" transform="translate(92 146)"><path d="M-46 0Q-50 -70 0 -76Q50 -70 46 0Z" fill="#6a5a3a"/><circle cy="-100" r="34" fill="url(#${k}ri)"/><path d="M-30 -86q30 34 60 0q-6 26 -30 30q-24 -4 -30 -30z" fill="#5a3a20"/>
-      <ellipse class="auge" cy="-108" rx="12" ry="10" fill="#fff"/><circle class="pup" cy="-108" r="5" fill="#2a1a10"/><path class="lid" d="M-13 -108h26" stroke="#a8704a" stroke-width="0"/><path class="zu" d="M-13 -106q13 8 26 0" stroke="#3a2010" stroke-width="3" fill="none" opacity="0"/><path d="M-16 -122q16 -6 32 0" stroke="#3a2010" stroke-width="3" fill="none"/></g>
+    <g class="riese" transform="translate(92 146)"><path d="M-52 0Q-56 -60 -30 -74Q0 -84 30 -74Q56 -60 52 0Z" fill="#7a6648"/><path d="M-38 -66Q-46 -40 -40 -10M38 -66Q46 -40 40 -10" stroke="#5a4a32" stroke-width="2" fill="none" opacity=".6"/>
+      <path d="M-44 -70Q-30 -86 0 -84Q30 -86 44 -70Q34 -62 20 -66Q10 -58 0 -66Q-10 -58 -20 -66Q-34 -62 -44 -70Z" fill="#e8dcc0"/>${[-34, -18, 0, 18, 34].map(x => `<circle cx="${x}" cy="-72" r="7" fill="#f1e8d4"/>`).join('')}
+      <ellipse cx="-40" cy="-10" rx="12" ry="9" fill="#c88a5e"/><ellipse cx="40" cy="-10" rx="12" ry="9" fill="#c88a5e"/>
+      <circle cy="-104" r="34" fill="url(#${k}ri)"/><circle cx="-33" cy="-104" r="6" fill="#c88a5e"/><circle cx="33" cy="-104" r="6" fill="#c88a5e"/>
+      <path d="M-34 -116Q-30 -142 0 -142Q30 -142 34 -116Q24 -132 10 -128Q0 -136 -10 -128Q-24 -132 -34 -116Z" fill="#4a2a14"/>
+      <path d="M-28 -92Q-26 -66 0 -62Q26 -66 28 -92Q18 -80 0 -82Q-18 -80 -28 -92Z" fill="#5a3418"/>${[-16, -6, 4, 14].map(x => `<path d="M${x} -80q2 8 -1 14" stroke="#3a2010" stroke-width="1.2" fill="none"/>`).join('')}
+      <path d="M-6 -95q6 4 12 0" stroke="#8a3a2a" stroke-width="2" fill="none"/><path d="M0 -104q4 4 0 6" stroke="#a8704a" stroke-width="2" fill="none"/>
+      <ellipse class="auge" cy="-114" rx="12" ry="10" fill="#fff"/><circle class="pup" cy="-114" r="6" fill="#6a8a3a"/><circle class="pup2" cy="-114" r="3" fill="#1a1208"/><path class="lid" d="M-13 -114h26" stroke="#c88a5e" stroke-width="0"/><path class="zu" d="M-13 -112q13 8 26 0" stroke="#3a2010" stroke-width="3" fill="none" opacity="0"/><path d="M-18 -129q18 -8 36 0" stroke="#3a2010" stroke-width="4" fill="none" stroke-linecap="round"/></g>
     <g class="schafe">${[0, 1, 2].map(i => `<g class="sf" transform="translate(${244 + i * 34} ${136 - (i % 2) * 6}) scale(1.3)">${schaf}<g class="drunter" opacity="0" transform="translate(-6 16) rotate(-90)">${mensch('#3a5a8a', '#2a1a10', { h: .5 })}</g></g>`).join('')}</g>
-    <g class="ody" transform="translate(186 142)">${mensch('#2a4a8a', '#3a2010', { helm: 1, h: 1.4 })}</g><g class="gef" transform="translate(214 144)">${mensch('#4a6a5a', '#2a1a10', { h: 1.25 })}</g>`;
+    <g class="ody" transform="translate(186 142)">${figur({ kleid: '#2a5aa8', umhang: '#b8402a', haar: '#3a2010', helm: 1, bart: 1, h: 1.4 })}</g><g class="gef" transform="translate(214 144)">${figur({ kleid: '#5a8a6a', haar: '#5a3418', frisur: 'locken', h: 1.25 })}</g>`;
   const riese = Q(s, '.riese'), pup = Q(s, '.pup'), lid = Q(s, '.lid'), stein = Q(s, '.stein'), sf = [...s.querySelectorAll('.sf')], dr = [...s.querySelectorAll('.drunter')], ody = Q(s, '.ody'), gef = Q(s, '.gef'), tag = Q(s, '.tag'), B = blase(s), B2 = blase(s);
   const H = hint(ctx, ODY[0], 'unten lo'); let ph = o.start || 0, t0 = 0;
   const kn = el('button', { class: 'sc-btn sc-over', type: 'button', text: 'Weiter ▸' }); ctx.sceneEl.append(kn);
@@ -2777,13 +2816,13 @@ function zyklop(ctx, o = {}) {
   kn.addEventListener('click', () => { ph = (ph + 1) % 4; zeige(); });
   tickOn(ctx, (t, dt) => {
     t0 += dt; const u = RUHIG ? 9 : t0;
-    const blind = ph >= 2; lid.setAttribute('stroke-width', !blind && (t % 3.6) < .15 ? 22 : 0); Q(s, '.auge').setAttribute('opacity', blind ? 0 : 1); pup.setAttribute('opacity', blind ? 0 : 1); Q(s, '.zu').setAttribute('opacity', blind ? 1 : 0); pup.setAttribute('cx', blind ? 0 : (Math.sin(t * .8) * 4).toFixed(1));
+    const blind = ph >= 2; lid.setAttribute('stroke-width', !blind && (t % 3.6) < .15 ? 22 : 0); Q(s, '.auge').setAttribute('opacity', blind ? 0 : 1); pup.setAttribute('opacity', blind ? 0 : 1); Q(s, '.pup2').setAttribute('opacity', blind ? 0 : 1); Q(s, '.pup2').setAttribute('cx', pup.getAttribute('cx') || 0); Q(s, '.zu').setAttribute('opacity', blind ? 1 : 0); pup.setAttribute('cx', blind ? 0 : (Math.sin(t * .8) * 4).toFixed(1));
     riese.setAttribute('transform', `translate(92 146) rotate(${(ph === 3 ? Math.sin(t * 1.5) * 5 : Math.sin(t * .6) * 1.5).toFixed(2)} 0 -40)`);
-    if (ph === 1) { if (u > .4 && u < 2.6) B.sag(40, 18, 'Wie heißt du, Fremder?', 100, 70); if (u > 2.8) B2.sag(150, 64, 'Mein Name ist Niemand.', 192, 82); }
-    if (ph === 2) { if (u > .4 && u < 3) B.sag(16, 18, 'Hilfe! Niemand tut mir weh!', 100, 70); if (u > 3.2) B2.sag(150, 62, 'Wenn dir niemand wehtut – sei still!', 380, 78); }
+    if (ph === 1) { if (u > .4 && u < 2.6) B.sag(142, 8, 'Wie heißt du, Fremder?', 116, 50); if (u > 2.8) B2.sag(150, 64, 'Mein Name ist Niemand.', 192, 82); }
+    if (ph === 2) { if (u > .4 && u < 3) B.sag(142, 8, 'Hilfe! Niemand tut mir weh!', 116, 50); if (u > 3.2) B2.sag(150, 62, 'Wenn dir niemand wehtut – sei still!', 380, 78); }
     let sx = 362; tag.setAttribute('opacity', ph === 3 ? .9 : .45);
     if (ph === 3) { sx = 362 + ease(u / 1.2) * 46; sf.forEach((g, i) => { const p = Math.max(0, Math.min(1, (u - 1.2 - i * .9) / 2.2)), x = 244 + i * 34 + ease(p) * (190 - i * 34); g.setAttribute('transform', `translate(${x.toFixed(1)} ${136 - (i % 2) * 6 - (p > 0 && p < 1 ? Math.abs(Math.sin(u * 8)) * 2 : 0)}) scale(1.3)`); }); dr.forEach(d => d.setAttribute('opacity', 1));
-      ody.setAttribute('opacity', 0); gef.setAttribute('opacity', 0); if (u > 4.5) B2.sag(16, 18, 'Niemand ist entkommen!', 100, 70); }
+      ody.setAttribute('opacity', 0); gef.setAttribute('opacity', 0); if (u > 4.5) B2.sag(142, 8, 'Niemand ist entkommen!', 116, 50); }
     else { sf.forEach((g, i) => g.setAttribute('transform', `translate(${244 + i * 34} ${136 - (i % 2) * 6}) scale(1.3)`)); dr.forEach(d => d.setAttribute('opacity', 0)); ody.setAttribute('opacity', 1); gef.setAttribute('opacity', 1); }
     stein.setAttribute('cx', sx.toFixed(1));
   });
