@@ -587,6 +587,27 @@ function MESSLABOR(root, c) {
   if (AB) $('#zs', root).addEventListener('input', ev => { halt(); st.z = zr(+ev.target.value); zeig(); });
   zeig(); daten();
 }
+/* Aus dem Gedächtnis (Norbert, 04.12.2026: „Die Schüler sollen nicht nur irgendeinen Text lesen, sondern wir wollen natürlich wieder Active Recall praktizieren.“)
+   R = { ordnen: { q, schritte: [richtige Reihenfolge], mix: [Anzeigereihenfolge], ok }, erklaeren: [{ q, muster, punkte: [...] }], schluss }.
+   Erst ordnen und erklären, danach erscheint die Zusammenfassung (schluss). Nichts wird gespeichert. */
+function ERINNERN(root, R) {
+  const O = R.ordnen, st = { k: 0, fertig: new Set() }; if (!O.mix) O.mix = { 3: [2, 0, 1], 4: [2, 0, 3, 1], 5: [3, 0, 4, 2, 1], 6: [3, 5, 0, 2, 4, 1] }[O.schritte.length];
+  root.innerHTML = `<p class="sm dim" style="margin:0 0 .5rem">Erst selbst, dann nachsehen: Die Zusammenfassung erscheint, wenn alle ${R.erklaeren.length + 1} Aufgaben bearbeitet sind.</p>
+    <div class="frage" style="border-top:0;margin-top:0;padding-top:0"><p><b>1.</b> ${O.q}</p><ol id="ro" style="margin:0 0 .4rem;padding-left:1.4rem"></ol><div id="rw">${O.mix.map(i => `<button type="button" class="wahl" data-o="${i}">${O.schritte[i]}</button>`).join('')}</div><div class="rm" id="rom" aria-live="polite"></div></div>
+    ${R.erklaeren.map((x, i) => `<div class="frage" data-e="${i}"><p><b>${i + 2}.</b> ${x.q}</p><textarea rows="3" aria-label="Deine Erklärung" placeholder="Deine Erklärung in ganzen Sätzen" style="width:100%;box-sizing:border-box;padding:.5rem .6rem;border:2px solid var(--line);border-radius:.6rem;background:var(--bg);color:var(--ink);font:inherit;line-height:1.35"></textarea>
+      <div class="row" style="margin:.4rem 0 0"><button type="button" class="btn alt" data-v="${i}">Mit der Musterlösung vergleichen</button></div><div class="rm"></div></div>`).join('')}
+    <div id="rs" aria-live="polite"></div>`;
+  const schluss = () => { if (st.k === O.schritte.length && st.fertig.size === R.erklaeren.length && !$('#rs', root).innerHTML) $('#rs', root).innerHTML = `<div class="fb tp" style="margin-top:.8rem"><b class="h">Zusammenfassung</b>${brk(R.schluss)}</div>`; };
+  root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return;
+    if (t.dataset.o !== undefined) { const i = +t.dataset.o;
+      if (i === st.k) { t.remove(); $('#ro', root).insertAdjacentHTML('beforeend', `<li style="margin:0 0 .3rem">${O.schritte[i]}</li>`); st.k++; $('#rom', root).innerHTML = st.k === O.schritte.length ? `<div class="fb ok"><b class="h">Richtig</b>${O.ok}</div>` : ''; schluss(); }
+      else { t.classList.add('no'); setTimeout(() => t.classList.remove('no'), 700); $('#rom', root).innerHTML = `<div class="fb no"><b class="h">Noch nicht</b>${st.k ? 'Was geschieht als Nächstes?' : 'Womit fängt alles an?'}</div>`; } }
+    else if (t.dataset.v !== undefined) { const i = +t.dataset.v, x = R.erklaeren[i], fr = t.closest('.frage'), ta = $('textarea', fr);
+      if (ta.value.trim().length < 15) { $('.rm', fr).innerHTML = '<div class="fb no"><b class="h">Erst selbst</b>Schreib zuerst deine eigene Erklärung, mindestens einen ganzen Satz.</div>'; ta.focus(); return; }
+      t.disabled = true; ta.readOnly = true; st.fertig.add(i);
+      $('.rm', fr).innerHTML = `<div class="fb ok"><b class="h">Musterlösung</b>${x.muster}</div><p class="sm" style="margin:.5rem 0 .2rem">Steht das auch in deiner Erklärung?</p>${x.punkte.map(p => `<label style="display:flex;gap:.5rem;align-items:flex-start;margin:.25rem 0;font-size:.95rem"><input type="checkbox" style="margin-top:.2rem;width:1.1rem;height:1.1rem;flex:none">${p}</label>`).join('')}`;
+      schluss(); } });
+}
 /* Höchster und niedrigster gemessener Wert eines Objekts (für Rückmeldungen mit den eigenen Zahlen) */
 const RAND = (d, k) => { const l = Object.keys(d[k]).map(Number).filter(x => x > 0 && d[k][x] !== null).sort((a, b) => a - b); return [l[0], l[l.length - 1]]; };
 /* ---------- Heimexperimente · Physik 10 ---------- */
@@ -893,6 +914,73 @@ const LABS = [
     los: ['Miss zuerst ohne Präparat: Das ist der Nulleffekt.', 'Wähle einen Strahler, eine Abschirmung und einen Abstand. Das Zählrohr zählt eine Minute lang.', 'Trage mindestens zehn Messungen ein.'],
     dahinter: 'Alphastrahlung besteht aus Heliumkernen, Betastrahlung aus Elektronen, Gammastrahlung ist energiereiche elektromagnetische Strahlung. Sie unterscheiden sich stark in Reichweite und Durchdringungsvermögen. Jede Zählung schwankt zufällig; deshalb weichen gleiche Messungen leicht voneinander ab. Dieses Experiment gehört in die Hand der Lehrkraft.', pfad: { name: 'Kern-Werkstatt', href: 'kerne.html' } },
 ];
+/* Aus dem Gedächtnis, Physik 10 (04.12.2026) */
+const REC = {
+  s1: { ordnen: { q: 'Wie bestimmt man mit der Drei-Finger-Regel der linken Hand die Richtung der Kraft auf die Leiterschaukel? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Die Bewegungsrichtung der Elektronen im Leiter feststellen: vom Minuspol zum Pluspol.', 'Den Daumen der linken Hand in diese Richtung halten.', 'Den Zeigefinger in Feldrichtung halten, vom Nordpol zum Südpol.', 'Der Mittelfinger zeigt die Richtung der Kraft: Dorthin schwingt die Schaukel.'],
+      ok: 'Kehrt man die Stromrichtung oder das Feld um, schwingt die Schaukel zur anderen Seite; kehrt man beides um, bleibt die Richtung gleich.' },
+    erklaeren: [
+      { q: 'Erkläre, warum auf einen stromdurchflossenen Leiter im Magnetfeld eine Kraft wirkt.', muster: 'Im Leiter bewegen sich Elektronen. Auf bewegte Ladungen wirkt im Magnetfeld die Lorentzkraft, quer zur Bewegung und quer zum Feld. Die Elektronen geben diese Kraft an den Leiter weiter.',
+        punkte: ['Im Leiter bewegen sich Elektronen.', 'Auf bewegte Ladungen wirkt im Magnetfeld die Lorentzkraft.', 'Sie steht quer zu Bewegung und Feld.'] },
+      { q: 'Erkläre, wovon die Stärke der Kraft auf die Leiterschaukel abhängt.', muster: 'Die Kraft wird größer, wenn die Stromstärke größer ist, wenn das Magnetfeld stärker ist und wenn ein längeres Leiterstück im Feld liegt. Läuft der Leiter parallel zu den Feldlinien, wirkt keine Kraft.',
+        punkte: ['Größere Stromstärke: größere Kraft.', 'Stärkeres Feld, längeres Leiterstück im Feld: größere Kraft.', 'Leiter parallel zum Feld: keine Kraft.'] }] },
+  m1: { ordnen: { q: 'Eine Spule mit halb abgekratztem Lack dreht sich im Magnetfeld. Tippe in der richtigen Reihenfolge an, was in einer Umdrehung geschieht.',
+      schritte: ['Der blanke Teil des Drahts liegt auf den Haltern: Strom fließt.', 'Auf die beiden Seiten der Spule wirken entgegengesetzte Kräfte: Sie dreht sich.', 'Der lackierte Teil kommt auf die Halter: Der Strom ist unterbrochen.', 'Die Spule dreht sich mit Schwung weiter, bis wieder Strom fließt.'],
+      ok: 'Ohne die Unterbrechung würden die Kräfte die Spule in der zweiten halben Umdrehung zurückdrehen; sie bliebe stehen. Im Elektromotor übernimmt der Stromwender diese Aufgabe.' },
+    erklaeren: [
+      { q: 'Erkläre, warum die Spule ohne halb abgekratzten Lack nur hin und her pendelt.', muster: 'Fließt immer Strom, wirken die Kräfte nach einer halben Umdrehung gegen die Drehung. Die Spule wird abgebremst und zurückgedreht und pendelt um eine Ruhelage. Erst die Unterbrechung des Stroms in der zweiten Hälfte lässt sie weiterlaufen.',
+        punkte: ['Nach einer halben Umdrehung wirken die Kräfte gegen die Drehung.', 'Die Spule pendelt um eine Ruhelage.', 'Die Unterbrechung oder Umpolung hält die Drehung aufrecht.'] },
+      { q: 'Erkläre, welche Aufgabe der Stromwender in einem Elektromotor hat.', muster: 'Der Stromwender polt den Strom in der Spule nach jeder halben Umdrehung um. So wirken die Kräfte immer in Drehrichtung, und der Motor dreht sich gleichmäßig weiter, statt nur in jeder zweiten Hälfte angetrieben zu werden.',
+        punkte: ['Er polt den Strom nach jeder halben Umdrehung um.', 'Die Kräfte wirken dann immer in Drehrichtung.', 'Gleichmäßige Drehung statt Antrieb nur in jeder zweiten Hälfte.'] }] },
+  i1: { ordnen: { q: 'Ein Magnet wird in eine Spule geschoben, die an einen Spannungsmesser angeschlossen ist. Tippe in der richtigen Reihenfolge an, was geschieht.',
+      schritte: ['Der Magnet nähert sich der Spule.', 'Das Magnetfeld in der Spule wird stärker.', 'Während sich das Feld ändert, entsteht eine Induktionsspannung.', 'Ruht der Magnet in der Spule, zeigt der Spannungsmesser null.'],
+      ok: 'Zieht man den Magneten wieder heraus, entsteht eine Spannung mit umgekehrtem Vorzeichen.' },
+    erklaeren: [
+      { q: 'Erkläre, wovon die Größe der Induktionsspannung abhängt.', muster: 'Sie ist umso größer, je schneller sich das Magnetfeld in der Spule ändert, also je schneller der Magnet bewegt wird. Außerdem wächst sie mit der Zahl der Windungen und mit der Stärke des Magneten.',
+        punkte: ['Schnellere Änderung: größere Spannung.', 'Mehr Windungen: größere Spannung.', 'Stärkerer Magnet: größere Spannung.'] },
+      { q: 'Erkläre, warum ein ruhender Magnet in der Spule keine Spannung erzeugt, auch wenn er sehr stark ist.', muster: 'Induktion braucht eine Änderung des Magnetfelds in der Spule. Ruht der Magnet, bleibt das Feld gleich, und es entsteht keine Spannung. Es kommt nicht auf das Feld selbst an, sondern darauf, wie schnell es sich ändert.',
+        punkte: ['Entscheidend ist die Änderung des Felds.', 'Ruhender Magnet: Feld bleibt gleich.', 'Keine Änderung, keine Spannung.'] }] },
+  t1: { ordnen: { q: 'Wie entsteht in einem Transformator die Sekundärspannung? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['An der Primärspule liegt eine Wechselspannung.', 'Der Wechselstrom erzeugt im Eisenkern ein Magnetfeld, das sich ständig ändert.', 'Der Eisenkern führt dieses Feld durch die Sekundärspule.', 'Das sich ändernde Feld induziert in jeder Windung der Sekundärspule eine Spannung.'],
+      ok: 'Mit Gleichspannung funktioniert ein Transformator nicht: Das Feld wäre konstant, und es würde nichts induziert.' },
+    erklaeren: [
+      { q: 'Erkläre, wie das Verhältnis der Windungszahlen die Sekundärspannung bestimmt, mit einem Zahlenbeispiel.', muster: `Jede Windung der Sekundärspule bekommt dieselbe Spannung. Mit mehr Windungen addieren sich mehr Teilspannungen. Für den verlustfreien Transformator gilt ${M('<x-b><x-z>U<sub>S</sub></x-z><x-n>U<sub>P</sub></x-n></x-b> = <x-b><x-z>N<sub>S</sub></x-z><x-n>N<sub>P</sub></x-n></x-b>')}. 600 Windungen primär, 60 sekundär: Aus 230 V werden 23 V.`,
+        punkte: ['Jede Windung liefert dieselbe Spannung.', 'U<sub>S</sub> durch U<sub>P</sub> = N<sub>S</sub> durch N<sub>P</sub>.', 'Ein passendes Zahlenbeispiel.'] },
+      { q: 'Erkläre, warum ein Transformator nur mit Wechselspannung arbeitet.', muster: 'Induktion braucht ein Magnetfeld, das sich ändert. Wechselstrom ändert ständig Stärke und Richtung, also auch das Feld im Eisenkern. Gleichstrom erzeugt ein konstantes Feld; in der Sekundärspule entsteht dann keine Spannung.',
+        punkte: ['Induktion braucht ein sich änderndes Feld.', 'Wechselstrom: ständig wechselndes Feld.', 'Gleichstrom: konstantes Feld, keine Sekundärspannung.'] }] },
+  p1: { ordnen: { q: 'Wie prüft man nach einem Stoß, ob der Impuls erhalten bleibt? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Massen der Wagen und Geschwindigkeiten vor dem Stoß notieren.', 'Den Gesamtimpuls vor dem Stoß berechnen: Summe aller m · v.', 'Die Geschwindigkeiten nach dem Stoß messen.', 'Den Gesamtimpuls nach dem Stoß berechnen und mit dem Wert vorher vergleichen.'],
+      ok: 'Beim Zusammenrechnen zählt die Richtung: Ein Wagen, der nach links fährt, hat einen negativen Impuls.' },
+    erklaeren: [
+      { q: 'Erkläre den Unterschied zwischen einem elastischen und einem unelastischen Stoß.', muster: 'Bei jedem Stoß bleibt der Gesamtimpuls erhalten. Beim elastischen Stoß bleibt auch die Bewegungsenergie erhalten, die Wagen prallen voneinander ab. Beim unelastischen Stoß bleiben sie zusammen, und ein Teil der Bewegungsenergie wird zu innerer Energie, etwa in der Knetmasse.',
+        punkte: ['Impuls bleibt bei jedem Stoß erhalten.', 'Elastisch: auch die Bewegungsenergie bleibt erhalten.', 'Unelastisch: ein Teil wird zu innerer Energie.'] },
+      { q: 'Wagen 1 (1,0 kg, 0,6 m/s) stößt unelastisch auf einen gleich schweren ruhenden Wagen. Erkläre, wie schnell beide danach fahren.', muster: 'Der Gesamtimpuls vorher ist 1,0 kg · 0,6 m/s = 0,6 kg · m/s. Danach fahren beide zusammen mit 2,0 kg. Aus 0,6 kg · m/s = 2,0 kg · v folgt v = 0,3 m/s, die halbe Geschwindigkeit.',
+        punkte: ['Impuls vorher: 0,6 kg · m/s.', 'Danach: beide Wagen zusammen, 2,0 kg.', 'v = 0,3 m/s.'] }] },
+  f1: { ordnen: { q: 'Die Fallröhre wird leer gepumpt. Tippe in der richtigen Reihenfolge an, was der Versuch zeigt.',
+      schritte: ['Mit Luft: Die Feder fällt viel langsamer als die Kugel.', 'Die Luft wird aus der Röhre gepumpt.', 'Kugel und Feder werden zugleich losgelassen.', 'Beide kommen zur selben Zeit unten an.'],
+      ok: 'Der Unterschied mit Luft liegt am Luftwiderstand, nicht an der Masse.' },
+    erklaeren: [
+      { q: 'Erkläre, warum im luftleeren Raum alle Körper gleich schnell fallen.', muster: 'Ohne Luftwiderstand wirkt nur die Gewichtskraft. Ein schwerer Körper wird stärker angezogen, ist aber auch entsprechend träger. Beides gleicht sich aus: Alle Körper fallen mit derselben Beschleunigung g, rund 10 m/s².',
+        punkte: ['Ohne Luft wirkt nur die Gewichtskraft.', 'Mehr Masse: mehr Kraft, aber auch mehr Trägheit.', 'Alle fallen mit derselben Beschleunigung g.'] },
+      { q: 'Erkläre, wie lange ein Körper für 5 m freien Fall braucht.', muster: `Aus ${M('h = ½ · g · t²')} folgt ${M('t² = <x-b><x-z>2 · h</x-z><x-n>g</x-n></x-b> = <x-b><x-z>2 · 5 m</x-z><x-n>10 m/s²</x-n></x-b> = 1 s²')}, also t = 1 s. Die Fallstrecke wächst mit dem Quadrat der Zeit: In 2 s fällt er 20 m.`,
+        punkte: ['Formel h = ½ · g · t² nach t umstellen.', 't = 1 s.', 'Strecke wächst mit dem Quadrat der Zeit.'] }] },
+  w1: { ordnen: { q: 'Wie berechnet man die Wurfweite einer Kugel, die mit 2 m/s waagrecht von einem 0,8 m hohen Tisch rollt? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Die Bewegung in waagrecht und senkrecht zerlegen.', `Fallzeit aus der Höhe: ${M('0,8 m = ½ · 10 m/s² · t²')}, also t = 0,4 s.`, 'Waagrecht fliegt die Kugel in dieser Zeit gleichförmig weiter.', 'Wurfweite: x = 2 m/s · 0,4 s = 0,8 m.'],
+      ok: 'Die Fallzeit hängt nur von der Höhe ab, nicht von der Abwurfgeschwindigkeit.' },
+    erklaeren: [
+      { q: 'Erkläre, warum eine schneller abgeworfene Kugel zur selben Zeit am Boden ankommt wie eine langsamere.', muster: 'Senkrecht führen beide denselben freien Fall aus, unabhängig von der waagrechten Bewegung. Die Fallzeit hängt nur von der Höhe ab. Die schnellere Kugel fliegt in dieser Zeit nur weiter.',
+        punkte: ['Waagrechte und senkrechte Bewegung sind unabhängig.', 'Fallzeit hängt nur von der Höhe ab.', 'Schneller: gleiche Zeit, größere Weite.'] },
+      { q: 'Erkläre, welche Form die Bahn hat und warum.', muster: 'Waagrecht wächst der Weg gleichmäßig mit der Zeit, senkrecht mit dem Quadrat der Zeit. Daraus ergibt sich eine Parabel: Die Bahn wird immer steiler.',
+        punkte: ['Waagrecht: x proportional zu t.', 'Senkrecht: y proportional zu t².', 'Zusammen: eine Parabel.'] }] },
+  k1: { ordnen: { q: 'Wie misst man, ob ein Präparat Alphastrahlung aussendet? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Ohne Präparat eine Minute lang zählen: der Nulleffekt.', 'Mit Präparat in kurzem Abstand zählen.', 'Ein Blatt Papier zwischen Präparat und Zählrohr bringen und wieder zählen.', 'Sinkt die Zählrate fast auf den Nulleffekt, war es Alphastrahlung.'],
+      ok: 'Den Nulleffekt muss man immer von den Messwerten abziehen: Er kommt aus der Umgebung und aus dem Weltall.' },
+    erklaeren: [
+      { q: 'Erkläre, was Alpha-, Beta- und Gammastrahlung aufhält.', muster: 'Alphastrahlung, Heliumkerne, wird schon von einem Blatt Papier oder wenigen Zentimetern Luft aufgehalten. Betastrahlung, Elektronen, durchdringt Papier, wird aber von einigen Millimetern Aluminium gestoppt. Gammastrahlung, energiereiche elektromagnetische Strahlung, wird nur abgeschwächt, am besten durch dickes Blei.',
+        punkte: ['Alpha: Papier oder wenige Zentimeter Luft.', 'Beta: wenige Millimeter Aluminium.', 'Gamma: nur abgeschwächt, am besten durch Blei.'] },
+      { q: 'Erkläre, warum zwei gleiche Messungen mit dem Zählrohr verschiedene Werte ergeben.', muster: 'Der Zerfall eines Kerns ist zufällig; wann er zerfällt, lässt sich nicht vorhersagen. Deshalb schwankt die Zahl der Zerfälle in einer Minute um einen Mittelwert. Genauer wird das Ergebnis, wenn man länger zählt.',
+        punkte: ['Der Zerfall ist zufällig.', 'Die Zählrate schwankt um einen Mittelwert.', 'Länger zählen: genaueres Ergebnis.'] }] },
+};
 
 /* ---------- Ansichten ---------- */
 const app = $('#app');
@@ -926,9 +1014,9 @@ function viewLab(l) {
   <div class="fb tp"><b class="h">Aus dem Lehrplan</b>Dieses Experiment steht im LehrplanPLUS und wird im Unterricht mit echten Geräten durchgeführt. Hier ist es am Bildschirm nachgebaut.</div>
   <div class="card"><h2>So geht es</h2><ol>${l.los.map(x => `<li>${x}</li>`).join('')}</ol></div>
   <div id="lab"></div>
-  <div class="card"><h2>Was steckt dahinter?</h2><p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
+  <div class="card"><h2>${l.recall || (typeof REC !== 'undefined' && REC[l.id]) ? 'Aus dem Gedächtnis: Was steckt dahinter?' : 'Was steckt dahinter?'}</h2>${l.recall || (typeof REC !== 'undefined' && REC[l.id]) ? '<div id="rec"></div>' : `<p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>`}${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a></div>`;
-  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell'));
+  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell')); if (l.recall) l.recall($('#rec'), l); else if (typeof REC !== 'undefined' && REC[l.id]) ERINNERN($('#rec'), Object.assign({ schluss: l.dahinter }, REC[l.id]));
   /* Querformat (03.12.2026): Nach jedem Tippen im Labor und beim Drehen des Geräts rastet das Labor bündig oben ein:
      Bild, Bedienung, Tabelle mit der neuen Zeile und Diagramm stehen zugleich auf dem Bildschirm. */
   const m = $('#lab .mlw'); if (m) m.addEventListener('click', () => setTimeout(QUERFIT, 40));
