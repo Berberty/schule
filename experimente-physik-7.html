@@ -587,6 +587,27 @@ function MESSLABOR(root, c) {
   if (AB) $('#zs', root).addEventListener('input', ev => { halt(); st.z = zr(+ev.target.value); zeig(); });
   zeig(); daten();
 }
+/* Aus dem Gedächtnis (Norbert, 04.12.2026: „Die Schüler sollen nicht nur irgendeinen Text lesen, sondern wir wollen natürlich wieder Active Recall praktizieren.“)
+   R = { ordnen: { q, schritte: [richtige Reihenfolge], mix: [Anzeigereihenfolge], ok }, erklaeren: [{ q, muster, punkte: [...] }], schluss }.
+   Erst ordnen und erklären, danach erscheint die Zusammenfassung (schluss). Nichts wird gespeichert. */
+function ERINNERN(root, R) {
+  const O = R.ordnen, st = { k: 0, fertig: new Set() }; if (!O.mix) O.mix = { 3: [2, 0, 1], 4: [2, 0, 3, 1], 5: [3, 0, 4, 2, 1], 6: [3, 5, 0, 2, 4, 1] }[O.schritte.length];
+  root.innerHTML = `<p class="sm dim" style="margin:0 0 .5rem">Erst selbst, dann nachsehen: Die Zusammenfassung erscheint, wenn alle ${R.erklaeren.length + 1} Aufgaben bearbeitet sind.</p>
+    <div class="frage" style="border-top:0;margin-top:0;padding-top:0"><p><b>1.</b> ${O.q}</p><ol id="ro" style="margin:0 0 .4rem;padding-left:1.4rem"></ol><div id="rw">${O.mix.map(i => `<button type="button" class="wahl" data-o="${i}">${O.schritte[i]}</button>`).join('')}</div><div class="rm" id="rom" aria-live="polite"></div></div>
+    ${R.erklaeren.map((x, i) => `<div class="frage" data-e="${i}"><p><b>${i + 2}.</b> ${x.q}</p><textarea rows="3" aria-label="Deine Erklärung" placeholder="Deine Erklärung in ganzen Sätzen" style="width:100%;box-sizing:border-box;padding:.5rem .6rem;border:2px solid var(--line);border-radius:.6rem;background:var(--bg);color:var(--ink);font:inherit;line-height:1.35"></textarea>
+      <div class="row" style="margin:.4rem 0 0"><button type="button" class="btn alt" data-v="${i}">Mit der Musterlösung vergleichen</button></div><div class="rm"></div></div>`).join('')}
+    <div id="rs" aria-live="polite"></div>`;
+  const schluss = () => { if (st.k === O.schritte.length && st.fertig.size === R.erklaeren.length && !$('#rs', root).innerHTML) $('#rs', root).innerHTML = `<div class="fb tp" style="margin-top:.8rem"><b class="h">Zusammenfassung</b>${brk(R.schluss)}</div>`; };
+  root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return;
+    if (t.dataset.o !== undefined) { const i = +t.dataset.o;
+      if (i === st.k) { t.remove(); $('#ro', root).insertAdjacentHTML('beforeend', `<li style="margin:0 0 .3rem">${O.schritte[i]}</li>`); st.k++; $('#rom', root).innerHTML = st.k === O.schritte.length ? `<div class="fb ok"><b class="h">Richtig</b>${O.ok}</div>` : ''; schluss(); }
+      else { t.classList.add('no'); setTimeout(() => t.classList.remove('no'), 700); $('#rom', root).innerHTML = `<div class="fb no"><b class="h">Noch nicht</b>${st.k ? 'Was geschieht als Nächstes?' : 'Womit fängt alles an?'}</div>`; } }
+    else if (t.dataset.v !== undefined) { const i = +t.dataset.v, x = R.erklaeren[i], fr = t.closest('.frage'), ta = $('textarea', fr);
+      if (ta.value.trim().length < 15) { $('.rm', fr).innerHTML = '<div class="fb no"><b class="h">Erst selbst</b>Schreib zuerst deine eigene Erklärung, mindestens einen ganzen Satz.</div>'; ta.focus(); return; }
+      t.disabled = true; ta.readOnly = true; st.fertig.add(i);
+      $('.rm', fr).innerHTML = `<div class="fb ok"><b class="h">Musterlösung</b>${x.muster}</div><p class="sm" style="margin:.5rem 0 .2rem">Steht das auch in deiner Erklärung?</p>${x.punkte.map(p => `<label style="display:flex;gap:.5rem;align-items:flex-start;margin:.25rem 0;font-size:.95rem"><input type="checkbox" style="margin-top:.2rem;width:1.1rem;height:1.1rem;flex:none">${p}</label>`).join('')}`;
+      schluss(); } });
+}
 /* Höchster und niedrigster gemessener Wert eines Objekts (für Rückmeldungen mit den eigenen Zahlen) */
 const RAND = (d, k) => { const l = Object.keys(d[k]).map(Number).filter(x => x > 0 && d[k][x] !== null).sort((a, b) => a - b); return [l[0], l[l.length - 1]]; };
 /* ---------- Heimexperimente · Physik 7 ---------- */
@@ -953,6 +974,97 @@ const LABS = [
     los: ['Wähle eine Schaltung und betätige die beiden Schalter.', 'Beobachte die Lampe und trage die Beobachtung ein.', 'Probiere bei jeder Schaltung mindestens drei Stellungen der Schalter aus.'],
     dahinter: 'Zwei Schalter in Reihe lassen nur Strom fließen, wenn beide geschlossen sind. Zwei parallele Schalter genügen jeder für sich. Bei der Wechselschaltung führt jeder Schalter den Strom auf einen von zwei Drähten; die Lampe leuchtet, wenn beide denselben Draht wählen.', pfad: { name: 'Strom-Entdecker', href: 'strom.html' } },
 ];
+/* Aus dem Gedächtnis, Physik 7 (04.12.2026): je Experiment Vorgänge ordnen und zwei Erklärungen selbst schreiben; danach erscheint „Was steckt dahinter?“ */
+const REC = {
+  d1: { ordnen: { q: 'Wie bestimmt man das Volumen und dann die Dichte eines unregelmäßig geformten Körpers? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Wasser in den Messzylinder füllen und den Stand ablesen.', 'Den Körper ganz eintauchen und den neuen Wasserstand ablesen.', 'Die Differenz der beiden Wasserstände ist das Volumen des Körpers.', `Die gemessene Masse durch das Volumen teilen: ${M('ρ = <x-b><x-z>m</x-z><x-n>V</x-n></x-b>')}.`],
+      ok: 'So lässt sich das Volumen jedes Körpers bestimmen, der im Wasser untergeht. Bei einem Quader geht es auch mit Länge, Breite und Höhe.' },
+    erklaeren: [
+      { q: 'Erkläre, was es bedeutet, dass bei einem Stoff die Masse proportional zum Volumen ist.', muster: 'Nimmt man doppelt so viel von demselben Stoff, hat man doppelt so viel Masse. Der Quotient aus Masse und Volumen bleibt deshalb gleich; er heißt Dichte. Im m-V-Diagramm liegen die Messpunkte eines Stoffs auf einer Geraden durch den Ursprung.',
+        punkte: ['Doppeltes Volumen, doppelte Masse.', 'Der Quotient aus Masse und Volumen ist für einen Stoff immer gleich: die Dichte.', 'Im m-V-Diagramm: eine Gerade durch den Ursprung.'] },
+      { q: 'Erkläre, woran man einen Würfel aus Aluminium und einen gleich großen aus Eisen unterscheiden kann, ohne auf die Farbe zu achten.', muster: 'Beide haben dasselbe Volumen, aber der Eisenwürfel hat fast die dreifache Masse. Eisen hat die größere Dichte, rund 7,9 g/cm³, Aluminium rund 2,7 g/cm³. Im m-V-Diagramm verläuft die Gerade für Eisen steiler.',
+        punkte: ['Gleiches Volumen, aber verschiedene Masse.', 'Eisen hat die größere Dichte: rund 7,9 g/cm³ gegenüber rund 2,7 g/cm³.', 'Die Gerade für Eisen ist steiler.'] }] },
+  w1: { ordnen: { q: 'Ein Körper wird ins Wasser gelegt. Wie sagst du voraus, was er tut? Tippe die Überlegungen in der richtigen Reihenfolge an.',
+      schritte: ['Masse und Volumen des Körpers bestimmen.', 'Daraus die Dichte des Körpers berechnen.', 'Sie mit der Dichte des Wassers vergleichen, 1 g/cm³.', 'Kleiner: Er schwimmt. Gleich: Er schwebt. Größer: Er sinkt.'],
+      ok: 'Dasselbe gilt in jeder Flüssigkeit: Verglichen wird immer mit ihrer Dichte.' },
+    erklaeren: [
+      { q: 'Erkläre, warum ein Holzklotz im Wasser schwimmt, ein gleich großer Eisenklotz aber sinkt.', muster: 'Es kommt auf die Dichte an, nicht auf die Größe. Holz hat eine kleinere Dichte als Wasser und schwimmt. Eisen hat eine viel größere Dichte als Wasser und sinkt.',
+        punkte: ['Entscheidend ist der Vergleich der Dichten von Körper und Flüssigkeit.', 'Holz: kleinere Dichte als Wasser, es schwimmt.', 'Eisen: größere Dichte, es sinkt; die Größe allein entscheidet nicht.'] },
+      { q: 'Erkläre, warum ein schwimmender Körper mal tiefer, mal weniger tief eintaucht.', muster: 'Je näher die Dichte des Körpers an der Dichte der Flüssigkeit liegt, desto tiefer taucht er ein. Hat er die halbe Dichte der Flüssigkeit, taucht er zur Hälfte ein. Hat er die gleiche Dichte, schwebt er ganz unter der Oberfläche.',
+        punkte: ['Die Eintauchtiefe hängt vom Verhältnis der Dichten ab.', 'Halbe Dichte der Flüssigkeit: zur Hälfte eingetaucht.', 'Gleiche Dichte: Der Körper schwebt.'] }] },
+  m1: { ordnen: { q: 'An einem Stabmagneten fehlt die Farbe der Pole. Wie findest du den Nordpol? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Einen Magneten nehmen, dessen Nordpol bekannt ist.', 'Seinen Nordpol einem Ende des unbekannten Magneten nähern.', 'Beobachten: Stoßen sich die Enden ab oder ziehen sie sich an?', 'Abstoßung: Das Ende ist ein Nordpol. Anziehung: Es ist ein Südpol.'],
+      ok: 'Gleiche Pole stoßen sich ab, verschiedene ziehen sich an. Nur die Abstoßung beweist einen Pol sicher; Anziehung zeigt auch ein unmagnetisches Stück Eisen.' },
+    erklaeren: [
+      { q: 'Erkläre, welche Stoffe ein Magnet anzieht und welche nicht.', muster: 'Ein Magnet zieht Eisen, Nickel und Kobalt an, dazu Stahl, der vor allem aus Eisen besteht. Nicht jedes Metall wird angezogen: Kupfer, Aluminium und Messing nicht. Holz, Glas und Kunststoff auch nicht.',
+        punkte: ['Eisen, Nickel und Kobalt, auch Stahl, werden angezogen.', 'Nicht jedes Metall: Kupfer und Aluminium nicht.', 'Holz, Glas und Kunststoff nicht.'] },
+      { q: 'Erkläre, wo ein Stabmagnet am stärksten wirkt und wie zwei Magnete aufeinander wirken.', muster: 'Die Wirkung geht von den beiden Polen an den Enden aus; in der Mitte ist sie kaum zu spüren. Gleiche Pole stoßen sich ab, verschiedene Pole ziehen sich an.',
+        punkte: ['Am stärksten an den Polen, in der Mitte kaum.', 'Gleiche Pole stoßen sich ab.', 'Verschiedene Pole ziehen sich an.'] }] },
+  f1: { ordnen: { q: 'Wie macht man das Magnetfeld eines Stabmagneten sichtbar? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Eine Glasplatte auf den Magneten legen.', 'Eisenfeilspäne gleichmäßig darauf streuen.', 'Leicht gegen die Platte klopfen.', 'Die Späne ordnen sich zu Linien: Sie zeigen die Feldlinien.'],
+      ok: 'Kompassnadeln auf der Platte zeigen zusätzlich die Richtung der Feldlinien.' },
+    erklaeren: [
+      { q: 'Erkläre, was Eisenfeilspäne vom Magnetfeld zeigen und was nicht.', muster: 'Die Späne zeigen den Verlauf der Feldlinien und, wo sie dicht liegen, wo das Feld stark ist. Die Richtung der Feldlinien zeigen sie nicht; dafür braucht man Kompassnadeln.',
+        punkte: ['Die Späne zeigen den Verlauf der Feldlinien.', 'Dicht liegende Linien: starkes Feld.', 'Die Richtung zeigen erst Kompassnadeln.'] },
+      { q: 'Beschreibe die Feldlinien eines Stabmagneten.', muster: 'Sie verlaufen außerhalb des Magneten in Bögen vom Nordpol zum Südpol. An den Polen liegen sie am dichtesten, dort ist das Feld am stärksten. Feldlinien kreuzen sich nie.',
+        punkte: ['Außerhalb des Magneten vom Nordpol zum Südpol.', 'An den Polen am dichtesten.', 'Feldlinien kreuzen sich nie.'] }] },
+  c1: { ordnen: { q: 'Rotes Licht fällt auf ein grünes Blatt Papier. Tippe an, was geschieht, in der richtigen Reihenfolge.',
+      schritte: ['Die Lampe sendet nur rotes Licht aus.', 'Das rote Licht trifft auf das grüne Papier.', 'Das Papier wirft nur grünes Licht zurück; das rote verschluckt es.', 'Es gelangt kaum Licht ins Auge: Das Papier erscheint schwarz.'],
+      ok: 'Im echten Experiment bleibt oft ein dunkler Rest Farbe, weil Farbstoffe und Farbfilter nicht vollkommen sind.' },
+    erklaeren: [
+      { q: 'Erkläre, warum ein roter Pullover im weißen Licht rot aussieht.', muster: 'Weißes Licht enthält alle Farben. Der Pullover wirft vor allem das rote Licht zurück und verschluckt die übrigen Farben. In unser Auge gelangt also rotes Licht.',
+        punkte: ['Weißes Licht enthält alle Farben.', 'Der Pullover wirft Rot zurück und verschluckt den Rest.', 'Wir sehen die Farbe, die zurückgeworfen wird.'] },
+      { q: 'Erkläre, warum ein weißes Blatt in rotem Licht rot und in blauem Licht blau aussieht.', muster: 'Ein weißes Blatt wirft alle Farben zurück. Es kann also nur die Farbe zurückwerfen, die im Licht enthalten ist: in rotem Licht Rot, in blauem Licht Blau. Ein schwarzes Blatt dagegen verschluckt alles.',
+        punkte: ['Weiß wirft alle Farben zurück.', 'Zurückgeworfen wird nur, was im Licht enthalten ist.', 'Schwarz verschluckt alle Farben.'] }] },
+  s1: { ordnen: { q: 'Wie entsteht der Schatten einer Figur auf dem Schirm? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Von der Lampe geht Licht geradlinig nach allen Seiten aus.', 'Licht, das auf die Figur trifft, wird aufgehalten.', 'Der Lichtweg, der die Figur oben gerade streift, läuft weiter bis zum Schirm.', 'Unterhalb dieses Lichtwegs kommt kein Licht an: Dort ist der Schatten.'],
+      ok: 'Der Lichtweg über die Spitze der Figur legt fest, wie hoch der Schatten reicht.' },
+    erklaeren: [
+      { q: 'Erkläre, warum der Schatten größer wird, wenn die Figur näher an die Lampe rückt.', muster: 'Der Lichtweg, der die Spitze der Figur streift, verläuft dann steiler. Er trifft den Schirm deshalb weiter oben, und der Schatten reicht höher.',
+        punkte: ['Entscheidend ist der Lichtweg über die Spitze der Figur.', 'Nah an der Lampe verläuft er steiler.', 'Er trifft den Schirm höher: größerer Schatten.'] },
+      { q: 'Erkläre, wie der Schatten zeigt, dass sich Licht geradlinig ausbreitet.', muster: 'Der Rand des Schattens liegt genau dort, wo eine gerade Linie von der Lampe über den Rand der Figur den Schirm trifft. Würde Licht um Ecken laufen, gäbe es hinter der Figur keinen scharfen Schatten.',
+        punkte: ['Schattenrand = gerade Linie von der Lampe über den Rand der Figur.', 'Die Form des Schattens lässt sich mit geraden Lichtwegen vorhersagen.', 'Licht läuft nicht um Ecken.'] }] },
+  p1: { ordnen: { q: 'Tippe die Mondphasen in der Reihenfolge an, in der sie in einem Monat aufeinander folgen. Beginne mit Neumond.',
+      schritte: ['Neumond', 'zunehmender Halbmond', 'Vollmond', 'abnehmender Halbmond'],
+      ok: 'Von Neumond zu Neumond vergehen rund 29,5 Tage. Dazwischen liegen die Sicheln.' },
+    erklaeren: [
+      { q: 'Erkläre, warum wir bei Neumond den Mond nicht sehen.', muster: 'Der Mond leuchtet nicht selbst; die Sonne beleuchtet immer eine Hälfte. Bei Neumond steht er ungefähr zwischen Sonne und Erde. Die beleuchtete Hälfte zeigt dann von uns weg, wir sehen nur die dunkle Seite.',
+        punkte: ['Der Mond leuchtet nicht selbst.', 'Neumond: Der Mond steht ungefähr zwischen Sonne und Erde.', 'Die beleuchtete Hälfte zeigt von der Erde weg.'] },
+      { q: 'Erkläre, warum es Vollmond ist, wenn die Erde ungefähr zwischen Sonne und Mond steht.', muster: 'Die Sonne beleuchtet die Hälfte des Mondes, die ihr zugewandt ist. Steht die Erde dazwischen, blicken wir genau auf diese beleuchtete Hälfte und sehen den ganzen Mond hell.',
+        punkte: ['Die Sonne beleuchtet immer die ihr zugewandte Hälfte.', 'Von der Erde aus sehen wir dann die ganze beleuchtete Hälfte.', 'Die Phase hängt davon ab, wie viel der hellen Hälfte wir sehen.'] }] },
+  x1: { ordnen: { q: 'Wie kommt es zu einer Sonnenfinsternis? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Es ist Neumond: Der Mond steht zwischen Sonne und Erde.', 'Sonne, Mond und Erde stehen genau auf einer Linie.', 'Der Schatten des Mondes fällt auf die Erde.', 'Wer in diesem Schatten steht, sieht die Sonne verdeckt.'],
+      ok: 'Der Kernschatten des Mondes ist auf der Erde nur einige Hundert Kilometer breit. Deshalb sieht man eine totale Sonnenfinsternis nur in einem schmalen Streifen.' },
+    erklaeren: [
+      { q: 'Erkläre, wie eine Mondfinsternis entsteht und bei welcher Mondphase sie möglich ist.', muster: 'Bei einer Mondfinsternis steht die Erde zwischen Sonne und Mond, und der Mond läuft durch den Schatten der Erde. Das ist nur bei Vollmond möglich.',
+        punkte: ['Die Erde steht zwischen Sonne und Mond.', 'Der Mond läuft durch den Schatten der Erde.', 'Nur bei Vollmond möglich.'] },
+      { q: 'Erkläre, warum nicht bei jedem Neumond eine Sonnenfinsternis stattfindet.', muster: 'Die Bahn des Mondes ist gegen die Bahn der Erde um die Sonne etwas geneigt. Meist zieht der Schatten des Mondes deshalb über oder unter der Erde vorbei. Nur wenn Sonne, Mond und Erde genau auf einer Linie stehen, trifft er die Erde.',
+        punkte: ['Die Mondbahn ist gegen die Erdbahn geneigt.', 'Meist geht der Schatten an der Erde vorbei.', 'Nötig ist eine genaue Linie aus Sonne, Mond und Erde.'] }] },
+  o1: { ordnen: { q: 'Wie läuft der Versuch ab? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Den Draht in Nord-Süd-Richtung über die Kompassnadel legen.', 'Den Stromkreis schließen.', 'Die Nadel dreht sich aus der Nord-Süd-Richtung heraus.', 'Den Strom umpolen: Die Nadel dreht sich zur anderen Seite.'],
+      ok: 'Hans Christian Ørsted entdeckte diese Wirkung 1820. Sie verbindet Elektrizität und Magnetismus.' },
+    erklaeren: [
+      { q: 'Erkläre, was der Versuch über den elektrischen Strom zeigt.', muster: 'Ein elektrischer Strom ist von einem Magnetfeld umgeben; er hat eine magnetische Wirkung. Das Feld steht quer zum Draht. Kehrt sich die Stromrichtung um, kehrt sich auch das Feld um.',
+        punkte: ['Um einen Strom gibt es ein Magnetfeld.', 'Das Feld steht quer zum Draht.', 'Umgekehrte Stromrichtung, umgekehrtes Feld.'] },
+      { q: 'Erkläre, warum man den Draht in Nord-Süd-Richtung über die Nadel legt.', muster: 'Die Nadel zeigt ohne Strom nach Norden, also parallel zum Draht. Das Feld des Drahts steht quer dazu und dreht die Nadel deshalb deutlich zur Seite. Läge der Draht in Ost-West-Richtung, zeigte sein Feld in Nord-Süd-Richtung, und die Nadel bliebe stehen oder kippte ganz um.',
+        punkte: ['Ohne Strom zeigt die Nadel parallel zum Draht.', 'Das Feld des Drahts steht quer zum Draht.', 'So dreht es die Nadel deutlich zur Seite.'] }] },
+  g1: { ordnen: { q: 'Wie baut und prüft man einen Elektromagneten? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Isolierten Draht zu einer Spule wickeln.', 'Einen Eisenkern in die Spule stecken.', 'Den Strom einschalten: Die Spule zieht Büroklammern an.', 'Den Strom ausschalten: Die Büroklammern fallen ab.'],
+      ok: 'Das ist der große Vorteil des Elektromagneten: Er lässt sich ein- und ausschalten.' },
+    erklaeren: [
+      { q: 'Erkläre, womit man einen Elektromagneten stärker macht.', muster: 'Mit einer größeren Stromstärke, mit mehr Windungen und mit einem Eisenkern. Der Eisenkern verstärkt die Wirkung um ein Vielfaches.',
+        punkte: ['Größere Stromstärke.', 'Mehr Windungen.', 'Ein Eisenkern verstärkt um ein Vielfaches.'] },
+      { q: 'Erkläre, was ein Elektromagnet kann, was ein Dauermagnet nicht kann, und nenne ein Beispiel.', muster: 'Ein Elektromagnet lässt sich ein- und ausschalten, und seine Stärke lässt sich über die Stromstärke einstellen. Ein Kran auf dem Schrottplatz hebt so Eisenteile an und lässt sie an der gewünschten Stelle wieder fallen.',
+        punkte: ['Ein- und ausschaltbar.', 'Stärke über die Stromstärke einstellbar.', 'Ein Beispiel, etwa Schrottkran, Türöffner oder Klingel.'] }] },
+  t1: { ordnen: { q: 'Wechselschaltung im Treppenhaus: Tippe an, was geschieht, in der richtigen Reihenfolge.',
+      schritte: ['Beide Schalter führen den Strom auf denselben Draht: Die Lampe leuchtet.', 'Unten wird ein Schalter umgelegt: Der Stromkreis ist unterbrochen.', 'Oben wird der andere Schalter umgelegt.', 'Beide Schalter wählen wieder denselben Draht: Die Lampe leuchtet.'],
+      ok: 'Mit der Wechselschaltung lässt sich die Lampe von jedem der beiden Schalter aus ein- und ausschalten, egal wie der andere steht.' },
+    erklaeren: [
+      { q: 'Erkläre den Unterschied zwischen zwei Schaltern in Reihe und zwei parallelen Schaltern. Nenne je ein Beispiel.', muster: 'In Reihe fließt nur Strom, wenn beide Schalter geschlossen sind: eine UND-Schaltung, etwa bei einer Maschine, die nur mit geschlossener Schutztür und gedrücktem Startknopf läuft. Parallel genügt ein geschlossener Schalter: eine ODER-Schaltung, etwa das Innenlicht im Auto, das an jeder Tür angeht.',
+        punkte: ['Reihe: Beide Schalter müssen geschlossen sein (UND).', 'Parallel: Ein Schalter genügt (ODER).', 'Je ein passendes Beispiel.'] },
+      { q: 'Erkläre, warum im Treppenhaus weder eine Reihen- noch eine Parallelschaltung von zwei Schaltern genügt.', muster: 'In Reihe könnte man die Lampe von einem Schalter aus nicht mehr einschalten, wenn der andere offen ist. Parallel könnte man sie nicht ausschalten, wenn der andere geschlossen ist. Die Wechselschaltung lässt jeden Schalter den Zustand der Lampe umkehren.',
+        punkte: ['Reihe: Ein offener Schalter verhindert das Einschalten am anderen.', 'Parallel: Ein geschlossener Schalter verhindert das Ausschalten am anderen.', 'Wechselschaltung: Jeder Schalter kehrt den Zustand um.'] }] },
+};
 
 /* ---------- Ansichten ---------- */
 const app = $('#app');
@@ -986,9 +1098,9 @@ function viewLab(l) {
   <div class="fb tp"><b class="h">Aus dem Lehrplan</b>Dieses Experiment steht im LehrplanPLUS und wird im Unterricht mit echten Geräten durchgeführt. Hier ist es am Bildschirm nachgebaut.</div>
   <div class="card"><h2>So geht es</h2><ol>${l.los.map(x => `<li>${x}</li>`).join('')}</ol></div>
   <div id="lab"></div>
-  <div class="card"><h2>Was steckt dahinter?</h2><p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
+  <div class="card"><h2>${l.recall || (typeof REC !== 'undefined' && REC[l.id]) ? 'Aus dem Gedächtnis: Was steckt dahinter?' : 'Was steckt dahinter?'}</h2>${l.recall || (typeof REC !== 'undefined' && REC[l.id]) ? '<div id="rec"></div>' : `<p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>`}${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a></div>`;
-  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell'));
+  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell')); if (l.recall) l.recall($('#rec'), l); else if (typeof REC !== 'undefined' && REC[l.id]) ERINNERN($('#rec'), Object.assign({ schluss: l.dahinter }, REC[l.id]));
   /* Querformat (03.12.2026): Nach jedem Tippen im Labor und beim Drehen des Geräts rastet das Labor bündig oben ein:
      Bild, Bedienung, Tabelle mit der neuen Zeile und Diagramm stehen zugleich auf dem Bildschirm. */
   const m = $('#lab .mlw'); if (m) m.addEventListener('click', () => setTimeout(QUERFIT, 40));
