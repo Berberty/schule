@@ -380,6 +380,7 @@ x-b{display:inline-flex;flex-direction:column;align-items:stretch;vertical-align
 x-z{display:block;padding:0 .12em .05em;border-bottom:1.2px solid currentColor}
 x-n{display:block;padding:.05em .12em 0}
 th x-b,.mt x-b{font-size:.88em}
+sup x-b,sub x-b{font-size:.85em;margin:0 .05em}
 </style>
 </head>
 <body>
@@ -396,6 +397,9 @@ const D = (v, n = 2) => { const r = Math.round(v * Math.pow(10, n)) / Math.pow(1
 const E10 = n => `10<sup>${String(n).replace('-', '−')}</sup>`;
 const zahl = s => { s = String(s).trim().replace(/\s/g, '').replace(',', '.').replace('−', '-'); return /^[+-]?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
 /* Lange Rechenzeilen dürfen vor „=“ und „≈“ umbrechen; jedes Glied bleibt für sich zusammen (Handy, 360 px) */
+/* Bruchstrich statt Doppelpunkt auch in Texten, die erst beim Rechnen entstehen (03.12.2026): „a : b“ in Formeln wird zum Bruch */
+const BRUCHM = (() => { const T = '(?:√?\\((?:[^()]|\\([^()]*\\))*\\)[²³]?|−?-?\\d[\\d.,]*[²³]?(?: [a-zA-ZµΩ°%][a-zA-ZµΩ°%/²³·]*)?(?![\\d,.])|[^\\s()·:=,;?!<>]+)', P = `${T}(?: · ${T})*`, RX = new RegExp(`(^|[\\s(>=])(${P}) : (${P})`, 'g'), s = x => /^\((?:[^()]|\([^()]*\))*\)$/.test(x) ? x.slice(1, -1) : x;
+  return h => String(h).replace(/<span class="m">([\s\S]*?)<\/span>/g, (m, i) => { let o = i, v; do { v = o; o = o.replace(RX, (q, p, a, b) => `${p}<x-b><x-z>${s(a)}</x-z><x-n>${s(b)}</x-n></x-b>`); } while (o !== v); return '<span class="m">' + o + '</span>'; }); })();
 const brk = h => { const A = '<span class="m">'; let out = '', i = 0;
   for (;;) { const a = h.indexOf(A, i); if (a < 0) return out + h.slice(i);
     let d = 1, j = a + A.length; while (d > 0) { const o = h.indexOf('<span', j), c = h.indexOf('</span>', j); if (c < 0) return out + h.slice(i); if (o >= 0 && o < c) { d++; j = o + 5; } else { d--; j = c + 7; } }
@@ -404,7 +408,7 @@ const brk = h => { const A = '<span class="m">'; let out = '', i = 0;
 const proz = (a, b) => Math.abs(a - b) / Math.abs(b) * 100;
 /* ---------- Skizzen ---------- */
 const CL = '#9aa6cc', CY = '#ffc52e', CB = '#7fb0ff', CG = '#4fd494', CR = '#ff9a8a';
-const SK = (inner, w = 300, h = 160, lab = 'Skizze zum Experiment') => `<svg class="sk" viewBox="0 0 ${w} ${h}" role="img" aria-label="${lab}">${inner}</svg>`;
+const SK = (inner, w = 300, h = 160, lab = 'Skizze zum Experiment') => `<svg class="sk" viewBox="0 0 ${w} ${h}" role="img" aria-label="${lab}">${inner.indexOf('url(#r') >= 0 && typeof RDEF !== 'undefined' ? RDEF : ''}${inner}</svg>`;
 const TX = (x, y, t, a = 'middle', c = 'currentColor', s = 13) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${s}" fill="${c}">${t}</text>`;
 const LN = (x1, y1, x2, y2, c = CL, w = 2, extra = '') => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" ${extra}/>`;
 /* Pfeilspitze bei (x2|y2), ohne SVG-Marker (läuft so auf jedem Gerät gleich) */
@@ -463,6 +467,47 @@ const JETZT = () => (typeof performance !== 'undefined' && performance.now ? per
 const RULV = (x, y0, n, k, st, lab, r = -1, br = 16) => { let g = `<rect x="${x}" y="${r < 0 ? y0 - n * k : y0}" width="${br}" height="${n * k}" fill="#f1e3b0" stroke="#8a7a3c"/>`; for (let i = 0; i * st <= n + 1e-9; i++) { const c = i * st, y = y0 + r * c * k, gr = Math.abs(c / lab - Math.round(c / lab)) < 1e-6; g += `<path d="M${x} ${y.toFixed(1)}h${(gr ? br * 0.65 : br * 0.35).toFixed(1)}" stroke="#3a3210" stroke-width="${gr ? 1.3 : 0.8}"/>` + (gr && c ? TX(x + br + 4, y + 3.5, D(c, 1), 'start', 'currentColor', 9.5) : ''); } return g; };
 const RULH = (x0, y, n, k, st, lab, h = 14) => { let g = `<rect x="${x0}" y="${y}" width="${n * k}" height="${h}" fill="#f1e3b0" stroke="#8a7a3c"/>`; for (let i = 0; i * st <= n + 1e-9; i++) { const c = i * st, x = x0 + c * k, gr = Math.abs(c / lab - Math.round(c / lab)) < 1e-6; g += `<path d="M${x.toFixed(1)} ${y}v${(gr ? h * 0.6 : h * 0.35).toFixed(1)}" stroke="#3a3210" stroke-width="${gr ? 1.3 : 0.8}"/>` + (gr ? TX(x, y + h + 11, D(c, 1), 'middle', 'currentColor', 9.5) : ''); } return g; };
 const ZEIG = (x1, x2, y) => `<path d="M${x1} ${y.toFixed(1)}H${x2 - 7}" stroke="${CG}" stroke-width="1.4" stroke-dasharray="4 3" fill="none"/><path d="M${x2} ${y.toFixed(1)}l-8 -4.500v9Z" fill="${CG}"/>`;
+/* ---------- Realistische Bauteile für Aufbauten (03.12.2026): Glas, Wasser, Holz, Metall, Geräte ----------
+   Die Verläufe stehen in RDEF und werden von SK automatisch eingefügt, sobald ein Bild url(#r…) benutzt. */
+const RDEF = `<defs><linearGradient id="rGlas" x1="0" x2="1"><stop offset="0" stop-color="#cfe6ff" stop-opacity=".45"/><stop offset=".12" stop-color="#cfe6ff" stop-opacity=".08"/><stop offset=".8" stop-color="#cfe6ff" stop-opacity=".05"/><stop offset=".93" stop-color="#cfe6ff" stop-opacity=".35"/><stop offset="1" stop-color="#cfe6ff" stop-opacity=".15"/></linearGradient>
+<linearGradient id="rWasser" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb0ff" stop-opacity=".55"/><stop offset="1" stop-color="#2a5fc0" stop-opacity=".7"/></linearGradient>
+<linearGradient id="rTee" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a3a" stop-opacity=".85"/><stop offset="1" stop-color="#7a4514"/></linearGradient>
+<linearGradient id="rHolz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9c7a5a"/><stop offset=".45" stop-color="#7a5a3e"/><stop offset="1" stop-color="#553d29"/></linearGradient><linearGradient id="rBank" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3458"/><stop offset="1" stop-color="#121931"/></linearGradient><linearGradient id="rStahlV" x1="0" x2="1"><stop offset="0" stop-color="#9aa3b4"/><stop offset=".45" stop-color="#eef2f8"/><stop offset="1" stop-color="#a7b0bf"/></linearGradient><linearGradient id="rStahlH" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef2f8"/><stop offset=".6" stop-color="#c9d0dc"/><stop offset="1" stop-color="#99a2b2"/></linearGradient>
+<linearGradient id="rHolzS" x1="0" x2="1"><stop offset="0" stop-color="#5e4430"/><stop offset=".5" stop-color="#8e6c4e"/><stop offset="1" stop-color="#553d29"/></linearGradient>
+<linearGradient id="rMetall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef2f8"/><stop offset=".45" stop-color="#b9c2d1"/><stop offset="1" stop-color="#7d8799"/></linearGradient>
+<linearGradient id="rMetallS" x1="0" x2="1"><stop offset="0" stop-color="#8a94a6"/><stop offset=".35" stop-color="#e9eef6"/><stop offset="1" stop-color="#7d8799"/></linearGradient>
+<linearGradient id="rPlast" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6fa"/><stop offset="1" stop-color="#c3c9d4"/></linearGradient>
+<linearGradient id="rDunkel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4256"/><stop offset="1" stop-color="#151a26"/></linearGradient>
+<linearGradient id="rKeramik" x1="0" x2="1"><stop offset="0" stop-color="#b8c4dc"/><stop offset=".3" stop-color="#f2f5fb"/><stop offset=".75" stop-color="#d6deec"/><stop offset="1" stop-color="#9aa6c0"/></linearGradient>
+<linearGradient id="rLineal" x1="0" x2="1"><stop offset="0" stop-color="#a7b0bf"/><stop offset=".45" stop-color="#eef2f8"/><stop offset="1" stop-color="#b3bbc8"/></linearGradient>
+<radialGradient id="rKart" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#e2c07a"/><stop offset="1" stop-color="#9c7434"/></radialGradient>
+<radialGradient id="rApfel" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ff8a7a"/><stop offset=".6" stop-color="#d43a2e"/><stop offset="1" stop-color="#8a1a14"/></radialGradient>
+<radialGradient id="rMoehre" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#ffb05a"/><stop offset="1" stop-color="#d0621a"/></radialGradient>
+<radialGradient id="rEi" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fff6e6"/><stop offset=".7" stop-color="#ead2a8"/><stop offset="1" stop-color="#b99a66"/></radialGradient><linearGradient id="rWand" x1="0" x2="1"><stop offset="0" stop-color="#3a4462"/><stop offset="1" stop-color="#27304a"/></linearGradient><linearGradient id="rKegel" x1="0" x2="1"><stop offset="0" stop-color="#ffe680" stop-opacity=".5"/><stop offset="1" stop-color="#ffe680" stop-opacity=".12"/></linearGradient><radialGradient id="rBallon" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffb0a0"/><stop offset=".6" stop-color="#e8453a"/><stop offset="1" stop-color="#9a1a14"/></radialGradient><radialGradient id="rMuenze" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#fff0a8"/><stop offset="1" stop-color="#b08a24"/></radialGradient><radialGradient id="rHaut" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#f3c9a8"/><stop offset="1" stop-color="#c98f6a"/></radialGradient>
+<radialGradient id="rLicht" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6c8" stop-opacity=".9"/><stop offset="1" stop-color="#ffd23e" stop-opacity="0"/></radialGradient></defs>`;
+/* Tisch: Platte mit Kante, zwei Beine (Seitenansicht) */
+const R_TISCH = (x, y, w, h = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h ? 10 : 14}" fill="url(#rBank)"/><path d="M${x} ${y + 0.5}H${x + w}" stroke="#4a5a8c" stroke-width="1"/>` + (h ? `<path d="M${x} ${y + 10}H${x + w}" stroke="#0b1022"/><rect x="${x + 10}" y="${y + 10}" width="6" height="${h}" rx="1.5" fill="url(#rMetallS)"/><rect x="${x + w - 16}" y="${y + 10}" width="6" height="${h}" rx="1.5" fill="url(#rMetallS)"/>` : '');
+/* Lineale der Heimexperimente aus Stahl wie die Geräte der Chemie (03.12.2026) */
+const SRULV = (...a) => RULV(...a).replace(/fill="#f1e3b0" stroke="#8a7a3c"/g, 'fill="url(#rStahlV)" stroke="#7d8799"').replace(/#3a3210/g, '#1b2030');
+const SRULH = (...a) => RULH(...a).replace(/fill="#f1e3b0" stroke="#8a7a3c"/g, 'fill="url(#rStahlH)" stroke="#7d8799"').replace(/#3a3210/g, '#1b2030');
+/* Glasgefäß mit Flüssigkeit: x, y oben, Breite, Höhe, Füllhöhe in px von unten, Füllung (url) */
+const R_GLAS = (x, y, w, h, f = 0, fill = 'url(#rWasser)') => { const b = y + h; let g = '';
+  if (f > 0) g += `<path d="M${x + 2} ${b - f}V${b - 4}q0 3 4 3H${x + w - 6}q4 0 4 -3V${b - f}Z" fill="${fill}"/><ellipse cx="${x + w / 2}" cy="${b - f}" rx="${w / 2 - 2}" ry="3" fill="#bfe0ff" opacity=".35"/>`;
+  return g + `<path d="M${x} ${y}V${b - 5}q0 5 6 5H${x + w - 6}q6 0 6 -5V${y}" fill="url(#rGlas)" stroke="#d6e8ff" stroke-opacity=".75" stroke-width="1.6"/><ellipse cx="${x + w / 2}" cy="${y}" rx="${w / 2}" ry="3" fill="none" stroke="#d6e8ff" stroke-opacity=".7" stroke-width="1.2"/><path d="M${x + 5} ${y + 8}V${b - 10}" stroke="#ffffff" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/>`; };
+/* Messbecher aus Kunststoff mit aufgedruckter Skala: x, y oben, w, h, Volumen bei voller Höhe (ml), Wasserstand (ml) */
+const R_MESSBECHER = (x, y, w, h, vmax, v) => { const b = y + h, k = h / vmax, f = v * k; let g = R_GLAS(x, y, w, h, f);
+  g += `<path d="M${x + w} ${y + 12}c18 0 20 6 20 22v40c0 14 -4 18 -20 18" fill="none" stroke="#d6e8ff" stroke-opacity=".6" stroke-width="5"/><path d="M${x + 1} ${y - 1}l-8 -3l2 6Z" fill="#d6e8ff" fill-opacity=".5"/>`;
+  for (let c = 50; c < vmax; c += 50) { const yy = b - c * k, gr = c % 100 === 0; g += `<path d="M${x + w - (gr ? 18 : 10)} ${yy.toFixed(1)}h${gr ? 16 : 8}" stroke="#ffffff" stroke-opacity=".9" stroke-width="${gr ? 1.2 : 0.8}"/>` + (gr ? `<text x="${x + w - 21}" y="${(yy + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#ffffff" fill-opacity=".95">${c}</text>` : ''); }
+  return g + `<text x="${x + 8}" y="${y + 14}" font-size="8" fill="#ffffff" fill-opacity=".8">ml</text>`; };
+/* Digitale Küchenwaage: x, y Unterkante, Breite, Anzeige */
+const R_WAAGE = (x, y, w, txt) => `<rect x="${x}" y="${y - 22}" width="${w}" height="22" rx="7" fill="url(#rPlast)" stroke="#8e97ab"/><rect x="${x + 6}" y="${y - 30}" width="${w - 12}" height="8" rx="3" fill="url(#rMetall)" stroke="#8e97ab" stroke-width=".8"/><rect x="${x + w / 2 - 26}" y="${y - 18}" width="52" height="14" rx="2" fill="#1d2a1f" stroke="#4a5568"/><text x="${x + w / 2 + 22}" y="${y - 7.5}" text-anchor="end" font-size="10.5" font-family="monospace" fill="#a6f2b8">${txt}</text><circle cx="${x + w - 12}" cy="${y - 11}" r="3" fill="#cfd5e0" stroke="#7d8799"/>`;
+/* Tasse aus Keramik mit Henkel: x, y oben, w, h, Füllhöhe px */
+const R_TASSE = (x, y, w, h, f) => `<path d="M${x + w - 2} ${y + 14}c24 0 24 ${h - 30} 0 ${h - 26}" fill="none" stroke="url(#rKeramik)" stroke-width="7"/><path d="M${x} ${y}h${w}l-4 ${h - 6}q-1 6 -7 6H${x + 11}q-6 0 -7 -6Z" fill="url(#rKeramik)" stroke="#8e9ac0"/><ellipse cx="${x + w / 2}" cy="${y}" rx="${w / 2}" ry="5" fill="#e8eefc" stroke="#8e9ac0"/><ellipse cx="${x + w / 2}" cy="${y + h - f}" rx="${w / 2 - 4}" ry="4" fill="url(#rTee)"/>`;
+/* Handy: x, y, w, h, Inhalt des Bildschirms (SVG) */
+const R_HANDY = (x, y, w, h, innen = '') => h < 18 ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(h / 2, w * 0.14)}" fill="#11141c" stroke="#4a5266" stroke-width="1.4"/><rect x="${x + 2}" y="${y + 1.5}" width="${w - 4}" height="1.2" rx=".6" fill="#6a7490"/>` : `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${w * 0.14}" fill="#11141c" stroke="#4a5266" stroke-width="1.4"/><rect x="${x + 3}" y="${y + 7}" width="${w - 6}" height="${h - 14}" rx="2" fill="#0a1830"/><rect x="${x + w / 2 - 6}" y="${y + 2.5}" width="12" height="2" rx="1" fill="#2a3040"/>` + innen;
+/* Hand mit Daumen und Zeigefinger von der Seite: Fingerspitzen bei x, Mitte y; zu: geschlossen; dicke Lineale: d */
+/* Griffmarke statt Hand (03.12.2026, Norbert: „Zeichne keine Hände“): zwei Keile links und rechts eines Gegenstands von x0 bis x1 auf Höhe y; offen mit Abstand, zu anliegend */
+const GRIFF = (x0, x1, y, zu, col) => { const a = zu ? 1 : 9, k = (x, s) => `<path d="M${x} ${y}l${-s * 14} -7v14Z" fill="${col}" stroke="#0b1022" stroke-width=".8"/>`; return k(x0 - a, 1) + k(x1 + a, -1); };
 /* Rahmen für einen bedienbaren Aufbau. c: { st (Zustand), gruppen [{k, name, opt:[[Wert, Text]…]}], knoepfe [[id, Text, Klasse?]], szene(st), wahl?(st, k), klick?(id, st, zeig, lauf), nach?(st), text?(id, st) }
    lauf(f): ruft f(Zeit in ms) in jedem Bild auf, bis f false liefert. */
 function AUFBAU(el, c) { const st = c.st;
@@ -477,18 +522,18 @@ const SVGT = t => t.replace(/<sub>(.*?)<\/sub>(.*)$/, '<tspan dy="3" font-size="
 const WEITER = wo => `<p class="sm weiter">Die Messung bleibt offen: Jeder weitere Messwert erscheint sofort in ${wo}. <button type="button" class="link" id="hoch">Zum Aufbau ↑</button></p>`;
 /* ---------- Messlabor: zwei Objekte, eine einstellbare Größe, Messtabelle, Diagramm, Auswertung ---------- */
 function MESSLABOR(root, c) {
-  const st = { c: c.teile[0][0], x: c.x.start === undefined ? c.x.min : c.x.start, d: {}, frei: false }; c.teile.forEach(t => st.d[t[0]] = {});
+  const W0 = c.x.werte, AB = c.abgleich, st = { c: c.teile[0][0], x: c.x.start === undefined ? (W0 ? W0[0] : c.x.min) : c.x.start, z: AB ? AB.min : 0, d: {}, frei: false }; c.teile.forEach(t => st.d[t[0]] = {});
   const [TA, TB] = c.teile, xs = k => Object.keys(st.d[k]).map(Number).sort((a, b) => a - b), mit = k => xs(k).filter(x => st.d[k][x] !== null), alle = () => [...new Set([...xs(TA[0]), ...xs(TB[0])])].sort((a, b) => a - b);
   const zelle = (k, x, f, nk) => !(x in st.d[k]) ? '' : st.d[k][x] === null ? (f === null ? c.leer : '') : D(f ? f(x, st.d[k][x], k) : st.d[k][x], nk);
   const tabelle = () => { const X = alle(); if (!X.length) return '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Messwerte.</p>';
     return `<table class="mt"><tr><th>${M(c.x.sym)} in ${c.x.einheit}</th><th>${M(c.y.sym)} in ${c.y.einheit}<br>${TA[1]}</th><th>${M(c.y.sym)} in ${c.y.einheit}<br>${TB[1]}</th></tr>${X.map(x => `<tr${x === st.neu ? ' class="neu"' : ''}><td>${D(x, c.x.nk)}</td><td>${zelle(TA[0], x, null, c.y.nk)}</td><td>${zelle(TB[0], x, null, c.y.nk)}</td></tr>`).join('')}</table>`; };
   /* Diagramm. Mit c.dia.tausch steht die gemessene Größe waagrecht und die eingestellte senkrecht (I-U-Diagramm: I nach rechts, U nach oben, die Steigung ist der Widerstand; Norbert, 03.12.2026).
      xmax/xt gehören immer zur eingestellten Größe c.x, ymax/yt zur gemessenen c.y. */
-  const diagramm = () => { const ax = c.dia, T = !!ax.tausch, hm = T ? ax.ymax : ax.xmax, ht = T ? ax.yt : ax.xt, vm = T ? ax.xmax : ax.ymax, vt = T ? ax.xt : ax.yt, hq = T ? c.y : c.x, vq = T ? c.x : c.y;
-    const X = h => 44 + h * 258 / hm, Y = v => 210 - v * 180 / vm, pt = (k, x) => T ? [st.d[k][x], x] : [x, st.d[k][x]]; let s = '';
-    for (let x = 0; x <= hm + 1e-9; x += ht) s += LN(X(x), Y(0), X(x), Y(vm), '#22305a', 1) + TX(X(x), 226, D(x, 2), 'middle', 'currentColor', 11);
-    for (let y = 0; y <= vm + 1e-9; y += vt) s += LN(X(0), Y(y), X(hm), Y(y), '#22305a', 1) + TX(38, Y(y) + 4, D(y, 2), 'end', 'currentColor', 11);
-    s += LN(X(0), Y(0), X(hm) + 8, Y(0), CL, 1.8) + LN(X(0), Y(0), X(0), Y(vm) - 8, CL, 1.8) + TX(X(hm) + 6, 242, SVGT(`${hq.sym} in ${hq.einheit}`), 'end', 'currentColor', 11) + TX(8, 14, SVGT(`${vq.sym} in ${vq.einheit}`), 'start', 'currentColor', 11);
+  const diagramm = () => { const ax = c.dia, T = !!ax.tausch, hm = T ? ax.ymax : ax.xmax, ht = T ? ax.yt : ax.xt, vm = T ? ax.xmax : ax.ymax, vt = T ? ax.xt : ax.yt, hq = T ? c.y : c.x, vq = T ? c.x : c.y, h0 = T ? 0 : ax.xmin || 0;  /* xmin: waagrechte Achse beginnt nicht bei 0 (03.12.2026) */
+    const X = h => 44 + (h - h0) * 258 / (hm - h0), Y = v => 210 - v * 180 / vm, pt = (k, x) => T ? [st.d[k][x], x] : [x, st.d[k][x]]; let s = '';
+    for (let x = h0; x <= hm + 1e-9; x += ht) s += LN(X(x), Y(0), X(x), Y(vm), '#22305a', 1) + TX(X(x), 226, D(x, 2), 'middle', 'currentColor', 11);
+    for (let y = 0; y <= vm + 1e-9; y += vt) s += LN(X(h0), Y(y), X(hm), Y(y), '#22305a', 1) + TX(38, Y(y) + 4, D(y, 2), 'end', 'currentColor', 11);
+    s += LN(X(h0), Y(0), X(hm) + 8, Y(0), CL, 1.8) + LN(X(h0), Y(0), X(h0), Y(vm) - 8, CL, 1.8) + TX(X(hm) + 6, 242, SVGT(`${hq.sym} in ${hq.einheit}`), 'end', 'currentColor', 11) + TX(8, 14, SVGT(`${vq.sym} in ${vq.einheit}`), 'start', 'currentColor', 11);
     if (ax.diag) { const e = Math.min(hm, vm); s += LN(X(0), Y(0), X(e), Y(e), '#56618a', 1.2, 'stroke-dasharray="2 4"') + TX(X(e) - 4, Y(e) + 14, ax.diag, 'end', '#8e9ac0', 10); }
     c.teile.forEach(([k], i) => { const col = i ? CB : CY, f = c.fit[k], p = mit(k), q = p.filter(x => x > 0 && (!f.bis || x <= f.bis)).map(x => pt(k, x));
       if (f.art === 'gerade' && q.length >= 2) { const m = q.reduce((a, P) => a + P[0] * P[1], 0) / q.reduce((a, P) => a + P[0] * P[0], 0), lim = f.bis ? (T ? Math.max(...q.map(P => P[0])) : f.bis) : hm, xe = Math.min(lim, hm, vm / m); s += LN(X(0), Y(0), X(xe), Y(m * xe), col, 1.6, 'stroke-dasharray="6 4"'); }
@@ -501,41 +546,49 @@ function MESSLABOR(root, c) {
     <div class="card bed"><div class="ctl">
       <div class="chips" role="group" aria-label="Auswahl">${c.teile.map((t, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-c="${t[0]}">${t[1]}</button>`).join('')}</div>
       <p class="sm" id="stl" style="margin:0 0 .3rem"></p>
-      <div class="regler"><button type="button" class="btn ghost" id="um" aria-label="${c.x.name} verringern">−</button><input type="range" id="us" min="${c.x.min}" max="${c.x.max}" step="${c.x.step}" value="${st.x}" aria-label="${c.x.name}"><button type="button" class="btn ghost" id="up" aria-label="${c.x.name} erhöhen">+</button></div>
+      <div class="regler"><button type="button" class="btn ghost" id="um" aria-label="${c.x.name} verringern">−</button><input type="range" id="us" min="${W0 ? 0 : c.x.min}" max="${W0 ? W0.length - 1 : c.x.max}" step="${W0 ? 1 : c.x.step}" value="${W0 ? W0.indexOf(st.x) : st.x}" aria-label="${c.x.name}"><button type="button" class="btn ghost" id="up" aria-label="${c.x.name} erhöhen">+</button></div>${AB ? `<p class="sm" id="zl" style="margin:0 0 .3rem"></p><div class="regler"><button type="button" class="btn ghost" id="zm" aria-label="${AB.name} verringern">−</button><input type="range" id="zs" min="${AB.min}" max="${AB.max}" step="${AB.step}" value="${AB.min}" aria-label="${AB.name}"><button type="button" class="btn ghost" id="zp" aria-label="${AB.name} erhöhen">+</button></div>` : ''}
       <div class="row"><button type="button" class="btn" id="mess">Messen</button><button type="button" class="btn ghost" id="reihe">Ganze Messreihe</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
       <div class="tbw"><div id="tb"></div><button type="button" class="link" id="neu">Neu beginnen</button></div></div></div>
     <div class="card dgc"><h2>${c.dia.kopf}</h2><div id="dg"></div><p class="sm dim" style="margin:0">Gestrichelt: die Linie durch deine Messpunkte.</p></div></div>
     <div class="card"><h2>Auswertung</h2><div id="aw"></div></div>`;
-  const zeig = () => { $('#sz', root).innerHTML = c.szene(st.c, st.x, c.wert(st.c, st.x)); $('#us', root).value = st.x; $('#stl', root).innerHTML = c.x.text(st.x); };
+  const zeig = () => { $('#sz', root).innerHTML = c.szene(st.c, st.x, c.wert(st.c, st.x), st.z); $('#us', root).value = W0 ? W0.indexOf(st.x) : st.x; $('#stl', root).innerHTML = c.x.text(st.x);
+    if (AB) { $('#zs', root).value = st.z; $('#zl', root).innerHTML = AB.text(st.z); } };
   const daten = () => { $('#tb', root).innerHTML = tabelle(); $('#dg', root).innerHTML = diagramm(); const nA = xs(TA[0]).filter(x => x > 0).length, nB = xs(TB[0]).filter(x => x > 0).length;
     if (nA >= c.min && nB >= c.min) { if (!st.frei) { st.frei = true; $('#aw', root).innerHTML = WEITER('Tabelle, Diagramm und Auswertung') + (c.quot ? `<p style="margin:0 0 .4rem">${c.quot.text}</p><div id="qt"></div>` : '') + `<div id="fr">${fragenHtml(c.fragen)}</div>`; } if (c.quot) $('#qt', root).innerHTML = quot(); }
     else { st.frei = false; $('#aw', root).innerHTML = `<p class="sm" style="margin:0">${c.minText}<br>${TA[1]}: ${nA} von ${c.min} · ${TB[1]}: ${nB} von ${c.min}</p>`; } };
-  const rund = x => Math.round(Math.round(x / c.x.step) * c.x.step * 1000) / 1000;
+  const rund = x => W0 ? x : Math.round(Math.round(x / c.x.step) * c.x.step * 1000) / 1000, nachbar = d => { const a = werte(), i = a.indexOf(st.x); return a[Math.max(0, Math.min(a.length - 1, i + d))]; };
+  const zr = z => Math.round(Math.max(AB ? AB.min : 0, Math.min(AB ? AB.max : 0, Math.round(z / (AB ? AB.step : 1)) * (AB ? AB.step : 1))) * 1000) / 1000;
   const mE = (v, nk, e) => D(v, nk) + (e === '°' ? '' : ' ') + e, name = k => c.teile.find(q => q[0] === k)[1], chipAn = () => root.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', b.dataset.c === st.c));
-  const werte = () => { const a = []; for (let x = c.x.min; x <= c.x.max + 1e-9; x = rund(x + c.x.step)) a.push(rund(x)); return a; }, offen = k => werte().filter(x => !(x in st.d[k]));
+  const werte = () => { if (W0) return W0.slice(); const a = []; for (let x = c.x.min; x <= c.x.max + 1e-9; x = rund(x + c.x.step)) a.push(rund(x)); return a; }, offen = k => werte().filter(x => !(x in st.d[k]));
   /* Was wurde abgelesen? Erst die eigene Angabe des Experiments, dann die beschrifteten Anzeigen im Bild, sonst die Größen der Tabelle */
   const gelesen = y => { if (c.lies) return c.lies(st.c, st.x, y); const a = ANZTXT(root); if (a.length >= 2 && a.every(q => q[0])) return a.map(q => `${q[0]}: <b>${q[1]}</b>`).join(' · ');
     return `${c.x.name}: <b>${M(c.x.sym)} = ${mE(st.x, c.x.nk, c.x.einheit)}</b> · ${c.y.name || 'Messwert'}: <b>${y === null ? c.leer : `${M(c.y.sym)} = ${mE(y, c.y.nk, c.y.einheit)}`}</b>`; };
-  const nimm = vor => { const neu = !(st.x in st.d[st.c]), y = c.wert(st.c, st.x); st.d[st.c][st.x] = y; st.neu = st.x; daten(); BLITZ(root); $('#mz', root).innerHTML = `${vor || ''}${neu ? 'Abgelesen und eingetragen' : 'Steht schon in der Tabelle'} (${name(st.c)}) – ${gelesen(y)}`; };
+  const nimm = vor => { if (AB && !st.auto) { const w = c.wert(st.c, st.x); if (st.z < w - 1e-9) { $('#mz', root).innerHTML = AB.zuklein(st.c, st.x, st.z); BLITZ(root); return; } if (st.z > w + AB.tol + 1e-9) { $('#mz', root).innerHTML = AB.zugross(st.c, st.x, st.z); BLITZ(root); return; } }
+    const neu = !(st.x in st.d[st.c]), y = AB ? st.z : c.wert(st.c, st.x); st.d[st.c][st.x] = y; st.neu = st.x; daten(); BLITZ(root); $('#mz', root).innerHTML = `${vor || ''}${neu ? 'Abgelesen und eingetragen' : 'Steht schon in der Tabelle'} (${name(st.c)}) – ${gelesen(y)}`; };
   const halt = () => { if (st.t) clearTimeout(st.t); st.t = 0; const b = $('#reihe', root); if (b) b.textContent = 'Ganze Messreihe'; };
-  const lauf = () => { st.t = 0; if (!root.isConnected) return; const f = offen(st.c); if (!f.length) { halt(); const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); $('#mz', root).innerHTML = `Die Messreihe für „${name(st.c)}“ ist vollständig.${o ? ` Wähle jetzt „${o[1]}“.` : ''}`; return; } st.x = f[0]; zeig(); nimm(); st.t = setTimeout(lauf, 800); };
+  const lauf = () => { st.t = 0; if (!root.isConnected) return; const f = offen(st.c); if (!f.length) { halt(); const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); $('#mz', root).innerHTML = `Die Messreihe für „${name(st.c)}“ ist vollständig.${o ? ` Wähle jetzt „${o[1]}“.` : ''}`; return; } st.x = f[0]; if (AB) st.z = zr(Math.ceil(c.wert(st.c, st.x) / AB.step - 1e-9) * AB.step); zeig(); st.auto = 1; nimm(); st.auto = 0; st.t = setTimeout(lauf, 800); };
   root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.id !== 'reihe') halt();
-    if (t.dataset.c) { st.c = t.dataset.c; chipAn(); zeig(); }
-    else if (t.id === 'um') { st.x = Math.max(c.x.min, rund(st.x - c.x.step)); zeig(); } else if (t.id === 'up') { st.x = Math.min(c.x.max, rund(st.x + c.x.step)); zeig(); }
+    if (t.dataset.c) { st.c = t.dataset.c; if (AB) st.z = AB.min; chipAn(); zeig(); }
+    else if (t.id === 'um') { st.x = W0 ? nachbar(-1) : Math.max(c.x.min, rund(st.x - c.x.step)); if (AB) st.z = AB.min; zeig(); } else if (t.id === 'up') { st.x = W0 ? nachbar(1) : Math.min(c.x.max, rund(st.x + c.x.step)); if (AB) st.z = AB.min; zeig(); }
+    else if (t.id === 'zm' || t.id === 'zp') { st.z = zr(st.z + (t.id === 'zp' ? 1 : -1) * AB.step); zeig(); }
     else if (t.id === 'mess') { let vor = '';   /* schon gemessen? Dann zur nächsten offenen Einstellung, notfalls beim anderen Objekt */
-      if (st.x in st.d[st.c]) { let f = offen(st.c); if (!f.length) { const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); if (!o) { $('#mz', root).innerHTML = 'Alle Einstellungen sind gemessen.'; return; } st.c = o[0]; chipAn(); f = offen(st.c); vor = `Weiter mit „${o[1]}“. `; st.x = f[0]; } else { const g = f.find(x => x > st.x); st.x = g === undefined ? f[0] : g; } zeig(); }
+      if (st.x in st.d[st.c]) { if (AB) st.sprung = 1; let f = offen(st.c); if (!f.length) { const o = c.teile.find(q => q[0] !== st.c && offen(q[0]).length); if (!o) { $('#mz', root).innerHTML = 'Alle Einstellungen sind gemessen.'; return; } st.c = o[0]; chipAn(); f = offen(st.c); vor = `Weiter mit „${o[1]}“. `; st.x = f[0]; } else { const g = f.find(x => x > st.x); st.x = g === undefined ? f[0] : g; } zeig(); }
+      if (AB && st.sprung) { st.sprung = 0; st.z = AB.min; zeig(); $('#mz', root).innerHTML = vor + AB.weiter(name(st.c), st.x); return; }
       nimm(vor); }
     else if (t.id === 'reihe') { if (st.t) halt(); else { t.textContent = 'Anhalten'; lauf(); } }
     else if (t.id === 'hoch') $('#sz', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else if (t.id === 'neu') { c.teile.forEach(q => st.d[q[0]] = {}); st.x = c.x.start === undefined ? c.x.min : c.x.start; st.neu = null; $('#mz', root).innerHTML = ''; zeig(); daten(); }
+    else if (t.id === 'neu') { c.teile.forEach(q => st.d[q[0]] = {}); st.x = c.x.start === undefined ? (W0 ? W0[0] : c.x.min) : c.x.start; if (AB) st.z = AB.min; st.neu = null; $('#mz', root).innerHTML = ''; zeig(); daten(); }
     else fragenKlick(t, c.fragen, st.d); });
-  $('#us', root).addEventListener('input', ev => { halt(); st.x = rund(+ev.target.value); zeig(); });
+  $('#us', root).addEventListener('input', ev => { halt(); st.x = W0 ? W0[+ev.target.value] : rund(+ev.target.value); if (AB) st.z = AB.min; zeig(); });
+  if (AB) $('#zs', root).addEventListener('input', ev => { halt(); st.z = zr(+ev.target.value); zeig(); });
   zeig(); daten();
 }
 /* Höchster und niedrigster gemessener Wert eines Objekts (für Rückmeldungen mit den eigenen Zahlen) */
 const RAND = (d, k) => { const l = Object.keys(d[k]).map(Number).filter(x => x > 0 && d[k][x] !== null).sort((a, b) => a - b); return [l[0], l[l.length - 1]]; };
 /* ---------- Heimexperimente · Physik 11 ---------- */
 const KLASSE = { nr: 11, pfad: 'physik11.html' };
+const SCH11 = { 5: [2.358, 2.329], 10: [2.411, 2.353], 20: [2.522, 2.405] }, FLA11 = { 1: 22, 2: 17, 3: 12, 4: 8 }, FLAF = L => Math.round(34300 / (4 * (L + 1.4)));
+const TON11 = f => { try { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const a = TON11.a || (TON11.a = new A()), o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.12, a.currentTime + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.9); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.95); } catch (e) {} };
 const EXPS = [
   { id: 'e1', titel: 'g mit Faden und Schlüssel', lb: '2', dauer: 'etwa 15 Minuten', app: 'kann',
     frage: 'Ein Faden, ein Schlüssel und eine Stoppuhr: Wie genau lässt sich damit die Fallbeschleunigung bestimmen?',
@@ -550,7 +603,7 @@ const EXPS = [
         klick: (id, st, zeig, lauf) => { if (id === 'stopp') { st.uan = 0; st.an = 0; zeig(); return; } const t0 = JETZT(); st.an = 1; st.uan = 1; st.tok = t0; lauf(n => { if (!st.an || st.tok !== t0) return false; st.t = (n - t0) / 1000; st.u = st.t; if (st.t > 90) { st.an = 0; st.uan = 0; return false; } }); },
         nach: st => st.an ? `Volle Schwingungen seit dem Loslassen: <b>${Math.floor(st.t / (2 * Math.PI * Math.sqrt(st.l / 981)))}</b>` : st.u ? 'Stoppuhr angehalten. Für einen neuen Versuch: „Loslassen“.' : '',
         szene: st => { const k = 1.6, L = st.l * k, T = 2 * Math.PI * Math.sqrt(st.l / 981), th = st.an ? 0.14 * Math.cos(2 * Math.PI * st.t / T) : 0, x = 150 + L * Math.sin(th), y = 26 + L * Math.cos(th);
-          let g = `<rect x="24" y="14" width="126" height="9" fill="#a9744a"/>` + TX(80, 40, 'Tischkante', 'middle', 'currentColor', 10.5) + RULV(214, 26, 110, k, 5, 10, 1) + TX(222, 18, 'cm', 'middle', 'currentColor', 10) + `<path d="M150 26L${x.toFixed(1)} ${y.toFixed(1)}" stroke="${CL}" stroke-width="1.6"/><circle cx="150" cy="26" r="3" fill="${CL}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="#d9b24a" stroke="#7a5f14" stroke-width="1.4"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#0b1022"/>`;
+          let g = `<rect x="0" y="0" width="320" height="228" fill="#121a30"/>` + R_TISCH(0, 14, 150) + TX(70, 40, 'Tischkante', 'middle', 'currentColor', 10.5) + SRULV(214, 26, 110, k, 5, 10, 1) + TX(222, 18, 'cm', 'middle', 'currentColor', 10) + `<path d="M150 24L${x.toFixed(1)} ${(y - 6).toFixed(1)}" stroke="#e8e0c8" stroke-width="1.2"/><rect x="142" y="20" width="16" height="6" rx="1" fill="#d9cfb5" opacity=".9"/><g transform="rotate(${(-th * 180 / Math.PI).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"><circle cx="${x.toFixed(1)}" cy="${(y - 2).toFixed(1)}" r="5" fill="none" stroke="url(#rMetall)" stroke-width="2"/><path d="M${(x - 5).toFixed(1)} ${(y + 3).toFixed(1)}h10l-1 14h-3v-3h-2v3h-3Z" fill="url(#rMuenze)" stroke="#7a5f14" stroke-width=".6"/></g>`;
           if (!st.an) g += ZEIG(162, 213, 26 + L) + TX(110, 26 + L + 4, 'Schlüssel', 'middle', 'currentColor', 10.5);
           return SK(g + ANZ(8, 200, 150, `Stoppuhr: ${st.u.toFixed(1).replace('.', ',')} s`), 320, 228, 'Ein Schlüssel hängt als Pendel an einem Faden von der Tischkante; daneben ein Lineal und eine Stoppuhr'); } }) },
     ein: [{ k: 'l', lab: `${M('l')}: Pendellänge`, unit: 'cm', lo: 8, hi: 400, ph: 'z. B. 50' }, { k: 't', lab: 'Zeit für 10 Schwingungen', unit: 's', lo: 3, hi: 60, ph: 'z. B. 14,2' }],
@@ -573,10 +626,10 @@ const EXPS = [
       bau: el => AUFBAU(el, { st: { w: 15, ph: 0, an: 0 }, gruppen: [{ k: 'w', name: 'Drehzahl', opt: [[10, 'langsam'], [15, 'mittel'], [20, 'schnell']] }], knoepfe: [['dreh', 'Drehen']], text: (id, st) => st.an ? 'Anhalten' : 'Drehen',
         klick: (id, st, zeig, lauf) => { if (st.an) { st.an = 0; st.ph = 0; zeig(); return; } let t1 = JETZT(); const tok = st.tok = t1; st.an = 1; lauf(n => { if (!st.an || st.tok !== tok) return false; st.ph += st.w / 5 * (n - t1) / 1000; t1 = n; }); },
         szene: st => { const W = { 10: ['10,1', '10,0'], 15: ['14,9', '22,6'], 20: ['20,0', '39,2'] }[st.w], cx = 106, cy = 104, k = 6, f = n => n.toFixed(1), px = cx + 60 * Math.cos(st.ph), py = cy - 60 * Math.sin(st.ph);
-          let g = `<circle cx="${cx}" cy="${cy}" r="86" fill="#141d3d" stroke="${CL}" stroke-width="2.4"/><circle cx="${cx}" cy="${cy}" r="76" fill="none" stroke="#55638c" stroke-width="1.6"/>`;
-          for (let i = 0; i < 12; i++) { const a = st.ph + i * Math.PI / 6; g += `<path d="M${f(cx + 22 * Math.cos(a))} ${f(cy - 22 * Math.sin(a))}L${f(cx + 76 * Math.cos(a))} ${f(cy - 76 * Math.sin(a))}" stroke="#55638c" stroke-width="1"/>`; }
-          g += `<g transform="translate(${f(px)} ${f(py)}) rotate(${f(-st.ph * 180 / Math.PI)})"><rect x="-8" y="-17" width="16" height="34" rx="3" fill="#0b1022" stroke="${CY}" stroke-width="1.8"/><circle r="2.2" fill="${CY}"/></g><circle cx="${cx}" cy="${cy}" r="5" fill="${CL}"/>`;
-          if (!st.an) g += `<path d="M${cx} ${cy}V200M${cx + 60} ${cy}V200" stroke="${CG}" stroke-width="1.3" stroke-dasharray="4 3" fill="none"/>` + RULH(cx, 200, 14, k, 1, 2) + TX(cx + 14 * k + 12, 225, 'cm', 'start', 'currentColor', 9.5) + TX(cx - 8, 212, 'Achse', 'end', CG, 10.5);
+          let g = `<circle cx="${cx}" cy="${cy}" r="90" fill="url(#rPlast)" opacity=".9"/><circle cx="${cx}" cy="${cy}" r="84" fill="#1f6a4a" stroke="#0f3a28" stroke-width="1.6"/><circle cx="${cx}" cy="${cy}" r="76" fill="#2a8a5e" stroke="#1f6a4a" stroke-width="1.2"/>`;
+          for (let i = 0; i < 12; i++) { const a = st.ph + i * Math.PI / 6; g += `<path d="M${f(cx + 22 * Math.cos(a))} ${f(cy - 22 * Math.sin(a))}L${f(cx + 76 * Math.cos(a))} ${f(cy - 76 * Math.sin(a))}" stroke="#1f6a4a" stroke-width="2"/>`; }
+          g += `<g transform="translate(${f(px)} ${f(py)}) rotate(${f(-st.ph * 180 / Math.PI)})"><rect x="-9" y="-18" width="18" height="36" rx="4" fill="#11141c" stroke="#4a5266" stroke-width="1.2"/><rect x="-7" y="-14" width="14" height="28" rx="1" fill="#0a1830"/><circle r="2.2" fill="${CY}"/></g><circle cx="${cx}" cy="${cy}" r="5" fill="${CL}"/>`;
+          if (!st.an) g += `<path d="M${cx} ${cy}V200M${cx + 60} ${cy}V200" stroke="${CG}" stroke-width="1.3" stroke-dasharray="4 3" fill="none"/>` + SRULH(cx, 200, 14, k, 1, 2) + TX(cx + 14 * k + 12, 225, 'cm', 'start', 'currentColor', 9.5) + TX(cx - 8, 212, 'Achse', 'end', CG, 10.5);
           return SK(g + TX(262, 44, 'phyphox', 'middle', 'currentColor', 11) + TX(262, 66, 'ω in rad/s', 'middle', 'currentColor', 10.5) + ANZ(212, 72, 100, st.an ? W[0] : '– – –') + TX(262, 122, 'a in m/s²', 'middle', 'currentColor', 10.5) + ANZ(212, 128, 100, st.an ? W[1] : '– – –'), 320, 234, 'Salatschleuder von oben mit einem Handy am Rand des Korbs; rechts die Messwerte'); } }) },
     ein: [{ k: 'r', lab: `${M('r')}: Abstand von der Achse`, unit: 'cm', lo: 2, hi: 40, ph: 'z. B. 10' }, { k: 'w', lab: `${M('ω')}: Winkelgeschwindigkeit`, unit: 'rad/s', lo: 1, hi: 80, ph: 'z. B. 20' }, { k: 'a', lab: `${M('a')}: Beschleunigung`, unit: 'm/s²', lo: 0.5, hi: 400, ph: 'z. B. 38' }],
     rechne: v => { const at = v.w * v.w * v.r / 100, ab = proz(v.a, at), ok = ab <= 20, rs = v.a / (v.w * v.w) * 100, f = v.w / (2 * Math.PI);
@@ -585,6 +638,52 @@ const EXPS = [
         h: ['Der Sensor sitzt nicht in der Handymitte: Rechne mit dem Abstand, der sich aus <x-b><x-z>a</x-z><x-n>ω²</x-n></x-b> ergibt, und prüfe ihn bei einer zweiten Drehzahl.', 'ω und a stammen nicht vom selben Zeitpunkt.', 'Das Handy ist im Korb verrutscht.'] }; },
     test: [{ v: { r: 10, w: 20, a: 38 }, ok: true }, { v: { r: 10, w: 20, a: 80 }, ok: false }],
     dahinter: `Auf der Kreisbahn zeigt die Beschleunigung zur Mitte und wächst mit dem Quadrat der Winkelgeschwindigkeit: ${M('a = ω² · r')}. Trägt man a gegen ω² auf, entsteht eine Ursprungsgerade mit der Steigung r.`, pfad: { name: 'Kreisbewegung und Gravitation', href: 'kreisbewegungUndGravitation.html' } },
+  { id: 'e3', titel: 'Schallgeschwindigkeit mit zwei Handys', lb: '2', dauer: 'etwa 20 Minuten', app: 'ja',
+    frage: 'Wie schnell ist der Schall? Zwei Handys, zwei Klatscher und ein Maßband genügen.',
+    pic: SK(`<rect x="40" y="70" width="22" height="40" rx="4" fill="#0b1022" stroke="${CB}" stroke-width="1.6"/><rect x="238" y="70" width="22" height="40" rx="4" fill="#0b1022" stroke="${CB}" stroke-width="1.6"/>` + TX(51, 62, 'Handy A', 'middle', CB, 12) + TX(249, 62, 'Handy B', 'middle', CB, 12) + TX(51, 130, '① A klatscht', 'middle', CG, 11) + TX(249, 130, '② B klatscht', 'middle', CG, 11) + `<path d="M70 90c30-20 60-20 90 0s60 20 90 0" fill="none" stroke="${CY}" stroke-width="1.6" stroke-dasharray="4 4"/>` + MASS(51, 146, 249, 146) + TX(150, 158, 'Abstand d', 'middle', CB, 12), 300, 164, 'Zwei Handys stehen im Abstand d; erst klatscht Person A neben Handy A, dann Person B neben Handy B'),
+    mat: ['zwei Handys mit phyphox', 'eine zweite Person', 'ein Maßband, Platz im Flur oder draußen'],
+    schritte: ['Startet auf beiden Handys die „Akustische Stoppuhr“ und stellt sie im Abstand d auf.', 'Person A klatscht direkt neben Handy A: Beide Uhren starten, B aber etwas später, wenn der Schall ankommt.', 'Kurz danach klatscht Person B direkt neben Handy B: Beide Uhren stoppen, A etwas später.', 'Lies beide Zeiten ab. Der Unterschied ist die Zeit, die der Schall für den Weg hin und zurück braucht.'],
+    phy: 'Experiment „Akustische Stoppuhr“ auf beiden Handys mit gleicher Schwelle.',
+    digi: { los: ['Wähle den Abstand der Handys.', 'Tippe auf „A klatscht“ und danach auf „B klatscht“. Die Wellen laufen in Zeitlupe.', 'Lies die Zeiten beider Handys ab und trage sie mit dem Abstand ein.'],
+      lies: st => { const f = st.s >= 2; return { w: f ? [['d', st.d, 'Maßband'], ['ta', SCH11[st.d][0], 'Handy A'], ['tb', SCH11[st.d][1], 'Handy B']] : [['d', st.d, 'Maßband']], satz: st.d, leer: f ? [] : ['ta', 'tb'], fehlt: f ? '' : st.s ? 'Jetzt muss noch B klatschen.' : 'Zuerst klatscht A.' }; },
+      bau: el => AUFBAU(el, { st: { d: 10, s: 0, w: 0, q: -1 }, gruppen: [{ k: 'd', name: 'Abstand', opt: [['5', '5 m'], ['10', '10 m'], ['20', '20 m']] }], knoepfe: [['ka', 'A klatscht'], ['kb', 'B klatscht']],
+        wahl: st => { st.s = 0; st.q = -1; },
+        klick: (id, st, zeig, lauf) => { if (id === 'ka' && st.q < 0) { st.s = 0; st.w = 0; } else if (id === 'kb' && st.s === 1 && st.q < 0) st.w = 1; else return; const t0 = JETZT(); st.q = 0; lauf(t => { st.q = Math.min(1, (t - t0) / 1500); if (st.q >= 1) { st.q = -1; st.s = st.w + 1; return false; } }); },
+        nach: st => st.s === 0 ? 'Beide Uhren warten auf ein Geräusch.' : st.s === 1 ? 'Beide Uhren laufen. Jetzt klatscht B.' : 'Beide Uhren stehen.',
+        szene: st => { const xa = 40, xb = 280, q = st.q, run = st.s >= 1 || (st.q >= 0 && st.w === 0 && q > 0.02), D2 = SCH11[st.d];
+          let g = `<rect x="0" y="0" width="320" height="126" fill="#152038"/><rect x="0" y="126" width="320" height="10" fill="#5a6478"/>` + R_TISCH(xa - 22, 110, 44, 16) + R_TISCH(xb - 22, 110, 44, 16) + R_HANDY(xa - 13, 78, 26, 32, '') + R_HANDY(xb - 13, 78, 26, 32, '') + SRULH(xa, 140, st.d, (xb - xa) / st.d, st.d / 10, st.d / 5, 12) + TX(160, 178, 'Maßband in m', 'middle', 'currentColor', 9.5);
+          if (q >= 0) { const x0 = st.w ? xb : xa, r = q * (xb - xa) * 1.05; g += `<circle cx="${x0}" cy="90" r="${r.toFixed(1)}" fill="none" stroke="${CY}" stroke-width="1.6" opacity="${(1 - q * 0.6).toFixed(2)}"/>`; }
+          const ta = st.s >= 2 ? D(D2[0], 3) + ' s' : st.s === 1 || (q >= 0 && st.w === 0) ? 'läuft' : '0,000 s', tb = st.s >= 2 ? D(D2[1], 3) + ' s' : st.s === 1 || (q >= 0 && st.w === 0 && q * 1.05 > 1) ? 'läuft' : '0,000 s';
+          g += ANZ(xa - 30, 34, 80, ta, 'Handy A') + ANZ(xb - 50, 34, 80, tb, 'Handy B');
+          return SK(g, 320, 188, 'Zwei Handys im Abstand d, darunter ein Maßband; die Schallwellen der Klatscher breiten sich aus'); } }) },
+    ein: [{ k: 'd', lab: `${M('d')}: Abstand der Handys`, unit: 'm', lo: 1, hi: 200, ph: 'z. B. 10' }, { k: 'ta', lab: `${M('t<sub>A</sub>')}: Zeit an Handy A`, unit: 's', lo: 0.05, hi: 60, ph: 'z. B. 2,411' }, { k: 'tb', lab: `${M('t<sub>B</sub>')}: Zeit an Handy B`, unit: 's', lo: 0.05, hi: 60, ph: 'z. B. 2,353' }],
+    rechne: v => { const dt = v.ta - v.tb; if (dt <= 0) return { ok: false, z: ['Handy A muss die längere Zeit zeigen: Es startet zuerst und stoppt zuletzt.'], t: 'Prüfe, ob die Zeiten vertauscht sind.', h: [] };
+      const c = 2 * v.d / dt, ok = c >= 300 && c <= 380;
+      return { ok, z: [`Unterschied: ${M(`Δt = ${D(v.ta, 3)} s − ${D(v.tb, 3)} s = ${D(dt, 3)} s`)}. In dieser Zeit legt der Schall den Weg zweimal zurück.`, `${M(`c = <x-b><x-z>2 · d</x-z><x-n>Δt</x-n></x-b> = <x-b><x-z>2 · ${D(v.d, 1)} m</x-z><x-n>${D(dt, 3)} s</x-n></x-b> ≈ ${D(c, 0)} <x-b><x-z>m</x-z><x-n>s</x-n></x-b>`)}.`],
+        t: ok ? 'Bei 20 °C beträgt die Schallgeschwindigkeit in Luft 343 m/s. Die Reaktionszeit der beiden Personen spielt keine Rolle: Sie steckt in beiden Uhren gleich.' : 'Erwartet werden etwa 340 m/s.', h: ['Die Schwelle war zu niedrig: Ein anderes Geräusch hat eine Uhr gestartet oder gestoppt.', 'Nicht direkt neben dem eigenen Handy geklatscht.'] }; },
+    test: [{ v: { d: 10, ta: 2.411, tb: 2.353 }, ok: true }, { v: { d: 10, ta: 2.353, tb: 2.411 }, ok: false }],
+    dahinter: 'Handy A startet beim ersten Klatscher sofort, Handy B erst, wenn der Schall nach <x-b><x-z>d</x-z><x-n>c</x-n></x-b> ankommt. Beim zweiten Klatscher ist es umgekehrt. Insgesamt läuft Handy A um <x-b><x-z>2 · d</x-z><x-n>c</x-n></x-b> länger.', pfad: { name: 'Schwingungen und Wellen', href: 'schwingungenUndWellen.html' } },
+  { id: 'e4', titel: 'Der Flaschenton', lb: '2', dauer: 'etwa 15 Minuten', app: 'ja',
+    frage: 'Bläst man über eine Flasche, brummt sie. Warum wird der Ton höher, wenn mehr Wasser drin ist?',
+    pic: SK(`<path d="M120 30h20v20c30 10 30 20 30 40v60h-80v-60c0-20 0-30 30-40Z" fill="#c9d3ee" fill-opacity=".1" stroke="${CL}" stroke-width="2"/><rect x="92" y="110" width="76" height="40" fill="#3d7fd6" opacity=".4"/><path d="M96 20c20 4 40 4 56 6" stroke="#9aa6cc" stroke-width="2" stroke-dasharray="3 3"/>` + TX(150, 14, 'über die Öffnung blasen', 'middle', 'currentColor', 11) + MASS(190, 30, 190, 110) + TX(198, 74, 'L: Luftsäule', 'start', CB, 11) + `<rect x="232" y="70" width="40" height="70" rx="5" fill="#0b1022" stroke="${CB}" stroke-width="1.6"/>` + TX(252, 62, 'phyphox', 'middle', CB, 11), 300, 160, 'Eine Flasche mit etwas Wasser; über die Öffnung wird geblasen; die Länge der Luftsäule bis zur Wasseroberfläche ist eingezeichnet; daneben ein Handy'),
+    mat: ['eine leere Glasflasche, Wasser', 'ein Lineal', 'Handy mit phyphox'],
+    schritte: ['Starte in phyphox das „Audio-Spektrum“.', 'Blase schräg über die Öffnung, bis die Flasche gleichmäßig brummt, und lies die Frequenz der höchsten Spitze ab.', 'Miss die Länge der Luftsäule von der Öffnung bis zur Wasseroberfläche.', 'Gieße Wasser nach und wiederhole.'],
+    phy: 'Experiment „Audio-Spektrum“: Die Spitze zeigt die Frequenz des Tons.',
+    digi: { los: ['Wähle, wie viel Wasser in der Flasche ist.', 'Tippe auf „Anblasen“: Du hörst den Ton, und das Spektrum zeigt seine Frequenz.', 'Lies die Länge der Luftsäule am Lineal und die Frequenz der Spitze ab und trage beide ein.'],
+      lies: st => st.b ? { w: [['L', FLA11[st.w], 'Lineal an der Flasche'], ['f', FLAF(FLA11[st.w]), 'Spitze im Audio-Spektrum']], satz: st.w } : { w: [['L', FLA11[st.w], 'Lineal an der Flasche']], satz: st.w, leer: ['f'], fehlt: 'Blase die Flasche an, dann zeigt das Spektrum die Frequenz.' },
+      bau: el => AUFBAU(el, { st: { w: 2, b: 0 }, gruppen: [{ k: 'w', name: 'Wasser', opt: [['1', 'wenig'], ['2', 'etwas'], ['3', 'halb'], ['4', 'viel']] }], knoepfe: [['bl', 'Anblasen']],
+        wahl: st => { st.b = 0; }, klick: (id, st, zeig) => { st.b = 1; TON11(FLAF(FLA11[st.w])); zeig(); },
+        szene: st => { const L = FLA11[st.w], k = 6, top = 26, h = 26 * k, wy = top + L * k, f = FLAF(L);
+          let g = `<rect x="7" y="${wy}" width="86" height="${top + h - wy - 2}" fill="url(#rWasser)"/><path d="M40 ${top}h20v20c30 10 34 24 34 44v${h - 64}h-88v-${h - 64}c0-20 4-34 34-44Z" fill="#5aae6a" fill-opacity=".18" stroke="#9fd8aa" stroke-opacity=".8" stroke-width="1.8"/><path d="M14 ${top + 70}V${top + h - 10}" stroke="#ffffff" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/><rect x="38" y="${top - 4}" width="24" height="5" rx="2" fill="#9fd8aa" opacity=".6"/>` + SRULV(100, top, 26, k, 1, 5, 1, 14) + TX(107, top - 6, 'cm', 'middle', 'currentColor', 9) + DASH(60, wy, 100, wy, CY);
+          const sx = 150, sy = 170, sw = 160; g += `<rect x="${sx - 10}" y="14" width="${sw + 20}" height="${sy + 8}" rx="12" fill="#11141c" stroke="#4a5266" stroke-width="1.4"/><rect x="${sx - 6}" y="22" width="${sw + 12}" height="${sy - 10}" rx="3" fill="#0a1830"/>` + LN(sx, sy - 20, sx + sw, sy - 20, CL, 1) + TX(sx + sw / 2, 34, 'Audio-Spektrum', 'middle', CB, 10);
+          for (let x = 100; x <= 1000; x += 100) g += TX(sx + (x - 100) / 900 * sw, sy - 8, x % 200 ? '' : String(x), 'middle', 'currentColor', 8);
+          if (st.b) { let d = ''; for (let x = 100; x <= 1000; x += 4) { const a = Math.exp(-Math.pow((x - f) / 14, 2)) + 0.3 * Math.exp(-Math.pow((x - 2 * f) / 16, 2)) + 0.04; d += (d ? 'L' : 'M') + (sx + (x - 100) / 900 * sw).toFixed(1) + ' ' + (sy - 20 - a * 90).toFixed(1); } g += `<path d="${d}" fill="none" stroke="${CG}" stroke-width="1.6"/>` + TX(sx + (f - 100) / 900 * sw, sy - 114, `${f} Hz`, 'middle', CY, 11); }
+          return SK(g + TX(sx + sw / 2, sy + 8, 'Frequenz in Hz', 'middle', 'currentColor', 9), 320, 196, 'Eine Flasche mit Wasser und Lineal, rechts das Audio-Spektrum des Handys mit der Spitze des Flaschentons'); } }) },
+    ein: [{ k: 'L', lab: `${M('L')}: Länge der Luftsäule`, unit: 'cm', lo: 2, hi: 60, ph: 'z. B. 17' }, { k: 'f', lab: `${M('f')}: Frequenz`, unit: 'Hz', lo: 50, hi: 3000, ph: 'z. B. 465' }],
+    rechne: v => { const c = 4 * v.L / 100 * v.f, ok = c >= 280 && c <= 420;
+      return { ok, z: [`In der Flasche schwingt eine Viertelwelle: ${M('λ ≈ 4 · L')}.`, `${M(`c = λ · f ≈ 4 · ${D(v.L / 100, 2)} m · ${D(v.f, 0)} Hz ≈ ${D(c, 0)} <x-b><x-z>m</x-z><x-n>s</x-n></x-b>`)}.`], t: ok ? 'Das ist ungefähr die Schallgeschwindigkeit. Etwas zu wenig kommt heraus, weil die Luft auch ein Stück über die Öffnung hinaus mitschwingt. Kürzere Luftsäule, kürzere Welle, höherer Ton.' : 'Erwartet wird ungefähr die Schallgeschwindigkeit, rund 340 m/s.', h: ['Die Luftsäule von der Öffnung bis zum Wasser messen, nicht bis zum Boden.', 'Die zweite Spitze im Spektrum ist ein Oberton; nimm die erste.'] }; },
+    test: [{ v: { L: 17, f: 465 }, ok: true }, { v: { L: 17, f: 2000 }, ok: false }],
+    dahinter: 'Die Luft in der Flasche ist ein Resonator: Am Wasser ist ein Knoten der Luftbewegung, an der Öffnung ein Bauch. Dazwischen passt eine Viertelwellenlänge. Genauso funktionieren Panflöte und Orgelpfeife.', pfad: { name: 'Schwingungen und Wellen', href: 'schwingungenUndWellen.html' } },
 ];
 /* ---------- Experimente aus dem Lehrplan · digital · Physik 11 ---------- */
 const W11 = '#c9d3ee';
@@ -726,7 +825,7 @@ const DSPALT = { teile: [['r', 'orangerotes Licht'], ['g', 'blaugrünes Licht']]
 /* Kapitel der Klassenseite physik11.html mit ihren Experimenten */
 const KAP = [
   { nr: 1, titel: 'Kreisbewegung und Gravitation', href: 'kreisbewegungUndGravitation.html', labs: ['z1', 'g1'], heim: ['e2'] },
-  { nr: 2, titel: 'Schwingungen und Wellen', href: 'schwingungenUndWellen.html', labs: ['f1', 'd1', 's1', 'w1', 'l1'], heim: ['e1'] },
+  { nr: 2, titel: 'Schwingungen und Wellen', href: 'schwingungenUndWellen.html', labs: ['f1', 'd1', 's1', 'w1', 'l1'], heim: ['e1', 'e3', 'e4'] },
 ];
 const LABS = [
   { id: 'z1', titel: 'Abhängigkeit der Zentripetalkraft von verschiedenen Größen', h1: 'Zentripetalkraft messen', lb: '1', art: 'Schülerexperiment', bauen: r => MESSLABOR(r, ZENTRI),
@@ -848,7 +947,7 @@ function viewExp(e) {
     if (fehlt) { erg.innerHTML = `<div class="fb no" style="margin-top:.8rem"><b class="h">Noch nicht vollständig</b>Trage alle Messwerte als Zahl ein, zum Beispiel 12,5.</div>`; return; }
     if (raus) { erg.innerHTML = `<div class="fb no" style="margin-top:.8rem"><b class="h">Bitte prüfen</b>Der Wert für „${raus.lab.replace(/<[^>]+>/g, '')}“ liegt weit außerhalb dessen, was bei diesem Experiment vorkommt. Stimmt die Einheit (${raus.unit})?</div>`; return; }
     const r = e.rechne(v);
-    erg.innerHTML = `<div class="fb ${r.ok ? 'ok' : 'tp'} erg" style="margin-top:.8rem"><b class="h">${r.ok ? 'Deine Auswertung' : 'Deine Auswertung · bitte prüfen'}</b>${r.z.map(x => `<p>${brk(x)}</p>`).join('')}${r.bild || ''}<p>${brk(r.t)}</p>${!r.ok && r.h && r.h.length ? `<p style="margin-bottom:.1rem"><b>Woran es liegen kann:</b></p><ul>${r.h.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}</div>`
+    erg.innerHTML = `<div class="fb ${r.ok ? 'ok' : 'tp'} erg" style="margin-top:.8rem"><b class="h">${r.ok ? 'Deine Auswertung' : 'Deine Auswertung · bitte prüfen'}</b>${r.z.map(x => `<p>${brk(BRUCHM(x))}</p>`).join('')}${r.bild || ''}<p>${brk(BRUCHM(r.t))}</p>${!r.ok && r.h && r.h.length ? `<p style="margin-bottom:.1rem"><b>Woran es liegen kann:</b></p><ul>${r.h.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}</div>`
       + (dg && modus === 'd' && r.ok ? `<div class="fb tp wirk"><b class="h">Und in Wirklichkeit?</b>Am Bildschirm sind die Werte gerechnet. Ob es bei dir zu Hause genauso herauskommt, zeigt nur die Messung.<div class="row" style="margin-top:.6rem"><button type="button" class="btn alt" id="zuR">In Wirklichkeit überprüfen</button></div></div>` : '');
     const zr = $('#zuR'); if (zr) zr.addEventListener('click', () => { setM('r'); app.querySelector('.modus').scrollIntoView({ block: 'start' }); });
     erg.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
