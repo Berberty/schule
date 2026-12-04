@@ -587,6 +587,27 @@ function MESSLABOR(root, c) {
   if (AB) $('#zs', root).addEventListener('input', ev => { halt(); st.z = zr(+ev.target.value); zeig(); });
   zeig(); daten();
 }
+/* Aus dem Gedächtnis (Norbert, 04.12.2026: „Die Schüler sollen nicht nur irgendeinen Text lesen, sondern wir wollen natürlich wieder Active Recall praktizieren.“)
+   R = { ordnen: { q, schritte: [richtige Reihenfolge], mix: [Anzeigereihenfolge], ok }, erklaeren: [{ q, muster, punkte: [...] }], schluss }.
+   Erst ordnen und erklären, danach erscheint die Zusammenfassung (schluss). Nichts wird gespeichert. */
+function ERINNERN(root, R) {
+  const O = R.ordnen, st = { k: 0, fertig: new Set() };
+  root.innerHTML = `<p class="sm dim" style="margin:0 0 .5rem">Erst selbst, dann nachsehen: Die Zusammenfassung erscheint, wenn alle ${R.erklaeren.length + 1} Aufgaben bearbeitet sind.</p>
+    <div class="frage" style="border-top:0;margin-top:0;padding-top:0"><p><b>1.</b> ${O.q}</p><ol id="ro" style="margin:0 0 .4rem;padding-left:1.4rem"></ol><div id="rw">${O.mix.map(i => `<button type="button" class="wahl" data-o="${i}">${O.schritte[i]}</button>`).join('')}</div><div class="rm" id="rom" aria-live="polite"></div></div>
+    ${R.erklaeren.map((x, i) => `<div class="frage" data-e="${i}"><p><b>${i + 2}.</b> ${x.q}</p><textarea rows="3" aria-label="Deine Erklärung" placeholder="Deine Erklärung in ganzen Sätzen" style="width:100%;box-sizing:border-box;padding:.5rem .6rem;border:2px solid var(--line);border-radius:.6rem;background:var(--bg);color:var(--ink);font:inherit;line-height:1.35"></textarea>
+      <div class="row" style="margin:.4rem 0 0"><button type="button" class="btn alt" data-v="${i}">Mit der Musterlösung vergleichen</button></div><div class="rm"></div></div>`).join('')}
+    <div id="rs" aria-live="polite"></div>`;
+  const schluss = () => { if (st.k === O.schritte.length && st.fertig.size === R.erklaeren.length && !$('#rs', root).innerHTML) $('#rs', root).innerHTML = `<div class="fb tp" style="margin-top:.8rem"><b class="h">Zusammenfassung</b>${brk(R.schluss)}</div>`; };
+  root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return;
+    if (t.dataset.o !== undefined) { const i = +t.dataset.o;
+      if (i === st.k) { t.remove(); $('#ro', root).insertAdjacentHTML('beforeend', `<li style="margin:0 0 .3rem">${O.schritte[i]}</li>`); st.k++; $('#rom', root).innerHTML = st.k === O.schritte.length ? `<div class="fb ok"><b class="h">Richtig</b>${O.ok}</div>` : ''; schluss(); }
+      else { t.classList.add('no'); setTimeout(() => t.classList.remove('no'), 700); $('#rom', root).innerHTML = `<div class="fb no"><b class="h">Noch nicht</b>${st.k ? 'Was geschieht als Nächstes?' : 'Womit fängt alles an?'}</div>`; } }
+    else if (t.dataset.v !== undefined) { const i = +t.dataset.v, x = R.erklaeren[i], fr = t.closest('.frage'), ta = $('textarea', fr);
+      if (ta.value.trim().length < 15) { $('.rm', fr).innerHTML = '<div class="fb no"><b class="h">Erst selbst</b>Schreib zuerst deine eigene Erklärung, mindestens einen ganzen Satz.</div>'; ta.focus(); return; }
+      t.disabled = true; ta.readOnly = true; st.fertig.add(i);
+      $('.rm', fr).innerHTML = `<div class="fb ok"><b class="h">Musterlösung</b>${x.muster}</div><p class="sm" style="margin:.5rem 0 .2rem">Steht das auch in deiner Erklärung?</p>${x.punkte.map(p => `<label style="display:flex;gap:.5rem;align-items:flex-start;margin:.25rem 0;font-size:.95rem"><input type="checkbox" style="margin-top:.2rem;width:1.1rem;height:1.1rem;flex:none">${p}</label>`).join('')}`;
+      schluss(); } });
+}
 /* Höchster und niedrigster gemessener Wert eines Objekts (für Rückmeldungen mit den eigenen Zahlen) */
 const RAND = (d, k) => { const l = Object.keys(d[k]).map(Number).filter(x => x > 0 && d[k][x] !== null).sort((a, b) => a - b); return [l[0], l[l.length - 1]]; };
 /* ---------- Heimexperimente · Physik 13 ---------- */
@@ -786,6 +807,15 @@ const FHI = (c, U) => { const P = FHP[c], e = Math.max(0, U - P.Uc) / (P.Um - P.
 const FHMX = {}, FHIM = {}; ['h', 'n'].forEach(c => { const P = FHP[c], m = []; for (let k = 0; P.U1 + k * P.dU <= P.Um - 0.5; k++) { const u0 = P.U1 + k * P.dU; let b = u0, bi = -1;
   for (let u = u0 - 0.3 * P.dU; u <= Math.min(P.Um, u0 + 0.3 * P.dU); u += 0.01) { const i = FHI(c, u); if (i > bi) { bi = i; b = u; } } m.push(Math.round(b * 10) / 10); } FHMX[c] = m;
   let im = 0; for (let u = 0; u <= P.Um; u += 0.05) im = Math.max(im, FHI(c, u)); FHIM[c] = Math.ceil(im * 1.12 / 10) * 10; });
+/* Anregungszonen (04.12.2026, Norbert: „Die Anregungszonen sollten langsam nach vorne wandern … dass die Maxima mit dem Aufleuchten der Anregungszonen übereinstimmen.“)
+   Zone j liegt dort, wo die Elektronen die j-te Anregung erreichen: Anteil f = (M_j − U_0) : (U − U_0) des Wegs von K nach G, U_0 = M_1 − (M_2 − M_1) (Kontaktspannung).
+   Bei U = M_j (j-tes Maximum) entsteht sie am Gitter und leuchtet auf, während der Strom fällt; mit steigender Spannung wandert sie zur Kathode. */
+const FHZO = (c, U) => { const L = FHMX[c], hg = c === 'h', K = 30, G = 150, ty = 30, tb = 92, ym = 61, U0 = L[0] - (L[1] - L[0]); let g = '';
+  if (U <= L[0]) return '';
+  L.forEach(Mj => { const f = (Mj - U0) / (U - U0); if (f > 1) return; const a = Math.min(1, (1 - f) / 0.07), x = K + (G - K) * f;
+    g += hg ? `<g opacity="${(0.95 * a).toFixed(2)}">${[0, 1, 2, 3].map(i => `<circle cx="${(x + (i % 2 ? 3 : -3)).toFixed(1)}" cy="${(ym - 12 + i * 8).toFixed(1)}" r="1.7" fill="#c9a2ff"/>`).join('')}<ellipse cx="${x.toFixed(1)}" cy="${ym}" rx="7" ry="22" fill="#c9a2ff" fill-opacity=".14"/></g>`
+      : `<ellipse cx="${x.toFixed(1)}" cy="${ym}" rx="9" ry="${(tb - ty) / 2 - 3}" fill="url(#fhNe)" opacity="${a.toFixed(2)}"/>`; });
+  return g; };
 const FHUB = U => TX(88, 134, `U<tspan font-size="7" dy="2">B</tspan><tspan dy="-2"> = ${D(U, 1)} V</tspan>`, 'middle', CY, 9.5);
 /* Bild: Röhre und Energieniveauschema. Die Stufe, die der Versuch liefert, steht dort als „?“, bis sie gemessen ist (E: gemessene Energie oder null). */
 const FHSZ = (c, z, E) => { const P = FHP[c], hg = c === 'h', U = Math.min(z, P.Um), K = 30, G = 150, A = 178, ty = 30, tb = 92, ym = (ty + tb) / 2;
@@ -794,7 +824,7 @@ const FHSZ = (c, z, E) => { const P = FHP[c], hg = c === 'h', U = Math.min(z, P.
     if (hg) g += `<rect x="4" y="2" width="200" height="108" rx="8" fill="url(#fhOfen)" stroke="#8a5a3c"/>` + TX(104, 12, 'Ofen, etwa 180 °C: Quecksilberdampf', 'middle', '#f0d8c8', 8.5) + `<rect x="190" y="30" width="6" height="56" rx="3" fill="#e8eefc"/><rect x="191.5" y="${(70 - 30 * 0.8).toFixed(0)}" width="3" height="${(30 * 0.8 + 14).toFixed(0)}" fill="${CR}"/><circle cx="193" cy="88" r="5" fill="${CR}"/>`;
     g += `<rect x="12" y="${ty}" width="176" height="${tb - ty}" rx="${(tb - ty) / 2}" fill="url(#fhGlas)" stroke="#d6e6ff" stroke-opacity=".7" stroke-width="1.4"/>` + (hg ? '' : TX(100, 22, 'Neon, wenige hPa', 'middle', 'currentColor', 9));
     /* Leuchten: Anregungsorte bei j · ΔU / U zwischen Kathode und Gitter */
-    for (let j = 1; j * P.dU < U; j++) { const x = K + (G - K) * (j * P.dU) / U; g += hg ? `<g opacity=".9">${[0, 1, 2, 3].map(i => `<circle cx="${(x + (i % 2 ? 3 : -3)).toFixed(1)}" cy="${(ym - 12 + i * 8).toFixed(1)}" r="1.6" fill="#c9a2ff"><animate attributeName="opacity" values="0;1;0" dur="${(0.6 + i * 0.13).toFixed(2)}s" repeatCount="indefinite"/></circle>`).join('')}</g>` : `<ellipse cx="${x.toFixed(1)}" cy="${ym}" rx="9" ry="${(tb - ty) / 2 - 3}" fill="url(#fhNe)"><animate attributeName="opacity" values=".8;1;.85" dur="1.3s" repeatCount="indefinite"/></ellipse>`; }
+    g += `<g id="fhzo">${FHZO(c, U)}</g>`;
     /* Kathode (geheizt), Gitter, Auffänger */
     g += `<rect x="${K - 6}" y="${ty + 10}" width="5" height="${tb - ty - 20}" rx="1" fill="url(#fhKat)"/><path d="M${K - 12} ${ty + 14}l3 4-3 4 3 4-3 4 3 4-3 4 3 4" stroke="#ff8a3a" stroke-width="1.6" fill="none"/><path d="M${G} ${ty + 6}V${tb - 6}" stroke="#dfe4ee" stroke-width="1.6" stroke-dasharray="3 3"/><rect x="${A}" y="${ty + 12}" width="4" height="${tb - ty - 24}" fill="url(#fhKat)"/>`
       + TX(K - 4, ty - 4, 'K', 'middle', 'currentColor', 10) + TX(G, ty - 4, 'G', 'middle', 'currentColor', 10) + TX(A + 2, ty - 4, 'A', 'middle', 'currentColor', 10);
@@ -810,7 +840,7 @@ const FHSZ = (c, z, E) => { const P = FHP[c], hg = c === 'h', U = Math.min(z, P.
     LV.forEach(([E0, t, art]) => { const y = EY(E0); if (art === 2) g += TX(ex + 22, y - 3, 'Ionisation', 'start', '#8e97ab', 7);
       g += `<path d="M${ex + 20} ${y.toFixed(1)}H${ex + 54}" stroke="${art === 2 ? '#8e97ab' : art === 1 ? CY : '#dfe4ee'}" stroke-width="${art === 2 ? 1 : 2}" ${art === 2 ? 'stroke-dasharray="3 2"' : ''}/>` + TX(ex + 57, y + 3, t, 'start', art === 2 ? '#8e97ab' : art === 1 ? CY : 'currentColor', art === 1 && !gm ? 11 : 7); });
     if (!gm) g += TX(ex + ew / 2, 21 + oy, 'Die Stufe „?“ liefert die Messung.', 'middle', '#8e97ab', 6.5);
-    if (U >= P.U1 - 1.5) { g += `<path d="M${ex + 30} ${EY(0) - 2}V${EY(Eh) + 7}" stroke="${CY}" stroke-width="2"/><path d="M${ex + 26} ${EY(Eh) + 8}l4 -6 4 6Z" fill="${CY}"/>` + TX(ex + 14, (EY(0) + EY(Eh)) / 2 + 3, 'Stoß', 'middle', CY, 7.5);
+    if (U >= FHMX[c][0]) { g += `<path d="M${ex + 30} ${EY(0) - 2}V${EY(Eh) + 7}" stroke="${CY}" stroke-width="2"/><path d="M${ex + 26} ${EY(Eh) + 8}l4 -6 4 6Z" fill="${CY}"/>` + TX(ex + 14, (EY(0) + EY(Eh)) / 2 + 3, 'Stoß', 'middle', CY, 7.5);
       g += hg ? `<path d="M${ex + 48} ${EY(4.9) + 2}l-3 5 6 5-6 5 6 5-6 5 6 5-6 5 3 4" stroke="#c9a2ff" stroke-width="1.6" fill="none"/><path d="M${ex + 44} ${EY(0) - 8}l4 6 4 -6Z" fill="#c9a2ff"/>` + TX(ex + 66, EY(2.6) + 3, gm ? '254 nm, UV' : 'UV', 'start', '#c9a2ff', 7.5)
         : `<path d="M${ex + 48} ${EY(18.7) + 2}V${EY(16.7) - 6}" stroke="#ff9a4a" stroke-width="2"/><path d="M${ex + 44} ${EY(16.7) - 7}l4 6 4 -6Z" fill="#ff9a4a"/>` + TX(ex + 57, EY(16.7) + 14, 'Licht:', 'start', '#ff9a4a', 7.5) + TX(ex + 57, EY(16.7) + 24, 'rot-orange', 'start', '#ff9a4a', 7.5) + (gm ? TX(ex + 57, EY(16.7) + 34, 'ΔE ≈ 2 eV', 'start', '#ff9a4a', 7.5) : ''); }
     return SK(g, 320, Q ? 280 : 140, `Franck-Hertz-Röhre mit ${hg ? 'Quecksilberdampf im Ofen' : 'Neon'}: Kathode, Gitter, Auffänger; daneben die Energiestufen des Atoms`); };
@@ -822,6 +852,17 @@ const FHF = [
   { q: 'Warum wird der Auffängerstrom nach einem Maximum kleiner?', opt: [['Die Elektronen haben gerade genug Energie, um ein Atom anzuregen. Nach diesem Stoß fehlt ihnen die Energie, um gegen die Gegenspannung zum Auffänger zu kommen.', null], ['Die Röhre wird zu heiß.', 'Der Abfall kommt immer bei denselben Abständen. Was geschieht beim Stoß mit einem Atom?'], ['Die Elektronen bleiben am Gitter hängen, weil sie zu schnell sind.', 'Je schneller die Elektronen, desto leichter kommen sie durch das Gitter. Was geschieht beim Stoß?']], ok: 'Unterhalb der Anregungsenergie stoßen die Elektronen elastisch und verlieren fast nichts. Erreicht ihre Energie die Stufe, geben sie in einem Stoß genau diesen Betrag ab und beginnen danach fast ohne Energie neu. Beim Neon sieht man das: Wo die Elektronen die Energie gesammelt haben, leuchtet eine Schicht; bei 60 V sind es drei.' },
   { q: 'Warum ist die Energie der Abstand zweier Maxima und nicht die Spannung am 1. Maximum?', opt: [['Alle Maxima sind um dieselbe Kontaktspannung zwischen den Elektroden verschoben. Im Abstand fällt sie heraus.', null], ['Weil das 1. Maximum ungenau gemessen ist.', 'Auch genau gemessen liegt es bei Quecksilber bei 7,1 V und nicht bei 4,9 V. Etwas verschiebt alle Maxima um denselben Betrag.'], ['Weil die Elektronen am 1. Maximum noch keine Energie haben.', 'Am 1. Maximum haben sie gerade die Anregungsenergie gesammelt. Warum liegt es trotzdem nicht bei 4,9 V?']], ok: 'Kathode und Gitter bestehen aus verschiedenen Metallen; zwischen ihnen liegt eine Kontaktspannung von rund 2 V. Sie verschiebt die ganze Kennlinie, den Abstand der Maxima ändert sie nicht.' },
   { q: 'Was bedeutet das Ergebnis für die Atome?', opt: [['Ein Atom nimmt nur bestimmte Energiebeträge auf: 4,9 eV bei Quecksilber, rund 18,5 eV bei Neon. Seine Energie ändert sich in Stufen.', null], ['Ein Atom nimmt jede beliebige Energie auf, die das Elektron mitbringt.', 'Dann gäbe es keine Maxima in festen Abständen.'], ['Die Elektronen verlieren ihre Energie gleichmäßig, wie durch Reibung.', 'Dann würde der Strom glatt ansteigen, ohne Maxima.']], ok: `Atome haben diskrete Energieniveaus, gezeigt 1914 von James Franck und Gustav Hertz. Das angeregte Quecksilberatom gibt die 4,9 eV als Photon ab: ${M('λ = <x-b><x-z>h · c</x-z><x-n>E</x-n></x-b> = <x-b><x-z>1240 eV·nm</x-z><x-n>4,9 eV</x-n></x-b> ≈ 253 nm')}, ultraviolett. Neon fällt von rund 18,5 eV zuerst auf rund 16,7 eV; diese rund 2 eV sieht man als rot-oranges Licht.` }];
+/* Aus dem Gedächtnis: Vorgänge in der Röhre ordnen, Maxima und Atom selbst erklären; danach die Zusammenfassung (dahinter) */
+const FHREC = l => ({
+  ordnen: { q: 'Was geschieht in der Quecksilberröhre, wenn die Spannung gerade etwas über dem 1. Maximum liegt? Tippe die Vorgänge in der richtigen Reihenfolge an.',
+    schritte: ['Die geheizte Kathode gibt Elektronen ab.', 'Die Spannung U<sub>B</sub> beschleunigt die Elektronen zum Gitter; ihre Energie wächst.', 'Solange ihre Energie unter 4,9 eV liegt, stoßen sie elastisch mit den Atomen und verlieren fast nichts.', 'Kurz vor dem Gitter erreichen sie 4,9 eV und geben diese Energie in einem Stoß an ein Atom ab.', 'Ohne Energie kommen sie nicht mehr gegen die Gegenspannung an: Der Auffängerstrom sinkt.'],
+    mix: [3, 0, 4, 2, 1], ok: 'Genau so entsteht der Abfall hinter jedem Maximum. Mit weiter steigender Spannung wandert die Stoßzone zur Kathode, die Elektronen sammeln danach erneut Energie, und der Strom steigt wieder.' },
+  erklaeren: [
+    { q: 'Erkläre, warum die Maxima der Kennlinie gleiche Abstände haben.', muster: 'Die Elektronen gewinnen auf dem Weg zum Gitter die Energie e · U. Erreicht sie die Anregungsenergie, geben sie genau diesen Betrag in einem Stoß ab und beginnen fast bei null. Für jede weitere Anregung brauchen sie wieder dieselbe Spannung. Deshalb folgt ein Maximum dem nächsten im Abstand ΔU = 4,9 V bei Quecksilber.',
+      punkte: ['Die Energie der Elektronen ist e · U.', 'Bei einem Stoß wird genau die Anregungsenergie abgegeben, nicht mehr und nicht weniger.', 'Danach sammeln die Elektronen neu: Jede weitere Anregung braucht wieder ΔU.'] },
+    { q: 'Erkläre, was der Versuch über die Atome zeigt. Nenne die Zahlen für Quecksilber.', muster: `Ein Atom nimmt nicht jede Energie auf, sondern nur bestimmte Beträge: Seine Energie ändert sich in Stufen. Quecksilber hat eine Stufe bei 4,9 eV über dem Grundzustand. Fällt das Atom zurück, sendet es ein Photon mit genau dieser Energie aus: ${M('λ = <x-b><x-z>h · c</x-z><x-n>E</x-n></x-b> ≈ 254 nm')}, ultraviolettes Licht.`,
+      punkte: ['Atome haben diskrete Energieniveaus.', 'Quecksilber: 4,9 eV über dem Grundzustand.', 'Beim Zurückfallen entsteht ein Photon dieser Energie, bei Quecksilber UV-Licht um 254 nm.'] }],
+  schluss: l.dahinter });
 function FHLAB(root) {
   const F1 = v => v.toFixed(1).replace('.', ','), T = [['h', 'Quecksilber'], ['n', 'Neon']], nm = c => T.find(q => q[0] === c)[1], SCHRITT = { h: 0.1, n: 0.2 };
   const st = { c: 'h', z: { h: 0, n: 0 }, um: { h: 0, n: 0 }, sel: [], r: [], neu: -1, t: 0, frei: false, key: '' };
@@ -853,15 +894,15 @@ function FHLAB(root) {
   const tabelle = () => !st.r.length ? '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Messwerte.</p>'
     : `<table class="mt"><tr><th>Röhre</th><th>Maxima</th><th>${M('ΔU')} in V</th><th>${M('E')} in eV</th></tr>${st.r.map((q, i) => `<tr${i === st.neu ? ' class="neu"' : ''}><td>${nm(q.c)}</td><td>${q.a + 1}. und ${q.b + 1}.</td><td>${F1(q.dU)}</td><td>${F1(q.dU)}</td></tr>`).join('')}</table>`;
   const hinweis = () => { const c = st.c, P = FHP[c]; return st.um[c] < FHMX[c][1] + 0.3 * P.dU ? 'Regle die Spannung hoch: Die Kennlinie entsteht, bis mindestens zwei Maxima zu sehen sind.' : st.sel.length ? 'Tippe auf das benachbarte Maximum.' : st.r.some(q => q.c === c) ? 'Weitere Paare benachbarter Maxima machen das Ergebnis genauer; im Energieniveauschema steht der Mittelwert.' : 'Tippe auf zwei benachbarte Maxima der Kennlinie.'; };
-  const zeig = () => { const c = st.c, P = FHP[c], z = st.z[c], E = Em(c), key = [c, Math.floor((z - 1e-9) / P.dU), z >= P.U1 - 1.5, E, matchMedia(QUER).matches].join('|');
-    if (key !== st.key || !$('#fhub', root)) { $('#sz', root).innerHTML = FHSZ(c, z, E); st.key = key; } else $('#fhub', root).innerHTML = FHUB(z);
+  const zeig = () => { const c = st.c, P = FHP[c], z = st.z[c], E = Em(c), key = [c, z >= FHMX[c][0], E, matchMedia(QUER).matches].join('|');
+    if (key !== st.key || !$('#fhub', root)) { $('#sz', root).innerHTML = FHSZ(c, z, E); st.key = key; } else { $('#fhub', root).innerHTML = FHUB(z); $('#fhzo', root).innerHTML = FHZO(c, z); }
     const zs = $('#zs', root); zs.max = P.Um; zs.step = SCHRITT[c]; zs.value = z;
     $('#zl', root).innerHTML = `Beschleunigungsspannung ${M(`U<sub>B</sub> = ${D(z, 1)} V`)} · Auffängerstrom ${D(FHI(c, z), 1)} nA`;
     $('#dg', root).innerHTML = diagramm(); $('#dgh', root).textContent = hinweis(); };
   const daten = () => { $('#tb', root).innerHTML = tabelle(); const nA = st.r.some(q => q.c === 'h'), nB = st.r.some(q => q.c === 'n');
     if (nA && nB) { if (!st.frei) { st.frei = true; $('#aw', root).innerHTML = WEITER('Tabelle, Kennlinie und Auswertung') + `<div id="fr">${fragenHtml(FHF)}</div>`; } }
     else { st.frei = false; $('#aw', root).innerHTML = `<p class="sm" style="margin:0">Bestimme für jede Röhre den Abstand zweier benachbarter Maxima.<br>Quecksilber: ${nA ? 'gemessen' : 'noch offen'} · Neon: ${nB ? 'gemessen' : 'noch offen'}</p>`; } };
-  const setZ = z => { const c = st.c, P = FHP[c]; z = Math.round(Math.max(0, Math.min(P.Um, z)) * 10) / 10; st.z[c] = z; if (z > st.um[c]) st.um[c] = z; zeig(); };
+  const setZ = z => { const c = st.c, P = FHP[c]; z = Math.round(Math.max(0, Math.min(P.Um, z)) * 100) / 100;   /* fein, damit der langsame Durchlauf nicht hängen bleibt; angezeigt wird auf 0,1 V */ st.z[c] = z; if (z > st.um[c]) st.um[c] = z; zeig(); };
   const halt = () => { if (st.t) clearInterval(st.t); st.t = 0; const b = $('#auto', root); if (b) b.textContent = 'Kennlinie aufnehmen'; };
   const mz = h => { $('#mz', root).innerHTML = h; };
   /* Antippen im Diagramm: Das nächste Maximum wird gewählt, wenn der Tipp nah genug liegt und die Kennlinie dort schon aufgenommen ist. */
@@ -883,8 +924,8 @@ function FHLAB(root) {
   root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.id !== 'auto') halt();
     if (t.dataset.c) { st.c = t.dataset.c; st.sel = []; root.querySelectorAll('.chip').forEach(q => q.classList.toggle('on', q.dataset.c === st.c)); mz(''); zeig(); }
     else if (t.id === 'zm' || t.id === 'zp') setZ(st.z[st.c] + (t.id === 'zp' ? 1 : -1) * SCHRITT[st.c]);
-    else if (t.id === 'auto') { if (st.t) { halt(); return; } const P = FHP[st.c]; if (st.z[st.c] >= P.Um - 1e-9) st.z[st.c] = 0; t.textContent = 'Anhalten';
-      st.t = setInterval(() => { if (!root.isConnected) return halt(); setZ(st.z[st.c] + P.Um / 125); if (st.z[st.c] >= P.Um - 1e-9) { halt(); mz(`Die Kennlinie für ${nm(st.c)} ist aufgenommen. Tippe auf zwei benachbarte Maxima.`); } }, 40); }
+    else if (t.id === 'auto') { if (st.t) { halt(); return; } const P = FHP[st.c]; if (st.z[st.c] >= P.Um - 1e-9) st.z[st.c] = 0; t.textContent = 'Anhalten'; mz('Achte auf die Röhre: Jedes Mal, wenn am Gitter eine neue Zone aufleuchtet, fällt der Strom hinter einem Maximum ab.');
+      st.t = setInterval(() => { if (!root.isConnected) return halt(); setZ(st.z[st.c] + P.Um / 750); if (st.z[st.c] >= P.Um - 1e-9) { halt(); mz(`Die Kennlinie für ${nm(st.c)} ist aufgenommen. Tippe auf zwei benachbarte Maxima.`); } }, 40); }
     else if (t.id === 'hoch') $('#sz', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
     else if (t.id === 'neu') { st.z = { h: 0, n: 0 }; st.um = { h: 0, n: 0 }; st.sel = []; st.r = []; st.neu = -1; mz(''); zeig(); daten(); }
     else fragenKlick(t, FHF, st); });
@@ -1089,10 +1130,10 @@ const LABS = [
     frage: 'Woraus besteht das Spektrum einer Röntgenröhre, und was verrät es über die Anode?',
     los: ['Die Strahlung einer Röntgenröhre wird mit Drehkristall und Zählrohr in ihre Wellenlängen zerlegt. Wähle die Anode und die Röhrenspannung.', 'Vergleiche das lückenlose Bremsspektrum und die scharfen Linien.', 'Trage mindestens fünf Spektren ein.'],
     dahinter: 'Die scharfen Linien entstehen, wenn ein schnelles Elektron ein Elektron aus der innersten Schale eines Anodenatoms herausschlägt und ein Elektron aus einer äußeren Schale das Loch füllt. Die Energiedifferenz der Schalen ist für jedes Element typisch. Dieses Experiment gehört in die Hand der Lehrkraft.', pfad: { name: 'Atom-Werkstatt', href: 'atommodell.html' } },
-  { id: 'h1', titel: 'Der Franck-Hertz-Versuch: Energiestufen von Quecksilber und Neon', h1: 'Franck-Hertz-Versuch', lb: '2', art: 'Demonstrationsexperiment', bauen: r => FHLAB(r),
+  { id: 'h1', titel: 'Der Franck-Hertz-Versuch: Energiestufen von Quecksilber und Neon', h1: 'Franck-Hertz-Versuch', lb: '2', art: 'Demonstrationsexperiment', bauen: r => FHLAB(r), recall: (r, l) => ERINNERN(r, FHREC(l)),
     frage: 'Welche Energiebeträge nehmen Quecksilber- und Neonatome beim Stoß mit Elektronen auf?',
     los: ['In der Röhre treten aus der geheizten Kathode K Elektronen aus. Die Spannung U<sub>B</sub> beschleunigt sie zum Gitter G. Zwischen Gitter und Auffänger A liegt eine kleine Gegenspannung: Nur Elektronen, die am Gitter noch genug Energie haben, erreichen den Auffänger. Gemessen wird der Auffängerstrom.', 'Wähle die Röhre und regle die Beschleunigungsspannung von null an hoch, mit dem Regler oder mit „Kennlinie aufnehmen“. Im Diagramm entsteht die Kennlinie: der Auffängerstrom über der Spannung.', 'Tippe im Diagramm auf zwei benachbarte Maxima. Ihr Abstand ΔU ergibt die Energie, die ein Atom bei einem Stoß aufnimmt: E = e · ΔU. Sie erscheint im Energieniveauschema neben der Röhre.'],
-    dahinter: 'Die Elektronen gewinnen auf dem Weg zum Gitter die Energie e · U. Solange sie weniger als die Anregungsenergie haben, stoßen sie elastisch mit den Atomen und verlieren fast nichts. Erreichen sie die Anregungsenergie, geben sie im Stoß genau diesen Betrag an ein Atom ab, und ihnen fehlt die Energie gegen die Gegenspannung: Der Auffängerstrom wird kleiner. Mit steigender Spannung können sie danach erneut Energie sammeln und ein zweites, drittes Atom anregen. Deshalb wiederholen sich die Maxima in gleichen Abständen: 4,9 V bei Quecksilber, rund 18,5 V bei Neon. Die Lage des 1. Maximums ist dagegen um die Kontaktspannung zwischen den Elektroden verschoben. Im Atom heißt das: Seine Energie ändert sich nur in festen Stufen. Quecksilber springt vom Grundzustand auf 4,9 eV und gibt die Energie als ultraviolettes Licht von 253 nm wieder ab. Neon wird vor allem auf rund 18,5 eV angeregt; beim Übergang auf die Stufe bei rund 16,7 eV entsteht rot-oranges Licht, das man in der Röhre als Schichten sieht.', pfad: { name: 'Atom-Werkstatt', href: 'atommodell.html' } },
+    dahinter: 'Die Elektronen gewinnen auf dem Weg zum Gitter die Energie e · U. Solange sie weniger als die Anregungsenergie haben, stoßen sie elastisch mit den Atomen und verlieren fast nichts. Erreichen sie die Anregungsenergie, geben sie im Stoß genau diesen Betrag an ein Atom ab, und ihnen fehlt die Energie gegen die Gegenspannung: Der Auffängerstrom wird kleiner. Mit steigender Spannung können sie danach erneut Energie sammeln und ein zweites, drittes Atom anregen. Deshalb wiederholen sich die Maxima in gleichen Abständen: 4,9 V bei Quecksilber, rund 18,5 V bei Neon. Die Lage des 1. Maximums ist dagegen um die Kontaktspannung zwischen den Elektroden verschoben. Im Atom heißt das: Seine Energie ändert sich nur in festen Stufen. Quecksilber springt vom Grundzustand auf 4,9 eV und gibt die Energie als ultraviolettes Licht von rund 254 nm wieder ab. Neon wird vor allem auf rund 18,5 eV angeregt; beim Übergang auf die Stufe bei rund 16,7 eV entsteht rot-oranges Licht, das man in der Röhre als Schichten sieht.', pfad: { name: 'Atom-Werkstatt', href: 'atommodell.html' } },
   { id: 'r1', titel: 'Der Streuversuch von Rutherford', lb: '3', art: 'Demonstrationsexperiment', bauen: r => BEOB(r, RUTH),
     frage: 'Wie ist die Masse im Atom verteilt?',
     los: ['Alphateilchen treffen in einer luftleeren Kammer auf eine dünne Folie. Miss zuerst ohne Folie.', 'Wähle eine Folie und schwenke den Zähler auf verschiedene Winkel.', 'Trage mindestens acht Messungen ein, darunter Gold bei 0° und bei mehr als 90°.'],
@@ -1135,9 +1176,9 @@ function viewLab(l) {
   <div class="fb tp"><b class="h">Aus dem Lehrplan</b>Dieses Experiment steht im LehrplanPLUS und wird im Unterricht mit echten Geräten durchgeführt. Hier ist es am Bildschirm nachgebaut.</div>
   <div class="card"><h2>So geht es</h2><ol>${l.los.map(x => `<li>${x}</li>`).join('')}</ol></div>
   <div id="lab"></div>
-  <div class="card"><h2>Was steckt dahinter?</h2><p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
+  <div class="card"><h2>${l.recall ? 'Aus dem Gedächtnis: Was steckt dahinter?' : 'Was steckt dahinter?'}</h2>${l.recall ? '<div id="rec"></div>' : `<p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>`}${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a></div>`;
-  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell'));
+  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell')); if (l.recall) l.recall($('#rec'), l);
   /* Querformat (03.12.2026): Nach jedem Tippen im Labor und beim Drehen des Geräts rastet das Labor bündig oben ein:
      Bild, Bedienung, Tabelle mit der neuen Zeile und Diagramm stehen zugleich auf dem Bildschirm. */
   const m = $('#lab .mlw'); if (m) m.addEventListener('click', () => setTimeout(QUERFIT, 40));
