@@ -587,6 +587,27 @@ function MESSLABOR(root, c) {
   if (AB) $('#zs', root).addEventListener('input', ev => { halt(); st.z = zr(+ev.target.value); zeig(); });
   zeig(); daten();
 }
+/* Aus dem Gedächtnis (Norbert, 04.12.2026: „Die Schüler sollen nicht nur irgendeinen Text lesen, sondern wir wollen natürlich wieder Active Recall praktizieren.“)
+   R = { ordnen: { q, schritte: [richtige Reihenfolge], mix: [Anzeigereihenfolge], ok }, erklaeren: [{ q, muster, punkte: [...] }], schluss }.
+   Erst ordnen und erklären, danach erscheint die Zusammenfassung (schluss). Nichts wird gespeichert. */
+function ERINNERN(root, R) {
+  const O = R.ordnen, st = { k: 0, fertig: new Set() }; if (!O.mix) O.mix = { 3: [2, 0, 1], 4: [2, 0, 3, 1], 5: [3, 0, 4, 2, 1], 6: [3, 5, 0, 2, 4, 1] }[O.schritte.length];
+  root.innerHTML = `<p class="sm dim" style="margin:0 0 .5rem">Erst selbst, dann nachsehen: Die Zusammenfassung erscheint, wenn alle ${R.erklaeren.length + 1} Aufgaben bearbeitet sind.</p>
+    <div class="frage" style="border-top:0;margin-top:0;padding-top:0"><p><b>1.</b> ${O.q}</p><ol id="ro" style="margin:0 0 .4rem;padding-left:1.4rem"></ol><div id="rw">${O.mix.map(i => `<button type="button" class="wahl" data-o="${i}">${O.schritte[i]}</button>`).join('')}</div><div class="rm" id="rom" aria-live="polite"></div></div>
+    ${R.erklaeren.map((x, i) => `<div class="frage" data-e="${i}"><p><b>${i + 2}.</b> ${x.q}</p><textarea rows="3" aria-label="Deine Erklärung" placeholder="Deine Erklärung in ganzen Sätzen" style="width:100%;box-sizing:border-box;padding:.5rem .6rem;border:2px solid var(--line);border-radius:.6rem;background:var(--bg);color:var(--ink);font:inherit;line-height:1.35"></textarea>
+      <div class="row" style="margin:.4rem 0 0"><button type="button" class="btn alt" data-v="${i}">Mit der Musterlösung vergleichen</button></div><div class="rm"></div></div>`).join('')}
+    <div id="rs" aria-live="polite"></div>`;
+  const schluss = () => { if (st.k === O.schritte.length && st.fertig.size === R.erklaeren.length && !$('#rs', root).innerHTML) $('#rs', root).innerHTML = `<div class="fb tp" style="margin-top:.8rem"><b class="h">Zusammenfassung</b>${brk(R.schluss)}</div>`; };
+  root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return;
+    if (t.dataset.o !== undefined) { const i = +t.dataset.o;
+      if (i === st.k) { t.remove(); $('#ro', root).insertAdjacentHTML('beforeend', `<li style="margin:0 0 .3rem">${O.schritte[i]}</li>`); st.k++; $('#rom', root).innerHTML = st.k === O.schritte.length ? `<div class="fb ok"><b class="h">Richtig</b>${O.ok}</div>` : ''; schluss(); }
+      else { t.classList.add('no'); setTimeout(() => t.classList.remove('no'), 700); $('#rom', root).innerHTML = `<div class="fb no"><b class="h">Noch nicht</b>${st.k ? 'Was geschieht als Nächstes?' : 'Womit fängt alles an?'}</div>`; } }
+    else if (t.dataset.v !== undefined) { const i = +t.dataset.v, x = R.erklaeren[i], fr = t.closest('.frage'), ta = $('textarea', fr);
+      if (ta.value.trim().length < 15) { $('.rm', fr).innerHTML = '<div class="fb no"><b class="h">Erst selbst</b>Schreib zuerst deine eigene Erklärung, mindestens einen ganzen Satz.</div>'; ta.focus(); return; }
+      t.disabled = true; ta.readOnly = true; st.fertig.add(i);
+      $('.rm', fr).innerHTML = `<div class="fb ok"><b class="h">Musterlösung</b>${x.muster}</div><p class="sm" style="margin:.5rem 0 .2rem">Steht das auch in deiner Erklärung?</p>${x.punkte.map(p => `<label style="display:flex;gap:.5rem;align-items:flex-start;margin:.25rem 0;font-size:.95rem"><input type="checkbox" style="margin-top:.2rem;width:1.1rem;height:1.1rem;flex:none">${p}</label>`).join('')}`;
+      schluss(); } });
+}
 /* Höchster und niedrigster gemessener Wert eines Objekts (für Rückmeldungen mit den eigenen Zahlen) */
 const RAND = (d, k) => { const l = Object.keys(d[k]).map(Number).filter(x => x > 0 && d[k][x] !== null).sort((a, b) => a - b); return [l[0], l[l.length - 1]]; };
 /* ---------- Heimexperimente · Physik 8 ---------- */
@@ -1084,6 +1105,97 @@ const LABS = [
     los: ['Wähle einen Wagen und stelle die Höhe der Rampe ein. Die Rampe ist immer 100 cm lang.', 'Der Kraftmesser hält den Wagen fest. Lies die Kraft ab und trage den Messwert ein.', 'Miss bei mindestens fünf Höhen, dann dasselbe mit dem anderen Wagen.'],
     dahinter: `Die Gewichtskraft zieht senkrecht nach unten. Auf der Rampe wirkt davon nur ein Teil hangabwärts, die Hangabtriebskraft; der Rest drückt den Wagen auf die Rampe. Es gilt ${M('<x-b><x-z>F<sub>H</sub></x-z><x-n>G</x-n></x-b> = <x-b><x-z>h</x-z><x-n>l</x-n></x-b>')}.`, pfad: { name: 'Kräfte im Zusammenspiel', href: 'kraefte.html' } },
 ];
+/* Aus dem Gedächtnis, Physik 8 (04.12.2026) */
+const REC = {
+  k1: { ordnen: { q: 'Wie nimmt man die Kennlinie eines Bauteils auf? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Das Bauteil mit Strommesser in Reihe an das Netzgerät anschließen, den Spannungsmesser parallel zum Bauteil.', 'Eine Spannung einstellen und Spannung und Stromstärke ablesen.', 'Das bei mehreren Spannungen wiederholen und eine Messtabelle anlegen.', 'Die Messpunkte ins I-U-Diagramm eintragen: I nach rechts, U nach oben.'],
+      ok: 'Im I-U-Diagramm ist die Steigung der Kennlinie der Widerstand des Bauteils.' },
+    erklaeren: [
+      { q: 'Erkläre, woran man in der Messung erkennt, dass für den Konstantandraht das Gesetz von Ohm gilt.', muster: `Die Spannung ist proportional zur Stromstärke: Doppelte Spannung, doppelte Stromstärke. Der Quotient ${M('<x-b><x-z>U</x-z><x-n>I</x-n></x-b>')} ist bei allen Messwerten gleich; das ist der Widerstand R. Im I-U-Diagramm liegen die Punkte auf einer Geraden durch den Ursprung.`,
+        punkte: ['U und I sind proportional.', 'U durch I ist konstant: der Widerstand R.', 'Gerade durch den Ursprung im I-U-Diagramm.'] },
+      { q: 'Erkläre, warum die Kennlinie der Glühlampe nicht gerade ist.', muster: 'Der Strom heizt den Wolframdraht stark auf, bei voller Spannung auf über 2000 °C. Mit der Temperatur wächst sein Widerstand, weil die Atome im Draht heftiger schwingen und die Elektronen stärker behindern. Die Kennlinie im I-U-Diagramm wird deshalb immer steiler.',
+        punkte: ['Der Draht wird mit wachsender Stromstärke heißer.', 'Mit der Temperatur wächst der Widerstand.', 'Die Kennlinie wird immer steiler; das Gesetz von Ohm gilt nicht.'] }] },
+  r1: { ordnen: { q: 'Reihenschaltung aus 100 Ω und 200 Ω an 6 V: Wie berechnet man die Teilspannungen? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Den Gesamtwiderstand bestimmen: 100 Ω + 200 Ω = 300 Ω.', `Die Stromstärke berechnen: ${M('I = <x-b><x-z>6 V</x-z><x-n>300 Ω</x-n></x-b> = 0,02 A')}.`, 'Diese Stromstärke fließt durch beide Widerstände.', 'Teilspannungen: 0,02 A · 100 Ω = 2 V und 0,02 A · 200 Ω = 4 V.'],
+      ok: 'Die Teilspannungen ergeben zusammen wieder 6 V. Am größeren Widerstand liegt die größere Spannung.' },
+    erklaeren: [
+      { q: 'Erkläre, warum die Stromstärke in der Reihenschaltung überall gleich ist, die Spannung sich aber aufteilt.', muster: 'Es gibt nur einen Weg: Alle Elektronen müssen nacheinander durch beide Widerstände, deshalb ist die Stromstärke überall gleich. Die Spannung der Quelle teilt sich auf die Widerstände auf, und zwar im Verhältnis ihrer Widerstände.',
+        punkte: ['Nur ein Weg: überall dieselbe Stromstärke.', 'Die Teilspannungen ergeben zusammen die Spannung der Quelle.', 'Am größeren Widerstand liegt die größere Spannung.'] },
+      { q: 'Erkläre, wie sich Spannung und Stromstärke in der Parallelschaltung verhalten.', muster: 'Jeder Zweig liegt direkt an der Quelle; an beiden Widerständen liegt deshalb die volle Spannung. Die Stromstärke teilt sich auf die Zweige auf; durch den kleineren Widerstand fließt der größere Strom. Die Ströme der Zweige ergeben zusammen den Gesamtstrom.',
+        punkte: ['Überall dieselbe Spannung.', 'Die Zweigströme ergeben zusammen den Gesamtstrom.', 'Durch den kleineren Widerstand fließt der größere Strom.'] }] },
+  i1: { ordnen: { q: 'Was geschieht bei einem Kurzschluss im Stromkreis mit Sicherung? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Ein Draht überbrückt die Lampe.', 'Der Strom fließt fast ohne Widerstand an der Lampe vorbei.', 'Die Stromstärke wächst auf ein Vielfaches.', 'Die Sicherung unterbricht den Stromkreis, bevor Leitungen heiß werden.'],
+      ok: 'Ohne Sicherung würden die Leitungen heiß; es könnte ein Brand entstehen. Deshalb zeigt die Lehrkraft den Kurzschluss nur mit Sicherung.' },
+    erklaeren: [
+      { q: 'Erkläre, warum Metalle den Strom leiten, Kunststoff und Glas aber nicht.', muster: 'Ob ein Stoff leitet, hängt davon ab, ob es in ihm bewegliche Ladungsträger gibt. In Metallen gibt es viele frei bewegliche Elektronen. In Kunststoff und Glas sind die Elektronen fest gebunden; diese Stoffe sind Isolatoren.',
+        punkte: ['Leiten heißt: Es gibt bewegliche Ladungsträger.', 'Metalle: frei bewegliche Elektronen.', 'Isolatoren: Die Elektronen sind fest gebunden.'] },
+      { q: 'Erkläre, warum bei einem Kurzschluss die Stromstärke so stark ansteigt.', muster: 'Im normalen Stromkreis begrenzt der Widerstand der Lampe die Stromstärke. Überbrückt ein Draht die Lampe, fehlt dieser Widerstand fast ganz. Bei gleicher Spannung wird die Stromstärke dann sehr groß.',
+        punkte: ['Normalerweise begrenzt der Widerstand der Lampe die Stromstärke.', 'Die Brücke hat fast keinen Widerstand.', 'Bei gleicher Spannung wird die Stromstärke sehr groß.'] }] },
+  s1: { ordnen: { q: 'Wie entsteht das Spiegelbild der Kerze? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Licht geht von der Kerzenflamme in alle Richtungen aus.', 'Am Spiegel wird es zurückgeworfen: Einfallswinkel gleich Reflexionswinkel.', 'Die zurückgeworfenen Strahlen gelangen ins Auge.', 'Das Auge verlängert sie geradlinig nach hinten und sieht die Kerze hinter dem Spiegel.'],
+      ok: 'Das Bild liegt genau so weit hinter dem Spiegel wie die Kerze davor und ist genauso groß.' },
+    erklaeren: [
+      { q: 'Erkläre, warum das Spiegelbild hinter dem Spiegel zu liegen scheint.', muster: 'Das Auge kennt nur geradlinige Lichtwege. Es verlängert die zurückgeworfenen Strahlen rückwärts und sucht die Lichtquelle dort, wo sie sich schneiden. Dieser Punkt liegt hinter dem Spiegel; dort ist aber in Wirklichkeit kein Licht.',
+        punkte: ['Das Auge nimmt geradlinige Lichtwege an.', 'Die rückwärts verlängerten Strahlen schneiden sich hinter dem Spiegel.', 'Dort ist kein Licht: Das Bild ist nur scheinbar.'] },
+      { q: 'Beschreibe, wo das Spiegelbild liegt und wie groß es ist.', muster: 'Das Spiegelbild liegt genau so weit hinter dem Spiegel wie der Gegenstand davor, auf der Senkrechten durch den Spiegel. Es ist genauso groß wie der Gegenstand.',
+        punkte: ['Bildabstand gleich Gegenstandsabstand.', 'Auf der Senkrechten zum Spiegel.', 'Gleich groß wie der Gegenstand.'] }] },
+  l1: { ordnen: { q: 'Wie konstruiert man das Bild der Spitze eines Gegenstands vor einer Sammellinse? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Von der Spitze des Gegenstands einen Strahl parallel zur Achse bis zur Linse zeichnen.', 'Ihn hinter der Linse durch den Brennpunkt weiterführen.', 'Einen zweiten Strahl von der Spitze geradeaus durch die Linsenmitte zeichnen.', 'Wo sich die beiden Strahlen schneiden, liegt das Bild der Spitze.'],
+      ok: 'Zwei Strahlen genügen, denn alle Strahlen von diesem Punkt treffen sich im selben Bildpunkt.' },
+    erklaeren: [
+      { q: 'Erkläre, wie sich Bildweite und Bildgröße ändern, wenn der Gegenstand näher an die Linse rückt.', muster: 'Solange der Gegenstand weiter als die Brennweite von der Linse entfernt ist, entsteht ein Bild auf dem Schirm. Rückt er näher an die Linse, wird die Bildweite größer und das Bild größer. Bei doppelter Brennweite ist das Bild genau so groß wie der Gegenstand.',
+        punkte: ['Näher an der Linse: größere Bildweite.', 'Näher an der Linse: größeres Bild.', 'Bei doppelter Brennweite gleich groß.'] },
+      { q: 'Erkläre, warum es kein Bild auf dem Schirm gibt, wenn der Gegenstand innerhalb der Brennweite steht.', muster: 'Dann laufen die Strahlen hinter der Linse auseinander und treffen sich nicht. Auf dem Schirm entsteht kein Bild. Blickt man durch die Linse, sieht man den Gegenstand vergrößert: So wirkt eine Lupe.',
+        punkte: ['Innerhalb der Brennweite laufen die Strahlen hinter der Linse auseinander.', 'Kein Bild auf dem Schirm.', 'Beim Hindurchsehen: vergrößert wie mit einer Lupe.'] }] },
+  b1: { ordnen: { q: 'Licht geht von Glas in Luft. Der Einfallswinkel wird langsam vergrößert. Tippe in der richtigen Reihenfolge an, was geschieht.',
+      schritte: ['Das Licht wird beim Austritt vom Lot weg gebrochen.', 'Der Brechungswinkel wächst schneller als der Einfallswinkel.', 'Bei rund 42° erreicht der Brechungswinkel 90°.', 'Bei noch größerem Einfallswinkel tritt kein Licht mehr aus: Totalreflexion.'],
+      ok: 'Der Winkel, bei dem das geschieht, heißt Grenzwinkel. Er hängt vom Glas ab.' },
+    erklaeren: [
+      { q: 'Erkläre, warum ein Lichtstrahl an der Grenze von Luft zu Glas seine Richtung ändert.', muster: 'Im Glas ist das Licht langsamer als in Luft. Ändert sich an der Grenzfläche die Geschwindigkeit, ändert sich die Richtung. Ins optisch dichtere Glas wird das Licht zum Lot hin gebrochen.',
+        punkte: ['Im Glas ist Licht langsamer.', 'Andere Geschwindigkeit, andere Richtung.', 'Ins Glas: zum Lot hin gebrochen.'] },
+      { q: 'Erkläre, wann Totalreflexion auftritt, und nenne eine Anwendung.', muster: 'Totalreflexion gibt es nur, wenn Licht aus dem optisch dichteren Stoff in den dünneren übergeht, etwa von Glas in Luft, und der Einfallswinkel größer als der Grenzwinkel ist. Dann wird alles Licht zurückgeworfen. Glasfasern leiten so Licht über weite Strecken.',
+        punkte: ['Nur vom dichteren in den dünneren Stoff.', 'Einfallswinkel größer als der Grenzwinkel.', 'Eine Anwendung, etwa Glasfaser oder Umlenkprisma.'] }] },
+  o1: { ordnen: { q: 'Paralleles Licht trifft auf eine Sammellinse. Tippe in der richtigen Reihenfolge an, was mit einem Strahl am Rand geschieht.',
+      schritte: ['Der Strahl trifft schräg auf die vordere Fläche der Linse.', 'Er wird beim Eintritt ins Glas zur Achse hin gebrochen.', 'Beim Austritt aus dem Glas wird er noch einmal gebrochen.', 'Er schneidet die Achse im Brennpunkt.'],
+      ok: 'Alle achsenparallelen Strahlen treffen sich im Brennpunkt. Sein Abstand zur Linse ist die Brennweite.' },
+    erklaeren: [
+      { q: 'Erkläre, woran man eine Sammellinse und eine Zerstreuungslinse erkennt und was sie mit parallelem Licht machen.', muster: 'Eine Sammellinse ist in der Mitte dicker als am Rand. Sie lenkt paralleles Licht zur Achse hin, die Strahlen treffen sich im Brennpunkt. Eine Zerstreuungslinse ist am Rand dicker. Sie lenkt die Strahlen von der Achse weg.',
+        punkte: ['Sammellinse: in der Mitte dicker, sammelt im Brennpunkt.', 'Zerstreuungslinse: am Rand dicker.', 'Zerstreuungslinse: Strahlen laufen auseinander.'] },
+      { q: 'Erkläre, was eine stärker gewölbte Sammellinse anders macht.', muster: 'Eine stärker gewölbte Linse bricht das Licht stärker. Die Strahlen treffen sich näher an der Linse: Die Brennweite ist kleiner.',
+        punkte: ['Stärker gewölbt: stärkere Brechung.', 'Die Strahlen treffen sich näher an der Linse.', 'Kleinere Brennweite.'] }] },
+  a1: { ordnen: { q: 'Wie bestimmt man die Beschleunigung des Wagens aus der Messung? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Zu mehreren Zeiten die Geschwindigkeit des Wagens messen.', 'Die Messpunkte ins t-v-Diagramm eintragen.', 'Erkennen: Die Punkte liegen auf einer Geraden durch den Ursprung.', `Die Steigung bestimmen: ${M('a = <x-b><x-z>Δv</x-z><x-n>Δt</x-n></x-b>')}.`],
+      ok: 'Die Steigung der Geraden im t-v-Diagramm ist die Beschleunigung.' },
+    erklaeren: [
+      { q: 'Erkläre, was die Beschleunigung angibt, mit Einheit.', muster: `Die Beschleunigung gibt an, um wie viel sich die Geschwindigkeit in jeder Sekunde ändert: ${M('a = <x-b><x-z>Δv</x-z><x-n>Δt</x-n></x-b>')}. Ihre Einheit ist m/s². Eine Beschleunigung von 2 m/s² heißt: In jeder Sekunde wird der Körper um 2 m/s schneller.`,
+        punkte: ['Änderung der Geschwindigkeit je Zeit.', 'Einheit m/s².', 'Ein Zahlenbeispiel.'] },
+      { q: 'Erkläre, warum der Wagen auf der steileren Bahn schneller schneller wird.', muster: 'Auf einer gleichmäßig geneigten Bahn zieht den Wagen immer dieselbe Kraft hangabwärts; deshalb wächst seine Geschwindigkeit gleichmäßig. Auf der steileren Bahn ist diese Kraft größer, und damit ist auch die Beschleunigung größer.',
+        punkte: ['Gleichbleibende Kraft: gleichmäßig wachsende Geschwindigkeit.', 'Steilere Bahn: größere Kraft hangabwärts.', 'Größere Kraft: größere Beschleunigung.'] }] },
+  f1: { ordnen: { q: 'Wie zeigt man, dass die Beschleunigung proportional zur Zugkraft ist? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Die Masse des Wagens fest lassen.', 'Die Zugkraft schrittweise vergrößern und jedes Mal die Beschleunigung messen.', 'Die Messpunkte ins F-a-Diagramm eintragen.', 'Die Punkte liegen auf einer Geraden durch den Ursprung: a ist proportional zu F.'],
+      ok: 'Zuerst wird nur eine Größe verändert, die andere bleibt fest. Dann umgekehrt: feste Kraft, verschiedene Massen.' },
+    erklaeren: [
+      { q: 'Erkläre das zweite Gesetz von Newton mit eigenen Worten.', muster: `Eine Kraft ändert die Geschwindigkeit eines Körpers. Je größer die Kraft, desto größer die Beschleunigung; je größer die Masse, desto kleiner die Beschleunigung. Es gilt ${M('F = m · a')}.`,
+        punkte: ['Größere Kraft: größere Beschleunigung.', 'Größere Masse: kleinere Beschleunigung.', 'F = m · a.'] },
+      { q: 'Erkläre, warum man den Versuch auf einer Luftkissenbahn oder mit sehr leichten Rädern macht.', muster: 'Reibung wirkt gegen die Bewegung. Sie würde einen Teil der Zugkraft aufheben, und die gemessene Beschleunigung wäre kleiner, als die Zugkraft allein erwarten lässt. Auf der Luftkissenbahn ist die Reibung fast null.',
+        punkte: ['Reibung wirkt gegen die Bewegung.', 'Sie verfälscht den Zusammenhang von Kraft und Beschleunigung.', 'Auf der Luftkissenbahn fast keine Reibung.'] }] },
+  h1: { ordnen: { q: 'Wie bestimmt man die Federhärte einer Schraubenfeder? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Ein Massestück anhängen und die Dehnung am Lineal ablesen.', 'Weitere Massestücke anhängen und jedes Mal Kraft und Dehnung notieren.', 'Die Messpunkte ins s-F-Diagramm eintragen.', `Die Steigung der Geraden bestimmen: ${M('D = <x-b><x-z>F</x-z><x-n>s</x-n></x-b>')}.`],
+      ok: 'Die Federhärte gibt an, welche Kraft man für 1 cm Dehnung braucht.' },
+    erklaeren: [
+      { q: 'Erkläre das Gesetz von Hooke und wo es gilt.', muster: `Bei einer Schraubenfeder ist die Dehnung proportional zur Kraft: ${M('F = D · s')} mit fester Federhärte D. Das gilt nur bis zu einer bestimmten Belastung. Zieht man stärker, verformt sich die Feder dauerhaft und kehrt nicht mehr in ihre alte Länge zurück.`,
+        punkte: ['Dehnung proportional zur Kraft: F = D · s.', 'Gilt nur in einem bestimmten Bereich.', 'Darüber: dauerhafte Verformung.'] },
+      { q: 'Erkläre, warum ein Gummiband dem Gesetz von Hooke nicht folgt.', muster: 'Gummi besteht aus langen, verknäulten Molekülen. Beim Ziehen strecken sie sich zuerst leicht, später werden sie kaum noch länger. Die Dehnung ist deshalb nicht proportional zur Kraft; die Kurve im Diagramm ist keine Gerade.',
+        punkte: ['Lange, verknäulte Moleküle.', 'Erst leicht zu strecken, dann immer schwerer.', 'Keine Gerade: nicht proportional.'] }] },
+  e1x: { ordnen: { q: 'Wie hängt die Hangabtriebskraft von der Rampe ab? Tippe die Überlegungen in der richtigen Reihenfolge an.',
+      schritte: ['Die Gewichtskraft des Wagens zieht senkrecht nach unten.', 'Auf der Rampe wirkt nur ein Teil davon hangabwärts: die Hangabtriebskraft.', 'Der Rest drückt den Wagen auf die Rampe.', `Je steiler die Rampe, desto größer der Anteil: ${M('<x-b><x-z>F<sub>H</sub></x-z><x-n>G</x-n></x-b> = <x-b><x-z>h</x-z><x-n>l</x-n></x-b>')}.`],
+      ok: 'Bei waagrechter Bahn ist die Hangabtriebskraft null, bei senkrechter so groß wie die Gewichtskraft.' },
+    erklaeren: [
+      { q: 'Erkläre, warum man einen Wagen auf einer flachen Rampe mit weniger Kraft halten kann als auf einer steilen.', muster: 'Auf der Rampe wirkt nur ein Teil der Gewichtskraft hangabwärts. Je flacher die Rampe, desto kleiner ist dieser Teil, der größere Teil drückt den Wagen auf die Rampe. Für 100 cm Rampe und 20 cm Höhe ist es ein Fünftel der Gewichtskraft.',
+        punkte: ['Nur ein Teil der Gewichtskraft wirkt hangabwärts.', 'Je flacher, desto kleiner dieser Teil.', 'Der Anteil ist Höhe durch Länge der Rampe.'] },
+      { q: 'Erkläre, wie die Hangabtriebskraft von der Masse des Wagens abhängt.', muster: 'Die Hangabtriebskraft ist ein fester Anteil der Gewichtskraft. Doppelte Masse heißt doppelte Gewichtskraft und damit bei gleicher Rampe doppelte Hangabtriebskraft.',
+        punkte: ['Hangabtriebskraft ist ein Anteil der Gewichtskraft.', 'Doppelte Masse: doppelte Gewichtskraft.', 'Bei gleicher Rampe: doppelte Hangabtriebskraft.'] }] },
+};
 
 /* ---------- Ansichten ---------- */
 const app = $('#app');
@@ -1117,9 +1229,9 @@ function viewLab(l) {
   <div class="fb tp"><b class="h">Aus dem Lehrplan</b>Dieses Experiment steht im LehrplanPLUS und wird im Unterricht mit echten Geräten durchgeführt. Hier ist es am Bildschirm nachgebaut.</div>
   <div class="card"><h2>So geht es</h2><ol>${l.los.map(x => `<li>${x}</li>`).join('')}</ol></div>
   <div id="lab"></div>
-  <div class="card"><h2>Was steckt dahinter?</h2><p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
+  <div class="card"><h2>${l.recall || (typeof REC !== 'undefined' && REC[l.id]) ? 'Aus dem Gedächtnis: Was steckt dahinter?' : 'Was steckt dahinter?'}</h2>${l.recall || (typeof REC !== 'undefined' && REC[l.id]) ? '<div id="rec"></div>' : `<p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>`}${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a></div>`;
-  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell'));
+  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell')); if (l.recall) l.recall($('#rec'), l); else if (typeof REC !== 'undefined' && REC[l.id]) ERINNERN($('#rec'), Object.assign({ schluss: l.dahinter }, REC[l.id]));
   /* Querformat (03.12.2026): Nach jedem Tippen im Labor und beim Drehen des Geräts rastet das Labor bündig oben ein:
      Bild, Bedienung, Tabelle mit der neuen Zeile und Diagramm stehen zugleich auf dem Bildschirm. */
   const m = $('#lab .mlw'); if (m) m.addEventListener('click', () => setTimeout(QUERFIT, 40));

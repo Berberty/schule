@@ -587,6 +587,27 @@ function MESSLABOR(root, c) {
   if (AB) $('#zs', root).addEventListener('input', ev => { halt(); st.z = zr(+ev.target.value); zeig(); });
   zeig(); daten();
 }
+/* Aus dem Gedächtnis (Norbert, 04.12.2026: „Die Schüler sollen nicht nur irgendeinen Text lesen, sondern wir wollen natürlich wieder Active Recall praktizieren.“)
+   R = { ordnen: { q, schritte: [richtige Reihenfolge], mix: [Anzeigereihenfolge], ok }, erklaeren: [{ q, muster, punkte: [...] }], schluss }.
+   Erst ordnen und erklären, danach erscheint die Zusammenfassung (schluss). Nichts wird gespeichert. */
+function ERINNERN(root, R) {
+  const O = R.ordnen, st = { k: 0, fertig: new Set() }; if (!O.mix) O.mix = { 3: [2, 0, 1], 4: [2, 0, 3, 1], 5: [3, 0, 4, 2, 1], 6: [3, 5, 0, 2, 4, 1] }[O.schritte.length];
+  root.innerHTML = `<p class="sm dim" style="margin:0 0 .5rem">Erst selbst, dann nachsehen: Die Zusammenfassung erscheint, wenn alle ${R.erklaeren.length + 1} Aufgaben bearbeitet sind.</p>
+    <div class="frage" style="border-top:0;margin-top:0;padding-top:0"><p><b>1.</b> ${O.q}</p><ol id="ro" style="margin:0 0 .4rem;padding-left:1.4rem"></ol><div id="rw">${O.mix.map(i => `<button type="button" class="wahl" data-o="${i}">${O.schritte[i]}</button>`).join('')}</div><div class="rm" id="rom" aria-live="polite"></div></div>
+    ${R.erklaeren.map((x, i) => `<div class="frage" data-e="${i}"><p><b>${i + 2}.</b> ${x.q}</p><textarea rows="3" aria-label="Deine Erklärung" placeholder="Deine Erklärung in ganzen Sätzen" style="width:100%;box-sizing:border-box;padding:.5rem .6rem;border:2px solid var(--line);border-radius:.6rem;background:var(--bg);color:var(--ink);font:inherit;line-height:1.35"></textarea>
+      <div class="row" style="margin:.4rem 0 0"><button type="button" class="btn alt" data-v="${i}">Mit der Musterlösung vergleichen</button></div><div class="rm"></div></div>`).join('')}
+    <div id="rs" aria-live="polite"></div>`;
+  const schluss = () => { if (st.k === O.schritte.length && st.fertig.size === R.erklaeren.length && !$('#rs', root).innerHTML) $('#rs', root).innerHTML = `<div class="fb tp" style="margin-top:.8rem"><b class="h">Zusammenfassung</b>${brk(R.schluss)}</div>`; };
+  root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return;
+    if (t.dataset.o !== undefined) { const i = +t.dataset.o;
+      if (i === st.k) { t.remove(); $('#ro', root).insertAdjacentHTML('beforeend', `<li style="margin:0 0 .3rem">${O.schritte[i]}</li>`); st.k++; $('#rom', root).innerHTML = st.k === O.schritte.length ? `<div class="fb ok"><b class="h">Richtig</b>${O.ok}</div>` : ''; schluss(); }
+      else { t.classList.add('no'); setTimeout(() => t.classList.remove('no'), 700); $('#rom', root).innerHTML = `<div class="fb no"><b class="h">Noch nicht</b>${st.k ? 'Was geschieht als Nächstes?' : 'Womit fängt alles an?'}</div>`; } }
+    else if (t.dataset.v !== undefined) { const i = +t.dataset.v, x = R.erklaeren[i], fr = t.closest('.frage'), ta = $('textarea', fr);
+      if (ta.value.trim().length < 15) { $('.rm', fr).innerHTML = '<div class="fb no"><b class="h">Erst selbst</b>Schreib zuerst deine eigene Erklärung, mindestens einen ganzen Satz.</div>'; ta.focus(); return; }
+      t.disabled = true; ta.readOnly = true; st.fertig.add(i);
+      $('.rm', fr).innerHTML = `<div class="fb ok"><b class="h">Musterlösung</b>${x.muster}</div><p class="sm" style="margin:.5rem 0 .2rem">Steht das auch in deiner Erklärung?</p>${x.punkte.map(p => `<label style="display:flex;gap:.5rem;align-items:flex-start;margin:.25rem 0;font-size:.95rem"><input type="checkbox" style="margin-top:.2rem;width:1.1rem;height:1.1rem;flex:none">${p}</label>`).join('')}`;
+      schluss(); } });
+}
 /* Höchster und niedrigster gemessener Wert eines Objekts (für Rückmeldungen mit den eigenen Zahlen) */
 const RAND = (d, k) => { const l = Object.keys(d[k]).map(Number).filter(x => x > 0 && d[k][x] !== null).sort((a, b) => a - b); return [l[0], l[l.length - 1]]; };
 /* ---------- Heimexperimente · Physik 9 ---------- */
@@ -908,6 +929,81 @@ const LABS = [
     los: ['Wähle ein Gefäß. Die Lampe steht für die Sonne, der dunkle Boden für die Erdoberfläche.', 'Stelle die Bestrahlungsdauer ein, lies die Temperatur ab und trage die Temperaturerhöhung ein.', 'Miss bei mindestens vier Zeiten, dann dasselbe mit dem anderen Gefäß.'],
     dahinter: 'Der Boden nimmt das Licht auf und gibt Wärmestrahlung ab. Kohlenstoffdioxid lässt sichtbares Licht durch, nimmt aber Wärmestrahlung auf und strahlt einen Teil zum Boden zurück. Das Gefäß stellt sich deshalb auf eine höhere Temperatur ein.', pfad: { name: 'Wärme und Klima', href: 'waerme-klima.html' } },
 ];
+/* Aus dem Gedächtnis, Physik 9 (04.12.2026) */
+const REC = {
+  p1: { ordnen: { q: 'Wie bestimmt man die Leistung eines Motors, der eine Last hebt? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Masse der Last und Hubhöhe festlegen.', 'Die Zeit messen, die der Motor für das Heben braucht.', `Die Hubarbeit berechnen: ${M('W = m · g · h')}.`, `Die Arbeit durch die Zeit teilen: ${M('P = <x-b><x-z>W</x-z><x-n>t</x-n></x-b>')}.`],
+      ok: 'Genauso bestimmst du deine eigene Leistung auf der Treppe: deine Masse, die Höhe der Treppe, die Zeit.' },
+    erklaeren: [
+      { q: 'Zwei Motoren heben dieselbe Last gleich hoch. Erkläre, woran man erkennt, welcher die größere Leistung hat.', muster: 'Beide verrichten dieselbe Arbeit, denn Last und Höhe sind gleich. Der Motor, der dafür weniger Zeit braucht, hat die größere Leistung. Braucht er nur die halbe Zeit, ist seine Leistung doppelt so groß.',
+        punkte: ['Gleiche Last, gleiche Höhe: gleiche Arbeit.', 'Weniger Zeit: größere Leistung.', 'Halbe Zeit: doppelte Leistung.'] },
+      { q: 'Erkläre den Unterschied zwischen Arbeit und Leistung, mit Einheiten.', muster: 'Die Arbeit gibt an, wie viel Energie übertragen wird; ihre Einheit ist das Joule. Die Leistung gibt an, wie schnell das geschieht: Arbeit je Zeit, in Watt. 1 W = 1 J/s.',
+        punkte: ['Arbeit: übertragene Energie, in Joule.', 'Leistung: Arbeit je Zeit, in Watt.', '1 W = 1 J/s.'] }] },
+  f1: { ordnen: { q: 'Ein Pendel wird ausgelenkt und losgelassen. Tippe die Energieformen in der richtigen Reihenfolge an.',
+      schritte: ['Ganz oben: nur Höhenenergie, das Pendel ruht.', 'Auf dem Weg nach unten wird Höhenenergie zu Bewegungsenergie.', 'Im tiefsten Punkt: größte Bewegungsenergie, größte Geschwindigkeit.', 'Auf der anderen Seite wird Bewegungsenergie wieder zu Höhenenergie.'],
+      ok: 'Ohne Reibung erreicht das Pendel auf der anderen Seite wieder dieselbe Höhe.' },
+    erklaeren: [
+      { q: 'Erkläre, warum die Geschwindigkeit im tiefsten Punkt nicht von der Masse der Kugel abhängt.', muster: `Aus der Energieerhaltung folgt ${M('m · g · h = ½ · m · v²')}. Die Masse steht auf beiden Seiten und fällt heraus: ${M('v² = 2 · g · h')}. Eine schwerere Kugel hat mehr Höhenenergie, braucht aber auch mehr Bewegungsenergie für dieselbe Geschwindigkeit.`,
+        punkte: ['Energieerhaltung: Höhenenergie wird Bewegungsenergie.', 'Die Masse fällt heraus: v² = 2 · g · h.', 'Mehr Masse: mehr Energie, aber auch mehr Bedarf.'] },
+      { q: 'Erkläre, wie die Geschwindigkeit im tiefsten Punkt von der Starthöhe abhängt.', muster: `Es gilt ${M('v² = 2 · g · h')}. Doppelte Höhe heißt doppeltes v², die Geschwindigkeit wächst aber nur um den Faktor √2, also rund 1,4. Für die doppelte Geschwindigkeit braucht man die vierfache Höhe.`,
+        punkte: ['v² ist proportional zur Höhe.', 'Doppelte Höhe: rund 1,4-fache Geschwindigkeit.', 'Doppelte Geschwindigkeit: vierfache Höhe.'] }] },
+  z1: { ordnen: { q: 'Ein Flaschenzug mit vier tragenden Seilstücken hebt eine Last. Tippe die Überlegungen in der richtigen Reihenfolge an.',
+      schritte: ['Die Last hängt an vier tragenden Seilstücken.', 'Jedes Seilstück trägt ein Viertel der Gewichtskraft.', 'Die Zugkraft ist deshalb nur ein Viertel der Gewichtskraft.', 'Dafür muss man die vierfache Seillänge ziehen.'],
+      ok: 'Kraft mal Weg bleibt gleich: Die Arbeit wird nicht kleiner. Das ist die Goldene Regel der Mechanik.' },
+    erklaeren: [
+      { q: 'Erkläre die Goldene Regel der Mechanik am Flaschenzug.', muster: 'Was man an Kraft spart, muss man an Weg zusetzen. Bei n tragenden Seilstücken braucht man den n-ten Teil der Kraft, muss aber die n-fache Seillänge ziehen. Die Arbeit, Kraft mal Weg, bleibt gleich.',
+        punkte: ['Weniger Kraft, dafür mehr Weg.', 'n Seilstücke: Kraft durch n, Weg mal n.', 'Die Arbeit bleibt gleich.'] },
+      { q: 'Erkläre, wozu eine feste Rolle gut ist, obwohl sie keine Kraft spart.', muster: 'Eine feste Rolle ändert nur die Richtung der Kraft. Man kann nach unten ziehen statt nach oben heben und dabei das eigene Gewicht nutzen. Kraft und Weg sind so groß wie ohne Rolle.',
+        punkte: ['Die feste Rolle ändert die Richtung der Kraft.', 'Kraft und Weg bleiben gleich.', 'Ziehen nach unten ist bequemer.'] }] },
+  l1: { ordnen: { q: 'Zwei Widerstände von je 20 Ω liegen parallel an 10 V. Wie berechnet man die Leistung? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Gesamtwiderstand der Parallelschaltung: 10 Ω.', `Stromstärke: ${M('I = <x-b><x-z>10 V</x-z><x-n>10 Ω</x-n></x-b> = 1 A')}.`, `Leistung: ${M('P = U · I = 10 V · 1 A')}.`, 'Ergebnis: 10 W.'],
+      ok: 'In Reihe wären es 40 Ω, 0,25 A und nur 2,5 W: ein Viertel.' },
+    erklaeren: [
+      { q: 'Erkläre, warum die Parallelschaltung bei gleicher Spannung mehr Leistung umsetzt als die Reihenschaltung.', muster: 'Parallel ist der Gesamtwiderstand kleiner: 10 Ω statt 40 Ω. Bei gleicher Spannung fließt deshalb der vierfache Strom. Weil P = U · I, ist auch die Leistung viermal so groß.',
+        punkte: ['Parallel: kleinerer Gesamtwiderstand.', 'Gleiche Spannung: größere Stromstärke.', 'P = U · I: größere Leistung.'] },
+      { q: 'Erkläre, warum die Geräte im Haushalt parallel geschaltet sind.', muster: 'So liegt an jedem Gerät die volle Netzspannung von 230 V, und jedes Gerät lässt sich für sich ein- und ausschalten. In Reihe müssten sich die Geräte die Spannung teilen, und fiele eines aus, wäre der ganze Stromkreis unterbrochen.',
+        punkte: ['Jedes Gerät bekommt die volle Spannung.', 'Jedes Gerät lässt sich einzeln schalten.', 'In Reihe: Spannung geteilt, ein Ausfall unterbricht alles.'] }] },
+  s1: { ordnen: { q: 'Wie entsteht eine helle Linie im Spektrum eines leuchtenden Gases? Tippe in der richtigen Reihenfolge an.',
+      schritte: ['Ein Atom wird angeregt, etwa durch einen Stoß in der Gasentladung.', 'Es befindet sich jetzt auf einer höheren Energiestufe.', 'Es wechselt auf eine tiefere Stufe und sendet dabei ein Photon aus.', 'Das Photon hat genau die Energie der Differenz: Es erscheint als Linie einer bestimmten Farbe.'],
+      ok: 'Jedes Element hat seine eigenen Energiestufen und deshalb sein eigenes Linienspektrum, wie einen Fingerabdruck.' },
+    erklaeren: [
+      { q: 'Erkläre den Unterschied zwischen dem Spektrum einer Glühlampe und dem eines leuchtenden Gases.', muster: 'Die Glühlampe ist ein heißer fester Körper; ihr Licht enthält alle Farben, das Spektrum ist lückenlos. Ein leuchtendes Gas sendet nur Licht bestimmter Wellenlängen aus: Sein Spektrum besteht aus einzelnen Linien.',
+        punkte: ['Glühlampe: lückenloses Spektrum.', 'Leuchtendes Gas: einzelne Linien.', 'Die Linien gehören zu bestimmten Wellenlängen.'] },
+      { q: 'Erkläre, warum man an den Linien erkennt, welches Gas leuchtet.', muster: 'Jedes Element hat eigene Energiestufen. Die Photonen tragen genau die Energiedifferenzen dieser Stufen, also hat jedes Element seine eigenen Linien. So erkennt man Stoffe sogar im Licht ferner Sterne.',
+        punkte: ['Jedes Element hat eigene Energiestufen.', 'Die Linien entsprechen den Differenzen der Stufen.', 'Linienspektrum als Fingerabdruck, auch bei Sternen.'] }] },
+  b1: { ordnen: { q: 'Warum zittert ein Fetttröpfchen in der Milch? Tippe die Erklärung in der richtigen Reihenfolge an.',
+      schritte: ['Die Wassermoleküle bewegen sich ständig ungeordnet.', 'Sie stoßen von allen Seiten gegen das Tröpfchen.', 'In jedem Augenblick sind die Stöße auf einer Seite etwas stärker.', 'Das Tröpfchen wird hin und her geschoben und zittert.'],
+      ok: 'Die Moleküle selbst sind viel zu klein, um sie im Mikroskop zu sehen. Ihre Wirkung auf das Tröpfchen sieht man.' },
+    erklaeren: [
+      { q: 'Erkläre, wie sich das Zittern ändert, wenn das Wasser wärmer ist.', muster: 'Im wärmeren Wasser bewegen sich die Moleküle im Mittel schneller und stoßen heftiger. Das Tröpfchen zittert deshalb stärker. Die Temperatur ist ein Maß für die mittlere Bewegungsenergie der Teilchen.',
+        punkte: ['Wärmer: schnellere Moleküle.', 'Heftigere Stöße: stärkeres Zittern.', 'Temperatur als Maß für die Teilchenbewegung.'] },
+      { q: 'Erkläre, warum kleine Tröpfchen stärker zittern als große.', muster: 'Ein kleines Tröpfchen wird von weniger Molekülen zugleich getroffen; die Stöße gleichen sich schlechter aus. Außerdem hat es eine kleinere Masse und wird von jedem Stoß stärker bewegt.',
+        punkte: ['Weniger gleichzeitige Stöße gleichen sich schlechter aus.', 'Kleinere Masse: jeder Stoß bewegt es stärker.', 'Große Körper zittern deshalb nicht sichtbar.'] }] },
+  t1: { ordnen: { q: 'Wie viel Energie braucht man, um 2 kg Wasser um 10 K zu erwärmen? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Die spezifische Wärmekapazität des Wassers nachschlagen: 4,2 kJ/(kg · K).', 'Masse und Temperaturerhöhung einsetzen: 2 kg und 10 K.', `Rechnen: ${M('E = c · m · Δϑ = 4,2 <x-b><x-z>kJ</x-z><x-n>kg · K</x-n></x-b> · 2 kg · 10 K')}.`, 'Ergebnis: 84 kJ.'],
+      ok: 'Die doppelte Wassermenge braucht für dieselbe Erwärmung die doppelte Energie.' },
+    erklaeren: [
+      { q: 'Erkläre, wovon die Temperaturerhöhung beim Heizen abhängt.', muster: 'Sie wächst mit der zugeführten Energie, also bei gleichem Tauchsieder mit der Heizdauer. Je größer die Masse, desto kleiner ist sie. Außerdem hängt sie vom Stoff ab, über die spezifische Wärmekapazität c.',
+        punkte: ['Mehr Energie, größere Erwärmung.', 'Mehr Masse, kleinere Erwärmung.', 'Der Stoff zählt: spezifische Wärmekapazität c.'] },
+      { q: 'Erkläre, warum im echten Versuch die Temperatur weniger steigt, als die Rechnung vorhersagt.', muster: 'Nicht die ganze Energie des Tauchsieders kommt im Wasser an. Ein Teil erwärmt das Gefäß, ein Teil geht an die Luft und die Umgebung. Der Wirkungsgrad ist kleiner als 100 %.',
+        punkte: ['Ein Teil erwärmt das Gefäß.', 'Ein Teil geht an die Umgebung.', 'Wirkungsgrad unter 100 %.'] }] },
+  w1: { ordnen: { q: 'Ein Heizkörper erwärmt ein Zimmer. Tippe die Vorgänge in der richtigen Reihenfolge an.',
+      schritte: ['Heißes Wasser gibt Energie durch das Metall an die Oberfläche des Heizkörpers ab: Wärmeleitung.', 'Die Luft am Heizkörper wird warm.', 'Die warme Luft steigt auf, kühlere strömt nach: Konvektion.', 'So verteilt sich die Wärme im ganzen Zimmer.'],
+      ok: 'Ein kleiner Teil der Energie geht zusätzlich als Wärmestrahlung direkt in den Raum.' },
+    erklaeren: [
+      { q: 'Erkläre die drei Arten, auf denen Energie als Wärme transportiert wird.', muster: 'Bei der Wärmeleitung geben die Teilchen eines Stoffs die Energie an ihre Nachbarn weiter, der Stoff selbst bleibt am Ort. Bei der Konvektion strömt der warme Stoff selbst und nimmt die Energie mit. Wärmestrahlung braucht gar keinen Stoff; so kommt die Energie der Sonne durch den leeren Raum zur Erde.',
+        punkte: ['Wärmeleitung: von Teilchen zu Teilchen.', 'Konvektion: strömender Stoff nimmt Energie mit.', 'Wärmestrahlung: ohne Stoff, auch im leeren Raum.'] },
+      { q: 'Erkläre, warum eine dunkle Dose vor der Lampe schneller warm wird als eine helle.', muster: 'Eine dunkle Oberfläche nimmt den größten Teil der Strahlung auf. Eine helle oder glänzende wirft viel davon zurück. Die dunkle Dose erhält deshalb mehr Energie und wird schneller warm.',
+        punkte: ['Dunkle Flächen nehmen Strahlung gut auf.', 'Helle, glänzende Flächen werfen sie zurück.', 'Mehr aufgenommene Energie: schnellere Erwärmung.'] }] },
+  g1: { ordnen: { q: 'Wie wirkt der Treibhauseffekt im Modellversuch? Tippe die Vorgänge in der richtigen Reihenfolge an.',
+      schritte: ['Das Licht der Lampe geht durch das Gas und trifft den dunklen Boden.', 'Der Boden wird warm und gibt Wärmestrahlung ab.', 'Kohlenstoffdioxid nimmt einen Teil der Wärmestrahlung auf.', 'Es strahlt einen Teil davon zum Boden zurück: Das Gefäß wird wärmer.'],
+      ok: 'In der Atmosphäre wirken Wasserdampf, Kohlenstoffdioxid und andere Gase auf dieselbe Weise.' },
+    erklaeren: [
+      { q: 'Erkläre, warum es im Gefäß mit Kohlenstoffdioxid wärmer wird als im Gefäß mit Luft.', muster: 'Kohlenstoffdioxid lässt sichtbares Licht fast ungehindert durch, nimmt aber Wärmestrahlung auf. Ein Teil davon wird zum Boden zurückgestrahlt, statt das Gefäß zu verlassen. Der Boden verliert so weniger Energie, und die Temperatur stellt sich höher ein.',
+        punkte: ['Sichtbares Licht geht durch.', 'Wärmestrahlung wird vom Gas aufgenommen.', 'Ein Teil kommt zum Boden zurück: höhere Temperatur.'] },
+      { q: 'Erkläre, was der Modellversuch über die Erde aussagt und wo er sich von ihr unterscheidet.', muster: 'Auf der Erde wirken Gase wie Kohlenstoffdioxid genauso: Mehr davon hält mehr Wärmestrahlung zurück, die mittlere Temperatur steigt. Im Gefäß ist die Luft aber eingeschlossen und kann nicht strömen; in der Atmosphäre gibt es Wind, Wolken und Wasserdampf. Das Modell zeigt den Grundgedanken, keine genauen Zahlen.',
+        punkte: ['Mehr Kohlenstoffdioxid: mehr zurückgehaltene Wärmestrahlung.', 'Höhere mittlere Temperatur.', 'Grenzen des Modells: eingeschlossene Luft, keine Wolken oder Strömung.'] }] },
+};
 
 /* ---------- Ansichten ---------- */
 const app = $('#app');
@@ -941,9 +1037,9 @@ function viewLab(l) {
   <div class="fb tp"><b class="h">Aus dem Lehrplan</b>Dieses Experiment steht im LehrplanPLUS und wird im Unterricht mit echten Geräten durchgeführt. Hier ist es am Bildschirm nachgebaut.</div>
   <div class="card"><h2>So geht es</h2><ol>${l.los.map(x => `<li>${x}</li>`).join('')}</ol></div>
   <div id="lab"></div>
-  <div class="card"><h2>Was steckt dahinter?</h2><p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
+  <div class="card"><h2>${l.recall || (typeof REC !== 'undefined' && REC[l.id]) ? 'Aus dem Gedächtnis: Was steckt dahinter?' : 'Was steckt dahinter?'}</h2>${l.recall || (typeof REC !== 'undefined' && REC[l.id]) ? '<div id="rec"></div>' : `<p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>`}${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a></div>`;
-  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell'));
+  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell')); if (l.recall) l.recall($('#rec'), l); else if (typeof REC !== 'undefined' && REC[l.id]) ERINNERN($('#rec'), Object.assign({ schluss: l.dahinter }, REC[l.id]));
   /* Querformat (03.12.2026): Nach jedem Tippen im Labor und beim Drehen des Geräts rastet das Labor bündig oben ein:
      Bild, Bedienung, Tabelle mit der neuen Zeile und Diagramm stehen zugleich auf dem Bildschirm. */
   const m = $('#lab .mlw'); if (m) m.addEventListener('click', () => setTimeout(QUERFIT, 40));

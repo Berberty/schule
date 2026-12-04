@@ -587,6 +587,27 @@ function MESSLABOR(root, c) {
   if (AB) $('#zs', root).addEventListener('input', ev => { halt(); st.z = zr(+ev.target.value); zeig(); });
   zeig(); daten();
 }
+/* Aus dem Gedächtnis (Norbert, 04.12.2026: „Die Schüler sollen nicht nur irgendeinen Text lesen, sondern wir wollen natürlich wieder Active Recall praktizieren.“)
+   R = { ordnen: { q, schritte: [richtige Reihenfolge], mix: [Anzeigereihenfolge], ok }, erklaeren: [{ q, muster, punkte: [...] }], schluss }.
+   Erst ordnen und erklären, danach erscheint die Zusammenfassung (schluss). Nichts wird gespeichert. */
+function ERINNERN(root, R) {
+  const O = R.ordnen, st = { k: 0, fertig: new Set() }; if (!O.mix) O.mix = { 3: [2, 0, 1], 4: [2, 0, 3, 1], 5: [3, 0, 4, 2, 1], 6: [3, 5, 0, 2, 4, 1] }[O.schritte.length];
+  root.innerHTML = `<p class="sm dim" style="margin:0 0 .5rem">Erst selbst, dann nachsehen: Die Zusammenfassung erscheint, wenn alle ${R.erklaeren.length + 1} Aufgaben bearbeitet sind.</p>
+    <div class="frage" style="border-top:0;margin-top:0;padding-top:0"><p><b>1.</b> ${O.q}</p><ol id="ro" style="margin:0 0 .4rem;padding-left:1.4rem"></ol><div id="rw">${O.mix.map(i => `<button type="button" class="wahl" data-o="${i}">${O.schritte[i]}</button>`).join('')}</div><div class="rm" id="rom" aria-live="polite"></div></div>
+    ${R.erklaeren.map((x, i) => `<div class="frage" data-e="${i}"><p><b>${i + 2}.</b> ${x.q}</p><textarea rows="3" aria-label="Deine Erklärung" placeholder="Deine Erklärung in ganzen Sätzen" style="width:100%;box-sizing:border-box;padding:.5rem .6rem;border:2px solid var(--line);border-radius:.6rem;background:var(--bg);color:var(--ink);font:inherit;line-height:1.35"></textarea>
+      <div class="row" style="margin:.4rem 0 0"><button type="button" class="btn alt" data-v="${i}">Mit der Musterlösung vergleichen</button></div><div class="rm"></div></div>`).join('')}
+    <div id="rs" aria-live="polite"></div>`;
+  const schluss = () => { if (st.k === O.schritte.length && st.fertig.size === R.erklaeren.length && !$('#rs', root).innerHTML) $('#rs', root).innerHTML = `<div class="fb tp" style="margin-top:.8rem"><b class="h">Zusammenfassung</b>${brk(R.schluss)}</div>`; };
+  root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return;
+    if (t.dataset.o !== undefined) { const i = +t.dataset.o;
+      if (i === st.k) { t.remove(); $('#ro', root).insertAdjacentHTML('beforeend', `<li style="margin:0 0 .3rem">${O.schritte[i]}</li>`); st.k++; $('#rom', root).innerHTML = st.k === O.schritte.length ? `<div class="fb ok"><b class="h">Richtig</b>${O.ok}</div>` : ''; schluss(); }
+      else { t.classList.add('no'); setTimeout(() => t.classList.remove('no'), 700); $('#rom', root).innerHTML = `<div class="fb no"><b class="h">Noch nicht</b>${st.k ? 'Was geschieht als Nächstes?' : 'Womit fängt alles an?'}</div>`; } }
+    else if (t.dataset.v !== undefined) { const i = +t.dataset.v, x = R.erklaeren[i], fr = t.closest('.frage'), ta = $('textarea', fr);
+      if (ta.value.trim().length < 15) { $('.rm', fr).innerHTML = '<div class="fb no"><b class="h">Erst selbst</b>Schreib zuerst deine eigene Erklärung, mindestens einen ganzen Satz.</div>'; ta.focus(); return; }
+      t.disabled = true; ta.readOnly = true; st.fertig.add(i);
+      $('.rm', fr).innerHTML = `<div class="fb ok"><b class="h">Musterlösung</b>${x.muster}</div><p class="sm" style="margin:.5rem 0 .2rem">Steht das auch in deiner Erklärung?</p>${x.punkte.map(p => `<label style="display:flex;gap:.5rem;align-items:flex-start;margin:.25rem 0;font-size:.95rem"><input type="checkbox" style="margin-top:.2rem;width:1.1rem;height:1.1rem;flex:none">${p}</label>`).join('')}`;
+      schluss(); } });
+}
 /* Höchster und niedrigster gemessener Wert eines Objekts (für Rückmeldungen mit den eigenen Zahlen) */
 const RAND = (d, k) => { const l = Object.keys(d[k]).map(Number).filter(x => x > 0 && d[k][x] !== null).sort((a, b) => a - b); return [l[0], l[l.length - 1]]; };
 /* ---------- Heimexperimente · Physik 12 ---------- */
@@ -1016,6 +1037,113 @@ const LABS = [
     los: ['Licht fällt durch Spalt, Linse und Gitter auf einen breiten Schirm. Wähle Lichtquelle und Gitter.', 'Vergleiche weißes Licht und LEDs an verschiedenen Gittern.', 'Trage mindestens fünf Beobachtungen ein.'],
     dahinter: `Für die Maxima gilt ${M('g · sin α = k · λ')} mit der Gitterkonstante ${M('g')}. Weißes Licht enthält alle Wellenlängen von etwa 400 nm bis 780 nm; jede Farbe hat ihr eigenes Maximum, so entsteht ein Spektrum.`, pfad: { name: 'Wellen-Werkstatt', href: 'emwellen.html' } },
 ];
+/* Aus dem Gedächtnis, Physik 12 (04.12.2026) */
+const REC = {
+  c1: { ordnen: { q: 'Ein geladener Kondensator (1000 µF) wird über 10 kΩ entladen. Tippe in der richtigen Reihenfolge an, was geschieht.',
+      schritte: ['Am Anfang liegt die volle Spannung an; der Entladestrom ist am größten.', 'Mit der Ladung sinkt die Spannung und damit auch der Strom.', 'Nach τ = R · C = 10 s ist die Spannung auf rund 37 % gesunken.', 'Die Spannung nähert sich immer langsamer der Null.'],
+      ok: 'In jeder Zeitkonstante sinkt die Spannung auf denselben Bruchteil: Das ist exponentielle Abnahme.' },
+    erklaeren: [
+      { q: 'Erkläre, warum die Spannung beim Entladen nicht gleichmäßig abnimmt.', muster: 'Der Entladestrom ist proportional zur Spannung am Kondensator. Je kleiner die Spannung, desto kleiner der Strom und desto langsamer fließt weitere Ladung ab. Daraus folgt eine exponentielle Abnahme: In gleichen Zeiten sinkt die Spannung um denselben Faktor.',
+        punkte: ['Strom proportional zur momentanen Spannung.', 'Kleinere Spannung: langsamere Entladung.', 'Exponentielle Abnahme, gleicher Faktor in gleichen Zeiten.'] },
+      { q: 'Erkläre, was die Zeitkonstante angibt und wie man sie verändert.', muster: 'Die Zeitkonstante τ = R · C ist die Zeit, nach der die Spannung beim Entladen auf rund 37 % gesunken ist, also auf 1 durch e. Ein größerer Widerstand oder eine größere Kapazität verlängern sie; der Vorgang läuft langsamer.',
+        punkte: ['τ = R · C.', 'Nach τ: rund 37 % der Anfangsspannung.', 'Größeres R oder C: langsamerer Vorgang.'] }] },
+  a1: { ordnen: { q: 'Wie bestimmt man aus Potentialmessungen das Feldlinienbild? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['An vielen Stellen zwischen den Elektroden das Potential messen.', 'Punkte mit gleichem Potential verbinden: Äquipotentiallinien.', 'Die Feldlinien senkrecht zu den Äquipotentiallinien einzeichnen.', 'Wo die Äquipotentiallinien dicht liegen, ist die Feldstärke groß.'],
+      ok: 'Die Feldlinien zeigen vom höheren zum niedrigeren Potential.' },
+    erklaeren: [
+      { q: 'Erkläre, warum Feldlinien senkrecht auf Äquipotentiallinien stehen.', muster: 'Bewegt man eine Ladung entlang einer Äquipotentiallinie, ändert sich ihr Potential nicht; das Feld verrichtet keine Arbeit. Das ist nur möglich, wenn die Kraft, also die Feldrichtung, senkrecht zur Bewegung steht.',
+        punkte: ['Entlang einer Äquipotentiallinie: keine Arbeit.', 'Keine Arbeit: Kraft senkrecht zum Weg.', 'Also Feldlinien senkrecht zu den Äquipotentiallinien.'] },
+      { q: 'Erkläre den Zusammenhang zwischen dem Abstand der Äquipotentiallinien und der Feldstärke.', muster: 'Zwischen benachbarten Äquipotentiallinien liegt dieselbe Spannung. Liegen sie dicht, fällt das Potential auf kurzem Weg stark ab: Die Feldstärke ist groß. Im homogenen Feld haben sie überall denselben Abstand.',
+        punkte: ['Gleiche Spannung zwischen benachbarten Linien.', 'Dichte Linien: große Feldstärke.', 'Homogenes Feld: gleiche Abstände.'] }] },
+  k1: { ordnen: { q: 'Wie zeigt man, dass im Plattenkondensator E = U durch d gilt? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Den Plattenabstand fest lassen.', 'Die Spannung schrittweise erhöhen und jedes Mal die Feldstärke messen.', 'Feststellen: E ist proportional zu U.', 'Dann bei fester Spannung den Abstand ändern: E ist proportional zu 1 durch d.'],
+      ok: `Zusammen: ${M('E = <x-b><x-z>U</x-z><x-n>d</x-n></x-b>')}. Die Einheit V/m ist dieselbe wie N/C.` },
+    erklaeren: [
+      { q: 'Erkläre, was ein homogenes Feld ist und wo es im Plattenkondensator vorliegt.', muster: 'In einem homogenen Feld haben Feldstärke und Feldrichtung überall denselben Wert. Die Feldlinien verlaufen parallel und gleich dicht. Im Plattenkondensator ist das Feld zwischen den Platten homogen, nur am Rand nicht.',
+        punkte: ['Überall gleicher Betrag und gleiche Richtung.', 'Parallele, gleich dichte Feldlinien.', 'Zwischen den Platten homogen, am Rand nicht.'] },
+      { q: 'Erkläre, was die elektrische Feldstärke angibt.', muster: `Die Feldstärke gibt an, welche Kraft eine Probeladung je Coulomb im Feld erfährt: ${M('E = <x-b><x-z>F</x-z><x-n>q</x-n></x-b>')}. Sie ist eine Eigenschaft des Felds und hängt nicht von der Probeladung ab.`,
+        punkte: ['Kraft je Ladung: E = F durch q.', 'Einheit N/C = V/m.', 'Unabhängig von der Probeladung.'] }] },
+  m1: { ordnen: { q: 'Wie bestimmt man die Ladung eines Öltröpfchens? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Die Gewichtskraft des Tröpfchens bestimmen, aus seiner Sinkgeschwindigkeit ohne Feld.', 'Die Spannung an den Platten einstellen, bis es schwebt.', `Im Schweben gilt ${M('<x-b><x-z>q · U</x-z><x-n>d</x-n></x-b> = G')}.`, `Nach der Ladung auflösen: ${M('q = <x-b><x-z>G · d</x-z><x-n>U</x-n></x-b>')}.`],
+      ok: 'Robert Millikan fand so um 1910: Alle Ladungen sind Vielfache von 1,6 · 10⁻¹⁹ C.' },
+    erklaeren: [
+      { q: 'Erkläre, was der Millikan-Versuch über die elektrische Ladung zeigt.', muster: 'Die Ladungen der Tröpfchen sind nie beliebig, sondern immer ganzzahlige Vielfache einer kleinsten Ladung, der Elementarladung e ≈ 1,6 · 10⁻¹⁹ C. Ladung ist gequantelt.',
+        punkte: ['Ladungen sind ganzzahlige Vielfache einer kleinsten Ladung.', 'Elementarladung e ≈ 1,6 · 10⁻¹⁹ C.', 'Ladung ist gequantelt.'] },
+      { q: 'Erkläre, warum ein Tröpfchen mit größerer Ladung bei kleinerer Spannung schwebt.', muster: 'Im Schweben muss die elektrische Kraft q · U durch d die Gewichtskraft ausgleichen. Bei gleicher Gewichtskraft braucht ein Tröpfchen mit doppelter Ladung nur die halbe Spannung.',
+        punkte: ['Elektrische Kraft gleicht die Gewichtskraft aus.', 'Elektrische Kraft proportional zu q · U.', 'Doppelte Ladung: halbe Schwebespannung.'] }] },
+  f1: { ordnen: { q: 'Wie bestimmt man mit dem Fadenstrahlrohr die spezifische Ladung des Elektrons? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Die Elektronen mit der Spannung U beschleunigen: e · U = ½ · m · v².', 'Im Magnetfeld B lenkt die Lorentzkraft sie auf eine Kreisbahn.', 'Den Radius r der leuchtenden Kreisbahn messen.', `Aus Lorentzkraft gleich Zentripetalkraft folgt ${M('<x-b><x-z>e</x-z><x-n>m</x-n></x-b> = <x-b><x-z>2 · U</x-z><x-n>B² · r²</x-n></x-b>')}.`],
+      ok: 'Man erhält rund 1,76 · 10¹¹ C/kg. Mit der Elementarladung aus dem Millikan-Versuch folgt die Masse des Elektrons.' },
+    erklaeren: [
+      { q: 'Erkläre, warum die Elektronen im Magnetfeld auf einer Kreisbahn laufen.', muster: 'Die Lorentzkraft steht immer senkrecht zur Bewegung. Sie ändert deshalb nur die Richtung, nicht den Betrag der Geschwindigkeit. Eine Kraft, die stets senkrecht zur Bewegung und gleich groß ist, wirkt als Zentripetalkraft: Die Bahn ist ein Kreis.',
+        punkte: ['Lorentzkraft senkrecht zur Bewegung.', 'Betrag der Geschwindigkeit bleibt gleich.', 'Sie wirkt als Zentripetalkraft: Kreisbahn.'] },
+      { q: 'Erkläre, wie sich der Radius der Kreisbahn ändert, wenn man die Flussdichte erhöht.', muster: `Aus ${M('e · v · B = <x-b><x-z>m · v²</x-z><x-n>r</x-n></x-b>')} folgt ${M('r = <x-b><x-z>m · v</x-z><x-n>e · B</x-n></x-b>')}. Bei gleicher Geschwindigkeit wird der Radius kleiner, wenn B wächst: Doppelte Flussdichte, halber Radius.`,
+        punkte: ['r = m · v durch e · B.', 'Größeres B: kleinerer Radius.', 'Doppelte Flussdichte: halber Radius.'] }] },
+  i1: { ordnen: { q: 'Eine Rahmenspule wird gleichmäßig in ein scharf begrenztes Magnetfeld gezogen. Tippe in der richtigen Reihenfolge an, was geschieht.',
+      schritte: ['Vor dem Feld: kein Fluss durch die Spule, keine Spannung.', 'Beim Eintauchen wächst die durchsetzte Fläche gleichmäßig: konstante Spannung.', 'Ganz im Feld: Der Fluss ändert sich nicht mehr, die Spannung ist null.', 'Beim Verlassen nimmt der Fluss ab: Spannung mit umgekehrtem Vorzeichen.'],
+      ok: 'Spannung gibt es nur, solange sich der Fluss ändert.' },
+    erklaeren: [
+      { q: 'Erkläre mit dem Induktionsgesetz, warum beim Eintauchen U = N · B · b · v gilt.', muster: 'Der Fluss ist Φ = B · A. Beim Eintauchen wächst die durchsetzte Fläche in jeder Sekunde um b · v, wenn b die Breite der Spule ist. Die Änderung des Flusses je Zeit ist also B · b · v. Nach dem Induktionsgesetz wird sie mit der Windungszahl N multipliziert.',
+        punkte: ['Φ = B · A.', 'Die Fläche wächst je Sekunde um b · v.', 'U = N mal Flussänderung je Zeit = N · B · b · v.'] },
+      { q: 'Erkläre, warum keine Spannung entsteht, solange die Spule ganz im Feld liegt, obwohl sie sich bewegt.', muster: 'Induktion hängt von der Änderung des Flusses ab, nicht von der Bewegung. Liegt die Spule ganz im homogenen Feld, durchsetzt das Feld immer dieselbe Fläche. Der Fluss bleibt gleich, also wird keine Spannung induziert.',
+        punkte: ['Entscheidend ist die Flussänderung.', 'Ganz im Feld: gleiche durchsetzte Fläche.', 'Konstanter Fluss: keine Spannung.'] }] },
+  s1: { ordnen: { q: 'Ein geladener Kondensator wird mit einer Spule verbunden. Tippe in der richtigen Reihenfolge an, was in einer halben Schwingung geschieht.',
+      schritte: ['Die Energie steckt im elektrischen Feld des Kondensators.', 'Er entlädt sich über die Spule; der Strom baut ein Magnetfeld auf.', 'Der Kondensator ist leer; die Energie steckt im Magnetfeld der Spule.', 'Das Magnetfeld bricht zusammen, hält den Strom aufrecht und lädt den Kondensator umgekehrt auf.'],
+      ok: 'Dann läuft alles in die Gegenrichtung zurück. Ohne Widerstand ginge das immer weiter.' },
+    erklaeren: [
+      { q: 'Erkläre, warum der Schwingkreis das elektrische Gegenstück zum Federpendel ist.', muster: 'Beim Federpendel pendelt die Energie zwischen Spannenergie der Feder und Bewegungsenergie hin und her. Im Schwingkreis pendelt sie zwischen dem elektrischen Feld des Kondensators und dem Magnetfeld der Spule. Die Spule wirkt mit ihrer Selbstinduktion wie die träge Masse, der Kondensator wie die Feder.',
+        punkte: ['Energie pendelt zwischen zwei Formen.', 'Kondensator ↔ Feder, Spule ↔ träge Masse.', 'Beide schwingen harmonisch.'] },
+      { q: 'Erkläre, wie die Periodendauer von Kapazität und Induktivität abhängt.', muster: `Es gilt ${M('T = 2 · π · √(L · C)')}. Größere Kapazität oder größere Induktivität verlängern die Periodendauer. Für die doppelte Periodendauer braucht man die vierfache Kapazität.`,
+        punkte: ['T = 2 · π · √(L · C).', 'Größeres L oder C: längere Periodendauer.', 'Doppelte Periodendauer: vierfache Kapazität.'] }] },
+  d1: { ordnen: { q: 'Wie weist man nach, dass die Welle des Dipols polarisiert ist? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Den Empfangsdipol parallel zum Sendedipol stellen: Das Lämpchen leuchtet hell.', 'Den Empfangsdipol langsam drehen: Das Lämpchen wird dunkler.', 'Bei 90° bleibt das Lämpchen aus.', 'Schluss: Das elektrische Feld der Welle schwingt nur in einer Richtung, parallel zum Sender.'],
+      ok: 'Ein Gitter aus Metallstäben parallel zum Dipol hält die Welle auf; quer dazu lässt es sie durch.' },
+    erklaeren: [
+      { q: 'Erkläre, wie ein Hertz’scher Dipol eine elektromagnetische Welle abstrahlt.', muster: 'Im Dipol schwingen Elektronen hin und her; dabei ändern sich elektrisches und magnetisches Feld um den Dipol ständig. Diese Änderungen lösen sich vom Dipol und breiten sich mit Lichtgeschwindigkeit aus. Das elektrische Feld schwingt parallel zum Dipol, das magnetische senkrecht dazu, beide quer zur Ausbreitung.',
+        punkte: ['Elektronen schwingen im Dipol.', 'Sich ändernde Felder breiten sich mit Lichtgeschwindigkeit aus.', 'E parallel zum Dipol, B senkrecht dazu, beide quer zur Ausbreitung.'] },
+      { q: 'Erkläre, warum ein Gitter aus Metallstäben die Welle nur in einer Stellung aufhält.', muster: 'Liegen die Stäbe parallel zum elektrischen Feld, können sich die Elektronen in ihnen entlang der Stäbe bewegen. Sie nehmen die Energie der Welle auf und strahlen sie zurück. Stehen die Stäbe quer, können sich die Elektronen kaum bewegen, und die Welle geht hindurch.',
+        punkte: ['Stäbe parallel zum E-Feld: Elektronen werden bewegt.', 'Die Welle wird aufgenommen oder zurückgestrahlt.', 'Stäbe quer: Die Welle geht durch.'] }] },
+  l1: { ordnen: { q: 'Wie bestimmt man die Wellenlänge einer LED mit dem Gitter? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Die Gitterkonstante bestimmen: 100 Linien je Millimeter, also g = 10 µm.', 'Den Abstand a vom Gitter zum Schirm messen.', 'Den Abstand s von der Mitte zum ersten Nebenmaximum messen.', `Berechnen: ${M('λ ≈ <x-b><x-z>g · s</x-z><x-n>a</x-n></x-b>')}.`],
+      ok: 'Die Näherung gilt für kleine Winkel. Für größere rechnet man mit sin α.' },
+    erklaeren: [
+      { q: 'Erkläre, warum die Maxima am Gitter viel schärfer sind als am Doppelspalt.', muster: 'Am Gitter überlagern sich die Wellen aus sehr vielen Spalten. Nur in ganz bestimmten Richtungen verstärken sich alle; schon kleine Abweichungen führen dazu, dass sich viele Teilwellen gegenseitig auslöschen. Deshalb sind die Maxima schmal und hell.',
+        punkte: ['Sehr viele Spalte überlagern sich.', 'Nur in genauen Richtungen verstärken sich alle.', 'Schmale, helle Maxima.'] },
+      { q: 'Erkläre, warum das erste Maximum der roten LED weiter außen liegt als das der blauen.', muster: 'Für das erste Maximum gilt sin α = λ durch g. Bei gleichem Gitter gehört zur größeren Wellenlänge der größere Winkel. Rotes Licht hat mit 630 nm die größere Wellenlänge als blaues mit 470 nm.',
+        punkte: ['sin α = λ durch g.', 'Größere Wellenlänge: größerer Winkel.', 'Rot 630 nm, blau 470 nm.'] }] },
+  kq: { ordnen: { q: 'Wie bestimmt man die Kapazität eines Plattenkondensators? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Den Kondensator mit der Spannung U laden.', 'Ihn über das Ladungsmessgerät entladen und die Ladung Q ablesen.', 'Das bei mehreren Spannungen wiederholen.', `Die Steigung im U-Q-Diagramm bestimmen: ${M('C = <x-b><x-z>Q</x-z><x-n>U</x-n></x-b>')}.`],
+      ok: 'Die Ladung ist proportional zur Spannung; der Quotient ist die Kapazität.' },
+    erklaeren: [
+      { q: 'Erkläre, wie die Kapazität eines Plattenkondensators von Fläche und Abstand abhängt.', muster: `Es gilt ${M('C = ε<sub>0</sub> · <x-b><x-z>A</x-z><x-n>d</x-n></x-b>')}. Größere Platten fassen mehr Ladung; die Kapazität ist proportional zur Fläche. Halbiert man den Abstand, verdoppelt sich die Kapazität.`,
+        punkte: ['C proportional zur Plattenfläche.', 'C proportional zu 1 durch d.', 'Halber Abstand: doppelte Kapazität.'] },
+      { q: 'Erkläre, warum bei gleicher Spannung mehr Ladung auf die Platten passt, wenn sie näher beieinander stehen.', muster: 'Bei kleinerem Abstand ist die Feldstärke zwischen den Platten bei gleicher Spannung größer, denn E = U durch d. Eine größere Feldstärke gehört zu einer größeren Ladung auf den Platten. Die Ladungen ziehen sich über den kleineren Abstand stärker an.',
+        punkte: ['Kleinerer Abstand: größere Feldstärke bei gleicher Spannung.', 'Größere Feldstärke: mehr Ladung auf den Platten.', 'Also größere Kapazität.'] }] },
+  sw: { ordnen: { q: 'Wie misst man die Wellenlänge der Mikrowellen mit der stehenden Welle? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Den Sender auf die Metallplatte richten.', 'Den Empfänger von der Platte weg schieben und die Lagen der Minima ablesen.', 'Den Abstand zweier benachbarter Minima bestimmen; besser über mehrere Minima mitteln.', 'Die Wellenlänge ist das Doppelte dieses Abstands.'],
+      ok: 'Benachbarte Knoten liegen eine halbe Wellenlänge auseinander.' },
+    erklaeren: [
+      { q: 'Erkläre, wie vor der Metallplatte eine stehende Welle entsteht.', muster: 'Die Welle des Senders wird an der Metallplatte reflektiert. Hinlaufende und reflektierte Welle überlagern sich. An festen Stellen, den Knoten, löschen sie sich immer aus, dazwischen in den Bäuchen schwingt das Feld am stärksten.',
+        punkte: ['Reflexion an der Metallplatte.', 'Überlagerung von hin- und rücklaufender Welle.', 'Feste Knoten und Bäuche.'] },
+      { q: 'Erkläre, warum an der Metallplatte selbst ein Knoten liegt.', muster: 'Im Metall können sich die Elektronen frei bewegen. Sie lassen an der Oberfläche kein elektrisches Feld parallel zur Platte zu. Deshalb ist dort das elektrische Feld immer null: ein Knoten.',
+        punkte: ['Freie Elektronen im Metall.', 'An der Oberfläche kein elektrisches Feld parallel zur Platte.', 'Also ein Knoten an der Platte.'] }] },
+  mg: { ordnen: { q: 'Wie bestimmt man mit dem Doppelspalt die Wellenlänge der Mikrowellen? Tippe die Schritte in der richtigen Reihenfolge an.',
+      schritte: ['Den Spaltabstand d messen.', 'Den Empfänger schwenken und den Winkel α des ersten Maximums neben der Mitte suchen.', 'Die Bedingung für Maxima aufschreiben: d · sin α = k · λ.', 'Mit k = 1 die Wellenlänge berechnen: λ = d · sin α.'],
+      ok: 'Mikrowellen haben Wellenlängen von einigen Zentimetern; deshalb lässt sich alles mit dem Lineal nachmessen.' },
+    erklaeren: [
+      { q: 'Erkläre, was der Versuch über die Natur der Mikrowellen zeigt.', muster: 'Hinter dem Doppelspalt entsteht ein Muster aus Maxima und Minima, genau wie bei Licht und bei Wasserwellen. Das ist Interferenz, ein Kennzeichen von Wellen. Mikrowellen und Licht sind beides elektromagnetische Wellen, nur mit sehr verschiedenen Wellenlängen.',
+        punkte: ['Maxima und Minima: Interferenz.', 'Kennzeichen von Wellen.', 'Mikrowellen und Licht: elektromagnetische Wellen verschiedener Wellenlänge.'] },
+      { q: 'Erkläre den Unterschied zwischen dem Muster hinter dem Doppelspalt und hinter dem Einzelspalt.', muster: 'Hinter dem Doppelspalt überlagern sich zwei Teilwellen; es entstehen mehrere deutliche Maxima und Minima in gleichen Winkelschritten. Hinter dem Einzelspalt gibt es ein breites Hauptmaximum in der Mitte und nur schwache Nebenmaxima.',
+        punkte: ['Doppelspalt: mehrere deutliche Maxima.', 'Einzelspalt: breites Hauptmaximum.', 'Beim Einzelspalt nur schwache Nebenmaxima.'] }] },
+  wl: { ordnen: { q: 'Weißes Licht fällt durch ein Gitter. Tippe in der richtigen Reihenfolge an, wie das Spektrum entsteht.',
+      schritte: ['Weißes Licht enthält alle Wellenlängen von etwa 400 nm bis 780 nm.', 'Am Gitter hat jede Wellenlänge ihr eigenes Maximum: g · sin α = k · λ.', 'Violettes Licht wird am wenigsten, rotes am stärksten abgelenkt.', 'Neben der weißen Mitte liegt auf jeder Seite ein Spektrum.'],
+      ok: 'In der Mitte (k = 0) treffen alle Farben zusammen; deshalb ist sie weiß.' },
+    erklaeren: [
+      { q: 'Erkläre, warum ein Gitter Rot stärker ablenkt als ein Prisma.', muster: 'Am Gitter ist der Winkel umso größer, je größer die Wellenlänge: Rot wird am stärksten abgelenkt. Beim Prisma ist es umgekehrt: Dort wird violettes Licht stärker gebrochen als rotes, weil die Brechung von der Wellenlänge im Glas abhängt.',
+        punkte: ['Gitter: größere Wellenlänge, größerer Winkel.', 'Rot am stärksten abgelenkt.', 'Prisma: umgekehrt, Violett am stärksten.'] },
+      { q: 'Erkläre, warum das Licht einer LED am Gitter kein ganzes Spektrum ergibt.', muster: 'Eine LED sendet nur Licht aus einem schmalen Wellenlängenbereich aus. Am Gitter entsteht deshalb neben der Mitte nur ein schmaler farbiger Fleck je Ordnung, kein breites Band.',
+        punkte: ['LED: schmaler Wellenlängenbereich.', 'Je Ordnung nur ein schmaler Fleck.', 'Weißes Licht dagegen: breites Spektrum.'] }] },
+};
 
 /* ---------- Ansichten ---------- */
 const app = $('#app');
@@ -1049,9 +1177,9 @@ function viewLab(l) {
   <div class="fb tp"><b class="h">Aus dem Lehrplan</b>Dieses Experiment steht im LehrplanPLUS und wird im Unterricht mit echten Geräten durchgeführt. Hier ist es am Bildschirm nachgebaut.</div>
   <div class="card"><h2>So geht es</h2><ol>${l.los.map(x => `<li>${x}</li>`).join('')}</ol></div>
   <div id="lab"></div>
-  <div class="card"><h2>Was steckt dahinter?</h2><p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
+  <div class="card"><h2>${l.recall || (typeof REC !== 'undefined' && REC[l.id]) ? 'Aus dem Gedächtnis: Was steckt dahinter?' : 'Was steckt dahinter?'}</h2>${l.recall || (typeof REC !== 'undefined' && REC[l.id]) ? '<div id="rec"></div>' : `<p style="margin:0 0 .6rem">${brk(l.dahinter)}</p>`}${l.modell ? '<div id="modell"></div>' : ''}<div class="row"><a class="link" href="${l.pfad.href}">Grundlagen: ${l.pfad.name}</a></div></div>
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a></div>`;
-  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell'));
+  window.scrollTo(0, 0); l.bauen($('#lab')); if (l.modell) l.modell($('#modell')); if (l.recall) l.recall($('#rec'), l); else if (typeof REC !== 'undefined' && REC[l.id]) ERINNERN($('#rec'), Object.assign({ schluss: l.dahinter }, REC[l.id]));
   /* Querformat (03.12.2026): Nach jedem Tippen im Labor und beim Drehen des Geräts rastet das Labor bündig oben ein:
      Bild, Bedienung, Tabelle mit der neuen Zeile und Diagramm stehen zugleich auf dem Bildschirm. */
   const m = $('#lab .mlw'); if (m) m.addEventListener('click', () => setTimeout(QUERFIT, 40));
