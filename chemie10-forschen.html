@@ -1048,7 +1048,7 @@ Task.slots = o => ctx => {
   check.addEventListener('click', () => {
     cells.forEach(x => { x.dup = false; });
     (o.distinct || []).forEach(g => { const seen = new Set(); g.forEach(i => { const c = cells[i]; if (c.val != null && seen.has(c.val)) c.dup = true; seen.add(c.val); }); });
-    const okc = x => x.want.includes(x.val) && !x.dup;
+    const gleich = (a, b) => a === b || (chips.has(a) && chips.has(b) && chips.get(a).h === chips.get(b).h), okc = x => x.val != null && x.want.some(w => gleich(w, x.val)) && !x.dup;
     const right = cells.filter(okc).length;
     if (first == null) first = right;
     if (right === cells.length) {
@@ -1675,6 +1675,27 @@ function HERO(host) {
   if (LB === 3) { const g = sv('g', { transform: 'translate(90 30)' }); s.append(g); fuelCell(g, true); host.append(el('div', { class: 'sc-cap', text: 'In der Brennstoffzelle werden Elektronen über den Draht übertragen.' })); return; }
   s.append(sv('ellipse', { cx: 300, cy: 150, rx: 58, ry: 50, fill: '#c8a030', opacity: 0.85 })); for (let i = 0; i < 16; i++) { const a = i * 22.5, w = a * Math.PI / 180; tenside(s, 300 + Math.cos(w) * 100, 150 + Math.sin(w) * 90, a + 180, 50); } host.append(el('div', { class: 'sc-cap', text: 'Tenside umhüllen einen Fetttropfen.' }));
 }
+
+/* Messkolben mit Eichmarke: k.fill(f), f = 1 heißt genau bis zur Marke */
+function kolben(s, cx, y, r, col, lv = 1) {
+  const g = sv('g', {}), nw = 16, ny = y + 70, cyb = ny + Math.sqrt(r * r - 64), bot = cyb + r, mark = y + 26, cid = `kc${Math.round(cx)}_${Math.round(y)}_${Math.round(r)}`;
+  const shape = `M${cx - nw / 2} ${y}V${ny}A${r} ${r} 0 1 0 ${cx + nw / 2} ${ny}V${y}`, cp = sv('clipPath', { id: cid }); cp.append(sv('path', { d: shape + 'Z' })); g.append(cp);
+  const liq = sv('rect', { x: cx - r - 2, width: 2 * r + 4, fill: col, opacity: 0.55, 'clip-path': `url(#${cid})` }); g.append(liq);
+  g.append(sv('path', { d: shape, fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2 }), sv('line', { x1: cx - nw / 2 - 5, y1: mark, x2: cx + nw / 2 + 5, y2: mark, stroke: '#ffc52e', 'stroke-width': 2 }), sv('rect', { x: cx - r, y, width: 2 * r, height: bot - y, fill: 'transparent' }));
+  g.fill = f => { const yl = Math.max(y + 3, f <= 1 ? bot - f * (bot - mark) : mark - (f - 1) * (bot - mark)); liq.setAttribute('y', yl.toFixed(1)); liq.setAttribute('height', (bot - yl + 2).toFixed(1)); };
+  g.fill(lv); s.append(g); return g;
+}
+/* Löslichkeit von Kaliumnitrat in 100 g Wasser (Messpunkte ohne 50 °C) */
+function kno3(ctx) {
+  const s = board(ctx, 420, 220, 'Löslichkeit von Kaliumnitrat in Gramm je 100 g Wasser gegen die Temperatur, Messpunkte von 0 bis 70 Grad'), X = T => 56 + T * 4.6, Y = m => 196 - m * 1.2, D = [[0, 13], [10, 21], [20, 32], [30, 46], [40, 64], [60, 110], [70, 138]];
+  const band = sv('rect', { x: X(0), y: Y(140), width: X(70) - X(0), height: Y(0) - Y(140), fill: '#4fd494', opacity: 0, style: 'transition:opacity .5s' }); s.append(band);
+  for (let m = 0; m <= 140; m += 20) { s.append(sv('line', { x1: X(0), y1: Y(m), x2: X(75), y2: Y(m), stroke: '#22305a' })); tx(s, X(0) - 6, Y(m) + 4, m, 'dim sm', 'end'); }
+  for (let T = 0; T <= 70; T += 10) tx(s, X(T), 212, T, 'dim sm');
+  s.append(sv('path', { class: 'ax', d: `M${X(0)} ${Y(140)}V${Y(0)}H${X(75)}` })); tx(s, X(0) + 6, Y(140) - 6, 'g je 100 g Wasser', 'dim sm', 'start'); tx(s, X(75), Y(0) - 6, '°C', 'dim sm', 'end');
+  s.append(sv('polyline', { class: 'cv', points: D.map(([T, m]) => `${X(T)},${Y(m)}`).join(' ') })); D.forEach(([T, m]) => s.append(sv('circle', { cx: X(T), cy: Y(m), r: 4.5, fill: '#ffc52e' })));
+  const vl = sv('line', { y1: Y(140), y2: Y(0), stroke: '#7fb0ff', 'stroke-width': 2, 'stroke-dasharray': '5 4' }); s.append(vl);
+  return { s, at: T => { vl.setAttribute('x1', X(T)); vl.setAttribute('x2', X(T)); }, band: () => band.setAttribute('opacity', 0.12) };
+}
 const ROAD_ALL = [];
 
 const ALLCOURSE = [
@@ -1693,14 +1714,231 @@ const ALLCOURSE = [
           ok: `${Z('<i>c</i> = <i>n</i> : <i>V</i> = 0,5 mol : 0,25 L = 2 mol/L')}.` })
       },
       {
+        id: 'a1b', pts: 2,
+        q: 'Wie viel Kochsalz steckt in 500 mL Kochsalzlösung mit c = 0,2 mol/L? Gib die Stoffmenge an.',
+        how: 'Stelle das Volumen ein und vergleiche die Teilchen.',
+        scene: ctx => { const s = board(ctx, 420, 210, 'Kochsalzlösung mit 0,2 mol je Liter; das Volumen ist einstellbar'), G = sv('g', {}); s.append(G); const lab = tx(s, 190, 202, '', 'sm');
+          tx(s, 340, 64, 'c = 0,2 mol/L', 'y'); tx(s, 340, 88, 'in jedem Liter:', 'dim sm'); tx(s, 340, 106, '0,2 mol Kochsalz', 'dim sm');
+          const set = V => { G.innerHTML = ''; const h = 150 * V / 1000; beaker(G, 130, 30, 120, 150, '#7fb0ff', h / 150).setAttribute('opacity', 0.3); const r = RND(3), n = Math.round(V / 25); for (let i = 0; i < n; i++) G.append(sv('circle', { cx: 140 + r() * 100, cy: 180 - h + 6 + r() * (h - 12), r: 3, fill: '#eef2fb' })); lab.textContent = `${V} mL Lösung`; };
+          slider(ctx, { label: 'Volumen', min: 100, max: 1000, step: 100, value: 1000, fmt: v => v + ' mL', on: set }); set(1000); return s; },
+        ui: Task.num({ sym: '<i>n</i>', post: 'mol', v: 0.1, tol: 0.001, nopm: true, diag: v => v === 100 ? 'Das Volumen gehört in Liter: 500 mL = 0,5 L.' : Math.abs(v - 2.5) < 0.01 || Math.abs(v - 0.4) < 0.001 ? 'Stoffmenge ist Konzentration mal Volumen.' : null,
+          ok: `${Z('<i>n</i> = <i>c</i> · <i>V</i> = 0,2 mol/L · 0,5 L = 0,1 mol')}.` })
+      },
+      {
+        id: 'a1c', pts: 2,
+        q: '100 mL Salzsäure mit c = 2 mol/L werden mit Wasser auf 400 mL aufgefüllt. Welche Konzentration hat die verdünnte Lösung?',
+        how: 'Fülle Wasser auf und beobachte die Teilchen.',
+        scene: ctx => { const s = board(ctx, 420, 210, 'Salzsäure wird mit Wasser verdünnt; die Zahl der gelösten Teilchen bleibt gleich'), G = sv('g', {}); s.append(G); const lab = tx(s, 190, 202, '', 'sm'), r0 = RND(8), P = [...Array(24)].map(() => [r0(), r0()]);
+          tx(s, 340, 70, 'vorher:', 'dim sm'); tx(s, 340, 90, '100 mL, c = 2 mol/L', 'y sm');
+          const set = V => { G.innerHTML = ''; const h = 150 * V / 400; beaker(G, 130, 30, 120, 150, '#7fb0ff', h / 150).setAttribute('opacity', 0.3); P.forEach(([a, b]) => G.append(sv('circle', { cx: 140 + a * 100, cy: 180 - h + 6 + b * (h - 12), r: 3.4, fill: '#ff8a80' }))); lab.textContent = `${V} mL Lösung`; ctx.cap(V > 100 ? 'Die Zahl der Teilchen bleibt gleich, sie verteilen sich nur auf mehr Wasser.' : ''); };
+          slider(ctx, { label: 'Volumen', min: 100, max: 400, step: 100, value: 100, fmt: v => v + ' mL', on: set }); set(100); return s; },
+        ui: Task.num({ sym: '<i>c</i>', post: 'mol/L', v: 0.5, tol: 0.01, nopm: true, diag: v => v === 8 ? 'Beim Verdünnen wird die Konzentration kleiner, nicht größer.' : Math.abs(v - 1.5) < 0.01 ? 'Nicht abziehen: Die gleichen Teilchen verteilen sich auf das Vierfache.' : null,
+          ok: `Die Stoffmenge bleibt: ${Z('<i>n</i> = 2 mol/L · 0,1 L = 0,2 mol')}. Auf 0,4 L verteilt: ${Z('<i>c</i> = 0,2 mol : 0,4 L = 0,5 mol/L')}.` })
+      },
+      {
+        id: 'a1d', pts: 2,
+        q: 'Eine Lösung mit c = 1 mol/L wird zweimal nacheinander 1 : 10 verdünnt: 1 mL Lösung und 9 mL Wasser. Welche Konzentration hat die letzte Lösung?',
+        how: 'Verdünne zweimal.',
+        scene: ctx => { const s = board(ctx, 420, 210, 'Drei Reagenzgläser: eine blaue Lösung wird zweimal eins zu zehn verdünnt'), T = [90, 210, 330].map((x, i) => { tube(s, x, 30, 140, '#a8c8ff', { level: 0.6, op: 0.3, w: 44 }); const t = tube(s, x, 30, 140, '#2a6fd8', { level: 0.6, op: i ? 0.001 : 0.9, w: 44 }); t.liq.style.transition = 'opacity 1.2s'; tx(s, x, 198, i ? '?' : '1 mol/L', i ? 'y' : 'sm'); return t; });
+          [150, 270].forEach(x => { arrowR(s, x - 22, x + 22, 92, '#8f9cc0'); tx(s, x, 78, '1 : 10', 'dim sm'); }); let k = 0;
+          sbtn(ctx, 'Verdünnen', b => { k++; T[k].liq.setAttribute('opacity', (0.9 * Math.pow(0.1, k / 1.6)).toFixed(3)); ctx.cap(k === 1 ? '1 mL der ersten Lösung und 9 mL Wasser.' : '1 mL der zweiten Lösung und 9 mL Wasser.'); if (k === 2) b.disabled = true; }); return s; },
+        ui: Task.num({ sym: '<i>c</i>', post: 'mol/L', v: 0.01, tol: 0.0005, nopm: true, diag: v => Math.abs(v - 0.1) < 0.001 ? 'Das ist die Konzentration nach der ersten Verdünnung.' : Math.abs(v - 0.05) < 0.001 ? 'Zweimal 1 : 10 ergibt 1 : 100, nicht 1 : 20.' : null,
+          ok: `1 : 10 und noch einmal 1 : 10 ergibt 1 : 100: ${Z('1 mol/L : 100 = 0,01 mol/L')}. So stellt man sehr verdünnte Lösungen genau her.` })
+      }
+    ]
+  },
+  {
+    block: 0, title: 'Gehaltsangaben', sub: 'C10 1',
+    steps: [
+      {
         id: 'a2', pts: 2,
-        q: '20 g Zucker werden in 180 g Wasser gelöst. Wie groß ist der Massenanteil des Zuckers?',
-        how: 'Rühre den Zucker ein.',
-        scene: ctx => { const s = board(ctx, 420, 200, 'Waage: 20 g Zucker und 180 g Wasser ergeben 200 g Lösung'); const z = sv('rect', { x: 40, y: 60, width: 60, height: 60, rx: 6, fill: '#eef2fb', style: 'transition:transform 1.2s, opacity 1.2s' }); s.append(z, sv('rect', { x: 150, y: 40, width: 100, height: 100, rx: 6, fill: '#7fb0ff', opacity: 0.7 })); tx(s, 70, 140, '20 g Zucker', 'sm'); tx(s, 200, 160, '180 g Wasser', 'sm'); tx(s, 125, 96, '+', 'big'); tx(s, 275, 96, '=', 'big');
-          const L = sv('rect', { x: 300, y: 30, width: 100, height: 110, rx: 6, fill: '#a8c8ff', opacity: 0.15, style: 'transition:opacity 1s' }); s.append(L); const lt = tx(s, 350, 160, '? g Lösung', 'y sm');
-          sbtn(ctx, 'Zucker einrühren', b => { b.disabled = true; z.style.transform = 'translate(130px,0) scale(.4)'; z.style.opacity = 0; ctx.later(() => { L.setAttribute('opacity', 0.8); lt.textContent = '200 g Lösung'; ctx.cap('Der Zucker ist gelöst. Die Massen addieren sich.'); }, REDUCED ? 0 : 1200); }); return s; },
+        q: '20 g Zucker werden in 180 g Wasser gelöst. Wie groß ist der Massenanteil des Zuckers an der gesamten Lösung?',
+        scene: ctx => { const s = board(ctx, 420, 190, '20 g Zucker und 180 g Wasser ergeben 200 g Zuckerlösung');
+          [[0, 0], [1, 0], [2, 0], [3, 0], [0.5, 1], [1.5, 1], [2.5, 1], [1, 2], [2, 2], [1.5, 3]].forEach(([c, r]) => s.append(sv('rect', { x: 30 + c * 17, y: 128 - r * 17, width: 15, height: 15, rx: 2, fill: '#eef2fb', stroke: '#9aa7c7', 'stroke-width': 1 })));
+          tx(s, 63, 172, '20 g Zucker', 'sm'); tx(s, 124, 112, '+', 'big');
+          beaker(s, 150, 40, 100, 105, '#7fb0ff', 0.6); tx(s, 200, 172, '180 g Wasser', 'sm'); tx(s, 274, 112, '=', 'big');
+          beaker(s, 300, 40, 100, 105, '#a8c8ff', 0.66); tx(s, 350, 172, '200 g Lösung', 'y sm');
+          return s; },
         ui: Task.num({ sym: '<i>w</i>', post: '%', v: 10, tol: 0.05, nopm: true, diag: v => Math.abs(v - 11.1) < 0.2 ? 'Bezogen wird auf die ganze Lösung, also 200 g.' : null,
           ok: `${Z('<i>w</i> = 20 g : 200 g = 0,1 = 10 %')}.` })
+      },
+      {
+        id: 'a2b', pts: 2,
+        q: 'Eine Limonade hat einen Massenanteil Zucker von 10 %. Wie viel Gramm Zucker stecken in 330 g Limonade?',
+        how: 'Tippe auf ein Stück des Balkens.',
+        scene: ctx => { const s = board(ctx, 420, 170, 'Balken für 330 g Limonade, in zehn gleiche Teile geteilt'), R = []; tx(s, 210, 34, '330 g Limonade', 'sm');
+          for (let i = 0; i < 10; i++) { const r = sv('rect', { x: 30 + i * 36, y: 50, width: 34, height: 46, rx: 4, fill: '#f0c84a', opacity: 0.35, style: 'transition:opacity .3s' }); s.append(r); R.push(r); tap(r, () => { R.forEach(q => q.setAttribute('opacity', q === r ? 1 : 0.35)); ctx.cap('Ein Zehntel der Limonade: 10 %.'); }, 'Teil ' + (i + 1)); }
+          tx(s, 210, 130, 'Zucker: ? g', 'y'); return s; },
+        ui: Task.num({ sym: '<i>m</i>', post: 'g', v: 33, tol: 0.1, nopm: true, diag: v => Math.abs(v - 3.3) < 0.01 ? 'Prüfe das Komma: 10 % von 330 g.' : null,
+          ok: `${Z('330 g · 0,1 = 33 g')}. Das sind etwa elf Stück Würfelzucker zu je 3 g.` })
+      },
+      {
+        id: 'a2c', pts: 2,
+        q: '5 g Kochsalz werden in Wasser zu 250 mL Lösung gelöst. Wie groß ist die Massenkonzentration β = m : V in g/L?',
+        how: 'Tippe auf den Messkolben.',
+        scene: ctx => { const s = board(ctx, 420, 210, 'Waage mit 5 g Kochsalz und ein Messkolben mit 250 mL');
+          s.append(sv('rect', { x: 50, y: 150, width: 120, height: 40, rx: 6, fill: '#16213f', stroke: '#3a4a80' }), sv('rect', { x: 66, y: 136, width: 88, height: 12, rx: 3, fill: '#8f9cc0' }), sv('path', { d: 'M86 136q24 -22 48 0z', fill: '#eef2fb' })); tx(s, 110, 177, '5 g', 'g');
+          const k = kolben(s, 300, 30, 46, '#7fb0ff'); tx(s, 360, 52, '250 mL', 'sm', 'start');
+          tap(k, () => ctx.cap('250 mL = 0,25 L'), 'Messkolben'); return s; },
+        ui: Task.num({ sym: 'β', post: 'g/L', v: 20, tol: 0.1, nopm: true, diag: v => Math.abs(v - 0.02) < 0.001 ? 'Das Volumen gehört in Liter: 250 mL = 0,25 L.' : Math.abs(v - 1.25) < 0.01 ? 'Masse durch Volumen: 5 g : 0,25 L.' : null,
+          ok: `${Z('β = 5 g : 0,25 L = 20 g/L')}. Anders als die Stoffmengenkonzentration zählt β Gramm, nicht Teilchen.` })
+      },
+      {
+        id: 'a2d', pts: 2,
+        q: 'Ein Desinfektionsmittel enthält 70 % vol Ethanol. Wie viel Milliliter Ethanol stecken in einer Flasche mit 50 mL?',
+        how: 'Tippe auf den Messzylinder.',
+        scene: ctx => { const s = board(ctx, 420, 210, 'Messzylinder mit 100 mL: 70 mL Ethanol und 30 mL Wasser'), Y = v => 186 - v * 1.5;
+          s.append(sv('rect', { x: 90, y: Y(100), width: 70, height: 150, fill: 'none' }));
+          const w = sv('rect', { x: 92, y: Y(30), width: 66, height: 45, fill: '#7fb0ff', opacity: 0.55 }), e = sv('rect', { x: 92, y: Y(100), width: 66, height: 105, fill: '#c39bff', opacity: 0.55 }), sep = sv('g', { opacity: 0, style: 'transition:opacity .4s' }); s.append(w, e, sep);
+          sep.append(sv('line', { x1: 86, y1: Y(30), x2: 166, y2: Y(30), stroke: '#ffc52e', 'stroke-width': 2, 'stroke-dasharray': '4 3' })); tx(sep, 176, Y(65) + 4, '70 mL Ethanol', 'sm', 'start'); tx(sep, 176, Y(15) + 4, '30 mL Wasser', 'sm', 'start');
+          s.append(sv('path', { d: `M90 ${Y(104)}V${Y(0)}H160V${Y(104)}`, fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2 })); tx(s, 125, 204, '100 mL Desinfektionsmittel', 'dim sm');
+          const fl = sv('g', {}); fl.append(sv('path', { d: 'M318 70h24v14c0 4 12 8 12 18v70a6 6 0 0 1 -6 6h-36a6 6 0 0 1 -6 -6v-70c0-10 12-14 12-18z', fill: 'rgba(195,155,255,.3)', stroke: '#d4dcf0', 'stroke-width': 2 })); s.append(fl); tx(s, 330, 200, 'Flasche: 50 mL', 'y sm');
+          const hit = sv('rect', { x: 84, y: Y(104), width: 82, height: 162, fill: 'transparent' }); s.append(hit); tap(hit, () => { sep.setAttribute('opacity', 1); ctx.cap('Auf 100 mL Mittel kommen 70 mL Ethanol.'); }, 'Messzylinder'); return s; },
+        ui: Task.num({ sym: '<i>V</i>', post: 'mL', v: 35, tol: 0.1, nopm: true, diag: v => v === 70 ? '70 mL wären es in 100 mL. Die Flasche hat 50 mL.' : Math.abs(v - 3.5) < 0.01 ? 'Prüfe das Komma: 70 % von 50 mL.' : null,
+          ok: `${Z('50 mL · 0,7 = 35 mL')}. Die Volumenkonzentration σ nennt man oft mit dem Zusatz „vol“.` })
+      },
+      {
+        id: 'a2e', pts: 2,
+        q: 'Vier Gehaltsangaben: Welche Einheit gehört zu welcher Größe?',
+        how: 'Tippe auf eine Größe.',
+        scene: ctx => { const s = board(ctx, 420, 150, 'Vier Karten mit den Zeichen c, β, w und σ'), F = ['c = n : V', 'β = m : V', 'w = m(Stoff) : m(Lösung)', 'σ = V(Stoff) : V(Lösung)'];
+          ['c', 'β', 'w', 'σ'].forEach((z, i) => { const x = 18 + i * 100, g = sv('g', {}); g.append(sv('rect', { x, y: 24, width: 84, height: 84, rx: 12, fill: '#16213f', stroke: '#3a4a80' })); tx(g, x + 42, 80, z, 'y big').setAttribute('style', 'font-size:40px;font-style:italic'); s.append(g); tap(g, () => ctx.cap(F[i]), z); });
+          tx(s, 210, 138, 'Tippe auf ein Zeichen: So ist die Größe festgelegt.', 'dim sm'); return s; },
+        ui: Task.match({ pairs: [['Stoffmengenkonzentration c', 'mol/L'], ['Massenkonzentration β', 'g/L'], ['Massenanteil w', '%: Gramm je 100 g'], ['Volumenkonzentration σ', '% vol: Milliliter je 100 mL']],
+          ok: 'Konzentrationen beziehen sich auf das Volumen der Lösung, der Massenanteil auf ihre Masse.' })
+      }
+    ]
+  },
+  {
+    block: 0, title: 'Maßlösungen herstellen', sub: 'C10 1',
+    steps: [
+      {
+        id: 'w1', pts: 2,
+        q: 'Du stellst 500 mL Natronlauge mit c = 0,1 mol/L her. Wie viel Gramm Natriumhydroxid (M = 40 g/mol) wiegst du ab?',
+        how: 'Gib mit dem Spatel Natriumhydroxid auf die Waage.',
+        scene: ctx => { const s = board(ctx, 420, 210, 'Waage mit Wägeschälchen und ein Messkolben mit 500 mL'); let m = 0;
+          s.append(sv('rect', { x: 40, y: 150, width: 150, height: 44, rx: 6, fill: '#16213f', stroke: '#3a4a80' }), sv('rect', { x: 56, y: 134, width: 118, height: 14, rx: 3, fill: '#8f9cc0' }), sv('rect', { x: 74, y: 160, width: 82, height: 26, rx: 4, fill: '#0a1a10' }));
+          const heap = sv('path', { fill: '#eef2fb' }), disp = tx(s, 115, 180, '', 'g'); disp.setAttribute('style', 'font:700 17px var(--f-mono)'); s.append(heap);
+          kolben(s, 310, 30, 52, '#7fb0ff', 0); tx(s, 372, 52, '500 mL', 'sm', 'start');
+          const draw = () => { const h = Math.min(30, m * 6); heap.setAttribute('d', `M${115 - 10 - h * 0.8} 134q${10 + h * 0.8} ${-h} ${20 + h * 1.6} 0z`); disp.textContent = dn(m, 1).replace('.', ',') + ' g'; };
+          sbtn(ctx, '+ 0,5 g', () => { if (m < 6) m += 0.5; draw(); }); sbtn(ctx, '− 0,5 g', () => { if (m > 0) m -= 0.5; draw(); }); draw(); return s; },
+        ui: Task.num({ sym: '<i>m</i>', post: 'g', v: 2, tol: 0.01, nopm: true, diag: v => Math.abs(v - 0.05) < 0.001 ? 'Das ist die Stoffmenge in mol. Gesucht ist die Masse: n · M.' : v === 4 ? 'So viel bräuchte man für 1 L. Es sind aber 0,5 L.' : v === 2000 || v === 20 ? 'Das Volumen gehört in Liter: 500 mL = 0,5 L.' : null,
+          ok: `${Z('<i>n</i> = 0,1 mol/L · 0,5 L = 0,05 mol')} und ${Z('<i>m</i> = 0,05 mol · 40 g/mol = 2 g')}. Natriumhydroxid ist ätzend: Schutzbrille und Handschuhe.` })
+      },
+      {
+        id: 'w2', pts: 2,
+        q: 'In welcher Reihenfolge stellst du die Maßlösung her?',
+        how: 'Fülle den Messkolben mit dem Regler.',
+        scene: ctx => { const s = board(ctx, 420, 220, 'Messkolben mit Eichmarke, der Füllstand ist einstellbar'), k = kolben(s, 210, 20, 64, '#7fb0ff', 1);
+          slider(ctx, { label: 'Füllstand', min: 0, max: 110, step: 5, value: 60, fmt: v => v === 100 ? 'an der Marke' : v > 100 ? 'über der Marke' : 'darunter', on: v => { k.fill(v / 100); ctx.cap(v === 100 ? 'Genau bis zur Eichmarke: Jetzt stimmt das Volumen.' : v > 100 ? 'Zu viel Wasser: Die Lösung ist jetzt zu verdünnt.' : ''); } }); k.fill(0.6); return s; },
+        ui: Task.slots({ keep: true, sym: false, html: '1. [[0]]<br>2. [[1]]<br>3. [[2]]<br>4. [[3]]',
+          chips: [C('abwiegen', 'abwiegen'), C('lösen', 'in wenig Wasser lösen'), C('spülen', 'in den Messkolben spülen'), C('auffüllen', 'bis zur Eichmarke auffüllen')], want: ['abwiegen', 'lösen', 'spülen', 'auffüllen'],
+          ok: 'Erst lösen, dann auffüllen, denn beim Lösen kann sich das Volumen noch ändern. Zum Schluss den verschlossenen Kolben umschwenken.' })
+      },
+      {
+        id: 'w3', pts: 2,
+        q: 'Wo liest man den Flüssigkeitsstand im Messkolben ab?',
+        how: 'Ändere die Blickhöhe.',
+        scene: ctx => { const s = board(ctx, 420, 220, 'Hals eines Messkolbens, stark vergrößert, mit Wölbung des Wassers und Eichmarke'), y0 = 110;
+          s.append(sv('rect', { x: 170, y: 120, width: 80, height: 100, fill: '#7fb0ff', opacity: 0.5 }), sv('path', { d: `M170 ${y0 - 8}Q210 ${y0 + 16} 250 ${y0 - 8}V122H170z`, fill: '#7fb0ff', opacity: 0.5 }), sv('path', { d: 'M170 10V220M250 10V220', stroke: '#d4dcf0', 'stroke-width': 2.4 }));
+          const ring = sv('ellipse', { cx: 210, cy: y0 + 4, rx: 40, ry: 0, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.4 }), eye = sv('g', {}); eye.append(sv('path', { d: 'M-16 0q16 -12 32 0q-16 12 -32 0z', fill: '#16213f', stroke: '#eef2fb', 'stroke-width': 1.6 }), sv('circle', { r: 4, fill: '#7fb0ff' })); const ln = sv('line', { stroke: '#eef2fb', 'stroke-dasharray': '4 4', opacity: 0.7 }); s.append(ring, ln, eye);
+          tx(s, 300, y0 + 8, 'Eichmarke', 'y sm', 'start');
+          const set = d => { const ey = y0 + 4 - d * 2.6; eye.setAttribute('transform', `translate(60 ${ey})`); ln.setAttribute('x1', 76); ln.setAttribute('y1', ey); ln.setAttribute('x2', 210); ln.setAttribute('y2', y0 + 4); ring.setAttribute('ry', Math.abs(d * 0.35).toFixed(1)); ctx.cap(d === 0 ? 'Auf Augenhöhe wird die Marke zu einer Linie.' : d > 0 ? 'Von oben erscheint die Marke als Ellipse: Das Ablesen wird ungenau.' : 'Von unten erscheint die Marke als Ellipse: Das Ablesen wird ungenau.'); };
+          slider(ctx, { label: 'Blickhöhe', min: -30, max: 30, step: 5, value: 25, fmt: v => v === 0 ? 'Augenhöhe' : v > 0 ? 'von oben' : 'von unten', on: set }); set(25); return s; },
+        ui: Task.mc({ opts: [{ t: 'An der Unterkante der Wölbung, auf Augenhöhe', ok: 1 }, { t: 'Am oberen Rand der Wölbung', fb: 'Bei Wasser zählt der tiefste Punkt der Wölbung.' }, { t: 'Schräg von oben, damit man die Marke gut sieht', fb: 'Von oben verschiebt sich das Bild: Die Marke erscheint als Ellipse.' }],
+          ok: 'Die Wölbung heißt Meniskus. Ihr tiefster Punkt muss die Eichmarke berühren, gesehen auf Augenhöhe.' })
+      }
+    ]
+  },
+  {
+    block: 0, title: 'Gehalt bestimmen', sub: 'C10 1',
+    steps: [
+      {
+        id: 'x1', pts: 2,
+        q: 'Lies den Stand der Bürette vor und nach der Titration ab. Wie viel Natronlauge wurde verbraucht?',
+        how: 'Starte die Titration.',
+        scene: ctx => { const s = board(ctx, 420, 240, 'Skala einer Bürette, stark vergrößert; der Flüssigkeitsstand sinkt während der Titration'), Y = v => 18 + v * 10.5, x = 170;
+          const liq = sv('rect', { x: x + 2, width: 56, fill: '#7fb0ff', opacity: 0.5 }), men = sv('path', { fill: '#7fb0ff', opacity: 0.5 }); s.append(liq, men);
+          for (let v = 0; v <= 20; v += 0.5) { const big = v % 1 === 0; s.append(sv('line', { x1: x, y1: Y(v), x2: x + (big ? 22 : 12), y2: Y(v), stroke: '#d4dcf0', 'stroke-width': big ? 1.6 : 1 })); if (v % 2 === 0) tx(s, x + 70, Y(v) + 4, v, 'dim sm', 'start'); }
+          s.append(sv('path', { d: `M${x} 8V236M${x + 60} 8V236`, stroke: '#d4dcf0', 'stroke-width': 2.4 })); tx(s, x + 96, Y(0) + 4, 'mL', 'dim sm', 'start');
+          const mark = sv('line', { x1: x - 30, x2: x + 60, stroke: '#ffc52e', 'stroke-dasharray': '5 4', opacity: 0 }); s.append(mark); tx(s, x - 34, Y(2) + 4, '', 'y sm', 'end');
+          const put = v => { liq.setAttribute('y', Y(v) + 3); liq.setAttribute('height', 236 - Y(v) - 3); men.setAttribute('d', `M${x + 2} ${Y(v) - 4}Q${x + 30} ${Y(v) + 8} ${x + 58} ${Y(v) - 4}V${Y(v) + 3}H${x + 2}z`); };
+          put(2);
+          sbtn(ctx, 'Titration starten', b => { b.disabled = true; mark.setAttribute('y1', Y(2) + 2); mark.setAttribute('y2', Y(2) + 2); mark.setAttribute('opacity', 1); if (REDUCED) { put(14.5); return; } let v = 2; const o = ctx.add({ tick(dt) { v = Math.min(14.5, v + dt * 5); put(v); if (v >= 14.5) { TICK.delete(o); ctx.cap('Die Farbe ist umgeschlagen. Gestrichelt: der Stand vorher.'); } } }); }); return s; },
+        ui: Task.num({ sym: '<i>V</i>', post: 'mL', v: 12.5, tol: 0.05, nopm: true, diag: v => Math.abs(v - 14.5) < 0.01 ? 'Das ist der Endstand. Der Anfangsstand wird abgezogen.' : Math.abs(v - 16.5) < 0.01 ? 'Abziehen, nicht addieren.' : null,
+          ok: `Verbrauch = Endstand − Anfangsstand: ${Z('14,5 mL − 2,0 mL = 12,5 mL')}. Die Skala der Bürette zählt von oben nach unten.` })
+      },
+      {
+        id: 'x2', pts: 2,
+        q: '10 mL Essig werden mit Natronlauge (c = 1 mol/L) titriert. Bis zum Farbumschlag braucht man 8 mL. Welche Stoffmengenkonzentration an Essigsäure hat der Essig?',
+        how: 'Gib Natronlauge zu, bis Bromthymolblau grün wird.',
+        scene: ctx => { const s = board(ctx, 420, 220, 'Becherglas mit 10 mL Essig und Bromthymolblau, Natronlauge wird zugegeben'), liq = beaker(s, 150, 90, 120, 110, '#f0d23c', 0.4); liq.style.transition = 'fill .5s';
+          s.append(sv('rect', { x: 200, y: 8, width: 20, height: 70, rx: 3, fill: 'rgba(127,176,255,.15)', stroke: '#d4dcf0' })); const lev = sv('rect', { x: 202, width: 16, fill: '#7fb0ff', opacity: 0.5 }); s.append(lev);
+          tx(s, 330, 120, '10 mL Essig', 'sm'); tx(s, 330, 40, 'Natronlauge', 'sm'); tx(s, 330, 58, 'c = 1 mol/L', 'b sm'); const st = tx(s, 210, 216, '', 'sm');
+          const set = v => { lev.setAttribute('y', 10 + v * 5); lev.setAttribute('height', 66 - v * 5); liq.setAttribute('fill', v < 8 ? '#f0d23c' : v === 8 ? '#4fd494' : '#3a7fe0'); st.textContent = v < 8 ? 'gelb: noch sauer' : v === 8 ? 'grün: neutralisiert' : 'blau: zu viel Lauge'; };
+          slider(ctx, { label: 'Natronlauge', min: 0, max: 12, step: 1, value: 0, fmt: v => v + ' mL', on: set }); set(0); return s; },
+        ui: Task.num({ sym: '<i>c</i>', post: 'mol/L', v: 0.8, tol: 0.01, nopm: true, diag: v => Math.abs(v - 0.008) < 0.0005 ? 'Das ist die Stoffmenge. Teile sie durch das Volumen des Essigs: 0,01 L.' : v === 8 ? 'Die 0,008 mol stecken in 0,01 L Essig, nicht in 1 mL.' : Math.abs(v - 1.25) < 0.01 ? 'Die Volumina sind vertauscht.' : null,
+          ok: `${Z('<i>n</i>(OH⁻) = 1 mol/L · 0,008 L = 0,008 mol')}. Ebenso viel Essigsäure steckt in 0,01 L Essig: ${Z('<i>c</i> = 0,008 mol : 0,01 L = 0,8 mol/L')}.` })
+      },
+      {
+        id: 'x3', pts: 2,
+        q: 'Der Essig hat c = 0,8 mol/L Essigsäure. Wie groß ist die Massenkonzentration an Essigsäure in g/L?',
+        how: 'Tippe auf das Molekül.',
+        scene: ctx => { const s = board(ctx, 420, 190, 'Essigsäure-Molekül und eine Literflasche Essig');
+          const g = sv('g', {}); ftx(g, 130, 90, 'CH3COOH', 'big'); g.append(sv('rect', { x: 40, y: 50, width: 180, height: 60, fill: 'transparent' })); s.append(g); const mt = tx(s, 130, 136, '', 'y sm');
+          s.append(sv('path', { d: 'M310 30h30v20c0 6 18 12 18 26v90a8 8 0 0 1 -8 8h-50a8 8 0 0 1 -8 -8v-90c0-14 18-20 18-26z', fill: 'rgba(240,210,60,.18)', stroke: '#d4dcf0', 'stroke-width': 2 })); tx(s, 325, 120, '1 L', 'sm'); tx(s, 325, 140, '0,8 mol', 'y sm');
+          tap(g, () => { mt.textContent = 'M = 2 · 12 + 4 · 1 + 2 · 16 = 60 g/mol'; }, 'Essigsäure-Molekül'); return s; },
+        ui: Task.num({ sym: 'β', post: 'g/L', v: 48, tol: 0.5, nopm: true, diag: v => Math.abs(v - 75) < 0.5 ? 'Malnehmen statt teilen: c · M.' : null,
+          ok: `${Z('β = 0,8 mol/L · 60 g/mol = 48 g/L')}. Ein Liter Essig wiegt etwa 1000 g: knapp 5 % Essigsäure, wie auf dem Etikett.` })
+      },
+      {
+        id: 'x4', pts: 2,
+        q: 'Ein pH-Sensor zeichnet die Titration von 20 mL Salzsäure mit Natronlauge auf. Bei welchem Volumen Natronlauge liegt der Äquivalenzpunkt?',
+        how: 'Fahre die Messkurve mit dem Regler ab.',
+        scene: ctx => { const s = board(ctx, 420, 220, 'Titrationskurve: pH-Wert gegen zugegebenes Volumen, mit steilem Anstieg in der Mitte'), X = v => 50 + v * 8.6, Y = p => 196 - p * 12.5;
+          const pH = v => { if (Math.abs(v - 20) < 1e-9) return 7; const a = 0.1 * Math.abs(20 - v) / (20 + v); return v < 20 ? -Math.log10(a) : 14 + Math.log10(a); };
+          s.append(sv('path', { class: 'ax', d: `M50 ${Y(14)}V196H${X(40)}` })); [0, 7, 14].forEach(p => tx(s, 44, Y(p) + 4, p, 'dim sm', 'end')); [0, 10, 20, 30, 40].forEach(v => tx(s, X(v), 212, v, 'dim sm')); tx(s, 56, Y(14) + 2, 'pH', 'dim sm', 'start'); tx(s, X(40), 196 - 6, 'mL', 'dim sm', 'end');
+          const P = []; for (let v = 0; v <= 40; v += 0.25) P.push(`${X(v).toFixed(1)},${Y(pH(v)).toFixed(1)}`); s.append(sv('polyline', { class: 'cv', points: P.join(' ') }));
+          const vl = sv('line', { y1: Y(14), y2: 196, stroke: '#ffc52e', 'stroke-dasharray': '4 4' }), dot = sv('circle', { r: 6, fill: '#ffc52e' }), rd = tx(s, 0, 0, '', 'y sm', 'start'); s.append(vl, dot);
+          const set = v => { const p = pH(v); vl.setAttribute('x1', X(v)); vl.setAttribute('x2', X(v)); dot.setAttribute('cx', X(v)); dot.setAttribute('cy', Y(p)); rd.setAttribute('x', X(v) + (v > 30 ? -80 : 8)); rd.setAttribute('y', Y(p) + (p > 10 ? 18 : -10)); rd.textContent = `pH ${dn(p, 1).replace('.', ',')}`; };
+          slider(ctx, { label: 'Natronlauge', min: 0, max: 40, step: 1, value: 5, fmt: v => v + ' mL', on: set }); set(5); return s; },
+        ui: Task.num({ sym: '<i>V</i>', post: 'mL', v: 20, tol: 0.5, nopm: true, diag: v => v === 7 ? 'Das ist der pH-Wert am Äquivalenzpunkt. Gefragt ist das Volumen.' : null,
+          ok: 'Am Äquivalenzpunkt springt der pH-Wert steil an; die Mitte des Sprungs liegt bei 20 mL. Mit dem Sensor findet man ihn auch ohne Farbstoff.' })
+      }
+    ]
+  },
+  {
+    block: 0, title: 'Messdaten beurteilen', sub: 'C10 1',
+    steps: [
+      {
+        id: 'y1', pts: 2,
+        q: 'Drei Titrationen derselben Probe ergeben 12,4 mL, 12,6 mL und 15,1 mL. Welchen Verbrauch gibst du als Ergebnis an?',
+        how: 'Tippe auf einen Messwert, um ihn zu streichen.',
+        scene: ctx => { const s = board(ctx, 420, 170, 'Drei Messwerte auf einem Zahlenstrahl von 12 bis 16 Milliliter'), X = v => 40 + (v - 12) * 85, V = [12.4, 12.6, 15.1], off = [false, false, false];
+          s.append(sv('path', { class: 'ax', d: `M30 100H${X(16) + 10}` })); for (let v = 12; v <= 16; v += 0.5) { s.append(sv('line', { x1: X(v), y1: 96, x2: X(v), y2: 104, stroke: '#8f9cc0' })); if (v % 1 === 0) tx(s, X(v), 124, v, 'dim sm'); } tx(s, X(16) + 6, 124, 'mL', 'dim sm', 'start');
+          const mk = sv('g', {}); mk.append(sv('path', { d: 'M0 -26V26', stroke: '#4fd494', 'stroke-width': 2.4 })); const mt = tx(mk, 0, 46, '', 'g sm'); s.append(mk);
+          const D = V.map((v, i) => { const g = sv('g', {}), c = sv('circle', { cx: X(v), cy: 100, r: 9, fill: '#7fb0ff', stroke: '#0d1630' }), x = sv('path', { d: `M${X(v) - 10} 90l20 20M${X(v) + 10} 90l-20 20`, stroke: '#ff5a5a', 'stroke-width': 3, opacity: 0 }); g.append(sv('circle', { cx: X(v), cy: 100, r: 18, fill: 'transparent' }), c, x); tx(g, X(v) + (i === 0 ? -4 : i === 1 ? 4 : 0), 76, dn(v, 1), 'sm', i === 0 ? 'end' : i === 1 ? 'start' : 'middle'); s.append(g); tap(g, () => { off[i] = !off[i]; x.setAttribute('opacity', off[i] ? 1 : 0); c.setAttribute('opacity', off[i] ? 0.35 : 1); draw(); }, dn(v, 1) + ' mL'); return g; });
+          const draw = () => { const k = V.filter((_, i) => !off[i]); if (!k.length) { mk.setAttribute('opacity', 0); return; } const m = k.reduce((a, b) => a + b, 0) / k.length; mk.setAttribute('opacity', 1); mk.setAttribute('transform', `translate(${X(m).toFixed(1)} 100)`); mt.textContent = 'Mittelwert ' + dn(m, 2).replace('.', ',') + ' mL'; };
+          draw(); return s; },
+        ui: Task.num({ sym: '<i>V</i>', post: 'mL', v: 12.5, tol: 0.05, nopm: true, diag: v => Math.abs(v - 13.37) < 0.05 ? 'Der Wert 15,1 mL weicht stark ab. Bei dieser Titration ist wohl etwas schiefgegangen, zum Beispiel zu viel Lauge auf einmal.' : null,
+          ok: `Der Ausreißer zählt nicht: ${Z('(12,4 mL + 12,6 mL) : 2 = 12,5 mL')}. Im Protokoll nennt man ihn trotzdem und begründet, warum er wegfällt.` })
+      },
+      {
+        id: 'y2', pts: 2,
+        q: 'Wie viel Kaliumnitrat löst sich etwa bei 50 °C in 100 g Wasser?',
+        how: 'Stelle die Temperatur ein und lies an der Kurve ab.',
+        scene: ctx => { const c = kno3(ctx); slider(ctx, { label: 'Temperatur', min: 0, max: 70, step: 5, value: 20, fmt: v => v + ' °C', on: c.at }); c.at(20); return c.s; },
+        ui: Task.num({ sym: '<i>m</i>', post: 'g', v: 86, tol: 6, nopm: true, diag: v => v < 70 ? 'Lies bei 50 °C ab, zwischen den Messpunkten bei 40 °C und 60 °C.' : null,
+          ok: 'Etwa 85 g. Zwischen zwei Messpunkten liest man den Wert an der Verbindungslinie ab.' })
+      },
+      {
+        id: 'y3', pts: 2,
+        q: 'Welche Aussagen belegen die Messdaten zu Kaliumnitrat, welche nicht?',
+        how: 'Zeige den Messbereich.',
+        scene: ctx => { const c = kno3(ctx); sbtn(ctx, 'Messbereich zeigen', b => { b.disabled = true; c.band(); ctx.cap('Gemessen wurde nur Kaliumnitrat, und nur von 0 °C bis 70 °C.'); }); return c.s; },
+        ui: Task.classify({ cats: ['belegt', 'nicht belegt'],
+          items: [{ t: 'Bei 60 °C löst sich mehr Kaliumnitrat als bei 20 °C.', a: 0 }, { t: 'Bei 100 °C lösen sich 250 g.', a: 1, fb: 'Gemessen wurde nur bis 70 °C. Darüber ist es eine Vermutung.' }, { t: 'Alle Salze lösen sich warm besser.', a: 1, fb: 'Gemessen wurde nur Kaliumnitrat. Kochsalz löst sich warm kaum besser.' }, { t: 'Von 0 °C bis 70 °C steigt die Löslichkeit ständig.', a: 0 }],
+          ok: 'Messdaten tragen nur im gemessenen Bereich und nur für den untersuchten Stoff. Alles darüber hinaus ist eine Hypothese, die man prüfen muss.' })
       }
     ]
   },
@@ -1717,6 +1955,32 @@ const ALLCOURSE = [
           ok: 'Methanol ist zusätzlich entzündbar, aber schon wenige Milliliter sind giftig. Eine Gefahrstoffdatenbank nennt alle Zeichen.' })
       },
       {
+        id: 'b4', pts: 2,
+        q: 'Ein Etikett für Brennspiritus. Was leistet welcher Teil?',
+        how: 'Tippe auf die Teile des Etiketts.',
+        scene: ctx => { const s = board(ctx, 420, 230, 'Etikett mit Piktogramm, Signalwort, Gefahrenhinweis und Sicherheitshinweis'), R = [];
+          s.append(sv('rect', { x: 20, y: 14, width: 380, height: 204, rx: 10, fill: '#eef2fb' })); tx(s, 210, 44, 'Brennspiritus', 'ink').setAttribute('style', 'font-weight:700;font-size:20px');
+          const part = (x, y, w, h, lab, f) => { const g = sv('g', {}), r = sv('rect', { x, y, width: w, height: h, rx: 6, fill: 'transparent', stroke: '#ffc52e', 'stroke-width': 3, opacity: 0 }); f(g); g.append(r); s.append(g); R.push(r); tap(g, () => { R.forEach(q => q.setAttribute('opacity', q === r ? 1 : 0)); ctx.cap(lab); }, lab); };
+          part(34, 58, 84, 84, 'Piktogramm', g => ghsIn(g, 'flamme', 76, 100, 78));
+          part(140, 70, 120, 34, 'Signalwort', g => tx(g, 200, 94, 'GEFAHR', 'ink').setAttribute('style', 'font-weight:800;font-size:22px'));
+          part(140, 116, 250, 30, 'H-Satz', g => tx(g, 146, 136, 'H: Flüssigkeit und Dampf leicht entzündbar.', 'ink sm', 'start'));
+          part(34, 160, 356, 30, 'P-Satz', g => tx(g, 40, 180, 'P: Von Hitze und offenen Flammen fernhalten.', 'ink sm', 'start'));
+          return s; },
+        ui: Task.match({ pairs: [['Piktogramm', 'zeigt auf einen Blick die Art der Gefahr'], ['Signalwort „Gefahr“', 'warnt vor schwerwiegender Gefahr'], ['H-Satz', 'beschreibt die Gefahr'], ['P-Satz', 'nennt die Schutzmaßnahme']],
+          ok: 'Das schwächere Signalwort heißt „Achtung“. H steht für das englische hazard (Gefahr), P für precaution (Vorsorge).' })
+      },
+      {
+        id: 'b3', pts: 2,
+        q: 'Wohin kommen die Reste nach dem Praktikum?',
+        how: 'Tippe auf einen Behälter.',
+        scene: ctx => { const s = board(ctx, 420, 200, 'Drei Entsorgungswege: Ausguss nach dem Neutralisieren, Behälter für Schwermetalle, Behälter für organische Lösemittel'), T = ['Verdünnte Säuren und Laugen: erst neutralisieren, dann ist es nur noch Salzwasser.', 'Für Lösungen mit Ionen von Kupfer, Silber, Blei und anderen Schwermetallen.', 'Für Benzin, Heptan, Ester und andere organische Flüssigkeiten.'];
+          [['Ausguss', '#7fb0ff'], ['Schwermetalle', '#dc8f50'], ['organische', '#c39bff']].forEach(([n, c], i) => { const x = 70 + i * 140, g = sv('g', {}); g.append(sv('path', { d: `M${x - 44} 50h88l-8 110h-72z`, fill: '#16213f', stroke: c, 'stroke-width': 3 }), sv('rect', { x: x - 50, y: 40, width: 100, height: 12, rx: 3, fill: c })); tx(g, x, 112, n, 'sm'); if (i === 2) tx(g, x, 130, 'Lösemittel', 'sm'); s.append(g); tap(g, () => ctx.cap(T[i]), n); });
+          tx(s, 210, 190, 'Tippe auf einen Behälter.', 'dim sm'); return s; },
+        ui: Task.classify({ cats: ['neutralisieren, dann Ausguss', 'Schwermetalle', 'organische Lösemittel'],
+          items: [{ t: 'verdünnte Salzsäure', a: 0 }, { t: 'Kupfersulfatlösung', a: 1 }, { t: 'Heptan', a: 2 }, { t: 'verdünnte Natronlauge', a: 0 }, { t: 'Silbernitratlösung', a: 1 }, { t: 'Reste von Fruchtester', a: 2 }],
+          ok: 'Schwermetall-Ionen und Lösemittel schaden Gewässern und Kläranlagen. Verdünnte Säuren und Laugen ergeben nach dem Neutralisieren nur noch Salzlösungen.' })
+      },
+      {
         id: 'b2', pts: 2,
         q: 'Biodiesel aus Raps? Ordne die Gesichtspunkte.',
         scene: ctx => { const s = board(ctx, 420, 180, 'Rapsfeld und Zapfsäule'), P = []; s.setAttribute('viewBox', '0 44 420 134'); for (let i = 0; i < 40; i++) { const c = sv('circle', { cx: 30 + (i % 10) * 18, cy: 60 + Math.floor(i / 10) * 20, r: 7, fill: '#f5e33a', style: 'transition:fill .4s' }); s.append(c); P.push(c); }
@@ -1726,6 +1990,45 @@ const ALLCOURSE = [
         ui: Task.classify({ cats: ['ökologisch', 'ökonomisch', 'sozial'],
           items: [{ t: 'CO₂-Bilanz', a: 0 }, { t: 'Preis pro Liter', a: 1 }, { t: 'Konkurrenz zu Nahrungsmitteln', a: 2 }, { t: 'Artenvielfalt auf dem Acker', a: 0 }],
           ok: 'Eine begründete Entscheidung wägt alle drei Seiten ab und legt offen, welche sie höher gewichtet.' })
+      }
+    ]
+  },
+  {
+    block: 0, title: 'Fachsprache und Modelle', sub: 'C10 1',
+    steps: [
+      {
+        id: 'v1', pts: 2,
+        q: 'Fachlich ist eine Säure ein Teilchen, das ein Proton abgeben kann. Säure-Teilchen oder saure Lösung?',
+        how: 'Schau mit der Lupe in den Zitronensaft.',
+        scene: ctx => { const s = board(ctx, 420, 220, 'Glas Zitronensaft, eine Lupe zeigt Oxonium-Ionen und Wassermoleküle'); beaker(s, 40, 60, 110, 130, '#f3eaa0', 0.7); tx(s, 95, 212, 'Zitronensaft', 'sm');
+          const L = sv('g', { style: 'transition:transform .6s;transform-origin:95px 140px' }); L.append(sv('circle', { cx: 290, cy: 110, r: 90, fill: '#101a3a', stroke: '#d4dcf0', 'stroke-width': 3 })); const r = RND(5); for (let i = 0; i < 9; i++) mol(L, 236 + (i % 3) * 52 + r() * 8, 66 + Math.floor(i / 3) * 44 + r() * 8, 'H2O', 8, { lab: false });
+          [[262, 98], [318, 140]].forEach(([x, y]) => { const g = sv('g', {}); atom(g, x, y, 11, 'O'); [[-1, 0.8], [1, 0.8], [0, -1.2]].forEach(([a, b]) => atom(g, x + a * 11, y + b * 9, 7, 'H', { lab: false })); tx(g, x + 20, y - 12, '+', 'y'); L.append(g); }); s.append(L, sv('line', { x1: 150, y1: 120, x2: 202, y2: 112, stroke: '#d4dcf0', 'stroke-width': 2, 'stroke-dasharray': '4 4' }));
+          const set = k => { L.style.transform = `scale(${(0.3 + 0.7 * k).toFixed(2)})`; L.style.opacity = k ? 1 : 0; ctx.cap(k >= 1 ? 'Gelb markiert: Oxonium-Ionen H₃O⁺. Sie sind die Säure-Teilchen.' : ''); };
+          slider(ctx, { label: 'Lupe', min: 0, max: 1, step: 0.25, value: 0, fmt: v => v ? Math.round(v * 100) + ' %' : 'aus', on: set }); set(0); return s; },
+        ui: Task.classify({ cats: ['Säure-Teilchen', 'saure Lösung'],
+          items: [{ t: 'Zitronensaft', a: 1 }, { t: 'HCl-Molekül', a: 0 }, { t: 'Essig', a: 1 }, { t: 'Oxonium-Ion H₃O⁺', a: 0 }, { t: 'Salzsäure', a: 1, fb: 'Salzsäure ist Chlorwasserstoff in Wasser gelöst, also eine saure Lösung.' }],
+          ok: 'Im Alltag heißen Zitronensaft und Essig „Säuren“. Fachlich sind es saure Lösungen; die Säure ist das Teilchen, das ein Proton abgibt.' })
+      },
+      {
+        id: 'v2', pts: 2,
+        q: 'Zink taucht in Kupfersulfatlösung. Ergänze die Gesamtgleichung aus den beiden Teilgleichungen.',
+        how: 'Kürze die Elektronen.',
+        scene: ctx => { const s = board(ctx, 420, 170, 'Zwei Teilgleichungen untereinander, die Elektronen werden gekürzt');
+          tx(s, 30, 50, 'Oxidation:', 'b sm', 'start'); tx(s, 30, 100, 'Reduktion:', 'g sm', 'start'); tx(s, 140, 50, 'Zn → Zn²⁺ +', '', 'start'); const e1 = tx(s, 252, 50, '2 e⁻', 'y', 'start'); const e2 = tx(s, 140, 100, '2 e⁻', 'y', 'start'); tx(s, 186, 100, '+ Cu²⁺ → Cu', '', 'start');
+          const X = [[250, 45, 290], [138, 95, 178]].map(([x, y, x2]) => { const l = sv('line', { x1: x, y1: y, x2, y2: y, stroke: '#ff5a5a', 'stroke-width': 3, opacity: 0, style: 'transition:opacity .4s' }); s.append(l); return l; });
+          sbtn(ctx, 'Elektronen kürzen', b => { b.disabled = true; X.forEach(l => l.setAttribute('opacity', 1)); [e1, e2].forEach(t => t.setAttribute('opacity', 0.4)); ctx.cap('Links und rechts stehen gleich viele Elektronen: Sie fallen weg.'); }); return s; },
+        ui: Task.slots({ html: 'Zn + [[0]] → [[1]] + Cu', chips: [C('Cu²⁺', 'Cu²⁺'), C('Zn²⁺', 'Zn²⁺'), C('2 e⁻', '2 e⁻'), C('Zn', 'Zn')], want: ['Cu²⁺', 'Zn²⁺'],
+          ok: 'In der Gesamtgleichung tauchen keine Elektronen auf. Abgegeben und aufgenommen werden gleich viele.' })
+      },
+      {
+        id: 'v3', pts: 2,
+        q: 'Im Wassermolekül hat das O-Atom die Oxidationszahl −II. Trägt es wirklich zwei negative Ladungen?',
+        how: 'Wechsle zwischen Modell und Wirklichkeit.',
+        scene: ctx => { const s = board(ctx, 420, 190, 'Wassermolekül mit Oxidationszahlen oder mit Teilladungen'); mol(s, 210, 90, 'H2O', 34);
+          const L = [tx(s, 210, 36, '', 'r'), tx(s, 150, 160, '', 'b'), tx(s, 270, 160, '', 'b')], set = m => { ['−II', '+I', '+I'].forEach((t, i) => { L[i].textContent = m ? ['δ−', 'δ+', 'δ+'][i] : t; }); ctx.cap(m ? 'Wirklich vorhanden: ungleich verteilte Elektronen, also Teilladungen.' : 'Modell: Alle Bindungselektronen werden dem O-Atom zugerechnet.'); }; let m = 0;
+          sbtn(ctx, 'Modell oder Wirklichkeit', () => { m = 1 - m; set(m); }); set(0); return s; },
+        ui: Task.mc({ opts: [{ t: 'Nein. Oxidationszahlen sind ein Rechenmodell: Die Bindungselektronen werden ganz dem elektronegativeren Atom zugerechnet.', ok: 1 }, { t: 'Ja, das O-Atom hat zwei Elektronen ganz aufgenommen.', fb: 'Dann wäre Wasser ein Salz aus Ionen. Die Elektronen werden geteilt, nur ungleich.' }, { t: 'Nein, das O-Atom ist völlig ungeladen.', fb: 'Es trägt eine negative Teilladung δ−, nur viel weniger als zwei ganze Ladungen.' }],
+          ok: 'Wirklich vorhanden sind nur Teilladungen. Das Modell bleibt nützlich: Mit Oxidationszahlen sieht man schnell, wo Elektronen übergehen.' })
       }
     ]
   },
