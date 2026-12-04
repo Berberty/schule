@@ -1533,11 +1533,12 @@ const ART = {
   },
   /* Laubbaum mit Stamm, dreiteiliger Krone, Licht von links oben, Schlagschatten */
   tree(x, y, s = 1, c = ['#2f7a44', '#3f9a56', '#6cc07a']) {
-    return sv('g', { transform: `translate(${x} ${y}) scale(${s})` },
-      sv('ellipse', { cx: 4, cy: 0, rx: 13, ry: 3, fill: '#06091a', 'fill-opacity': .25 }),
-      sv('path', { d: 'M-2 0V-14H2V0Z', fill: '#6b4a2a' }), sv('path', { d: 'M0 0V-14H2V0Z', fill: '#4a3220' }),
-      sv('circle', { cx: -6, cy: -18, r: 8, fill: c[0] }), sv('circle', { cx: 6, cy: -17, r: 8, fill: c[0] }), sv('circle', { cx: 0, cy: -26, r: 9.5, fill: c[1] }),
-      sv('circle', { cx: -5, cy: -19, r: 6.5, fill: c[1] }), sv('circle', { cx: -3, cy: -29, r: 4.5, fill: c[2], 'fill-opacity': .8 }), sv('circle', { cx: -8, cy: -21, r: 3, fill: c[2], 'fill-opacity': .6 }));
+    const g = sv('g', { transform: `translate(${x} ${y}) scale(${s})` }), dk = ART.mix(c[0], '#0d1a10', .35);
+    g.append(sv('ellipse', { cx: 4, cy: 0, rx: 13, ry: 3, fill: '#06091a', 'fill-opacity': .25 }), sv('path', { d: 'M-2 0V-14H2V0Z', fill: '#6b4a2a' }), sv('path', { d: 'M0 0V-14H2V0Z', fill: '#4a3220' }), sv('path', { d: 'M0 -12L-5 -18M1 -14L6 -20', stroke: '#5a3a20', 'stroke-width': 1.2 }));
+    // Krone aus vielen Blattballen: unten und rechts dunkler, oben links Licht
+    [[-7, -16, 7, dk], [7, -15, 7, dk], [0, -14, 6, dk], [-9, -22, 7, c[0]], [8, -21, 7.5, c[0]], [0, -21, 8, c[0]], [-4, -28, 7.5, c[1]], [5, -28, 7, c[1]], [0, -33, 6, c[1]], [-8, -24, 4.5, c[1]], [-5, -31, 4, c[2]], [-9, -25, 3, c[2]], [1, -35, 3.2, c[2]], [-2, -24, 3, c[2]]].forEach(([cx, cy, r, f], i) => g.append(sv('circle', { cx, cy, r, fill: f, 'fill-opacity': i > 9 ? .75 : 1 })));
+    [[-11, -18], [-6, -12], [10, -14], [12, -22], [4, -12], [-12, -26], [9, -30]].forEach(([cx, cy]) => g.append(sv('circle', { cx, cy, r: 2.2, fill: dk })));
+    return g;
   },
   /* Nadelbaum */
   fir(x, y, s = 1) {
@@ -1593,7 +1594,28 @@ Object.assign(ART, {
     const T = ART.mix(top, '#13244a', .55), M = ART.mix(top, '#4f76a8', .5), Bo = ART.mix(bot, '#b8cadb', .35);
     g.append(sv('rect', { x: 0, y: 0, width: 420, height: 250, fill: ART.lin(svg, 'himmel' + top.slice(1) + bot.slice(1), [[0, T], [.55, M], [1, Bo]]) }));
     if (sun) g.append(sv('circle', { cx: sun[0], cy: sun[1], r: 70, fill: ART.rad(svg, 'glanz', [[0, '#fff3d0', .55], [.3, '#ffe9b0', .18], [1, '#ffe9b0', 0]]) }), sv('circle', { cx: sun[0], cy: sun[1], r: 8, fill: '#fff6dc' }));
-    clouds.forEach(([x, y, s]) => g.append(ART.cloud(x, y, s)));
+    if (clouds && clouds.length) g.append(ART.clouds(svg, clouds.length > 1 ? .62 : .5));
+  },
+  /* Wolkenschicht aus fraktalem Rauschen: helle Oberseite, graue Unterseite, zum Horizont dünner */
+  clouds(svg, cover = .6, y0 = 0, h = 120) {
+    const f = ART.id(svg, 'wolkenF'), m = ART.id(svg, 'wolkenM'), fs = ART.id(svg, 'wolkenS');
+    if (!svg.querySelector('#' + f)) {
+      const mat = c => `0 0 0 0 ${c}  0 0 0 0 ${c}  0 0 0 0 ${c}  ${(3.2).toFixed(2)} 0 0 0 ${(-2.15 + cover * 1.2).toFixed(2)}`;
+      ART.defs(svg, sv('filter', { id: f, x: 0, y: 0, width: 1, height: 1, 'color-interpolation-filters': 'sRGB' }, sv('feTurbulence', { type: 'fractalNoise', baseFrequency: '.007 .022', numOctaves: 5, seed: 7 }), sv('feColorMatrix', { values: mat(1) }), sv('feGaussianBlur', { stdDeviation: .5 })),
+        sv('filter', { id: fs, x: 0, y: 0, width: 1, height: 1, 'color-interpolation-filters': 'sRGB' }, sv('feTurbulence', { type: 'fractalNoise', baseFrequency: '.007 .022', numOctaves: 5, seed: 7 }), sv('feColorMatrix', { values: '0 0 0 0 .55  0 0 0 0 .6  0 0 0 0 .7  3.2 0 0 0 ' + (-2.15 + cover * 1.2).toFixed(2) }), sv('feGaussianBlur', { stdDeviation: 1.2 })),
+        sv('mask', { id: m }, sv('rect', { x: 0, y: y0, width: 420, height: h, fill: ART.lin(svg, 'wolkenV', [[0, '#fff'], [.6, '#fff', .8], [1, '#fff', 0]]) })));
+    }
+    return sv('g', { mask: `url(#${m})` }, sv('rect', { x: 0, y: y0 + 3, width: 420, height: h, filter: `url(#${fs})`, opacity: .7 }), sv('rect', { x: 0, y: y0, width: 420, height: h, filter: `url(#${f})`, opacity: .95 }));
+  },
+  /* Oberfläche aus fraktalem Rauschen, beschnitten auf den Pfad d: gras, acker, fels, schnee, holz, wasser */
+  tex(svg, d, kind, op = 1, box = [0, 0, 420, 250]) {
+    const K = { gras: ['.05 .2', 4, '0 0 0 0 .14  0 0 0 0 .26  0 0 0 0 .08  2.3 0 0 0 -1', 3], hell: ['.04 .18', 3, '0 0 0 0 .78  0 0 0 0 .9  0 0 0 0 .5  2.6 0 0 0 -1.45', 5],
+      acker: ['.02 .45', 3, '0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  2 0 0 0 -.85', 8], fels: ['.05 .09', 5, '0 0 0 0 .18  0 0 0 0 .2  0 0 0 0 .26  2.4 0 0 0 -1.05', 2],
+      grat: ['.16 .04', 4, '0 0 0 0 .14  0 0 0 0 .15  0 0 0 0 .2  2.6 0 0 0 -1.05', 12], schnee: ['.06 .1', 4, '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.6 0 0 0 -1.2', 4], holz: ['.02 .4', 3, '0 0 0 0 .25  0 0 0 0 .15  0 0 0 0 .06  2 0 0 0 -.8', 6], wasser: ['.006 .1', 4, '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.2 0 0 0 -1.15', 9] }[kind];
+    const fid = ART.id(svg, 'tx' + kind); ART._n = (ART._n || 0) + 1; const cid = ART.id(svg, 'txc' + ART._n);
+    if (!svg.querySelector('#' + fid)) ART.defs(svg, sv('filter', { id: fid, x: 0, y: 0, width: 1, height: 1, 'color-interpolation-filters': 'sRGB' }, sv('feTurbulence', { type: 'fractalNoise', baseFrequency: K[0], numOctaves: K[1], seed: K[3] }), sv('feColorMatrix', { values: K[2] })));
+    ART.defs(svg, sv('clipPath', { id: cid }, sv('path', { d })));
+    return sv('g', { 'clip-path': `url(#${cid})` }, sv('rect', { x: box[0], y: box[1], width: box[2], height: box[3], filter: `url(#${fid})`, opacity: op }));
   },
   cloud(x, y, s = 1) {
     const g = sv('g', { transform: `translate(${x} ${y}) scale(${s})`, opacity: .92 });
@@ -1602,21 +1624,41 @@ Object.assign(ART, {
     g.append(sv('circle', { cx: 6, cy: -6, r: 7, fill: '#ffffff', 'fill-opacity': .55 }));
     return g;
   },
-  /* Alpenkette am Horizont mit Licht- und Schattenhängen und Schnee */
-  alps(svg, g, y = 130) {
-    const pk = [[-10, 0], [20, -26], [44, -12], [72, -40], [98, -20], [126, -46], [156, -18], [180, -30], [204, -12], [236, -36], [262, -16], [292, -42], [322, -20], [352, -34], [380, -14], [410, -28], [440, 0]];
-    const far = 'M' + pk.map(([x, h]) => `${x} ${y + h * .55 - 6}`).join('L') + `L440 ${y}L-10 ${y}Z`;
-    g.append(sv('path', { d: far, fill: '#9bb6d6', 'fill-opacity': .8 }));
-    const d = 'M' + pk.map(([x, h]) => `${x} ${y + h}`).join('L') + `L440 ${y + 10}L-10 ${y + 10}Z`;
-    g.append(sv('path', { d, fill: ART.lin(svg, 'fels', [[0, '#8fa4c0'], [1, '#6f86a8']]) }));
-    for (let i = 1; i < pk.length - 1; i++) {
-      const [x0, h0] = pk[i - 1], [x, h] = pk[i], [x1, h1] = pk[i + 1];
-      if (h < h0 && h < h1) {
-        g.append(sv('path', { d: `M${x} ${y + h}L${x1} ${y + h1}L${x + (x1 - x) * .35} ${y + 4}Z`, fill: '#4f6688', 'fill-opacity': .55 }));
-        const sn = Math.min(14, -h * .45);
-        g.append(sv('path', { d: `M${x} ${y + h}L${x - sn * .9} ${y + h + sn}L${x - sn * .3} ${y + h + sn * .7}L${x + sn * .2} ${y + h + sn * 1.05}L${x + sn * .9} ${y + h + sn * .8}Z`, fill: '#f6f9ff' }));
-      }
+  /* Alpenkette am Horizont: Grat aus Mittelpunktverschiebung, Licht von links, Schattenflanken, Schnee über der Schneegrenze, Dunst am Fuß */
+  alps(svg, g, y = 130, seed = 11) {
+    let q = seed; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    const ridge = (A, amp, rough) => { let P = A.map(([x, h]) => [x, y + h]); let a = amp; for (let k = 0; k < 5; k++) { const N = [P[0]]; for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i]; N.push([(x0 + x1) / 2 + (rnd() - .5) * (x1 - x0) * .25, (y0 + y1) / 2 - (rnd() - .5) * a], P[i]); } P = N; a *= rough; } return P; };
+    const far = ridge([[-10, -16], [40, -30], [96, -22], [150, -40], [214, -26], [262, -44], [318, -28], [372, -38], [430, -18]], 16, .55);
+    const near = ridge([[-10, -6], [34, -40], [78, -22], [118, -58], [160, -30], [196, -46], [236, -24], [282, -66], [330, -34], [372, -50], [430, -14]], 20, .58);
+    const D = (P, b) => 'M' + P.map(([x, h]) => `${x.toFixed(1)} ${h.toFixed(1)}`).join('L') + `L430 ${b}L-10 ${b}Z`;
+    // ferne Kette im Dunst
+    const df = D(far, y + 12); g.append(sv('path', { d: df, fill: ART.lin(svg, 'alpfern', [[0, '#b4c6de'], [1, '#c9d6e6']]) }));
+    const snF = 'M' + far.map(([x, h]) => `${x.toFixed(1)} ${Math.min(h, y - 30).toFixed(1)}`).join('L') + `L430 ${y - 30}L-10 ${y - 30}Z`; g.append(sv('path', { d: snF, fill: '#eef3fa', 'fill-opacity': .8 }));
+    // nahe Kette: Fels mit kräftiger Struktur
+    const dn = D(near, y + 14);
+    g.append(sv('path', { d: dn, fill: ART.lin(svg, 'fels', [[0, '#7d8598'], [.55, '#646f86'], [1, '#56647c']]) }), ART.tex(svg, dn, 'grat', .9), ART.tex(svg, dn, 'fels', .35));
+    // Schattenflanken: vom Gipfel bis zum tiefsten Punkt rechts davon (Licht von links)
+    for (let i = 3; i < near.length - 3; i++) {
+      const [x, h] = near[i]; if (!(h < y - 22 && near.slice(Math.max(0, i - 8), i + 9).every(p => p[1] >= h))) continue;
+      let j = i, lo = h; for (let k = i + 1; k < near.length && near[k][0] < x + 46; k++) if (near[k][1] > lo) { lo = near[k][1]; j = k; }
+      const seg = near.slice(i, j + 1), xe = seg[seg.length - 1][0];
+      g.append(sv('path', { d: 'M' + seg.map(([p, r]) => `${p.toFixed(1)} ${r.toFixed(1)}`).join('L') + `L${(xe - 4).toFixed(1)} ${y + 14}L${(x + (xe - x) * .15).toFixed(1)} ${y + 14}Z`, fill: '#1e2a44', 'fill-opacity': .38 }));
     }
+    // Schnee oberhalb der Schneegrenze, Rand durch Rauschen aufgelöst, im Schatten bläulich
+    const sl = y - 30, sw = x => sl + Math.sin(x * .131 + 1) * 6 + Math.sin(x * .373) * 3.5 + Math.sin(x * .71 + 2) * 2.5 + Math.max(0, Math.sin(x * .053 + .5)) * 8, sn = 'M' + near.map(([x, h]) => `${x.toFixed(1)} ${Math.min(h, sw(x)).toFixed(1)}`).join('L') + 'L' + near.slice().reverse().map(([x]) => `${x.toFixed(1)} ${sw(x).toFixed(1)}`).join('L') + 'Z';
+    const S = sv('g'); g.append(S);
+    S.append(sv('path', { d: sn, fill: ART.lin(svg, 'schneeV', [[0, '#ffffff'], [1, '#dbe4f0']], 1, 0) }), ART.tex(svg, sn, 'grat', .35));
+    for (let i = 3; i < near.length - 3; i++) {
+      const [x, h] = near[i]; if (!(h < y - 22 && near.slice(Math.max(0, i - 8), i + 9).every(p => p[1] >= h))) continue;
+      let j = i, lo = h; for (let k = i + 1; k < near.length && near[k][0] < x + 46; k++) if (near[k][1] > lo) { lo = near[k][1]; j = k; }
+      const seg = near.slice(i, j + 1), xe = seg[seg.length - 1][0];
+      S.append(sv('path', { d: 'M' + seg.map(([p, r]) => `${p.toFixed(1)} ${r.toFixed(1)}`).join('L') + `L${(xe - 4).toFixed(1)} ${sl + 10}L${(x + (xe - x) * .15).toFixed(1)} ${sl + 10}Z`, fill: '#8aa0c4', 'fill-opacity': .45 }));
+    }
+    g.append(sv('rect', { x: 0, y: y - 16, width: 420, height: 30, fill: ART.lin(svg, 'dunst', [[0, '#c9d8ea', 0], [1, '#c9d8ea', .6]]) }));
+    // bewaldete Voralpen vor der Felskette
+    let fd = `M-10 ${y + 14}`; for (let x = -10; x <= 430; x += 10) fd += `L${x} ${(y - 6 - 7 * Math.max(0, Math.sin(x * .021 + 1.3)) - 3 * Math.sin(x * .09)).toFixed(1)}`; fd += `L430 ${y + 14}Z`;
+    g.append(sv('path', { d: fd, fill: ART.lin(svg, 'voralp', [[0, '#4f6f62'], [1, '#3f5e48']]) }), ART.tex(svg, fd, 'gras', .7));
+    for (let x = -6; x < 426; x += 3.2 + rnd() * 2.4) { const top = y - 6 - 7 * Math.max(0, Math.sin(x * .021 + 1.3)) - 3 * Math.sin(x * .09); g.append(sv('path', { d: `M${x.toFixed(1)} ${(top - 3 - rnd() * 2).toFixed(1)}l2 4.5h-4z`, fill: '#33503e', 'fill-opacity': .85 })); }
   },
   /* sanfte Hügel des Vorlands */
   hills(svg, g, y, c1 = '#7fae5e', c2 = '#5f9a4a') {
@@ -1774,10 +1816,14 @@ function scape(self, clouds = [[316, 92, .7], [384, 74, .55]]) {
   const g = sv('g', { 'clip-path': `url(#${id})` }); self.g.append(g);
   ART.sky(svg, g, '#4a7fc0', '#d3e6f5', [356, 40], clouds);
   ART.alps(svg, g, 132);
-  g.append(sv('path', { d: 'M0 150C70 136 140 142 210 138S340 146 420 136V250H0Z', fill: '#6f9a5a' }));
-  for (let i = 0; i < 14; i++) g.append(ART.fir(250 + i * 9 + (i % 3) * 2, 146 - (i % 4), .42));
-  [[16, 151, .4], [26, 153, .52], [40, 150, .44], [52, 152, .36], [64, 149, .5], [80, 151, .42], [92, 148, .34], [150, 146, .38], [162, 147, .3]].forEach(([x, y, s]) => g.append(ART.tree(x, y, s, ['#3e7f46', '#4f9a56', '#7cc07a'])));
-  g.append(sv('path', { d: 'M0 162C90 152 170 160 250 154S370 160 420 152V250H0Z', fill: '#577f48' }));
+  const h1 = 'M0 150C70 136 140 142 210 138S340 146 420 136V250H0Z', h2 = 'M0 162C90 152 170 160 250 154S370 160 420 152V250H0Z';
+  g.append(sv('path', { d: h1, fill: '#6f9a5a' }), ART.tex(svg, h1, 'gras', .55));
+  // Waldstücke als Gruppen, nach hinten kleiner
+  const rw = RND(29), W2 = [];
+  [[236, 312, 14], [330, 372, 7]].forEach(([a, b, n]) => { for (let i = 0; i < n; i++) { const x = a + rw() * (b - a), y = 143 + rw() * 7; W2.push([y, () => ART.fir(x, y, .3 + (y - 140) * .02)]); } });
+  [[10, 70, 8], [140, 170, 3]].forEach(([a, b, n]) => { for (let i = 0; i < n; i++) { const x = a + rw() * (b - a), y = 146 + rw() * 7; W2.push([y, () => ART.tree(x, y, .28 + (y - 144) * .025, ['#3e7f46', '#4f9a56', '#7cc07a'])]); } });
+  W2.sort((p, q) => p[0] - q[0]).forEach(([, f]) => g.append(f()));
+  g.append(sv('path', { d: h2, fill: '#577f48' }), ART.tex(svg, h2, 'gras', .65), ART.tex(svg, h2, 'hell', .35));
   return g;
 }
 const PLATE = () => sv('rect', { class: 'plate', x: 14, y: 14, width: 262, height: 86, rx: 9, fill: '#0f1838', 'fill-opacity': .7, stroke: '#3a4670', 'stroke-width': .8 });
@@ -1808,12 +1854,16 @@ class Village {
       let X = -120, i = 0;
       while (X < 540) { const w = 22 + (i * 7) % 12; g.append(ART.field([[q(X), top], [q(X + w), top], [X + w, bot], [X, bot]], C[(i * 3) % 7], 3, '#06091a', .1)); X += w; i++; }
       for (let X2 = -120; X2 < 540; X2 += 28) g.append(sv('path', { d: `M${q(X2)} ${top}L${X2} ${bot}`, stroke: '#4f7a3a', 'stroke-width': .8, 'stroke-opacity': .5 }));
+      g.append(ART.tex(this.svg, `M0 ${top}H420V${bot + 6}H0Z`, 'acker', .5), ART.tex(this.svg, `M0 ${top}H420V${bot + 6}H0Z`, 'gras', .3));
       // Feldweg ins Dorf
       g.append(sv('path', { d: `M150 ${bot}L196 ${top}H204L170 ${bot}Z`, fill: '#cdb68a' }), sv('path', { d: `M156 ${bot}L198 ${top}M164 ${bot}L202 ${top}`, stroke: '#a88f62', 'stroke-width': .7 }));
       // Dorf: viele kleine Bauernhöfe um die Kirche
-      [[22, 182, .62], [66, 180, .6], [112, 183, .64], [238, 181, .62], [284, 183, .64], [330, 180, .6], [372, 182, .62]].forEach(([x, y, s], i) => g.append(ART.farmhouse(x, y, s, { flowers: i % 2 === 0 })));
-      g.append(ART.church(176, 186, .78));
-      [[52, 186], [100, 188], [224, 187], [318, 186], [362, 188]].forEach(([x, y], i) => g.append(ART.tree(x, y, .5)));
+      // Höfe locker verstreut, hinten kleiner, mit Obstbäumen und Hausbäumen dazwischen
+      const items = [];
+      [[14, 176], [52, 186], [92, 174], [124, 191], [236, 178], [262, 193], [298, 175], [334, 187], [372, 178], [392, 194]].forEach(([x, y], i) => items.push([y, () => ART.farmhouse(x, y, .4 + (y - 170) * .016, { flowers: i % 3 === 0 })]));
+      [[44, 174, .32], [84, 183, .36], [116, 172, .3], [150, 189, .42], [230, 189, .4], [290, 186, .38], [326, 174, .3], [364, 190, .44], [404, 176, .32], [70, 172, .28], [256, 172, .28]].forEach(([x, y, sc], i) => items.push([y - .5, () => ART.tree(x, y, sc, i % 3 ? ['#2f7a44', '#3f9a56', '#6cc07a'] : ['#3a7a3a', '#5a9a46', '#9cc46a'])]));
+      items.push([186, () => ART.church(176, 186, .78)]);
+      items.sort((a, b) => a[0] - b[0]).forEach(([, f]) => g.append(f()));
       // Heumandl auf der Wiese, Kühe, Pferdewagen
       [[40, 214], [58, 220], [78, 212], [96, 226], [116, 218]].forEach(([x, y], i) => g.append(ART.heumandl(x, y, .7 + (y - 210) * .02)));
       [[300, 212, .8], [330, 222, .9, 1], [362, 214, .8]].forEach(([x, y, s, f]) => g.append(ART.cow(x, y, s, !!f)));
@@ -1822,6 +1872,7 @@ class Village {
     } else {
       // wenige große Felder mit Fahrspuren
       [[-140, 60, '#d9c472', 14], [60, 160, '#93c25f', 10], [160, 300, '#c9a86c', 12], [300, 560, '#7fb05a', 9]].forEach(([a, b, c, n]) => g.append(ART.field([[q(a), top], [q(b), top], [b, bot], [a, bot]], c, n, '#06091a', .13)));
+      g.append(ART.tex(this.svg, `M0 ${top}H420V${bot + 6}H0Z`, 'acker', .5), ART.tex(this.svg, `M0 ${top}H420V${bot + 6}H0Z`, 'gras', .3));
       // Straße zur Stadt
       g.append(sv('path', { d: `M250 ${bot + 4}C260 216 300 200 430 192V202C320 208 290 222 290 ${bot + 4}Z`, fill: '#5a606c' }), sv('path', { d: `M270 ${bot + 4}C276 220 310 204 430 197`, fill: 'none', stroke: '#f4f1ea', 'stroke-width': 1.1, 'stroke-dasharray': '6 6' }));
       g.append(ART.car(330, 210, '#3f7fd9', .9), ART.car(392, 203, '#d94c3d', .8, true), ART.car(286, 232, '#e8e2cf', 1));
@@ -2149,6 +2200,7 @@ class Farms {
       g.append(ART.field([[q(-200), top], [q(620), top], [620, bot], [-200, bot]], '#cfc070', 1));
       for (let X = -200; X < 620; X += 9) g.append(sv('path', { d: `M${q(X).toFixed(1)} ${top}L${X} ${bot}`, stroke: '#8fa04a', 'stroke-width': .9, 'stroke-opacity': .75 }));
       for (let X = -196; X < 620; X += 9) g.append(sv('path', { d: `M${q(X).toFixed(1)} ${top}L${X} ${bot}`, stroke: '#eadf96', 'stroke-width': .5, 'stroke-opacity': .7 }));
+      g.append(ART.tex(this.svg, `M0 ${top}H420V${bot + 6}H0Z`, 'acker', .45));
       // großer Betrieb: zwei Hallen, Silos
       g.append(ART.hall(214, 186, 70, 22), ART.hall(292, 187, 56, 18, { solar: true }), ART.silo(360, 187, 36, 6.5), ART.silo(376, 187, 32, 6), ART.silo(391, 187, 28, 5.5));
       g.append(ART.farmhouse(150, 184, .62));
@@ -2164,6 +2216,7 @@ class Farms {
     } else {
       // mehrere kleine Felder mit verschiedenen Pflanzen
       [[-140, 30, '#d9c472', 6], [30, 150, '#93c25f', 5], [176, 250, '#c9a86c', 4], [250, 560, '#8cc06a', 1]].forEach(([a, b, c, n]) => g.append(ART.field([[q(a), top], [q(b), top], [b, bot], [a, bot]], c, n, '#06091a', .12)));
+      g.append(ART.tex(this.svg, `M0 ${top}H420V${bot + 6}H0Z`, 'acker', .45), ART.tex(this.svg, `M0 ${top}H420V${bot + 6}H0Z`, 'gras', .3));
       // Blühstreifen zwischen zwei Feldern
       const L = (X, t) => q(X) + (X - q(X)) * t;
       g.append(ART.field([[q(150), top], [q(176), top], [176, bot], [150, bot]], '#7fae52', 1));
