@@ -333,7 +333,7 @@ const WEITER = wo => `<p class="sm weiter">Die Messung bleibt offen: Jeder weite
 /* ---------- Experimente Mathematik: Messlabor ----------
    c: { teile:[[key,label]…] (ein oder zwei Reihen), stufen?:{ name, opt:[[wert,label]…], start, neu? }, x:{ name, min, max, step, start?, text(st) },
         X:{ sym, einheit, nk }, Y:{ sym, einheit, nk }, punkt(st) → { X, Y } oder { fehlt:'…' }, szene(st, punkt) → SVG,
-        dia:{ kopf, titel, xmax, xt, ymax, yt, ymin? }, fit:{ key:{ art:'gerade'|'ausgleich'|'hyperbel'|'parabel'|'linie'|'punkte' } }, min, minText,
+        dia:{ kopf, titel, xmax, xt, ymax, yt, ymin? }, fit:{ key:{ art:'gerade'|'ausgleich'|'hyperbel'|'parabel'|'expo'|'linie'|'punkte' } }, min, minText,
         quot?:{ kopf, f(X,Y), nk, text, fmt?(X,Y) }, zusatz?(d) → HTML über den Fragen, aktion?:{ name, tun(st) }, x darf fehlen (dann nur Stufen), fragen, echt:{ intro, mat, schritte, sicher?, xlab, ylab, xlo, xhi, ylo, yhi, urteil(liste) → HTML, ohne?: true (keine Eingabe eigener Werte) } } */
 const RUHE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DREI = (x, y, c) => `<path d="M${P2(x, y - 5.8)}L${P2(x + 5.4, y + 4)}L${P2(x - 5.4, y + 4)}z" fill="${c}" stroke="#0b1022"/>`;
@@ -364,6 +364,7 @@ function MLAB(root, c) {
       else if (f.art === 'parabel' && p.length >= 3) { const S = k2 => sum(p, x => Math.pow(x, k2)), R = k2 => sum(p, x => Math.pow(x, k2) * y(x)), A = [[S(4), S(3), S(2), R(2)], [S(3), S(2), S(1), R(1)], [S(2), S(1), p.length, R(0)]];
         for (let i = 0; i < 3; i++) { let m = i; for (let r = i + 1; r < 3; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r; [A[i], A[m]] = [A[m], A[i]]; for (let r = 0; r < 3; r++) if (r !== i) { const q0 = A[r][i] / A[i][i]; for (let k2 = i; k2 < 4; k2++) A[r][k2] -= q0 * A[i][k2]; } }
         const a2 = A[0][3] / A[0][0], b2 = A[1][3] / A[1][1], c2 = A[2][3] / A[2][2]; s += kurve(x => a2 * x * x + b2 * x + c2, col); }
+      else if (f.art === 'expo' && p.filter(x => y(x) > 0).length >= 2) { const pp = p.filter(x => y(x) > 0), n = pp.length, sx = sum(pp, x => x), sy = sum(pp, x => Math.log(y(x))), sxx = sum(pp, x => x * x), sxy = sum(pp, x => x * Math.log(y(x))), m = (n * sxy - sx * sy) / (n * sxx - sx * sx), t = (sy - m * sx) / n; s += kurve(x => Math.exp(m * x + t), col); }
       else if (f.art === 'linie' && p.length >= 3) s += `<path d="${p.map((x, n) => (n ? 'L' : 'M') + P2(X(x), Y(Math.max(ax.ymin, Math.min(y(x), ax.ymax))))).join('')}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="6 4"/>`; });
     xs(T[0][0]).forEach(x => { s += `<circle cx="${X(x).toFixed(1)}" cy="${Y(st.d[T[0][0]][x]).toFixed(1)}" r="4.6" fill="${CY}" stroke="#0b1022"/>`; });
     if (zwei) xs(T[1][0]).forEach(x => { s += `<rect x="${(X(x) - 4.4).toFixed(1)}" y="${(Y(st.d[T[1][0]][x]) - 4.4).toFixed(1)}" width="8.8" height="8.8" fill="${CB}" stroke="#0b1022"/>`; });
@@ -619,6 +620,80 @@ LABS.push(
     wozu: 'Wie viel Leder braucht ein Fußball, wie viel Farbe ein Gastank, wie viel Wärme verliert ein kugelförmiger Speicher? Eine gekrümmte Fläche lässt sich nicht mit dem Lineal ausmessen. Die Schale einer Orange zeigt, wie groß sie ist.',
     los: ['Stelle mit dem Regler den Durchmesser der Frucht ein.', 'Lies ab, welche Fläche die ausgelegte Schale bedeckt, und trage den Messwert ein.', 'Miss mindestens fünf verschieden große Früchte.'],
     dahinter: `Die Oberfläche einer Kugel ist genau viermal so groß wie der Kreis durch ihren Mittelpunkt: ${M('O = 4 · π · r²')}. Die Werte am Bildschirm sind mit ${M('π ≈ 3,1')} gerechnet. Beweisen lässt sich die Formel erst mit Methoden der Oberstufe; die Schale macht sie sichtbar.` });
+LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
+/* ---------- Mathematik 10: Stratosphärenflug (Dezember 2026) ----------
+   Darstellung nach dem Muster der Demonstrationsexperimente: Verläufe, Glanzlichter, Anzeige mit kleinem Diagramm, Zeile unter dem Bild.
+   Modell: barometrische Höhenformel bei gleichbleibender Temperatur, Halbwertshöhe 5,5 km, Druck am Boden 1000 hPa. */
+const BALLON_P = h => Math.round(1000 * Math.pow(0.5, h / 5.5) * 10) / 10;
+const BALLON_DEFS = `<defs>
+  <linearGradient id="bsky" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="218"><stop offset="0" stop-color="#01020a"/><stop offset=".42" stop-color="#040b22"/><stop offset=".62" stop-color="#0b2658"/><stop offset=".82" stop-color="#1f5fa8"/><stop offset="1" stop-color="#63a8dc"/></linearGradient>
+  <radialGradient id="bhul" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".96"/><stop offset=".3" stop-color="#eef4ff" stop-opacity=".62"/><stop offset="1" stop-color="#a9c2ee" stop-opacity=".3"/></radialGradient>
+  <linearGradient id="bbox" x1="0" x2="1"><stop offset="0" stop-color="#b9c0cf"/><stop offset=".45" stop-color="#f6f8fc"/><stop offset="1" stop-color="#aeb6c7"/></linearGradient>
+  <linearGradient id="bberg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d5a4c"/><stop offset="1" stop-color="#16261f"/></linearGradient>
+  <linearGradient id="bger" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3350"/><stop offset="1" stop-color="#171d33"/></linearGradient>
+  <clipPath id="bclip"><rect x="8" y="14" width="184" height="218" rx="8"/></clipPath>
+</defs>`;
+/* feste Zufallsfolge für Sterne und Luftteilchen: bei jedem Bild dieselben Orte */
+const BALLON_ZF = seed => { let s = seed; return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }; };
+const BALLON_LUFT = (() => { const z = BALLON_ZF(7), l = []; while (l.length < 230) { const h = -8 * Math.log(1 - z()), x = 34 + z() * 152; if (h < 61) l.push([x, h]); } return l; })();
+const BALLON_STERNE = (() => { const z = BALLON_ZF(31), l = []; for (let i = 0; i < 46; i++) l.push([12 + z() * 176, 18 + z() * 96, 0.4 + z() * 0.7]); return l; })();
+const BALLON_TEIL = ['', 'die Hälfte', 'ein Viertel', 'ein Achtel', 'ein Sechzehntel', '1/32', '1/64'];
+const BALLON = { teile: [['B', 'Sonde']], min: 6,
+  x: { name: 'Höhe der Sonde', min: 0, max: 33, step: 0.5, start: 0, text: st => st.x === 0 ? 'Die Sonde steht am Startplatz. Lass sie mit dem Regler steigen und lies den Luftdruck ab.' : `Die Sonde ist <b>${D(st.x, 1)} km</b> über dem Startplatz. Der Ballon dehnt sich aus, weil der Druck außen sinkt.` },
+  X: { sym: 'h', einheit: 'km', nk: 1 }, Y: { sym: 'p', einheit: 'hPa', nk: 1 },
+  punkt: st => ({ X: st.x, Y: BALLON_P(st.x) }),
+  szene: (st, p) => { const h = st.x, Yh = v => 214 - v * 3.2, bx = 112, r = 7 * Math.pow(2, h / 16.5), ys = Yh(h) - 6, yb = ys - 20 - r * 1.06; let s = BALLON_DEFS;
+    /* Himmel im Querschnitt: unten dicht und blau, oben dünn und schwarz */
+    let g = `<rect x="8" y="14" width="184" height="218" fill="url(#bsky)"/>`;
+    BALLON_STERNE.forEach(([x, y, q]) => { g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(q * 0.9).toFixed(2)}" fill="#fff" opacity="${(q * (1 - (y - 18) / 110)).toFixed(2)}"/>`; });
+    BALLON_LUFT.forEach(([x, v]) => { g += `<circle cx="${x.toFixed(1)}" cy="${Yh(v).toFixed(1)}" r=".95" fill="#e6f1ff" opacity=".5"/>`; });
+    /* Wolken, Gebirge, Verkehrsflugzeug als Maßstab */
+    g += `<g fill="#fff" opacity=".2"><ellipse cx="62" cy="${Yh(3)}" rx="26" ry="4.5"/><ellipse cx="78" cy="${Yh(3.8)}" rx="16" ry="3.6"/><ellipse cx="160" cy="${Yh(5.2)}" rx="22" ry="3.8"/><ellipse cx="146" cy="${Yh(1.6)}" rx="18" ry="3"/></g>`;
+    g += `<path d="M8 232V${Yh(0.4)}L30 ${Yh(1.7)}L44 ${Yh(0.9)}L58 ${Yh(2.9)}L70 ${Yh(1.5)}L88 ${Yh(0.6)}L120 ${Yh(0.2)}L192 ${Yh(0)}V232Z" fill="url(#bberg)"/><path d="M54 ${Yh(2.4)}L58 ${Yh(2.9)}L62 ${Yh(2.3)}Z" fill="#eef4ff" opacity=".85"/>`;
+    g += `<g transform="translate(160 ${Yh(11)})" fill="#eef4ff" opacity=".9"><path d="M-9 0L7 -1.2Q10 0 7 1.2Z"/><path d="M-1 0L-5 -5H-3L3 0L-3 5H-5Z"/><path d="M-9 0L-11 -3H-9.6L-7 0Z"/></g><path d="M118 ${Yh(11)}H150" stroke="#fff" stroke-opacity=".28" stroke-width="1.2" stroke-linecap="round"/>`;
+    s += `<g clip-path="url(#bclip)">${g}</g><rect x="8" y="14" width="184" height="218" rx="8" fill="none" stroke="#3a4670"/>`;
+    /* Höhenskala links */
+    for (let v = 0; v <= 30; v += 5) s += `<path d="M8 ${Yh(v)}h${v % 10 ? 4 : 7}" stroke="#eef4ff" stroke-opacity=".8"/>` + (v % 10 ? '' : TX(18, Yh(v) + 3, v, 'start', '#eef4ff', 8.5));
+    s += TX(18, Yh(33) - 6, 'km', 'start', '#eef4ff', 8.5) + TX(172, Yh(11) + 11, '11 km', 'middle', '#eef4ff', 8) + TX(60, Yh(2.9) - 4, 'Alpen', 'middle', '#eef4ff', 8);
+    /* Ballon mit Sonde: Hülle, Glanzlicht, Schnur, Fallschirm, Kiste mit Kamera und Antenne */
+    let b = `<path d="M${bx} ${(ys - 18).toFixed(1)}V${(ys - 4).toFixed(1)}" stroke="#eef4ff" stroke-width=".8"/>`;
+    b += `<path d="M${bx - 3.2} ${(ys - 12).toFixed(1)}Q${bx} ${(ys - 18).toFixed(1)} ${bx + 3.2} ${(ys - 12).toFixed(1)}L${bx} ${(ys - 7.5).toFixed(1)}Z" fill="#e0463b" stroke="#7a1d16" stroke-width=".5"/>`;
+    b += `<ellipse cx="${bx}" cy="${yb.toFixed(1)}" rx="${r.toFixed(1)}" ry="${(r * 1.06).toFixed(1)}" fill="url(#bhul)" stroke="#f4f8ff" stroke-opacity=".85" stroke-width=".9"/><path d="M${bx - 2} ${(yb + r * 1.04).toFixed(1)}L${bx} ${(yb + r * 1.06 + 3.4).toFixed(1)}L${bx + 2} ${(yb + r * 1.04).toFixed(1)}Z" fill="#dfe8fb"/>`;
+    b += `<ellipse cx="${(bx - r * 0.36).toFixed(1)}" cy="${(yb - r * 0.42).toFixed(1)}" rx="${(r * 0.2).toFixed(1)}" ry="${(r * 0.3).toFixed(1)}" fill="#fff" opacity=".75" transform="rotate(-28 ${(bx - r * 0.36).toFixed(1)} ${(yb - r * 0.42).toFixed(1)})"/><path d="M${(bx + r * 0.62).toFixed(1)} ${(yb - r * 0.5).toFixed(1)}Q${(bx + r * 0.9).toFixed(1)} ${yb.toFixed(1)} ${(bx + r * 0.6).toFixed(1)} ${(yb + r * 0.56).toFixed(1)}" stroke="#fff" stroke-opacity=".35" stroke-width="1" fill="none"/>`;
+    b += `<rect x="${bx - 6}" y="${(ys - 4).toFixed(1)}" width="12" height="9" rx="1.6" fill="url(#bbox)" stroke="#6b7590" stroke-width=".6"/><rect x="${bx - 6}" y="${(ys + 0.4).toFixed(1)}" width="12" height="2" fill="#ff9a2a"/><circle cx="${bx + 2.6}" cy="${(ys - 1.6).toFixed(1)}" r="1.3" fill="#10172c" stroke="#8a93a6" stroke-width=".4"/><path d="M${bx - 4} ${(ys + 5).toFixed(1)}v5" stroke="#dfe4ee" stroke-width=".7"/>`;
+    s += RUHE ? `<g>${b}</g>` : `<g>${b}<animateTransform attributeName="transform" type="rotate" values="-1.6 ${bx} ${yb.toFixed(1)};1.6 ${bx} ${yb.toFixed(1)};-1.6 ${bx} ${yb.toFixed(1)}" dur="5s" repeatCount="indefinite"/></g>`;
+    s += `<path d="M${bx + 9} ${ys.toFixed(1)}H190" stroke="${CY}" stroke-width=".9" stroke-dasharray="3 3" opacity=".8"/>`;
+    /* Anzeige der Sonde mit kleinem Diagramm der eingetragenen Messwerte */
+    const gx = 222, gy = 198, X = v => gx + v * 76 / 33, Y = v => gy - v * 96 / 1000;
+    s += `<rect x="200" y="14" width="112" height="218" rx="8" fill="url(#bger)" stroke="#6b7590"/>` + TX(256, 29, 'Messwerte der Sonde', 'middle', '#cfd8ee', 9);
+    s += `<rect x="210" y="35" width="92" height="22" rx="4" fill="#04101c" stroke="#2c3b66"/>` + TX(256, 51, `${D(h, 1)} km`, 'middle', CG, 13) + `<rect x="210" y="61" width="92" height="22" rx="4" fill="#04101c" stroke="#2c3b66"/>` + TX(256, 77, `${D(p.Y, 1)} hPa`, 'middle', CG, 13);
+    for (const v of [0, 500, 1000]) s += `<path d="M${gx} ${Y(v)}H${gx + 76}" stroke="#39456e" stroke-width=".7"/>` + TX(gx - 3, Y(v) + 3, v, 'end', '#cfd8ee', 7.5);
+    for (const v of [0, 11, 22, 33]) s += `<path d="M${X(v).toFixed(1)} ${gy}v3" stroke="#cfd8ee" stroke-width=".7"/>` + TX(X(v).toFixed(1), gy + 11, v, 'middle', '#cfd8ee', 7.5);
+    s += `<path d="M${gx} ${Y(1000) - 4}V${gy}H${gx + 80}" stroke="#cfd8ee" stroke-width="1" fill="none"/>` + TX(gx + 80, gy + 21, 'h in km', 'end', '#cfd8ee', 7.5) + TX(206, Y(1000) - 8, 'p in hPa', 'start', '#cfd8ee', 7.5);
+    Object.keys(st.d.B).map(Number).forEach(v => { s += `<circle cx="${X(v).toFixed(1)}" cy="${Y(st.d.B[v]).toFixed(1)}" r="2.3" fill="${CY}"/>`; });
+    s += `<circle cx="${X(h).toFixed(1)}" cy="${Y(p.Y).toFixed(1)}" r="3.6" fill="none" stroke="${CG}" stroke-width="1.2"/>`;
+    /* Zeile unter dem Bild */
+    const k = h > 0 && Math.abs(h / 5.5 - Math.round(h / 5.5)) < 1e-9 ? Math.round(h / 5.5) : 0;
+    s += `<rect x="8" y="238" width="304" height="22" rx="5" fill="#1a2444"/>` + TX(160, 253, h === 0 ? 'Am Startplatz: 1000 hPa' : `${D(h, 1)} km Höhe: ${D(p.Y, 1)} hPa${k ? ', ' + BALLON_TEIL[k] + ' des Drucks am Boden' : ''}`, 'middle', '#dfe6fa', 11);
+    return SK(s, 320, 264, 'Ein Wetterballon mit Sonde steigt durch die Lufthülle; rechts zeigt eine Anzeige Höhe und Luftdruck sowie ein Diagramm der eingetragenen Messwerte'); },
+  dia: { kopf: 'Luftdruck über der Höhe', titel: 'Luftdruck über der Höhe der Sonde', xmax: 33, xt: 5.5, ymax: 1000, yt: 200 }, fit: { B: { art: 'expo' } },
+  minText: 'Für die Auswertung brauchst du mindestens sechs Höhen. Nimm 0 km, 5,5 km, 11 km und 16,5 km dazu.',
+  quot: { kopf: M('p : 1000 hPa'), f: (x, y) => y / 1000, nk: 3, ab0: true },
+  fragen: [
+    { q: 'In welcher Höhe ist der Luftdruck auf die Hälfte gefallen?', num: 5.5, tol: 0.01, unit: 'km', tip: 'Die Hälfte von 1000 hPa sind 500 hPa. Suche die Höhe mit dem Regler.', ok: 'In 5,5 km Höhe. Die Hälfte der Luft liegt also unterhalb dieser Höhe, niedriger als die höchsten Berge der Erde.' },
+    { q: 'Wie groß ist der Luftdruck in 11 km Höhe, der Reiseflughöhe der Verkehrsflugzeuge?', num: 250, tol: 1, unit: 'hPa', tip: 'Stelle 11 km ein und trage den Messwert ein.', ok: `250 hPa: Von 5,5 km auf 11 km halbiert sich der Druck noch einmal. Deshalb braucht ein Verkehrsflugzeug eine Druckkabine.`, no: [[0, 'Der Druck fällt nicht gleichmäßig. Er halbiert sich alle 5,5 km, null wird er nie.']] },
+    { q: `Welche Gleichung beschreibt den Luftdruck (${M('h')} in km, ${M('p')} in hPa)?`, opt: [[M('p = 1000 · 0,5<sup>h : 5,5</sup>'), null], [M('p = 1000 − 91 · h'), 'Dann wäre der Druck in 11 km Höhe null. Dort fliegen aber Flugzeuge, und die Sonde misst 250 hPa.'], [M('p = 1000 : h'), 'Dann wäre der Druck schon in 2 km Höhe halbiert, und am Boden ließe er sich gar nicht berechnen.']], ok: `Gleiche Höhenschritte, gleicher Faktor: Das ist eine exponentielle Abnahme. Die Spalte ${M('p : 1000 hPa')} zeigt 0,5, dann 0,25, dann 0,125.` },
+    { q: `In welcher Höhe misst die Sonde 100 hPa, ein Zehntel des Drucks am Boden? Löse ${M('0,5<sup>h : 5,5</sup> = 0,1')}.`, num: 18.3, tol: 0.25, unit: 'km', tip: `Logarithmieren: ${M('h : 5,5 = lg 0,1 : lg 0,5')}. Mit dem Regler findest du die Höhe ungefähr.`, ok: `${M('h = 5,5 · lg 0,1 : lg 0,5')}, das sind ${M('5,5 · 3,32 ≈ 18,3')}, also rund 18,3 km. Der Logarithmus beantwortet die Frage nach dem Exponenten.` },
+    { q: 'Halbiert sich der Druck, so verdoppelt sich das Volumen des Ballons (bei gleicher Temperatur). Auf das Wievielfache ist es in 22 km Höhe gewachsen?', num: 16, tol: 0, unit: 'fach', tip: '22 km sind vier Halbwertshöhen. Wie oft hat sich das Volumen verdoppelt?', ok: `${M('2 · 2 · 2 · 2 = 16')}. Der Durchmesser wächst dabei nur auf etwa das 2,5-Fache. Irgendwann reißt die Hülle, und die Sonde kommt am Fallschirm zurück.`, no: [[4, 'Vier Halbwertshöhen bedeuten viermal verdoppeln, nicht mal 4.'], [8, 'Bis 22 km sind es vier Halbwertshöhen: 5,5 km, 11 km, 16,5 km und 22 km.']] },
+  ],
+  echt: { ohne: true, intro: 'Den Anfang der Kurve kannst du selbst messen: Viele Handys haben einen Drucksensor. Die kostenlose App phyphox der RWTH Aachen zeigt seinen Wert an. Eigene Werte brauchst du hier nicht einzutragen, denn im Diagramm lägen sie alle ganz links.',
+    mat: ['ein Handy mit Drucksensor und die App phyphox (Menüpunkt „Druck“)', 'ein Haus mit mehreren Stockwerken, einen Aussichtsturm oder einen Hügel', 'für den Versuch ohne Handy: eine leere Plastikflasche mit Schraubverschluss'],
+    schritte: ['Lies den Luftdruck unten ab und notiere ihn. Warte dabei, bis sich die Anzeige beruhigt hat.', 'Gehe nach oben und lies wieder ab. Schätze den Höhenunterschied: Ein Stockwerk ist etwa 3 m hoch.', 'Vergleiche mit der Gleichung: Nahe am Boden fällt der Druck um rund 1 hPa je 8 m. Passt dein Messwert dazu?', 'Ohne Handy: Verschließe die leere Flasche bei einem Ausflug auf einem Berg oder Pass fest und sieh sie dir im Tal an. Der höhere Druck im Tal drückt sie zusammen.'] } };
+
+LABS.push({ id: 'ballon', titel: 'Stratosphärenflug', frage: 'Wie schnell wird die Luft nach oben dünner?', lb: 'Lernbereich 1 · Exponentielle Abnahme', cfg: BALLON,
+  wozu: 'Ein Wetterballon trägt eine Sonde mit Kamera und Sensoren über 30 km hoch, weit über die Flughöhe der Verkehrsflugzeuge. Unterwegs misst sie den Luftdruck. Aus diesen Messwerten lässt sich umgekehrt die Höhe bestimmen: So arbeitet der Höhenmesser in jedem Flugzeug.',
+  los: ['Lass die Sonde mit dem Regler steigen.', 'Lies in der Anzeige den Luftdruck ab und trage den Messwert ein.', 'Miss mindestens sechs Höhen und achte auf 5,5 km, 11 km und 16,5 km.'],
+  dahinter: `Jede Luftschicht trägt das Gewicht aller Schichten über ihr. Deshalb nimmt der Druck in gleichen Höhenschritten um denselben Faktor ab. Das ist die barometrische Höhenformel: ${M('p(h) = p<sub>0</sub> · 0,5<sup>h : 5,5 km</sup>')}, in der Oberstufe geschrieben als ${M('p(h) = p<sub>0</sub> · e<sup>−h : 8 km</sup>')}. Sie gilt für gleichbleibende Temperatur. In der wirklichen Lufthülle ist es oben viel kälter, deshalb fällt der Druck dort etwas schneller: In 33 km Höhe misst eine Sonde eher 8 hPa als 16 hPa.` });
 LABS.sort((a, b) => parseInt(a.lb.slice(12), 10) - parseInt(b.lb.slice(12), 10));
 /* ---------- Ansichten ---------- */
 const app = $('#app');
