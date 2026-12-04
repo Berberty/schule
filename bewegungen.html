@@ -805,6 +805,17 @@ table.mini td{font:700 1.125rem var(--f-display)}
 .bld{fill:#8f9cc0;stroke:#0d1630;stroke-width:1.4;stroke-linejoin:round}
 .skin{stroke:#7a4a22;stroke-width:1.7;stroke-linejoin:round}
 .crease{fill:none;stroke:#b27a4c;stroke-width:1.4;stroke-linecap:round}
+
+/* Leiste oben: Bänder, Länge = Zahl der Aufgaben, leuchtend gefüllt mit den bearbeiteten (04.12.2026) */
+.chain{gap:5px;justify-content:stretch}
+.chain button.etp{min-width:0;width:auto;padding:.5rem 0;margin:0;display:block;flex-basis:0}
+.chain button.etp::before,.chain button.etp::after{display:none}
+.chain .fb2{position:relative;display:block;width:100%;height:.5rem;border-radius:3px;background:var(--line);overflow:hidden}
+.chain .fb2 i{position:absolute;left:0;top:0;bottom:0;background:var(--lamp);box-shadow:0 0 6px var(--lamp)}
+.chain .etp.is-done .fb2{background:var(--lamp);box-shadow:0 0 7px var(--lamp)}
+.chain .etp.is-cur .fb2{height:.75rem;outline:2px solid var(--el);outline-offset:1px}
+.chain .etp:disabled{opacity:.55;cursor:default}
+@media (min-width:1000px){.chain .fb2::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100% / var(--n) - 1px),var(--paper) calc(100% / var(--n) - 1px) calc(100% / var(--n)))}}
 </style>
 </head>
 <body>
@@ -1733,6 +1744,18 @@ function fresh() { return { v: 1, mode: 'team', names: TEACHER ? ['Person A', 'P
 function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ohne Speicher geht es auch */ } }
 function load() { try { const s = JSON.parse((function(){try{localStorage.removeItem(KEY)}catch(e){}return sessionStorage.getItem(KEY)})() || 'null'); if (s && s.v === 1 && s.res) return s; } catch (e) { /* kein Speicher */ } return null; }
 function clock(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+/* ---------- Fortschritt sichtbar: Bänder oben, offene Aufgaben in den Köpfen (04.12.2026) ---------- */
+const ETW = 'Aufgabe', ETS = ['Station', 'Stationen'];
+function etGruppen() { if (typeof BLOCKS !== 'undefined' && COURSE.every(c => c.block != null)) return BLOCKS.map((name, k) => ({ name, k, st: COURSE.map((c, i) => c.block === k ? i : -1).filter(i => i >= 0) })); return COURSE.map((c, i) => ({ name: c.title, st: [i] })); }
+function etZahl(st) { let n = 0, d = 0; st.forEach(i => COURSE[i].steps.forEach(s => { n++; if (S.res[s.id]) d++; })); return { n, d, rest: n - d }; }
+function etPl(z) { return `${z} ${ETW}${z === 1 ? '' : 'n'}`; }
+function etAlle() { return etZahl(COURSE.map((c, i) => i)); }
+function folRest() {
+  if (S.view !== 'step') return;
+  const e = $('#fol-rest'), r = COURSE[S.st].steps.filter(s => !S.res[s.id]).length; if (e) e.textContent = r ? ` · noch ${r} offen` : ' · alle bearbeitet';
+  const g = $('#etap-rest'), A = etAlle(); if (g) g.textContent = A.rest ? ` · noch ${etPl(A.rest)} bis zum Ziel` : ' · Ziel erreicht';
+}
+function etNoch() { const A = etAlle(), s = COURSE.filter((c, i) => !stScore(i).all).length; return !A.rest ? '. Alles geschafft!' : s ? `. Noch ${s} ${s === 1 ? ETS[0] : ETS[1]} mit ${etPl(A.rest)}.` : `. Noch ${etPl(A.rest)}.`; }
 function stScore(si) { let p = 0, m = 0, n = 0; for (const s of COURSE[si].steps) { m += s.pts; const r = S.res[s.id]; if (r) { p += r.p; n++; } } return { p, m, n, all: n === COURSE[si].steps.length }; }
 function total() { let p = 0, m = 0; COURSE.forEach((c, i) => { const s = stScore(i); p += s.p; m += s.m; }); return { p, m }; }
 function started() { return Object.keys(S.res).length > 0 || S.st > 0 || S.sp > 0; }
@@ -1752,15 +1775,17 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 function renderTop() {
   const chain = $('#chain'); chain.innerHTML = '';
-  COURSE.forEach((c, i) => {
-    const sc = stScore(i), open = (TEACHER || S.view !== 'start') && (S.free || i <= S.open);
-    const b = el('button', { type: 'button', class: (sc.all ? 'is-done ' : '') + (S.view === 'step' && S.st === i ? 'is-cur' : ''), title: c.title, 'aria-label': `Station ${i + 1}: ${c.title}` + (sc.all && sc.m ? `, ${sc.p} von ${sc.m} Punkten` : ''), html: BULB });
-    b.disabled = !open;
-    b.style.setProperty('--lvl', sc.m ? (sc.p / sc.m).toFixed(2) : '1');
-    b.addEventListener('click', () => gotoStation(i));
+  etGruppen().forEach((G, k) => {
+    const E = etZahl(G.st), i0 = G.st[0], open = (TEACHER || S.view !== 'start') && (S.free || i0 <= S.open), cur = S.view === 'step' && G.st.includes(S.st);
+    const wer = G.k != null ? `Etappe ${k + 1}` : `${ETS[0]} ${k + 1}`;
+    const b = el('button', { type: 'button', class: 'etp' + (E.rest === 0 ? ' is-done' : '') + (cur ? ' is-cur' : ''), title: `${wer}: ${G.name} · ${etPl(E.n)}`, 'aria-label': `${wer}: ${G.name}, ${etPl(E.n)}, ${E.d} bearbeitet`,
+      html: `<span class="fb2"><i style="width:${Math.round(E.d / E.n * 100)}%"></i></span>` });
+    b.disabled = !open; b.style.flexGrow = E.n; b.style.setProperty('--n', E.n);
+    b.addEventListener('click', () => { const i = G.st.find(i => !stScore(i).all); gotoStation(i == null ? i0 : i); });
     chain.append(b);
   });
   $('#pts').textContent = total().p; $('#time').textContent = clock(S.secs);
+  folRest();
 }
 function gotoStation(i) { const k = TEACHER ? 0 : COURSE[i].steps.findIndex(s => !S.res[s.id]); showStep(i, k < 0 ? 0 : k); }
 function rolesEl(si) {
@@ -1815,7 +1840,7 @@ function showStep(si, pi) {
     }
   };
   const task = el('div', { class: 'task' },
-    el('div', { class: 'task-meta' }, el('span', { text: `${step.ref || 'Aufgabe'} · ${pi + 1} von ${st.steps.length}` }), el('span', { text: !step.pts ? 'ohne Wertung' : locked ? `gewertet: ${S.res[step.id].p} von ${step.pts}` : `${step.pts} Punkte` })),
+    el('div', { class: 'task-meta' }, el('span', {}, `${step.ref || 'Aufgabe'} · ${pi + 1} von ${st.steps.length}`, el('span', { id: 'fol-rest' })), el('span', { text: !step.pts ? 'ohne Wertung' : locked ? `gewertet: ${S.res[step.id].p} von ${step.pts}` : `${step.pts} Punkte` })),
     el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveB, next));
   /* Weg zurück, in jeder Station sichtbar: zur Klassenseite und zur Übersicht der Stationen */
   const kl = typeof CH !== 'undefined' && CH.home ? CH : { home: 'physik8.html', back: '← Physik 8' }, zuSt = el('button', { class: 'eyebrow', type: 'button', text: 'Stationen' });
@@ -1825,7 +1850,7 @@ function showStep(si, pi) {
     el('section', { class: 'st-head' },
       el('span', { class: 'st-no', text: String(si + 1).padStart(2, '0') }),
       el('div', { class: 'st-tt' },
-        el('div', { class: 'eyebrow', text: `${st.sub} · etwa ${st.min} Minuten` + ((S.runs[si] || 1) > 1 ? ` · ${S.runs[si]}. Durchgang` : '') }),
+        el('div', { class: 'eyebrow' }, `${st.sub} · etwa ${st.min} Minuten` + ((S.runs[si] || 1) > 1 ? ` · ${S.runs[si]}. Durchgang` : '') + ` · ${etPl(st.steps.length)}`, el('span', { id: 'etap-rest' })),
         el('h1', { text: st.title })), rolesEl(si)),
     el('div', { class: 'work' + (step.scene ? '' : ' no-scene') }, step.scene ? sceneEl : null, task));
   main.style.setProperty('--acc', st.acc || 'var(--el)'); main.style.setProperty('--acc2', st.acc2 || 'var(--el-soft)');
@@ -1834,7 +1859,7 @@ function showStep(si, pi) {
     if (!ctx.over && !S.res[step.id] && !S.free && step.pts) { S.res[step.id] = { p: -1, m: step.pts, skip: 1 }; save(); toast('Übersprungen: 1 Punkt Abzug'); }
     if (pi + 1 < st.steps.length) return showStep(si, pi + 1);
     const sc = stScore(si);
-    if (sc.all) toast(`Station ${si + 1} abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : ''));
+    if (sc.all) toast(`Station ${si + 1} abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : '') + etNoch());
     if (si + 1 < COURSE.length) showStep(si + 1, 0); else showSum();
   });
   if (step.scene) ctx.scene = step.scene(ctx);
@@ -1850,7 +1875,7 @@ function stationRows(withAgain) {
   return COURSE.map((c, i) => {
     const sc = stScore(i), ratio = sc.m ? Math.max(0, sc.p / sc.m) : 1, low = sc.all && sc.m > 0 && ratio < 0.7;
     const row = el('div', { class: 'srow' }, el('span', { class: 'n', text: String(i + 1) }),
-      el('span', { class: 't' }, c.title, el('small', { text: c.sub + ((S.runs[i] || 1) > 1 ? ` · ${S.runs[i]}. Durchgang` : '') })),
+      el('span', { class: 't' }, c.title, el('small', { text: c.sub + ` · ${etPl(c.steps.length)}` + ((S.runs[i] || 1) > 1 ? ` · ${S.runs[i]}. Durchgang` : '') })),
       el('span', { class: 'p', text: !sc.m ? (sc.all ? 'angesehen' : 'offen') : sc.n === 0 ? 'offen' : `${sc.p} / ${sc.m}` + (sc.all ? '' : ' …') }));
     if (sc.m) row.append(el('div', { class: 'bar' + (low ? ' low' : '') }, el('i', { style: `width:${Math.round(ratio * 100 * (sc.n ? 1 : 0))}%` })));
     if (withAgain && low) { const b = el('button', { class: 'btn plain small again', type: 'button', text: 'Station noch einmal bearbeiten' }); b.addEventListener('click', () => resetStation(i)); row.append(b); }
