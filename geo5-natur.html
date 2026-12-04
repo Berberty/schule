@@ -1533,11 +1533,12 @@ const ART = {
   },
   /* Laubbaum mit Stamm, dreiteiliger Krone, Licht von links oben, Schlagschatten */
   tree(x, y, s = 1, c = ['#2f7a44', '#3f9a56', '#6cc07a']) {
-    return sv('g', { transform: `translate(${x} ${y}) scale(${s})` },
-      sv('ellipse', { cx: 4, cy: 0, rx: 13, ry: 3, fill: '#06091a', 'fill-opacity': .25 }),
-      sv('path', { d: 'M-2 0V-14H2V0Z', fill: '#6b4a2a' }), sv('path', { d: 'M0 0V-14H2V0Z', fill: '#4a3220' }),
-      sv('circle', { cx: -6, cy: -18, r: 8, fill: c[0] }), sv('circle', { cx: 6, cy: -17, r: 8, fill: c[0] }), sv('circle', { cx: 0, cy: -26, r: 9.5, fill: c[1] }),
-      sv('circle', { cx: -5, cy: -19, r: 6.5, fill: c[1] }), sv('circle', { cx: -3, cy: -29, r: 4.5, fill: c[2], 'fill-opacity': .8 }), sv('circle', { cx: -8, cy: -21, r: 3, fill: c[2], 'fill-opacity': .6 }));
+    const g = sv('g', { transform: `translate(${x} ${y}) scale(${s})` }), dk = ART.mix(c[0], '#0d1a10', .35);
+    g.append(sv('ellipse', { cx: 4, cy: 0, rx: 13, ry: 3, fill: '#06091a', 'fill-opacity': .25 }), sv('path', { d: 'M-2 0V-14H2V0Z', fill: '#6b4a2a' }), sv('path', { d: 'M0 0V-14H2V0Z', fill: '#4a3220' }), sv('path', { d: 'M0 -12L-5 -18M1 -14L6 -20', stroke: '#5a3a20', 'stroke-width': 1.2 }));
+    // Krone aus vielen Blattballen: unten und rechts dunkler, oben links Licht
+    [[-7, -16, 7, dk], [7, -15, 7, dk], [0, -14, 6, dk], [-9, -22, 7, c[0]], [8, -21, 7.5, c[0]], [0, -21, 8, c[0]], [-4, -28, 7.5, c[1]], [5, -28, 7, c[1]], [0, -33, 6, c[1]], [-8, -24, 4.5, c[1]], [-5, -31, 4, c[2]], [-9, -25, 3, c[2]], [1, -35, 3.2, c[2]], [-2, -24, 3, c[2]]].forEach(([cx, cy, r, f], i) => g.append(sv('circle', { cx, cy, r, fill: f, 'fill-opacity': i > 9 ? .75 : 1 })));
+    [[-11, -18], [-6, -12], [10, -14], [12, -22], [4, -12], [-12, -26], [9, -30]].forEach(([cx, cy]) => g.append(sv('circle', { cx, cy, r: 2.2, fill: dk })));
+    return g;
   },
   /* Nadelbaum */
   fir(x, y, s = 1) {
@@ -1593,7 +1594,28 @@ Object.assign(ART, {
     const T = ART.mix(top, '#13244a', .55), M = ART.mix(top, '#4f76a8', .5), Bo = ART.mix(bot, '#b8cadb', .35);
     g.append(sv('rect', { x: 0, y: 0, width: 420, height: 250, fill: ART.lin(svg, 'himmel' + top.slice(1) + bot.slice(1), [[0, T], [.55, M], [1, Bo]]) }));
     if (sun) g.append(sv('circle', { cx: sun[0], cy: sun[1], r: 70, fill: ART.rad(svg, 'glanz', [[0, '#fff3d0', .55], [.3, '#ffe9b0', .18], [1, '#ffe9b0', 0]]) }), sv('circle', { cx: sun[0], cy: sun[1], r: 8, fill: '#fff6dc' }));
-    clouds.forEach(([x, y, s]) => g.append(ART.cloud(x, y, s)));
+    if (clouds && clouds.length) g.append(ART.clouds(svg, clouds.length > 1 ? .62 : .5));
+  },
+  /* Wolkenschicht aus fraktalem Rauschen: helle Oberseite, graue Unterseite, zum Horizont dünner */
+  clouds(svg, cover = .6, y0 = 0, h = 120) {
+    const f = ART.id(svg, 'wolkenF'), m = ART.id(svg, 'wolkenM'), fs = ART.id(svg, 'wolkenS');
+    if (!svg.querySelector('#' + f)) {
+      const mat = c => `0 0 0 0 ${c}  0 0 0 0 ${c}  0 0 0 0 ${c}  ${(3.2).toFixed(2)} 0 0 0 ${(-2.15 + cover * 1.2).toFixed(2)}`;
+      ART.defs(svg, sv('filter', { id: f, x: 0, y: 0, width: 1, height: 1, 'color-interpolation-filters': 'sRGB' }, sv('feTurbulence', { type: 'fractalNoise', baseFrequency: '.007 .022', numOctaves: 5, seed: 7 }), sv('feColorMatrix', { values: mat(1) }), sv('feGaussianBlur', { stdDeviation: .5 })),
+        sv('filter', { id: fs, x: 0, y: 0, width: 1, height: 1, 'color-interpolation-filters': 'sRGB' }, sv('feTurbulence', { type: 'fractalNoise', baseFrequency: '.007 .022', numOctaves: 5, seed: 7 }), sv('feColorMatrix', { values: '0 0 0 0 .55  0 0 0 0 .6  0 0 0 0 .7  3.2 0 0 0 ' + (-2.15 + cover * 1.2).toFixed(2) }), sv('feGaussianBlur', { stdDeviation: 1.2 })),
+        sv('mask', { id: m }, sv('rect', { x: 0, y: y0, width: 420, height: h, fill: ART.lin(svg, 'wolkenV', [[0, '#fff'], [.6, '#fff', .8], [1, '#fff', 0]]) })));
+    }
+    return sv('g', { mask: `url(#${m})` }, sv('rect', { x: 0, y: y0 + 3, width: 420, height: h, filter: `url(#${fs})`, opacity: .7 }), sv('rect', { x: 0, y: y0, width: 420, height: h, filter: `url(#${f})`, opacity: .95 }));
+  },
+  /* Oberfläche aus fraktalem Rauschen, beschnitten auf den Pfad d: gras, acker, fels, schnee, holz, wasser */
+  tex(svg, d, kind, op = 1, box = [0, 0, 420, 250]) {
+    const K = { gras: ['.05 .2', 4, '0 0 0 0 .14  0 0 0 0 .26  0 0 0 0 .08  2.3 0 0 0 -1', 3], hell: ['.04 .18', 3, '0 0 0 0 .78  0 0 0 0 .9  0 0 0 0 .5  2.6 0 0 0 -1.45', 5],
+      acker: ['.02 .45', 3, '0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .1  2 0 0 0 -.85', 8], fels: ['.05 .09', 5, '0 0 0 0 .18  0 0 0 0 .2  0 0 0 0 .26  2.4 0 0 0 -1.05', 2],
+      grat: ['.16 .04', 4, '0 0 0 0 .14  0 0 0 0 .15  0 0 0 0 .2  2.6 0 0 0 -1.05', 12], schnee: ['.06 .1', 4, '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.6 0 0 0 -1.2', 4], holz: ['.02 .4', 3, '0 0 0 0 .25  0 0 0 0 .15  0 0 0 0 .06  2 0 0 0 -.8', 6], wasser: ['.006 .1', 4, '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.2 0 0 0 -1.15', 9] }[kind];
+    const fid = ART.id(svg, 'tx' + kind); ART._n = (ART._n || 0) + 1; const cid = ART.id(svg, 'txc' + ART._n);
+    if (!svg.querySelector('#' + fid)) ART.defs(svg, sv('filter', { id: fid, x: 0, y: 0, width: 1, height: 1, 'color-interpolation-filters': 'sRGB' }, sv('feTurbulence', { type: 'fractalNoise', baseFrequency: K[0], numOctaves: K[1], seed: K[3] }), sv('feColorMatrix', { values: K[2] })));
+    ART.defs(svg, sv('clipPath', { id: cid }, sv('path', { d })));
+    return sv('g', { 'clip-path': `url(#${cid})` }, sv('rect', { x: box[0], y: box[1], width: box[2], height: box[3], filter: `url(#${fid})`, opacity: op }));
   },
   cloud(x, y, s = 1) {
     const g = sv('g', { transform: `translate(${x} ${y}) scale(${s})`, opacity: .92 });
@@ -1602,21 +1624,41 @@ Object.assign(ART, {
     g.append(sv('circle', { cx: 6, cy: -6, r: 7, fill: '#ffffff', 'fill-opacity': .55 }));
     return g;
   },
-  /* Alpenkette am Horizont mit Licht- und Schattenhängen und Schnee */
-  alps(svg, g, y = 130) {
-    const pk = [[-10, 0], [20, -26], [44, -12], [72, -40], [98, -20], [126, -46], [156, -18], [180, -30], [204, -12], [236, -36], [262, -16], [292, -42], [322, -20], [352, -34], [380, -14], [410, -28], [440, 0]];
-    const far = 'M' + pk.map(([x, h]) => `${x} ${y + h * .55 - 6}`).join('L') + `L440 ${y}L-10 ${y}Z`;
-    g.append(sv('path', { d: far, fill: '#9bb6d6', 'fill-opacity': .8 }));
-    const d = 'M' + pk.map(([x, h]) => `${x} ${y + h}`).join('L') + `L440 ${y + 10}L-10 ${y + 10}Z`;
-    g.append(sv('path', { d, fill: ART.lin(svg, 'fels', [[0, '#8fa4c0'], [1, '#6f86a8']]) }));
-    for (let i = 1; i < pk.length - 1; i++) {
-      const [x0, h0] = pk[i - 1], [x, h] = pk[i], [x1, h1] = pk[i + 1];
-      if (h < h0 && h < h1) {
-        g.append(sv('path', { d: `M${x} ${y + h}L${x1} ${y + h1}L${x + (x1 - x) * .35} ${y + 4}Z`, fill: '#4f6688', 'fill-opacity': .55 }));
-        const sn = Math.min(14, -h * .45);
-        g.append(sv('path', { d: `M${x} ${y + h}L${x - sn * .9} ${y + h + sn}L${x - sn * .3} ${y + h + sn * .7}L${x + sn * .2} ${y + h + sn * 1.05}L${x + sn * .9} ${y + h + sn * .8}Z`, fill: '#f6f9ff' }));
-      }
+  /* Alpenkette am Horizont: Grat aus Mittelpunktverschiebung, Licht von links, Schattenflanken, Schnee über der Schneegrenze, Dunst am Fuß */
+  alps(svg, g, y = 130, seed = 11) {
+    let q = seed; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    const ridge = (A, amp, rough) => { let P = A.map(([x, h]) => [x, y + h]); let a = amp; for (let k = 0; k < 5; k++) { const N = [P[0]]; for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i]; N.push([(x0 + x1) / 2 + (rnd() - .5) * (x1 - x0) * .25, (y0 + y1) / 2 - (rnd() - .5) * a], P[i]); } P = N; a *= rough; } return P; };
+    const far = ridge([[-10, -16], [40, -30], [96, -22], [150, -40], [214, -26], [262, -44], [318, -28], [372, -38], [430, -18]], 16, .55);
+    const near = ridge([[-10, -6], [34, -40], [78, -22], [118, -58], [160, -30], [196, -46], [236, -24], [282, -66], [330, -34], [372, -50], [430, -14]], 20, .58);
+    const D = (P, b) => 'M' + P.map(([x, h]) => `${x.toFixed(1)} ${h.toFixed(1)}`).join('L') + `L430 ${b}L-10 ${b}Z`;
+    // ferne Kette im Dunst
+    const df = D(far, y + 12); g.append(sv('path', { d: df, fill: ART.lin(svg, 'alpfern', [[0, '#b4c6de'], [1, '#c9d6e6']]) }));
+    const snF = 'M' + far.map(([x, h]) => `${x.toFixed(1)} ${Math.min(h, y - 30).toFixed(1)}`).join('L') + `L430 ${y - 30}L-10 ${y - 30}Z`; g.append(sv('path', { d: snF, fill: '#eef3fa', 'fill-opacity': .8 }));
+    // nahe Kette: Fels mit kräftiger Struktur
+    const dn = D(near, y + 14);
+    g.append(sv('path', { d: dn, fill: ART.lin(svg, 'fels', [[0, '#7d8598'], [.55, '#646f86'], [1, '#56647c']]) }), ART.tex(svg, dn, 'grat', .9), ART.tex(svg, dn, 'fels', .35));
+    // Schattenflanken: vom Gipfel bis zum tiefsten Punkt rechts davon (Licht von links)
+    for (let i = 3; i < near.length - 3; i++) {
+      const [x, h] = near[i]; if (!(h < y - 22 && near.slice(Math.max(0, i - 8), i + 9).every(p => p[1] >= h))) continue;
+      let j = i, lo = h; for (let k = i + 1; k < near.length && near[k][0] < x + 46; k++) if (near[k][1] > lo) { lo = near[k][1]; j = k; }
+      const seg = near.slice(i, j + 1), xe = seg[seg.length - 1][0];
+      g.append(sv('path', { d: 'M' + seg.map(([p, r]) => `${p.toFixed(1)} ${r.toFixed(1)}`).join('L') + `L${(xe - 4).toFixed(1)} ${y + 14}L${(x + (xe - x) * .15).toFixed(1)} ${y + 14}Z`, fill: '#1e2a44', 'fill-opacity': .38 }));
     }
+    // Schnee oberhalb der Schneegrenze, Rand durch Rauschen aufgelöst, im Schatten bläulich
+    const sl = y - 30, sw = x => sl + Math.sin(x * .131 + 1) * 6 + Math.sin(x * .373) * 3.5 + Math.sin(x * .71 + 2) * 2.5 + Math.max(0, Math.sin(x * .053 + .5)) * 8, sn = 'M' + near.map(([x, h]) => `${x.toFixed(1)} ${Math.min(h, sw(x)).toFixed(1)}`).join('L') + 'L' + near.slice().reverse().map(([x]) => `${x.toFixed(1)} ${sw(x).toFixed(1)}`).join('L') + 'Z';
+    const S = sv('g'); g.append(S);
+    S.append(sv('path', { d: sn, fill: ART.lin(svg, 'schneeV', [[0, '#ffffff'], [1, '#dbe4f0']], 1, 0) }), ART.tex(svg, sn, 'grat', .35));
+    for (let i = 3; i < near.length - 3; i++) {
+      const [x, h] = near[i]; if (!(h < y - 22 && near.slice(Math.max(0, i - 8), i + 9).every(p => p[1] >= h))) continue;
+      let j = i, lo = h; for (let k = i + 1; k < near.length && near[k][0] < x + 46; k++) if (near[k][1] > lo) { lo = near[k][1]; j = k; }
+      const seg = near.slice(i, j + 1), xe = seg[seg.length - 1][0];
+      S.append(sv('path', { d: 'M' + seg.map(([p, r]) => `${p.toFixed(1)} ${r.toFixed(1)}`).join('L') + `L${(xe - 4).toFixed(1)} ${sl + 10}L${(x + (xe - x) * .15).toFixed(1)} ${sl + 10}Z`, fill: '#8aa0c4', 'fill-opacity': .45 }));
+    }
+    g.append(sv('rect', { x: 0, y: y - 16, width: 420, height: 30, fill: ART.lin(svg, 'dunst', [[0, '#c9d8ea', 0], [1, '#c9d8ea', .6]]) }));
+    // bewaldete Voralpen vor der Felskette
+    let fd = `M-10 ${y + 14}`; for (let x = -10; x <= 430; x += 10) fd += `L${x} ${(y - 6 - 7 * Math.max(0, Math.sin(x * .021 + 1.3)) - 3 * Math.sin(x * .09)).toFixed(1)}`; fd += `L430 ${y + 14}Z`;
+    g.append(sv('path', { d: fd, fill: ART.lin(svg, 'voralp', [[0, '#4f6f62'], [1, '#3f5e48']]) }), ART.tex(svg, fd, 'gras', .7));
+    for (let x = -6; x < 426; x += 3.2 + rnd() * 2.4) { const top = y - 6 - 7 * Math.max(0, Math.sin(x * .021 + 1.3)) - 3 * Math.sin(x * .09); g.append(sv('path', { d: `M${x.toFixed(1)} ${(top - 3 - rnd() * 2).toFixed(1)}l2 4.5h-4z`, fill: '#33503e', 'fill-opacity': .85 })); }
   },
   /* sanfte Hügel des Vorlands */
   hills(svg, g, y, c1 = '#7fae5e', c2 = '#5f9a4a') {
@@ -1911,35 +1953,49 @@ class Alps {
 const NG = [['Lawine', 'Schneemassen rutschen ab.'], ['Mure', 'Schlamm und Geröll nach Starkregen'], ['Schutzwald', 'Bäume halten Schnee und Boden fest.'], ['Lawinenverbauung', 'Zäune im Hang halten den Schnee.']];
 class Slope {
   constructor(host, o = {}) {
-    this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Berghang über einem Dorf: oben im Schnee eine Lawine mit Staubwolke und Stahlzäune der Lawinenverbauung, an einer Rinne eine Mure aus Schlamm und Felsblöcken, darunter dichter Schutzwald aus Fichten, im Tal Bauernhäuser und eine Kirche'); panel(svg, W, H);
+    this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein hoher Berg über einem Dorf: oben Fels und Schnee mit Lawinenverbauung aus Stahlzäunen, in einer Rinne geht eine Lawine mit Staubwolke ab, rechts strömt eine Mure aus Schlamm und Felsblöcken ins Tal, darunter dichter Schutzwald aus Fichten, im Tal Wiesen, Bauernhöfe und eine Kirche'); panel(svg, W, H);
     const id = svg.id0 + 'sclip', r = RNDN(19); ART.defs(svg, sv('clipPath', { id }, sv('rect', { x: 14, y: 14, width: 392, height: 222, rx: 9 })));
     const B = sv('g', { 'clip-path': `url(#${id})` }); svg.append(B);
-    ART.sky(svg, B, '#4a7fc0', '#d6e8f6', [370, 40], [[300, 34, .6]]);
-    // ferne Gipfel
-    B.append(sv('path', { d: 'M0 120L40 70L70 96L110 50L150 90L180 70L220 110V250H0Z', fill: '#9bb6d6' }), sv('path', { d: 'M40 70L52 84L46 86L34 80ZM110 50L124 68L116 70L104 62Z', fill: '#f6f9ff' }));
-    // Hauptberg: Fels mit Licht und Schatten, Schnee oben
-    const berg = 'M60 236L150 60L180 76L240 26L300 110L360 170L420 200V250H60Z';
-    B.append(sv('path', { d: berg, fill: ART.lin(svg, 'fels', [[0, '#8a8f9e'], [1, '#5d6474']], 1, 0) }), sv('path', { d: 'M240 26L300 110L360 170L420 200V250H250L230 120Z', fill: '#06091a', 'fill-opacity': .18 }));
-    B.append(sv('path', { d: 'M150 60L180 76L240 26L262 58L240 74L226 66L204 92L186 84L164 92L140 80Z', fill: '#f6f9ff' }), sv('path', { d: 'M240 26L262 58L246 70Z', fill: '#d8e2f0' }));
-    for (let i = 0; i < 14; i++) { const x = 140 + r() * 160, y = 70 + r() * 70; B.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}l${(6 + r() * 8).toFixed(1)} ${(4 + r() * 6).toFixed(1)}`, stroke: '#4a5060', 'stroke-width': .7, 'stroke-opacity': .6 })); }
-    // Almwiese unten
-    B.append(sv('path', { d: 'M14 236L96 170Q170 150 250 168Q330 180 420 196V250H14Z', fill: ART.lin(svg, 'alm', [[0, '#6f9a5a'], [1, '#3f6a3e']]) }));
+    ART.sky(svg, B, '#4a7fc0', '#d6e8f6', [372, 38], [[1, 1, 1], [1, 1, 1]]);
+    ART.alps(svg, B, 120, 7);
+    const tal = 'M0 128Q120 124 240 130T420 126V250H0Z'; B.append(sv('path', { d: tal, fill: ART.lin(svg, 'tal', [[0, '#7f9f6a'], [1, '#5f8a4e']]) }), ART.tex(svg, tal, 'gras', .5));
+    // Hauptberg: Grat aus Ankerpunkten mit feiner Zackung
+    const A = [[30, 236], [96, 150], [150, 104], [196, 70], [226, 44], [250, 30], [272, 46], [306, 82], [350, 112], [392, 136], [440, 156]];
+    let P = A.slice(); for (let k = 0, a = 14; k < 5; k++, a *= .55) { const N = [P[0]]; for (let i = 1; i < P.length; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i]; N.push([(x0 + x1) / 2, (y0 + y1) / 2 - (r() - .5) * a], P[i]); } P = N; }
+    const berg = 'M' + P.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L') + 'L440 250L30 250Z';
+    B.append(sv('path', { d: berg, fill: ART.lin(svg, 'hfels', [[0, '#8a8f9e'], [.5, '#6f7586'], [1, '#5a6070']], 1, 0) }), ART.tex(svg, berg, 'grat', .95), ART.tex(svg, berg, 'fels', .4));
+    // Schattenseite rechts vom Gipfel
+    const sh = 'M250 30' + P.filter(([x]) => x > 250).map(([x, y]) => `L${x.toFixed(1)} ${y.toFixed(1)}`).join('') + 'L440 250L300 250L262 110Z';
+    B.append(sv('path', { d: sh, fill: '#1e2a44', 'fill-opacity': .3 }));
+    // Schnee oberhalb rund 100, unregelmäßige Grenze, Rinnen tiefer
+    const sw = x => 78 + Math.sin(x * .09) * 7 + Math.sin(x * .31 + 1) * 3 + (Math.abs(x - 214) < 10 ? 26 * (1 - Math.abs(x - 214) / 10) : 0);
+    const sn = 'M' + P.map(([x, y]) => `${x.toFixed(1)} ${Math.min(y, sw(x)).toFixed(1)}`).join('L') + 'L' + P.slice().reverse().map(([x]) => `${x.toFixed(1)} ${sw(x).toFixed(1)}`).join('L') + 'Z';
+    B.append(sv('path', { d: sn, fill: ART.lin(svg, 'hschnee', [[0, '#ffffff'], [.6, '#eef3fa'], [1, '#c9d6ea']], 1, 0) }), ART.tex(svg, sn, 'grat', .3));
+    // Almwiese und Talboden
+    const alm = 'M14 250L14 198Q80 176 150 182Q230 190 300 200Q360 206 420 196V250Z';
+    B.append(sv('path', { d: alm, fill: ART.lin(svg, 'alm', [[0, '#7fa85e'], [1, '#4f7f3e']]) }), ART.tex(svg, alm, 'gras', .6), ART.tex(svg, alm, 'hell', .3));
     this.G = [sv('g'), sv('g'), sv('g'), sv('g')];
-    // Lawine mit Staubwolke
-    this.G[0].append(sv('path', { d: 'M214 86Q196 110 190 140Q206 150 228 142Q226 112 226 92Z', fill: '#ffffff' }), sv('path', { d: 'M196 112l-6 16M212 102l-4 22M222 118l-2 16', stroke: '#b8c6dc', 'stroke-width': 1.2 }));
-    [[190, 142, 10], [206, 148, 12], [226, 144, 9], [198, 132, 7]].forEach(([x, y, rr]) => this.G[0].append(sv('circle', { cx: x, cy: y, r: rr, fill: '#f4f8ff', 'fill-opacity': .85 })));
-    // Mure in einer Rinne mit Blöcken
-    this.G[1].append(sv('path', { d: 'M284 108Q292 140 290 168Q286 196 300 236H332Q312 196 314 166Q316 136 300 110Z', fill: ART.lin(svg, 'mure', [[0, '#8a6a4a'], [1, '#6b4a2a']]) }));
-    [[296, 150, 4], [306, 176, 5], [312, 206, 6], [300, 196, 3.4], [322, 224, 5]].forEach(([x, y, rr]) => this.G[1].append(sv('path', { d: `M${x - rr} ${y}l${rr * .6} ${-rr * .9}l${rr * .9} ${rr * .1}l${rr * .5} ${rr * .8}l${-rr} ${rr * .5}Z`, fill: '#8a8f99', stroke: '#4a4f5a', 'stroke-width': .6 })));
-    // Schutzwald
-    for (let i = 0; i < 26; i++) { const x = 96 + (i % 13) * 13 + (i > 12 ? 6 : 0), y = 176 - (i > 12 ? 14 : 0) + (i % 3) * 3 - (x > 190 ? (x - 190) * .3 : 0); this.G[2].append(ART.fir(x, y, .5 + r() * .15)); }
-    // Lawinenverbauung: Stahlschneebrücken
-    [[182, 80], [204, 72], [224, 62], [192, 96], [214, 88], [244, 76]].forEach(([x, y]) => this.G[3].append(sv('path', { d: `M${x} ${y}l16 -4M${x} ${y - 3}l16 -4M${x} ${y - 6}l16 -4M${x + 2} ${y + 1}v-8M${x + 14} ${y - 3}v-8`, stroke: '#2a2f3a', 'stroke-width': 1.3 })));
+    // Lawinenverbauung: versetzte Reihen von Stahlschneebrücken im Hang unter dem Gipfel
+    [[262, 56, 4], [268, 66, 5], [276, 77, 5], [284, 88, 4]].forEach(([x0, y0, n], row) => { for (let i = 0; i < n; i++) { const x = x0 + i * 9 + (row % 2) * 4 + (r() - .5) * 2, y = y0 + i * 3.4; this.G[3].append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}l6 1.8`, stroke: '#2a2f3a', 'stroke-width': 1 }), sv('path', { d: `M${(x + .5).toFixed(1)} ${(y + .2).toFixed(1)}v2.4M${(x + 3).toFixed(1)} ${(y + 1).toFixed(1)}v2.4M${(x + 5.5).toFixed(1)} ${(y + 1.7).toFixed(1)}v2.4`, stroke: '#2a2f3a', 'stroke-width': .5 })); } });
+    // Lawine in der Rinne: Schneestrom mit Struktur und Staubwolke
+    const law = 'M206 74Q214 92 210 112Q204 136 194 152Q206 160 222 152Q228 128 226 104Q224 86 218 72Z';
+    this.G[0].append(sv('path', { d: law, fill: '#f6f9ff' }), ART.tex(svg, law, 'grat', .25));
+    const bf = ART.id(svg, 'staubF'); ART.defs(svg, sv('filter', { id: bf, x: '-30%', y: '-30%', width: '160%', height: '160%' }, sv('feTurbulence', { type: 'fractalNoise', baseFrequency: .06, numOctaves: 3, seed: 5, result: 'n' }), sv('feDisplacementMap', { in: 'SourceGraphic', in2: 'n', scale: 12 }), sv('feGaussianBlur', { stdDeviation: 2.2 })));
+    const st = sv('g', { filter: `url(#${bf})` }); [[200, 150, 14], [216, 156, 16], [232, 148, 11], [196, 136, 9], [222, 138, 10], [208, 162, 10]].forEach(([x, y, rr]) => st.append(sv('circle', { cx: x, cy: y, r: rr, fill: '#f4f8ff', 'fill-opacity': .9 }))); this.G[0].append(st);
+    // Mure: Schlamm und Geröll in einer Rinne, Schuttfächer unten
+    const mur = 'M314 108Q320 120 318 134Q322 150 316 164Q320 180 328 192Q342 206 366 216Q384 226 392 238H286Q292 226 298 212Q304 198 300 182Q296 168 302 152Q300 136 306 120Q308 112 314 108Z';
+    this.G[1].append(sv('path', { d: mur, fill: ART.lin(svg, 'mure', [[0, '#7a5c3c'], [1, '#5a3f26']]) }), ART.tex(svg, mur, 'acker', .8), ART.tex(svg, mur, 'fels', .5));
+    for (let i = 0; i < 16; i++) { const t = r(), x = 312 + t * 30 + (r() - .5) * 14, y = 130 + t * 100, s = 1.5 + t * 3.5; this.G[1].append(sv('path', { d: `M${(x - s).toFixed(1)} ${y.toFixed(1)}l${(s * .6).toFixed(1)} ${(-s * .9).toFixed(1)}l${(s * .9).toFixed(1)} ${(s * .15).toFixed(1)}l${(s * .5).toFixed(1)} ${(s * .8).toFixed(1)}l${(-s).toFixed(1)} ${(s * .5).toFixed(1)}Z`, fill: ['#9a9fa9', '#7d838e', '#b0b4bc'][i % 3], stroke: '#4a4f5a', 'stroke-width': .5 })); }
+    // Schutzwald: Fichten locker am Hang, nach hinten kleiner, Lichtungen
+    const T = [];
+    for (let i = 0; i < 120; i++) { const x = 60 + r() * 300, top = 132 + (x - 60) * .02, y = top + r() * 58; if (x > 300 && x < 338 && y > 120) continue; if (y > 196 + (x > 200 ? 4 : -6)) continue; if (Math.hypot(x - 150, y - 160) < 10) continue; T.push([y, x]); }
+    T.sort((a, b) => a[0] - b[0]).forEach(([y, x]) => this.G[2].append(ART.fir(x, y, .22 + (y - 130) * .005)));
     this.G.forEach(g => B.append(g));
-    // Dorf im Tal
-    B.append(ART.farmhouse(104, 226, .7, { flowers: true }), ART.church(140, 228, .7), ART.farmhouse(178, 230, .66), ART.farmhouse(350, 230, .7));
+    // Dorf im Tal: Höfe und Kirche locker verteilt
+    [[[96, 222, .62]], [[138, 226, .66]], [[186, 230, .7]], [[250, 224, .6]], [[352, 232, .7]]].forEach(([[x, y, s]], i) => B.append(i === 1 ? ART.church(x, y, s + .04) : ART.farmhouse(x, y, s, { flowers: i % 2 === 0 })));
+    [[120, 228, .4], [230, 230, .44], [276, 226, .38], [80, 226, .36]].forEach(([x, y, s]) => B.append(ART.tree(x, y, s)));
     svg.append(sv('rect', { x: 14, y: 14, width: 392, height: 222, rx: 9, fill: 'none', stroke: '#3a4a7a' }));
-    svg.append(ART.tag(236, 232, 'Dorf im Tal'));
+    svg.append(ART.tag(220, 246 - 10, 'Dorf im Tal'));
     if (!o.fix) { plateN(svg, 18, 18, 152, 80); const info = infoBox(svg, 28, 40, 'Tippt unten', 'auf Gefahr oder Schutz.'); benchChips(host, 'Zeigen', [0, 1, 2, 3], -1, i => NG[i][0], i => { this.seen['n' + i] = 1; spot(this.G, i); info(NG[i][0], ...this.wrap(NG[i][1])); }); }
   }
   wrap(s) { const L = ['']; s.split(' ').forEach(x => { const t = (L[L.length - 1] + ' ' + x).trim(); if (t.length <= 22) L[L.length - 1] = t; else L.push(x); }); return L; }
@@ -1964,22 +2020,22 @@ class Glacier {
     const g = this.g, k = this.k, svg = this.svg; g.innerHTML = ''; const r = RNDN(4);
     ART.sky(svg, g, k ? '#4a7fc0' : '#7f98b8', k ? '#d6e8f6' : '#e6ecf2', k ? [60, 44] : null, k ? [[200, 40, .7]] : []);
     // Alpen hinten rechts
-    g.append(sv('path', { d: 'M200 200L236 150L262 160L296 112L318 124L340 84L356 98L378 56L398 78L420 62V200Z', fill: '#9bb6d6' }), sv('path', { d: 'M296 112L304 122L292 121ZM340 84L348 95L336 93ZM378 56L390 72L374 70Z', fill: '#f6f9ff' }));
+    const gal = 'M200 200L236 150L262 160L296 112L318 124L340 84L356 98L378 56L398 78L420 62V200Z'; g.append(sv('path', { d: gal, fill: ART.lin(svg, 'galp', [[0, '#8496b0'], [1, '#6a7a96']]) }), ART.tex(svg, gal, 'grat', .8), sv('path', { d: 'M296 112L320 200H340L318 124ZM378 56L396 200H420L398 78Z', fill: '#1e2a44', 'fill-opacity': .25 }), sv('path', { d: 'M296 112L304 122L292 121ZM340 84L348 95L336 93ZM378 56L390 72L374 70Z', fill: '#f6f9ff' }));
     const ground = 'M0 200L14 170Q60 168 90 160Q104 148 118 160Q170 190 250 190Q300 186 330 150L420 90V250H0Z';
-    g.append(sv('path', { d: ground, fill: this.kies }), sv('path', { d: 'M0 236H420V250H0Z', fill: '#7a6a5e' }));
+    g.append(sv('path', { d: ground, fill: this.kies }), ART.tex(svg, ground, 'fels', .45), sv('path', { d: 'M0 236H420V250H0Z', fill: '#7a6a5e' }));
     g.append(sv('path', { d: 'M76 162q14 -24 28 -2', fill: '#b8956a', stroke: '#6b4a2a', 'stroke-width': .8 }));
     [[84, 156, 3], [96, 152, 2.4], [90, 160, 2]].forEach(([x, y, rr]) => g.append(sv('circle', { cx: x, cy: y, r: rr, fill: '#8a8f99', stroke: '#4a4f5a', 'stroke-width': .5 })));
     if (k === 0) {
       g.append(sv('path', { d: 'M0 172Q40 168 76 162', fill: 'none', stroke: '#9aa48a', 'stroke-width': 3 }));
       for (let i = 0; i < 6; i++) g.append(sv('path', { d: `M${10 + i * 11} ${172 - i * 1.4}l1 -4l1 4`, stroke: '#6f7a5a', 'stroke-width': .8, fill: 'none' }));
       const eis = 'M104 160Q170 186 250 186Q300 182 330 148L420 80V30Q340 56 280 98Q200 128 104 160Z';
-      g.append(sv('path', { d: eis, fill: ART.lin(svg, 'eis', [[0, '#ffffff'], [.5, '#dff1ff'], [1, '#a9d0ee']], 0, 1) }), sv('path', { d: eis, fill: 'none', stroke: '#7fb0d8', 'stroke-width': 1.2 }));
+      g.append(sv('path', { d: eis, fill: ART.lin(svg, 'eis', [[0, '#ffffff'], [.5, '#dff1ff'], [1, '#a9d0ee']], 0, 1) }), ART.tex(svg, eis, 'schnee', .35), ART.tex(svg, eis, 'wasser', .35), sv('path', { d: eis, fill: 'none', stroke: '#7fb0d8', 'stroke-width': 1.2 }));
       for (let i = 0; i < 9; i++) { const x = 150 + i * 26, y = 150 - i * 9; g.append(sv('path', { d: `M${x} ${y}l4 10l-2 6`, stroke: '#7fb0d8', 'stroke-width': 1, fill: 'none' })); }
       g.append(sv('path', { d: 'M110 162Q170 184 250 184', fill: 'none', stroke: '#8a7a68', 'stroke-width': 2.4, 'stroke-dasharray': '2 3' }));
       g.append(sv('path', { d: 'M300 116h-60m10 -6l-10 6l10 6', fill: 'none', stroke: '#1f4f9e', 'stroke-width': 2.4 }), ART.tag(320, 70 + 40, 'Gletscher'), ART.tag(96, 120, 'Endmoräne'), sv('path', { d: 'M96 128v16', stroke: '#fff', 'stroke-width': 1.2 }), ART.tag(206, 214, 'Gletscher schürft das Becken aus'));
     } else {
       const see = 'M118 166Q170 186 250 186Q296 184 318 166Z';
-      g.append(sv('path', { d: see, fill: ART.lin(svg, 'see', [[0, '#5aa8e8'], [1, '#1f5fae']]) }), sv('path', { d: 'M118 166H318', stroke: '#bfe0fb', 'stroke-width': 1.4 }));
+      g.append(sv('path', { d: see, fill: ART.lin(svg, 'see', [[0, '#5aa8e8'], [1, '#1f5fae']]) }), ART.tex(svg, see, 'wasser', .5), sv('path', { d: 'M118 166H318', stroke: '#bfe0fb', 'stroke-width': 1.4 }));
       for (let i = 0; i < 6; i++) g.append(sv('path', { d: `M${140 + i * 28} ${172 + (i % 2) * 4}h10`, stroke: '#bfe0fb', 'stroke-width': .8, 'stroke-opacity': .7 }));
       g.append(sv('path', { d: 'M0 172Q40 168 76 162Q90 136 104 158Q110 164 118 166', fill: 'none', stroke: '#6fa452', 'stroke-width': 4 }), sv('path', { d: 'M318 166Q326 160 330 150L420 90', fill: 'none', stroke: '#6fa452', 'stroke-width': 4 }));
       for (let i = 0; i < 7; i++) g.append(ART.fir(80 + i * 4, 156 - (i % 3) * 3 - (i > 2 && i < 5 ? 4 : 0), .3));
@@ -2047,39 +2103,90 @@ class Upland {
   destroy() { this.svg.remove(); }
 }
 
-/* ---------- Gezeiten an der Nordseeküste ---------- */
+/* ---------- Gezeiten an der Nordseeküste: Blick über das Watt, Ebbe und Flut ---------- */
 class Tide {
   constructor(host, o = {}) {
-    this.seen = {}; this.k = 1; this.t = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Schnitt durch die Nordseeküste mit Watt, Prielen, Möwen und Deich mit Schafen; bei Ebbe fällt das Watt trocken, bei Flut steht es unter Wasser'); panel(svg, W, H);
-    const id = svg.id0 + 'tclip', r = RNDN(6); ART.defs(svg, sv('clipPath', { id }, sv('rect', { x: 14, y: 14, width: 392, height: 222, rx: 9 })));
+    this.seen = {}; this.k = 1; this.t = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Blick über das Wattenmeer der Nordsee: am Horizont eine Insel mit Leuchtturm, davor das Watt mit Prielen, Rippeln und Lahnungen aus Pfahlreihen, rechts ein grüner Deich mit Schafen und einem Hof dahinter; bei Ebbe liegt das Watt trocken, bei Flut steht das Wasser bis an den Deich'); panel(svg, W, H);
+    const id = svg.id0 + 'tclip', r = RNDN(6), H0 = 92; ART.defs(svg, sv('clipPath', { id }, sv('rect', { x: 14, y: 14, width: 392, height: 222, rx: 9 })));
     const B = sv('g', { 'clip-path': `url(#${id})` }); svg.append(B);
-    ART.sky(svg, B, '#5a8fd0', '#e6f0f8', [70, 40], [[230, 46, .8], [330, 30, .6]]);
-    this.w = sv('path', { fill: ART.lin(svg, 'nsee', [[0, '#4f8fd0'], [1, '#1f5fae']]), opacity: .95 }); B.append(this.w);
-    this.wv = sv('g'); B.append(this.wv);
-    const watt = 'M0 204Q120 188 260 170L300 168L330 122L350 122L372 168L420 168V250H0Z';
-    B.append(sv('path', { d: watt, fill: ART.lin(svg, 'watt', [[0, '#b8a27a'], [1, '#8a7456']]) }));
-    for (let i = 0; i < 40; i++) { const x = 20 + r() * 270, y = 202 - x * .12 + r() * 30; if (y < 172 + (300 - x) * .1) continue; B.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}q2 -1.4 4 0t4 0`, stroke: '#6b5a40', 'stroke-width': .6, fill: 'none' })); }
-    for (let i = 0; i < 12; i++) { const x = 40 + r() * 220, y = 206 - x * .12 + r() * 18; B.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}c1 -2 2 1 3 -1c1 -2 2 1 3 -1`, stroke: '#5a4a32', 'stroke-width': .9, fill: 'none' })); }
-    B.append(sv('path', { d: 'M150 200Q170 194 190 198T240 190', fill: 'none', stroke: '#3f6fa8', 'stroke-width': 2.4, 'stroke-opacity': .8 }));
-    // Deich mit Gras und Schafen, Haus dahinter
-    B.append(sv('path', { d: 'M300 168L330 122L350 122L372 168Z', fill: ART.lin(svg, 'deich', [[0, '#8fc46a'], [1, '#5f9a44']]) }), sv('path', { d: 'M300 168L330 122L350 122L372 168', fill: 'none', stroke: '#3f7a32', 'stroke-width': 1 }));
-    const sheep = (x, y, s = 1) => sv('g', { transform: `translate(${x} ${y}) scale(${s})` }, sv('ellipse', { cx: 0, cy: -4, rx: 5, ry: 3.4, fill: '#f4f1ea', stroke: '#c9c2b0', 'stroke-width': .5 }), sv('ellipse', { cx: 5, cy: -5, rx: 1.8, ry: 1.4, fill: '#3a3f4c' }), sv('path', { d: 'M-3 -1v3M2 -1v3', stroke: '#3a3f4c', 'stroke-width': .9 }));
-    B.append(sheep(318, 146, .9), sheep(340, 125, .8), sheep(356, 148, .9));
-    B.append(ART.farmhouse(380, 168, .55), sv('path', { d: 'M372 168H420V250H372Z', fill: '#6fa452' }));
-    const gull = (x, y) => sv('path', { d: `M${x - 6} ${y}q3 -3 6 0q3 -3 6 0`, fill: 'none', stroke: '#2a2f3a', 'stroke-width': 1.1 });
-    B.append(gull(150, 70), gull(176, 84), gull(260, 64));
+    const flt = (n, bf, oc, seed, mat, blur) => { const f = ART.id(svg, n); ART.defs(svg, sv('filter', { id: f, x: 0, y: 0, width: 1, height: 1, 'color-interpolation-filters': 'sRGB' }, sv('feTurbulence', { type: 'fractalNoise', baseFrequency: bf, numOctaves: oc, seed }), sv('feColorMatrix', { values: mat }), ...(blur ? [sv('feGaussianBlur', { stdDeviation: blur })] : []))); return `url(#${f})`; };
+    // Himmel mit weichen Wolken aus Rauschen
+    ART.sky(svg, B, '#4f86c6', '#eef2f2', [318, 40], []);
+    B.append(sv('rect', { x: 0, y: 14, width: 420, height: 70, filter: flt('wolk', '.008 .03', 5, 4, '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  3 0 0 0 -1.5', .6), opacity: .9 }));
+    // Nordsee bis zum Horizont: Grundfläche, Wellenstreifen, Glitzern unter der Sonne
+    const xf = y => 300 + (y - 100) * 65 / 150;   // Fuß des Deiches
+    this.water = sv('g'); const Wd = `M0 ${H0}H420V250H0Z`;
+    const wg = sv('g'); wg.append(sv('path', { d: Wd, fill: ART.lin(svg, 'nsee', [[0, '#8fb0c8'], [.25, '#5f8fb4'], [1, '#2a5f8e']]) }), sv('rect', { x: 0, y: H0, width: 420, height: 158, filter: flt('welle', '.006 .11', 4, 9, '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.2 0 0 0 -1.15'), opacity: .55 }));
+    for (let i = 0; i < 46; i++) { const y = H0 + 2 + Math.pow(r(), 1.6) * 150, w = 1 + (y - H0) * .06; wg.append(sv('path', { d: `M${(300 + (r() - .5) * (10 + (y - H0) * .9)).toFixed(1)} ${y.toFixed(1)}h${w.toFixed(1)}`, stroke: '#fffbe6', 'stroke-width': (.5 + (y - H0) * .006).toFixed(2), 'stroke-opacity': (.5 + r() * .5).toFixed(2), 'stroke-linecap': 'round' })); }
+    B.append(wg);
+    // Insel am Horizont mit Dünen und Leuchtturm
+    B.append(sv('path', { d: `M30 ${H0 + 1}Q50 ${H0 - 6} 70 ${H0 - 4}Q96 ${H0 - 9} 120 ${H0 - 5}Q140 ${H0 - 6} 160 ${H0 + 1}Z`, fill: '#a9b49a' }), sv('path', { d: `M30 ${H0 + 1}H160`, stroke: '#e8e0c8', 'stroke-width': 1.2 }));
+    const lt = sv('g', { transform: `translate(118 ${H0 - 5})` }); [0, 1, 2, 3].forEach(i => lt.append(sv('rect', { x: -1.4 + i * .1, y: -14 + i * 3.4, width: 2.8 - i * .2, height: 3.4, fill: i % 2 ? '#f4f4f0' : '#c0322a' }))); lt.append(sv('rect', { x: -1.8, y: -16.4, width: 3.6, height: 2.4, fill: '#2a2f3a' }), sv('circle', { cx: 0, cy: -15.2, r: 3, fill: '#fff6c0', 'fill-opacity': .35 })); B.append(lt);
+    // Watt: Schlick mit Struktur, Pfützen, Rippeln
+    const M = sv('g'); B.append(M); this.mud = M;
+    const md = `M0 ${H0 + 12}Q120 ${H0 + 9} 240 ${H0 + 11}T${xf(H0 + 12)} ${H0 + 12}L${xf(250)} 250H0Z`;
+    const mc = ART.id(svg, 'mudc'); ART.defs(svg, sv('clipPath', { id: mc }, sv('path', { d: md })));
+    M.append(sv('path', { d: md, fill: ART.lin(svg, 'schlick', [[0, '#a39a86'], [.35, '#8a7a5e'], [1, '#5e4c36']]) }));
+    const MC = sv('g', { 'clip-path': `url(#${mc})` }); M.append(MC);
+    MC.append(sv('rect', { x: 0, y: H0, width: 420, height: 158, filter: flt('schl', '.012 .07', 5, 3, '0 0 0 0 .22  0 0 0 0 .16  0 0 0 0 .1  2 0 0 0 -.85'), opacity: .8 }));
+    MC.append(sv('rect', { x: 0, y: H0, width: 420, height: 158, filter: flt('pfue', '.008 .05', 4, 12, '0 0 0 0 .62  0 0 0 0 .76  0 0 0 0 .88  4 0 0 0 -2.45'), opacity: .6 }));
+    for (let i = 0; i < 160; i++) { const y = H0 + 14 + Math.pow(r(), .7) * 140, s = (y - H0) / 150, x = r() * 300; MC.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}q${(2 * s + .6).toFixed(1)} ${(-1.2 * s).toFixed(1)} ${(4 * s + 1.2).toFixed(1)} 0t${(4 * s + 1.2).toFixed(1)} 0`, fill: 'none', stroke: '#3e3020', 'stroke-width': (.3 + s * .6).toFixed(2), 'stroke-opacity': .45 })); }
+    // Priele: gewundene Rinnen, nach vorne breiter
+    const priel = (x0, x1, amp, ph, wmax) => { const L = [], R = []; for (let y = H0 + 12; y <= 252; y += 4) { const t = (y - H0 - 12) / 140, c = x1 + (x0 - x1) * t + Math.sin(t * 7 + ph) * amp * t, w = .6 + wmax * t * t; L.push([c - w, y]); R.push([c + w, y]); } return 'M' + L.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'L' + R.reverse().map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z'; };
+    [[150, 232, 40, .3, 13], [40, 176, 26, 2, 6]].forEach(([a, b, c, d, e]) => { const p = priel(a, b, c, d, e); MC.append(sv('path', { d: p, fill: '#3a2c1c', 'fill-opacity': .5, transform: 'translate(0 1.5)' }), sv('path', { d: p, fill: ART.lin(svg, 'prw', [[0, '#a8c4d8'], [1, '#4f82ae']]) })); });
+    // Lahnungen: Pfahlreihen mit Buschwerk
+    this.posts = sv('g'); M.append(this.posts);
+    [[20, 236, 120, 112], [84, 238, 142, 112]].forEach(([xa, ya, xb, yb]) => { for (let t = 0; t <= 1; t += .045) { const x = xa + (xb - xa) * Math.pow(t, .7), y = ya + (yb - ya) * Math.pow(t, .7), s = (y - H0) / 150; this.posts.append(sv('rect', { x: (x - .9 * s - .3).toFixed(1), y: (y - 9 * s - 1).toFixed(1), width: (1.8 * s + .6).toFixed(1), height: (9 * s + 1).toFixed(1), fill: '#4a3420' }), sv('path', { d: `M${(x - 4 * s).toFixed(1)} ${(y - 3 * s).toFixed(1)}h${(8 * s).toFixed(1)}`, stroke: '#5a4428', 'stroke-width': (2.4 * s + .3).toFixed(2), 'stroke-opacity': .8 })); } });
+    // Austernfischer auf dem Watt
+    this.birds = sv('g'); M.append(this.birds);
+    [[200, 160, 1], [214, 166, 1.1], [96, 132, .7]].forEach(([x, y, s]) => this.birds.append(sv('g', { transform: `translate(${x} ${y}) scale(${s})` }, sv('ellipse', { cx: 0, cy: -3, rx: 3.6, ry: 2, fill: '#1d1d22' }), sv('path', { d: 'M-3 -2.2Q0 -1 3 -2.6V-1.4Q0 0 -3 -1Z', fill: '#f4f4f0' }), sv('circle', { cx: 3.4, cy: -4.6, r: 1.2, fill: '#1d1d22' }), sv('path', { d: 'M4.4 -4.6l3 .6', stroke: '#ff7a2a', 'stroke-width': .8 }), sv('path', { d: 'M-.6 -1v2.4M.8 -1v2.4', stroke: '#e89a8a', 'stroke-width': .5 }))));
+    // Flutwasser: steht bis an den Deich, vorne flach und durchscheinend
+    this.flood = sv('g'); B.append(this.flood);
+    const fd = `M0 ${H0}H${xf(H0)}L${xf(250)} 250H0Z`;
+    this.flood.append(sv('path', { d: fd, fill: ART.lin(svg, 'flut', [[0, '#7fa6c4', 1], [.3, '#5687b0', .97], [1, '#3a6f9a', .86]]) }), sv('rect', { x: 0, y: H0, width: 330, height: 158, filter: flt('welle2', '.005 .1', 4, 21, '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.4 0 0 0 -1.25'), opacity: .6, 'clip-path': `url(#${mc})` }));
+    for (let i = 0; i < 50; i++) { const y = H0 + 4 + Math.pow(r(), 1.5) * 150, w = 1 + (y - H0) * .07; this.flood.append(sv('path', { d: `M${(300 + (r() - .5) * (10 + (y - H0) * .8)).toFixed(1)} ${y.toFixed(1)}h${w.toFixed(1)}`, stroke: '#fffbe6', 'stroke-width': (.5 + (y - H0) * .007).toFixed(2), 'stroke-opacity': (.5 + r() * .5).toFixed(2), 'stroke-linecap': 'round' })); }
+    let foam = ''; for (let y = H0 + 2; y <= 250; y += 4) foam += (foam ? 'L' : 'M') + (xf(y) - 1 - Math.sin(y * .7) * (1 + (y - H0) * .02)).toFixed(1) + ' ' + y;
+    this.flood.append(sv('path', { d: foam, fill: 'none', stroke: '#f4f8fb', 'stroke-width': 2.2, 'stroke-opacity': .85, 'stroke-linecap': 'round' }));
+    // Deich: Steinfuß, Grasböschung mit Struktur, Krone mit Zaun, Schafe, Hof dahinter
+    const crest = y => 318 + (y - 92) * 102 / 90;  // Krone: von (318,92) nach (420,182)
+    const face = `M${xf(H0)} ${H0 + 2}L318 92L420 182V250H${xf(250)}Z`;
+    B.append(sv('path', { d: 'M312 92L420 92V182Z', fill: ART.lin(svg, 'marsch', [[0, '#a9bf8a'], [1, '#7fa45e']]) }));
+    for (let i = 0; i < 9; i++) B.append(ART.tree(330 + i * 10, 93 + (i % 2), .22 + (i % 3) * .03, ['#4f7a46', '#5f8f52', '#86b070']));
+    B.append(sv('path', { d: `M372 ${150}l12 -14l14 14z`, fill: '#8a6a3a' }), sv('path', { d: 'M360 152q22 -26 46 -6v12h-46z', fill: ART.lin(svg, 'reet', [[0, '#a8864e'], [1, '#6e5530']]) }), sv('rect', { x: 394, y: 136, width: 3, height: 8, fill: '#8a4a3a' }));
+    B.append(sv('path', { d: face, fill: ART.lin(svg, 'deich', [[0, '#9cc46e'], [.6, '#6fa04e'], [1, '#4f8038']], 1, 0) }));
+    const dc = ART.id(svg, 'dc'); ART.defs(svg, sv('clipPath', { id: dc }, sv('path', { d: face })));
+    B.append(sv('g', { 'clip-path': `url(#${dc})` }, sv('rect', { x: 290, y: 90, width: 130, height: 160, filter: flt('gras', '.06 .3', 4, 5, '0 0 0 0 .16  0 0 0 0 .3  0 0 0 0 .1  2 0 0 0 -.9'), opacity: .7 }), sv('path', { d: `M${xf(H0)} ${H0 + 2}L${xf(250)} 250H${xf(250) + 16}L${xf(H0) + 2} ${H0 + 2}Z`, fill: '#8a8f99' }), sv('path', { d: `M${xf(H0) + 1} ${H0 + 2}L${xf(250) + 8} 250`, stroke: '#5e636e', 'stroke-width': 3, 'stroke-dasharray': '2 3' })));
+    B.append(sv('path', { d: 'M318 92L420 182', stroke: '#b8d890', 'stroke-width': 1.6 }));
+    for (let y = 96; y < 182; y += 7) { const s = (y - 80) / 100; B.append(sv('path', { d: `M${crest(y)} ${y}v${(-6 * s).toFixed(1)}`, stroke: '#6b5a40', 'stroke-width': (.5 + s * .6).toFixed(2) })); }
+    B.append(sv('path', { d: `M318 ${92 - 3}L420 ${182 - 6}`, stroke: '#6b5a40', 'stroke-width': .5 }));
+    // Schafe: einige grasen in einer Gruppe, andere stehen weiter weg, Blickrichtung und Haltung verschieden
+    const sheep = (x, y, s = 1, d = 1, p = 0) => { const g = sv('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(s * d).toFixed(2)} ${s.toFixed(2)})` });
+      g.append(sv('ellipse', { cx: 0, cy: 3.6, rx: 5.4, ry: 1.2, fill: '#2a3a1a', 'fill-opacity': .3 }));
+      if (p === 2) { g.append(sv('ellipse', { cx: 0, cy: 0, rx: 5.4, ry: 3.2, fill: ART.rad(svg, 'wolle', [[0, '#ffffff'], [1, '#d6d0c0']], .4, .35, .7) }), sv('ellipse', { cx: 5, cy: -2.4, rx: 1.8, ry: 1.4, fill: '#2a2a2e' })); return g; }
+      g.append(sv('path', { d: 'M-3.2 -1v4M-1 -1v4.2M2 -1v4M3.6 -1v4.2', stroke: '#2a2a2e', 'stroke-width': .8 }), sv('ellipse', { cx: 0, cy: -4, rx: 5.2, ry: 3.6, fill: ART.rad(svg, 'wolle', [[0, '#ffffff'], [1, '#d6d0c0']], .4, .35, .7) }));
+      if (p === 1) g.append(sv('path', { d: 'M3.6 -5Q5.6 -4 5.8 -1.4', stroke: '#e6e0d0', 'stroke-width': 2.2, 'stroke-linecap': 'round', fill: 'none' }), sv('ellipse', { cx: 6, cy: -.4, rx: 1.2, ry: 1.6, fill: '#2a2a2e', transform: 'rotate(-15 6 -.4)' }));
+      else g.append(sv('ellipse', { cx: 5.2, cy: -6, rx: 1.9, ry: 1.5, fill: '#2a2a2e' }), sv('path', { d: 'M4.6 -7.2l-.8 -1.2', stroke: '#2a2a2e', 'stroke-width': .8 }));
+      return g; };
+    const onDeich = (y, u) => { const a = xf(y) + 9, b = Math.min(crest(y) - 5, 414); return a + (b - a) * u; }, sz = y => .4 + (y - 92) * .0058;
+    // [y, Anteil quer über die Böschung, Richtung, Haltung 0 stehen / 1 grasen / 2 liegen]
+    [[112, .5, -1, 1], [118, .3, 1, 0], [168, .42, 1, 1], [172, .58, -1, 1], [177, .36, 1, 0], [181, .52, 1, 2], [206, .7, -1, 1], [226, .32, 1, 1]].sort((a, b) => a[0] - b[0]).forEach(([y, u, d, p]) => B.append(sheep(onDeich(y, u), y, sz(y), d, p)));
+    // zwei Schafe weit hinten in der Marsch
+    B.append(sheep(352, 104, .28, -1, 1), sheep(368, 110, .3, 1, 0));
+    // Möwen
+    const gull = (x, y, s) => sv('path', { d: `M${x - 7 * s} ${y}q${3.5 * s} ${-3.5 * s} ${7 * s} 0q${3.5 * s} ${-3.5 * s} ${7 * s} 0`, fill: 'none', stroke: '#2a2f3a', 'stroke-width': 1.1 * s, 'stroke-linecap': 'round' });
+    B.append(gull(176, 52, 1), gull(196, 62, .8), gull(236, 44, .7));
     svg.append(sv('rect', { x: 14, y: 14, width: 392, height: 222, rx: 9, fill: 'none', stroke: '#3a4a7a' }));
-    svg.append(ART.tag(340, 110, 'Deich'));
     this.pl = sv('rect', { x: 18, y: 18, width: 80, height: 28, rx: 8, fill: '#0f1838', 'fill-opacity': .7, stroke: '#3a4670', 'stroke-width': .8 }); this.tx = tlab(28, 38, '', 'gt3', 'start'); this.lab = sv('g'); svg.append(this.pl, this.tx, this.lab);
     if (!o.fix) benchChips(host, 'Gezeit', [0, 1], 1, k => k ? 'Flut' : 'Ebbe', k => { this.k = k; this.seen['t' + k] = 1; this.draw(); });
     this.seen.t1 = 1; this.draw();
   }
   draw() {
-    const y = this.k ? 150 : 198, x1 = this.k ? 304 : 66;
-    this.w.setAttribute('d', `M0 ${y}H${x1}L${x1} 250H0Z`);
-    this.wv.innerHTML = ''; for (let x = 6; x < x1 - 8; x += 22) this.wv.append(sv('path', { d: `M${x} ${y + 3}q4 -3 8 0t8 0`, stroke: '#cfe6fb', 'stroke-width': 1, fill: 'none' }));
-    this.lab.innerHTML = ''; this.lab.append(ART.tag(this.k ? 150 : 170, this.k ? 136 : 168, this.k ? 'Wasser bedeckt das Watt' : 'Das Watt fällt trocken'));
-    this.tx.textContent = this.k ? 'Flut' : 'Ebbe';
+    const f = this.k === 1;
+    this.flood.style.display = f ? '' : 'none'; this.birds.style.display = f ? 'none' : '';
+    this.lab.innerHTML = '';
+    if (f) this.lab.append(ART.tag(150, 150, 'Wasser bedeckt das Watt'), ART.tag(386, 120, 'Deich'));
+    else this.lab.append(ART.tag(232, 132, 'Priel'), ART.tag(72, 222, 'Lahnung'), ART.tag(140, 196, 'Watt'), ART.tag(386, 120, 'Deich'));
+    this.tx.textContent = f ? 'Flut' : 'Ebbe';
     try { this.pl.setAttribute('width', this.tx.getBBox().width + 22); } catch (e) {}
   }
   fill() { this.all = 1; }
@@ -2090,31 +2197,56 @@ class Tide {
 /* ---------- Küstenformen: Nordsee und Ostsee ---------- */
 class Coasts {
   constructor(host) {
-    this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Links eine flache Küste an der Nordsee mit Watt, Sandstrand, Strandkörben und Dünen mit Strandhafer, rechts eine Steilküste aus weißen Kreidefelsen an der Ostsee mit Buchenwald oben und Brandung unten'); panel(svg, W, H);
+    this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Links eine flache Küste an der Nordsee: Meer mit Brandung bis zum Horizont, nasses Watt mit Prielen und Pfützen, breiter Sandstrand mit Strandkörben, Dünen mit Strandhafer und Dünenzaun; rechts eine Steilküste an der Ostsee: weiße Kreidefelsen mit Buchenwald oben, Brandung und Steinstrand unten'); panel(svg, W, H);
     const r = RNDN(12);
     const clip = (n, x) => { const id = svg.id0 + n; ART.defs(svg, sv('clipPath', { id }, sv('rect', { x, y: 14, width: 190, height: 192, rx: 8 }))); const g = sv('g', { 'clip-path': `url(#${id})` }); svg.append(g); return g; };
     const L = clip('kl', 14), R = clip('kr', 216);
-    // links: Flachküste
-    L.append(sv('rect', { x: 0, y: 0, width: 210, height: 250, fill: ART.lin(svg, 'kh', [[0, '#5a8fd0'], [1, '#e6f0f8']]) }));
-    L.append(sv('path', { d: 'M0 150H70V250H0Z', fill: ART.lin(svg, 'km', [[0, '#4f8fd0'], [1, '#1f5fae']]) }));
-    L.append(sv('path', { d: 'M14 186L60 172Q100 168 140 150Q170 120 190 128L210 132V250H14Z', fill: '#d9c48a' }), sv('path', { d: 'M14 196L70 180L110 176V250H14Z', fill: '#a8946a' }));
-    for (let i = 0; i < 10; i++) L.append(sv('path', { d: `M${20 + i * 8} ${190 - i * 1.4}q2 -1.4 4 0`, stroke: '#7a6848', 'stroke-width': .6, fill: 'none' }));
-    L.append(sv('path', { d: 'M130 160Q150 118 176 118Q196 124 204 140V170H130Z', fill: '#e6d29a' }));
-    for (let i = 0; i < 22; i++) { const x = 140 + r() * 62, y = 128 + Math.abs(x - 170) * .4 + r() * 10; L.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}q-2 -6 -5 -9M${x.toFixed(1)} ${y.toFixed(1)}q1 -6 4 -10`, stroke: '#7aa05a', 'stroke-width': .8, fill: 'none' })); }
-    const korb = (x, y) => sv('g', { transform: `translate(${x} ${y})` }, sv('path', { d: 'M-5 0V-8Q0 -13 5 -8V0Z', fill: '#f4f1ea', stroke: '#8a7a5a', 'stroke-width': .6 }), sv('path', { d: 'M-3.6 -1V-7Q0 -10 3.6 -7V-1Z', fill: '#3f7fd9' }));
-    L.append(korb(104, 170), korb(118, 166));
-    for (let x = 4; x < 64; x += 14) L.append(sv('path', { d: `M${x} 156q3 -2 6 0t6 0`, stroke: '#cfe6fb', 'stroke-width': .9, fill: 'none' }));
-    // rechts: Steilküste aus Kreide
-    R.append(sv('rect', { x: 200, y: 0, width: 220, height: 250, fill: ART.lin(svg, 'kh2', [[0, '#5a8fd0'], [1, '#e6f0f8']]) }));
-    R.append(sv('path', { d: 'M200 150H320V250H200Z', fill: ART.lin(svg, 'km2', [[0, '#3f9ad0'], [1, '#1f6fae']]) }));
-    R.append(sv('path', { d: 'M300 206L306 90L318 80L330 86L344 74L360 82L406 76V206Z', fill: ART.lin(svg, 'kreide', [[0, '#ffffff'], [1, '#d8dde6']], 1, 0) }));
-    for (let i = 0; i < 9; i++) { const x = 310 + i * 10; R.append(sv('path', { d: `M${x} ${92 - (i % 3) * 3}l${2 - (i % 2) * 3} 40l2 30`, stroke: '#b8c0cc', 'stroke-width': .9, fill: 'none' })); }
-    R.append(sv('path', { d: 'M304 90L318 76L332 82L346 70L362 78L406 72V62H304Z', fill: '#5f9a44' }));
-    for (let i = 0; i < 8; i++) R.append(ART.tree(316 + i * 12, 74 - (i % 2) * 3, .5, ['#2f7a44', '#3f9a56', '#7cc07a']));
-    [[296, 204, 6], [306, 200, 4], [288, 206, 3]].forEach(([x, y, rr]) => R.append(sv('path', { d: `M${x - rr} ${y}l${rr * .5} ${-rr}l${rr * 1.2} ${rr * .2}l${rr * .4} ${rr * .8}Z`, fill: '#eef1f5', stroke: '#b8c0cc', 'stroke-width': .6 })));
-    for (let i = 0; i < 5; i++) R.append(sv('path', { d: `M${270 + i * 7} ${196 - i * 4}q4 -5 8 0`, stroke: '#ffffff', 'stroke-width': 1.6, fill: 'none' }));
+    const sky = (g, x0) => { g.append(sv('rect', { x: x0, y: 14, width: 190, height: 192, fill: ART.lin(svg, 'kh', [[0, '#4f7fbf'], [.55, '#8fb4dc'], [1, '#dfeaf2']]) }), ART.clouds(svg, .5, 0, 100)); };
+    const sea = (d, n) => sv('g', {}, sv('path', { d, fill: ART.lin(svg, n, [[0, '#7fa6c4'], [.3, '#4f86b4'], [1, '#2f6a9a']]) }), ART.tex(svg, d, 'wasser', .7));
+    const foam = (pts, w = 1.6) => sv('path', { d: 'M' + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L'), fill: 'none', stroke: '#f4f8fb', 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-opacity': .9 });
+    /* links: Flachküste der Nordsee */
+    sky(L, 14); const H0 = 96;
+    const shore = x => 172 - (x - 14) * .3 + Math.sin(x * .06) * 3;   // Wasserlinie: vorne links tief, nach rechts hinten ansteigend
+    const seaL = `M14 ${H0}H204V${shore(204)}` + Array.from({ length: 48 }, (_, i) => { const x = 204 - i * 4; return `L${x} ${shore(x).toFixed(1)}`; }).join('') + 'Z';
+    L.append(sea(seaL, 'kseeL'));
+    for (let k = 0; k < 4; k++) { const P = []; for (let x = 14; x <= 204; x += 3) P.push([x, shore(x) - 1.5 - k * (2.5 + k * 1.5) * (1 - (x - 14) / 300) + Math.sin(x * .4 + k * 2) * .7]); L.append(sv('g', { opacity: 1 - k * .2 }, foam(P, 1.8 - k * .35))); L.lastChild.firstChild.setAttribute('stroke-dasharray', k ? `${8 + k * 6} ${3 + k * 3}` : ''); }
+    // Watt und Strand: nasser Sand nahe am Wasser, trockener Sand oben, Priel und Pfützen
+    const sand = `M14 206V${shore(14)}` + Array.from({ length: 48 }, (_, i) => { const x = 14 + i * 4; return `L${x} ${shore(x).toFixed(1)}`; }).join('') + 'L204 206Z';
+    L.append(sv('path', { d: sand, fill: ART.lin(svg, 'sandL', [[0, '#9c8c6c'], [.45, '#c9b483'], [1, '#e6d4a4']], 1, .2) }), ART.tex(svg, sand, 'acker', .3), ART.tex(svg, sand, 'fels', .25));
+    const wet = `M14 206V${shore(14)}` + Array.from({ length: 30 }, (_, i) => { const x = 14 + i * 4; return `L${x} ${shore(x).toFixed(1)}`; }).join('') + 'Q100 176 70 196Q50 206 14 206Z';
+    L.append(sv('path', { d: wet, fill: '#7e6f56', 'fill-opacity': .55 }), ART.tex(svg, wet, 'wasser', .45));
+    L.append(sv('path', { d: 'M20 206Q40 194 46 182Q52 170 70 166', fill: 'none', stroke: '#8fb6d6', 'stroke-width': 3, 'stroke-linecap': 'round' }));
+    for (let i = 0; i < 24; i++) { const x = 20 + r() * 80, y = 176 + r() * 28; L.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}q2 -1.2 4 0t4 0`, fill: 'none', stroke: '#4e4230', 'stroke-width': .5, 'stroke-opacity': .5 })); }
+    // Dünen mit Strandhafer und Zaun
+    const due = 'M112 206Q118 164 140 150Q158 126 178 124Q196 120 204 128V206Z';
+    L.append(sv('path', { d: due, fill: ART.lin(svg, 'duene', [[0, '#f2e2b0'], [1, '#cdb67c']], 1, 0) }), ART.tex(svg, due, 'acker', .3), sv('path', { d: 'M168 125Q182 140 188 160Q196 182 204 196V128Z', fill: '#5a4020', 'fill-opacity': .16 }), sv('path', { d: 'M140 150Q158 126 178 124Q192 122 204 128', fill: 'none', stroke: '#fff6d8', 'stroke-width': 1.2, 'stroke-opacity': .6 }));
+    for (let i = 0; i < 90; i++) { const x = 124 + r() * 80, base = 206 - (x - 112) * .7, y = Math.max(126 + Math.abs(x - 172) * .15, base - r() * 70), s = .5 + (y - 120) * .012; if (y > 204) continue; L.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}q${(-2 * s).toFixed(1)} ${(-5 * s).toFixed(1)} ${(-4 * s).toFixed(1)} ${(-7 * s).toFixed(1)}M${x.toFixed(1)} ${y.toFixed(1)}q${(.5 * s).toFixed(1)} ${(-5 * s).toFixed(1)} ${(3 * s).toFixed(1)} ${(-8 * s).toFixed(1)}M${x.toFixed(1)} ${y.toFixed(1)}q${(-.4 * s).toFixed(1)} ${(-4 * s).toFixed(1)} ${(.6 * s).toFixed(1)} ${(-9 * s).toFixed(1)}`, stroke: ['#7a9a5a', '#9ab46a', '#6a8a4a'][i % 3], 'stroke-width': .7, fill: 'none' })); }
+    for (let x = 118; x < 152; x += 4) L.append(sv('path', { d: `M${x} ${206 - (x - 112) * .9}v-5`, stroke: '#7a5a3a', 'stroke-width': .8 }));
+    L.append(sv('path', { d: 'M118 200.6L150 171.8M118 198L150 169.2', stroke: '#7a5a3a', 'stroke-width': .4 }));
+    // Strandkörbe
+    const korb = (x, y, s, c) => sv('g', { transform: `translate(${x} ${y}) scale(${s})` }, sv('ellipse', { cx: 2, cy: 0, rx: 7, ry: 1.5, fill: '#06091a', 'fill-opacity': .25 }), sv('path', { d: 'M-5 0V-9Q-5 -15 1 -15Q7 -15 7 -9V0Z', fill: '#e8dcbc', stroke: '#9a8660', 'stroke-width': .6 }), sv('path', { d: 'M-5 -9Q-5 -15 1 -15Q7 -15 7 -9Z', fill: c }), sv('path', { d: 'M-3.6 -1V-8H5.6V-1Z', fill: '#5a7fae' }), sv('path', { d: 'M-5 -4.5H7', stroke: '#9a8660', 'stroke-width': .4 }));
+    [[96, 176, 1, '#2f6fbf'], [110, 170, .9, '#e8603c'], [124, 182, 1.1, '#2f6fbf']].forEach(([x, y, s, c]) => L.append(korb(x, y, s, c)));
+    const gull = (g, x, y, s) => g.append(sv('path', { d: `M${x - 6 * s} ${y}q${3 * s} ${-3 * s} ${6 * s} 0q${3 * s} ${-3 * s} ${6 * s} 0`, fill: 'none', stroke: '#2a2f3a', 'stroke-width': s, 'stroke-linecap': 'round' }));
+    gull(L, 70, 62, 1); gull(L, 92, 72, .8);
+    /* rechts: Steilküste der Ostsee */
+    sky(R, 216); const H1 = 104;
+    const seaR = `M216 ${H1}H406V206H216Z`; R.append(sea(seaR, 'kseeR'));
+    for (let i = 0; i < 30; i++) { const y = H1 + 4 + Math.pow(r(), 1.4) * 100, x = 230 + r() * 70; R.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}h${(1 + (y - H1) * .05).toFixed(1)}`, stroke: '#fffbe6', 'stroke-opacity': .6, 'stroke-width': .6 })); }
+    // Kreidefelsen: Wand mit Rinnen, Licht von links, Wald oben
+    const cl = 'M292 206L298 150L294 120L302 92L314 82L326 86L340 74L356 80L372 72L406 70V206Z';
+    R.append(sv('path', { d: cl, fill: ART.lin(svg, 'kreide', [[0, '#ffffff'], [.6, '#eef0f2'], [1, '#c9ced6']], 1, 0) }), ART.tex(svg, cl, 'grat', .45), ART.tex(svg, cl, 'schnee', .4));
+    [[300, 92, 296, 206], [316, 84, 310, 206], [338, 78, 332, 206], [360, 78, 356, 206]].forEach(([a, b, c, d]) => R.append(sv('path', { d: `M${a} ${b}Q${a - 4} ${(b + d) / 2} ${c} ${d}`, fill: 'none', stroke: '#9aa3b2', 'stroke-width': 1.2, 'stroke-opacity': .5 })));
+    R.append(sv('path', { d: 'M296 92L302 88L314 80L326 84L340 72L356 78L372 70L406 68V60H296Z', fill: '#5f8f44' }));
+    const BW = []; for (let i = 0; i < 22; i++) { const x = 300 + r() * 110, y = 70 + r() * 8 - (x < 320 ? -8 : 0); BW.push([y, x]); }
+    BW.sort((a, b) => a[0] - b[0]).forEach(([y, x]) => R.append(ART.tree(x, y, .42 + r() * .12, ['#2f6f3e', '#4f8f4a', '#8cc068'])));
+    // Steinstrand und Brandung am Fuß
+    R.append(sv('path', { d: 'M262 206Q282 196 294 186L300 206Z', fill: '#c9c6bc' }));
+    for (let i = 0; i < 26; i++) { const x = 266 + r() * 34, y = 192 + r() * 14, s = 1 + r() * 2.4; R.append(sv('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: s.toFixed(1), ry: (s * .6).toFixed(1), fill: ['#e8e6e0', '#b8b4aa', '#d6d2c8'][i % 3], stroke: '#8a867c', 'stroke-width': .3 })); }
+    for (let k = 0; k < 3; k++) { const P = []; for (let y = 112; y <= 206; y += 3) { const t = (y - 112) / 94; P.push([296 - t * 4 - k * (1 + t * 6) + Math.sin(y * .5 + k) * (.4 + t), y]); } R.append(sv('path', { d: 'M' + P.map(([x, y]) => `${x.toFixed(1)} ${y}`).join('L'), fill: 'none', stroke: '#f4f8fb', 'stroke-width': .6 + (2 - k) * .5, 'stroke-opacity': .85 - k * .2, 'stroke-dasharray': k ? '6 4' : '' })); }
+    [[284, 192, 5], [290, 178, 4], [278, 200, 4], [292, 164, 3]].forEach(([x, y, rr]) => R.append(sv('circle', { cx: x, cy: y, r: rr, fill: '#ffffff', 'fill-opacity': .55 })));
+    gull(R, 260, 70, 1); gull(R, 280, 80, .7);
     svg.append(sv('rect', { x: 14, y: 14, width: 190, height: 192, rx: 8, fill: 'none', stroke: '#3a4a7a' }), sv('rect', { x: 216, y: 14, width: 190, height: 192, rx: 8, fill: 'none', stroke: '#3a4a7a' }));
-    svg.append(ART.tag(44, 210 - 30, 'Watt'), ART.tag(168, 108, 'Düne'), ART.tag(270, 172, 'Brandung'), ART.tag(352, 120, 'Kreidefelsen'));
+    svg.append(ART.tag(56, 196, 'Watt'), ART.tag(176, 112, 'Düne'), ART.tag(254, 160, 'Brandung'), ART.tag(352, 136, 'Kreidefelsen'));
     svg.append(tlab(110, 228, 'Nordsee: Flachküste', 'gt2'), tlab(312, 228, 'Ostsee: Steilküste', 'gt2'));
   }
   fill() { this.all = 1; }
