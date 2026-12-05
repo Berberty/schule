@@ -104,9 +104,11 @@ const ALLCOURSE = [
         q: 'Lies. Warum ist der Brief von Plinius so wertvoll?',
         how: 'Lass den Vulkan ausbrechen. Tippe auf ein Wort: Du hörst es.',
         scene: ctx => {
-          const s = board(ctx, 420, 130, 'Ein Vulkan am Meer bricht aus; über ihm wächst eine Wolke in Form eines Baumes mit hohem Stamm und breiter Krone');
+          const s = board(ctx, 420, 130, 'Ein Vulkan am Meer bricht aus; über ihm wächst eine Wolke in Form eines Baumes mit hohem Stamm und breiter Krone; vorn links schaut der junge Plinius vom anderen Ufer zu');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 130, fill: linDef(s, gid('w'), '#8ab8e8', '#e8d8b0') }), sv('rect', { x: 0, y: 108, width: 420, height: 22, fill: '#2a6aa8' }));
           const V = vulkan(s, 220, 88, 1);
+          s.append(sv('path', { d: 'M0 130V113Q50 106 96 111Q112 114 120 130Z', fill: '#b89a66' }));
+          antikFig(s, 50, 124, 0.42, '#e8e0cc', { hairC: '#3a2414', borte: '#5a7a9a', guertel: '#8a5a2e' }, true);
           sbtn(ctx, 'Ausbruch', b => { b.disabled = true; play(ctx, 3, k => V.ausbruch(ease(k)), () => ctx.cap('Die Wolke sah aus wie eine Pinie.')); });
           deText(ctx, ['Im Jahr 79 nach Christus brach der Vesuv in Italien aus. Die Stadt Pompeji wurde unter Asche begraben.', 'Der junge Plinius sah den Ausbruch aus der Ferne. Später schrieb er dem Geschichtsschreiber Tacitus, was er gesehen hatte.', 'Er berichtete, die Wolke habe ausgesehen wie eine Pinie: ein hoher Stamm und oben eine breite Krone.']);
           return s;

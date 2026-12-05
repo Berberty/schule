@@ -101,11 +101,12 @@ const ALLCOURSE = [
         q: 'Der griechische Philosoph Sokrates sprach auf dem Marktplatz von Athen mit den Menschen. Was machte er dabei vor allem?',
         how: 'Geh über den Marktplatz.',
         scene: ctx => {
-          const s = board(ctx, 420, 140, 'Der Marktplatz von Athen mit Säulenhalle; über dem Platz steigen Fragezeichen auf');
+          const s = board(ctx, 420, 140, 'Der Marktplatz von Athen mit Säulenhalle; der bärtige Sokrates spricht mit drei jungen Athenern, über ihnen steigen Fragezeichen auf');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 140, fill: linDef(s, gid('a'), '#4a86c8', '#e8d8b0') }), sv('rect', { x: 0, y: 110, width: 420, height: 30, fill: '#c8b078' }));
           for (let i = 0; i < 9; i++) s.append(sv('rect', { x: 30 + i * 42, y: 50, width: 12, height: 60, fill: '#e9e3d5' })); s.append(sv('rect', { x: 20, y: 40, width: 380, height: 12, fill: '#e9e3d5' }), sv('path', { d: 'M20 40L210 14L400 40Z', fill: '#d8d0c0' }));
+          [[150, 129, 1.42, '#e6dcc6', { bart: '#a8a8a8', hairC: '#b0b0b0', erw: 1, umhang: '#7a5a3a', borte: '#8a6a3a', armR: 'locker', tilt: 4 }], [232, 124, 1.12, '#c8d8b0', { hairC: '#3a2414', tilt: -5, guertel: '#6a4a2a' }], [356, 126, 1.08, '#d8b0a0', { hairC: '#1a1210', skin: '#c89070', armL: 'locker' }], [294, 134, 1.26, '#a8c0d8', { hairC: '#8a5a2a', armR: 'locker', tilt: -3, umhang: '#4a5a7a' }]].sort((a, b) => a[1] - b[1]).forEach(([x, y, k, c, o]) => antikFig(s, x, y, k, c, o));
           const F = []; for (let i = 0; i < 6; i++) { const t = tx(s, 0, 0, '?', 'y'); t.setAttribute('style', 'font:700 22px var(--f-display);fill:#ffc52e'); t.setAttribute('opacity', 0); F.push(t); } let an = 0;
-          loop(ctx, t => F.forEach((f, i) => { const q = (t * 0.3 + i / 6) % 1; f.setAttribute('x', (60 + i * 60 + 8 * Math.sin(t + i)).toFixed(1)); f.setAttribute('y', (106 - q * 90).toFixed(1)); f.setAttribute('opacity', an ? (Math.sin(Math.PI * q)).toFixed(2) : 0); }));
+          loop(ctx, t => F.forEach((f, i) => { const q = (t * 0.3 + i / 6) % 1; f.setAttribute('x', (60 + i * 60 + 8 * Math.sin(t + i)).toFixed(1)); f.setAttribute('y', (62 - q * 52).toFixed(1)); f.setAttribute('opacity', an ? (Math.sin(Math.PI * q)).toFixed(2) : 0); }));
           sbtn(ctx, 'Über den Markt gehen', b => { b.disabled = true; an = 1; ctx.cap('Was ist gerecht? Was ist Mut? Woher weißt du das?'); });
           return s;
         },
