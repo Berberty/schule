@@ -1536,6 +1536,12 @@ function artEye(g, x, y, r, iris = '#5a3a1a', schlitz = false) {
 function furStrokes(g, pts, c, len = 5, w = 0.9, a = 0.5) { pts.forEach(([x, y, ang]) => { const r = ang * Math.PI / 180; g.append(ml(`M${x} ${y}l${(len * Math.cos(r)).toFixed(1)} ${(len * Math.sin(r)).toFixed(1)}`, c, w, `opacity:${a}`)); }); }
 
 /* Beschneidungspfad: alles innerhalb der Form d */
+/* Lider mit Wimpern vor der Hornhaut (Auge im Schnitt, Vorderseite bei x = 168): Das Auge sitzt geschützt in der Augenhöhle */
+function eyeLids(sk) {
+  const L = sv('g'), lid = 'M211 27C190 31 168 52 159 78C158.4 82.4 163 85 167.4 82.6C174 72 184 62 198 54C204 46 208 37 211 27Z';
+  L.append(sv('path', { d: lid, fill: sk }), sv('path', { d: 'M159.6 78C163 62 177 44 196 33', style: 'fill:none;stroke:#fff;stroke-width:1.2;stroke-linecap:round;opacity:.3' }), sv('path', { d: 'M160 78q-9 -2 -13 -9M160.6 80.6q-9 1 -15 -3M162 82.6q-7 3 -13 2', style: 'fill:none;stroke:#3a2416;stroke-width:1.1;stroke-linecap:round' }));
+  const L2 = sv('g', { transform: 'translate(0 224) scale(1 -1)' }); L2.append(sv('path', { d: lid, fill: sk }), sv('path', { d: 'M160 78q-7 -1 -10 -6M161 81q-7 1 -11 -1', style: 'fill:none;stroke:#3a2416;stroke-width:1;stroke-linecap:round' })); return [L, L2];
+}
 function clipOf(root, d) { root = root.ownerSVGElement || root; const id = (root.id0 || 'b') + 'c' + (GRN++), c = sv('clipPath', { id }); c.append(sv('path', { d })); defsOf(root).append(c); return `url(#${id})`; }
 /* Form mit Verlauf, Zeichnungen und Schattierung, die nicht über den Rand ragen */
 function shaped(g, d, fill, inner = [], stroke = 'rgba(8,14,34,.9)', w = 1.2) {
@@ -1840,15 +1846,22 @@ function artHare(g) {
     legs[1].setAttribute('d', F(12, 4, 80 + 30 * st, -20, 2.6)); legs[2].setAttribute('d', F(14, 4, 70 + 36 * st, -18, 3)); };
 }
 /* Lunge von vorn: Luftröhre mit Knorpelspangen, Bronchienbaum, rechter Flügel mit drei, linker mit zwei Lappen (Ursprung: Gabelung der Luftröhre) */
-function artLungs(g, cx, cy, s = 1) {
-  const R = g.ownerSVGElement || g, w = sv('g', { transform: `translate(${cx} ${cy}) scale(${s})` }), lf = rgrad(R, [[0, '#ffd0da'], [0.6, '#f29aae'], [1, '#c45a74']], 0.45, 0.35, 0.8);
-  const Lr = 'M-8 -40C-30 -44 -54 -10 -60 40C-64 76 -50 96 -30 94C-14 92 -8 80 -6 60Z', Ll = 'M8 -40C30 -44 54 -10 60 40C64 76 50 96 30 94C18 92 12 86 10 74C22 66 22 50 10 44Z';
-  shaped(w, Lr, lf, [ml('M-58 26C-44 20 -24 22 -8 16', '#b04a64', 1.1, 'opacity:.8'), ml('M-48 60C-36 50 -20 44 -8 40', '#b04a64', 1.1, 'opacity:.8')], '#8a3450', 1.2);
-  shaped(w, Ll, lf, [ml('M58 40C44 30 26 22 10 16', '#b04a64', 1.1, 'opacity:.8')], '#8a3450', 1.2);
-  const br = (d, wd) => w.append(ml(d, '#a8b4cc', wd + 1.6), ml(d, '#eef2fa', wd));
-  br('M0 -86V-6', 7); for (let y = -82; y < -8; y += 6) w.append(ml(`M-3.4 ${y}h6.8`, '#b8c4dc', 1.4));
-  br('M0 -6Q-10 0 -22 12', 5); br('M0 -6Q10 0 22 12', 5);
-  [['M-22 12L-36 6', 3], ['M-22 12L-40 30', 3], ['M-22 12L-26 46', 3], ['M22 12L38 14', 3], ['M22 12L30 48', 3], ['M-36 6L-46 0M-36 6L-44 14', 1.6], ['M-40 30L-52 34M-40 30L-46 44', 1.6], ['M-26 46L-36 62M-26 46L-22 66', 1.6], ['M38 14L50 10M38 14L48 26', 1.6], ['M30 48L44 58M30 48L30 70', 1.6]].forEach(([d, wd]) => br(d, wd));
+/* Lunge von vorne (selbst gezeichnet): rechter Lungenflügel (im Bild links) mit drei Lappen, linker mit zwei Lappen und Herzbucht;
+   Luftröhre mit 18 Knorpelspangen (16 bis 20 sind es), rechter Hauptbronchus steiler und kürzer als der linke, verzweigter Bronchialbaum bis zu den Lungenbläschen; der linke Flügel ist schmaler (Herz).
+   Luftröhre oben bei y = −86, Gabelung bei 0,−6, Flügel etwa x ±60, y −46 … 94. o.gap rückt die Flügel auseinander (Platz für das Herz), o.noTrachea lässt Luftröhre und Hauptbronchien weg. */
+function artLungs(g, cx, cy, s = 1, o = {}) {
+  const R = g.ownerSVGElement || g, w = sv('g', { transform: `translate(${cx} ${cy}) scale(${s})` }), gap = o.gap || 0, lf = rgrad(R, [[0, '#ffd6de'], [0.55, '#f4a2b4'], [1, '#c2566f']], 0.42, 0.3, 0.85);
+  const Lr = 'M-9 -42C-12 -50 -26 -48 -34 -36C-48 -18 -56 6 -59 34C-62 58 -62 78 -57 92C-44 84 -24 80 -8 86C-6 60 -6 10 -9 -42Z', Ll = 'M9 -42C12 -50 25 -48 32 -36C45 -18 52 6 55 34C58 58 58 80 54 94C44 87 34 84 27 88C23 80 31 71 29 59C27 46 12 42 9 30C7 6 7 -20 9 -42Z';
+  const lobe = (d, dx, fis) => { const q = sv('g', { transform: `translate(${dx} 0)` }); shaped(q, d, lf, fis.map(f => ml(f, '#a8455e', 1, 'opacity:.7')), '#8a3450', 1.1); q.append(sv('path', { d, fill: grad(R, [[0, '#fff', 0.16], [0.4, '#fff', 0], [1, '#5a1228', 0.22]], 0.8, 1) })); w.append(q); return q; };
+  const qr = lobe(Lr, -gap, ['M-57 30C-42 22 -24 22 -8 14', 'M-52 70C-38 56 -22 46 -8 42']), ql = lobe(Ll, gap, ['M54 46C40 33 24 22 9 13']);
+  /* Bronchialbaum: jede Verzweigung etwas kürzer und dünner, an den Enden Lungenbläschen */
+  const seg = [], tips = [], tree = (x, y, a, len, wd, d, k) => { const x2 = x + len * Math.cos(a), y2 = y + len * Math.sin(a); seg.push([x, y, x2, y2, wd]); if (d > 0) { const sp = 0.44 + 0.1 * Math.sin(k * 2.1); tree(x2, y2, a - sp, len * 0.74, wd * 0.7, d - 1, k * 2 + 1); tree(x2, y2, a + sp * 0.9, len * 0.74, wd * 0.7, d - 1, k * 2 + 2); } else tips.push([x2, y2]); };
+  const draw = (q, d) => { const t = sv('g', { 'clip-path': clipOf(R, d) }), f = v => v.toFixed(1); seg.forEach(([x, y, x2, y2, wd]) => t.append(ml(`M${f(x)} ${f(y)}L${f(x2)} ${f(y2)}`, '#a9a4c0', wd + 1.3))); seg.forEach(([x, y, x2, y2, wd]) => t.append(ml(`M${f(x)} ${f(y)}L${f(x2)} ${f(y2)}`, '#f2f4fb', wd))); tips.forEach(([x, y]) => t.append(sv('circle', { cx: f(x), cy: f(y), r: 1.7, style: 'fill:#fff0f3;opacity:.8' }))); q.append(t); seg.length = 0; tips.length = 0; };
+  const D = Math.PI / 180; tree(-14, 11, -124 * D, 20, 3.4, 3, 1); tree(-14, 11, 170 * D, 16, 3, 3, 2); tree(-14, 11, 114 * D, 22, 3.6, 3, 3); draw(qr, Lr);
+  tree(19, 6, -60 * D, 17, 3.2, 3, 4); tree(19, 6, 30 * D, 13, 2.6, 3, 5); tree(19, 6, 72 * D, 25, 3.4, 3, 6); draw(ql, Ll);
+  const br = (d, wd) => w.append(ml(d, '#a9a4c0', wd + 1.6), ml(d, '#f2f4fb', wd));
+  if (o.noTrachea) { g.append(w); return w; }
+  br(`M0 -6Q-7 2 ${-15 - gap} 11.6`, 5.6); br(`M0 -6Q10 -2 ${21 + gap} 6.6`, 4.8); br('M0 -86V-6', 7.4); for (let k = 0; k < 18; k++) w.append(ml(`M-3.6 ${(-83 + k * 4.3).toFixed(1)}q3.6 1.5 7.2 0`, '#b9c0da', 1.4));
   g.append(w); return w;
 }
 /* Hand im Figurenstil (selbst gezeichnet): Handgelenk bei 0,0, Finger zeigen nach -y, Daumen auf +x.
@@ -2423,12 +2436,6 @@ class Reflex {
 
 /* ---------- Das Auge im Schnitt, Akkommodation ---------- */
 const AT = [['Hornhaut', 'schützt das Auge, bricht das Licht'], ['Iris', 'regelt mit der Pupille den Lichteinfall'], ['Linse', 'bündelt das Licht, ist verformbar'], ['Ziliarmuskel', 'verändert die Wölbung der Linse'], ['Netzhaut', 'Lichtsinneszellen erzeugen Signale'], ['Sehnerv', 'leitet die Signale zum Gehirn']];
-/* Lider mit Wimpern vor der Hornhaut (Auge im Schnitt, Vorderseite bei x = 168): Das Auge sitzt geschützt in der Augenhöhle */
-function eyeLids(sk) {
-  const L = sv('g'), lid = 'M211 27C190 31 168 52 159 78C158.4 82.4 163 85 167.4 82.6C174 72 184 62 198 54C204 46 208 37 211 27Z';
-  L.append(sv('path', { d: lid, fill: sk }), sv('path', { d: 'M159.6 78C163 62 177 44 196 33', style: 'fill:none;stroke:#fff;stroke-width:1.2;stroke-linecap:round;opacity:.3' }), sv('path', { d: 'M160 78q-9 -2 -13 -9M160.6 80.6q-9 1 -15 -3M162 82.6q-7 3 -13 2', style: 'fill:none;stroke:#3a2416;stroke-width:1.1;stroke-linecap:round' }));
-  const L2 = sv('g', { transform: 'translate(0 224) scale(1 -1)' }); L2.append(sv('path', { d: lid, fill: sk }), sv('path', { d: 'M160 78q-7 -1 -10 -6M161 81q-7 1 -11 -1', style: 'fill:none;stroke:#3a2416;stroke-width:1;stroke-linecap:round' })); return [L, L2];
-}
 class Eye {
   constructor(host, o = {}) {
     this.o = o; this.near = o.near ? 1 : 0; this.th = this.near; this.seen = { [this.near ? 'n' : 'f']: 1 }; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Auge im Schnitt von der Seite mit Lidern und Wimpern, Hornhaut, Iris, Linse, Ziliarmuskel, Netzhaut mit Blutgefäßen und Sehnerv; Lichtstrahlen treffen sich auf der Netzhaut'); panel(svg, W, H);
@@ -2683,7 +2690,7 @@ class Stress {
     const R = svg, skin = grad(R, [[0, '#f6d2b2'], [1, '#d8a07c']], 1, 0);
     /* Körperumriss von vorn, Organe durchscheinend */
     const B = sv('g', { transform: 'translate(-10 0)' }); svg.append(B); this.pups = artBodyFront(B, { face: 1 }).pups; this.pup = this.pups[0];
-    this.lw = sv('g'); artLungs(this.lw, 130, 118.4, 0.44); B.append(this.lw); this.lu = [];
+    this.lw = sv('g'); artLungs(this.lw, 130, 113, 0.46); B.append(this.lw); this.lu = [];
     this.hz = sv('path', { d: 'M0 4C-10 -4 -8 -12 0 -8C8 -12 10 -4 0 4Z', style: `fill:${rgrad(R, [[0, '#ff9a8a'], [0.6, '#d8404a'], [1, '#8a1424']], 0.4, 0.35, 0.8)};stroke:#5a0a14;stroke-width:.8` }); svg.append(this.hz);
     this.ma = sv('path', { d: 'M128 146Q134 140 144 142Q158 146 156 162Q154 178 138 178Q128 178 126 172Q124 166 132 164Q142 162 142 156Q142 150 134 150Q128 150 128 146Z', transform: 'translate(137 180) scale(.62) translate(-141 -160)', style: `fill:${grad(R, [[0, '#ffb0b8'], [1, '#c8566a']], 1, 1)};stroke:#7a2d45;stroke-width:1` }); svg.append(this.ma);
     const kid = rgrad(R, [[0, '#c8785a'], [1, '#7a3a24']], 0.4, 0.4, 0.8);
