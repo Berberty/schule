@@ -2324,21 +2324,23 @@ function pyStage(ctx, src, opt = {}) {
 }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
-  const host = el('div'); let cur = null;
+  /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
+  if (opt.list) { const gap = new Proxy([], { get: (t, k) => /^\d+$/.test(String(k)) ? '▢' : t[k] }); code(ctx, mk(gap).split('\n'), { lh: opt.lh || 16, fs: opt.fs || 12 }); }
   return gxBtn(ctx, 'Ausprobieren', () => {
     const sl = [...ctx.ui.querySelectorAll('.cloze .slot')].sort((a, b) => a.dataset.i - b.dataset.i).map(b => b.textContent.replace(/ /g, ' ').trim());
-    const st = ctx.tryOut || (ctx.tryOut = pyOut(ctx));
+    const st = ctx.tryOut || (ctx.tryOut = pyOut(ctx, opt.want));
     if (sl.some(x => !x)) { st.show(['Erst alle Lücken füllen'], null, true); return; }
     const r = PY.run(mk(sl)); st.show(r.out, r.err);
   });
 }
 /* kleine Ausgabefläche für „Ausprobieren“ */
-function pyOut(ctx) {
+function pyOut(ctx, want) {
   const s = board(ctx, 420, 64, 'Ausgabe beim Ausprobieren');
   s.append(sv('rect', { x: 4, y: 2, width: 412, height: 60, rx: 10, fill: '#0b1330', stroke: GX.room, 'stroke-width': 1.2 }));
   const l = sv('text', { x: 14, y: 18, style: 'font:600 10.5px var(--f-display,sans-serif);letter-spacing:.12em', fill: PYC.dim }); l.textContent = 'AUSGABE BEIM AUSPROBIEREN'; s.append(l);
   const G = sv('g'); s.append(G);
-  return { show(out, err, info) { G.innerHTML = ''; const L = out.slice(0, 2).map(t => [t, info ? PYC.dim : PYC.out]); if (err) L.push(['Fehler: ' + err.msg, PYC.err]);
+  let W = null; if (want != null) { W = sv('text', { x: 406, y: 18, 'text-anchor': 'end', style: 'font:600 10.5px var(--f-display,sans-serif);letter-spacing:.12em', fill: PYC.dim }); W.textContent = 'ZIEL: ' + want; s.append(W); }
+  return { show(out, err, info) { G.innerHTML = ''; if (W) { const ok = !info && !err && String(out[0]) === String(want); W.textContent = 'ZIEL: ' + want + (info ? '' : ok ? '  ✓' : '  ✗'); W.setAttribute('fill', info ? PYC.dim : ok ? '#4fd494' : '#ff8a80'); } const L = out.slice(0, 2).map(t => [t, info ? PYC.dim : PYC.out]); if (err) L.push(['Fehler: ' + err.msg, PYC.err]);
     L.slice(0, 2).forEach(([t, c], i) => { const e = sv('text', { x: 14, y: 38 + i * 18, style: `font:600 12.5px ${MONO}`, fill: c, class: 'py-new' }); e.textContent = t.length > 52 ? t.slice(0, 51) + '…' : t; G.append(e); }); if (typeof refit === 'function') refit(); } };
 }
 (function () { const st = document.createElement('style'); st.textContent = `
@@ -2888,8 +2890,8 @@ const COURSE = [
       },
       {
         id: 'o5', pts: 2,
-        q: 'Ergänzt den Rumpf der Methode einzahlen und probiert aus. Ausgegeben werden soll 80.',
-        scene: ctx => { pyTry(ctx, v => P(KONTO_S, '    def einzahlen(self, b):', `        self.stand = ${v[0]} + ${v[1]}`, 'k = Konto(50)', 'k.einzahlen(30)', 'print(k.stand)')); },
+        q: 'Das Programm oben soll 80 ausgeben. Füllt die beiden Lücken in einzahlen und probiert es aus.',
+        scene: ctx => { pyTry(ctx, v => P(KONTO_S, '    def einzahlen(self, b):', `        self.stand = ${v[0]} + ${v[1]}`, 'k = Konto(50)', 'k.einzahlen(30)', 'print(k.stand)'), { list: 1, want: 80 }); },
         ui: Task.slots({ html: CODE('def einzahlen(self, b):') + '<br>' + CODE('&nbsp;&nbsp;&nbsp;&nbsp;self.stand = [[0]] + [[1]]'), sym: false,
           chips: [C2('self.stand'), C2('stand'), C2('b'), C2('20')], want: [['self.stand'], ['b']],
           ok: 'Im Rumpf greift ihr über self auf die Attribute des Objekts zu. Ohne self kennt die Methode den Namen stand nicht.' })
@@ -2904,8 +2906,8 @@ const COURSE = [
       },
       {
         id: 'o6b', pts: 2,
-        q: 'Eine get-Methode gibt einen Attributwert zurück. Ergänzt sie und probiert aus.',
-        scene: ctx => { pyTry(ctx, v => P(KONTO_S, '    def get_stand(self):', `        return ${v[0]}`, 'k = Konto(70)', 'print(k.get_stand())')); },
+        q: 'Eine get-Methode gibt einen Attributwert zurück. Das Programm oben soll 70 ausgeben. Füllt die Lücke und probiert es aus.',
+        scene: ctx => { pyTry(ctx, v => P(KONTO_S, '    def get_stand(self):', `        return ${v[0]}`, 'k = Konto(70)', 'print(k.get_stand())'), { list: 1, want: 70 }); },
         ui: Task.slots({ html: CODE('def get_stand(self):') + '<br>' + CODE('&nbsp;&nbsp;&nbsp;&nbsp;return [[0]]'), sym: false,
           chips: [C2('self.stand'), C2('stand'), C2('70')], want: [['self.stand']],
           ok: 'return liefert den Wert an die Stelle des Aufrufs zurück. Mit 70 klappt es zwar hier, aber nur für dieses eine Konto.' })
@@ -2931,8 +2933,8 @@ const COURSE = [
       },
       {
         id: 'm3', pts: 2,
-        q: 'Führt das Programm aus und beobachtet, was im Speicher nur während des Aufrufs auftaucht. Was ist was?',
-        scene: show(P(KONTO_S, '    def zinsen(self):', '        z = self.stand // 10', '        return z', 'k1 = Konto(200)', 'print(k1.zinsen())')),
+        q: 'Geht das Programm mit „Schritt“ durch. Unter dem Speicher erscheint während eines Aufrufs, was nur dort existiert. Was ist was?',
+        scene: show(P(KONTO, '    def zinsen(self):', '        z = self.stand // 10', '        return z', 'k1 = Konto("Lea", 200)', 'k1.einzahlen(50)', 'print(k1.zinsen())'), { lh: 15, fs: 12 }),
         ui: Task.classify({ cats: ['Attribut', 'Parameter', 'lokale Variable'],
           items: [{ t: CODE('self.stand'), a: 0 }, { t: CODE('b') + ' in einzahlen', a: 1 }, { t: CODE('z') + ' in zinsen', a: 2 }, { t: CODE('self.name'), a: 0 }],
           ok: 'Attribute gehören zum Objekt und bleiben. Parameter und lokale Variablen gibt es nur, solange die Methode läuft.' })
@@ -3032,8 +3034,8 @@ const COURSE = [
       },
       {
         id: 'o12', pts: 2,
-        q: 'Das Struktogramm beschreibt abheben. Ergänzt den Python-Code und probiert ihn aus.',
-        scene: ctx => { struk(ctx, [{ if: 'b ≤ stand', then: ['stand ← stand − b'], else: [] }]); pyTry(ctx, v => P(KONTO_S, '    def abheben(self, b):', `        ${v[0]} b <= self.stand:`, `            self.stand = self.stand ${v[1]} b`, 'k = Konto(50)', 'k.abheben(20)', 'print(k.stand)')); },
+        q: 'Das Struktogramm beschreibt abheben. Das Programm soll 30 ausgeben. Füllt die Lücken und probiert es aus.',
+        scene: ctx => { struk(ctx, [{ if: 'b ≤ stand', then: ['stand ← stand − b'], else: [] }]); pyTry(ctx, v => P(KONTO_S, '    def abheben(self, b):', `        ${v[0]} b <= self.stand:`, `            self.stand = self.stand ${v[1]} b`, 'k = Konto(50)', 'k.abheben(20)', 'print(k.stand)'), { list: 1, want: 30 }); },
         ui: Task.slots({ html: CODE('[[0]] b <= self.stand:') + '<br>' + CODE('&nbsp;&nbsp;&nbsp;&nbsp;self.stand = self.stand [[1]] b'), sym: false,
           chips: [C2('if'), C2('while'), C2('-'), C2('+')], want: [['if'], ['-']],
           ok: 'Die Verzweigung mit leerem falsch-Zweig ist eine einseitige bedingte Anweisung: if ohne else. Mit while würde mehrfach abgehoben.' })
