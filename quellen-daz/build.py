@@ -1,3 +1,4 @@
+import re, json
 #!/usr/bin/env python3
 """Baut die Lernpfade Deutsch als Zweitsprache (LehrplanPLUS DaZ, weiterführende Schulen; Stufen A1 bis B2).
 Engine, Stil, App und Wertungsregeln (Überspringen, Noch einmal, Hinweis kostenlos, Einstieg 1 Punkt)
@@ -85,7 +86,17 @@ def page(st, lb, open_=False):
     a = rep(a, "el('p', { class: 'q', html: T(step.q) })", "el('p', { class: 'q' }, hoerQ(step.q), el('span', { html: T(step.q) }))")
     a = rep(a, "function teardown() {\n", "function teardown() {\n  still();\n")
     js = pathlib.Path(t['js']).read_text(encoding='utf8')
-    stations = (MENSCH_JS if any(w in js for w in ('mensch(', 'bueste(', 'antikFig(', 'maxMoritz(', 'fensterBueste(')) else '') + LIB + js
+    mm = sorted(set(re.findall(r"mmBild\(\s*\w+\s*,\s*'([0-9a-z\-]+)'", js)))
+    mmjs = ''
+    if mm:
+        from PIL import Image; import io, base64
+        d = {}
+        for n in mm:
+            f = next(pathlib.Path('mm').glob(n + '.jpg'), None) or next(pathlib.Path('mm').glob(n + '.png'))
+            im = Image.open(f).convert('RGB'); buf = io.BytesIO(); im.save(buf, 'JPEG', quality=84, optimize=True)
+            d[n] = ['data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode(), im.size[0], im.size[1]]
+        mmjs = 'const MMB = ' + json.dumps(d) + ';\n'
+    stations = mmjs + (MENSCH_JS if any(w in js for w in ('mensch(', 'bueste(', 'antikFig(', 'maxMoritz(', 'fensterBueste(')) else '') + LIB + js
     out = h + f'const LB = {lb};\n/* ===================== Die Stationen: Deutsch als Zweitsprache {st} ===================== */\n' + stations + '\n' + a
     for w in ('chemie', 'Chemie'):
         assert w not in out.split('<script>', 1)[1].replace('Chemiker', ''), w

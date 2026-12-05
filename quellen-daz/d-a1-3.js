@@ -231,14 +231,14 @@ const ALLCOURSE = [
     steps: [
       { id: 'm1', pts: 2,
         q: 'Max und Moritz: zwei Jungen aus einem berühmten Buch von 1865. In der Geschichte gibt es auch Onkel Fritz. Was ist ein Onkel?',
-        how: 'Tippe auf Max, Moritz und das Fenster.',
+        how: 'Tippe auf die Bilder.',
         scene: ctx => {
-          const s = board(ctx, 420, 150, 'Ein Dorf: vorn stehen Max und Moritz, zwei Jungen in Jacke und Kniehose; im Fenster eines Hauses schaut Onkel Fritz heraus');
-          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 150, fill: linDef(s, gid('w'), '#8ab8e8', '#eef2e0') }), sv('path', { d: 'M0 122 Q210 116 420 122 V150 H0Z', fill: '#7a9a4a' }));
-          const H = haus(s, 310, 124, 2.1, { ohneTuer: false }); fensterBueste(s, 271.2, 61, 25.2, 25.2, 0.23, '#eef2fb', { coat: '#5a4a3a', hairC: '#c8c8c8', skin: '#ecc4a4' });
-          const MM = maxMoritz(s, [116, 138, 1.9], [168, 134, 1.85]);
-          [['max', 'Das ist Max.'], ['moritz', 'Das ist Moritz.']].forEach(([n, z]) => tap(MM[n], () => { sag(z); ctx.cap(z); }, n));
-          tap(H, () => { sag('Das ist Onkel Fritz.'); ctx.cap('Das ist Onkel Fritz.'); }, 'Onkel Fritz');
+          const s = board(ctx, 420, 182, 'Zwei Originalzeichnungen von Wilhelm Busch: links Max und Moritz, rechts Onkel Fritz im Bett');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 182, fill: '#121a36' }));
+          const A = mmBild(s, '0-01', 16, 14, 190), B = mmBild(s, '5-06', 220, 22, 186);
+          const la = tx(s, 111, 14 + A.h + 22, 'Max und Moritz', 'y'), lb = tx(s, 313, 14 + A.h + 22, 'Onkel Fritz', 'y');
+          [[A, 'Max und Moritz', ['Das ist Max.', 'Das ist Moritz.']], [B, 'Onkel Fritz', 'Das ist Onkel Fritz. Er schläft.']].forEach(([g, n, z]) => tap(g, () => { sag(z); ctx.cap(Array.isArray(z) ? 'links Max, rechts Moritz' : z); }, n));
+          const z = tx(s, 210, 176, 'Zeichnungen: Wilhelm Busch, Max und Moritz (1865)', 'dim sm'); z.setAttribute('style', 'font:italic 10px var(--f-body)');
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'der Bruder von Mutter oder Vater', ok: 1 }, { t: 'der Vater von Mutter oder Vater', fb: 'Das ist der Opa.' }, { t: 'der Sohn von Onkel oder Tante', fb: 'Das ist der Cousin.' }],

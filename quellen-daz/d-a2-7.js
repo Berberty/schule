@@ -126,15 +126,13 @@ const ALLCOURSE = [
     steps: [
       { id: 'm1', pts: 2,
         q: 'Zwei Verse aus „Max und Moritz“ von Wilhelm Busch (1865). Warum sagt man hier „Sie“?',
-        how: 'Klopf an die Tür. Tippe auf ein Wort: Du hörst es.',
+        how: 'Tippe auf den Knopf. Tippe auf ein Wort: Du hörst es.',
         scene: ctx => {
-          const s = board(ctx, 420, 150, 'Morgens im Dorf: Max und Moritz stehen vor dem Haus von Onkel Fritz, der aus dem Fenster schaut; eine Sprechblase sagt Guten Morgen!');
-          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 150, fill: linDef(s, gid('w'), '#8ab8e8', '#eef2e0') }), sv('path', { d: 'M0 124 Q210 118 420 124 V150 H0Z', fill: '#7a9a4a' }));
-          s.append(sv('circle', { cx: 60, cy: 34, r: 13, fill: '#ffd25a', opacity: 0.9 }));
-          haus(s, 300, 126, 2.1); fensterBueste(s, 261.2, 63, 25.2, 25.2, 0.23, '#eef2fb', { coat: '#5a4a3a', hairC: '#c8c8c8', skin: '#ecc4a4' });
-          const MM = maxMoritz(s, [176, 140, 1.9], [222, 136, 1.82], { tilt: 5 }, { armL: 'haengen', tilt: -2 });
-          const bl = blase(s, 120, 8, 150, 30, { text: 'Guten Morgen!', size: 14, zipfel: 70 }); bl.setAttribute('opacity', 0);
-          sbtn(ctx, 'Klopfen', b => { b.disabled = true; bl.setAttribute('opacity', 1); sag(['Guten Morgen!', 'Haben Sie was zu besorgen?']); });
+          const s = board(ctx, 420, 170, 'Zwei Originalzeichnungen von Wilhelm Busch: links Max und Moritz, rechts Onkel Fritz; über Max und Moritz erscheint die Sprechblase Guten Morgen!');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 170, fill: '#121a36' }));
+          const A = mmBild(s, '0-01', 16, 40, 180), B = mmBild(s, '5-15', 216, 40, 188);
+          const bl = blase(s, 40, 4, 136, 28, { text: 'Guten Morgen!', size: 13, zipfel: 50 }); bl.setAttribute('opacity', 0);
+          sbtn(ctx, 'Guten Morgen', b => { b.disabled = true; bl.setAttribute('opacity', 1); sag(['Guten Morgen!', 'Haben Sie was zu besorgen?']); });
           deText(ctx, ['Morgens sagt man: »Guten Morgen!', 'Haben Sie was zu besorgen?«']);
           ctx.cap('Wilhelm Busch: Max und Moritz (1865), Fünfter Streich');
           return s;

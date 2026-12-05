@@ -330,3 +330,11 @@ function fensterBueste(s, x, y, w, h, k, c, o = {}) {
   s.append(sv('rect', { x, y, width: w, height: h, fill: 'none', stroke: '#6b4422', 'stroke-width': 3 }), sv('path', { d: `M${x + w / 2} ${y}v${h}`, stroke: '#6b4422', 'stroke-width': 1.5, opacity: 0 }));
   return g;
 }
+/* ---------- Max und Moritz: Originalzeichnungen von Wilhelm Busch (1865), Ausgabe Braun und Schneider, München, 53. Auflage 1906.
+   Vorgabe Norbert, 05.12.2026: nur Originalmaterial, nicht nachzeichnen, nicht umfärben. build.py bettet die Bilder (MMB) ein.
+   mmBild(s, nr, x, y, b): Bild mit Rahmen, Breite b, Höhe nach Seitenverhältnis; liefert die Gruppe mit .h (Höhe). ---------- */
+function mmBild(s, nr, x, y, b, o = {}) {
+  const [src, w, h] = MMB[nr], H = b * h / w, g = sv('g', {});
+  g.append(sv('rect', { x: x - 3, y: y - 3, width: b + 6, height: H + 6, rx: 3, fill: o.rahmen || '#d8c8a0' }), sv('image', { href: src, x, y, width: b, height: H, preserveAspectRatio: 'xMidYMid meet' }));
+  s.append(g); g.h = H; return g;
+}
