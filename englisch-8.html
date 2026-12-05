@@ -2293,6 +2293,29 @@ const COURSE = [
   }
 ];
 
+/* ===================== Einstiegsaufgaben: gemeinsame Helfer (05.12.2026) =====================
+   einVor(id, folie): setzt eine Einstiegsfolie (1 Punkt, ein: 1) direkt vor die Kapitelaufgabe id. */
+function einVor(id, st) {
+  for (const c of COURSE) { const i = c.steps.findIndex(s => s.id === id); if (i >= 0) { c.steps.splice(i, 0, Object.assign({ pts: 1, ein: 1 }, st)); return; } }
+  throw new Error('Folie fehlt: ' + id);
+}
+const EV = {
+  /* eine Figur mit Sprechblase */
+  talk(ctx, who, text, bg, label, o = {}) {
+    const st = EA.stage(ctx, o.H || 170, label, bg, o.st || {}); if (o.season) EA.season(ctx, st, o.season);
+    const { s, g, fy } = st; const f = kidAt(ctx, s, g, who, o.x || 130, fy + 4, o.k || .9, o.f || {});
+    EA.speech(s, o.bx || 280, o.by || 40, text, { fs: o.fs || 15, tail: o.tail || -60 }); return Object.assign(st, { f });
+  },
+  /* zwei Figuren, die zweite mit Sprechblase (optional) */
+  two(ctx, a, b, bg, label, o = {}) {
+    const st = EA.stage(ctx, o.H || 170, label, bg, o.st || {}); if (o.season) EA.season(ctx, st, o.season);
+    const { s, g, fy } = st; const A = kidAt(ctx, s, g, a, o.xa || 120, fy + 4, o.ka || .9, o.fa || {}), B = kidAt(ctx, s, g, b, o.xb || 300, fy + 4, o.kb || .9, o.fb || {});
+    if (o.text) EA.speech(s, o.bx || 210, o.by || 30, o.text, { fs: o.fs || 14, tail: o.tail || 0 }); return Object.assign(st, { A, B });
+  },
+  /* graue (oder weiße) Wolken, die langsam ziehen */
+  clouds(ctx, st, dark = 1) { const W = [[110, 34, 1.3], [290, 28, 1.5]].map(([x, y, k]) => { const c = EA.cloud(x, y, k, .96); if (dark) c.querySelectorAll('path').forEach((e, i) => e.setAttribute('fill', i ? '#5f6878' : '#8a93a3')); const w = sv('g'); w.append(c); st.g.append(w); return w; }); EA.anim(ctx, t => W.forEach((w, i) => w.setAttribute('transform', `translate(${10 * Math.sin(t * .5 + i)} 0)`)), 1); return W; }
+};
+
 /* ===================== Ausbau Englisch 8 ===================== */
 addTo('She gave him a book', {
   id: 'b2', pts: 2,
@@ -3219,6 +3242,145 @@ COURSE.push({ block: 1, title: 'Myths in our words', sub: 'Sagen in der Sprache'
       chips: [W('looking'), W('to look'), W('to turn'), W('turning'), W('to talk'), W('talking')], want: ['looking', 'to turn', 'to talk'],
       ok: 'Nach <i>enjoy</i> steht das Gerund, nach <i>refuse</i> und <i>want</i> der Infinitiv mit <i>to</i>. Von Narziss kommen die Narzisse und das Wort <i>narcissist</i>, von Echo das Echo.' }) }
 ] });
+
+/* ===================== Englisch 8: Einstiegsaufgaben (05.12.2026) ===================== */
+
+/* Passiv */
+einVor('a1', { id: 'e8a', q: '„The bridge was built in 1894.“ Steht im Satz, wer die Brücke gebaut hat?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 170, 'Eine Brücke mit zwei Türmen über einem Fluss, ein Schiff fährt darunter', 'sea', { floor: 120 });
+    [130, 290].forEach(x => g.append(sv('rect', { x: x - 16, y: 30, width: 32, height: 92, fill: '#c8bca4' }), sv('path', { d: `M${x - 20} 32l20 -18l20 18z`, fill: '#5a6a8a' })));
+    g.append(sv('rect', { x: 0, y: 86, width: 420, height: 8, fill: '#5a6a8a' }), sv('rect', { x: 146, y: 46, width: 128, height: 6, fill: '#5a6a8a' }));
+    const sh = EA.ship(s, 0, 0, .55); g.append(sh);
+    EA.anim(ctx, t => sh.setAttribute('transform', `translate(${(t * 25) % 500 - 40} 128) scale(.55)`), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'Nein, nur was gebaut wurde.', ok: 1 }, { t: 'Ja: the bridge.', fb: 'Die Brücke hat sich nicht selbst gebaut.' }],
+    ok: 'So ist das Passiv: Die Brücke steht vorn, wer gebaut hat, bleibt offen.' }) });
+
+/* Zwei Objekte */
+einVor('b1', { id: 'e8b', q: 'Lisa gibt Tom ein Buch. Wer bekommt etwas?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 170, 'Lisa reicht Tom ein Buch', 'class');
+    kidAt(ctx, s, g, 'lisa', 120, fy + 4, .9); kidAt(ctx, s, g, 'tom', 300, fy + 4, .9);
+    const bk = sv('g'); bk.append(sv('rect', { x: -14, y: -10, width: 28, height: 20, rx: 2, fill: '#5fd17a' }), sv('rect', { x: -12, y: -8, width: 4, height: 16, fill: '#3a9a56' })); s.append(bk);
+    EA.anim(ctx, t => { const q = EA.ease((t % 4) / 2); bk.setAttribute('transform', `translate(${150 + 120 * q} ${fy - 30 - 10 * Math.sin(Math.PI * q)})`); }, 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'Tom', ok: 1 }, { t: 'das Buch', fb: 'Das Buch wird gegeben, bekommen tut es jemand.' }, { t: 'Lisa', fb: 'Lisa gibt.' }],
+    ok: 'Zwei Objekte: Tom bekommt etwas, das Buch wird gegeben. <i>Lisa gave Tom a book.</i>' }) });
+
+/* Gerund */
+einVor('c1', { id: 'e8c', q: '„Swimming is fun.“ Was ist hier <i>swimming</i>?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 150, 'Ein Kind schwimmt im Becken hin und her', 'paper');
+    g.append(sv('rect', { x: 30, y: 60, width: 360, height: 70, rx: 10, fill: EA.lin(s, [[0, '#7fd0f0'], [1, '#3a9ad0']]) }));
+    const sw = sv('g'); sw.append(sv('circle', { r: 9, fill: '#f2c9a0' }), sv('path', { d: 'M-9 -2q9 -10 18 0', fill: '#5a3a22' }), sv('path', { d: 'M-24 6q8 -6 16 0', stroke: '#fff', 'stroke-width': 2, fill: 'none' })); g.append(sw);
+    EA.anim(ctx, t => { const p = (Math.sin(t * .6) + 1) / 2; sw.setAttribute('transform', `translate(${70 + 280 * p} ${94 + 3 * Math.sin(t * 4)}) scale(${Math.cos(t * .6) > 0 ? 1 : -1} 1)`); }, 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'das Schwimmen (wie ein Nomen)', ok: 1 }, { t: 'er schwimmt (ein Verb im Satz)', fb: 'Das Verb des Satzes ist <i>is</i>.' }],
+    ok: '<i>swimming</i> ist hier ein Nomen: das Schwimmen. Das nennt man <i>gerund</i>.' }) });
+
+/* Nomen und Artikel */
+einVor('d1', { id: 'e8d', q: '„Life is beautiful.“ Steht im Englischen ein Artikel vor <i>life</i>?',
+  ui: Task.mc({ opts: [{ t: 'Nein', ok: 1 }, { t: 'Ja, the', fb: 'Lest noch einmal: <i>Life is beautiful.</i>' }],
+    ok: 'Allgemein gemeint steht kein Artikel: <i>life</i>, <i>nature</i>, <i>music</i>. Im Deutschen sagt man „das Leben“.' }) });
+
+/* Register */
+einVor('i1', { id: 'e8i', q: 'Wem schreibst du „Hi mate!“?',
+  scene: ctx => {
+    const st = EV.talk(ctx, 'sam', 'Hi mate! Coming to the park?', 'street', 'Sam tippt eine Nachricht', { x: 110, fs: 14 });
+    const ph = EA.phone(st.s, 0, 0, 1); st.s.append(ph); ph.setAttribute('transform', `translate(130 ${st.fy - 44})`);
+    return st.s;
+  },
+  ui: Task.mc({ opts: [{ t: 'einem Freund', ok: 1 }, { t: 'der Schulleiterin', fb: 'Für sie passt <i>Dear Mrs …</i>' }],
+    ok: '<i>mate</i> ist umgangssprachlich, etwa „Kumpel“.' }) });
+
+/* Myths in our words */
+einVor('a8a', { id: 'e8y', q: 'Achilles war nur an einer Stelle verwundbar. Wo?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 170, 'Griechische Schiffe auf dem Meer vor einer Küste', 'sea');
+    const ws = AN.sea(s, g, fy, 420, 170); const G = [0, 1].map(i => { const sh = AN.galley(s, 0, 0, .5, i ? '#e8463a' : '#f4efe6'); g.append(sh); return sh; });
+    EA.anim(ctx, t => { AN.waves(ws, t); G.forEach((sh, i) => { sh.setAttribute('transform', `translate(${(t * 12 + i * 220) % 500 - 40} ${fy + 22 + i * 14}) scale(.5)`); sh.oars.setAttribute('transform', `rotate(${8 * Math.sin(t * 4 + i)})`); }); }, 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'an der Ferse', ok: 1 }, { t: 'am Kopf', fb: 'Seine Mutter hielt ihn als Baby an einer Stelle fest, als sie ihn ins Wasser tauchte.' }, { t: 'an der Schulter', fb: 'Seine Mutter hielt ihn als Baby an einer Stelle fest, als sie ihn ins Wasser tauchte.' }],
+    ok: 'An der Ferse. Daher sagt man bis heute: <i>Achilles’ heel</i>.' }) });
+
+/* Young inventor */
+einVor('x8b1', { id: 'e8r', q: 'Der Artikel handelt von einem <i>inventor</i>. Was ist das?',
+  scene: ctx => {
+    const { s, g } = EA.stage(ctx, 150, 'Eine Glühbirne geht an', 'night');
+    const b = sv('g', { transform: 'translate(210 80)' }); const gl = sv('circle', { r: 26, fill: '#ffe27a' }); b.append(sv('circle', { r: 46, fill: '#ffe27a', opacity: .18 }), gl, sv('rect', { x: -10, y: 22, width: 20, height: 16, rx: 3, fill: '#8e94a4' })); g.append(b);
+    EA.anim(ctx, t => { const on = (t % 3) > 1; gl.setAttribute('fill', on ? '#ffe27a' : '#5a6070'); b.firstChild.setAttribute('opacity', on ? .22 : 0); }, 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'ein Erfinder', ok: 1 }, { t: 'ein Investor', fb: 'Investor heißt <i>investor</i>.' }, { t: 'ein Lehrer', fb: 'Lehrer heißt <i>teacher</i>.' }],
+    ok: '<i>to invent</i> – erfinden, <i>an inventor</i> – ein Erfinder.' }) });
+
+/* A poem: A limerick */
+einVor('p8a', { id: 'e8p', q: 'Ein Limerick ist …',
+  scene: ctx => {
+    const { s, g } = EA.stage(ctx, 150, 'Vögel fliegen über den Himmel', 'park', { trees: false });
+    const B = [0, 1, 2, 3].map(() => { const p = sv('path', { d: 'M-8 0q4 -6 8 0q4 -6 8 0', stroke: '#2a2a32', 'stroke-width': 2, fill: 'none' }); g.append(p); return p; });
+    EA.anim(ctx, t => B.forEach((p, i) => p.setAttribute('transform', `translate(${(t * (30 + i * 6) + i * 100) % 460 - 20} ${30 + i * 14 + 6 * Math.sin(t + i)}) scale(1 ${.6 + .4 * Math.abs(Math.sin(t * 7 + i))})`)), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'ein kurzes, lustiges Gedicht', ok: 1 }, { t: 'ein langes, trauriges Lied', fb: 'Limericks sind kurz und komisch.' }],
+    ok: 'Ein Limerick ist kurz und komisch, oft mit einem überraschenden Ende.' }) });
+
+/* Taking notes */
+einVor('x8c1', { id: 'e8w', q: 'Was schreibt man in eine Notiz?',
+  ui: Task.mc({ opts: [{ t: 'nur die wichtigsten Wörter', ok: 1 }, { t: 'jeden Satz vollständig', fb: 'Das dauert zu lange, und man verliert den Faden.' }],
+    ok: 'Schlüsselwörter genügen. Aus ihnen lässt sich später der Satz wieder bauen.' }) });
+
+/* London */
+einVor('e1', { id: 'e8e', q: 'London ist die Hauptstadt von England und …?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 170, 'Ein Glockenturm mit Uhr über der Stadt', 'street', { top: '#6f8fc8' });
+    g.append(sv('rect', { x: 190, y: 22, width: 40, height: fy - 22, fill: '#c8a868' }), sv('path', { d: 'M186 24l24 -22l24 22z', fill: '#4a5a4a' }));
+    g.append(sv('circle', { cx: 210, cy: 52, r: 14, fill: '#f8f4e8', stroke: '#6a5a3a', 'stroke-width': 2 }), sv('path', { d: 'M210 52l-7 -4', stroke: '#1d2433', 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
+    const mh = sv('path', { d: 'M0 0v-11', stroke: '#1d2433', 'stroke-width': 1.6, 'stroke-linecap': 'round' }); g.append(mh); EA.anim(ctx, t => mh.setAttribute('transform', `translate(210 52) rotate(${t * 6})`), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'dem Vereinigten Königreich', ok: 1 }, { t: 'Schottland', fb: 'Schottlands Hauptstadt ist Edinburgh.' }, { t: 'Irland', fb: 'Irlands Hauptstadt ist Dublin.' }],
+    ok: 'London ist Hauptstadt Englands und des ganzen Vereinigten Königreichs.' }) });
+
+/* King or President */
+einVor('f1', { id: 'e8f', q: 'Wer steht an der Spitze der USA?',
+  scene: ctx => {
+    const { s, g } = EA.stage(ctx, 150, 'Die Flagge der USA weht', 'park', { trees: false });
+    g.append(sv('rect', { x: 148, y: 20, width: 4, height: 120, fill: '#5a6070' })); const f = sv('g'); flag(f, 0, 0, 110, 'us'); g.append(f);
+    EA.anim(ctx, t => f.setAttribute('transform', `translate(152 24) skewY(${3 * Math.sin(t * 3)})`), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'ein gewählter Präsident', ok: 1 }, { t: 'ein König', fb: 'Einen König gibt es im Vereinigten Königreich, nicht in den USA.' }],
+    ok: 'Die USA wählen ihren <i>President</i>. Im UK gibt es einen König und einen <i>Prime Minister</i>.' }) });
+
+/* A new nation */
+einVor('g1', { id: 'e8g', q: 'An welchem Tag feiern die USA ihre Unabhängigkeit?',
+  scene: ctx => {
+    const { s, g } = EA.stage(ctx, 150, 'Feuerwerk über einer Stadt bei Nacht', 'night');
+    const F = [0, 1, 2].map(i => { const f = sv('g'); for (let k = 0; k < 10; k++) f.append(sv('path', { d: 'M0 0l0 -18', stroke: ['#e8463a', '#fff', '#5aa2ff'][i], 'stroke-width': 2, transform: `rotate(${k * 36})` })); g.append(f); return f; });
+    EA.anim(ctx, t => F.forEach((f, i) => { const p = ((t + i * .8) % 2.4) / 2.4; f.setAttribute('transform', `translate(${100 + i * 110} ${50 + (i % 2) * 20}) scale(${.3 + p})`); f.setAttribute('opacity', 1 - p); }), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'am 4. Juli', ok: 1 }, { t: 'am 1. Mai', fb: 'Der 4. Juli 1776 ist der Tag der Unabhängigkeitserklärung.' }, { t: 'am 31. Oktober', fb: 'Das ist Halloween.' }],
+    ok: '<i>Independence Day</i>, der 4. Juli: 1776 erklärten die Kolonien ihre Unabhängigkeit.' }) });
+
+/* Canada */
+einVor('h1', { id: 'e8h', q: 'Kanada hat Millionen Seen. Was heißt <i>lake</i>?',
+  scene: ctx => {
+    const st = EA.stage(ctx, 170, 'Ein Kanu gleitet über einen See im Herbstwald', 'park');
+    EA.season(ctx, st, 'autumn'); const { s, g, fy } = st;
+    g.append(sv('ellipse', { cx: 210, cy: fy + 10, rx: 150, ry: 16, fill: '#4a8ac8' }));
+    const k = sv('path', { d: 'M-30 0q30 8 60 0l-6 -6h-48z', fill: '#c0502a' }); g.append(k);
+    EA.anim(ctx, t => k.setAttribute('transform', `translate(${130 + 160 * ((Math.sin(t * .4) + 1) / 2)} ${fy + 10})`), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'See', ok: 1 }, { t: 'Lack', fb: 'Lack heißt <i>varnish</i>.' }, { t: 'Leck', fb: 'Ein Leck heißt <i>leak</i>.' }],
+    ok: '<i>lake</i> – See. Mit dem Kanu geht es jetzt quer durch Kanada.' }) });
 
 
 const GRADE = 8, LEAD = 'Passiv, Gerund und Infinitiv, dazu London, die politischen Systeme von UK und USA, die Gründung der USA und Kanada.';
