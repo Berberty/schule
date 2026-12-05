@@ -9,7 +9,7 @@ import sys, pathlib, subprocess
 
 REPO = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '../schule')
 OUT = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else 'out'); OUT.mkdir(exist_ok=True)
-src = (REPO / 'chemie8-stoffe.html').read_text(encoding='utf8')
+src = pathlib.Path('engine-chemie8.html').read_text(encoding='utf8')  # eingefrorene Engine (chemie8-stoffe.html, Stand e6a22ce, 02.12.2026)
 LIB = pathlib.Path('dlib.js').read_text(encoding='utf8')
 
 M1 = 'const LB = 2;\n/* ===================== Die Stationen: Chemie 8 (NTG) ===================== */'
