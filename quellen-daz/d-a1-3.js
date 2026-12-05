@@ -225,6 +225,26 @@ const ALLCOURSE = [
           ok: 'am Montag, am Wochenende · um acht Uhr · im Sommer, im Dezember.' })
       }
     ]
+  },
+  {
+    block: 2, title: 'Max und Moritz', sub: 'A1 3',
+    steps: [
+      { id: 'm1', pts: 2,
+        q: 'Max und Moritz: zwei Jungen aus einem berühmten Buch von 1865. In der Geschichte gibt es auch Onkel Fritz. Was ist ein Onkel?',
+        how: 'Tippe auf Max, Moritz und das Fenster.',
+        scene: ctx => {
+          const s = board(ctx, 420, 150, 'Ein Dorf: vorn stehen Max und Moritz, zwei Jungen in Jacke und Kniehose; im Fenster eines Hauses schaut Onkel Fritz heraus');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 150, fill: linDef(s, gid('w'), '#8ab8e8', '#eef2e0') }), sv('path', { d: 'M0 122 Q210 116 420 122 V150 H0Z', fill: '#7a9a4a' }));
+          const H = haus(s, 310, 124, 2.1, { ohneTuer: false }); fensterBueste(s, 271.2, 61, 25.2, 25.2, 0.23, '#eef2fb', { coat: '#5a4a3a', hairC: '#c8c8c8', skin: '#ecc4a4' });
+          const MM = maxMoritz(s, [116, 138, 1.9], [168, 134, 1.85]);
+          [['max', 'Das ist Max.'], ['moritz', 'Das ist Moritz.']].forEach(([n, z]) => tap(MM[n], () => { sag(z); ctx.cap(z); }, n));
+          tap(H, () => { sag('Das ist Onkel Fritz.'); ctx.cap('Das ist Onkel Fritz.'); }, 'Onkel Fritz');
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'der Bruder von Mutter oder Vater', ok: 1 }, { t: 'der Vater von Mutter oder Vater', fb: 'Das ist der Opa.' }, { t: 'der Sohn von Onkel oder Tante', fb: 'Das ist der Cousin.' }],
+          ok: 'Die Schwester von Mutter oder Vater ist die Tante. Max und Moritz kommen in DaZ noch öfter vor – bis B2.' })
+      }
+    ]
   }
 ];
 const COURSE = LB ? ALLCOURSE.filter(c => c.block === LB - 1) : ALLCOURSE;

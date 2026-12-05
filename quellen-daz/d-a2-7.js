@@ -120,6 +120,29 @@ const ALLCOURSE = [
           ok: 'Nach der Anrede steht ein Komma, danach schreibt man klein weiter. Ein Satz endet mit Punkt, eine Frage mit Fragezeichen.' })
       }
     ]
+  },
+  {
+    block: 6, title: 'Max und Moritz: Guten Morgen!', sub: 'A2 7',
+    steps: [
+      { id: 'm1', pts: 2,
+        q: 'Zwei Verse aus „Max und Moritz“ von Wilhelm Busch (1865). Warum sagt man hier „Sie“?',
+        how: 'Klopf an die Tür. Tippe auf ein Wort: Du hörst es.',
+        scene: ctx => {
+          const s = board(ctx, 420, 150, 'Morgens im Dorf: Max und Moritz stehen vor dem Haus von Onkel Fritz, der aus dem Fenster schaut; eine Sprechblase sagt Guten Morgen!');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 150, fill: linDef(s, gid('w'), '#8ab8e8', '#eef2e0') }), sv('path', { d: 'M0 124 Q210 118 420 124 V150 H0Z', fill: '#7a9a4a' }));
+          s.append(sv('circle', { cx: 60, cy: 34, r: 13, fill: '#ffd25a', opacity: 0.9 }));
+          haus(s, 300, 126, 2.1); fensterBueste(s, 261.2, 63, 25.2, 25.2, 0.23, '#eef2fb', { coat: '#5a4a3a', hairC: '#c8c8c8', skin: '#ecc4a4' });
+          const MM = maxMoritz(s, [176, 140, 1.9], [222, 136, 1.82], { tilt: 5 }, { armL: 'haengen', tilt: -2 });
+          const bl = blase(s, 120, 8, 150, 30, { text: 'Guten Morgen!', size: 14, zipfel: 70 }); bl.setAttribute('opacity', 0);
+          sbtn(ctx, 'Klopfen', b => { b.disabled = true; bl.setAttribute('opacity', 1); sag(['Guten Morgen!', 'Haben Sie was zu besorgen?']); });
+          deText(ctx, ['Morgens sagt man: »Guten Morgen!', 'Haben Sie was zu besorgen?«']);
+          ctx.cap('Wilhelm Busch: Max und Moritz (1865), Fünfter Streich');
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Man spricht höflich mit einem Erwachsenen.', ok: 1 }, { t: 'Es sind viele Onkel.', fb: '„Sie“ kann auch viele meinen. Hier ist es aber nur ein Onkel: die höfliche Anrede.' }, { t: 'Der Onkel ist ein Kind.', fb: 'Onkel Fritz ist ein alter Mann.' }],
+          ok: 'Früher sagten Kinder auch in der Familie oft „Sie“. Heute sagt man in der Familie „du“ – zu Lehrern, Ärzten und Fremden aber „Sie“.' })
+      }
+    ]
   }
 ];
 const COURSE = LB ? ALLCOURSE.filter(c => c.block === LB - 1) : ALLCOURSE;

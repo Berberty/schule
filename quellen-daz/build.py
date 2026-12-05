@@ -85,7 +85,7 @@ def page(st, lb, open_=False):
     a = rep(a, "el('p', { class: 'q', html: T(step.q) })", "el('p', { class: 'q' }, hoerQ(step.q), el('span', { html: T(step.q) }))")
     a = rep(a, "function teardown() {\n", "function teardown() {\n  still();\n")
     js = pathlib.Path(t['js']).read_text(encoding='utf8')
-    stations = (MENSCH_JS if any(w in js for w in ('mensch(', 'bueste(', 'antikFig(')) else '') + LIB + js
+    stations = (MENSCH_JS if any(w in js for w in ('mensch(', 'bueste(', 'antikFig(', 'maxMoritz(', 'fensterBueste(')) else '') + LIB + js
     out = h + f'const LB = {lb};\n/* ===================== Die Stationen: Deutsch als Zweitsprache {st} ===================== */\n' + stations + '\n' + a
     for w in ('chemie', 'Chemie'):
         assert w not in out.split('<script>', 1)[1].replace('Chemiker', ''), w

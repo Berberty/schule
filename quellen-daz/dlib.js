@@ -305,3 +305,28 @@ function antikFig(s, x, y, k, kleid, o = {}, seite = false, links = false) {
   const g = sv('g', { transform: `translate(${x} ${y}) scale(${links ? -k : k} ${k})` }), p = seite ? MENSCH.antikSide(kleid, o) : MENSCH.antik(kleid, o);
   g.append(sv('ellipse', { cx: 0, cy: 0.4, rx: seite ? 12 : 9, ry: seite ? 2.2 : 1.6, fill: '#000814', opacity: 0.25 }), p); s.append(g); g.p = p; return g;
 }
+/* ---------- Max und Moritz (Wilhelm Busch, 1865), selbst gezeichnet mit person(): Jacke, Kniehose, Strümpfe; Moritz mit hochstehender Haarlocke.
+   Aufruf maxMoritz(s, [x, y, k] für Max, [x, y, k] für Moritz, Haltung Max, Haltung Moritz); gezeichnet von hinten nach vorn. ---------- */
+function maxMoritz(s, pa, pb, oa = {}, ob = {}) {
+  const M = [['max', pa, '#4f6a3e', Object.assign({ top: 'lang', bottom: 'kurz', pants: '#3a3a46', shoe: '#2a2018', sole: '#141010', hairC: '#2a1a10', skin: '#f0c8a6', tilt: 3 }, oa)],
+    ['moritz', pb, '#8a4a34', Object.assign({ top: 'lang', bottom: 'kurz', pants: '#5a4a3a', shoe: '#2a2018', sole: '#141010', hairC: '#c8963e', skin: '#f2cfb0', armL: 'locker', tilt: -4 }, ob)]];
+  const R = {};
+  M.sort((a, b) => a[1][1] - b[1][1]).forEach(([n, [x, y, k], c, o]) => {
+    const g = sv('g', { transform: `translate(${x} ${y}) scale(${k})` }), p = MENSCH.person(c, o);
+    g.append(sv('ellipse', { cx: 0, cy: 0.4, rx: 9, ry: 1.6, fill: '#000814', opacity: 0.28 }), p); s.append(g);
+    /* Jacke von 1865: Knopfreihe und heller Kragen */
+    p.firstChild.append(...[-73, -67, -61, -55].map(y => sv('circle', { cx: 0, cy: y, r: 0.85, fill: '#e8d8a8', opacity: 0.9 })), sv('path', { d: 'M-4.2 -80.6Q0 -77.4 4.2 -80.6L3.2 -78.2Q0 -76.4 -3.2 -78.2Z', fill: '#f2ede0' }));
+    if (n === 'moritz') { const head = [...p.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+      if (head) head.append(sv('path', { d: 'M-1 -99.4C-1.8 -103.8 .4 -107.8 4.4 -109.2C2.4 -106.4 2.2 -102.8 3.4 -99.5Z', fill: o.hairC }), sv('path', { d: 'M.2 -100.6C.2 -103.6 1.4 -106 3.2 -107.4C2.2 -105 2 -102.8 2.4 -100.6Z', fill: 'rgba(255,240,200,.35)' })); }
+    R[n] = g;
+  });
+  return R;
+}
+/* Onkel Fritz im Fenster: Brustbild hinter der Scheibe, Fensterrahmen darüber */
+function fensterBueste(s, x, y, w, h, k, c, o = {}) {
+  const id = gid('c'), cp = sv('clipPath', { id }); cp.append(sv('rect', { x, y, width: w, height: h })); const d = sv('defs', {}); d.append(cp); s.append(d);
+  s.append(sv('rect', { x, y, width: w, height: h, fill: '#2a3048' }));
+  const g = sv('g', { 'clip-path': `url(#${id})` }); s.append(g); const b = MENSCH.artBust(c, o); b.setAttribute('transform', `translate(${x + w / 2} ${y + h + 6}) scale(${k})`); g.append(b);
+  s.append(sv('rect', { x, y, width: w, height: h, fill: 'none', stroke: '#6b4422', 'stroke-width': 3 }), sv('path', { d: `M${x + w / 2} ${y}v${h}`, stroke: '#6b4422', 'stroke-width': 1.5, opacity: 0 }));
+  return g;
+}

@@ -129,6 +129,30 @@ const ALLCOURSE = [
           ok: 'Wer, was, wann, wo, warum, wie: Wer diese Fragen beantworten kann, hat den Text verstanden.' })
       }
     ]
+  },
+  {
+    block: 3, title: 'Max und Moritz: eine Lehre von 1865', sub: 'B1 4',
+    steps: [
+      { id: 'e1', pts: 2,
+        q: 'Lies. Was sollten Kinder um 1865 aus dieser Geschichte lernen?',
+        how: 'Lass die Mühle laufen. Tippe auf ein Wort: Du hörst es.',
+        scene: ctx => {
+          const s = board(ctx, 420, 150, 'Ein Dorf mit Wassermühle; Max und Moritz stehen am Bach, das Mühlrad dreht sich');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 150, fill: linDef(s, gid('w'), '#8ab8e8', '#eef2e0') }), sv('path', { d: 'M0 120 Q210 112 420 120 V150 H0Z', fill: '#7a9a4a' }));
+          s.append(sv('path', { d: 'M250 150C270 136 300 130 340 132C370 134 400 138 420 136V150Z', fill: '#4a86c8' }));
+          const m = sv('g', {}); m.append(sv('rect', { x: 300, y: 70, width: 80, height: 56, fill: '#d8c8a8', stroke: '#8a7a5a' }), sv('path', { d: 'M292 72L340 40L388 72Z', fill: '#8a4a34' }), sv('rect', { x: 330, y: 98, width: 16, height: 28, fill: '#6b4422' })); s.append(m);
+          const rad = sv('g', {}); for (let i = 0; i < 8; i++) rad.append(sv('path', { d: `M0 0L${(26 * Math.cos(i * Math.PI / 4)).toFixed(1)} ${(26 * Math.sin(i * Math.PI / 4)).toFixed(1)}`, stroke: '#6b4422', 'stroke-width': 3 }));
+          rad.append(sv('circle', { r: 26, fill: 'none', stroke: '#6b4422', 'stroke-width': 3 }), sv('circle', { r: 4, fill: '#4a3018' })); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; rad.append(sv('path', { d: `M${(25 * Math.cos(a)).toFixed(1)} ${(25 * Math.sin(a)).toFixed(1)}L${(33 * Math.cos(a)).toFixed(1)} ${(33 * Math.sin(a)).toFixed(1)}`, stroke: '#7a5030', 'stroke-width': 4 })); } s.append(rad, sv('rect', { x: 286, y: 108, width: 18, height: 6, fill: '#4a3018' }));
+          let an = 0, w = 0; rad.setAttribute('transform', 'translate(292 112)'); loop(ctx, t => { w += an * 0.6; rad.setAttribute('transform', `translate(292 112) rotate(${w.toFixed(1)})`); });
+          maxMoritz(s, [120, 140, 1.75], [176, 134, 1.68], { armR: 'locker', tilt: -3 }, { armL: 'tasche', tilt: 5 });
+          sbtn(ctx, 'Mühle', b => { b.disabled = true; an = 1; });
+          deText(ctx, ['Max und Moritz spielen allen Leuten im Dorf böse Streiche.', 'Am Ende werden sie sehr hart bestraft. Das ganze Dorf ist froh darüber.', 'Wilhelm Busch erzählt das 1865 in Versen und Bildern.']);
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Wer Böses tut, wird bestraft.', ok: 1 }, { t: 'Streiche machen ist mutig.', fb: 'Das Ende der Geschichte zeigt etwas anderes.' }, { t: 'Erwachsene haben immer Unrecht.', fb: 'In der Geschichte leiden die Leute im Dorf unter den Streichen.' }],
+          ok: 'So dachte man damals über Erziehung: streng und mit harten Strafen. Busch erzählt das mit viel Witz – vielleicht auch mit Spott. Heute weiß man: Kinder lernen besser ohne Angst und ohne Gewalt.' })
+      }
+    ]
   }
 ];
 /* kleine Krone als Bild */
