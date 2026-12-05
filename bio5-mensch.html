@@ -1760,14 +1760,17 @@ class CatchFig {
     let si = 0; J.canal.forEach((q, i) => { if (Math.hypot(q[0] - J.S[0], q[1] - J.S[1]) < Math.hypot(J.canal[si][0] - J.S[0], J.canal[si][1] - J.S[1])) si = i; }); this.si = si;
     this.ball = sv('g'); const tb = rgrad(svg, [[0, '#f4ff9a'], [0.7, '#cfe23a'], [1, '#8aa01a']], 0.35, 0.3, 0.8);
     this.ball.append(sv('circle', { r: 8.5, style: `fill:${tb}` }), ml('M-6 -6Q0 0 -6 6M6 -6Q0 0 6 6', '#fffbe8', 1.3)); svg.append(this.ball);
+    /* Der Ball fliegt auf einer festen Wurfparabel zu der Stelle, an der die Hand ihn am Ende hält; die Hand kommt ihm entgegen, nicht umgekehrt. */
+    this.end = this.P(fig.pose(this.arm(1)).cup); fig.pose({});
     this.pb = sv('circle', { r: 4.5, fill: '#5cd2ff', filter: `url(#${svg.id0}g)` }); this.po = sv('circle', { r: 4.5, fill: '#ff8a7a', filter: `url(#${svg.id0}g)` }); svg.append(this.pb, this.po);
   }
   /* q: lift, ball (0..1), eye, brain, con (an/aus), sens, mot (Fortschritt der Signale) */
+  arm(l) { const S0 = this.J0.S, th = lerp(86, -4, l) * Math.PI / 180, r = lerp(30.4, 27, l); return { openF: l > 0.35, wristF: [S0[0] + r * Math.cos(th), S0[1] + r * Math.sin(th)] }; }
   set(q) {
-    const S0 = this.J0.S, P = this.P, th = lerp(86, -4, q.lift) * Math.PI / 180, r = lerp(30.4, 27, q.lift), J = this.fig.pose({ openF: q.lift > 0.35, wristF: [S0[0] + r * Math.cos(th), S0[1] + r * Math.sin(th)] });
+    const P = this.P, J = this.fig.pose(this.arm(q.lift));
     const mid = this.fig.biceps(J, q.con ? 1 : 0), cs = J.canal[this.si], f = v => v.toFixed(2);
     this.mn.setAttribute('d', `M${f(cs[0])} ${f(cs[1])}L${f(J.S[0])} ${f(J.S[1])}L${f(mid[0])} ${f(mid[1])}`);
-    const cup = P(J.cup), bu = q.ball, bx = lerp(440, cup[0], bu), by = lerp(70, cup[1] - 7, bu) - 46 * Math.sin(bu * Math.PI);
+    const cup = P(J.cup), E = this.end, bu = Math.max(0, q.ball), bx = lerp(440, E[0], bu), by = lerp(40, E[1] - 7, bu) - 80 * bu * (1 - bu);
     this.ball.setAttribute('transform', `translate(${(bu < 1 ? bx : cup[0]).toFixed(1)} ${(bu < 1 ? by : cup[1] - 7).toFixed(1)})`);
     const put = (p, Pp, u) => { const [x, y] = alongPts(Pp, u); p.setAttribute('cx', x.toFixed(1)); p.setAttribute('cy', y.toFixed(1)); p.style.opacity = u > 0 && u < 1 ? 1 : 0; };
     put(this.pb, [P(J.hp(4.3, -1)), P(J.hp(2.2, -3.2)), P(J.hp(-0.4, -3.1))], q.sens);
@@ -1851,6 +1854,7 @@ function artLungs(g, cx, cy, s = 1) {
 /* Hand im Figurenstil (selbst gezeichnet): Handgelenk bei 0,0, Finger zeigen nach -y, Daumen auf +x.
    pose 'offen' (Finger geschlossen, Daumen locker ab) oder 'locker' (Finger leicht gebeugt, Daumen anliegend).
    Natürlich statt starr: jedes Glied leicht gebeugt, zum kleinen Finger hin mehr; Finger verjüngen sich zur Kuppe. */
+/* Hand: Handgelenk bei 0,0, Finger nach −y, Daumen nach +x. pose 'offen' (Stopp), 'weit' (Finger gespreizt), 'locker' (leicht gebeugt). */
 function artHand(g, pose = 'offen', sk = '#e8b994', sk2 = '#dca67f') {
   const f = v => v.toFixed(2);
   const cr = (P, n = 8) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(i - 1, 0)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(i + 2, P.length - 1)];
@@ -1859,13 +1863,14 @@ function artHand(g, pose = 'offen', sk = '#e8b994', sk2 = '#dca67f') {
   const digit = (pts, w0, w1, col = sk) => { const S = cr(pts), A = [], B = [], N = S.length;
     S.forEach((p, i) => { const a = S[Math.max(i - 1, 0)], b = S[Math.min(i + 1, N - 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, w = (Array.isArray(w0) ? (() => { const sg = Math.min(Math.floor(i / 8), w0.length - 2), t = (i - sg * 8) / 8; return w0[sg] + (w0[sg + 1] - w0[sg]) * t; })() : w0 + (w1 - w0) * i / (N - 1)) / 2; A.push([p[0] - dy / l * w, p[1] + dx / l * w]); B.push([p[0] + dy / l * w, p[1] - dx / l * w]); });
     const r = (Array.isArray(w0) ? w0[w0.length - 1] : w1) / 2; g.append(sv('path', { d: 'M' + A.map(q => f(q[0]) + ' ' + f(q[1])).join('L') + `A${f(r)} ${f(r)} 0 0 0 ${f(B[N - 1][0])} ${f(B[N - 1][1])}` + 'L' + B.reverse().map(q => f(q[0]) + ' ' + f(q[1])).join('L') + 'Z', fill: col, stroke: col, 'stroke-width': 0.55, 'stroke-linejoin': 'round' })); };
-  const k = pose === 'offen' ? 1 : 0;
+  const k = pose === 'locker' ? 0 : 1, wd = pose === 'weit';
   g.append(sv('path', { d: `M-3.5 0.8C-4.3 -1.8 -4.6 -5.4 -4.5 -8.6C-4.3 -9.8 -3.2 -10 -2.4 -10.1C-1 -10.6 1.2 -10.7 2.6 -10.3C3.8 -10.1 4.6 -9.6 4.6 -8.4C4.7 -6.4 ${f(4.9 + 0.4 * k)} -4 ${f(4.6 + 0.6 * k)} -2.2C4.4 -0.8 4 0.4 3.5 0.8Z`, fill: sk, stroke: sk, 'stroke-width': 0.55, 'stroke-linejoin': 'round' }));
   const KN = [[-3.3, -9.5], [-1.15, -10.2], [1.15, -10.3], [3.4, -9.8]], FL = [[2.5, 1.75, 1.5], [3.2, 2.2, 1.75], [3.45, 2.35, 1.85], [3.15, 2.1, 1.75]], FW = [[2.3, 1.8], [2.55, 1.95], [2.65, 2.0], [2.55, 1.95]].map(w => w.map(v => v * (k ? 1 : 1.18)));
-  const dirs = k ? [-5, -2, 1, 4] : [-1, 0, 1, 2], bends = k ? [[4, 4, 3], [2, 3, 2], [1, 2, 2], [2, 3, 2]] : [[6, 10, 8], [5, 8, 7], [4, 7, 6], [3, 6, 5]], cols = [sk, sk, sk, sk];
+  if (wd) FL.forEach(L => L.forEach((v, j) => L[j] = v * 1.1));
+  const dirs = wd ? [-11, -4, 3, 10] : k ? [-5, -2, 1, 4] : [-1, 0, 1, 2], bends = k ? [[4, 4, 3], [2, 3, 2], [1, 2, 2], [2, 3, 2]] : [[6, 10, 8], [5, 8, 7], [4, 7, 6], [3, 6, 5]], cols = [sk, sk, sk, sk];
   [0, 1, 2, 3].forEach(i => digit(chain(KN[i][0], KN[i][1] + 1.2, dirs[i], [1.2].concat(FL[i]), [0].concat(bends[i])), FW[i][0], FW[i][1], cols[i]));
   /* Daumen: Sattelgelenk nahe am Handgelenk, Mittelhandknochen bildet den Daumenballen, dann zwei Glieder */
-  { const a = k ? [42, 40, 33] : [16, 10, 6], P = chain(2.0, -1.2, a[0], k ? [4.4, 2.9, 2.3] : [4.8, 3.6, 2.9], [0, a[1] - a[0], a[2] - a[1]]), M = P[1], I = P[2];
+  { const a = wd ? [50, 47, 40] : k ? [42, 40, 33] : [16, 10, 6], P = chain(2.0, -1.2, a[0], k ? [4.4, 2.9, 2.3] : [4.8, 3.6, 2.9], [0, a[1] - a[0], a[2] - a[1]]), M = P[1], I = P[2];
     if (k) { const r = a[1] * Math.PI / 180, n = [-Math.cos(r), -Math.sin(r)], Mi = [M[0] + n[0] * 1.5, M[1] + n[1] * 1.5], Ii = [I[0] + n[0] * 1.3, I[1] + n[1] * 1.3];
       const t = Math.max(0, Math.min(1, (4.7 - Mi[0]) / (Ii[0] - Mi[0]))), L = u => [Mi[0] + (Ii[0] - Mi[0]) * u, Mi[1] + (Ii[1] - Mi[1]) * u], C = L(t), E = L(Math.min(1, t + 0.32));
       g.append(sv('path', { d: `M4.66 ${f(C[1] - 1.3)}Q${f(C[0])} ${f(C[1])} ${f(E[0])} ${f(E[1])}L${f(M[0])} ${f(M[1])}L3.4 ${f(M[1] - 1)}Z`, fill: sk })); }
@@ -1873,66 +1878,106 @@ function artHand(g, pose = 'offen', sk = '#e8b994', sk2 = '#dca67f') {
   return g;
 }
 function person(c, o = {}) {
-  /* Kind von vorn, anatomisch gebaut wie personSide (6,5 Kopflängen); nach außen wie bisher: Füße bei y = 0, Höhe etwa 47.
+  /* Kind von vorn, im selben Bau wie personSide (6,5 Kopflängen); nach außen wie bisher: Füße bei y = 0, Höhe etwa 47.
      pose(a, l, w): a hebt den rechten Arm zur Seite (0 hängend … 1 „Stopp“ mit offener Hand), l ohne Wirkung (früher Schrittweite), w (−1 … 1) hebt beim Gehen abwechselnd einen Fuß.
-     o.hair 'lang'. Maße nach dem Körper eines Kindes: Schulterbreite 27 %, Hüftbreite 18,5 %, Schritt bei 46 % der Körperhöhe, Fingerspitzen bis Mitte Oberschenkel.
-     Die Schulterlinie fällt vom Hals zur Schulter ab und läuft ohne Absatz in den Ärmel über. Licht von links: jede Form hat rechts eine Schattenseite, keine Umrisslinien. */
+     o.hair 'lang'. Arme und Beine sind je ein Zug mit Muskelprofil (Oberschenkel, Knie, Wade; Oberarm, Ellbogen, Unterarm), die Schulterlinie fällt vom Hals ab.
+     Licht von links: jede Form trägt einen weichen Verlauf, keine Umrisslinien. */
+  const { dk, add, f, pt, unit, prof, poly, sides, line, bent, GST, part, ik2, handG } = FK;
   const g = sv('g'), G = sv('g', { transform: 'scale(.47)' }); g.append(G);
-  const sk = o.skin || '#e8b994', hairC = o.hairC || '#5a3a22', pa = o.pants || '#3d5283', shC = o.shoe || '#4a8ae0';
-  const dk = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-  const add = (p, q, k = 1) => [p[0] + q[0] * k, p[1] + q[1] * k], f = v => v.toFixed(2), pt = p => f(p[0]) + ' ' + f(p[1]), P = (fill, d = '') => sv('path', { d, fill });
-  const unit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
-  const prof = K => t => { for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const u = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]), s = u * u * (3 - 2 * u); return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * s; } return K[K.length - 1][1]; };
-  const poly = Q => 'M' + Q.map(pt).join('L') + 'Z';
-  /* Mittellinie C mit Breiten rechts (+x bei hängendem Glied) und links */
-  const chain = (C, T, wr, wl) => { const Rr = [], Ll = [], n = C.length; for (let i = 0; i < n; i++) { const d = unit(C[Math.max(i - 1, 0)], C[Math.min(i + 1, n - 1)]), nr = [d[1], -d[0]]; Rr.push(add(C[i], nr, wr(T[i]))); Ll.push(add(C[i], nr, -wl(T[i]))); } return [Rr, Ll]; };
-  const bone = (A, B, wr, wl, n = 10) => { const C = [], T = []; for (let i = 0; i <= n; i++) { T.push(i / n); C.push([lerp(A[0], B[0], i / n), lerp(A[1], B[1], i / n)]); } return chain(C, T, wr, wl); };
-  const part = (col, ks = 0.66) => { const Q = sv('g'), a = P(col), b = P('rgba(8,14,40,.16)'), l = P('rgba(255,255,255,.09)'); Q.append(a, b, l);
-    Q.set = (Rr, Ll) => { a.setAttribute('d', poly(Ll.concat(Rr.slice().reverse()))); const mix = k => Ll.map((p, i) => [lerp(p[0], Rr[i][0], k), lerp(p[1], Rr[i][1], k)]); b.setAttribute('d', poly(mix(ks).concat(Rr.slice().reverse()))); l.setAttribute('d', poly(Ll.concat(mix(0.16).reverse()))); }; return Q; };
-  const ik2 = (S, Q, l1, l2, sgn) => { const dx = Q[0] - S[0], dy = Q[1] - S[1], d = Math.min(Math.hypot(dx, dy), l1 + l2 - 1e-3), a = Math.atan2(dy, dx), b = a + sgn * Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))); return [S[0] + l1 * Math.cos(b), S[1] + l1 * Math.sin(b)]; };
-  /* Bein als ein Zug von der Hüfte bis zum Hosensaum: Oberschenkel, Knie, Wade */
-  const lgO = prof([[0, 4.7], [0.2, 4.75], [0.47, 3.85], [0.63, 4.0], [1, 3.35]]), lgI = prof([[0, 4.5], [0.25, 4.15], [0.47, 3.6], [0.63, 3.75], [1, 3.25]]);
-  /* Arm als ein Zug von der Schulter bis zum Handgelenk, am Ellbogen gerundet: Oberarm kräftiger als Unterarm */
-  const arO = prof([[0, 3.1], [0.3, 3.05], [0.52, 2.55], [0.63, 2.6], [1, 1.7]]), arI = prof([[0, 3.1], [0.3, 2.95], [0.52, 2.45], [0.63, 2.55], [1, 1.7]]), sl = prof([[0, 3.45], [1, 3.3]]);
-  const shoe = () => sv('g', {}, P(shC, 'M-3.7 -1.2C-3.9 -3.8 -2.6 -6 0 -6C2.6 -6 3.9 -3.8 3.7 -1.2Z'), P('rgba(255,255,255,.26)', 'M-2.7 -2.6C-2.3 -4.2 -1.2 -5 0 -5C1.2 -5 2.3 -4.2 2.7 -2.6Q0 -3.4 -2.7 -2.6Z'), P('rgba(8,14,40,.16)', 'M1.7 -5.4C3.2 -4.6 3.9 -3 3.7 -1.2H2.3C2.6 -2.8 2.4 -4.2 1.7 -5.4Z'), P('#f2f4f8', 'M-3.8 -1.5H3.8Q4.1 -0.6 3.5 0H-3.5Q-4.1 -0.6 -3.8 -1.5Z'));
-  const handRel = col => sv('g', {}, P(col, 'M-0.62 0C-0.7 0.8 -0.8 1.6 -0.78 2.5C-0.76 3.4 -0.6 4.3 -0.25 4.62C-0.05 4.8 0.18 4.66 0.24 4.42C0.32 4.62 0.56 4.6 0.6 4.3C0.62 3.9 0.48 3.4 0.46 2.8C0.46 2 0.66 0.8 0.62 0Z'), P(col, 'M0.3 0.35C0.85 0.65 1.05 1.4 1.02 2.05C1.0 2.6 0.88 2.95 0.66 3.0C0.5 3.02 0.42 2.8 0.4 2.5C0.38 1.9 0.4 1.5 0.25 1.2Z'));
-  const mkLeg = () => ({ lg: part(pa), shoe: shoe() });
-  const mkArm = () => ({ ar: part(sk), hand: handRel(sk), sl: part(c), cap: sv('circle', { r: 3.45, fill: c }) });
-  const legs = [mkLeg(), mkLeg()], arms = [mkArm(), mkArm()], wrist = sv('circle', { r: 1.75, fill: sk }), open = artHand(sv('g'), 'offen', sk);
-  const pelvis = P(pa, 'M-8.2 -59.5H8.2C8.9 -56 9.3 -53 9.3 -49.2L1.2 -45.6H-1.2L-9.3 -49.2C-9.3 -53 -8.9 -56 -8.2 -59.5Z');
-  const SH = 'C11.3 -80.3 11.2 -76.5 9.5 -73.4C8.9 -69.5 8 -65 7.9 -61C7.9 -57 8.8 -54 9.2 -50.2', SHL = 'C-8.8 -54 -7.9 -57 -7.9 -61C-8 -65 -8.9 -69.5 -9.5 -73.4C-11.2 -76.5 -11.3 -80.3 -10 -80.85';
-  const shirt = P(c, 'M-3.4 -83.3Q0 -80.6 3.4 -83.3C5.6 -82.6 8.2 -81.6 10 -80.85' + SH + 'Q0 -48.6 -9.2 -50.2' + SHL + 'C-8.2 -81.6 -5.6 -82.6 -3.4 -83.3Z');
-  const shade = P('rgba(8,14,40,.14)', 'M6.3 -82.3C8 -81.7 9 -81.3 10 -80.85' + SH + 'L5.7 -49.4C5.3 -58 6.9 -71 6.3 -82.3Z');
-  const lite = P('rgba(255,255,255,.08)', 'M-9.2 -50.2' + SHL + 'L-8.5 -81.5C-9.3 -79 -9 -76.5 -8 -73.6C-7.4 -70 -6.5 -65 -6.4 -61C-6.4 -57 -7.2 -54 -7.6 -49.8Z');
-  const collar = sv('path', { d: 'M-3.4 -83.3Q0 -80.6 3.4 -83.3', style: `fill:none;stroke:${dk(c, 0.8)};stroke-width:.75;stroke-linecap:round` });
-  const neck = sv('g', {}, P(dk(sk, 0.94), 'M-2.9 -88.5V-83C-1.8 -80.4 1.8 -80.4 2.9 -83V-88.5Z'), P('rgba(90,45,25,.2)', 'M-2.9 -88.5V-86Q0 -83.9 2.9 -86V-88.5Z'));
-  const head = sv('g');
-  if (o.hair === 'lang') head.append(P(hairC, 'M-6 -94C-7.1 -89 -7 -84.6 -6.1 -80.6C-5 -79.8 -3.7 -80.1 -3.1 -81.4H3.1C3.7 -80.1 5 -79.8 6.1 -80.6C7 -84.6 7.1 -89 6 -94Z'));
-  head.append(sv('ellipse', { cx: -5.75, cy: -92, rx: 0.75, ry: 1.35, fill: dk(sk, 0.9) }), sv('ellipse', { cx: 5.75, cy: -92, rx: 0.75, ry: 1.35, fill: dk(sk, 0.86) }),
+  const sk = o.skin || '#e8b994', hairC = o.hairC || '#5a3a22', pa = o.pants || '#3d5283', shC = o.shoe || '#4a8ae0', hairL = dk(hairC, 1.3), hairD = dk(hairC, 0.72);
+  const P = (fill, d = '', o2 = {}) => sv('path', Object.assign({ d, fill }, o2)), ln = (d, col, w, op = 1) => sv('path', { d, style: `fill:none;stroke:${col};stroke-width:${w};stroke-linecap:round;stroke-linejoin:round;opacity:${op}` });
+  /* Verlauf über die ganze Breite einer festen Form (Hemd, Hose): links Lichtsaum, rechts Schatten */
+  const GB = [[0, '#fff', 0], [0.3, '#fff', 0], [0.5, '#060a24', 0], [0.8, '#060a24', 0.1], [1, '#060a24', 0.2]], GL = [[0, '#fff', 0.06], [0.2, '#fff', 0], [0.4, '#060a24', 0], [0.7, '#060a24', 0.08], [1, '#060a24', 0.2]];
+  const mkG = (st, v) => { const e = sv('linearGradient', Object.assign({ id: 'pf' + (GRN++) }, v ? { x1: 0, y1: 0, x2: 0, y2: 1 } : {})); st.forEach(([of, cl, op]) => e.append(sv('stop', { offset: of, 'stop-color': cl, 'stop-opacity': op }))); G.append(e); return `url(#${e.id})`; };
+  const gBody = mkG(GB), gFade = mkG([[0, pa, 1], [0.5, pa, 1], [1, pa, 0]], 1), gDrop = mkG([[0, '#060a24', 0.26], [1, '#060a24', 0]], 1);
+  const solid = (col, d) => sv('g', {}, P(col, d), P(gBody, d));
+  /* Bein: 0 = Hüfte, 0,49 = Knie, 1 = Hosensaum; außen Oberschenkel und Wade, innen schlanker */
+  const lgO = prof([[0, 4.6], [0.12, 4.9], [0.3, 4.5], [0.47, 3.75], [0.55, 3.75], [0.68, 3.95], [0.86, 3.1], [1, 3.0]]), lgI = prof([[0, 4.7], [0.15, 4.4], [0.35, 3.9], [0.47, 3.5], [0.6, 3.6], [0.82, 2.95], [1, 2.9]]);
+  /* Arm: 0 = Schulter, 0,53 = Ellbogen, 1 = Handgelenk */
+  const arO = prof([[0, 3.15], [0.15, 3.3], [0.35, 3.0], [0.52, 2.55], [0.62, 2.7], [0.85, 1.95], [1, 1.62]]), arI = prof([[0, 3.0], [0.3, 2.85], [0.52, 2.45], [0.63, 2.6], [0.86, 1.9], [1, 1.6]]), slO = prof([[0, 3.5], [1, 3.4]]), slI = prof([[0, 3.3], [1, 3.15]]);
+  const shoe = () => sv('g', {}, P(shC, 'M-4.2 -1.3C-4.5 -4.2 -3 -6.9 0 -6.9C3 -6.9 4.5 -4.2 4.2 -1.3Z'), P('rgba(255,255,255,.3)', 'M-3.1 -2.9C-2.7 -4.7 -1.4 -5.7 0 -5.7C1.4 -5.7 2.7 -4.7 3.1 -2.9Q0 -3.9 -3.1 -2.9Z'),
+    P('rgba(6,10,36,.18)', 'M1.9 -6.3C3.6 -5.3 4.5 -3.4 4.2 -1.3H2.6C2.9 -3.1 2.7 -4.9 1.9 -6.3Z'), P('#f2f4f8', 'M-4.35 -1.7H4.35Q4.7 -0.9 4.2 -0.45H-4.2Q-4.7 -0.9 -4.35 -1.7Z'), P('#27304e', 'M-4.2 -0.5H4.2Q4 0 3.5 0H-3.5Q-4 0 -4.2 -0.5Z'));
+  const mkLeg = () => ({ lg: part(pa, 2, GL), shoe: shoe() });
+  const mkArm = () => ({ ar: part(sk, 2), wr: sv('circle', { r: 1.6, fill: sk }), hand: handG(sk).rel, sl: part(c), hem: P('rgba(6,10,36,.16)'), cap: sv('circle', { r: 3.45, fill: c }) });
+  const legs = [mkLeg(), mkLeg()], arms = [mkArm(), mkArm()]; arms.forEach(A => A.hand.children[1].remove()); const wrist = sv('circle', { r: 1.62, fill: sk }), open = artHand(sv('g'), 'offen', sk);
+  const pelvis = sv('g', {}, P(gFade, 'M-8 -60.5H8C8.9 -57 9.5 -53.4 9.5 -49.6L9.5 -44H-9.5L-9.5 -49.6C-9.5 -53.4 -8.9 -57 -8 -60.5Z'), P(gDrop, 'M-9.2 -51.8Q0 -49.8 9.2 -51.8L9.4 -47.6Q0 -45.6 -9.4 -47.6Z'));
+  /* Hemd: Halsausschnitt, abfallende Schulterlinie, Achsel, Taille, leicht geschwungener Saum */
+  const SHd = 'M-3.5 -83.6Q0 -80.7 3.5 -83.6C5.6 -82.9 7.9 -82 9.6 -81.2C9.9 -78.8 9.7 -76 9.1 -73.8C8.5 -70 7.8 -66 7.7 -62.4C7.7 -58.6 8.6 -55 9.1 -51.6Q0 -49.6 -9.1 -51.6C-8.6 -55 -7.7 -58.6 -7.7 -62.4C-7.8 -66 -8.5 -70 -9.1 -73.8C-9.7 -76 -9.9 -78.8 -9.6 -81.2C-7.9 -82 -5.6 -82.9 -3.5 -83.6Z';
+  const shirt = solid(c, SHd), collar = ln('M-3.5 -83.6Q0 -80.7 3.5 -83.6', dk(c, 0.78), 0.8), hemS = ln('M-8.95 -52.3Q0 -50.3 8.95 -52.3', 'rgba(6,10,36,.2)', 0.55);
+  const pit = sv('g');
+  const neck = sv('g', {}, P(dk(sk, 0.93), 'M-3.1 -89V-83.2C-1.9 -80.5 1.9 -80.5 3.1 -83.2V-89Z'), P('rgba(90,45,25,.24)', 'M-3.1 -89V-86.2Q0 -83.8 3.1 -86.2V-89Z'));
+  /* Kopf: etwas größer gezeichnet (Kinn bleibt an seiner Stelle); Haar mit Fülle am Scheitel und Glanz, Augen mit Lichtpunkt, Brauen, Wangenrot */
+  const head = sv('g', { transform: 'translate(0 -84.6) scale(1.08) translate(0 84.6)' }), lang = o.hair === 'lang';
+  if (lang) head.append(P(hairC, 'M-6.2 -94C-7.6 -89 -7.5 -83.4 -6.5 -79C-5.3 -77.9 -3.7 -78.3 -3 -79.9C-3.4 -82 -3.4 -84 -3.1 -86H3.1C3.4 -84 3.4 -82 3 -79.9C3.7 -78.3 5.3 -77.9 6.5 -79C7.5 -83.4 7.6 -89 6.2 -94Z'),
+    P('rgba(6,10,36,.2)', 'M3.1 -86C3.4 -84 3.4 -82 3 -79.9C3.7 -78.3 5.3 -77.9 6.5 -79C7.5 -83.4 7.6 -89 6.2 -94C6 -90 5.2 -87.4 3.1 -86Z'), ln('M-5.6 -90C-6 -86.4 -5.8 -83 -5 -80M5.4 -90C5.9 -86.6 5.7 -83.2 4.9 -80.2', hairL, 0.3, 0.55));
+  head.append(sv('ellipse', { cx: -5.8, cy: -92, rx: 0.8, ry: 1.4, fill: dk(sk, 0.92) }), sv('ellipse', { cx: 5.8, cy: -92, rx: 0.8, ry: 1.4, fill: dk(sk, 0.84) }),
     P(sk, 'M0 -100C3.4 -100 5.7 -97.4 5.7 -93.4C5.7 -91.2 5.2 -89.2 4.3 -87.6C3.3 -85.8 1.7 -84.6 0 -84.6C-1.7 -84.6 -3.3 -85.8 -4.3 -87.6C-5.2 -89.2 -5.7 -91.2 -5.7 -93.4C-5.7 -97.4 -3.4 -100 0 -100Z'),
-    P('rgba(120,60,30,.12)', 'M3.6 -99C5 -97.8 5.7 -95.8 5.7 -93.4C5.7 -91.2 5.2 -89.2 4.3 -87.6C3.3 -85.8 1.7 -84.6 0 -84.6C2.4 -86.4 3.8 -89.6 3.9 -93C3.95 -95.2 3.9 -97.2 3.6 -99Z'),
-    P(hairC, o.hair === 'lang' ? 'M-5.95 -92.4C-6.6 -98.6 -3.2 -100.8 0 -100.8C3.4 -100.8 6.6 -98.8 5.95 -92.6C5.2 -95.4 3.8 -96.9 1.6 -97.2C-1 -96.2 -4.2 -95.6 -5.95 -92.4Z' : 'M-5.9 -92.6C-6.5 -98.4 -3.2 -100.7 0 -100.7C3.4 -100.7 6.5 -98.6 5.9 -92.8C5.3 -95.6 3.6 -97 1.7 -96.9C0.2 -95.9 -3.6 -95.8 -5.9 -92.6Z'),
-    sv('ellipse', { cx: -2.15, cy: -92.1, rx: 0.52, ry: 0.72, fill: '#2e211a' }), sv('ellipse', { cx: 2.15, cy: -92.1, rx: 0.52, ry: 0.72, fill: '#2e211a' }),
-    P('rgba(120,60,30,.2)', 'M-0.2 -90.9C0.5 -90.1 0.7 -89.6 0.1 -89.3C-0.3 -89.2 -0.6 -89.4 -0.6 -89.6C-0.1 -89.6 0 -90.1 -0.2 -90.9Z'),
-    sv('path', { d: 'M-1.3 -87.9Q0 -87.2 1.3 -87.9', style: 'fill:none;stroke:#a8604e;stroke-width:.42;stroke-linecap:round' }));
-  const legEls = Lg => [Lg.shoe, Lg.lg], armEls = A => [A.ar, A.hand, A.cap, A.sl];
-  G.append(...legEls(legs[0]), ...legEls(legs[1]), pelvis, ...armEls(arms[0]), ...armEls(arms[1]), wrist, open, neck, shirt, shade, lite, collar, head);
+    P('rgba(120,60,30,.13)', 'M3.6 -99C5 -97.8 5.7 -95.8 5.7 -93.4C5.7 -91.2 5.2 -89.2 4.3 -87.6C3.3 -85.8 1.7 -84.6 0 -84.6C2.4 -86.4 3.8 -89.6 3.9 -93C3.95 -95.2 3.9 -97.2 3.6 -99Z'),
+    sv('ellipse', { cx: -3.2, cy: -89.7, rx: 1.25, ry: 0.8, fill: '#f08a7a', opacity: 0.22 }), sv('ellipse', { cx: 3.1, cy: -89.7, rx: 1.2, ry: 0.8, fill: '#f08a7a', opacity: 0.2 }));
+  if (lang) head.append(P(hairC, 'M-6.05 -91.4C-7 -98.9 -3.4 -101.6 0 -101.6C3.6 -101.6 7 -99.1 6.05 -91.6C5.5 -95 4 -96.9 1.9 -97.3C-0.8 -96 -4.4 -95.1 -6.05 -91.4Z'),
+    P(hairL, 'M-4.9 -98.3C-3 -100.6 0.4 -101.1 3.2 -100.3C0.4 -100.1 -2.4 -99 -4 -97.1Z', { opacity: 0.4 }), ln('M1.6 -97.6C-0.6 -96.6 -3.6 -95.6 -5.4 -93.2', hairD, 0.3, 0.6));
+  else head.append(P(hairC, 'M-6 -92.3C-6.9 -99 -3.4 -101.5 0.2 -101.5C3.8 -101.5 6.9 -99.1 6 -92.5C5.6 -94.7 4.8 -96.3 3.5 -97.1C1.2 -95.7 -2.6 -95 -5 -95.7C-5.6 -94.7 -5.9 -93.5 -6 -92.3Z'),
+    P(hairL, 'M-4.7 -98.3C-2.8 -100.5 0.4 -101 3.2 -100.3C0.4 -100.1 -2.2 -99 -3.8 -97.2Z', { opacity: 0.4 }), ln('M3.2 -97.4C1 -96.2 -2.4 -95.6 -4.8 -96.2M4.6 -98.6C2.6 -99.6 -0.4 -99.6 -2.6 -98.6', hairD, 0.3, 0.6));
+  head.append(ln('M-3.3 -93.75Q-2.2 -94.3 -1.2 -93.85M1.2 -93.85Q2.2 -94.3 3.3 -93.75', hairD, 0.42), sv('ellipse', { cx: -2.2, cy: -92.05, rx: 0.6, ry: 0.8, fill: '#2e211a' }), sv('ellipse', { cx: 2.2, cy: -92.05, rx: 0.6, ry: 0.8, fill: '#2e211a' }),
+    sv('circle', { cx: -2.0, cy: -92.35, r: 0.2, fill: '#fff' }), sv('circle', { cx: 2.4, cy: -92.35, r: 0.2, fill: '#fff' }),
+    P('rgba(120,60,30,.22)', 'M-0.2 -90.9C0.5 -90.1 0.7 -89.6 0.1 -89.3C-0.3 -89.2 -0.6 -89.4 -0.6 -89.6C-0.1 -89.6 0 -90.1 -0.2 -90.9Z'), ln('M-1.5 -88Q0 -87 1.5 -88', '#a2584a', 0.42));
+  const legEls = Lg => [Lg.shoe, Lg.lg], armEls = A => [A.ar, A.wr, A.hand, A.cap, A.sl, A.hem];
+  G.append(...legEls(legs[0]), ...legEls(legs[1]), pelvis, ...armEls(arms[0]), ...armEls(arms[1]), wrist, open, neck, shirt, pit, collar, hemS, head);
   g.pose = (a = 0, l = 0, w = 0) => {
     a = a * a * (3 - 2 * a);
-    [-1, 1].forEach((sg, k) => { const r = Math.max(0, sg * w), Lg = legs[k], H = [sg * 4.6, -49.5], K = [sg * 4.3, -27 - 2.4 * r], B = [sg * 4.0, -4.6 - 3.6 * r], C = [], T = [], n = 16, tk = 0.47;
-      for (let i = 0; i <= n; i++) { const t = i / n; T.push(t); C.push(t <= tk ? [lerp(H[0], K[0], t / tk), lerp(H[1], K[1], t / tk)] : [lerp(K[0], B[0], (t - tk) / (1 - tk)), lerp(K[1], B[1], (t - tk) / (1 - tk))]); }
-      Lg.lg.set(...chain(C, T, sg > 0 ? lgO : lgI, sg > 0 ? lgI : lgO)); Lg.shoe.setAttribute('transform', `translate(${f(B[0] + sg * 0.5)} ${f(B[1] + 4.6)}) rotate(${sg * -6})`); });
-    [-1, 1].forEach((sg, k) => { const up = sg > 0 ? a : 0, Ar = arms[k], S = [sg * 10, -77.4], Wt = [sg * (12.6 + 15.8 * up), -47.35 - 31.45 * up], E = ik2(S, Wt, 16.2, 14.2, sg), u = unit(E, Wt), W = add(E, u, 14.2), us = unit(S, E);
-      const rr = 5, E0 = add(E, us, -rr), E1 = add(E, u, rr), C = [], T = [], L1 = 16.2 - rr, Lc = 1.7 * rr, L2 = 14.2 - rr, LL = L1 + Lc + L2;
-      for (let i = 0; i <= 7; i++) { C.push([lerp(S[0], E0[0], i / 7), lerp(S[1], E0[1], i / 7)]); T.push(L1 * i / 7 / LL); }
-      for (let i = 1; i <= 7; i++) { const t = i / 8, a0 = (1 - t) * (1 - t), a1 = 2 * t * (1 - t), a2 = t * t; C.push([a0 * E0[0] + a1 * E[0] + a2 * E1[0], a0 * E0[1] + a1 * E[1] + a2 * E1[1]]); T.push((L1 + Lc * t) / LL); }
-      for (let i = 0; i <= 7; i++) { C.push([lerp(E1[0], W[0], i / 7), lerp(E1[1], W[1], i / 7)]); T.push((L1 + Lc + L2 * i / 7) / LL); }
-      Ar.ar.set(...chain(C, T, sg > 0 ? arO : arI, sg > 0 ? arI : arO)); Ar.cap.setAttribute('cx', f(S[0])); Ar.cap.setAttribute('cy', f(S[1])); Ar.sl.set(...bone(S, add(S, us, 8.8), sl, sl, 5));
-      const op = up > 0.5; Ar.hand.style.display = op ? 'none' : ''; Ar.hand.setAttribute('transform', `matrix(${f(-sg * u[1] * 2.35)} ${f(sg * u[0] * 2.35)} ${f(u[0] * 2.25)} ${f(u[1] * 2.25)} ${pt(add(W, u, -0.8))})`);
-      if (sg > 0) { wrist.style.display = open.style.display = op ? '' : 'none'; wrist.setAttribute('cx', f(W[0])); wrist.setAttribute('cy', f(W[1])); open.setAttribute('transform', `translate(${f(W[0] + 0.5)} ${f(W[1] + 0.3)}) rotate(8) scale(-0.54 0.54)`); } });
+    [-1, 1].forEach((sg, k) => { const r = Math.max(0, sg * w), Lg = legs[k], H = [sg * 4.9, -49.4], K = [sg * 4.75, -27 - 2.4 * r], B = [sg * 4.6, -4.4 - 3.6 * r], [C, T] = bent(H, K, B, 3.4), [R, L] = sides(C, T, sg > 0 ? lgO : lgI, sg > 0 ? lgI : lgO, false);
+      Lg.lg.set(L, R, [0, 15, 30], C); Lg.shoe.setAttribute('transform', `translate(${f(B[0] + sg * 0.8)} ${f(B[1] + 4.4)}) rotate(${sg * -7}) scale(1.08)`); });
+    [-1, 1].forEach((sg, k) => { const up = sg > 0 ? a : 0, Ar = arms[k], S = [sg * 9.5, -77.9], Wt = [sg * lerp(10.6, 23.9, up), lerp(-47.6, -81.6, up)], E = ik2(S, Wt, 16.2, 14.2, sg), u = unit(E, Wt), W = add(E, u, 14.2), us = unit(S, E);
+      { const [C, T] = bent(S, E, W, 6.5), [R, L] = sides(C, T, sg > 0 ? arO : arI, sg > 0 ? arI : arO, false), fl = R[15][0] + R[15][1] < L[15][0] + L[15][1]; Ar.ar.set(fl ? R : L, fl ? L : R, [0, 15, 30], C); }
+      Ar.cap.setAttribute('cx', f(S[0])); Ar.cap.setAttribute('cy', f(S[1])); { const [C, T] = line(add(S, us, 0.4), add(S, us, 8.2), 6), [R, L] = sides(C, T, sg > 0 ? slO : slI, sg > 0 ? slI : slO, false); Ar.sl.set(L, R); Ar.hem.setAttribute('d', poly([L[5], L[6], R[6], R[5]])); }
+      const op = up > 0.5; Ar.hand.style.display = op ? 'none' : ''; /* hängende Hand: von vorn schmaler gesehen und leicht zum Oberschenkel gedreht */
+      Ar.wr.setAttribute('cx', f(W[0])); Ar.wr.setAttribute('cy', f(W[1])); Ar.hand.setAttribute('transform', `translate(${pt(add(W, u, -0.3))}) rotate(${f(Math.atan2(-u[0], u[1]) * 180 / Math.PI + sg * 7)}) scale(${-sg * 0.86} 0.97)`);
+      if (sg > 0) { wrist.style.display = open.style.display = op ? '' : 'none'; wrist.setAttribute('cx', f(W[0])); wrist.setAttribute('cy', f(W[1])); /* offene Hand in der Achse des Unterarms: kein Knick am Handgelenk */
+        open.setAttribute('transform', `translate(${pt(add(W, u, -0.5))}) rotate(${f(Math.atan2(u[0], -u[1]) * 180 / Math.PI)}) scale(-0.56 0.56)`); } });
   };
   g.pose(0); return g;
 }
+/* Werkzeuge für die Menschenfiguren: glatte Breitenprofile, Züge über zwei Knochen, Flächen mit weichem Verlauf quer zur Form */
+const FK = (() => {
+  const dk = (hex, k) => '#' + [1, 3, 5].map(i => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('');
+  const DEG = Math.PI / 180, dir = a => [Math.sin(a * DEG), -Math.cos(a * DEG)], add = (p, q, k = 1) => [p[0] + q[0] * k, p[1] + q[1] * k], f = v => v.toFixed(2), pt = p => f(p[0]) + ' ' + f(p[1]);
+  const unit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  /* Breitenprofil als glatte Kurve durch die Stützpunkte (kubisch, ohne Stufen), damit die Umrisse fließen */
+  const prof = K => { const n = K.length, m = K.map((k, i) => i === 0 ? (K[1][1] - K[0][1]) / (K[1][0] - K[0][0]) : i === n - 1 ? (K[n - 1][1] - K[n - 2][1]) / (K[n - 1][0] - K[n - 2][0]) : (K[i + 1][1] - K[i - 1][1]) / (K[i + 1][0] - K[i - 1][0]));
+    return t => { if (t <= K[0][0]) return K[0][1]; if (t >= K[n - 1][0]) return K[n - 1][1]; let i = 1; while (K[i][0] < t) i++; const h = K[i][0] - K[i - 1][0], u = (t - K[i - 1][0]) / h, u2 = u * u, u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * K[i - 1][1] + (u3 - 2 * u2 + u) * h * m[i - 1] + (-2 * u3 + 3 * u2) * K[i][1] + (u3 - u2) * h * m[i]; }; };
+  const poly = P => 'M' + P.map(pt).join('L') + 'Z';
+  const sides = (C, T, fr, bk, up) => { const F = [], B = [], NN = [], n = C.length; for (let i = 0; i < n; i++) { const a = C[Math.max(i - 1, 0)], b = C[Math.min(i + 1, n - 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nn = up ? [-dy / l, dx / l] : [dy / l, -dx / l]; NN.push(nn); F.push(add(C[i], nn, fr(T[i]))); B.push(add(C[i], nn, -bk(T[i]))); } return [F, B, NN]; };
+  const line = (A, B, n = 10) => { const C = [], T = []; for (let i = 0; i <= n; i++) { C.push([lerp(A[0], B[0], i / n), lerp(A[1], B[1], i / n)]); T.push(i / n); } return [C, T]; };
+  /* Zwei Knochen als ein Zug: die Mittellinie läuft am Gelenk im Bogen, T zählt entlang der Knochen (Gelenk immer bei l1 / (l1 + l2)) */
+  const bent = (A, K, B, r, n = 10) => { const u1 = unit(A, K), u2 = unit(K, B), l1 = Math.hypot(K[0] - A[0], K[1] - A[1]), l2 = Math.hypot(B[0] - K[0], B[1] - K[1]); r = Math.min(r, l1 * 0.45, l2 * 0.45); const K0 = add(K, u1, -r), K1 = add(K, u2, r), C = [], D = [];
+    for (let i = 0; i <= n; i++) { C.push([lerp(A[0], K0[0], i / n), lerp(A[1], K0[1], i / n)]); D.push((l1 - r) * i / n); }
+    for (let i = 1; i < n; i++) { const t = i / n, a0 = (1 - t) * (1 - t), a1 = 2 * t * (1 - t), a2 = t * t; C.push([a0 * K0[0] + a1 * K[0] + a2 * K1[0], a0 * K0[1] + a1 * K[1] + a2 * K1[1]]); D.push(l1 - r + 2 * r * t); }
+    for (let i = 0; i <= n; i++) { C.push([lerp(K1[0], B[0], i / n), lerp(K1[1], B[1], i / n)]); D.push(l1 + r + (l2 - r) * i / n); }
+    return [C, D.map(v => v / (l1 + l2))]; };
+  const band = (F, B, k0, k1) => poly(F.map((p, i) => [lerp(p[0], B[i][0], k0), lerp(p[1], B[i][1], k0)]).concat(F.map((p, i) => [lerp(p[0], B[i][0], k1), lerp(p[1], B[i][1], k1)]).reverse()));
+  /* Weiche Formschattierung als Verlauf quer zur Form: vorn ein Lichtsaum, zur Rückseite hin dunkler. Jeder Abschnitt (Knochen) hat einen eigenen Verlauf, die Grundfläche bleibt ein Zug. */
+  const GST = [[0, '#fff', 0.12], [0.2, '#fff', 0], [0.36, '#060a24', 0], [0.62, '#060a24', 0.07], [0.82, '#060a24', 0.14], [1, '#060a24', 0.22]];
+  const sa = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; e.setAttribute(k, v); } };
+  const part = (col, ns = 1, st = GST) => { const G = sv('g'), a = sv('path', { fill: col }), gr = [], ov = []; G.append(a); G.gid = [];
+    for (let k = 0; k < ns; k++) { const id = 'ps' + (GRN++), e = sv('linearGradient', { id, gradientUnits: 'userSpaceOnUse' }); st.forEach(([of, cl, op]) => e.append(sv('stop', { offset: of, 'stop-color': cl, 'stop-opacity': op }))); const q = sv('path', { fill: `url(#${id})` }); gr.push(e); ov.push(q); G.gid.push(id); G.append(e, q); }
+    G.gr = gr; G.set = (F, B, cut, C) => { sa(a, 'd', poly(F.concat(B.slice().reverse()))); const n = F.length, cs = cut || Array.from({ length: ns + 1 }, (_, k) => Math.round(k * (n - 1) / ns));
+      for (let k = 0; k < ns; k++) { const i0 = cs[k], i1 = cs[k + 1], m = (i0 + i1) >> 1, e = gr[k]; let p1 = F[m], p2 = B[m];
+        if (C) { const j = cs[1], u = unit(F[m], B[m]); p1 = add(C[m], u, -Math.hypot(F[j][0] - C[j][0], F[j][1] - C[j][1])); p2 = add(C[m], u, Math.hypot(B[j][0] - C[j][0], B[j][1] - C[j][1])); }
+        sa(e, 'x1', f(p1[0])); sa(e, 'y1', f(p1[1])); sa(e, 'x2', f(p2[0])); sa(e, 'y2', f(p2[1])); sa(ov[k], 'd', poly(F.slice(i0, i1 + 1).concat(B.slice(i0, i1 + 1).reverse()))); } }; return G; };
+  const mixc = (hex, col, al) => { const A = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16)), q = col === '#fff' ? [255, 255, 255] : [6, 10, 36]; return '#' + A.map((v, k) => Math.round(v + (q[k] - v) * al).toString(16).padStart(2, '0')).join(''); };
+  const ik2 = (P, Q, l1, l2, sgn) => { const dx = Q[0] - P[0], dy = Q[1] - P[1], d = Math.min(Math.hypot(dx, dy), l1 + l2 - 1e-3), a = Math.atan2(dy, dx), b = a + sgn * Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))); return [P[0] + l1 * Math.cos(b), P[1] + l1 * Math.sin(b)]; };
+  /* Hand im Profil in wahrer Größe (Länge etwa 9,5): Handgelenk bei 0,0, Finger nach +y, vorn (+x) der Daumen. Locker hängend und offen (zum Fangen, Handfläche nach +x). Keine Linien: Hand und Daumen überlappen in derselben Farbe. */
+  const handG = col => { const G = sv('g'), P = (d, fl = col) => sv('path', { d, fill: fl });
+    G.rel = sv('g', {}, P('M-1.65 -0.6C-1.9 0.8 -2.2 2.2 -2.2 3.6C-2.2 5 -2 6.4 -1.75 7.3C-1.55 7.95 -0.95 7.9 -0.85 7.3C-0.75 8.5 -0.25 9.1 0.2 9.05C0.6 9 0.75 8.5 0.7 8C1 9 1.5 9.3 1.9 9.1C2.3 8.9 2.3 8.2 2.15 7.5C2.5 7.9 2.95 7.7 2.9 7.1C2.75 5.8 2.3 4.6 2.1 3.4C1.95 2.2 1.9 0.8 1.7 -0.6Z'),
+      P('M-1.65 -0.6C-1.9 0.8 -2.2 2.2 -2.2 3.6C-2.2 5 -2 6.4 -1.75 7.3C-1.6 7.8 -1.2 7.9 -0.95 7.6C-1.2 6.2 -1.3 4.6 -1.2 3.2C-1.1 1.9 -0.9 0.6 -0.8 -0.6Z', 'rgba(6,10,36,.13)'),
+      P('M0.9 0.2C1.9 0.5 2.7 1.4 2.95 2.6C3.15 3.6 3.2 4.7 3 5.5C2.85 6.05 2.25 6.1 2.05 5.6C1.8 4.8 1.7 4 1.4 3.2C1.1 2.4 0.7 1.4 0.9 0.2Z'));
+    G.open = sv('g', { style: 'display:none' }, P('M-1.6 -0.6C-1.9 1 -2 2.8 -1.8 4.6C-1.6 6.4 -1 8.2 0.1 9.5C0.8 10.3 1.9 10.6 2.5 10.1C3 9.7 2.7 9 2.1 8.4C1.4 7.6 1 6.4 1 5.2C1 3.2 1.5 1.2 1.6 -0.6Z'),
+      P('M-1.6 -0.6C-1.9 1 -2 2.8 -1.8 4.6C-1.6 6.4 -1 8.2 0.1 9.5C0.5 9.95 1 10.25 1.5 10.35C0.3 9 -0.5 7 -0.75 5C-0.95 3.2 -0.9 1.2 -0.7 -0.6Z', 'rgba(6,10,36,.13)'),
+      P('M0.8 0.1C1.9 0.5 3 1.3 3.8 2.3C4.4 3 4.9 3.9 4.5 4.3C4.1 4.7 3.4 4.3 2.9 3.8C2.2 3.2 1.5 2.9 0.9 2.9Z'));
+    G.append(G.rel, G.open); return G; };
+  return { dk, DEG, dir, add, f, pt, unit, prof, poly, sides, line, bent, band, GST, sa, part, mixc, ik2, handG };
+})();
 /* Kind von der Seite (Blick nach +x), anatomisch gebaut: Höhe 100 Einheiten (6,5 Kopflängen), Füße bei y = 0.
    Skelett: Hüfte, Knie, Knöchel, drei Wirbelsäulenabschnitte, Schulter, Ellbogen, Handgelenk. Umrisse mit Muskelprofil
    (Gesäß, Oberschenkel, Wade, Brust, Schulterblatt), zweistufige Schattierung statt Umrisslinien, Kopf im echten Profil.
@@ -1942,68 +1987,74 @@ function person(c, o = {}) {
    anatomy(J) legt Wirbelsäule, Rückenmark und Gehirn durchscheinend darüber, biceps(J, k) den Armbeuger. o.hair 'zopf' = Pferdeschwanz. */
 function personSide(c, o = {}) {
   const g = sv('g'), sk = o.skin || '#e8b994', hairC = o.hairC || '#4a2e1c', pa = o.pants || '#3d5283', shC = o.shoe || '#4a8ae0';
-  const dk = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-  const DEG = Math.PI / 180, dir = a => [Math.sin(a * DEG), -Math.cos(a * DEG)], add = (p, q, k = 1) => [p[0] + q[0] * k, p[1] + q[1] * k], f = v => v.toFixed(2), pt = p => f(p[0]) + ' ' + f(p[1]);
-  const unit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
-  const prof = K => t => { for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { const u = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]), s = u * u * (3 - 2 * u); return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * s; } return K[K.length - 1][1]; };
-  const poly = P => 'M' + P.map(pt).join('L') + 'Z';
-  const sides = (C, T, fr, bk, up) => { const F = [], B = [], NN = [], n = C.length; for (let i = 0; i < n; i++) { const a = C[Math.max(i - 1, 0)], b = C[Math.min(i + 1, n - 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nn = up ? [-dy / l, dx / l] : [dy / l, -dx / l]; NN.push(nn); F.push(add(C[i], nn, fr(T[i]))); B.push(add(C[i], nn, -bk(T[i]))); } return [F, B, NN]; };
-  const line = (A, B, n = 10) => { const C = [], T = []; for (let i = 0; i <= n; i++) { C.push([lerp(A[0], B[0], i / n), lerp(A[1], B[1], i / n)]); T.push(i / n); } return [C, T]; };
-  const band = (F, B, k0, k1) => poly(F.map((p, i) => [lerp(p[0], B[i][0], k0), lerp(p[1], B[i][1], k0)]).concat(F.map((p, i) => [lerp(p[0], B[i][0], k1), lerp(p[1], B[i][1], k1)]).reverse()));
-  const part = col => { const G = sv('g'), a = sv('path', { fill: col }), b = sv('path', { fill: 'rgba(8,14,40,.16)' }), l = sv('path', { fill: 'rgba(255,255,255,.1)' }); G.append(a, b, l);
-    G.set = (F, B) => { a.setAttribute('d', poly(F.concat(B.slice().reverse()))); b.setAttribute('d', band(F, B, 0.64, 1)); l.setAttribute('d', band(F, B, 0, 0.17)); }; return G; };
-  const ik2 = (P, Q, l1, l2, sgn) => { const dx = Q[0] - P[0], dy = Q[1] - P[1], d = Math.min(Math.hypot(dx, dy), l1 + l2 - 1e-3), a = Math.atan2(dy, dx), b = a + sgn * Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))); return [P[0] + l1 * Math.cos(b), P[1] + l1 * Math.sin(b)]; };
-  /* Profile: halbe Tiefen vorn/hinten */
-  const TF = prof([[0, 5.2], [2.5, 5.4], [11.5, 5.5], [22, 7.0], [29, 6.0], [33, 3.8], [35, 2.6]]), TB = prof([[0, 6.0], [2.5, 6.0], [11.5, 4.1], [22, 5.6], [29, 5.2], [33, 3.8], [35, 3.0]]);
-  const thF = prof([[0, 5.4], [0.35, 5.3], [1, 4.1]]), thB = prof([[0, 6.1], [0.25, 6.1], [0.6, 5.0], [1, 4.0]]), shF = prof([[0, 4.1], [0.5, 3.5], [1, 3.5]]), shB = prof([[0, 4.0], [0.3, 4.7], [0.7, 3.7], [1, 3.7]]);
-  const uaF = prof([[0, 3.2], [0.35, 3.1], [1, 2.5]]), uaB = prof([[0, 3.2], [0.4, 3.0], [1, 2.4]]), faF = prof([[0, 2.5], [0.25, 2.7], [1, 1.7]]), faB = prof([[0, 2.4], [0.3, 2.5], [1, 1.6]]);
-  const slF = prof([[0, 3.9], [1, 3.75]]), slB = prof([[0, 3.9], [1, 3.6]]), pvF = prof([[0, 5.3], [1, 5.4]]), pvB = prof([[0, 6.3], [0.5, 5.4], [1, 4.2]]), nkF = () => 2.5, nkB = () => 2.9;
-  const shoeG = col => sv('g', {}, sv('path', { d: 'M-4.7 -1.7C-5.2 -4 -4.9 -6.4 -3.9 -7.6H2.6C3.6 -6 6.4 -4.9 9 -4.2C11 -3.6 12.2 -2.8 12 -1.7Z', fill: col }), sv('path', { d: 'M8.2 -4.4C10.4 -3.8 12.2 -2.9 12 -1.7H7.2C7 -2.8 7.4 -3.8 8.2 -4.4Z', fill: 'rgba(255,255,255,.28)' }),
-    sv('path', { d: 'M-4.7 -1.7C-5.2 -4 -4.9 -6.4 -3.9 -7.6H-2.2C-3 -5.6 -3 -3.4 -2.6 -1.7Z', fill: 'rgba(8,14,40,.18)' }), sv('path', { d: 'M-5 -1.9H12.1Q12.7 -1 12 0H-4.4Q-5.2 0 -5 -1.9Z', fill: '#f2f4f8' }),
-    sv('path', { d: 'M3.6 -6.1L5.4 -4.5M5.2 -5.4L7 -3.9', style: 'fill:none;stroke:#fff;stroke-width:.55;stroke-linecap:round;opacity:.85' }));
-  /* Hand im Profil, Daumen vorn: locker hängend und offen (zum Fangen) */
-  const handG = col => { const G = sv('g'), P = d => sv('path', { d, fill: col });
-    G.rel = sv('g', {}, P('M-0.62 0C-0.7 0.8 -0.8 1.6 -0.78 2.5C-0.76 3.4 -0.6 4.3 -0.25 4.62C-0.05 4.8 0.18 4.66 0.24 4.42C0.32 4.62 0.56 4.6 0.6 4.3C0.62 3.9 0.48 3.4 0.46 2.8C0.46 2 0.66 0.8 0.62 0Z'), P('M0.3 0.35C0.85 0.65 1.05 1.4 1.02 2.05C1.0 2.6 0.88 2.95 0.66 3.0C0.5 3.02 0.42 2.8 0.4 2.5C0.38 1.9 0.4 1.5 0.25 1.2Z'));
-    G.open = sv('g', { style: 'display:none' }, P('M-0.62 0C-0.74 0.9 -0.82 1.8 -0.74 2.7C-0.66 3.5 -0.3 4.3 0.3 4.8C0.7 5.1 1.15 4.9 1.05 4.5C0.9 4 0.62 3.4 0.56 2.8C0.5 1.9 0.66 0.9 0.62 0Z'), P('M0.3 0.5C0.9 0.6 1.6 1.0 2.0 1.6C2.25 2.0 1.95 2.35 1.55 2.15C1.1 1.9 0.7 1.8 0.3 1.7Z'));
-    G.append(G.rel, G.open); return G; };
-  const mkLeg = far => { const col = far ? dk(pa, 0.8) : pa; return { th: part(col), sh: part(col), kn: sv('circle', { r: 4.05, fill: col }), shoe: shoeG(far ? dk(shC, 0.8) : shC) }; };
-  const mkArm = far => { const s = far ? dk(sk, 0.86) : sk, sc = far ? dk(c, 0.8) : c; return { ua: part(s), fa: part(s), el: sv('circle', { r: 2.45, fill: s }), hand: handG(s), sl: part(sc), cap: sv('circle', { r: 4.0, fill: sc }) }; };
-  const legB = mkLeg(true), legF = mkLeg(false), armB = mkArm(true), armF = mkArm(false), torso = part(c), pelvis = sv('path', { fill: pa }), belt = sv('path', { fill: 'rgba(8,14,40,.3)' }), butt = sv('circle', { r: 5.8, fill: pa }), buttB = sv('circle', { r: 5.6, fill: dk(pa, 0.8) }), neck = part(dk(sk, 0.93));
-  /* Kopf im Profil, Mitte bei 0,0, Höhe 15 */
-  const head = sv('g');
-  if (o.hair === 'zopf') head.append(sv('path', { d: 'M-6.4 -3.6C-9.8 -3 -11.2 1.4 -10.4 6.6C-10.1 8.4 -8.5 8.3 -8.2 6.8C-7.8 3.6 -7.2 0.8 -5.4 -1Z', fill: hairC }));
-  head.append(sv('path', { d: 'M1 -7.6C3.6 -7.7 5.6 -6 6 -3.4C6.1 -2.6 5.9 -2 5.7 -1.5C5.8 -0.9 6.6 0.2 7.4 1.1C7.7 1.5 7.4 2 6.6 2.1L6.1 2.2C6 2.6 6.5 2.9 6.5 3.3C6.5 3.6 6.1 3.7 5.9 3.8C6.3 4 6.4 4.5 6.1 4.8C5.7 5 5.5 5.3 5.6 5.7C5.8 6.4 5.4 7.2 4.4 7.5C3.2 7.8 1.4 7 0.2 6.2C-0.8 5.6 -1.4 4.6 -1.7 3.6C-2.6 4.8 -4.4 4.6 -5.6 3.6C-7 2.2 -7.6 -0.4 -7.3 -2.4C-6.8 -5.6 -3.4 -7.6 1 -7.6Z', fill: sk }),
-    sv('path', { d: 'M0.2 6.2C-0.8 5.6 -1.4 4.6 -1.7 3.6C-0.4 4.6 1.6 5.6 3.4 6.2C4.2 6.5 4.9 6.6 5.5 6.3C5.4 6.9 5 7.3 4.4 7.5C3.2 7.8 1.4 7 0.2 6.2Z', fill: 'rgba(120,60,30,.2)' }),
-    sv('path', { d: 'M5.5 -5.8C4.1 -5.2 2.9 -4.4 2.1 -3C1.6 -2 1.4 -0.8 1.3 0.4L-0.2 0.6C-0.4 1.8 -1.6 3 -2.4 4.6C-3.6 4.9 -5 4.5 -5.9 3.7C-7.4 2.2 -8 -0.4 -7.7 -2.6C-7.2 -6 -3.6 -8.2 1 -8.1C3.2 -8.1 5.1 -7.2 5.5 -5.8Z', fill: hairC }),
-    sv('path', { d: 'M-6 -4.4C-3.8 -7 -0.2 -7.7 3 -6.9C0.4 -6.7 -2.6 -5.6 -4.8 -3.2Z', fill: 'rgba(255,255,255,.1)' }),
-    sv('ellipse', { cx: -0.3, cy: 1.1, rx: 1.25, ry: 1.9, fill: dk(sk, 0.9), transform: 'rotate(-10 -0.3 1.1)' }), sv('ellipse', { cx: -0.2, cy: 1.2, rx: 0.55, ry: 1.0, fill: dk(sk, 0.78), transform: 'rotate(-10 -0.2 1.2)' }),
-    sv('path', { d: 'M3.4 -0.95Q4.3 -1.95 5.15 -1.1Q4.3 -0.45 3.4 -0.95Z', fill: '#2e211a' }), sv('path', { d: 'M3.5 -2.3Q4.6 -2.9 5.6 -2.3', style: `fill:none;stroke:${hairC};stroke-width:.5;stroke-linecap:round` }),
-    sv('path', { d: 'M5.9 3.8Q5.3 3.95 4.9 3.8', style: 'fill:none;stroke:#a8604e;stroke-width:.4;stroke-linecap:round' }));
-  if (o.hair === 'zopf') head.append(sv('circle', { cx: -6.3, cy: -2.6, r: 0.9, fill: '#ff8a7a' }));
+  const { dk, DEG, dir, add, f, pt, unit, prof, poly, sides, line, bent, band, GST, sa, part, mixc, ik2, handG } = FK;
+  /* Profile: halbe Tiefen vorn/hinten. Rumpf: 0 = unter der Hüfte … 35 = Halsansatz */
+  const TF = prof([[0, 5.2], [3, 5.5], [9, 5.6], [16, 5.9], [22, 6.6], [27, 6.3], [31, 4.9], [35, 3.3]]), TB = prof([[0, 6.0], [3, 5.9], [11, 4.5], [18, 4.9], [24, 5.5], [29, 5.1], [32, 4.3], [35, 3.5]]);
+  /* Bein: 0 = Hüfte, 0,486 = Knie, 1 = Hosensaum. Vorn Oberschenkel, Kniescheibe, Schienbein; hinten Gesäß, Kniekehle, Wade */
+  const lgF = prof([[0, 5.3], [0.1, 5.5], [0.3, 4.95], [0.43, 4.25], [0.5, 4.2], [0.58, 3.75], [0.76, 3.4], [1, 3.45]]), lgB = prof([[0, 5.9], [0.07, 6.25], [0.2, 5.6], [0.4, 4.55], [0.5, 4.1], [0.62, 4.75], [0.74, 4.5], [0.9, 3.75], [1, 3.7]]);
+  /* Arm: 0 = Schulter, 0,532 = Ellbogen, 1 = Handgelenk. Vorn Armbeuger, hinten Armstrecker, Unterarm zum Handgelenk schmal */
+  const arF = prof([[0, 2.9], [0.12, 3.1], [0.28, 3.15], [0.46, 2.6], [0.54, 2.55], [0.65, 2.7], [0.86, 2.0], [1, 1.75]]), arB = prof([[0, 3.2], [0.15, 3.15], [0.35, 2.85], [0.5, 2.5], [0.58, 2.5], [0.7, 2.4], [0.88, 1.85], [1, 1.65]]);
+  const slF = prof([[0, 3.75], [1, 3.65]]), slB = prof([[0, 3.9], [1, 3.5]]), pvF = prof([[0, 5.3], [1, 5.5]]), pvB = prof([[0, 6.2], [0.5, 5.6], [1, 4.7]]), nkF = prof([[0, 3.5], [0.45, 3.1], [1, 3.2]]), nkB = prof([[0, 3.9], [0.4, 3.5], [1, 3.5]]);
+  /* Turnschuh von der Seite: Knöchel bei 0,−5,5; Schaft, Zehenkappe, weiße Zwischensohle, dunkle Laufsohle */
+  const shoeG = col => sv('g', {}, sv('path', { d: 'M-4.5 -1.5C-5.1 -3.6 -5 -6.2 -4.1 -8C-3.3 -8.5 -2.5 -8.1 -2.1 -7.4H2.3C3.3 -5.8 5.4 -4.7 8 -4C10.3 -3.4 11.9 -2.6 12.1 -1.5Z', fill: col }),
+    sv('path', { d: 'M-4.5 -1.5C-5.1 -3.6 -5 -6.2 -4.1 -8C-3.5 -8.4 -2.9 -8.2 -2.5 -7.8C-3.3 -5.8 -3.3 -3.4 -2.7 -1.5Z', fill: 'rgba(6,10,36,.2)' }),
+    sv('path', { d: 'M8.3 -3.9C10.4 -3.3 11.9 -2.6 12.1 -1.5H7.3C7.2 -2.5 7.6 -3.4 8.3 -3.9Z', fill: 'rgba(255,255,255,.3)' }),
+    sv('path', { d: 'M-2.6 -3.3C0.4 -4.2 3.6 -3.6 6.8 -1.5H4.9C2.4 -2.9 0 -3.2 -2.6 -2.5Z', fill: 'rgba(255,255,255,.34)' }),
+    sv('path', { d: 'M3.7 -6L5 -4.9M5.1 -5.4L6.4 -4.4M6.5 -4.8L7.7 -4', style: 'fill:none;stroke:#fff;stroke-width:.38;stroke-linecap:round;opacity:.75' }),
+    sv('path', { d: 'M-4.8 -1.7H12.1C12.6 -1.2 12.4 -0.5 11.7 -0.45H-4.2C-4.9 -0.5 -5.1 -1.1 -4.8 -1.7Z', fill: '#f2f4f8' }), sv('path', { d: 'M-4.5 -0.6H12C11.9 -0.2 11.5 0 11 0H-3.8C-4.2 0 -4.5 -0.2 -4.5 -0.6Z', fill: '#27304e' }));
+  const mkLeg = far => { const col = far ? dk(pa, 0.78) : pa; return { lg: part(col, 2), shoe: shoeG(far ? dk(shC, 0.78) : shC) }; };
+  const mkArm = far => { const s = far ? dk(sk, 0.84) : sk, sc = far ? dk(c, 0.78) : c; return { ar: part(s, 2), hand: handG(s), sl: part(sc), hem: sv('path', { fill: 'rgba(6,10,36,.16)' }), cap: sv('circle', { r: 3.9, fill: sc }) }; };
+  const legB = mkLeg(true), legF = mkLeg(false), armB = mkArm(true), armF = mkArm(false), torso = part(c, 4), collar = sv('path', { fill: dk(c, 0.8) }), pelvis = part(pa), hemG = sv('linearGradient', { id: 'ps' + (GRN++), gradientUnits: 'userSpaceOnUse' }), hemP = sv('path', { fill: `url(#${hemG.id})` }), hemL = sv('path', { fill: 'rgba(6,10,36,.2)' }), butt = sv('circle', { r: 5.8, fill: dk(pa, 0.84) }), buttB = sv('circle', { r: 5.6, fill: dk(pa, 0.7) }), neck = part(dk(sk, 0.94));
+  /* Kopf im Profil, Mitte bei 0,0, Höhe etwa 16: Stirn, kleine Nase, Lippen, weiches Kinn; Auge mit Lid, Braue; Ohr; Haar mit Scheitel und Glanz */
+  GST.forEach(([of, cl, op]) => hemG.append(sv('stop', { offset: of, 'stop-color': mixc(c, cl, op) })));
+  const head = sv('g'), hd = sv('g', { transform: 'scale(1.05)' }), P = (d, fill, o2 = {}) => sv('path', Object.assign({ d, fill }, o2)), ln = (d, col, w, op = 1) => sv('path', { d, style: `fill:none;stroke:${col};stroke-width:${w};stroke-linecap:round;stroke-linejoin:round;opacity:${op}` });
+  const zopf = o.hair === 'zopf', hairL = dk(hairC, 1.28), hairD = dk(hairC, 0.72);
+  if (zopf) hd.append(P('M-6.6 -3.9C-9.4 -3.9 -11.4 -0.6 -11.1 3.4C-10.95 5.6 -10.3 7.6 -9.3 8.9C-8.7 9.6 -8 9.2 -8.1 8.3C-8.4 5.6 -8 2.6 -6.6 0.2C-5.8 -1.2 -5.6 -2.8 -6.6 -3.9Z', hairC), P('M-9.9 -1.4C-10.6 1 -10.5 4 -9.7 6.6C-9.9 4 -9.6 1.4 -8.6 -0.8Z', hairL, { opacity: 0.5 }));
+  hd.append(P('M0.5 -7.7C3.4 -7.8 5.5 -6.2 5.95 -3.9C6.05 -3.2 6 -2.7 5.8 -2.2C5.75 -1.7 5.9 -1.2 6.2 -0.7C6.6 0 7.15 0.7 7.5 1.25C7.75 1.65 7.5 2.15 6.9 2.2C6.6 2.2 6.35 2.25 6.2 2.4C6.2 2.8 6.6 3 6.65 3.4C6.7 3.75 6.3 3.85 5.95 3.9C6.3 4 6.5 4.45 6.2 4.8C5.85 5.05 5.6 5.2 5.7 5.6C5.95 6.3 5.6 7.1 4.6 7.45C3.4 7.8 1.6 7.1 0.3 6.3C-0.7 5.7 -1.3 4.8 -1.6 3.8C-2.6 5 -4.4 4.8 -5.6 3.8C-7 2.4 -7.6 -0.2 -7.35 -2.3C-6.9 -5.6 -3.5 -7.7 0.5 -7.7Z', sk),
+    /* Schatten unter dem Kiefer, Wangenrot, Lippen */
+    P('M0.3 6.3C-0.7 5.7 -1.3 4.8 -1.6 3.8C-0.3 4.9 1.6 5.9 3.4 6.4C4.2 6.65 5 6.6 5.6 6.2C5.6 6.8 5.2 7.25 4.6 7.45C3.4 7.8 1.6 7.1 0.3 6.3Z', 'rgba(120,60,30,.2)'),
+    sv('ellipse', { cx: 3.5, cy: 2.5, rx: 1.6, ry: 1.05, fill: '#f08a7a', opacity: 0.2 }),
+    P('M6.65 3.4C6.7 3.75 6.3 3.85 5.95 3.9C6.3 4 6.5 4.45 6.2 4.8C5.8 4.7 5.45 4.3 5.35 3.9C5.6 3.55 6.1 3.3 6.65 3.4Z', '#c9756a', { opacity: 0.55 }),
+    ln('M5.95 3.9Q5.3 4 4.85 3.7', '#a2584a', 0.36), ln('M6.5 2.05Q6.85 1.8 7.1 1.95', '#9a5a40', 0.3, 0.6),
+    /* Auge im Profil: Lederhaut, Iris, Lichtpunkt, Lidrand; Braue */
+    P('M3.5 -1.1C3.9 -1.75 4.75 -1.95 5.35 -1.5C5.25 -1 4.85 -0.7 4.3 -0.72C3.95 -0.75 3.68 -0.88 3.5 -1.1Z', '#f6f1ea'),
+    sv('ellipse', { cx: 4.85, cy: -1.3, rx: 0.48, ry: 0.56, fill: o.eye || '#4a3222' }), sv('circle', { cx: 4.95, cy: -1.32, r: 0.24, fill: '#17100c' }), sv('circle', { cx: 5.05, cy: -1.5, r: 0.14, fill: '#fff' }),
+    ln('M3.38 -1.15C3.85 -1.9 4.8 -2.12 5.48 -1.58', '#2e211a', 0.36), ln('M3.5 -2.8C4.3 -3.32 5.2 -3.32 5.85 -2.86', hairD, 0.5),
+    /* Ohr */
+    P('M0.7 -0.5C-0.3 -1.1 -1.5 -0.6 -1.6 0.7C-1.7 1.8 -1.25 2.9 -0.55 3.2C0 3.35 0.3 2.9 0.3 2.4C0.5 1.5 1 0.5 0.7 -0.5Z', dk(sk, 0.93)), P('M0.2 0C-0.45 -0.35 -1 0.1 -1 0.8C-1 1.5 -0.7 2.1 -0.3 2.3C-0.25 1.6 -0.4 0.9 0.2 0Z', dk(sk, 0.76)));
+  if (zopf) hd.append(P('M5.35 -5.9C4 -5.5 3.1 -4.6 2.7 -3.4C2.4 -2.5 2.4 -1.5 2.2 -0.6L1.3 -0.6C0.6 -1.4 -0.6 -1.5 -1.3 -0.7C-1.7 0.2 -1.8 1.4 -2.1 2.6C-3.4 2.2 -4.6 1.2 -5.6 -0.2C-6.4 -1.4 -7.2 -2.2 -7.6 -3.2C-7.4 -6.2 -3.8 -8.5 0.6 -8.45C2.9 -8.4 4.9 -7.5 5.35 -5.9Z', hairC),
+    P('M-6.4 -4.6C-4 -7.4 -0.2 -8 3.2 -7.2C0.2 -7 -3 -5.8 -5.2 -3.2Z', hairL, { opacity: 0.45 }), ln('M4.6 -6C1.6 -6.2 -2.6 -5 -6 -2.6M2.6 -3.6C0 -3.6 -3 -2.8 -5.6 -1', hairD, 0.3, 0.7),
+    sv('ellipse', { cx: -6.7, cy: -3.2, rx: 0.85, ry: 1.25, fill: '#ff8a7a', transform: 'rotate(-20 -6.7 -3.2)' }));
+  else hd.append(P('M5.8 -4.85C4.6 -4.6 3.6 -4 3 -3C2.6 -2.2 2.5 -1.2 2.3 -0.4L1.3 -0.55C0.6 -1.35 -0.6 -1.5 -1.3 -0.7C-1.8 0.4 -1.9 2 -2.2 3.4C-2.6 4.4 -3.4 5 -4.4 4.9C-5.4 4.6 -6.3 3.6 -6.9 2.4C-8 0.2 -8.2 -2.6 -7.3 -4.6C-6 -7.4 -2.8 -8.7 0.8 -8.5C3.2 -8.4 5.2 -7.3 5.9 -5.9C6.05 -5.5 6.05 -5.1 5.8 -4.85Z', hairC),
+    P('M-6.3 -4.9C-4 -7.6 -0.2 -8.2 3.2 -7.4C0.2 -7.2 -3 -6 -5.2 -3.4Z', hairL, { opacity: 0.45 }), P('M-2.2 3.4C-2.6 4.4 -3.4 5 -4.4 4.9C-5.4 4.6 -6.3 3.6 -6.9 2.4C-5.6 3.3 -4 3.4 -2.5 2.3Z', hairD, { opacity: 0.6 }),
+    ln('M5.3 -5.6C3.2 -5.7 1.2 -4.6 0.2 -2.6M3.6 -7C0.6 -6.8 -2 -5.2 -3.2 -2.4M-1.6 -7.4C-4 -6.2 -5.4 -3.6 -5.6 -0.6', hairD, 0.3, 0.7), ln('M4.4 -4.9C3.4 -4.4 2.9 -3.6 2.6 -2.6', hairL, 0.3, 0.6));
+  head.append(hd);
   const gBack = sv('g'), gTorso = sv('g'), gLegs = sv('g'), gHead = sv('g'), gArm = sv('g'), bic = sv('path', { style: 'fill:#e8605a;opacity:.92;display:none' });
-  const armEls = A => [A.ua, A.el, A.fa, A.hand, A.cap, A.sl], legEls = Lg => [Lg.shoe, Lg.th, Lg.kn, Lg.sh];
-  gBack.append(...armEls(armB), buttB, ...legEls(legB)); gTorso.append(neck, torso); gLegs.append(butt, pelvis, belt, ...legEls(legF)); gHead.append(head); gArm.append(...armEls(armF), bic);
-  g.append(gBack, gTorso, gLegs, gHead, gArm); Object.assign(g, { gBack, gTorso, gLegs, gHead, gArm, headG: head });
+  const armEls = A => [A.ar, A.hand, A.cap, A.sl, A.hem], legEls = Lg => [Lg.shoe, Lg.lg];
+  gBack.append(...armEls(armB), buttB, ...legEls(legB)); gTorso.append(neck, torso, collar); gLegs.append(butt, pelvis, hemG, hemP, hemL, ...legEls(legF)); gHead.append(head); gArm.append(...armEls(armF), bic);
+  g.append(gBack, gTorso, gLegs, gHead, gArm); Object.assign(g, { gBack, gTorso, gLegs, gHead, gArm, headG: hd });
   g.pose = (p = {}) => {
-    const H = p.hip || [0, -51], sp = p.sp || [-2, -3, 5], nk = p.neck ?? 11, d0 = dir(sp[0]);
-    const L = add(H, d0, 9), T = add(L, dir(sp[1]), 12), N = add(T, dir(sp[2]), 11.5), CL = smoothPts([add(H, d0, -2.5), H, L, T, N], 7);
+    const H = p.hip || [0, -51], sp = p.sp || [-2, -3, 5], nk = p.neck ?? 8, d0 = dir(sp[0]);
+    const L = add(H, d0, 9), T = add(L, dir(sp[1]), 12), N = add(T, dir(sp[2]), 11.5), CL = smoothPts([add(H, d0, -2.5), H, L, T, N], 9);
     const cum = [0]; for (let i = 1; i < CL.length; i++) cum.push(cum[i - 1] + Math.hypot(CL[i][0] - CL[i - 1][0], CL[i][1] - CL[i - 1][1]));
-    const Ts = cum.map(v => v / cum[cum.length - 1] * 35), [tF, tB, tN] = sides(CL, Ts, TF, TB, true); torso.set(tF, tB);
-    { const [C, Tt] = line(add(H, d0, -1.5), add(H, d0, 6.2), 6), [F, B] = sides(C, Tt, pvF, pvB, true); pelvis.setAttribute('d', poly(F.concat(B.slice().reverse()))); belt.setAttribute('d', poly([F[5], F[6], B[6], B[5]]));
-      const bc = add(H, [d0[1], -d0[0]], 0.6); [butt, buttB].forEach(b => { b.setAttribute('cx', f(bc[0])); b.setAttribute('cy', f(bc[1])); }); }
-    const leg = (Lg, A) => { const K = ik2(H, A, 23, 22.6, -1), A2 = add(A, unit(K, A), 1.7); let [C, Tt] = line(H, K); Lg.th.set(...sides(C, Tt, thF, thB, false)); [C, Tt] = line(K, A2); Lg.sh.set(...sides(C, Tt, shF, shB, false));
-      Lg.kn.setAttribute('cx', f(K[0])); Lg.kn.setAttribute('cy', f(K[1])); Lg.shoe.setAttribute('transform', `translate(${f(A[0])} 0)`); return K; };
-    const KF = leg(legF, [p.ankleF ?? 0, -5.5]); leg(legB, [p.ankleB ?? 2.2, -5.5]);
+    const Ts = cum.map(v => v / cum[cum.length - 1] * 35), [tF, tB, tN] = sides(CL, Ts, TF, TB, true), n = CL.length; torso.set(tF, tB); collar.setAttribute('d', poly([tF[n - 2], tF[n - 1], tB[n - 1], tB[n - 2]]));
+    { const [C, Tt] = line(add(H, d0, -1.5), add(H, d0, 5.6), 6), [F, B] = sides(C, Tt, pvF, pvB, true); pelvis.set(F, B);
+      const bc = add(H, [d0[1], -d0[0]], 0.6); [butt, buttB].forEach(b => { b.setAttribute('cx', f(bc[0])); b.setAttribute('cy', f(bc[1])); });
+      /* Hemd fällt locker über den Hosenbund */
+      const I = []; Ts.forEach((v, i) => { if (v >= 3.3 && v <= 8.4) I.push(i); }); const ex = i => 0.3 * Math.max(0, 1 - (Ts[i] - Ts[I[0]]) / 4), hF = I.map(i => add(tF[i], tN[i], ex(i))), hB = I.map(i => add(tB[i], tN[i], -ex(i)));
+      sa(hemP, 'd', poly(hF.concat(hB.slice().reverse()))); ['x1', 'y1', 'x2', 'y2'].forEach(k => sa(hemG, k, torso.gr[0]['_' + k])); hemL.setAttribute('d', poly([hF[0], add(hF[0], unit(hF[1], hF[0]), 0.55), add(hB[0], unit(hB[1], hB[0]), 0.55), hB[0]])); }
+    const leg = (Lg, A) => { const K = ik2(H, A, 23, 22.6, -1), A2 = add(A, unit(K, A), 1.7), [C, Tt] = bent(H, K, A2, 6.5), [F, B] = sides(C, Tt, lgF, lgB, false); Lg.lg.set(F, B, [0, 15, 30], C); Lg.shoe.setAttribute('transform', `translate(${f(A[0])} 0)`); return K; };
+    const KF = leg(legF, [p.ankleF ?? -1.1, -5.5]); leg(legB, [p.ankleB ?? 1.3, -5.5]);
     const ud = unit(T, N), S = add(add(T, ud, 7.2), [-ud[1], ud[0]], 0.6);
-    const arm = (A, Wt, open) => { const E = ik2(S, Wt, 16.5, 14.5, 1), u = unit(E, Wt), W = add(E, u, 14.5), us = unit(S, E); let [C, Tt] = line(S, E); A.ua.set(...sides(C, Tt, uaF, uaB, false)); [C, Tt] = line(E, W); A.fa.set(...sides(C, Tt, faF, faB, false));
-      A.el.setAttribute('cx', f(E[0])); A.el.setAttribute('cy', f(E[1])); A.cap.setAttribute('cx', f(S[0])); A.cap.setAttribute('cy', f(S[1])); [C, Tt] = line(add(S, us, -1.2), add(S, us, 9.4), 6); A.sl.set(...sides(C, Tt, slF, slB, false));
-      const o2 = add(W, u, -0.5); A.hand.setAttribute('transform', `matrix(${f(u[1] * 2.2)} ${f(-u[0] * 2.2)} ${f(u[0] * 1.9)} ${f(u[1] * 1.9)} ${pt(o2)})`); A.hand.rel.style.display = open ? 'none' : ''; A.hand.open.style.display = open ? '' : 'none'; return [E, W, u]; };
-    const [EF, WF, uF] = arm(armF, p.wristF || add(S, [2.2, 30.4]), p.openF), [, WB] = arm(armB, p.wristB || add(S, [3.6, 30.2]), false);
-    const na = sp[2] + nk, nd = dir(na), HC = add(N, nd, 9.2), hr = (na - 16 + (p.head || 0)) * DEG, hp = (x, y) => [HC[0] + x * Math.cos(hr) - y * Math.sin(hr), HC[1] + x * Math.sin(hr) + y * Math.cos(hr)];
-    { const [C, Tt] = line(add(N, nd, -1.4), add(N, nd, 6.8), 4); neck.set(...sides(C, Tt, nkF, nkB, true)); }
+    const arm = (A, Wt, open) => { const E = ik2(S, Wt, 16.5, 14.5, 1), u = unit(E, Wt), W = add(E, u, 14.5), us = unit(S, E); let [C, Tt] = bent(S, E, W, 5.5); { const [F, B] = sides(C, Tt, arF, arB, false); A.ar.set(F, B, [0, 15, 30], C); }
+      A.cap.setAttribute('cx', f(S[0])); A.cap.setAttribute('cy', f(S[1])); [C, Tt] = line(add(S, us, -1.2), add(S, us, 9.6), 6); const [sF, sB] = sides(C, Tt, slF, slB, false); A.sl.set(sF, sB); A.hem.setAttribute('d', poly([sF[5], sF[6], sB[6], sB[5]]));
+      A.hand.setAttribute('transform', `matrix(${f(u[1])} ${f(-u[0])} ${f(u[0])} ${f(u[1])} ${pt(W)})`); A.hand.rel.style.display = open ? 'none' : ''; A.hand.open.style.display = open ? '' : 'none'; return [E, W, u]; };
+    const [EF, WF, uF] = arm(armF, p.wristF || add(S, [2.2, 30.4]), p.openF), [, WB] = arm(armB, p.wristB || add(S, [0.9, 30.3]), false);
+    const na = sp[2] + nk, nd = dir(na), HC = add(N, nd, 9.5), hr = (na - 13 + (p.head || 0)) * DEG, hp = (x, y) => [HC[0] + 1.05 * (x * Math.cos(hr) - y * Math.sin(hr)), HC[1] + 1.05 * (x * Math.sin(hr) + y * Math.cos(hr))];
+    { const [C, Tt] = line(add(N, nd, -1.6), add(N, nd, 7), 6); const [F, B] = sides(C, Tt, nkF, nkB, true); neck.set(F, B); }
     head.setAttribute('transform', `translate(${pt(HC)}) rotate(${f(hr / DEG)})`);
     const canal = []; CL.forEach((q, i) => { if (Ts[i] >= 2.4) canal.push(add(q, tN[i], -Math.max(0.2, TB(Ts[i]) - 2.6))); }); canal.push(add(add(N, nd, 3.4), [-nd[1], nd[0]], -1.0), hp(-2.0, 3.6));
-    return { H, L, T, N, S, EF, WF, WB, HC, KF, spine: CL, canal, hp, tipF: add(WF, uF, 8.0), cup: add(add(WF, uF, 4.6), [uF[1], -uF[0]], 2.9) };
+    return { H, L, T, N, S, EF, WF, WB, HC, KF, spine: CL, canal, hp, tipF: add(WF, uF, 8.6), cup: add(add(WF, uF, 5.2), [uF[1], -uF[0]], 2.6) };
   };
   /* Wirbelsäule, Rückenmark und Gehirn durchscheinend über der Figur; für Bilder mit ruhendem Rumpf einmal aufrufen */
   g.anatomy = J => { const A = sv('g'), P = J.canal, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
@@ -2011,11 +2062,11 @@ function personSide(c, o = {}) {
     const tot = cum[cum.length - 1], n = 24;
     for (let k = 0; k < n; k++) { const [q, t] = at((k + 0.5) / n * (tot - 1.4)), nf = [-t[1], t[0]], an = Math.atan2(t[0], -t[1]) / DEG, w = k > 17 ? 2.0 : 2.7, b = add(q, nf, w / 2 + 0.5), s2 = add(q, nf, -1.5);
       A.append(sv('rect', { x: f(-w / 2), y: -0.6, width: f(w), height: 1.2, rx: 0.4, fill: '#f4ecd8', transform: `translate(${pt(b)}) rotate(${f(an)})` }), sv('rect', { x: -0.8, y: -0.34, width: 1.6, height: 0.68, rx: 0.3, fill: '#e0d4b4', transform: `translate(${pt(s2)}) rotate(${f(an + 18)})` })); }
-    const cd = 'M' + P.slice(5).map(pt).join('L'); A.append(sv('path', { d: cd, style: 'fill:none;stroke:#a8862a;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round' }), sv('path', { d: cd, style: 'fill:none;stroke:#ffd75e;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round' }));
+    const cd = 'M' + P.slice(7).map(pt).join('L'); A.append(sv('path', { d: cd, style: 'fill:none;stroke:#a8862a;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round' }), sv('path', { d: cd, style: 'fill:none;stroke:#ffd75e;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round' }));
     A.setAttribute('opacity', .9); g.insertBefore(A, gHead);
-    const brain = sv('path', { d: 'M-5.7 -1.3C-5.9 -4.5 -3 -6.5 0.6 -6.4C3.6 -6.3 5 -4.5 4.9 -2.7C4.8 -1.3 3.6 -0.7 2 -0.7C0.6 -0.5 -0.6 0.3 -2 0.2C-3.8 0.3 -5.5 -0.1 -5.7 -1.3Z', style: 'fill:#f4a8c0;stroke:#b8506e;stroke-width:.28;opacity:.9' });
-    head.append(sv('path', { d: 'M-1.9 0.1Q-1.7 2 -2 3.6', style: 'fill:none;stroke:#ffd75e;stroke-width:.9;stroke-linecap:round' }), sv('path', { d: 'M-5.5 0C-5.3 1.5 -3.9 2.1 -2.7 1.5C-2.3 0.9 -2.7 0.3 -3.5 0.1Z', style: 'fill:#e08aa8;stroke:#b8506e;stroke-width:.25' }), brain,
-      sv('path', { d: 'M-3.9 -5.1Q-2.8 -3.6 -3.6 -2.2M-1.8 -6Q-1 -4.4 -1.9 -2.6M0.6 -5.8Q-0.2 -4.2 0.9 -2.8M2.8 -5.3Q1.9 -3.9 3 -2.6M-4.8 -1.6Q-2.6 -2 -0.8 -1.2', style: 'fill:none;stroke:#b8506e;stroke-width:.25;stroke-linecap:round;opacity:.8' }));
+    const brain = sv('path', { d: 'M-5.8 -1.4C-6 -4.6 -3 -6.6 0.6 -6.5C3.4 -6.4 4.9 -5.2 4.9 -4.2C4.9 -3.7 4.3 -3.55 3.5 -3.55C2.7 -3.5 2.3 -2.9 2.1 -2.1C1.8 -0.9 0.5 -0.1 -1.2 -0.1C-2.6 0.1 -5.6 -0.1 -5.8 -1.4Z', style: 'fill:#f4a8c0;stroke:#b8506e;stroke-width:.28;opacity:.9' });
+    hd.append(sv('path', { d: 'M-1.9 0.1Q-1.7 2 -2 3.6', style: 'fill:none;stroke:#ffd75e;stroke-width:.9;stroke-linecap:round' }), sv('path', { d: 'M-5.5 0C-5.3 1.5 -3.9 2.1 -2.7 1.5C-2.3 0.9 -2.7 0.3 -3.5 0.1Z', style: 'fill:#e08aa8;stroke:#b8506e;stroke-width:.25' }), brain,
+      sv('path', { d: 'M-3.9 -5.1Q-2.8 -3.6 -3.6 -2.2M-1.8 -6Q-1 -4.4 -1.9 -2.6M0.6 -5.9Q-0.2 -4.4 0.8 -3M2.9 -5.6Q2.2 -4.8 3.1 -4M-4.8 -1.6Q-2.6 -2 -0.8 -1.2', style: 'fill:none;stroke:#b8506e;stroke-width:.25;stroke-linecap:round;opacity:.8' }));
     bic.style.display = ''; return { brain, g: A }; };
   g.biceps = (J, k = 0) => { const us = unit(J.S, J.EF), nf = [us[1], -us[0]], uf = unit(J.EF, J.WF), A = add(add(J.S, us, 3.2), nf, 0.9), B = add(add(J.EF, us, -2.2), nf, 1.0), mid = add([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], nf, 0.4 + 0.6 * k), ins = add(add(J.EF, uf, 2.8), [uf[1], -uf[0]], 0.9), bul = 1.1 + 0.8 * k;
     bic.setAttribute('d', ribbon([A, mid, B], u => Math.sin(Math.PI * Math.min(0.97, Math.max(0.03, u))) * bul + 0.2, 10) + ribbon([B, ins], 0.32, 2)); return mid; };
@@ -2444,7 +2495,7 @@ class Lift {
   }
   pose(o, p) {
     const e = p * p * (3 - 2 * p), mix = (A, B) => A.map((v, i) => v + (B[i] - v) * e), dn = o.good ? { hip: [-13.5, -23.5], sp: [43, 47, 55], neck: -16, w: [13, -12] } : { hip: [-4, -50], sp: [58, 104, 140], neck: -28, w: [24, -12] };
-    const wt = mix([10.5, -50], dn.w), J = o.f.pose({ hip: mix([0, -51], dn.hip), sp: mix([-2, -3, 5], dn.sp), neck: mix([11], [dn.neck])[0], wristF: wt, wristB: wt }), f = v => v.toFixed(2);
+    const wt = mix([10.5, -50], dn.w), J = o.f.pose({ hip: mix([0, -51], dn.hip), sp: mix([-2, -3, 5], dn.sp), neck: mix([8], [dn.neck])[0], wristF: wt, wristB: wt }), f = v => v.toFixed(2);
     o.box.setAttribute('transform', `translate(${f(J.WF[0])} ${f(Math.min(J.WF[1] - 2.4, -14))})`);
     o.sp.setAttribute('d', 'M' + J.canal.slice(2, -3).map(q => f(q[0]) + ' ' + f(q[1])).join('L'));
   }
@@ -2478,55 +2529,57 @@ class Sinne {
   constructor(host) {
     this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Gesicht mit Augen, Ohren, Nase und Mund, daneben eine Hand'); panel(svg, W, H);
     const base = sv('g', { class: 'bdim' }), G = SNS.map(() => sv('g', { class: 'bdim' })), R = svg;
-    const skin = rgrad(R, [[0, '#f8dcc4'], [0.65, '#ecbf9c'], [1, '#c98e6a']], 0.45, 0.42, 0.7), ink = '#7a4a34';
-    /* Kopf, Hals, Haare */
-    base.append(sv('path', { d: 'M100 176L102 210H138L140 176Z', fill: grad(R, [[0, '#d9a07a'], [1, '#c48a64']]) }), sv('path', { d: 'M70 214C80 204 96 200 104 206H136C144 200 160 204 170 214Z', fill: grad(R, [[0, '#4f80d6'], [1, '#25458a']]) }));
-    base.append(sv('path', { d: 'M120 50C150 50 172 72 172 110C172 140 160 170 142 184C134 190 126 192 120 192C114 192 106 190 98 184C80 170 68 140 68 110C68 72 90 50 120 50Z', style: `fill:${skin};stroke:#8a5a40;stroke-width:1.2` }));
-    base.append(sv('path', { d: 'M88 168Q120 196 152 168Q140 186 120 190Q100 186 88 168Z', fill: '#c98e6a', opacity: 0.35 }));
-    const hair = grad(R, [[0, '#7a5232'], [1, '#3a2414']]);
-    base.append(sv('path', { d: 'M66 112C60 62 92 40 122 40C154 40 182 60 176 112C174 98 170 86 162 78C150 70 136 66 124 72C112 66 96 68 86 76C76 84 70 96 66 112Z', style: `fill:${hair};stroke:#2a1a0e;stroke-width:1` }));
-    [['M80 80Q96 60 120 58', 0.5], ['M90 74Q108 60 124 72', 0.6], ['M132 66Q154 58 168 84', 0.5], ['M124 72Q140 58 160 70', 0.6], ['M72 98Q78 74 98 62', 0.4]].forEach(([d, o]) => base.append(ml(d, '#a87a52', 1.1, `opacity:${o}`)));
-    /* Augenbrauen */
-    base.append(sv('path', { d: 'M84 98Q98 90 112 96Q98 93 84 101Z', fill: '#4a2e1a' }), sv('path', { d: 'M156 98Q142 90 128 96Q142 93 156 101Z', fill: '#4a2e1a' }));
-    /* Ohren */
-    [[69, -1], [171, 1]].forEach(([x, d]) => G[1].append(sv('path', { d: `M${x - d * 7} 100C${x + d * 6} 93 ${x + d * 17} 100 ${x + d * 16} 118C${x + d * 15} 134 ${x + d * 10} 146 ${x - d * 5} 146Z`, style: `fill:${skin};stroke:none` }),
-      ml(`M${x - d * 1} 99C${x + d * 6} 94 ${x + d * 17} 100 ${x + d * 16} 118C${x + d * 15} 134 ${x + d * 10} 146 ${x - d * 1} 145`, '#8a5a40', 1.1),
-      ml(`M${x + d * 2} 104C${x + d * 11} 102 ${x + d * 13} 118 ${x + d * 10} 130C${x + d * 8} 136 ${x + d * 5} 137 ${x + d * 3} 134`, '#b07a5a', 1.2), ml(`M${x + d * 4} 114C${x + d * 9} 116 ${x + d * 8} 125 ${x + d * 4} 126`, '#b07a5a', 1), sv('path', { d: `M${x - d * 1} 102Q${x + d * 3} 122 ${x - d * 1} 143`, style: 'fill:none;stroke:#c98e6a;stroke-width:1.6;opacity:.22' })));
-    /* Augen: Lederhaut, Iris, Pupille, Lid, Wimpern */
-    [98, 142].forEach(x => { const iris = rgrad(R, [[0, '#9cc8e8'], [0.6, '#3f7fb0'], [1, '#1e3a5a']], 0.5, 0.5, 0.55);
-      G[0].append(sv('path', { d: `M${x - 13} 112C${x - 7} 104 ${x + 7} 104 ${x + 13} 112C${x + 7} 119 ${x - 7} 119 ${x - 13} 112Z`, style: `fill:${grad(R, [[0, '#ffffff'], [1, '#e8e4e0']])};stroke:#7a4a34;stroke-width:.8` }));
-      G[0].append(sv('circle', { cx: x, cy: 112, r: 5.6, style: `fill:${iris};stroke:#1e3a5a;stroke-width:.6` }), sv('circle', { cx: x, cy: 112, r: 2.4, fill: '#0b0b12' }), sv('circle', { cx: x + 1.8, cy: 110, r: 1.3, fill: '#fff' }));
-      G[0].append(sv('path', { d: `M${x - 13.5} 112C${x - 7} 103 ${x + 7} 103 ${x + 13.5} 112C${x + 7} 105.6 ${x - 7} 105.6 ${x - 13.5} 112Z`, fill: '#3a2216' }), ml(`M${x - 9} 117.6Q${x} 120 ${x + 9} 117.6`, '#b07a5a', 0.8, 'opacity:.7')); });
-    /* Nase: Rücken, Spitze, Flügel, Nasenlöcher */
-    G[2].append(sv('path', { d: 'M114 106C113 120 110 131 108 139C111 138 114 135 116 131C117.5 122 117.5 113 114 106Z', fill: '#c48a68', opacity: 0.22 }), ml('M126 110C127 120 128 127 128.5 133', '#fbe6d4', 3, 'opacity:.25'));
-    G[2].append(sv('ellipse', { cx: 120, cy: 143, rx: 8, ry: 6.5, fill: rgrad(R, [[0, '#fbe2cc'], [0.7, '#f0c4a4', 0.6], [1, '#e8b494', 0]], 0.5, 0.4, 0.5) }), sv('ellipse', { cx: 121.5, cy: 140.5, rx: 3, ry: 1.6, fill: '#fff', opacity: 0.35 }));
-    G[2].append(ml('M110 141C105 143 105 148 109.5 150', '#a86a4a', 1, 'opacity:.75'), ml('M130 141C135 143 135 148 130.5 150', '#a86a4a', 1, 'opacity:.75'), ml('M112 150.5Q120 154.5 128 150.5', '#b07a5a', 0.9, 'opacity:.8'));
-    G[2].append(sv('ellipse', { cx: 114.6, cy: 149.6, rx: 2.6, ry: 1.2, transform: 'rotate(-12 114.6 149.6)', fill: '#6a3424', opacity: 0.85 }), sv('ellipse', { cx: 125.4, cy: 149.6, rx: 2.6, ry: 1.2, transform: 'rotate(12 125.4 149.6)', fill: '#6a3424', opacity: 0.85 }));
+    /* Gesicht im Bau von artBust (Kopf 48 × 64,5 Einheiten), hier doppelt so groß; Licht von links, keine Umrisslinien */
+    const FT = 'translate(115 28) scale(2) translate(-130 -4)', sk = '#e8b994', skD = '#cf9670', hairC = '#5a3a22', P = (g, fill, d, o = {}) => { const e = sv('path', Object.assign({ d, fill }, o)); g.append(e); return e; };
+    [base, ...G.slice(0, 4)].forEach(q => q.setAttribute('transform', FT));
+    const mir = d => d.replace(/(-?\d+\.?\d*) (-?\d+\.?\d*)/g, (m, x, y) => `${(260 - +x).toFixed(1)} ${y}`);
+    /* Ohren: Ohrmuschel, Höhlung als weiche Fläche */
+    const EAR = 'M106.4 31.2C103.6 29.6 100.6 30.6 100.4 34.4C100.2 38.4 101.2 42.6 103 45.6C104.2 47.6 106 48 107.2 46.6Z', CON = 'M105.4 33.4C103.6 32.6 102.2 33.6 102.2 35.6C102.2 38.4 103 41 104.2 42.8C104.8 43.6 105.6 43.2 105.6 42.4C104.8 40 104.4 37.4 105.4 33.4Z';
+    P(G[1], sk, EAR); P(G[1], 'rgba(150,80,50,.34)', CON); P(G[1], '#dca67f', mir(EAR)); P(G[1], 'rgba(150,80,50,.4)', mir(CON));
+    /* Schultern, Hals, Kopf, Haare */
+    P(base, '#4f80d6', 'M118.5 79C118 85 110 87.6 100 89.6C91 91.4 85.5 94.6 84 101H176C174.5 94.6 169 91.4 160 89.6C150 87.6 142 85 141.5 79Z');
+    P(base, 'rgba(8,14,40,.16)', 'M156 88.9C164 90.6 172 93 176 101H166C164.6 96 161 91.6 156 88.9Z');
+    P(base, skD, 'M119 58L118.5 79C121 84.2 126 87 130 87C134 87 139 84.2 141.5 79L141 58Z'); P(base, 'rgba(90,45,25,.2)', 'M119 61C123 67 137 67 141 61V67C138 71.6 134 73 130 73C126 73 122 71.6 119 67Z');
+    base.append(sv('path', { d: 'M119.2 81.4Q130 91 140.8 81.4', style: 'fill:none;stroke:#3a63b0;stroke-width:1.1;stroke-linecap:round' }));
+    P(base, sk, 'M130 4C144 4 154 15 154 32C154 41 152 49 148 56C144 63 137 68.5 130 68.5C123 68.5 116 63 112 56C108 49 106 41 106 32C106 15 116 4 130 4Z');
+    P(base, 'rgba(120,60,30,.1)', 'M146 9C151 14 154 22 154 32C154 41 152 49 148 56C144 63 137 68.5 130 68.5C140 62 146 50 146.6 34C146.9 24 146.8 16 146 9Z');
+    base.append(sv('ellipse', { cx: 117.4, cy: 48.4, rx: 4.2, ry: 2.6, fill: '#f09a8a', opacity: 0.22 }), sv('ellipse', { cx: 142.6, cy: 48.4, rx: 4.2, ry: 2.6, fill: '#f09a8a', opacity: 0.22 }));
+    P(base, hairC, 'M105.4 35C102.6 12 117 1.6 130 1.6C144 1.6 157.4 11 154.6 34C152 22.6 145 16.4 137 17C131 21 115 21.6 105.4 35Z');
+    const BR = 'M114.2 31.4C117.4 29.2 122.2 28.8 126 30.6C126.3 31 126 31.6 125.5 31.5C122 30.4 118 30.7 114.8 32.4C114.2 32.6 113.9 31.8 114.2 31.4Z'; P(base, '#4a2e1a', BR); P(base, '#4a2e1a', mir(BR));
+    /* Augen: Lederhaut, Iris, Pupille, Lichtpunkt, Lidrand, Lidfalte */
+    const iris = rgrad(svg, [[0, '#9cc8e8'], [0.6, '#3f7fb0'], [1, '#1e3a5a']], 0.5, 0.5, 0.55);
+    [120.4, 139.6].forEach(x => { const A = `M${x - 4.6} 37.6C${x - 2.8} 34.6 ${x + 2.6} 34.4 ${x + 4.6} 37.2C${x + 2.6} 39.8 ${x - 2.6} 40.2 ${x - 4.6} 37.6Z`, e = sv('g', { 'clip-path': clipOf(svg, A) });
+      P(G[0], 'rgba(120,60,30,.18)', `M${x - 4} 35.4C${x - 2} 33.2 ${x + 2} 33 ${x + 4} 34.9C${x + 2} 34 ${x - 2} 34.2 ${x - 4} 35.4Z`);
+      P(e, '#f6f3ef', A); e.append(sv('circle', { cx: x, cy: 37.4, r: 1.95, fill: iris }), sv('circle', { cx: x, cy: 37.4, r: 0.9, fill: '#0b0b12' }), sv('circle', { cx: x + 0.7, cy: 36.7, r: 0.45, fill: '#fff' })); G[0].append(e);
+      P(G[0], '#3a2418', `M${x - 4.8} 37.7C${x - 2.9} 34.2 ${x + 2.7} 34 ${x + 4.8} 37.1C${x + 2.6} 35.3 ${x - 2.7} 35.4 ${x - 4.8} 37.7Z`); });
+    /* Nase: Schattenseite rechts, Nasenspitze, Nasenflügel, Nasenlöcher */
+    P(G[2], 'rgba(120,60,30,.26)', 'M131.6 36.6C132.4 40.4 133.4 44 134.4 46.4C133.6 46.8 132.6 46.6 132 46.2C132 43 131.8 39.6 131.6 36.6Z');
+    P(G[2], 'rgba(150,80,50,.28)', 'M126.2 47.4C126 46.2 126.8 45.4 127.8 45.6C128.6 46.4 129.2 47.4 130 47.6C130.8 47.4 131.4 46.4 132.2 45.6C133.2 45.4 134 46.2 133.8 47.4C133.4 48.6 131.8 49.2 130 49.2C128.2 49.2 126.6 48.6 126.2 47.4Z');
+    G[2].append(sv('ellipse', { cx: 129.6, cy: 45.6, rx: 1.7, ry: 1.2, fill: '#fff', opacity: 0.2 }), sv('ellipse', { cx: 130, cy: 50, rx: 2.6, ry: 0.6, fill: 'rgba(120,60,30,.16)' }),
+      sv('ellipse', { cx: 128.3, cy: 48.1, rx: 0.9, ry: 0.45, transform: 'rotate(-14 128.3 48.1)', fill: '#7a3e2c', opacity: 0.8 }), sv('ellipse', { cx: 131.7, cy: 48.1, rx: 0.9, ry: 0.45, transform: 'rotate(14 131.7 48.1)', fill: '#7a3e2c', opacity: 0.8 }));
     /* Mund leicht geöffnet: Lippen, Zähne, Zunge */
-    G[3].append(sv('path', { d: 'M102 166C110 160 116 162 120 164C124 162 130 160 138 166C132 178 126 182 120 182C114 182 108 178 102 166Z', fill: '#4a1420' }));
-    G[3].append(sv('path', { d: 'M106 166C112 164 128 164 134 166L133 169C128 168 112 168 107 169Z', fill: '#fbf6ee' }));
-    G[3].append(sv('path', { d: 'M108 176C112 170 128 170 132 176C128 181 112 181 108 176Z', style: `fill:${rgrad(R, [[0, '#ffb4c0'], [1, '#e06a82']], 0.5, 0.35, 0.7)}` }), ml('M120 172V178', '#c04a62', 0.8, 'opacity:.6'));
-    G[3].append(sv('path', { d: 'M100 166C108 158 116 160 120 162C124 160 132 158 140 166C132 164 126 165 120 166C114 165 108 164 100 166Z', style: `fill:${grad(R, [[0, '#d97a82'], [1, '#b04a5a']])};stroke:#8a3a46;stroke-width:.6` }));
-    G[3].append(sv('path', { d: 'M102 167C108 180 114 184 120 184C126 184 132 180 138 167C132 176 126 179 120 179C114 179 108 176 102 167Z', style: `fill:${grad(R, [[0, '#e0868e'], [1, '#b8505e']])};stroke:#8a3a46;stroke-width:.6` }));
-    G[2].setAttribute('transform', 'translate(120 146) scale(.84 .9) translate(-120 -146)'); G[3].setAttribute('transform', 'translate(120 170) scale(.78 .72) translate(-120 -170)');
-    /* Hand (Innenfläche): Finger mit Gelenkfalten, Daumen */
-    { const hd = sv('g'), sk = grad(R, [[0, '#f6d2b6'], [1, '#d9a07c']], 1, 0), crease = '#b07a5a';
-      const fing = (x, y, len, a, w) => { const g2 = sv('g', { transform: `translate(${x} ${y}) rotate(${a})` }); shaped(g2, ribbon([[0, 6], [0, -len * 0.5], [0, -len]], u => (u < 0.88 ? lerp(w / 2, w / 2 * 0.82, u) : w / 2 * 0.82 * Math.sqrt(Math.max(0, 1 - ((u - 0.88) / 0.12) ** 2))), 8), sk, [ml(`M${-w / 2 + 1.5} ${-len * 0.36}h${w - 3}M${-w / 2 + 1.5} ${-len * 0.68}h${w - 3}`, crease, 0.8, 'opacity:.7')], '#8a5a40', 1); hd.append(g2); };
-      fing(234, 168, 32, -10, 10.5); fing(246, 164, 39, -3, 11); fing(258, 165, 36, 4, 10.5); fing(268, 170, 27, 11, 9.5);
-      const th = sv('g', { transform: 'translate(232 198) rotate(-50)' }); shaped(th, ribbon([[0, 6], [0, -14], [0, -30]], u => (u < 0.85 ? lerp(7, 5.6, u) : 5.6 * Math.sqrt(Math.max(0, 1 - ((u - 0.85) / 0.15) ** 2))), 8), sk, [ml('M-4 -16h8', crease, 0.8, 'opacity:.7')], '#8a5a40', 1); hd.append(th);
-      shaped(hd, 'M238 206L236 240H268L268 204Z', sk, [], '#8a5a40', 1);
-      shaped(hd, 'M228 168C224 186 226 206 238 216C248 224 264 220 270 206C274 194 274 180 272 170C260 162 240 162 228 168Z', sk, [ml('M236 180C246 184 258 183 268 178M236 192C246 198 256 199 266 193M244 214C240 200 238 190 240 176', crease, 0.9, 'opacity:.6')], '#8a5a40', 1);
-
-      G[4].append(hd); }
+    G[3].setAttribute('transform', FT + ' translate(130 57) scale(.86) translate(-130 -57)');
+    P(G[3], '#4a1420', 'M124.6 56C126.6 55.2 128.4 55.4 130 55.8C131.6 55.4 133.4 55.2 135.4 56C134.2 58.8 132.2 60 130 60C127.8 60 125.8 58.8 124.6 56Z');
+    P(G[3], '#fbf6ee', 'M125.8 56C127.4 55.6 132.6 55.6 134.2 56L134 56.9C132 56.6 128 56.6 126 56.9Z');
+    P(G[3], '#e47a8c', 'M126.6 58.4C128 57.2 132 57.2 133.4 58.4C132.4 59.6 131.2 60 130 60C128.8 60 127.6 59.6 126.6 58.4Z');
+    P(G[3], '#c8646e', 'M124 56C125.8 54.4 127.8 53.6 129 54.2C129.5 54.4 129.8 54.6 130 54.6C130.2 54.6 130.5 54.4 131 54.2C132.2 53.6 134.2 54.4 136 56C134 55.4 132 55.3 130 55.9C128 55.3 126 55.4 124 56Z');
+    P(G[3], '#d07a82', 'M124.4 56.2C125.6 59.6 127.8 61.4 130 61.4C132.2 61.4 134.4 59.6 135.6 56.2C134.4 58.8 132.4 60.2 130 60.2C127.6 60.2 125.6 58.8 124.4 56.2Z');
+    G[3].append(sv('ellipse', { cx: 129.4, cy: 60.7, rx: 1.6, ry: 0.35, fill: '#fff', opacity: 0.28 }));
+    /* Hand (Innenfläche) mit Unterarm, im Bau der Figuren: keine Linien, Daumen zum Gesicht hin */
+    { const hd = sv('g');
+      P(hd, sk, 'M235.2 198C234 212 232.6 226 232 240H268C268.2 226 268.8 212 269.6 198Z'); P(hd, 'rgba(8,14,40,.1)', 'M262.4 198C261.8 212 261.8 226 262 240H268C268.2 226 268.8 212 269.6 198Z');
+      const h = sv('g', { transform: 'translate(250 207) scale(-4.4 4.4)' }); artHand(h, 'weit', sk);
+      h.append(sv('path', { d: 'M-3.5 0.8C-4.3 -1.8 -4.6 -5.4 -4.5 -8.6C-4 -5.6 -3.6 -2.4 -2.6 0.8Z', fill: 'rgba(8,14,40,.1)' }));
+      hd.append(h); G[4].append(hd); }
     /* Reize, die ankommen: Schallwellen zum Ohr, Duftteilchen zur Nase */
-    this.waves = [0, 1, 2].map(() => { const w = ml('M0 96Q-8 120 0 144', '#9cd8ff', 2); svg.append(w); return w; });
-    this.scent = sv('g'); svg.append(this.scent); this.sc = flowDots(this.scent, [[24, 210], [50, 190], [80, 170], [108, 152]], 6, 2.2, '#c3a6ff', 0.85);
-    [base, ...G].forEach(q => q.setAttribute('filter', softShadow(svg, 1.6, 1.4, 0.55))); svg.append(G[1], base, ...G.filter((_, k) => k !== 1)); this.G = G;
+    this.waves = [0, 1, 2].map(() => { const w = ml('M0 76Q-8 98 0 120', '#9cd8ff', 2); svg.append(w); return w; });
+    this.scent = sv('g'); svg.append(this.scent); this.sc = flowDots(this.scent, [[22, 204], [48, 178], [80, 148], [109, 122]], 6, 2.2, '#c3a6ff', 0.85);
+    [base, G[1], G[4]].forEach(q => q.setAttribute('filter', softShadow(svg, 1.6, 1.4, 0.55))); svg.append(G[1], base, ...G.filter((_, k) => k !== 1)); this.G = G;
     this.nm = tlab(340, 100, 'Tippt unten', 'bt3'); this.f = [tlab(340, 126, 'ein Sinnesorgan an.', 'bt'), tlab(340, 148, '', 'bt2')]; svg.append(this.nm, ...this.f);
     partChips(host, 'Zeigen', SNS.map(s => s[0]), k => { this.seen[k] = 1; spot(G, k); base.style.opacity = 0.45; this.nm.textContent = SNS[k][0]; this.f[0].textContent = 'nimmt auf:'; this.f[1].textContent = SNS[k][1]; });
   }
   fill() { this.all = 1; }
-  tick(dt) { this.t = (this.t || 0) + Math.min(dt || 0, 0.05); const T = amb(this.t); this.waves.forEach((w, k) => { const u = ((T * 0.45 + k / 3) % 1 + 1) % 1; w.setAttribute('transform', `translate(${(12 + u * 44).toFixed(1)} 0) scale(${(0.6 + u * 0.4).toFixed(2)} 1)`); w.style.opacity = (Math.sin(u * Math.PI) * 0.9).toFixed(2); }); this.sc(T * 0.22); }
+  tick(dt) { this.t = (this.t || 0) + Math.min(dt || 0, 0.05); const T = amb(this.t); this.waves.forEach((w, k) => { const u = ((T * 0.45 + k / 3) % 1 + 1) % 1; w.setAttribute('transform', `translate(${(6 + u * 42).toFixed(1)} 0) scale(${(0.6 + u * 0.4).toFixed(2)} 1)`); w.style.opacity = (Math.sin(u * Math.PI) * 0.9).toFixed(2); }); this.sc(T * 0.22); }
   destroy() { this.svg.remove(); }
 }
 
@@ -2904,7 +2957,7 @@ function pflege(host) {
     { cap: 'Gesicht reinigen', draw: g => { g.append(sv('ellipse', { cx: 95, cy: 52, rx: 26, ry: 32, style: 'fill:#e8b99a;stroke:#0d1630;stroke-width:1.2' }), sv('circle', { cx: 86, cy: 46, r: 2.4, fill: '#0d1630' }), sv('circle', { cx: 104, cy: 46, r: 2.4, fill: '#0d1630' }), ml('M86 64Q95 70 104 64', '#0d1630', 1.4)); [[60, 30], [130, 40], [64, 70], [128, 74], [70, 52]].forEach(([x, y], i) => g.append(sv('circle', { cx: x, cy: y, r: 4 + i % 3 * 2, style: 'fill:none;stroke:#c8e6ff;stroke-width:1.4' }))); } }]);
 }
 
-/* ---------- Abstand: Mein Körper ist mir anvertraut ---------- */
+/* ---------- Abstand: Mein Körper gehört mir ---------- */
 const AB = [['vertraute Person', 'Wen ich mag, darf näher kommen,', 'wenn ich es möchte.'], ['jemand drängelt', 'Zu nah? Laut „Stopp!“ sagen,', 'weggehen, Hilfe holen.']];
 class Abstand {
   constructor(host, o = {}) {
@@ -2918,7 +2971,7 @@ class Abstand {
     this.me = person('#6fe3b0', { hair: 'lang' }); this.me.setAttribute('transform', `translate(${cx} ${gy}) scale(2.3)`); svg.append(this.me, tlab(cx, gy + 22, 'ich', 'bt2'));
     this.o = person('#8f9cc0'); svg.append(this.o);
     this.bub = sv('g'); this.bub.append(sv('rect', { x: -38, y: -16, width: 76, height: 26, rx: 10, fill: '#f4f6fb' }), sv('path', { d: 'M-8 10L-16 20L2 10Z', fill: '#f4f6fb' })); const bt = tlab(0, 3, 'Stopp!', 'bt2'); bt.style.fill = '#c92a2a'; this.bub.append(bt); this.bub.setAttribute('transform', `translate(${cx + 30} ${gy - 138})`); svg.append(this.bub);
-    svg.append(tlab(318, 46, 'Mein Körper', 'bt3'), tlab(318, 68, 'ist mir anvertraut.', 'bt3'));
+    svg.append(tlab(318, 46, 'Mein Körper', 'bt3'), tlab(318, 68, 'gehört mir.', 'bt3'));
     this.l = [tlab(318, 100, '', 'bt'), tlab(318, 116, '', 'bt')]; svg.append(...this.l);
     benchChips(host, 'Es kommt', [0, 1], -1, i => AB[i][0], i => { this.k = i; this.t = 0; this.seen['a' + i] = 1; this.l.forEach((x, j) => x.textContent = AB[i][j + 1]); });
     this.tick(0);
@@ -3154,7 +3207,7 @@ const COURSE = [
       q: 'Probiert beide Fälle aus. Was stimmt?',
       scene: sc(Abstand),
       ui: Task.multi({ items: [
-        { t: 'Mein Körper ist mir anvertraut. Ich darf Nein sagen, auch zu Erwachsenen.', ok: 1 }, { t: 'Ein Geheimnis, das mir Angst macht, darf ich weitererzählen.', ok: 1 }, { t: 'Wenn mir etwas komisch vorkommt, erzähle ich es einer Vertrauensperson.', ok: 1 },
+        { t: 'Mein Körper gehört mir. Ich darf Nein sagen, auch zu Erwachsenen.', ok: 1 }, { t: 'Ein Geheimnis, das mir Angst macht, darf ich weitererzählen.', ok: 1 }, { t: 'Wenn mir etwas komisch vorkommt, erzähle ich es einer Vertrauensperson.', ok: 1 },
         { t: 'Wer Nein sagt, ist unhöflich.', fb: 'Nein sagen ist euer gutes Recht.' }, { t: 'Hilfe holen ist Petzen.', fb: 'Hilfe holen ist mutig und richtig.' }],
         ok: 'Hilfe gibt es bei Eltern, Lehrkräften und bei der Nummer gegen Kummer: <b>116 111</b>, kostenlos.' }) }
   ]
