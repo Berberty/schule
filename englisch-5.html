@@ -1029,8 +1029,8 @@ function table(ctx, xs, f, o = {}) {
 }
 
 /* ===== Aufgabentypen ===== */
-function scoreTries(max, tries) { return tries <= 1 ? max : tries === 2 ? Math.floor(max / 2) : 0; }
-const SECOND = 'Ein zweiter Versuch bringt noch die halbe Punktzahl.';
+function scoreTries(max, tries) { return tries <= 1 ? max : tries === 2 ? (max === 1 ? 1 : Math.floor(max / 2)) : 0; }   /* Einstieg (1 Punkt): auch im zweiten Versuch 1 Punkt */
+const SECOND = 'Ein zweiter Versuch bringt noch die halbe Punktzahl.', SEC = ctx => ctx.step && ctx.step.ein ? 'Ein zweiter Versuch bringt den Punkt noch.' : SECOND;
 const SHOWN = '<b>Lösung eingeblendet.</b> ';
 const Task = {};
 
@@ -1052,7 +1052,7 @@ Task.mc = o => ctx => {
         b.classList.add('is-no'); b.disabled = true;
         const why = op.fb ? T(op.fb) + ' ' : '';
         if (tries >= maxTries) { over = true; btns.find(x => x.op.ok).b.classList.add('is-ok'); end(); ctx.finish(0, why + T(o.ok), 'no'); }
-        else { ctx.note('no', why + SECOND); ctx.tried(); }
+        else { ctx.note('no', why + SEC(ctx)); ctx.tried(); }
       }
       if (over && o.after) o.after(ctx, !!op.ok);
     });
@@ -1156,7 +1156,7 @@ Task.num = o => ctx => {
     if (hit) { over = true; lock(); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else {
       const msg = T((o.diag && o.diag(v, unit)) || 'Dieses Ergebnis stimmt noch nicht.') + ' ';
-      if (tries >= 2) { over = true; lock(); ctx.finish(0, msg + T(o.ok), 'no'); } else { ctx.note('no', msg + SECOND); ctx.tried(); }
+      if (tries >= 2) { over = true; lock(); ctx.finish(0, msg + T(o.ok), 'no'); } else { ctx.note('no', msg + SEC(ctx)); ctx.tried(); }
     }
     if (over && o.after) o.after(ctx, !!hit);
   };
@@ -1231,7 +1231,7 @@ Task.goal = o => ctx => {
     tries++;
     if (o.check(ctx)) { over = true; check.disabled = true; (ctx.sliders || []).forEach(s => s.lock()); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); if (o.after) o.after(ctx, true); }
     else if (tries >= 2) { over = true; check.disabled = true; const dg = T((o.diag && o.diag(ctx)) || ''); if (o.solve) o.solve(ctx); (ctx.sliders || []).forEach(s => s.lock()); ctx.finish(0, dg + ' ' + T(o.ok), 'no'); if (o.after) o.after(ctx, false); }
-    else { ctx.note('no', T((o.diag && o.diag(ctx)) || 'Das passt noch nicht.') + ' ' + SECOND); ctx.tried(); }
+    else { ctx.note('no', T((o.diag && o.diag(ctx)) || 'Das passt noch nicht.') + ' ' + SEC(ctx)); ctx.tried(); }
   });
   ctx.onSolve(() => { if (over) return; over = true; check.disabled = true; if (o.solve) o.solve(ctx); (ctx.sliders || []).forEach(s => s.lock()); ctx.finish(0, T(o.ok), 'info', SHOWN); if (o.after) o.after(ctx, false); });
   ctx.ui.append(check);
@@ -1578,7 +1578,7 @@ Task.order = o => ctx => {
     const got = norm(placed.map(b => b.dataset.w).join(' ')), hit = o.accept.some(a => norm(a) === got);
     if (hit) { over = true; draw(); lock(); line.classList.add('is-ok'); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else if (tries >= 2) { over = true; setTo(o.accept[0]); lock(); ctx.finish(0, T(o.no ? o.no + ' ' : '') + T(o.ok), 'no'); }
-    else { ctx.note('no', T(o.no || 'Die Reihenfolge stimmt noch nicht.') + ' ' + SECOND); ctx.tried(); }
+    else { ctx.note('no', T(o.no || 'Die Reihenfolge stimmt noch nicht.') + ' ' + SEC(ctx)); ctx.tried(); }
   });
   ctx.onSolve(() => { if (over) return; over = true; setTo(o.accept[0]); lock(); ctx.finish(0, T(o.ok), 'info', SHOWN); });
   draw();
@@ -1599,7 +1599,7 @@ Task.mark = o => ctx => {
     const s = sel(), miss = [...hits].filter(i => !s.includes(i)).length, extra = s.filter(i => !hits.has(i)).length;
     if (!miss && !extra) { over = true; bs.forEach((b, i) => { b.disabled = true; if (hits.has(i)) { b.setAttribute('aria-pressed', 'false'); b.classList.add('is-ok'); } }); check.disabled = true; ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else if (tries >= 2) { show(); ctx.finish(0, T(o.ok), 'no'); }
-    else { ctx.note('no', (extra ? (extra === 1 ? 'Ein Wort ist zu viel markiert. ' : extra + ' Wörter sind zu viel markiert. ') : '') + (miss ? (miss === 1 ? 'Ein Wort fehlt noch. ' : miss + ' Wörter fehlen noch. ') : '') + SECOND); ctx.tried(); }
+    else { ctx.note('no', (extra ? (extra === 1 ? 'Ein Wort ist zu viel markiert. ' : extra + ' Wörter sind zu viel markiert. ') : '') + (miss ? (miss === 1 ? 'Ein Wort fehlt noch. ' : miss + ' Wörter fehlen noch. ') : '') + SEC(ctx)); ctx.tried(); }
   });
   ctx.onSolve(() => { if (over) return; show(); ctx.finish(0, T(o.ok), 'info', SHOWN); });
   ctx.ui.append(line, check);
@@ -3416,6 +3416,240 @@ COURSE.push({ block: 1, title: 'Myths and legends', sub: 'Sagen der Antike', ste
       ok: '<i>Who</i> fragt nach Personen, <i>what</i> nach Dingen, <i>where</i> nach dem Ort, <i>how</i> nach der Art und Weise. Ariadnes Faden ist bis heute ein Bild für den roten Faden.' }) }
 ] });
 
+/* ===================== Englisch 5: Einstiegsaufgaben (05.12.2026) =====================
+   Leitlinien: leicht, ein Gedanke, 1 Punkt (auch im zweiten Versuch), „Kann ich schon“, direkt vor der Kapitelaufgabe,
+   nie dasselbe Ergebnis wie diese; Bild veranschaulicht, verrät die Lösung nicht. */
+function einVor(id, st) {
+  for (const c of COURSE) { const i = c.steps.findIndex(s => s.id === id); if (i >= 0) { c.steps.splice(i, 0, Object.assign({ pts: 1, ein: 1 }, st)); return; } }
+  throw new Error('Folie fehlt: ' + id);
+}
+const EIN = {
+  /* Figur mit Blinzeln; o: kid-Optionen, wave */
+  kid(ctx, s, x, y, o = {}) { const f = EA.kid(s, x, y, o); EA.live(ctx, f, o); return f; },
+  tom: { shirt: '#4f8be0', hair: '#5a3a22', style: 'short' },
+  emma: { shirt: '#e8463a', hair: '#e0b050', style: 'long', pants: '#6a4a8a' },
+  ben: { shirt: '#5fd17a', hair: '#2a2230', style: 'curly', skin: '#a8703f' }
+};
+
+/* One cat, two cats: Zahlen vor dem Plural */
+einVor('a1', { id: 'e5a', q: 'Wie viele Hunde toben im Park? Wählt die englische Zahl.',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 170, 'Park, mehrere Hunde springen über die Wiese', 'park');
+    const D = [[110, '#c98a52'], [210, '#f4efe6'], [310, '#2a2a32']].map(([x, c], i) => { const d = EA.dog(s, 0, 0, .8, { col: c, flip: i === 1 }); g.append(d); return { d, x, i }; });
+    EA.anim(ctx, t => D.forEach(({ d, x, i }) => { const h = Math.abs(Math.sin(t * 3 + i * 1.3)) * 22; d.setAttribute('transform', `translate(${x + 8 * Math.sin(t + i)} ${fy - 4 - h}) scale(${i === 1 ? -.8 : .8} .8)`); d.tail.setAttribute('transform', `rotate(${15 * Math.sin(t * 9 + i)} -24 -24)`); }), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'two', fb: 'Zählt noch einmal nach.' }, { t: 'three', ok: 1 }, { t: 'four', fb: 'Zählt noch einmal nach.' }],
+    ok: '<i>one, two, three</i>: Gleich geht es darum, was mit dem Wort nach der Zahl passiert.' }) });
+
+/* My bike, her cat: he und she */
+einVor('b1', { id: 'e5b', q: 'Tom ist ein Junge. Welches Wort steht für Tom?',
+  scene: ctx => {
+    const { s } = EA.stage(ctx, 170, 'Ein Junge und ein Mädchen winken im Kinderzimmer', 'room');
+    EIN.kid(ctx, s, 150, 160, Object.assign({ k: .95, wave: 1 }, EIN.tom)); EIN.kid(ctx, s, 270, 160, Object.assign({ k: .95 }, EIN.emma));
+    EA.label(s, 150, 24, 'Tom', { fs: 14 }); EA.label(s, 270, 24, 'Emma', { fs: 14 });
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'he', ok: 1 }, { t: 'she', fb: '<i>she</i> steht für Mädchen und Frauen, also für Emma.' }, { t: 'it', fb: '<i>it</i> steht für Dinge und Tiere.' }],
+    ok: '<i>he</i> für Tom, <i>she</i> für Emma, <i>it</i> für Dinge und Tiere.' }) });
+
+/* Some milk, any eggs: zählbar oder nicht */
+einVor('c1', { id: 'e5c', q: 'Auf dem Küchentisch stehen Eier und Milch. Was kann man zählen?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 170, 'Küchentisch mit einer Reihe Eier und einer Milchflasche', 'kitchen');
+    g.append(sv('rect', { x: 60, y: fy - 40, width: 300, height: 12, rx: 3, fill: EA.lin(s, [[0, '#b07a4a'], [1, '#7a4a24']]) }), sv('rect', { x: 80, y: fy - 28, width: 10, height: 30, fill: '#7a4a24' }), sv('rect', { x: 330, y: fy - 28, width: 10, height: 30, fill: '#7a4a24' }));
+    const E = [0, 1, 2, 3].map(i => { const e = EA.egg(s, 0, 0, 1.3); g.append(e); return e; });
+    g.append(EA.bottle(s, 290, fy - 40, 1.1));
+    EA.anim(ctx, t => E.forEach((e, i) => e.setAttribute('transform', `translate(${110 + i * 34} ${fy - 52}) rotate(${6 * Math.sin(t * 3 + i * 1.6)} 0 10)`)), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'eggs', ok: 1 }, { t: 'milk', fb: 'Milch kann man nicht Stück für Stück zählen, nur abmessen.' }, { t: 'water', fb: 'Wasser kann man nicht Stück für Stück zählen.' }],
+    ok: '<i>one egg, two eggs</i>: Eier kann man zählen. Bei Milch sagt man <i>some milk</i>.' }) });
+
+/* I am, you are: Kurzform */
+einVor('d1', { id: 'e5d', q: 'Tom stellt sich vor. Wofür steht <i>I’m</i>?',
+  scene: ctx => {
+    const { s } = EA.stage(ctx, 170, 'Tom winkt und stellt sich vor', 'room');
+    EIN.kid(ctx, s, 150, 160, Object.assign({ k: .95, wave: 1 }, EIN.tom)); EA.speech(s, 270, 40, 'Hi! I’m Tom.', { fs: 16, tail: -60 });
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'I am', ok: 1 }, { t: 'I have', fb: '<i>I have</i> wird zu <i>I’ve</i>.' }, { t: 'I make', fb: 'Hier fehlt nur ein Buchstabe, kein ganzes Wort.' }],
+    ok: '<i>I’m</i> ist die Kurzform von <i>I am</i>: Der Apostroph ersetzt das a.' }) });
+
+/* Who? What? Where? */
+einVor('e1', { id: 'e5e', q: 'Emma sucht ihre Katze. Mit welchem Fragewort fragt sie nach dem Ort?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 170, 'Emma schaut sich um, die Katze versteckt sich unter dem Tisch', 'room');
+    g.append(sv('rect', { x: 230, y: fy - 62, width: 150, height: 10, rx: 3, fill: '#8a552f' }), sv('rect', { x: 240, y: fy - 52, width: 8, height: 54, fill: '#6a3f22' }), sv('rect', { x: 362, y: fy - 52, width: 8, height: 54, fill: '#6a3f22' }));
+    const c = EA.cat(s, 0, 0, .7); g.append(c);
+    const e = EIN.kid(ctx, s, 120, 160, Object.assign({ k: .95 }, EIN.emma));
+    EA.anim(ctx, t => { const p = (Math.sin(t * 1.4) + 1) / 2; c.setAttribute('transform', `translate(${300 + 20 * p} ${fy - 4}) scale(.7)`); e.head.setAttribute('transform', `translate(0 -86) rotate(${10 * Math.sin(t * 1.2)})`); }, 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'Who …?', fb: '<i>Who</i> fragt nach einer Person.' }, { t: 'What …?', fb: '<i>What</i> fragt nach einer Sache.' }, { t: 'Where …?', ok: 1 }],
+    ok: '<i>Where is my cat?</i> – Wo ist meine Katze? <i>Where</i> fragt nach dem Ort.' }) });
+
+/* You can, you mustn’t */
+einVor('f1', { id: 'e5f', q: 'Emma jongliert und sagt: „I can juggle.“ Was heißt <i>I can</i>?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 190, 'Emma jongliert mit drei Bällen im Park', 'park');
+    const e = EIN.kid(ctx, s, 210, fy + 4, Object.assign({ k: .75 }, EIN.emma));
+    const B = ['#e8463a', '#ffc52e', '#5aa2ff'].map(c => { const b = sv('circle', { r: 8, fill: c, stroke: '#1d2433', 'stroke-width': 1 }); g.append(b); return b; });
+    EA.anim(ctx, t => B.forEach((b, i) => { const a = t * 3.2 + i * 2.1; b.setAttribute('cx', 210 + 30 * Math.cos(a)); b.setAttribute('cy', fy - 100 - 30 * Math.abs(Math.sin(a))); }), 1);
+    e.arm.setAttribute('transform', 'rotate(-110 15 -60)'); e.armL.setAttribute('transform', 'rotate(110 -15 -60)');
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'Ich kann …', ok: 1 }, { t: 'Ich muss …', fb: '„Ich muss“ heißt <i>I must</i>.' }, { t: 'Ich will …', fb: '„Ich will“ heißt <i>I want to</i>.' }],
+    ok: '<i>I can juggle</i> – Ich kann jonglieren.' }) });
+
+/* Every day */
+einVor('g1', { id: 'e5g', q: 'Tom sagt: „I play football every day.“ Wann spielt Tom Fußball?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 170, 'Tom kickt einen Ball auf der Wiese', 'park');
+    const f = EIN.kid(ctx, s, 150, fy + 4, Object.assign({ k: .9 }, EIN.tom)); const b = EA.ball(s, 0, 0, 10); g.append(b);
+    EA.anim(ctx, t => { const p = (t % 1.6) / 1.6; b.setAttribute('transform', `translate(${180 + 170 * p} ${fy - 8 - 60 * Math.sin(Math.PI * p)}) rotate(${p * 720})`); }, 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'jeden Tag', ok: 1 }, { t: 'heute', fb: '„heute“ heißt <i>today</i>.' }, { t: 'nur am Sonntag', fb: '„am Sonntag“ heißt <i>on Sunday</i>.' }],
+    ok: '<i>every day</i> – jeden Tag. Solche Gewohnheiten stehen im <i>simple present</i>.' }) });
+
+/* Right now */
+einVor('h1', { id: 'e5h', q: 'Schau genau hin: Was macht Emma gerade?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 170, 'Emma sitzt auf dem Sofa und blättert in einem Buch', 'room');
+    EA.sofa(s, g, 40, fy + 6, 160); const e = EIN.kid(ctx, s, 270, fy + 4, Object.assign({ k: .9, look: 1 }, EIN.emma));
+    const bk = sv('g'); bk.append(sv('rect', { x: -22, y: -16, width: 44, height: 30, rx: 2, fill: '#5aa2ff' }), sv('rect', { x: -19, y: -14, width: 38, height: 26, fill: '#fff' }));
+    const pg = sv('path', { d: 'M0 -14v26l18 0v-26z', fill: '#f4f1e6', stroke: '#c8d0dc' }); bk.append(pg); s.append(bk);
+    bk.setAttribute('transform', `translate(270 ${fy - 36})`);
+    EA.anim(ctx, t => { const p = (t % 2.4) / 2.4; pg.setAttribute('transform', `scale(${Math.cos(Math.PI * Math.min(1, p * 2))} 1)`); }, 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'She is reading.', ok: 1 }, { t: 'She is sleeping.', fb: 'Schau auf ihre Augen und das Buch.' }, { t: 'She is singing.', fb: 'Emma hat ein Buch in der Hand.' }],
+    ok: '<i>She is reading</i> – Sie liest gerade. Was gerade geschieht, steht mit <i>-ing</i>.' }) });
+
+/* Yesterday */
+einVor('i1', { id: 'e5i', q: 'Der Pfeil zeigt einen Tag zurück. Wie heißt dieser Tag auf Englisch?',
+  scene: ctx => {
+    const { s, g } = EA.stage(ctx, 150, 'Drei Kalenderblätter, das mittlere ist heute, ein Pfeil zeigt zum linken', 'paper');
+    const P = [90, 210, 330].map((x, i) => { const p = sv('g', { transform: `translate(${x} 80)` }); p.append(sv('rect', { x: -44, y: -44, width: 88, height: 88, rx: 8, fill: '#fff', stroke: '#1d2433', 'stroke-width': 1.5 }), sv('rect', { x: -44, y: -44, width: 88, height: 22, rx: 8, fill: i === 1 ? '#e8463a' : '#8e94a4' })); g.append(p); return p; });
+    EA.label(s, 210, 92, 'today', { fs: 15 });
+    const ar = sv('path', { d: 'M0 0h-70m14 -10l-14 10l14 10', stroke: '#e8463a', 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }); g.append(ar);
+    EA.anim(ctx, t => ar.setAttribute('transform', `translate(${185 - 12 * EA.ease((t % 2) / 1.2)} 140)`), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'tomorrow', fb: '<i>tomorrow</i> ist morgen, der Tag danach.' }, { t: 'yesterday', ok: 1 }, { t: 'Monday', fb: 'Gesucht ist kein Wochentag.' }],
+    ok: '<i>yesterday</i> – gestern. Wer von gestern erzählt, braucht das <i>simple past</i>.' }) });
+
+/* What’s the time? */
+einVor('k1', { id: 'e5k', q: 'Wie spät ist es?',
+  scene: ctx => {
+    const { s } = EA.stage(ctx, 170, 'Eine Wanduhr', 'room');
+    const c = EA.clock(s, 210, 66, 46); c.set(3, 0);
+    EA.anim(ctx, t => c.sec(t % 60), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'It’s three o’clock.', ok: 1 }, { t: 'It’s half past three.', fb: 'Der große Zeiger steht oben auf der 12.' }, { t: 'It’s twelve o’clock.', fb: 'Der kleine Zeiger zeigt die Stunde.' }],
+    ok: 'Volle Stunde: <i>It’s three o’clock</i>.' }) });
+
+/* Sounds: th */
+einVor('l1', { id: 'e5l', q: 'Hört zu: <i>thank you</i>. Wo liegt die Zungenspitze beim <i>th</i>?',
+  scene: ctx => {
+    const { s } = EA.stage(ctx, 170, 'Tom bedankt sich', 'room');
+    EIN.kid(ctx, s, 150, 160, Object.assign({ k: .95 }, EIN.tom)); EA.speech(s, 280, 46, 'Thank you!', { fs: 18, tail: -70 });
+    sbtn(ctx, '🔊 thank you', () => say('thank you')); sbtn(ctx, '🔊 three', () => say('three'));
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'zwischen den Zähnen', ok: 1 }, { t: 'hinten im Mund', fb: 'Probiert es vor dem Spiegel: Die Zunge ist ganz vorn.' }, { t: 'hinter den geschlossenen Lippen', fb: 'Beim <i>th</i> bleiben die Lippen offen.' }],
+    ok: 'Die Zungenspitze liegt leicht zwischen den Zähnen: <i>thank you, three, think</i>.' }) });
+
+/* False friends */
+einVor('m1', { id: 'e5m', q: '<i>a gift</i> sieht aus wie das deutsche Wort „Gift“. Was heißt es?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 170, 'Ben überreicht Emma ein Päckchen mit Schleife', 'room');
+    EIN.kid(ctx, s, 110, 160, Object.assign({ k: .9 }, EIN.ben)); EIN.kid(ctx, s, 310, 160, Object.assign({ k: .9 }, EIN.emma));
+    const p = sv('g'); gift(p, 0, 0, .8); s.append(p);
+    EA.anim(ctx, t => { const q = EA.ease((t % 4) / 2); p.setAttribute('transform', `translate(${140 + 135 * q} ${132 - 14 * Math.sin(Math.PI * q)})`); }, 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'ein Geschenk', ok: 1 }, { t: 'ein Gift', fb: 'Gift heißt auf Englisch <i>poison</i>.' }],
+    ok: '<i>a gift</i> ist ein Geschenk. Solche Wörter heißen <i>false friends</i>.' }) });
+
+/* Words in sentences */
+einVor('v5s1', { id: 'e5v', q: 'Was heißt <i>flower</i>?',
+  scene: ctx => {
+    const { s, g, fy } = EA.stage(ctx, 170, 'Wiese mit Blumen, die sich im Wind wiegen', 'park', { trees: false });
+    const F = [[60, '#ff6f9f'], [130, '#ffc52e'], [200, '#a58bff'], [270, '#ff8a4c'], [340, '#5aa2ff']].map(([x, c], i) => { const w = sv('g'); g.append(w); EA.flower(s, w, 0, 0, c, 44 + (i % 2) * 12); return { w, x, i }; });
+    EA.anim(ctx, t => F.forEach(({ w, x, i }) => w.setAttribute('transform', `translate(${x} ${fy + 6}) rotate(${5 * Math.sin(t * 1.6 + i)})`)), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'Blume', ok: 1 }, { t: 'Mehl', fb: 'Mehl heißt <i>flour</i>: gleicher Klang, andere Schreibung.' }, { t: 'Feld', fb: 'Feld heißt <i>field</i>.' }],
+    ok: '<i>flower</i> – Blume. Gleich fliegt jemand von Blume zu Blume.' }) });
+
+/* Please and thank you */
+einVor('x5a1', { id: 'e5x', q: 'Was heißt <i>please</i>?',
+  scene: ctx => {
+    const { s } = EA.stage(ctx, 170, 'Ben bittet Tom um etwas', 'room');
+    EIN.kid(ctx, s, 130, 160, Object.assign({ k: .9 }, EIN.ben)); EIN.kid(ctx, s, 300, 160, Object.assign({ k: .9 }, EIN.tom));
+    EA.speech(s, 160, 30, 'Can I have a pencil, please?', { fs: 14, tail: -20 });
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'bitte', ok: 1 }, { t: 'danke', fb: '„danke“ heißt <i>thank you</i>.' }, { t: 'Entschuldigung', fb: '„Entschuldigung“ heißt <i>sorry</i> oder <i>excuse me</i>.' }],
+    ok: '<i>please</i> – bitte. Es steht meist am Ende der Bitte.' }) });
+
+/* Myths and legends: Montag */
+einVor('a5a', { id: 'e5y', q: 'Der Montag ist der Tag des Mondes. Wie heißt er auf Englisch?',
+  scene: ctx => {
+    const { s, g } = EA.stage(ctx, 170, 'Ein Dorf bei Nacht, der Mond zieht über den Himmel', 'night');
+    for (let i = 0; i < 5; i++) g.append(EA.house(s, 50 + i * 80, 160, .55 + (i % 2) * .1, { lit: 1 }));
+    const m = sv('g'); m.append(sv('circle', { r: 22, fill: EA.rad(s, [[0, '#fffbe6'], [1, '#e8dca0']]) }), sv('circle', { cx: -6, cy: -4, r: 4, fill: '#d8cc90' }), sv('circle', { cx: 7, cy: 6, r: 3, fill: '#d8cc90' })); g.append(m);
+    EA.anim(ctx, t => { const p = (t % 16) / 16; m.setAttribute('transform', `translate(${40 + 340 * p} ${70 - 40 * Math.sin(Math.PI * p)})`); }, 4);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'Sunday', fb: '<i>Sunday</i> ist der Tag der Sonne.' }, { t: 'Monday', ok: 1 }, { t: 'Friday', fb: '<i>Friday</i> gehört einer Göttin, nicht dem Mond.' }],
+    ok: '<i>Monday</i> – <i>moon day</i>, der Tag des Mondes. Auch die anderen Tage erzählen Geschichten.' }) });
+
+/* Emma’s week */
+einVor('x5b1', { id: 'e5w', q: 'Emmas Woche beginnt am Montag. Welcher Tag kommt danach?',
+  scene: ctx => {
+    const { s } = EA.stage(ctx, 170, 'Emma mit Schultasche auf dem Weg zur Schule', 'street');
+    const e = EIN.kid(ctx, s, 0, 0, Object.assign({ k: .85 }, EIN.emma));
+    EA.anim(ctx, t => e.setAttribute('transform', `translate(${(t * 40) % 480 - 30} ${150 - 3 * Math.abs(Math.sin(t * 6))}) scale(.85)`), 1);
+    sbtn(ctx, '🔊 Monday', () => say('Monday'));
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'Tuesday', ok: 1 }, { t: 'Thursday', fb: '<i>Thursday</i> ist Donnerstag.' }, { t: 'Sunday', fb: '<i>Sunday</i> ist der letzte Tag der Woche.' }],
+    ok: '<i>Monday, Tuesday, Wednesday, Thursday, Friday</i> – dann ist Wochenende.' }) });
+
+/* A poem: The Star */
+einVor('p5a', { id: 'e5p', q: 'Hört zu: Reimt sich <i>star</i> auf <i>car</i>?',
+  scene: ctx => {
+    const { s, g } = EA.stage(ctx, 150, 'Sternenhimmel über einem fahrenden Auto', 'night');
+    const st = sv('path', { d: 'M0 -16l4.5 10l11 1l-8.5 7l2.5 11l-9.5 -6l-9.5 6l2.5 -11l-8.5 -7l11 -1z', fill: '#ffc52e' }); g.append(st);
+    const c = sv('g'); car(c, 0, 0, .9); g.append(c);
+    EA.anim(ctx, t => { st.setAttribute('transform', `translate(300 44) scale(${1 + .25 * Math.sin(t * 4)})`); c.setAttribute('transform', `translate(${(t * 60) % 520 - 50} 140)`); }, 1);
+    sbtn(ctx, '🔊 star – car', () => say('star. car.'));
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'Ja', ok: 1 }, { t: 'Nein', fb: 'Hört noch einmal auf das Ende der beiden Wörter.' }],
+    ok: '<i>star – car</i>: Das Ende klingt gleich, das ist ein Reim.' }) });
+
+/* Learning words */
+einVor('x5c1', { id: 'e5c2', q: 'Welches Wort passt nicht zu den anderen? <i>apple, banana, chair, pear</i>',
+  ui: Task.mc({ opts: [{ t: 'apple', fb: 'Ein Apfel ist Obst wie die anderen.' }, { t: 'chair', ok: 1 }, { t: 'pear', fb: 'Eine Birne ist Obst wie die anderen.' }],
+    ok: '<i>chair</i> ist ein Stuhl, kein Obst. Wörter, die zusammengehören, bilden ein Wortfeld.' }) });
+
+/* UK and USA */
+einVor('n1', { id: 'e5n', q: 'Wofür steht <i>UK</i>?',
+  scene: ctx => {
+    const { s, g } = EA.stage(ctx, 150, 'Zwei Flaggen wehen nebeneinander', 'park', { trees: false });
+    const F = [[130, 'uk'], [290, 'us']].map(([x, k]) => { g.append(sv('rect', { x: x - 52, y: 34, width: 4, height: 110, fill: '#5a6070' })); const f = sv('g'); flag(f, -48, 0, 96, k); g.append(f); return [f, x]; });
+    EA.label(s, 130, 112, 'UK', { fs: 14 }); EA.label(s, 290, 112, 'USA', { fs: 14 });
+    EA.anim(ctx, t => F.forEach(([f, x], i) => f.setAttribute('transform', `translate(${x} 36) skewY(${3 * Math.sin(t * 3 + i)})`)), 1);
+    return s;
+  },
+  ui: Task.mc({ opts: [{ t: 'United Kingdom', ok: 1 }, { t: 'United Kitchen', fb: 'Es geht um ein Land.' }, { t: 'Upper Kingdom', fb: 'Das erste Wort heißt „vereinigt“.' }],
+    ok: '<i>the United Kingdom</i> – das Vereinigte Königreich.' }) });
+
 
 const GRADE = 5, LEAD = 'Das Fundament der ersten Fremdsprache: Wörter, Fragen, drei Zeiten, Laute und ein erster Blick auf Großbritannien und die USA. Hör zu, bau Sätze und probier aus.';
 /* ===================== Klassenseite als Startansicht (Leitlinien Schulseite) ===================== */
@@ -3546,7 +3780,7 @@ function showStart() {
     if (D.gs) h += '<div class="ks-mini ks-gs"><b>Aus der Grundschule</b><small>Jahrgangsstufe 1 bis 4</small><span class="ks-gsl">' + D.gs.map(g => `<a class="ks-pille" href="${g[0]}">${g[1]}</a>`).join('') + '</span></div>';
     h += '</section>';
   }
-  h += '<details class="ks-wie"><summary>So funktioniert es</summary><p>Jede Folie stellt eine Aufgabe. Nach jeder Station folgt eine Pausenseite. Jedes Kapitel und jede Station kann für sich begonnen werden. Nach einem eigenen Versuch lässt sich die Lösung einblenden; eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl.' + (COURSE.some(c => c.steps.some(x => x.ein)) ? ' Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt. Mit „Kann ich schon“ lassen sie sich auslassen, dann zählen sie nicht mit.' : '') + (KOM ? ' Vor und nach jedem Kapitel zeigt der Mathe-Kompass, was schon sitzt und welche Station sich lohnt. Unter „Trainieren“ gibt es zu jedem Kapitel Serien von zehn Aufgaben mit neuen Zahlen, so oft man will. „Schulaufgabe vorbereiten“ stellt zwölf Aufgaben aus dem Kapitel und seinem Fundament; wer alle zwölf im ersten Versuch richtig hat, erhält eine Urkunde.' : '') + ' Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.</p><div class="ks-names"></div></details>';
+  h += '<details class="ks-wie"><summary>So funktioniert es</summary><p>Jede Folie stellt eine Aufgabe. Nach jeder Station folgt eine Pausenseite. Jedes Kapitel und jede Station kann für sich begonnen werden. Nach einem eigenen Versuch lässt sich die Lösung einblenden; eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl.' + (COURSE.some(c => c.steps.some(x => x.ein)) ? ' Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt, auch im zweiten Versuch. Mit „Kann ich schon“ lassen sie sich auslassen, dann zählen sie nicht mit.' : '') + (KOM ? ' Vor und nach jedem Kapitel zeigt der Mathe-Kompass, was schon sitzt und welche Station sich lohnt. Unter „Trainieren“ gibt es zu jedem Kapitel Serien von zehn Aufgaben mit neuen Zahlen, so oft man will. „Schulaufgabe vorbereiten“ stellt zwölf Aufgaben aus dem Kapitel und seinem Fundament; wer alle zwölf im ersten Versuch richtig hat, erhält eine Urkunde.' : '') + ' Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.</p><div class="ks-names"></div></details>';
   const root = el('div', { class: 'ks' }); root.innerHTML = h;
   const name = el('input', { type: 'text', id: 'name-0', maxlength: 30, placeholder: 'Dein Name', 'aria-label': 'Dein Name für die Auswertung', autocomplete: 'off', value: S.names[0] || '' });
   name.addEventListener('input', () => { S.names = name.value.trim() ? [name.value.trim()] : []; save(); });
