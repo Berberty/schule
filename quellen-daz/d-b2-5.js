@@ -1,13 +1,63 @@
 BLOCKS = ['Sachtexte erschließen', 'Ein Referat halten', 'Erörtern', 'Gedichte und Balladen', 'Berichten und zitieren', 'Richtig schreiben'];
 function HERO(host) { heroWoerter(host, [['brief', 'der Bericht'], ['uhr', 'das Präteritum'], ['handy', 'die indirekte Rede'], ['feuer' in DINGE ? 'feuer' : 'stern', 'der Vesuv'], ['stift', 'das Zitat']], 'Sachlich berichten, was geschehen ist, und genau wiedergeben, was andere gesagt und geschrieben haben.', { oben: '#2a1a1a', unten: '#6a3a2a', berg: true }); }
 const ROAD_ALL = [];
-/* Vulkan; ausbruch(k) lässt die Pinienwolke wachsen */
-function vulkan(s, x, y, k = 1) {
-  const g = sv('g', { transform: `translate(${x} ${y}) scale(${k})` });
-  const W = sv('g', {}); W.append(sv('path', { d: 'M-6 0V-60', stroke: '#6a6a72', 'stroke-width': 12, 'stroke-linecap': 'round' }), sv('ellipse', { cx: 0, cy: -70, rx: 60, ry: 18, fill: '#7a7a84' }), sv('ellipse', { cx: -20, cy: -76, rx: 30, ry: 12, fill: '#8a8a94' }), sv('ellipse', { cx: 24, cy: -74, rx: 28, ry: 11, fill: '#6a6a74' }));
-  g.append(W, sv('path', { d: 'M-90 40L-14 -4H14L90 40Z', fill: '#5a4a3a' }), sv('path', { d: 'M-14 -4L-8 6L0 0L8 6L14 -4Z', fill: '#ff6a2a' }));
-  W.setAttribute('transform', 'translate(0 0) scale(0)'); s.append(g);
-  g.ausbruch = q => W.setAttribute('transform', `translate(0 ${(-4 * (1 - q)).toFixed(1)}) scale(${(0.2 + 0.8 * q).toFixed(2)} ${q.toFixed(2)})`); return g;
+/* Der Golf von Neapel mit dem Vesuv, Ansicht von Westen über das Meer (wie von Misenum aus). Der Berg als breites Massiv,
+   etwa fünfmal so breit wie hoch (in Wirklichkeit noch flacher). Ausbruch nach dem Bild echter plinianischer Ausbrüche:
+   eine nach oben breiter werdende Säule aus quellenden, sonnenbeschienenen Aschewolken, oben ein flacher Schirm, der
+   vom Wind weit nach rechts getragen wird, mit dunkler Unterseite; aus ihm hängen weiche, dunkle Schleier von fallender Asche.
+   vesuv(ctx, s) liefert ausbruch(q) mit q von 0 bis 1. */
+function vesuv(ctx, s, W = 420, H = 170) {
+  const defs = sv('defs', {}); s.append(defs);
+  const stops = (g, st) => st.forEach(([o, c, a = 1]) => g.append(sv('stop', { offset: o, 'stop-color': c, 'stop-opacity': a })));
+  const rad = (st, cx = 0.34, cy = 0.28, r = 0.72) => { const id = gid('p'), g = sv('radialGradient', { id, cx, cy, r }); stops(g, st); defs.append(g); return `url(#${id})`; };
+  const lin = (st, x2 = 0, y2 = 1) => { const id = gid('l'), g = sv('linearGradient', { id, x1: 0, y1: 0, x2, y2 }); stops(g, st); defs.append(g); return `url(#${id})`; };
+  const weich = (sd) => { const id = gid('f'), f = sv('filter', { id, x: '-20%', y: '-20%', width: '140%', height: '140%' }); f.append(sv('feGaussianBlur', { stdDeviation: sd })); defs.append(f); return `url(#${id})`; };
+  s.append(sv('rect', { x: 0, y: 0, width: W, height: H, fill: lin([[0, '#5f8fc4'], [0.55, '#b9cbe0'], [0.78, '#e4dcc8'], [1, '#e9dfc9']]) }));
+  /* Halbinsel von Sorrent in der Ferne, dunstig */
+  s.append(sv('path', { d: 'M300 128C318 122 334 118 350 113C364 109 376 103 390 104C402 105 412 110 420 112V130H300Z', fill: '#a9b2c2' }));
+  /* fallende Asche: weiche Schleier unter dem Schirm, vom Wind nach rechts verweht */
+  const regen = sv('g', { opacity: 0, filter: weich(3.2) }); s.append(regen);
+  regen.append(sv('path', { d: 'M286 44C318 42 372 40 430 44V132C404 130 370 128 344 130C326 112 304 78 286 44Z', fill: lin([[0, '#5e5953', 0.8], [0.7, '#77716a', 0.45], [1, '#8d8780', 0.1]]) }));
+  const R = RND(79);
+  for (let i = 0; i < 9; i++) { const x = 300 + i * 14 + R() * 8, w = 6 + R() * 8; regen.append(sv('path', { d: `M${x} 46C${x + 3} 74 ${x + 2 + R() * 4} 100 ${x + 6} ${118 + R() * 10}L${x + 6 + w} ${120 + R() * 8}C${x + w + 4} 96 ${x + w + 2} 72 ${x + w} 46Z`, fill: '#4a4641', opacity: 0.28 + R() * 0.2 })); }
+  /* Der Berg */
+  const BERG = 'M70 128C104 124 136 116 162 106C182 98 198 90 212 85C222 81 232 79 240 78.5C246 78 252 78 258 79C268 81 280 86 296 94C318 104 344 115 372 122C386 125 398 127 410 128Z';
+  s.append(sv('path', { d: BERG, fill: lin([[0, '#93806a'], [0.4, '#736250'], [0.75, '#55473b'], [1, '#43382f']], 1, 0.3) }));
+  s.append(sv('path', { d: 'M70 128C104 124 136 117 160 110C186 108 214 112 240 111C266 110 290 110 312 109C338 116 370 124 410 128Z', fill: lin([[0, '#748649'], [0.5, '#56653a'], [1, '#3b4529']], 1, 0), opacity: 0.9 }));
+  /* Rinnen und Grate, links vom Licht getroffen; nur auf dem Berg */
+  const kid = gid('k'), kp = sv('clipPath', { id: kid }); kp.append(sv('path', { d: BERG })); defs.append(kp); const rinnen = sv('g', { 'clip-path': `url(#${kid})` }); s.append(rinnen);
+  for (let i = 0; i < 9; i++) { const a = 226 + i * 6.5 + R() * 3, b = 80.5 + Math.abs(i - 3) * 0.5, c = a + (a - 249) * (0.9 + R() * 0.5), d = 94 + R() * 8, m = (a + c) / 2 + (R() - 0.5) * 4;
+    rinnen.append(sv('path', { d: `M${a.toFixed(1)} ${b.toFixed(1)}Q${m.toFixed(1)} ${((b + d) / 2).toFixed(1)} ${c.toFixed(1)} ${d.toFixed(1)}`, stroke: a < 246 ? '#b8a288' : '#2e2620', 'stroke-width': 0.9 - R() * 0.3, opacity: 0.22, fill: 'none', 'stroke-linecap': 'round' })); }
+  /* Orte an der Küste: weiße Häuser mit Ziegeldächern */
+  [[120, 125], [127, 126], [134, 124.6], [141, 125.6], [322, 122], [330, 123.4], [339, 122.4], [347, 124]].forEach(([x, y], i) => s.append(sv('rect', { x, y: y - 2.4, width: 4 + (i % 2), height: 2.4, fill: '#ece6da' }), sv('rect', { x: x - 0.3, y: y - 3.2, width: 4.6 + (i % 2), height: 0.9, fill: '#b2603e' })));
+  /* Meer davor, Lichtstreifen */
+  s.append(sv('rect', { x: 0, y: 127, width: W, height: H - 127, fill: lin([[0, '#6a98c4'], [1, '#27527f']]) }));
+  for (let i = 0; i < 8; i++) s.append(sv('path', { d: `M${12 + i * 53 + R() * 10} ${133 + (i % 3) * 8}h${14 + R() * 14}`, stroke: '#d6e6f4', 'stroke-width': 0.8, opacity: 0.4, fill: 'none' }));
+  /* Wolkenballen in Tönen von dunkel (Fuß der Säule, Schattenseite) bis hell (sonnige Oberseite) */
+  const TON = [['#8a8178', '#5a524a', '#332e2a'], ['#a39a90', '#70685f', '#3e3934'], ['#bdb5aa', '#8a8279', '#4c4741'], ['#d6cfc4', '#a39c92', '#5e5953'], ['#ebe6dd', '#bdb6ac', '#75706a']]
+    .map(([a, b, c]) => rad([[0, a], [0.5, b], [1, c]]));
+  const saeule = sv('g', {}), schirm = sv('g', {}); s.append(saeule, schirm);
+  const P = [], ball = (gr, x, y, r, ton, t0, t1, sy = 1) => { const c = sv('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: 0, ry: 0, fill: TON[Math.max(0, Math.min(4, ton))] }); gr.append(c); P.push([c, r, sy, t0, t1]); };
+  /* Säule: Hülle wird nach oben breiter (Fuß etwa kraterbreit) und neigt sich leicht mit dem Wind */
+  const SB = [];
+  for (let i = 0; i < 190; i++) { const u = Math.pow(R(), 0.85), y = 78 - u * 50, mitte = 249 + u * u * 18, halb = 6 + u * 26, x = mitte + (R() * 2 - 1) * halb * 0.85, r = 2.4 + u * 7.5 + R() * 3;
+    const licht = (mitte - x) / halb; SB.push([y, x, r, Math.round(u * 2.4 + licht * 1.2 + R() * 0.8), u]); }
+  SB.sort((a, b) => a[0] - b[0]).forEach(([y, x, r, ton, u]) => ball(saeule, x, y, r, ton, u * 0.5, u * 0.5 + 0.1));
+  /* Schirm: flacher Wolkenschild, nach links nur kurz, nach rechts weit verweht; oben hell, Unterseite dunkel */
+  const SC = [];
+  for (let i = 0; i < 150; i++) { const v = R(), x = 226 + v * 210 + (R() - 0.5) * 6, oben = 20 - Math.sin(Math.min(1, v * 1.6) * Math.PI / 2) * 8 + v * 6, unten = 44 - v * 2,
+      y = oben + R() * (unten - oben), r = 6 + R() * 7 + (1 - v) * 3, tief = (y - oben) / (unten - oben);
+    SC.push([y, x, r, Math.round(4 - tief * 3.2 - v * 0.6 + (R() - 0.5)), 0.5 + Math.abs(x - 262) / 210 * 0.42]); }
+  SC.sort((a, b) => b[0] - a[0]).forEach(([y, x, r, ton, t0]) => ball(schirm, x, y, r, ton, t0, t0 + 0.12, 0.62));
+  /* Glut im Krater */
+  const glut = sv('ellipse', { cx: 249, cy: 79, rx: 4.5, ry: 1.2, fill: '#c8502a', opacity: 0 }); s.append(glut);
+  /* Dunkel unter dem Schirm: das Licht wird schwächer */
+  let Q = 0;
+  const zeig = (q, t = 0) => { Q = q; P.forEach(([c, r, sy, t0, t1], i) => { const k = Math.max(0, Math.min(1, (q - t0) / (t1 - t0))), w = 1 + 0.04 * Math.sin(t * 1.1 + i * 2.3) * k;
+      c.setAttribute('rx', (r * k * w).toFixed(2)); c.setAttribute('ry', (r * sy * k * w).toFixed(2)); });
+    const a = Math.max(0, Math.min(1, (q - 0.7) / 0.3)); regen.setAttribute('opacity', a.toFixed(2)); glut.setAttribute('opacity', q > 0.01 ? 0.55 : 0); };
+  zeig(0); loop(ctx, t => { if (Q > 0) zeig(Q, t); });
+  return { ausbruch: q => zeig(q) };
 }
 const ALLCOURSE = [
   {
@@ -104,12 +154,11 @@ const ALLCOURSE = [
         q: 'Lies. Warum ist der Brief von Plinius so wertvoll?',
         how: 'Lass den Vulkan ausbrechen. Tippe auf ein Wort: Du hörst es.',
         scene: ctx => {
-          const s = board(ctx, 420, 130, 'Ein Vulkan am Meer bricht aus; über ihm wächst eine Wolke in Form eines Baumes mit hohem Stamm und breiter Krone; vorn links schaut der junge Plinius vom anderen Ufer zu');
-          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 130, fill: linDef(s, gid('w'), '#8ab8e8', '#e8d8b0') }), sv('rect', { x: 0, y: 108, width: 420, height: 22, fill: '#2a6aa8' }));
-          const V = vulkan(s, 220, 88, 1);
-          s.append(sv('path', { d: 'M0 130V113Q50 106 96 111Q112 114 120 130Z', fill: '#b89a66' }));
-          antikFig(s, 50, 124, 0.42, '#e8e0cc', { hairC: '#3a2414', borte: '#5a7a9a', guertel: '#8a5a2e' }, true);
-          sbtn(ctx, 'Ausbruch', b => { b.disabled = true; play(ctx, 3, k => V.ausbruch(ease(k)), () => ctx.cap('Die Wolke sah aus wie eine Pinie.')); });
+          const s = board(ctx, 420, 170, 'Der Golf von Neapel mit dem Vesuv: Aus dem Krater steigt eine Säule aus quellenden Aschewolken, oben breitet sie sich wie die Krone einer Pinie aus, der Wind treibt sie nach rechts, darunter fällt Asche; vorn links schaut der junge Plinius vom anderen Ufer zu');
+          const V = vesuv(ctx, s);
+          s.append(sv('path', { d: 'M0 170V148C30 142 64 140 92 145C112 149 126 158 134 170Z', fill: '#b8986a' }), sv('path', { d: 'M0 150C34 144 66 143 92 147', stroke: '#d8c49a', 'stroke-width': 1.2, fill: 'none', opacity: 0.6 }));
+          antikFig(s, 54, 160, 0.5, '#e8e0cc', { hairC: '#3a2414', borte: '#5a7a9a', guertel: '#8a5a2e' }, true);
+          sbtn(ctx, 'Ausbruch', b => { b.disabled = true; play(ctx, 6, k => V.ausbruch(k), () => ctx.cap('Die Wolke sah aus wie eine Pinie: ein hoher Stamm und oben eine breite Krone.')); });
           deText(ctx, ['Im Jahr 79 nach Christus brach der Vesuv in Italien aus. Die Stadt Pompeji wurde unter Asche begraben.', 'Der junge Plinius sah den Ausbruch aus der Ferne. Später schrieb er dem Geschichtsschreiber Tacitus, was er gesehen hatte.', 'Er berichtete, die Wolke habe ausgesehen wie eine Pinie: ein hoher Stamm und oben eine breite Krone.']);
           return s;
         },
