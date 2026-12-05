@@ -1029,8 +1029,8 @@ function table(ctx, xs, f, o = {}) {
 }
 
 /* ===== Aufgabentypen ===== */
-function scoreTries(max, tries) { return tries <= 1 ? max : tries === 2 ? Math.floor(max / 2) : 0; }
-const SECOND = 'Ein zweiter Versuch bringt noch die halbe Punktzahl.';
+function scoreTries(max, tries) { return tries <= 1 ? max : tries === 2 ? (max === 1 ? 1 : Math.floor(max / 2)) : 0; }   /* Einstieg (1 Punkt): auch im zweiten Versuch 1 Punkt */
+const SECOND = 'Ein zweiter Versuch bringt noch die halbe Punktzahl.', SEC = ctx => ctx.step && ctx.step.ein ? 'Ein zweiter Versuch bringt den Punkt noch.' : SECOND;
 const SHOWN = '<b>Lösung eingeblendet.</b> ';
 const Task = {};
 
@@ -1052,7 +1052,7 @@ Task.mc = o => ctx => {
         b.classList.add('is-no'); b.disabled = true;
         const why = op.fb ? T(op.fb) + ' ' : '';
         if (tries >= maxTries) { over = true; btns.find(x => x.op.ok).b.classList.add('is-ok'); end(); ctx.finish(0, why + T(o.ok), 'no'); }
-        else { ctx.note('no', why + SECOND); ctx.tried(); }
+        else { ctx.note('no', why + SEC(ctx)); ctx.tried(); }
       }
       if (over && o.after) o.after(ctx, !!op.ok);
     });
@@ -1156,7 +1156,7 @@ Task.num = o => ctx => {
     if (hit) { over = true; lock(); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else {
       const msg = T((o.diag && o.diag(v, unit)) || 'Dieses Ergebnis stimmt noch nicht.') + ' ';
-      if (tries >= 2) { over = true; lock(); ctx.finish(0, msg + T(o.ok), 'no'); } else { ctx.note('no', msg + SECOND); ctx.tried(); }
+      if (tries >= 2) { over = true; lock(); ctx.finish(0, msg + T(o.ok), 'no'); } else { ctx.note('no', msg + SEC(ctx)); ctx.tried(); }
     }
     if (over && o.after) o.after(ctx, !!hit);
   };
@@ -1231,7 +1231,7 @@ Task.goal = o => ctx => {
     tries++;
     if (o.check(ctx)) { over = true; check.disabled = true; (ctx.sliders || []).forEach(s => s.lock()); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); if (o.after) o.after(ctx, true); }
     else if (tries >= 2) { over = true; check.disabled = true; const dg = T((o.diag && o.diag(ctx)) || ''); if (o.solve) o.solve(ctx); (ctx.sliders || []).forEach(s => s.lock()); ctx.finish(0, dg + ' ' + T(o.ok), 'no'); if (o.after) o.after(ctx, false); }
-    else { ctx.note('no', T((o.diag && o.diag(ctx)) || 'Das passt noch nicht.') + ' ' + SECOND); ctx.tried(); }
+    else { ctx.note('no', T((o.diag && o.diag(ctx)) || 'Das passt noch nicht.') + ' ' + SEC(ctx)); ctx.tried(); }
   });
   ctx.onSolve(() => { if (over) return; over = true; check.disabled = true; if (o.solve) o.solve(ctx); (ctx.sliders || []).forEach(s => s.lock()); ctx.finish(0, T(o.ok), 'info', SHOWN); if (o.after) o.after(ctx, false); });
   ctx.ui.append(check);
@@ -1578,7 +1578,7 @@ Task.order = o => ctx => {
     const got = norm(placed.map(b => b.dataset.w).join(' ')), hit = o.accept.some(a => norm(a) === got);
     if (hit) { over = true; draw(); lock(); line.classList.add('is-ok'); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else if (tries >= 2) { over = true; setTo(o.accept[0]); lock(); ctx.finish(0, T(o.no ? o.no + ' ' : '') + T(o.ok), 'no'); }
-    else { ctx.note('no', T(o.no || 'Die Reihenfolge stimmt noch nicht.') + ' ' + SECOND); ctx.tried(); }
+    else { ctx.note('no', T(o.no || 'Die Reihenfolge stimmt noch nicht.') + ' ' + SEC(ctx)); ctx.tried(); }
   });
   ctx.onSolve(() => { if (over) return; over = true; setTo(o.accept[0]); lock(); ctx.finish(0, T(o.ok), 'info', SHOWN); });
   draw();
@@ -1599,7 +1599,7 @@ Task.mark = o => ctx => {
     const s = sel(), miss = [...hits].filter(i => !s.includes(i)).length, extra = s.filter(i => !hits.has(i)).length;
     if (!miss && !extra) { over = true; bs.forEach((b, i) => { b.disabled = true; if (hits.has(i)) { b.setAttribute('aria-pressed', 'false'); b.classList.add('is-ok'); } }); check.disabled = true; ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else if (tries >= 2) { show(); ctx.finish(0, T(o.ok), 'no'); }
-    else { ctx.note('no', (extra ? (extra === 1 ? 'Ein Wort ist zu viel markiert. ' : extra + ' Wörter sind zu viel markiert. ') : '') + (miss ? (miss === 1 ? 'Ein Wort fehlt noch. ' : miss + ' Wörter fehlen noch. ') : '') + SECOND); ctx.tried(); }
+    else { ctx.note('no', (extra ? (extra === 1 ? 'Ein Wort ist zu viel markiert. ' : extra + ' Wörter sind zu viel markiert. ') : '') + (miss ? (miss === 1 ? 'Ein Wort fehlt noch. ' : miss + ' Wörter fehlen noch. ') : '') + SEC(ctx)); ctx.tried(); }
   });
   ctx.onSolve(() => { if (over) return; show(); ctx.finish(0, T(o.ok), 'info', SHOWN); });
   ctx.ui.append(line, check);
@@ -3220,7 +3220,7 @@ function showStart() {
     if (D.gs) h += '<div class="ks-mini ks-gs"><b>Aus der Grundschule</b><small>Jahrgangsstufe 1 bis 4</small><span class="ks-gsl">' + D.gs.map(g => `<a class="ks-pille" href="${g[0]}">${g[1]}</a>`).join('') + '</span></div>';
     h += '</section>';
   }
-  h += '<details class="ks-wie"><summary>So funktioniert es</summary><p>Jede Folie stellt eine Aufgabe. Nach jeder Station folgt eine Pausenseite. Jedes Kapitel und jede Station kann für sich begonnen werden. Nach einem eigenen Versuch lässt sich die Lösung einblenden; eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl.' + (COURSE.some(c => c.steps.some(x => x.ein)) ? ' Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt. Mit „Kann ich schon“ lassen sie sich auslassen, dann zählen sie nicht mit.' : '') + (KOM ? ' Vor und nach jedem Kapitel zeigt der Mathe-Kompass, was schon sitzt und welche Station sich lohnt. Unter „Trainieren“ gibt es zu jedem Kapitel Serien von zehn Aufgaben mit neuen Zahlen, so oft man will. „Schulaufgabe vorbereiten“ stellt zwölf Aufgaben aus dem Kapitel und seinem Fundament; wer alle zwölf im ersten Versuch richtig hat, erhält eine Urkunde.' : '') + ' Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.</p><div class="ks-names"></div></details>';
+  h += '<details class="ks-wie"><summary>So funktioniert es</summary><p>Jede Folie stellt eine Aufgabe. Nach jeder Station folgt eine Pausenseite. Jedes Kapitel und jede Station kann für sich begonnen werden. Nach einem eigenen Versuch lässt sich die Lösung einblenden; eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl.' + (COURSE.some(c => c.steps.some(x => x.ein)) ? ' Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt, auch im zweiten Versuch. Mit „Kann ich schon“ lassen sie sich auslassen, dann zählen sie nicht mit.' : '') + (KOM ? ' Vor und nach jedem Kapitel zeigt der Mathe-Kompass, was schon sitzt und welche Station sich lohnt. Unter „Trainieren“ gibt es zu jedem Kapitel Serien von zehn Aufgaben mit neuen Zahlen, so oft man will. „Schulaufgabe vorbereiten“ stellt zwölf Aufgaben aus dem Kapitel und seinem Fundament; wer alle zwölf im ersten Versuch richtig hat, erhält eine Urkunde.' : '') + ' Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.</p><div class="ks-names"></div></details>';
   const root = el('div', { class: 'ks' }); root.innerHTML = h;
   const name = el('input', { type: 'text', id: 'name-0', maxlength: 30, placeholder: 'Dein Name', 'aria-label': 'Dein Name für die Auswertung', autocomplete: 'off', value: S.names[0] || '' });
   name.addEventListener('input', () => { S.names = name.value.trim() ? [name.value.trim()] : []; save(); });
