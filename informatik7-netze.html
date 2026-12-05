@@ -2324,21 +2324,23 @@ function pyStage(ctx, src, opt = {}) {
 }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
-  const host = el('div'); let cur = null;
+  /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
+  if (opt.list) { const gap = new Proxy([], { get: (t, k) => /^\d+$/.test(String(k)) ? '▢' : t[k] }); code(ctx, mk(gap).split('\n'), { lh: opt.lh || 16, fs: opt.fs || 12 }); }
   return gxBtn(ctx, 'Ausprobieren', () => {
     const sl = [...ctx.ui.querySelectorAll('.cloze .slot')].sort((a, b) => a.dataset.i - b.dataset.i).map(b => b.textContent.replace(/ /g, ' ').trim());
-    const st = ctx.tryOut || (ctx.tryOut = pyOut(ctx));
+    const st = ctx.tryOut || (ctx.tryOut = pyOut(ctx, opt.want));
     if (sl.some(x => !x)) { st.show(['Erst alle Lücken füllen'], null, true); return; }
     const r = PY.run(mk(sl)); st.show(r.out, r.err);
   });
 }
 /* kleine Ausgabefläche für „Ausprobieren“ */
-function pyOut(ctx) {
+function pyOut(ctx, want) {
   const s = board(ctx, 420, 64, 'Ausgabe beim Ausprobieren');
   s.append(sv('rect', { x: 4, y: 2, width: 412, height: 60, rx: 10, fill: '#0b1330', stroke: GX.room, 'stroke-width': 1.2 }));
   const l = sv('text', { x: 14, y: 18, style: 'font:600 10.5px var(--f-display,sans-serif);letter-spacing:.12em', fill: PYC.dim }); l.textContent = 'AUSGABE BEIM AUSPROBIEREN'; s.append(l);
   const G = sv('g'); s.append(G);
-  return { show(out, err, info) { G.innerHTML = ''; const L = out.slice(0, 2).map(t => [t, info ? PYC.dim : PYC.out]); if (err) L.push(['Fehler: ' + err.msg, PYC.err]);
+  let W = null; if (want != null) { W = sv('text', { x: 406, y: 18, 'text-anchor': 'end', style: 'font:600 10.5px var(--f-display,sans-serif);letter-spacing:.12em', fill: PYC.dim }); W.textContent = 'ZIEL: ' + want; s.append(W); }
+  return { show(out, err, info) { G.innerHTML = ''; if (W) { const ok = !info && !err && String(out[0]) === String(want); W.textContent = 'ZIEL: ' + want + (info ? '' : ok ? '  ✓' : '  ✗'); W.setAttribute('fill', info ? PYC.dim : ok ? '#4fd494' : '#ff8a80'); } const L = out.slice(0, 2).map(t => [t, info ? PYC.dim : PYC.out]); if (err) L.push(['Fehler: ' + err.msg, PYC.err]);
     L.slice(0, 2).forEach(([t, c], i) => { const e = sv('text', { x: 14, y: 38 + i * 18, style: `font:600 12.5px ${MONO}`, fill: c, class: 'py-new' }); e.textContent = t.length > 52 ? t.slice(0, 51) + '…' : t; G.append(e); }); if (typeof refit === 'function') refit(); } };
 }
 (function () { const st = document.createElement('style'); st.textContent = `
