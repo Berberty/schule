@@ -130,11 +130,13 @@ const ALLCOURSE = [
         q: 'Ein griechischer Mythos: Dädalus und sein Sohn Ikarus wollten von der Insel Kreta fliehen. Woraus baute Dädalus die Flügel?',
         how: 'Bau die Flügel.',
         scene: ctx => {
-          const s = board(ctx, 420, 150, 'Federn fliegen herbei und ordnen sich zu zwei Flügeln, die mit gelbem Wachs zusammengehalten werden');
-          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 150, fill: linDef(s, gid('k'), '#4a86c8', '#e8d8b0') }), sv('path', { d: 'M0 130Q210 116 420 130V150H0Z', fill: '#1d4aa0' }));
+          const s = board(ctx, 420, 150, 'Dädalus und sein Sohn Ikarus stehen auf einer Klippe über dem Meer; Federn fliegen herbei und ordnen sich zu zwei Flügeln, die mit gelbem Wachs zusammengehalten werden');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 150, fill: linDef(s, gid('k'), '#4a86c8', '#e8d8b0') }), sv('path', { d: 'M0 130Q210 116 420 130V150H0Z', fill: '#1d4aa0' }), sv('path', { d: 'M0 150V100Q34 92 82 96Q112 98 126 104L142 150Z', fill: '#9a7a52' }), sv('path', { d: 'M108 98Q122 100 126 104L142 150H128Z', fill: '#7a5a3a' }));
+          antikFig(s, 46, 99, 1.22, '#e2d8c2', { bart: '#6a5a4a', hairC: '#6a5a4a', erw: 1, umhang: '#5a6a8a', lang: 1, borte: '#8a6a3a', armL: 'locker' });
+          antikFig(s, 94, 101, 0.96, '#9ec2de', { hairC: '#7a4a22', tilt: -6, armR: 'locker', guertel: '#8a5a2e' });
           const F = []; for (let i = 0; i < 14; i++) { const side = i < 7 ? -1 : 1, j = i % 7, f = sv('path', { d: 'M0 0C4 -10 4 -26 0 -34C-4 -26 -4 -10 0 0Z', fill: '#f4ecd8', stroke: '#c8b898', 'stroke-width': 0.8 }); s.append(f); F.push([f, side, j, (i * 71) % 420, (i * 37) % 120]); }
-          const wachs = sv('rect', { x: 196, y: 64, width: 28, height: 14, rx: 6, fill: '#ffc52e', opacity: 0 }); s.append(wachs);
-          const put = k => F.forEach(([f, sd, j, x0, y0]) => { const x = 210 + sd * (16 + j * 12), y = 76 - j * 3, r = sd * (60 + j * 6); f.setAttribute('transform', `translate(${lerp(x0, x, k).toFixed(1)} ${lerp(y0, y, k).toFixed(1)}) rotate(${(r * k).toFixed(0)})`); });
+          const wachs = sv('rect', { x: 248, y: 64, width: 28, height: 14, rx: 6, fill: '#ffc52e', opacity: 0 }); s.append(wachs);
+          const put = k => F.forEach(([f, sd, j, x0, y0]) => { const x = 262 + sd * (16 + j * 12), y = 76 - j * 3, r = sd * (60 + j * 6); f.setAttribute('transform', `translate(${lerp(x0, x, k).toFixed(1)} ${lerp(y0, y, k).toFixed(1)}) rotate(${(r * k).toFixed(0)})`); });
           put(0); sbtn(ctx, 'Flügel bauen', b => { b.disabled = true; play(ctx, 2, k => put(ease(k)), () => { wachs.setAttribute('opacity', 1); sag('Dädalus baute Flügel aus Federn und Wachs.'); }); });
           return s;
         },

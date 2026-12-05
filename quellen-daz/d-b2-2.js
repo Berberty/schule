@@ -98,11 +98,12 @@ const ALLCOURSE = [
         q: 'Lies die Geschichte. Was kann man von Demosthenes lernen?',
         how: 'Lass die Wellen rauschen. Tippe auf ein Wort: Du hörst es.',
         scene: ctx => {
-          const s = board(ctx, 420, 110, 'Ein Strand am Meer; Wellen rollen heran; am Ufer liegen Kieselsteine');
+          const s = board(ctx, 420, 110, 'Ein Strand am Meer; Wellen rollen heran; am Ufer liegen Kieselsteine; Demosthenes steht am Wasser und spricht gegen das Rauschen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 110, fill: linDef(s, gid('w'), '#e8a46a', '#8ab8e8') }), sv('rect', { x: 0, y: 50, width: 420, height: 40, fill: '#2a6aa8' }), sv('path', { d: 'M0 90Q210 80 420 90V110H0Z', fill: '#e8d8a8' }));
           for (let i = 0; i < 9; i++) s.append(sv('ellipse', { cx: 60 + i * 34, cy: 100 + (i % 2) * 4, rx: 6, ry: 4, fill: '#9a9aa4' }));
           const W = [0, 1, 2].map(i => { const p = sv('path', { d: 'M-40 0q20-10 40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0', stroke: '#eef2fb', 'stroke-width': 2, fill: 'none', opacity: 0.7 }); s.append(p); return p; });
           loop(ctx, t => W.forEach((p, i) => p.setAttribute('transform', `translate(${((t * 20 + i * 13) % 40).toFixed(1)} ${60 + i * 10})`)));
+          antikFig(s, 360, 106, 0.62, '#d8c8a8', { hairC: '#2a1a10', umhang: '#7a3a3a', borte: '#8a6a3a' }, true, true);
           deText(ctx, ['Demosthenes lebte vor etwa 2400 Jahren in Athen. Als junger Mann sprach er undeutlich, und die Leute lachten über ihn.', 'Da übte er mit Kieselsteinen im Mund und sprach am Strand lauter als das Rauschen der Wellen.', 'Später wurde er einer der berühmtesten Redner Griechenlands.']);
           return s;
         },

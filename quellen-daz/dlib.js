@@ -300,3 +300,8 @@ function mensch(s, x, y, k, i, o = {}) {
 }
 /* Brustbild: unten Mitte bei x, y; Höhe 124 · k */
 function bueste(s, x, y, k, c, o = {}) { const b = MENSCH.artBust(c, o); b.setAttribute('transform', `translate(${x} ${y}) scale(${k})`); s.append(b); return b; }
+/* Antike Kleidung (antik-figuren.js): Vorderansicht oder Seitenansicht (Blick nach rechts, mit links: true gespiegelt) */
+function antikFig(s, x, y, k, kleid, o = {}, seite = false, links = false) {
+  const g = sv('g', { transform: `translate(${x} ${y}) scale(${links ? -k : k} ${k})` }), p = seite ? MENSCH.antikSide(kleid, o) : MENSCH.antik(kleid, o);
+  g.append(sv('ellipse', { cx: 0, cy: 0.4, rx: seite ? 12 : 9, ry: seite ? 2.2 : 1.6, fill: '#000814', opacity: 0.25 }), p); s.append(g); g.p = p; return g;
+}
