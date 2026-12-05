@@ -1059,7 +1059,7 @@ Task.slots = o => ctx => {
   check.addEventListener('click', () => {
     cells.forEach(x => { x.dup = false; });
     (o.distinct || []).forEach(g => { const seen = new Set(); g.forEach(i => { const c = cells[i]; if (c.val != null && seen.has(c.val)) c.dup = true; seen.add(c.val); }); });
-    const okc = x => x.want.includes(x.val) && !x.dup;
+    const gleich = (a, b) => a === b || (chips.has(a) && chips.has(b) && chips.get(a).h === chips.get(b).h), okc = x => x.val != null && x.want.some(w => gleich(w, x.val)) && !x.dup;
     const right = cells.filter(okc).length;
     if (first == null) first = right;
     if (right === cells.length) {
@@ -2070,6 +2070,90 @@ const ALLCOURSE = [
     ]
   },
   {
+    block: 4, title: 'Was von Rom bleibt', sub: 'G6 5',
+    steps: [
+      { id: 'r1e', pts: 1, ein: 1,
+        q: 'Um 450 v. Chr. setzten die Plebejer durch, dass das geltende Recht auf zwölf Tafeln geschrieben und auf dem Forum aufgestellt wurde. Warum war das so wichtig?',
+        how: 'Stelle die Tafeln auf.',
+        scene: ctx => {
+          const s = board(ctx, 420, 180, 'Zwölf Bronzetafeln mit eingeritzten Zeilen werden nacheinander auf dem Forum aufgestellt');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: linDef(s, gid('h'), '#1a2a5c', '#5a6a90') }), sv('rect', { x: 0, y: 150, width: 420, height: 30, fill: '#c8b890' }));
+          const T = []; for (let i = 0; i < 12; i++) { const x = 22 + i * 32, g = sv('g', { opacity: 0, style: 'transition:opacity .4s' }); g.append(sv('rect', { x, y: 60, width: 24, height: 90, rx: 2, fill: '#b08a4a', stroke: '#6a4a1a' })); for (let k = 0; k < 8; k++) g.append(sv('path', { d: `M${x + 4} ${70 + k * 9}h16`, stroke: '#5a3a10', 'stroke-width': 1.4 })); tx(g, x + 12, 52, ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][i], 'y sm'); s.append(g); T.push(g); }
+          sbtn(ctx, 'Tafeln aufstellen', b => { b.disabled = true; T.forEach((g, i) => ctx.later(() => g.setAttribute('opacity', 1), REDUCED ? 0 : i * 150)); ctx.later(() => ctx.cap('Nun kann jeder nachlesen, was gilt.'), REDUCED ? 0 : 1900); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Jeder konnte das Recht nachlesen. Richter konnten nicht mehr nach Belieben urteilen.', ok: 1 }, { t: 'Die Tafeln schmückten das Forum.', fb: 'Es ging nicht um Schmuck, sondern um Sicherheit vor Willkür.' }, { t: 'Vorher gab es in Rom gar keine Regeln.', fb: 'Regeln gab es, aber nur die Patrizier kannten sie genau.' }],
+          ok: 'Geschriebenes, öffentliches Recht, das für alle gilt: Darauf beruht jeder Rechtsstaat bis heute.' })
+      },
+      { id: 'r2', pts: 2,
+        q: 'Viele Grundsätze unserer Gerichte gehen auf das römische Recht zurück und werden bis heute lateinisch zitiert. Was bedeuten sie?',
+        how: 'Lege Beweise und Zweifel auf die Waage.',
+        scene: ctx => {
+          const s = board(ctx, 420, 190, 'Eine Waage vor Gericht: eine Schale für Beweise, eine für Zweifel; nur wenn die Beweise klar überwiegen, wird verurteilt');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('path', { d: 'M210 40V170M180 174h60', stroke: '#c8a060', 'stroke-width': 5, 'stroke-linecap': 'round' }));
+          const beam = sv('path', { d: 'M110 40H310', stroke: '#c8a060', 'stroke-width': 4, 'stroke-linecap': 'round' }); s.append(beam);
+          const pan = (n, c) => { const g = sv('g', {}); g.append(sv('path', { d: 'M0 0L-22 36M0 0L22 36', stroke: '#8f9cc0', 'stroke-width': 1.2 }), sv('path', { d: 'M-30 36h60a30 8 0 0 1-60 0Z', fill: '#2a3560', stroke: '#c8a060', 'stroke-width': 2 })); tx(g, 0, 62, n, 'sm').setAttribute('fill', c); s.append(g); return g; };
+          const L = pan('Beweise', '#5fd17a'), R = pan('Zweifel', '#ff8a80'), ur = tx(s, 210, 24, '', 'y');
+          const set = v => { const a = (v - 5) * 3, r = a * Math.PI / 180, dx = 100 * Math.cos(r), dy = 100 * Math.sin(r); beam.setAttribute('transform', `rotate(${-a} 210 40)`); L.setAttribute('transform', `translate(${(210 - dx).toFixed(1)} ${(40 + dy).toFixed(1)})`); R.setAttribute('transform', `translate(${(210 + dx).toFixed(1)} ${(40 - dy).toFixed(1)})`); ur.textContent = v >= 9 ? 'schuldig' : 'Freispruch'; ctx.cap(v >= 9 ? 'Die Beweise überwiegen klar.' : 'Solange Zweifel bleiben: im Zweifel für den Angeklagten.'); };
+          slider(ctx, { label: 'Beweise', min: 0, max: 10, step: 1, value: 5, fmt: v => v >= 9 ? 'eindeutig' : v >= 5 ? 'einige' : 'wenige', on: set }); set(5);
+          return s;
+        },
+        ui: Task.match({
+          pairs: [['in dubio pro reo', 'im Zweifel für den Angeklagten'], ['audiatur et altera pars', 'auch die andere Seite muss gehört werden'], ['pacta sunt servanda', 'Verträge sind einzuhalten'], ['veto', 'ich verbiete: Einspruch gegen einen Beschluss']],
+          ok: 'Wer in Europa Recht studiert, lernt bis heute römisches Recht. Unser Bürgerliches Gesetzbuch baut darauf auf.' })
+      },
+      { id: 'r3', pts: 2,
+        q: 'Wasserleitungen brachten frisches Quellwasser in die Städte, oft über weite Strecken und nur durch ihr Gefälle. Eine Leitung fällt auf jedem Kilometer um 1 m und ist 50 km lang. Um wie viele Meter liegt ihr Ende tiefer als die Quelle?',
+        how: 'Lass das Wasser fließen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 190, 'Ein Aquädukt aus Bögen führt eine leicht geneigte Wasserrinne von einer Quelle am Berg zu einem Brunnen in der Stadt');
+          fachMarke(s, 6, 6, 'Mathematik 5 · Größen');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: linDef(s, gid('h'), '#1a2a5c', '#5a6a90') }), sv('path', { d: 'M0 190V70L50 50L80 190Z', fill: '#5a6a44' }), sv('rect', { x: 0, y: 170, width: 420, height: 20, fill: '#4a5a3a' }));
+          for (let i = 0; i < 9; i++) { const x = 70 + i * 34, y = 74 + i * 4.2; s.append(sv('path', { d: `M${x} 170V${y + 22}a14 14 0 0 1 28 0V170`, fill: 'none', stroke: '#c8b890', 'stroke-width': 6 })); }
+          s.append(sv('path', { d: 'M56 66L376 106', stroke: '#c8b890', 'stroke-width': 9 }), sv('rect', { x: 366, y: 110, width: 40, height: 60, fill: '#c8b890', stroke: '#8a7a5a' }), sv('ellipse', { cx: 386, cy: 166, rx: 24, ry: 6, fill: '#2f66c4' }));
+          tx(s, 30, 44, 'Quelle', 'sm'); tx(s, 386, 100, 'Stadt', 'sm');
+          const D = []; for (let i = 0; i < 12; i++) { const c = sv('circle', { r: 2.6, fill: '#7fb0ff', opacity: 0 }); s.append(c); D.push(c); }
+          let on = false; loop(ctx, t => D.forEach((c, i) => { if (!on) return; const q = (t * 0.25 + i / 12) % 1; c.setAttribute('cx', (56 + 320 * q).toFixed(1)); c.setAttribute('cy', (64 + 40 * q).toFixed(1)); c.setAttribute('opacity', 1); }));
+          qbox(ctx, s, 150, 6, 120, 'Höhenunterschied', '? m', '50 m');
+          sbtn(ctx, 'Wasser fließen lassen', b => { b.disabled = true; on = true; ctx.cap('Kein Pumpwerk: Das Wasser fließt allein durch das gleichmäßige Gefälle.'); });
+          return s;
+        },
+        done: REV,
+        ui: Task.num({ sym: 'Unterschied', post: 'm', v: 50, tol: 0, nopm: true, diag: v => v === 51 ? 'Hier wurde addiert. Auf jedem der 50 Kilometer sinkt die Leitung um 1 m.' : v === 50000 ? 'Das ist die Länge in Metern. Gefragt ist der Höhenunterschied.' : null,
+          ok: `${Z('50 · 1 m = 50 m')}. So genau mussten römische Baumeister vermessen. Manche Leitungen versorgten eine Stadt jeden Tag mit Millionen Litern Wasser.` })
+      },
+      { id: 'r4', pts: 2,
+        q: 'Römische Baumeister überspannten weite Räume: Die Kuppel des Pantheon in Rom misst rund 43 m und steht seit fast 1900 Jahren. Was machte solche Bauten möglich?',
+        how: 'Setze den Bogen Stein für Stein.',
+        scene: ctx => {
+          const s = board(ctx, 420, 200, 'Ein Rundbogen aus keilförmigen Steinen entsteht über einem Lehrgerüst; der Schlussstein in der Mitte hält alles zusammen');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }), sv('rect', { x: 0, y: 176, width: 420, height: 24, fill: '#3a4a3a' }), sv('rect', { x: 96, y: 110, width: 34, height: 66, fill: '#c8b890', stroke: '#8a7a5a' }), sv('rect', { x: 290, y: 110, width: 34, height: 66, fill: '#c8b890', stroke: '#8a7a5a' }));
+          const ger = sv('path', { d: 'M130 110A80 80 0 0 1 290 110Z', fill: '#6a4422', opacity: 0.7 }); s.append(ger);
+          const N = 9, St = []; for (let i = 0; i < N; i++) { const a0 = Math.PI - i * Math.PI / N, a1 = Math.PI - (i + 1) * Math.PI / N, p = (r, a) => `${(210 + r * Math.cos(a)).toFixed(1)} ${(110 - r * Math.sin(a)).toFixed(1)}`; const st = sv('path', { d: `M${p(80, a0)}L${p(114, a0)}A114 114 0 0 1 ${p(114, a1)}L${p(80, a1)}A80 80 0 0 0 ${p(80, a0)}Z`, fill: i === 4 ? '#ffc52e' : '#d8c8a0', stroke: '#8a7a5a', 'stroke-width': 1.5, opacity: 0 }); s.append(st); St.push(st); }
+          const ord = [0, 8, 1, 7, 2, 6, 3, 5, 4]; let n = 0;
+          sbtn(ctx, 'Stein setzen', b => { St[ord[n]].setAttribute('opacity', 1); n++; if (n === N) { b.disabled = true; ger.setAttribute('opacity', 0); ctx.cap('Der Schlussstein sitzt. Das Gerüst kann weg: Die Steine stützen sich gegenseitig.'); } else ctx.cap(n < 8 ? '' : 'Es fehlt nur noch der Schlussstein in der Mitte.'); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'der Rundbogen, der die Last zur Seite ableitet, und ein Beton aus Kalk, Wasser und Vulkanasche', ok: 1 }, { t: 'Stahlträger wie bei heutigen Hallen', fb: 'Stahlträger gibt es erst seit dem 19. Jahrhundert.' }, { t: 'besonders lange Holzbalken', fb: 'Holz überspannt keine 43 m. Achte auf die Form des Bogens.' }],
+          ok: 'Bogen, Gewölbe und Kuppel prägen Europas Bauten bis heute: Brücken, Kirchen, Rathäuser, Bahnhöfe.' })
+      },
+      { id: 'r5', pts: 2,
+        q: 'Aus dem Latein der Römer entstanden die romanischen Sprachen. Das lateinische Wort für Wasser heißt „aqua“. Wie heißt es heute wo?',
+        how: 'Tippe auf die Länder.',
+        scene: ctx => {
+          const s = board(ctx, 420, 220, 'Karte Europas; beim Antippen erscheint in Italien, Spanien, Frankreich und Rumänien das heutige Wort für Wasser');
+          const P = europaKarte(s, { fluesse: ['donau', 'rhein'] });
+          const [rx, ry] = P(12.5, 41.9); s.append(sv('circle', { cx: rx, cy: ry, r: 4, fill: '#ffc52e' })); tx(s, rx - 8, ry + 14, 'aqua', 'y sm', 'end');
+          [[10.3, 45.2, 'acqua', 'Italien'], [-4, 40, 'agua', 'Spanien'], [2.5, 47, 'eau', 'Frankreich'], [25, 45.8, 'apă', 'Rumänien']].forEach(([a, b, w, n]) => { const [x, y] = P(a, b), g = sv('g', {}); g.append(sv('circle', { cx: x, cy: y, r: 16, fill: '#5aa2ff', 'fill-opacity': 0.3, stroke: '#5aa2ff' })); const t = tx(g, x, y + 4, '?', 'sm'); t.setAttribute('style', 'font-weight:700'); s.append(g); tap(g, () => { t.textContent = w; ctx.cap(`${n}: ${w}`); }, n); });
+          return s;
+        },
+        ui: Task.match({
+          pairs: [['Italienisch', 'acqua'], ['Spanisch', 'agua'], ['Französisch', 'eau'], ['Rumänisch', 'apă']],
+          ok: 'Auch das Deutsche hat Hunderte Wörter aus dem Lateinischen, und unsere Buchstaben sind die lateinischen. Wer Latein lernt, lernt die Wurzel halb Europas.' })
+      }
+    ]
+  },
+  {
     block: 4, title: 'Juden und Christen im Römischen Reich', sub: 'G6 5',
     steps: [
       { id: 'e1e', pts: 1, ein: 1,
@@ -2197,7 +2281,7 @@ function load() { try { const s = JSON.parse((function(){try{localStorage.remove
 function clock(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
 /* ---------- Fortschritt sichtbar: Bänder oben, offene Aufgaben in den Köpfen (04.12.2026) ---------- */
 const ETW = 'Folie', ETS = ['Station', 'Stationen'];
-function etGruppen() { if (typeof BLOCKS !== 'undefined' && COURSE.every(c => c.block != null) && new Set(COURSE.map(c => c.block)).size > 1) return BLOCKS.map((name, k) => ({ name, k, st: COURSE.map((c, i) => c.block === k ? i : -1).filter(i => i >= 0) })); return COURSE.map((c, i) => ({ name: c.title, st: [i] })); }
+function etGruppen() { /* Ein Lernpfad ist ein einziger Lernbereich, deshalb ein Band je Station (Etappen nur, wenn mehrere belegt sind) */ if (typeof BLOCKS !== 'undefined' && COURSE.every(c => c.block != null)) { const G = BLOCKS.map((name, k) => ({ name, k, st: COURSE.map((c, i) => c.block === k ? i : -1).filter(i => i >= 0) })).filter(g => g.st.length); if (G.length > 1) return G; } return COURSE.map((c, i) => ({ name: c.title, st: [i] })); }
 function etZahl(st) { let n = 0, d = 0; st.forEach(i => COURSE[i].steps.forEach(s => { n++; if (S.res[s.id]) d++; })); return { n, d, rest: n - d }; }
 function etPl(z) { return `${z} ${ETW}${z === 1 ? '' : 'n'}`; }
 function etAlle() { return etZahl(COURSE.map((c, i) => i)); }
