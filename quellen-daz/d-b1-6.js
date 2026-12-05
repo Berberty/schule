@@ -127,9 +127,13 @@ const ALLCOURSE = [
         q: 'Frau Berger fragt: „Warum möchten Sie bei uns ein Praktikum machen?“ Welche Antwort ist gut?',
         how: 'Hör dir die Frage an.',
         scene: ctx => {
-          const s = board(ctx, 420, 100, 'Ein Tisch mit zwei Tassen; darüber erscheint die Frage als Sprechblase');
-          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 100, fill: '#3a2a1a' }), sv('rect', { x: 100, y: 78, width: 220, height: 8, fill: '#8a5a2c' }));
-          const bl = blase(s, 70, 12, 280, 40, { text: 'Warum möchten Sie zu uns?', size: 14, zipfel: 60 });
+          const s = board(ctx, 420, 140, 'Lina und Frau Berger sitzen sich an einem Tisch gegenüber, vor ihnen zwei Tassen; Frau Berger stellt eine Frage');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 140, fill: '#3a2a1a' }), sv('rect', { x: 0, y: 0, width: 420, height: 104, fill: '#4a3624' }), sv('rect', { x: 30, y: 20, width: 70, height: 54, rx: 3, fill: '#6a8ab0', stroke: '#2a1a0e', 'stroke-width': 3 }));
+          bueste(s, 128, 114, 0.6, '#e0604a', { hair: 'lang', hairC: '#3a2414', skin: '#e2b48e' });
+          bueste(s, 300, 116, 0.64, '#eef2fb', { coat: '#4a5068', hairC: '#8a7e72', skin: '#e8c0a0' });
+          s.append(sv('path', { d: 'M40 108h340l-10 10H50Z', fill: '#a8743c' }), sv('rect', { x: 50, y: 118, width: 320, height: 22, fill: '#7a5028' }));
+          [[178, '#eef2fb'], [252, '#ffc52e']].forEach(([x, f]) => s.append(sv('path', { d: `M${x - 8} 96h16l-2 12h-12Z`, fill: f }), sv('path', { d: `M${x + 8} 99q6 1 0 6`, stroke: f, 'stroke-width': 2, fill: 'none' })));
+          blase(s, 170, 6, 230, 30, { text: 'Warum möchten Sie zu uns?', size: 13, zipfel: 150 });
           hoer(ctx, 'Frage', 'Warum möchten Sie bei uns ein Praktikum machen?');
           return s;
         },

@@ -111,9 +111,10 @@ const ALLCOURSE = [
         q: '„sein“ ist ein besonderes Verb. Welche Form gehört zu welcher Person?',
         how: 'Tippe auf die Treppenstufen.',
         scene: ctx => {
-          const s = board(ctx, 420, 160, 'Eine Treppe mit fünf Stufen; auf jeder Stufe steht eine Person, beim Antippen erscheint die Form von sein');
-          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 160, fill: '#121a36' }));
-          [['ich', 'bin'], ['du', 'bist'], ['er', 'ist'], ['wir', 'sind'], ['ihr', 'seid']].forEach(([p, f], i) => { const x = 30 + i * 76, y = 140 - i * 22, g = sv('g', {}); g.append(sv('rect', { x, y, width: 76, height: 160 - y, fill: '#2a3560', stroke: '#3a4a80' })); const t = tx(g, x + 38, y + 20, p, 'b'); t.setAttribute('style', 'font:700 15px var(--f-body)'); const ff = tx(g, x + 38, y - 10, '?', 'y'); ff.setAttribute('style', 'font:700 18px var(--f-body)'); s.append(g); tap(g, () => { ff.textContent = f; sag(`${p} ${f}`); }, p); });
+          const s = board(ctx, 420, 190, 'Eine Treppe mit fünf Stufen; auf jeder Stufe stehen Kinder: ich, du, er, auf den oberen Stufen wir und ihr zu zweit; beim Antippen erscheint die Form von sein');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#121a36' }));
+          const KI = [[[42, 0.86, 4, { armR: 'locker' }]], [[34, 0.84, 3, { armL: 'tasche', tilt: -5 }]], [[40, 0.88, 0, { tilt: 4 }]], [[22, 0.83, 1, { armL: 'locker' }], [52, 0.86, 5, { armR: 'tasche', tilt: -3, feet: 0.6 }]], [[25, 0.85, 2, { armR: 'locker', tilt: 5 }], [55, 0.81, 6, { armL: 'tasche' }]]];
+          [['ich', 'bin'], ['du', 'bist'], ['er', 'ist'], ['wir', 'sind'], ['ihr', 'seid']].forEach(([p, f], i) => { const x = 30 + i * 76, y = 170 - i * 22, g = sv('g', {}); g.append(sv('rect', { x, y, width: 76, height: 190 - y, fill: '#2a3560', stroke: '#3a4a80' })); KI[i].forEach(([dx, k, n, o]) => mensch(g, x + dx, y, k, n, o)); const t = tx(g, x + 38, y + 16, p, 'b'); t.setAttribute('style', 'font:700 15px var(--f-body)'); s.append(g); tap(g, () => { t.textContent = `${p} ${f}`; t.setAttribute('class', 'y'); sag(`${p} ${f}`); }, p); });
           return s;
         },
         ui: Task.match({

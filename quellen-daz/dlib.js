@@ -283,3 +283,20 @@ function heroWoerter(host, dinge, cap, o = {}) {
   host.append(el('div', { class: 'sc-cap', text: cap }));
   loop(ctx, t => D.forEach(([g, w, x, i]) => { const y = 120 + 10 * Math.sin(t * 1.2 + i * 1.3), q = (Math.sin(t * 0.7 - i * 0.9) + 1) / 2; g.setAttribute('transform', `translate(${x} ${y.toFixed(1)}) rotate(${(6 * Math.sin(t + i)).toFixed(1)}) scale(0.9)`); w.setAttribute('opacity', (0.25 + 0.75 * q).toFixed(2)); }));
 }
+/* ---------- Menschen: Bausteine aus mensch.js (wortgleich aus bio5-mensch.html), Regeln in claude/menschenfiguren-anleitung.md.
+   Jede Figur eigene Kleidung, Frisur, Haut; kein Kopftuch. person(): Füße bei y = 0, Höhe etwa 47. ---------- */
+const KLEID = [
+  ['#3f7fd0', { hairC: '#5a3a22' }],
+  ['#e0604a', { hair: 'lang', hairC: '#2a1a10', skin: '#c68c64', top: 'hoodie', bottom: 'rock', pants: '#34406a', shoe: '#eef2fb', sole: '#9aa4c0' }],
+  ['#4fae6a', { hair: 'bob', hairC: '#d8b060', skin: '#f0c8a8', top: 'lang', muster: 'streifen', c2: '#eef2fb', pants: '#2a3350', shoe: '#c0304a' }],
+  ['#a58bff', { skin: '#8a5a3a', hairC: '#141010', bottom: 'kurz', pants: '#4a5a7a', shoe: '#ffb02e' }],
+  ['#ffb02e', { hair: 'lang', hairC: '#7a3a1a', skin: '#f2cfb0', muster: 'stern', c2: '#eef2fb', pants: '#5a4a3a', shoe: '#3a3a48' }],
+  ['#2aa8a0', { hairC: '#3a2414', skin: '#d8a070', top: 'hoodie', pants: '#333a4a', shoe: '#4a8ae0' }],
+  ['#c0304a', { hair: 'bob', hairC: '#1a1210', skin: '#b07850', top: 'lang', muster: 'balken', c2: '#ffc52e', bottom: 'rock', pants: '#2a2a3a', shoe: '#6b4422' }]
+];
+function mensch(s, x, y, k, i, o = {}) {
+  const [c, b] = KLEID[i % KLEID.length], g = sv('g', { transform: `translate(${x} ${y}) scale(${k})` }), p = MENSCH.person(c, Object.assign({}, b, o));
+  g.append(sv('ellipse', { cx: 0, cy: 0.4, rx: 9, ry: 1.6, fill: '#000814', opacity: 0.28 }), p); s.append(g); g.p = p; return g;
+}
+/* Brustbild: unten Mitte bei x, y; Höhe 124 · k */
+function bueste(s, x, y, k, c, o = {}) { const b = MENSCH.artBust(c, o); b.setAttribute('transform', `translate(${x} ${y}) scale(${k})`); s.append(b); return b; }

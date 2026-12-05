@@ -89,16 +89,18 @@ const ALLCOURSE = [
         q: 'Mit wem sprichst du mit „du“, mit wem mit „Sie“?',
         how: 'Tippe auf die beiden Türen und hör zu.',
         scene: ctx => {
-          const s = board(ctx, 420, 190, 'Zwei Türen: links das Klassenzimmer mit einem Rucksack davor, rechts das Lehrerzimmer mit einer Aktentasche');
+          const s = board(ctx, 420, 190, 'Zwei Türen: links das Klassenzimmer mit einem Rucksack davor, davor steht Ali; rechts das Lehrerzimmer mit einer Aktentasche. Tippt man auf die Klassentür, hebt Ali grüßend die Hand');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#d8ccb4' }), sv('rect', { x: 0, y: 156, width: 420, height: 34, fill: '#8a7a64' }));
           const T = [[40, 'Klasse 6b', '#5aa2ff', 'Hallo, Ali! Wie geht’s dir?', 'du'], [240, 'Lehrerzimmer', '#a58bff', 'Guten Tag, Frau Berger! Wie geht es Ihnen?', 'Sie']];
+          const ali = sv('g', {});
           T.forEach(([x, n, c, satz, wer], i) => {
             const g = sv('g', {}); g.append(sv('rect', { x, y: 30, width: 90, height: 126, fill: '#9a6a3a', stroke: '#5a3a18', 'stroke-width': 2 }), sv('rect', { x: x + 8, y: 40, width: 74, height: 44, fill: '#bcd8f0', opacity: 0.55 }), sv('circle', { cx: x + 80, cy: 98, r: 4, fill: '#ffc52e' }), sv('rect', { x: x - 4, y: 10, width: 98, height: 18, rx: 3, fill: '#eef2fb' }));
             const tn = tx(g, x + 45, 23, n, 'ink sm'); tn.setAttribute('style', 'font:700 12px var(--f-body)');
             if (!i) rucksack(g, x + 120, 156, 0.6, c); else { g.append(sv('rect', { x: x + 102, y: 128, width: 42, height: 28, rx: 3, fill: '#6b4422' }), sv('path', { d: `M${x + 114} 128v-6h18v6`, stroke: '#6b4422', 'stroke-width': 3, fill: 'none' })); }
             const wt = tx(g, x + 45 + (i ? 55 : 60), 182, wer, 'y'); wt.setAttribute('opacity', 0); wt.setAttribute('style', 'font:700 16px var(--f-display)');
-            s.append(g); tap(g, () => { wt.setAttribute('opacity', 1); if (!sag(satz)) ctx.cap(satz); else ctx.cap(i ? 'Mit Erwachsenen in der Schule: Sie.' : 'Mit Freunden: du.'); }, n);
+            s.append(g); tap(g, () => { if (!i && !ali.hoch) { ali.hoch = 1; play(ctx, 0.7, k => ali.m.p.pose(ease(k))); } wt.setAttribute('opacity', 1); if (!sag(satz)) ctx.cap(satz); else ctx.cap(i ? 'Mit Erwachsenen in der Schule: Sie.' : 'Mit Freunden: du.'); }, n);
           });
+          ali.m = mensch(s, 194, 178, 1.75, 3, { armL: 'locker', tilt: 3 }); 
           return s;
         },
         ui: Task.classify({ cats: ['<b>du</b> · Hallo!', '<b>Sie</b> · Guten Tag!'],

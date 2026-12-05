@@ -29,8 +29,11 @@ const ALLCOURSE = [
         q: 'Redemittel für das Referat: Wo passen sie hin?',
         how: 'Hör dir die Sätze an.',
         scene: ctx => {
-          const s = board(ctx, 420, 90, 'Ein Rednerpult mit Mikrofon');
-          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 90, fill: '#2a1a3a' }), sv('path', { d: 'M180 40h60l-8 50h-44Z', fill: '#8a5a2c' }), sv('path', { d: 'M210 40V22', stroke: '#9aa4c0', 'stroke-width': 2 }), sv('ellipse', { cx: 210, cy: 18, rx: 6, ry: 8, fill: '#3a3a4a' }));
+          const s = board(ctx, 420, 130, 'Eine Schülerin hält ein Referat am Rednerpult mit Mikrofon; hinter ihr eine Leinwand mit der Folie Der Chiemsee');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 130, fill: '#2a1a3a' }));
+          folie(s, 250, 10, 150, 86, 'Der Chiemsee', ['80 km²', '3 Inseln'], g => g.append(sv('rect', { x: 92, y: 30, width: 46, height: 32, fill: '#3a7ab8' }), sv('ellipse', { cx: 115, cy: 52, rx: 14, ry: 4, fill: '#4f8a3a' })));
+          mensch(s, 182, 102, 1.7, 2, { tilt: -4 });
+          s.append(sv('path', { d: 'M144 64h76l-8 66h-60Z', fill: '#8a5a2c' }), sv('path', { d: 'M144 64h76v6h-76Z', fill: '#a8743c' }), sv('path', { d: 'M206 64l9-13', stroke: '#9aa4c0', 'stroke-width': 2 }), sv('ellipse', { cx: 216, cy: 48, rx: 4, ry: 5.5, fill: '#3a3a4a', transform: 'rotate(35 216 48)' }));
           hoer(ctx, 'Redemittel', ['Mein Thema heute ist der Chiemsee.', 'Ein Beispiel dafür ist die Fraueninsel.', 'Zusammenfassend kann man sagen: …']);
           return s;
         },
