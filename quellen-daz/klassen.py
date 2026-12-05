@@ -99,7 +99,7 @@ DATEN = {
  'A1': dict(titel='Ankommen', lead='Die ersten Wörter und Sätze für Schule und Alltag: sich vorstellen, die Schule, die Familie, Essen, der Tag, die Stadt, der Körper.', kap=[
    kap('Hallo! Wer bist du?', 'schild', 'Begrüßen und verabschieden, du und Sie, sich vorstellen, Länder, Alphabet und Laute, Zahlen, Sätze für den Unterricht · ich und du, Ja-Nein-Fragen'),
    kap('Meine Schule', 'rucksack', 'Schulsachen, Räume, Stundenplan, Fächer, Uhrzeit · der, die, das; ein, eine; Plural'),
-   kap('Familie und Freunde', 'haus', 'Familie, Alter, Hobbys, Wochentage · Verben im Präsens, mein und dein'),
+   kap('Familie und Freunde', 'haus', 'Familie, Alter, Hobbys, Wochentage, Max und Moritz · Verben im Präsens, mein und dein'),
    kap('Essen und Einkaufen', 'brezel', 'Lebensmittel, Mengen, Preise, im Laden, beim Bäcker · möchten, Akkusativ, kein'),
    kap('Mein Tag', 'wecker', 'Tagesablauf, Uhrzeit, Termine · trennbare Verben, das Verb auf Platz 2'),
    kap('In der Stadt', 'wegweiser', 'Wege beschreiben, Bus und Bahn, Geschäfte, Ämter · Präpositionen, Imperativ'),
@@ -111,12 +111,12 @@ DATEN = {
    kap('Feste im Jahreskreis', 'kranz', 'Geburtstag, Advent, Nikolaus, Weihnachten, Fasching, Ostern · Datum, Ordnungszahlen, Glückwünsche'),
    kap('Wetter und Jahreszeiten', 'schirm', 'Wetterbericht, Kleidung, Jahreszeiten · Komparativ und Superlativ'),
    kap('Märchen und Sagen', 'krone', 'Märchen der Brüder Grimm, Sagen aus Bayern, griechische Mythen · Präteritum, erzählen'),
-   kap('Nachrichten schreiben', 'handy', 'E-Mail, Chat, Einladung, Entschuldigung · formell und informell, Satzzeichen')]),
+   kap('Nachrichten schreiben', 'handy', 'E-Mail, Chat, Einladung, Entschuldigung, Max und Moritz · formell und informell, Satzzeichen')]),
  'B1': dict(titel='Mitlernen im Fachunterricht', lead='Arbeitsaufträge verstehen, die Sprache der Fächer, Meinungen begründen, Texte erschließen und Wörter bauen.', kap=[
    kap('Arbeitsaufträge verstehen', 'klemmbrett', 'nennen, beschreiben, erklären, begründen, vergleichen · Fachsprache der Aufgaben'),
    kap('Sprache in Mathematik und Physik', 'messbecher', 'Zahlen, Formen, Größen, Versuche beschreiben · Passiv, man-Sätze'),
    kap('Meinung sagen', 'blasen', 'diskutieren, zustimmen, widersprechen · weil, obwohl, deshalb, Satzgefüge'),
-   kap('Fabeln und Mythen lesen', 'feder', 'Fabeln nach Äsop, König Midas · Lesestrategien, W-Fragen, Lehre'),
+   kap('Fabeln und Mythen lesen', 'feder', 'Fabeln nach Äsop, König Midas, Max und Moritz · Lesestrategien, W-Fragen, Lehre'),
    kap('Wörter bauen', 'bausteine', 'zusammengesetzte Wörter, Vorsilben, Nachsilben · Wörter aus Griechisch und Latein'),
    kap('Bewerbung und Formulare', 'mappe', 'Praktikum, Formulare, Lebenslauf · formelle Briefe, Sie oder du'),
    kap('Sprachen vergleichen', 'globus', 'verwandte Wörter, falsche Freunde, Satzstellung im Vergleich · Babel')]),
@@ -124,7 +124,7 @@ DATEN = {
    kap('Sachtexte erschließen', 'zeitung', 'Nominalstil, Funktionsverbgefüge, Diagramme lesen, zusammenfassen'),
    kap('Ein Referat halten', 'mikrofon', 'gliedern, Folien gestalten, frei sprechen, Fragen beantworten'),
    kap('Erörtern', 'waage', 'These, Argument, Beispiel, Gegenargument · Konnektoren'),
-   kap('Gedichte und Balladen', 'mond', 'Goethe: Erlkönig, Wandrers Nachtlied · Reim, Rhythmus, Deutung'),
+   kap('Gedichte und Balladen', 'mond', 'Goethe: Erlkönig, Wandrers Nachtlied, Busch: Max und Moritz · Reim, Rhythmus, Deutung'),
    kap('Berichten und zitieren', 'radio', 'Bericht, Präteritum, indirekte Rede · Konjunktiv I, Plinius, zitieren'),
    kap('Richtig schreiben', 'bleistift', 'das oder dass, Kommasetzung, Groß und klein · Verlängern und Ableiten')]),
 }
