@@ -3654,8 +3654,13 @@ sceneFor('c2', ctx => {
   const K = 1.45, SC = K * .93, R = p => [SC * p[1], -SC * p[0]];
   const em = EA.side(s, 0, 0, { who: 'emma', k: K, pose: {} }); FIG.barefoot(em.person, KIDS.emma.skin || '#f2c9a0');
   const P0 = { hip: [0, -49], sp: [20, 24, 28], neck: 2, head: 16, ankleF: 14, ankleB: 10 };
-  let J = em.pose(P0); P0.wristF = [J.S[0] + 19, J.S[1] + 3]; P0.wristB = [J.S[0] + 18, J.S[1] + 4.5]; J = em.pose(P0);
-  const rh = R(J.H), O = [-rh[0] - 6, 30 - rh[1]], W = (p, w = 0) => { const q = R(p); return [O[0] + q[0], O[1] + q[1] + w * SC]; };
+  let J = em.pose(P0);
+  const rh = R(J.H), O = [-rh[0] - 6, 30 - rh[1]], W = (p, w = 0) => { const q = R(p); return [O[0] + q[0], O[1] + q[1] + w * SC]; }, Wi = q => [-(q[1] - O[1]) / SC, (q[0] - O[0]) / SC];
+  /* Buch über der Brust: der Rücken (Knick) liegt parallel zur Körperachse, die offenen Seiten zeigen nach unten zum Gesicht;
+     beide Hände fassen die untere Kante des nahen Deckels, eine am Kopfende, eine am Fußende */
+  const pH = W(J.HC), pB = W(J.H), ul = Math.hypot(pH[0] - pB[0], pH[1] - pB[1]), u = [(pH[0] - pB[0]) / ul, (pH[1] - pB[1]) / ul], n = u[1] < 0 ? [u[1], -u[0]] : [-u[1], u[0]];
+  const nn = n[1] < 0 ? n : [-n[0], -n[1]], C = [pH[0] + nn[0] * 30 - u[0] * 11, pH[1] + nn[1] * 30 - u[1] * 11], at = (a, b) => [C[0] + u[0] * a + nn[0] * b, C[1] + u[1] * a + nn[1] * b];
+  P0.wristF = Wi(at(-13.5, -4)); P0.wristB = Wi(at(12.5, -4.5)); J = em.pose(P0);
   em.setAttribute('transform', `translate(${O[0]} ${O[1]}) rotate(-90) scale(${K})`);
   const E0 = [-124, -2], E1 = [124, -2];
   /* Boden der Mulde: unter Hinterkopf und Zopf, unter dem Gesäß, unter den Fersen (Ferse = Fußsohle hinten) */
@@ -3668,11 +3673,16 @@ sceneFor('c2', ctx => {
   const botRev = cr(bot.slice().reverse()).replace(/^M[^C]*/, '');
   sw.append(sv('path', { d: edge(4) + botRev + 'Z', fill: EA.lin(s, [[0, '#b8482a'], [1, '#8a2a1a']], 0, 1) }));
   sw.append(em);
-  /* Buch: die offenen Seiten zeigen zu ihrem Gesicht, der Rücken zum Himmel; beide Hände halten es unten an den Deckeln */
-  const hw = W(J.WF), hb = W(J.WB), fc = W(J.HC), bc = [(hw[0] + hb[0]) / 2, (hw[1] + hb[1]) / 2], v = [fc[0] - bc[0], fc[1] - bc[1]], vn = Math.hypot(v[0], v[1]), th = Math.atan2(v[0] / vn, -v[1] / vn) * 180 / Math.PI;
-  const bk = sv('g', { transform: `translate(${(bc[0] - v[0] / vn * 5).toFixed(1)} ${(bc[1] - v[1] / vn * 5).toFixed(1)}) rotate(${th.toFixed(1)}) scale(1.35)` });
-  bk.append(sv('path', { d: 'M0 0L-11 -5L-11.5 -3.4L0 1.8L11.5 -3.4L11 -5Z', fill: '#5aa2ff' }), sv('path', { d: 'M0 0L-10.6 -5.6L0 -1.2L10.6 -5.6Z', fill: '#fbf8ee' }));
-  const pg = sv('path', { d: 'M0 -1.2L10.6 -5.6', stroke: '#e8e2d0', 'stroke-width': 1.2 }); bk.append(pg); sw.append(bk);
+  const bkSlot = sv('g'); sw.append(bkSlot);
+  const Q = pts => 'M' + pts.map(q => q.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z', bk = sv('g');
+  /* von der Seite gesehen: zu ihr hin (unten) die aufgeschlagene Seite mit Zeilen und dem Rand des Deckels dahinter, vom Gesicht weg (oben) der Rücken und die Außenseite des anderen Deckels */
+  bk.append(sv('path', { d: Q([at(-10, 0), at(10, 0), at(10.4, 6.6), at(-9.6, 6.6)]), fill: EA.lin(s, [[0, '#3a78d0'], [1, '#6aa8ff']], 0, 1) }),  /* Deckel außen, vom Gesicht abgewandt */
+    sv('path', { d: Q([at(-10.4, -9.4), at(10.4, -9.4), at(10.4, 0), at(-10.4, 0)]), fill: '#3a78d0' }),           /* Rand des Deckels hinter der Seite */
+    sv('path', { d: Q([at(-9.6, -8.6), at(9.6, -8.6), at(9.8, 0), at(-9.8, 0)]), fill: EA.lin(s, [[0, '#ece4cc'], [1, '#fffdf6']], 0, 1) }),  /* aufgeschlagene Seite, zum Gesicht */
+    sv('path', { d: Q([at(-9.8, 0), at(9.8, 0), at(9.8, -1.4), at(-9.8, -1.4)]), fill: 'rgba(90,70,40,.22)' }));  /* Schatten im Bund */
+  for (let k = -7.5; k <= 7.6; k += 1.9) bk.append(sv('path', { d: `M${at(k, -1.8).map(v => v.toFixed(1)).join(' ')}L${at(k, -7.4 + (Math.abs(k * 7) % 3)).map(v => v.toFixed(1)).join(' ')}`, stroke: '#b8b0a0', 'stroke-width': .7 }));  /* Zeilen quer zum Rücken */
+  bk.append(sv('path', { d: `M${at(-10, 0).join(' ')}L${at(10, 0).join(' ')}`, stroke: '#2a5aa8', 'stroke-width': 1.2 }));  /* Rücken */
+  const pg = sv('path', { d: '' }); bk.append(pg); bkSlot.append(bk);
   sw.append(sv('path', { d: edge(0) + botRev + 'Z', fill: EA.lin(s, [[0, '#ff9a5c'], [1, '#d9443a']], 0, 1) }), sv('path', { d: edge(0), stroke: '#ffd0a0', 'stroke-width': 1.4, fill: 'none', opacity: .8 }));
   /* Seile: von den Stämmen zu einem Ring, von dort ein Fächer aus Schnüren zu den Enden der Matte; beim Schaukeln bleiben die Seile an den Bäumen */
   const T0 = [-164, -12], T1 = [171, -12], ropes = [T0, T1].map(() => { const r = sv('path', { stroke: '#a8865a', 'stroke-width': 2, 'stroke-linecap': 'round', fill: 'none' }), f = sv('path', { stroke: '#c8a878', 'stroke-width': .9, fill: 'none' }); rp.append(r, f); return [r, f]; });
