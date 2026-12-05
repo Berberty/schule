@@ -2049,6 +2049,23 @@ const ALLCOURSE = [
   {
     block: 1, title: 'pH-Wert', sub: 'C10 2',
     steps: [
+      /*@ein*/
+      { id: 'c1e1', pts: 1, ein: 1,
+        q: 'Im Wasserkocher sitzt ein weißer Kalkrand. Man gibt Zitronensaft hinein. Was geschieht?',
+        how: 'Gib Zitronensaft auf den Kalk.',
+        scene: ctx => {
+          const s = board(ctx, 420, 210, 'Boden eines Wasserkochers mit weißem Kalkbelag');
+          s.append(sv('path', { d: 'M90 60v120a10 10 0 0 0 10 10h220a10 10 0 0 0 10 -10v-120', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 3 }));
+          const kalk = sv('rect', { x: 94, y: 168, width: 232, height: 18, rx: 4, fill: '#eef2fb', style: 'transition:height 3s,y 3s' }); s.append(kalk);
+          const B = []; let on = false;
+          ctx.add({ tick(dt) { if (on && Math.random() < dt * 14) { const b = sv('circle', { cx: 100 + Math.random() * 220, cy: 166, r: 2 + Math.random() * 2, fill: 'none', stroke: '#eef2fb' }); s.append(b); B.push(b); } B.forEach(b => b.setAttribute('cy', +b.getAttribute('cy') - dt * 40)); while (B.length && +B[0].getAttribute('cy') < 90) B.shift().remove(); } });
+          sbtn(ctx, 'Zitronensaft hinein', b => { b.disabled = true; on = true; s.insertBefore(sv('rect', { x: 94, y: 120, width: 232, height: 66, fill: '#f0e070', opacity: 0.35 }), kalk); kalk.setAttribute('height', 4); kalk.setAttribute('y', 182); ctx.cap('Es sprudelt, und der Kalk verschwindet.'); ctx.later(() => on = false, 4000); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Die Säure löst den Kalk, dabei entweicht ein Gas.', ok: 1 }, { t: 'Der Saft färbt den Kalk nur gelb.', fb: 'Schau genau: Der Belag wird dünner, und es sprudelt.' }, { t: 'Nichts, Kalk ist unlöslich.', fb: 'In Wasser schon, aber nicht in Säure.' }],
+          ok: 'Kalk ist Calciumcarbonat. Säuren lösen ihn auf, dabei entsteht Kohlenstoffdioxid. Darum entkalkt man mit Zitronensäure oder Essig.' })
+      },
+      /*@/ein*/
       {
         id: 'c1', pts: 2,
         q: 'Sauer, neutral oder basisch?',
@@ -2069,12 +2086,69 @@ const ALLCOURSE = [
           for (let i = 0; i < 14; i++) { const h = sv('rect', { x: 18 + i * 25.6, y: 100, width: 25.6, height: 30, fill: 'transparent' }); s.append(h); tap(h, () => { mk.setAttribute('x', 18 + i * 25.6); mk.setAttribute('opacity', 1); ctx.cap(`pH ${i} hat zehnmal so viele Oxonium-Ionen wie pH ${i + 1}.`); }, 'pH ' + i); } return s; },
         ui: Task.num({ sym: 'Faktor', v: 100, tol: 0, nopm: true, diag: v => v === 20 ? 'Die Faktoren werden multipliziert: 10 · 10.' : v === 2 ? 'Zwei Stufen, jede Stufe mal zehn.' : null,
           ok: `${Z('10 · 10 = 100')}. Darum ist ein kleiner Unterschied im pH-Wert für Fische und Pflanzen schon erheblich.` })
+      },
+      {
+        id: 'c3', pts: 2,
+        q: 'Eine Lösung enthält 0,001 mol Oxonium-Ionen pro Liter. Welchen pH-Wert hat sie?',
+        how: 'Verändere die Konzentration und beobachte den pH-Wert.',
+        scene: ctx => {
+          const s = board(ctx, 420, 200, 'pH-Skala mit Zeiger, darüber die Konzentration der Oxonium-Ionen'); phScale(s, 120);
+          const arrow = sv('path', { d: 'M0 0l-8 -14h16z', fill: '#eef2fb' }); s.append(arrow); const lab = tx(s, 210, 50, '', 'y');
+          const set = k => { const ph = k, x = 18 + ph * 25.6 + 12.8; arrow.setAttribute('transform', `translate(${x} 118)`); lab.textContent = `c(H₃O⁺) = ${['1', '0,1', '0,01', '?', '0,0001', '0,00001', '0,000001'][k - 0] || ''} mol/L`; };
+          slider(ctx, { label: 'Zeiger', min: 0, max: 6, step: 1, value: 1, fmt: v => 'pH ' + v, on: set }); set(1);
+          return s;
+        },
+        ui: Task.num({ sym: 'pH', v: 3, tol: 0, nopm: true, diag: v => v === 0.001 ? 'Das ist die Konzentration. Gesucht ist der pH-Wert.' : v === -3 ? 'Der pH-Wert ist der negative Exponent: 10⁻³ → pH 3.' : null,
+          ok: `${Z('0,001 = 10⁻³')}, also pH 3. Der pH-Wert ist der negative Zehnerexponent der Oxonium-Ionen-Konzentration.` })
+      },
+      {
+        id: 'c4', pts: 2,
+        q: 'Salzsäure mit pH 1 wird mit Wasser auf das Zehnfache verdünnt. Welchen pH-Wert hat sie dann?',
+        how: 'Gieße Wasser dazu.',
+        scene: ctx => {
+          const s = board(ctx, 420, 220, 'Messkolben mit Salzsäure, daneben ein pH-Meter');
+          const lv = sv('rect', { x: 130, width: 80, fill: '#ff9a8a', opacity: 0.6, style: 'transition:y 1s,height 1s,fill 1s' }); s.append(lv, sv('path', { d: 'M120 20v180h100v-180', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2 }));
+          s.append(sv('rect', { x: 270, y: 50, width: 110, height: 70, rx: 8, fill: '#16213f', stroke: '#3a4a80' })); const m = tx(s, 325, 96, '', 'g big');
+          let f = 1; const draw = () => { const h = 16 * f; lv.setAttribute('y', 200 - h); lv.setAttribute('height', h); lv.setAttribute('fill', f > 1 ? '#f5b0a0' : '#ff9a8a'); m.textContent = f > 1 ? 'pH ?' : 'pH 1'; };
+          sbtn(ctx, 'Auf das Zehnfache verdünnen', b => { b.disabled = true; f = 10; draw(); ctx.cap('Zehnmal so viel Volumen, gleich viele Oxonium-Ionen.'); }); draw();
+          return s;
+        },
+        ui: Task.num({ sym: 'pH', v: 2, tol: 0, nopm: true, diag: v => v === 10 ? 'Verdünnen ändert den pH nicht um 10, sondern um einen Schritt.' : v === 0 ? 'Verdünnen macht die Lösung weniger sauer: Der pH steigt.' : v === 7 ? 'Neutral wird sie durch Verdünnen nie ganz.' : null,
+          ok: 'Zehnfach verdünnt heißt: ein Zehntel der Konzentration, also ein pH-Schritt mehr. Aus pH 1 wird pH 2.' })
+      },
+      {
+        id: 'c5', pts: 2,
+        q: 'Welche Farbe zeigt Universalindikator?',
+        how: 'Tropfe Indikator in die Proben.',
+        scene: ctx => {
+          const s = board(ctx, 420, 200, 'Drei Reagenzgläser mit Salzsäure, Wasser und Natronlauge'); const T = [[100, 1], [210, 7], [320, 13]].map(([x, ph]) => [tube(s, x, 40, 130, '#eef6ff', { level: 0.6, op: 0.35, w: 40 }), ph]);
+          [['Salzsäure', 100], ['Wasser', 210], ['Natronlauge', 320]].forEach(([n, x]) => tx(s, x, 194, n, 'sm'));
+          sbtn(ctx, 'Indikator zugeben', b => { b.disabled = true; T.forEach(([t, ph]) => { t.liq.style.transition = 'fill 1s,opacity 1s'; t.liq.setAttribute('fill', PHC[ph]); t.liq.setAttribute('opacity', 0.85); }); });
+          return s;
+        },
+        ui: Task.match({ pairs: [['Salzsäure, pH 1', 'rot'], ['reines Wasser, pH 7', 'grün'], ['Natronlauge, pH 13', 'violett']],
+          ok: 'Universalindikator ist ein Gemisch mehrerer Farbstoffe. Jeder pH-Wert bekommt so eine eigene Farbe.' })
       }
     ]
   },
   {
     block: 1, title: 'Protonen wandern', sub: 'C10 2',
     steps: [
+      /*@ein*/
+      { id: 'd1e1', pts: 1, ein: 1,
+        q: 'Ein Ball wird von einem Korb in einen anderen geworfen. Der eine gibt ab, der andere nimmt auf. Was braucht man für so einen Wurf mindestens?',
+        how: 'Wirf den Ball.',
+        scene: ctx => {
+          const s = board(ctx, 420, 200, 'Zwei Körbe, ein Ball fliegt vom linken in den rechten');
+          [[90, 'gibt ab'], [330, 'nimmt auf']].forEach(([x, n]) => { s.append(sv('path', { d: `M${x - 40} 120h80l-10 50h-60z`, fill: '#8a6a40', stroke: '#5c3a16' })); tx(s, x, 192, n, 'sm'); });
+          const ball = sv('circle', { cx: 90, cy: 112, r: 12, fill: '#ff8a80' }); s.append(ball); tx(s, 90, 117, '', 'sm');
+          sbtn(ctx, 'Werfen', () => { if (REDUCED) { ball.setAttribute('cx', 330); return; } let k = 0; const o = ctx.add({ tick(dt) { k = Math.min(1, k + dt / 1.2); ball.setAttribute('cx', 90 + 240 * k); ball.setAttribute('cy', 112 - Math.sin(Math.PI * k) * 80); if (k === 1) { TICK.delete(o); ctx.cap('Ohne Empfänger kein Wurf.'); } } }); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'einen Werfer und einen Fänger', ok: 1 }, { t: 'nur einen Werfer', fb: 'Wohin soll der Ball, wenn keiner ihn aufnimmt?' }, { t: 'zwei Bälle', fb: 'Ein Ball genügt.' }],
+          ok: 'Genauso bei Säuren und Basen: Die Säure gibt ein Proton ab, die Base nimmt es auf. Das eine geht nicht ohne das andere.' })
+      },
+      /*@/ein*/
       {
         id: 'd1', pts: 2,
         q: 'Eine Säure gibt ein Proton ab, eine Base nimmt es auf. Welche Rolle hat das Teilchen?',
@@ -2113,12 +2187,84 @@ const ALLCOURSE = [
           sbtn(ctx, 'Ladung verteilen', b => { on = !on; G.setAttribute('opacity', on ? 0 : 1); M.setAttribute('opacity', on ? 1 : 0); b.textContent = on ? 'Grenzformeln' : 'Ladung verteilen'; ctx.cap(on ? 'In Wirklichkeit trägt jedes O-Atom eine halbe negative Ladung.' : ''); }); return s; },
         ui: Task.mc({ opts: [{ t: 'Im Säure-Anion verteilt sich die negative Ladung auf zwei O-Atome; das macht es stabil.', ok: 1 }, { t: 'Ethansäure hat mehr H-Atome.', fb: 'Ethanol hat sogar mehr: sechs statt vier.' }, { t: 'Die O–H-Bindung im Ethanol ist unpolar.', fb: 'Sie ist polar, nur schwächer als in der Carboxygruppe.' }],
           ok: 'Die benachbarte C=O-Gruppe zieht Elektronen an und macht die O–H-Bindung stärker polar. Das Ethanoat-Ion ist mesomeriestabilisiert: zwei gleichwertige Grenzformeln.' })
+      },
+      {
+        id: 'd4', pts: 2,
+        q: 'Wasser gibt an Ammoniak ein Proton ab, von Chlorwasserstoff nimmt es eines auf. Wie nennt man ein solches Teilchen?',
+        how: 'Lass Wasser mit beiden Partnern reagieren.',
+        scene: ctx => {
+          const s = board(ctx, 420, 200, 'Ein Wassermolekül zwischen Chlorwasserstoff und Ammoniak');
+          mol(s, 70, 100, 'HCl', 16); mol(s, 210, 100, 'H2O', 18); mol(s, 350, 100, 'NH3', 16); const lab = tx(s, 210, 170, '', 'y');
+          const p = sv('circle', { r: 6, fill: '#ff8a80', style: 'transition:transform 1s' }); p.setAttribute('cx', 210); p.setAttribute('cy', 60); s.append(p);
+          sbtn(ctx, 'mit HCl', () => { p.style.transform = 'translate(-130px,30px)'; ctx.later(() => { p.style.transform = 'translate(0,0)'; lab.textContent = 'H₂O nimmt H⁺ auf: Base'; }, 1000); });
+          sbtn(ctx, 'mit NH₃', () => { p.style.transform = 'translate(0,0)'; ctx.later(() => { p.style.transform = 'translate(130px,30px)'; lab.textContent = 'H₂O gibt H⁺ ab: Säure'; }, 200); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Ampholyt', ok: 1 }, { t: 'Indikator', fb: 'Ein Indikator zeigt den pH-Wert durch Farbe an.' }, { t: 'Katalysator', fb: 'Ein Katalysator beschleunigt Reaktionen, ohne verbraucht zu werden.' }],
+          ok: 'Ob Wasser als Säure oder Base reagiert, hängt vom Partner ab. Teilchen mit dieser Doppelrolle heißen Ampholyte.' })
+      },
+      {
+        id: 'd5', pts: 2,
+        q: 'Gibt eine Säure ein Proton ab, wird sie zur Base. Welche Teilchen gehören als Säure-Base-Paar zusammen?',
+        how: 'Tippe auf eine Säure: Was bleibt nach der Abgabe von H⁺?',
+        scene: ctx => {
+          const s = board(ctx, 420, 170, 'Vier Säuren als Karten');
+          [['HCl', 'Cl⁻'], ['NH₄⁺', 'NH₃'], ['H₃O⁺', 'H₂O'], ['H₂O', 'OH⁻']].forEach(([a, b], i) => { const x = 56 + i * 102, g = sv('g', {}); g.append(sv('rect', { x: x - 44, y: 40, width: 88, height: 60, rx: 10, fill: '#16213f', stroke: '#3a4a80' })); const t = tx(g, x, 78, a, 'y'); s.append(g); tap(g, () => { t.textContent = `${a} − H⁺`; ctx.cap(`${a} gibt ein Proton ab.`); }, a); });
+          return s;
+        },
+        ui: Task.match({ pairs: [['HCl', 'Cl⁻'], ['NH₄⁺', 'NH₃'], ['H₃O⁺', 'H₂O'], ['H₂O', 'OH⁻']],
+          ok: 'Säure und zugehörige Base unterscheiden sich um genau ein Proton. Man nennt sie korrespondierendes Säure-Base-Paar.' })
+      },
+      {
+        id: 'd7', pts: 2,
+        q: 'Salzsäure und Essigsäure haben dieselbe Konzentration, 0,1 mol/L. Die Salzsäure hat pH 1, die Essigsäure etwa pH 3. Warum?',
+        how: 'Vergleiche die Teilchen in beiden Lösungen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 220, 'Zwei Bechergläser: Salzsäure mit vielen Oxonium-Ionen, Essigsäure mit wenigen');
+          [[40, 'Salzsäure', 10, 0], [240, 'Essigsäure', 1, 9]].forEach(([x, n, ion, mol0], i) => { beaker(s, x, 50, 140, 140, '#7fb0ff', 0.75).setAttribute('opacity', 0.3); const r = RND(3 + i);
+            for (let k = 0; k < ion; k++) { s.append(sv('circle', { cx: x + 16 + r() * 108, cy: 100 + r() * 80, r: 5, fill: '#ff8a80' })); } for (let k = 0; k < mol0; k++) s.append(sv('rect', { x: x + 12 + r() * 108, y: 96 + r() * 80, width: 14, height: 8, rx: 3, fill: '#c8ccd8' })); tx(s, x + 70, 212, n, 'sm'); });
+          tx(s, 210, 30, 'rot: H₃O⁺   grau: unzerfallene Säuremoleküle', 'dim sm');
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Essigsäure gibt nur einen kleinen Teil ihrer Protonen an Wasser ab.', ok: 1 }, { t: 'Essigsäure ist stärker verdünnt.', fb: 'Beide haben 0,1 mol/L.' }, { t: 'Essigsäure hat keine Protonen.', fb: 'Sie hat ein abspaltbares Proton in der Carboxygruppe.' }],
+          ok: 'Salzsäure ist eine starke Säure: Fast alle HCl-Moleküle geben ihr Proton ab. Essigsäure ist schwach: Nur etwa eines von hundert tut es.' })
+      },
+      {
+        id: 'd6', pts: 2,
+        q: 'Natriumhydroxid löst sich in Wasser zu Natronlauge. Welche Teilchen machen die Lösung basisch?',
+        how: 'Löse eine Plätzchen Natriumhydroxid.',
+        scene: ctx => {
+          const s = board(ctx, 420, 210, 'Becherglas mit Wasser, darin Natriumhydroxid-Plätzchen');
+          beaker(s, 120, 50, 180, 150, '#7fb0ff', 0.75).setAttribute('opacity', 0.3);
+          const pl = sv('ellipse', { cx: 210, cy: 186, rx: 14, ry: 5, fill: '#eef2fb', style: 'transition:opacity 1.5s' }); s.append(pl);
+          const I = sv('g', { opacity: 0, style: 'transition:opacity 1.5s' }); const r = RND(9); for (let k = 0; k < 8; k++) { const x = 140 + r() * 140, y = 100 + r() * 80; I.append(sv('circle', { cx: x, cy: y, r: 5, fill: '#c39bff' })); tx(I, x, y - 8, 'Na⁺', 'sm').setAttribute('style', 'font-size:9px'); const x2 = 140 + r() * 140, y2 = 100 + r() * 80; I.append(sv('circle', { cx: x2, cy: y2, r: 6, fill: '#7fb0ff', stroke: '#eef2fb' })); tx(I, x2, y2 - 9, 'OH⁻', 'sm').setAttribute('style', 'font-size:9px'); } s.append(I);
+          sbtn(ctx, 'Lösen', b => { b.disabled = true; pl.setAttribute('opacity', 0); I.setAttribute('opacity', 1); ctx.cap('Das Gitter zerfällt in Na⁺- und OH⁻-Ionen.'); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'die Hydroxid-Ionen OH⁻', ok: 1 }, { t: 'die Natrium-Ionen Na⁺', fb: 'Na⁺ ist auch im neutralen Kochsalz enthalten.' }, { t: 'die Wassermoleküle', fb: 'Reines Wasser ist neutral.' }],
+          ok: 'OH⁻-Ionen sind starke Basen: Sie nehmen Protonen auf. Natronlauge ist stark ätzend, sie zerstört Haut und Augen.' })
       }
     ]
   },
   {
     block: 1, title: 'Neutralisation', sub: 'C10 2',
     steps: [
+      /*@ein*/
+      { id: 'e1e1', pts: 1, ein: 1,
+        q: 'Ein Gärtner misst im Beet einen pH-Wert von 5. Er streut Kalk. Was bewirkt der Kalk?',
+        how: 'Streue Kalk und miss danach.',
+        scene: ctx => {
+          const s = board(ctx, 420, 200, 'Gartenbeet mit Pflanzen und einem pH-Messstab');
+          s.append(sv('rect', { x: 20, y: 120, width: 380, height: 60, fill: '#5c4030' })); for (let i = 0; i < 8; i++) s.append(sv('path', { d: `M${50 + i * 44} 120q-10 -30 0 -50q10 20 0 50`, fill: '#4f9a5a' }));
+          s.append(sv('rect', { x: 330, y: 50, width: 10, height: 90, fill: '#8f9cc0' }), sv('rect', { x: 300, y: 30, width: 70, height: 28, rx: 6, fill: '#16213f', stroke: '#3a4a80' })); const m = tx(s, 335, 50, 'pH 5', 'g sm');
+          const k = sv('g', { opacity: 0, style: 'transition:opacity 1s' }); for (let i = 0; i < 60; i++) k.append(sv('circle', { cx: 30 + (i * 37) % 360, cy: 122 + (i * 13) % 50, r: 2, fill: '#eef2fb' })); s.append(k);
+          sbtn(ctx, 'Kalk streuen', b => { b.disabled = true; k.setAttribute('opacity', 1); ctx.later(() => { m.textContent = 'pH 6,5'; ctx.cap('Nach einigen Wochen: pH 6,5'); }, 1000); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Er neutralisiert einen Teil der Säure im Boden.', ok: 1 }, { t: 'Er düngt nur mit Calcium.', fb: 'Schau auf den pH-Wert vorher und nachher.' }, { t: 'Er macht den Boden saurer.', fb: 'Der pH-Wert steigt: Der Boden wird weniger sauer.' }],
+          ok: 'Kalk, Calciumcarbonat, ist eine Base: Er nimmt Protonen auf. Diese Reaktion von Säure und Base heißt Neutralisation.' })
+      },
+      /*@/ein*/
       {
         id: 'e1', pts: 2,
         q: 'Titriere 10 mL Salzsäure mit Natronlauge, bis der Indikator grün ist.',
@@ -2145,6 +2291,64 @@ const ALLCOURSE = [
           [['Salzsäure', 'HCl', 'NaCl, Natriumchlorid'], ['Salpetersäure', 'HNO₃', 'NaNO₃, Natriumnitrat']].forEach(([n, f, z]) => sbtn(ctx, n, () => { [f, 'NaOH', z.split(',')[0], 'H₂O'].forEach((t, i) => { L[i].textContent = t; }); ctx.cap(`${n} + Natronlauge → ${z.split(', ')[1]} + Wasser`); })); return s; },
         ui: Task.mc({ opts: [{ t: 'Natriumsulfat', ok: 1 }, { t: 'Natriumchlorid', fb: 'Chloride entstehen aus Salzsäure.' }, { t: 'Natriumsulfid', fb: 'Sulfide enthalten keinen Sauerstoff; Schwefelsäure liefert Sulfat-Ionen.' }],
           ok: 'Salzsäure ergibt Chloride, Schwefelsäure Sulfate, Salpetersäure Nitrate. Dabei wird Wärme frei.' })
+      },
+      {
+        id: 'e4', pts: 2,
+        q: 'Bei jeder Neutralisation von Säure und Lauge reagieren dieselben Teilchen. Welche Gleichung beschreibt das?',
+        how: 'Lass die Ionen zusammentreffen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 200, 'Oxonium-Ionen und Hydroxid-Ionen treffen aufeinander');
+          const A = [0, 1, 2].map(i => { const g = sv('g', { style: 'transition:transform 1.2s' }); g.append(sv('circle', { cx: 80, cy: 50 + i * 50, r: 12, fill: '#ff8a80' })); tx(g, 80, 54 + i * 50, 'H₃O⁺', 'sm').setAttribute('style', 'font-size:9px'); s.append(g); return g; });
+          const B = [0, 1, 2].map(i => { const g = sv('g', { style: 'transition:transform 1.2s' }); g.append(sv('circle', { cx: 340, cy: 50 + i * 50, r: 12, fill: '#7fb0ff' })); tx(g, 340, 54 + i * 50, 'OH⁻', 'sm').setAttribute('style', 'font-size:9px'); s.append(g); return g; });
+          const res = tx(s, 210, 190, '', 'y');
+          sbtn(ctx, 'Zusammentreffen', b => { b.disabled = true; A.forEach(g => g.style.transform = 'translateX(110px)'); B.forEach(g => g.style.transform = 'translateX(-110px)'); ctx.later(() => { res.textContent = 'Es entsteht Wasser.'; }, 1200); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'H₃O⁺ + OH⁻ → 2 H₂O', ok: 1 }, { t: 'Na⁺ + Cl⁻ → NaCl', fb: 'Diese Ionen bleiben in der Lösung gelöst und reagieren nicht.' }, { t: 'H₂O → H₃O⁺ + OH⁻', fb: 'Das ist die Rückreaktion, die nur in winzigem Umfang abläuft.' }],
+          ok: 'Die übrigen Ionen schauen nur zu. Erst beim Eindampfen bilden sie das Salz.' })
+      },
+      {
+        id: 'e5', pts: 2,
+        q: 'Bei der Titration wird der pH-Wert gemessen. Bei welchem Volumen Natronlauge liegt der Äquivalenzpunkt?',
+        how: 'Gib Natronlauge zu und beobachte die Kurve.',
+        scene: ctx => {
+          const s = board(ctx, 420, 230, 'Titrationskurve: pH-Wert gegen zugegebenes Volumen Natronlauge'), X = v => 50 + v * 11, Y = p => 200 - p * 13, ph = v => v < 15 ? 1 + 1.2 * Math.log10(1 + v / (15.2 - v) * 2) : v === 15 ? 7 : 13 - 1.2 * Math.log10(1 + 2 / (v - 14.8));
+          s.append(sv('path', { d: 'M50 20V200H390', fill: 'none', stroke: '#8f9cc0' })); [0, 5, 10, 15, 20, 25, 30].forEach(v => { s.append(sv('line', { x1: X(v), y1: 200, x2: X(v), y2: 204, stroke: '#8f9cc0' })); tx(s, X(v), 216, v, 'dim sm'); }); tx(s, 390, 228, 'V in mL', 'dim sm', 'end'); [1, 7, 13].forEach(p => tx(s, 44, Y(p) + 4, p, 'dim sm', 'end'));
+          const g = sv('g', {}); s.append(g);
+          const set = n => { g.innerHTML = ''; let d = ''; for (let v = 0; v <= n; v += 0.25) d += (v ? 'L' : 'M') + X(v).toFixed(1) + ' ' + Y(ph(v)).toFixed(1); if (n > 0) g.append(sv('path', { d, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.4 })); ctx.cap(`${dn(n, 1)} mL zugegeben`); };
+          slider(ctx, { label: 'Natronlauge', min: 0, max: 30, step: 1, value: 0, fmt: v => v + ' mL', on: set }); set(0);
+          return s;
+        },
+        ui: Task.num({ sym: '<i>V</i>', post: 'mL', v: 15, tol: 0.5, nopm: true, diag: v => v === 7 ? 'Das ist der pH-Wert am Äquivalenzpunkt. Gefragt ist das Volumen.' : v === 30 ? 'Da ist längst zu viel Lauge zugegeben.' : null,
+          ok: 'Am Äquivalenzpunkt springt der pH-Wert steil: bei 15 mL. Dann ist genau so viel Lauge zugegeben, wie Säure vorlag.' })
+      },
+      {
+        id: 'e6', pts: 2,
+        q: 'Salzsäure und Natronlauge werden gemischt. Was zeigt das Thermometer?',
+        how: 'Gieße die Lösungen zusammen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 220, 'Becherglas mit Thermometer, Salzsäure und Natronlauge');
+          beaker(s, 110, 70, 140, 130, '#7fb0ff', 0.5).setAttribute('opacity', 0.4);
+          s.append(sv('rect', { x: 300, y: 30, width: 14, height: 160, rx: 7, fill: '#101a3a', stroke: '#d4dcf0' }), sv('circle', { cx: 307, cy: 196, r: 10, fill: '#ff6b6b' }));
+          const col = sv('rect', { x: 303, width: 6, fill: '#ff6b6b', style: 'transition:y 2s,height 2s' }); s.append(col); const rd = tx(s, 330, 110, '', 'y', 'start');
+          const set = T => { const y = 190 - (T - 10) * 5; col.setAttribute('y', y); col.setAttribute('height', 196 - y); rd.textContent = T + ' °C'; }; set(20);
+          sbtn(ctx, 'Zusammengießen', b => { b.disabled = true; set(33); ctx.cap('Die Temperatur steigt von 20 °C auf 33 °C.'); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Es wird warm: Die Neutralisation ist exotherm.', ok: 1 }, { t: 'Es wird kalt.', fb: 'Gieße zusammen und lies ab.' }, { t: 'Nichts, es mischen sich nur zwei Flüssigkeiten.', fb: 'Es läuft eine Reaktion ab: H₃O⁺ + OH⁻ → 2 H₂O.' }],
+          ok: 'Bei der Bildung der Wassermoleküle wird Energie frei. Konzentrierte Säuren und Laugen darf man darum nie einfach zusammenkippen.' })
+      },
+      {
+        id: 'e7', pts: 2,
+        q: 'Jede Säure liefert eine eigene Salzfamilie. Welche Salze entstehen aus welcher Säure?',
+        how: 'Tippe auf eine Säure: Welches Anion bleibt übrig?',
+        scene: ctx => {
+          const s = board(ctx, 420, 170, 'Fünf Säureflaschen');
+          [['HCl', 'Cl⁻'], ['H₂SO₄', 'SO₄²⁻'], ['HNO₃', 'NO₃⁻'], ['H₂CO₃', 'CO₃²⁻'], ['H₃PO₄', 'PO₄³⁻']].forEach(([f, a], i) => { const x = 46 + i * 82, g = sv('g', {}); g.append(sv('path', { d: `M${x - 10} 30h20v14q14 6 14 22v64h-48v-64q0 -16 14 -22z`, fill: '#16213f', stroke: '#d4dcf0' })); tx(g, x, 100, f, 'y sm'); s.append(g); tap(g, () => ctx.cap(`${f} gibt Protonen ab, übrig bleibt ${a}`), f); });
+          return s;
+        },
+        ui: Task.match({ pairs: [['Salzsäure', 'Chloride'], ['Schwefelsäure', 'Sulfate'], ['Salpetersäure', 'Nitrate'], ['Kohlensäure', 'Carbonate'], ['Phosphorsäure', 'Phosphate']],
+          ok: 'Das Säurerest-Anion gibt dem Salz den Namen. Calciumcarbonat ist also ein Salz der Kohlensäure.' })
       }
     ]
   },
@@ -2171,6 +2375,70 @@ const ALLCOURSE = [
           slider(ctx, { label: 'Temperatur', min: 5, max: 30, step: 5, value: 5, fmt: v => v + ' °C', on: set }); set(5); return s; },
         ui: Task.mc({ opts: [{ t: 'Im kalten Wasser', ok: 1 }, { t: 'Im warmen Wasser', fb: 'Gase lösen sich in warmem Wasser schlechter.' }],
           ok: 'Deshalb schmeckt warmes Sprudelwasser schal. Auch wärmere Meere nehmen weniger CO₂ auf.' })
+      },
+      {
+        id: 'f5', pts: 2,
+        q: 'Salzsäure wird auf ein Stück Kalkstein getropft. Es schäumt. Welches Gas entsteht?',
+        how: 'Tropfe Salzsäure auf und leite das Gas in Kalkwasser.',
+        scene: ctx => {
+          const s = board(ctx, 420, 210, 'Kalkstein in einem Gefäß, ein Schlauch führt in Kalkwasser');
+          s.append(sv('path', { d: 'M50 80v110h120v-110', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2 }), sv('path', { d: 'M80 186q30 -24 60 0z', fill: '#d8d0b8' }), sv('path', { d: 'M110 80V40H300V100', fill: 'none', stroke: '#8f9cc0', 'stroke-width': 3 }));
+          const lw = tube(s, 300, 90, 100, '#a8d8ff', { level: 0.6, op: 0.35, w: 40 });
+          const B = []; let on = false; ctx.add({ tick(dt) { if (on && Math.random() < dt * 12) { const b = sv('circle', { cx: 90 + Math.random() * 40, cy: 176, r: 3, fill: 'none', stroke: '#eef2fb' }); s.append(b); B.push(b); } B.forEach(b => b.setAttribute('cy', +b.getAttribute('cy') - dt * 40)); while (B.length && +B[0].getAttribute('cy') < 100) B.shift().remove(); } });
+          sbtn(ctx, 'Salzsäure auftropfen', b => { b.disabled = true; on = true; ctx.later(() => { lw.liq.style.transition = 'fill 1.6s, opacity 1.6s'; lw.liq.setAttribute('fill', '#eef2fb'); lw.liq.setAttribute('opacity', 0.9); ctx.cap('Das Kalkwasser wird trüb.'); }, 1500); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Kohlenstoffdioxid', ok: 1 }, { t: 'Wasserstoff', fb: 'Wasserstoff entsteht mit unedlen Metallen. Was zeigt das Kalkwasser?' }, { t: 'Sauerstoff', fb: 'Kalkwasser zeigt keinen Sauerstoff an.' }],
+          ok: 'CaCO₃ + 2 H₃O⁺ → Ca²⁺ + 3 H₂O + CO₂. So weist man Carbonate nach.' })
+      },
+      {
+        id: 'f3', pts: 2,
+        q: 'Die Römer bauten mit Kalkmörtel. Die Kuppel des Pantheons in Rom steht seit fast 1900 Jahren. Ordne die Schritte vom Kalkstein bis zum festen Mörtel.',
+        how: 'Tippe auf die Stationen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 220, 'Kalkofen, Löschgrube und eine römische Kuppel');
+          const st = (x, n, h, draw) => { const g = sv('g', {}); draw(g, x); s.append(g); tx(s, x, 210, n, 'sm'); tap(g, () => ctx.cap(h), n); };
+          st(70, 'Kalkofen', 'CaCO₃ → CaO + CO₂ bei etwa 900 °C: Branntkalk entsteht.', (g, x) => { g.append(sv('path', { d: `M${x - 40} 190v-90l20 -40h40l20 40v90z`, fill: '#8a6a50', stroke: '#3a2a20' }), sv('path', { d: flamePath(x, 186, 16, 30), fill: '#ff8a4c' })); });
+          st(210, 'Löschgrube', 'CaO + H₂O → Ca(OH)₂: gelöschter Kalk, es zischt und wird heiß.', (g, x) => { g.append(sv('path', { d: `M${x - 50} 150h100l-10 40h-80z`, fill: '#5b6788' }), sv('rect', { x: x - 46, y: 150, width: 92, height: 14, fill: '#eef2fb' })); for (let i = 0; i < 3; i++) g.append(sv('path', { d: `M${x - 20 + i * 20} 140c-6 -8 6 -14 0 -22`, fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2 })); });
+          st(350, 'Kuppel', 'Ca(OH)₂ + CO₂ → CaCO₃ + H₂O: Der Mörtel nimmt CO₂ aus der Luft auf und wird wieder zu Kalkstein.', (g, x) => { g.append(sv('path', { d: `M${x - 56} 190v-50a56 56 0 0 1 112 0v50z`, fill: '#d8d0b8', stroke: '#8a7a60' }), sv('circle', { cx: x, cy: 86, r: 7, fill: '#0d1630' })); for (let i = 1; i < 4; i++) g.append(sv('path', { d: `M${x - 56 + i * 4} 140a${52 - i * 4} ${52 - i * 4} 0 0 1 ${104 - i * 8} 0`, fill: 'none', stroke: '#8a7a60', opacity: 0.5 })); });
+          return s;
+        },
+        ui: Task.slots({ sym: false, html: '1. [[0]]<br>2. [[1]]<br>3. [[2]]',
+          chips: [C('b', 'Kalk brennen: CaCO₃ → CaO + CO₂'), C('l', 'Kalk löschen: CaO + H₂O → Ca(OH)₂'), C('a', 'abbinden: Ca(OH)₂ + CO₂ → CaCO₃ + H₂O')], want: ['b', 'l', 'a'],
+          ok: 'Am Ende ist der Kalk wieder Calciumcarbonat: ein Kreislauf. Für ihren Beton mischten die Römer zusätzlich Vulkanasche bei, so härtete er sogar unter Wasser.' })
+      },
+      {
+        id: 'f4', pts: 2,
+        q: 'Im Märchen der Brüder Grimm finden Hänsel und Gretel ein Haus aus Brot und Kuchen. Lebkuchen wird mit Hirschhornsalz gebacken, das ist Ammoniumhydrogencarbonat. Es zerfällt in der Hitze vollständig in Gase. Was lockert den Teig?',
+        how: 'Schiebe das Blech in den Ofen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 220, 'Ein Lebkuchenhaus und ein Backofen mit Teig auf dem Blech');
+          s.append(sv('path', { d: 'M30 190v-60l50 -40l50 40v60z', fill: '#a8703c', stroke: '#5c3a16' }), sv('path', { d: 'M24 134l56 -50l56 50', fill: 'none', stroke: '#eef2fb', 'stroke-width': 6, 'stroke-linecap': 'round' }), sv('rect', { x: 68, y: 150, width: 24, height: 40, rx: 4, fill: '#5c3a16' }));
+          [[48, 140], [112, 140]].forEach(([x, y]) => s.append(sv('rect', { x: x - 9, y: y - 9, width: 18, height: 18, fill: '#eef2fb', opacity: 0.8 }))); [[44, 168], [116, 168], [80, 110]].forEach(([x, y], i) => s.append(sv('circle', { cx: x, cy: y, r: 4, fill: ['#e8504a', '#4fd494', '#ffc52e'][i] })));
+          s.append(sv('rect', { x: 200, y: 50, width: 200, height: 150, rx: 10, fill: '#2a3760', stroke: '#8f9cc0' }), sv('rect', { x: 214, y: 70, width: 172, height: 110, rx: 6, fill: '#101a3a' }));
+          const dough = sv('rect', { x: 240, y: 150, width: 120, height: 10, rx: 4, fill: '#d8a060', style: 'transition:height 2s,y 2s' }); s.append(sv('rect', { x: 230, y: 160, width: 140, height: 4, fill: '#8f9cc0' }), dough);
+          const G = sv('g', { opacity: 0, style: 'transition:opacity .8s' }); ['CO₂', 'NH₃', 'H₂O'].forEach((n, i) => tx(G, 260 + i * 40, 100, n, 'sm')); s.append(G);
+          sbtn(ctx, 'Backen', b => { b.disabled = true; dough.setAttribute('height', 28); dough.setAttribute('y', 132); G.setAttribute('opacity', 1); ctx.cap('Der Teig geht auf. Es riecht kurz nach Ammoniak.'); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'die entstehenden Gase, vor allem Kohlenstoffdioxid und Ammoniak', ok: 1 }, { t: 'das Salz, das im Teig zurückbleibt', fb: 'Hirschhornsalz zerfällt vollständig, es bleibt nichts zurück.' }, { t: 'Luft, die beim Kneten hineinkommt', fb: 'Ohne Triebmittel bleibt Lebkuchen flach und hart.' }],
+          ok: 'NH₄HCO₃ → NH₃ + CO₂ + H₂O. Die Gase blähen den Teig auf und entweichen beim Backen. Weil Ammoniak riecht, nimmt man Hirschhornsalz nur für flaches Gebäck wie Lebkuchen.' })
+      },
+      {
+        id: 'f6', pts: 2,
+        q: 'In Tropfsteinhöhlen wachsen Kalksäulen. Regenwasser mit gelöstem CO₂ löst oben im Gestein Kalk. Warum scheidet er sich an der Höhlendecke wieder ab?',
+        how: 'Lass die Jahrtausende vergehen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 220, 'Eine Höhle mit wachsendem Tropfstein von oben und unten');
+          s.append(sv('path', { d: 'M0 0h420v40q-60 20 -120 0t-120 10t-180 -10z', fill: '#5b4a3a' }), sv('rect', { x: 0, y: 200, width: 420, height: 20, fill: '#5b4a3a' }));
+          const up = sv('path', { fill: '#d8d0b8' }), dn0 = sv('path', { fill: '#d8d0b8' }); s.append(up, dn0); const drop = sv('circle', { cx: 210, r: 3, fill: '#7fb0ff' }); s.append(drop);
+          let t = 0; ctx.add({ tick(dt) { t += dt; drop.setAttribute('cy', (60 + (t * 60) % 130).toFixed(1)); } });
+          const set = k => { const h = k * 0.9; up.setAttribute('d', `M196 44h28l-12 ${10 + h}h-4z`); dn0.setAttribute('d', `M190 200h40l-16 ${-(6 + h * 0.8)}h-8z`); ctx.cap(k ? `nach ${k * 1000} Jahren` : ''); };
+          slider(ctx, { label: 'Zeit', min: 0, max: 60, step: 6, value: 0, fmt: v => v + ' 000 Jahre', on: set }); set(0);
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Am Tropfen entweicht CO₂ in die Höhlenluft, die Reaktion läuft zurück.', ok: 1 }, { t: 'Das Wasser verdunstet vollständig.', fb: 'Höhlen sind feucht. Entscheidend ist ein Gas, das entweicht.' }, { t: 'Der Kalk ist zu schwer und sinkt aus.', fb: 'Gelöster Kalk sinkt nicht. Er muss erst wieder fest werden.' }],
+          ok: 'CaCO₃ + H₂O + CO₂ ⇌ Ca²⁺ + 2 HCO₃⁻. Mit viel CO₂ läuft die Reaktion nach rechts, beim Entweichen nach links. Tropfsteine wachsen nur etwa einen Zentimeter in hundert Jahren.' })
       }
     ]
   },
