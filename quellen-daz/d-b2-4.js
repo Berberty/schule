@@ -147,14 +147,13 @@ const ALLCOURSE = [
         q: 'So beginnt „Max und Moritz“ von Wilhelm Busch (1865). Welches Reimschema haben die vier Verse?',
         how: 'Tippe auf ein Wort: Du hörst es.',
         scene: ctx => {
-          const s = board(ctx, 420, 150, 'Ein aufgeschlagenes altes Buch: links ein Bild von Max und Moritz, rechts Verszeilen mit den Reimwörtern bösen, lesen, diesen, hießen');
+          const s = board(ctx, 420, 150, 'Ein aufgeschlagenes Buch: links die Originalzeichnung von Max und Moritz, rechts Verszeilen mit den Reimwörtern bösen, lesen, diesen, hießen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 150, fill: '#121a36' }));
-          s.append(sv('path', { d: 'M60 12Q135 4 210 14V142Q135 132 60 140Z', fill: '#efe4c8' }), sv('path', { d: 'M210 14Q285 4 360 12V140Q285 132 210 142Z', fill: '#e8dcbe' }), sv('path', { d: 'M210 14V142', stroke: '#b8a880', 'stroke-width': 1.5 }));
-          s.append(sv('rect', { x: 76, y: 24, width: 118, height: 104, fill: '#f6eed8', stroke: '#8a7a5a', 'stroke-width': 1 }));
-          maxMoritz(s, [116, 122, 1.72], [154, 118, 1.66], { tilt: 2 }, { tilt: -6 });
-          ['bösen', 'lesen', 'diesen', 'hießen'].forEach((w, i) => { const y = 42 + i * 24; s.append(sv('path', { d: `M226 ${y}h${80 - (i % 2) * 10}`, stroke: '#8a7a5a', 'stroke-width': 2.4, opacity: 0.6 })); const t = tx(s, 334, y + 4, w, 'ink sm'); t.setAttribute('style', 'font:700 11px var(--f-body);fill:#5a2a1a'); });
+          s.append(sv('path', { d: 'M40 12Q125 4 210 14V142Q125 132 40 140Z', fill: '#efe4c8' }), sv('path', { d: 'M210 14Q295 4 380 12V140Q295 132 210 142Z', fill: '#e8dcbe' }), sv('path', { d: 'M210 14V142', stroke: '#b8a880', 'stroke-width': 1.5 }));
+          mmBild(s, '0-01', 58, 30, 136, { rahmen: '#efe4c8' });
+          ['bösen', 'lesen', 'diesen', 'hießen'].forEach((w, i) => { const y = 42 + i * 24; s.append(sv('path', { d: `M226 ${y}h${80 - (i % 2) * 10}`, stroke: '#8a7a5a', 'stroke-width': 2.4, opacity: 0.6 })); const t = tx(s, 340, y + 4, w, 'ink sm'); t.setAttribute('style', 'font:700 11px var(--f-body);fill:#5a2a1a'); });
           deText(ctx, ['Ach, was muß man oft von bösen', 'Kindern hören oder lesen!', 'Wie zum Beispiel hier von diesen,', 'Welche Max und Moritz hießen;']);
-          ctx.cap('Wilhelm Busch: Max und Moritz (1865), Vorwort');
+          ctx.cap('Wilhelm Busch: Max und Moritz (1865), Vorwort; Zeichnung aus derselben Ausgabe');
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Paarreim (aabb)', ok: 1 }, { t: 'Kreuzreim (abab)', fb: 'bösen – lesen stehen direkt untereinander.' }, { t: 'umarmender Reim (abba)', fb: 'Vergleiche die Versenden: bösen, lesen, diesen, hießen.' }],
