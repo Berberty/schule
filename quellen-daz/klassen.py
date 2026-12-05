@@ -145,6 +145,8 @@ FRAGEN = {
  'A2-3': 'Liegt die Katze auf dem Sofa oder auf das Sofa?',
  'A2-4': 'Woher hat der Januar seinen Namen?',
  'A2-5': 'Morgens −3 °C, mittags 5 °C: Um wie viel Grad wird es wärmer?',
+ 'A2-6': 'Warum hat der Watzmann sieben kleine Gipfel?',
+ 'A2-7': 'Sehr geehrte oder Hallo: Wie schreibst du deiner Lehrerin?',
 }
 for st, d in DATEN.items():
     for i, k in enumerate(d['kap']):
