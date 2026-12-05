@@ -1954,6 +1954,395 @@ function HERO(host) {
   host.append(el('div', { class: 'sc-cap', text: cap }));
   if (REDUCED) return; let t = 0; ctx.add({ tick(dt) { t += dt; gl.setAttribute('opacity', (0.55 + 0.25 * Math.sin(t * 1.6)).toFixed(2)); mv(w, 0, -4 * Math.sin(t * 1.1)); } });
 }
+/* ===================== Religion 6–10: ausgebaute Szenen, malerisch (eigene Zeichnungen, keine Menschen, keine Hände) ===================== */
+const LERPC = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+
+/* ---------- Werkstoff-Filter: Stein, Holz, Korn, Wolken, weiche Schatten (einmal je Seite) ---------- */
+(function () {
+  const lit = (id, f, oct, seed, sc, az = 235, el = 40) => `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="${oct}" seed="${seed}" result="n"/><feDiffuseLighting in="n" surfaceScale="${sc}" lighting-color="#ffffff" result="l"><feDistantLight azimuth="${az}" elevation="${el}"/></feDiffuseLighting><feComposite in="l" in2="SourceGraphic" operator="in"/></filter>`;
+  const wolke = (id, seed, f) => `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="${f}" numOctaves="5" seed="${seed}"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 2.4 -1.15"/><feComposite in2="SourceGraphic" operator="in"/></filter>`;
+  const d = lit('rx-stein', '.045', 5, 4, 3.4) + lit('rx-fels', '.018 .03', 6, 11, 5.5) + lit('rx-holz', '.9 .035', 3, 2, 2.2, 200, 50) + lit('rx-putz', '.12', 4, 8, 1.6)
+    + `<filter id="rx-korn" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="7"/><feColorMatrix type="matrix" values="0 0 0 0 .35 0 0 0 0 .28 0 0 0 0 .18 0 0 0 -1.6 1.05"/><feComposite in2="SourceGraphic" operator="in"/></filter>`
+    + wolke('rx-wolke', 9, '.006 .022') + wolke('rx-wolke2', 21, '.008 .03')
+    + `<filter id="rx-weich" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter><filter id="rx-weich1" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.1"/></filter>`;
+  const go = () => { if (document.getElementById('rx-defs')) return; const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.id = 'rx-defs'; s.setAttribute('width', 0); s.setAttribute('height', 0); s.setAttribute('aria-hidden', 'true'); s.style.position = 'absolute'; s.innerHTML = `<defs>${d}</defs>`; document.body.prepend(s); };
+  if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+})();
+/* Verläufe anlegen, geben url(#…) zurück */
+function LG(s, stops, v = 1) { const id = gid('lg'), d = sv('defs', {}); d.innerHTML = `<linearGradient id="${id}" x1="0" y1="0" x2="${v ? 0 : 1}" y2="${v ? 1 : 0}">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`; s.append(d); return `url(#${id})`; }
+function RG(s, stops, cx = .5, cy = .5, r = .5) { const id = gid('rg'), d = sv('defs', {}); d.innerHTML = `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')}</radialGradient>`; s.append(d); return `url(#${id})`; }
+/* Struktur über eine Form legen (multipliziert) */
+const TEX = (d, f = 'stein', op = .9) => `<path d="${d}" fill="#808080" filter="url(#rx-${f})" opacity="${op}" style="mix-blend-mode:multiply"/>`;
+const KORN = (d, op = .5) => `<path d="${d}" fill="#000" filter="url(#rx-korn)" opacity="${op}"/>`;
+
+/* ---------- Pflanzen ---------- */
+function PALME2(x, y, h = 90, seed = 1, k = 1) {
+  const r = RND(seed); r(); const lean = (r() - .5) * 18, top = [x + lean, y - h];
+  let o = `<path d="M${x - 4 * k} ${y}Q${x + lean * .3} ${y - h * .5} ${top[0] - 2 * k} ${top[1]}L${top[0] + 2 * k} ${top[1]}Q${x + lean * .3 + 6 * k} ${y - h * .5} ${x + 4 * k} ${y}Z" fill="#6a5238"/>`
+    + `<path d="M${x - 4 * k} ${y}Q${x + lean * .3} ${y - h * .5} ${top[0] - 2 * k} ${top[1]}" stroke="#8a7050" stroke-width="${1.6 * k}" fill="none"/>`;
+  for (let i = 1; i < h / 5; i++) { const t = i * 5 / h, cx = x + lean * t * t, cy = y - h * t; o += `<path d="M${(cx - 4 * k * (1 - t * .5)).toFixed(1)} ${cy.toFixed(1)}q${(4 * k).toFixed(1)} ${(2.2 * k).toFixed(1)} ${(8 * k * (1 - t * .5)).toFixed(1)} 0" stroke="#4a3826" stroke-width="${k}" fill="none"/>`; }
+  [-168, -140, -112, -84, -58, -32, -8, 16, -190].map(a => a + (r() - .5) * 10).forEach(a => {
+    const rad = a * Math.PI / 180, L = (34 + r() * 14) * k, ex = top[0] + L * Math.cos(rad), ey = top[1] + L * Math.sin(rad) + L * .35, mx = top[0] + L * .5 * Math.cos(rad), my = top[1] + L * .5 * Math.sin(rad) - 8 * k;
+    const dunkel = a < -90 ? '#3f6a3a' : '#2f5a30', hell = a < -90 ? '#6f9a5a' : '#5a8a4a';
+    o += `<path d="M${top[0]} ${top[1]}Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="#5a6a3a" stroke-width="${1.4 * k}" fill="none"/>`;
+    for (let q = 1; q < 12; q++) { const t = q / 12, px = (1 - t) * (1 - t) * top[0] + 2 * (1 - t) * t * mx + t * t * ex, py = (1 - t) * (1 - t) * top[1] + 2 * (1 - t) * t * my + t * t * ey, l = (9 - t * 5) * k;
+      [1, -1].forEach(sg => { const ang = rad + sg * 1.1 + .5; o += `<path d="M${px.toFixed(1)} ${py.toFixed(1)}l${(l * Math.cos(ang)).toFixed(1)} ${(l * Math.sin(ang) + 2 * k).toFixed(1)}" stroke="${sg > 0 ? hell : dunkel}" stroke-width="${(1.6 * k).toFixed(1)}" stroke-linecap="round"/>`; }); } });
+  return o + `<circle cx="${top[0] - 3 * k}" cy="${top[1] + 5 * k}" r="${3 * k}" fill="#b86a2a"/><circle cx="${top[0] + 3 * k}" cy="${top[1] + 6 * k}" r="${2.6 * k}" fill="#a85a20"/>`;
+}
+/* Alter Ölbaum wie im Garten Getsemani: kurzer, sehr dicker, gedrehter und gespaltener Stamm mit Höhlungen,
+   weit ausladende, knorrige Äste, lockere silbergrüne Krone mit Lücken. pal = [Blatt hell, Blatt dunkel, Glanz, Rinde, Rinde hell] */
+function OELB2(x, y, k = 1, seed = 3, pal = ['#a9b68a', '#5e6e48', '#d8e2c4', '#4e4236', '#8e7c66']) {
+  const r = RND(seed); r(); const f = v => v.toFixed(1); let rinde = '', aeste = '', glanz = ''; const blaetter = [];
+  /* Stamm: zwei bis drei gedrehte Teilstämme aus einem breiten Fuß */
+  const n = 2 + Math.floor(r() * 2), fuss = 12 * k, tops = [];
+  rinde += `<ellipse cx="${f(x)}" cy="${f(y + 1.5 * k)}" rx="${f(fuss * 2.4)}" ry="${f(3 * k)}" fill="#000" opacity=".22"/>`;
+  rinde += `<path d="M${f(x - fuss)} ${f(y)}C${f(x - fuss * .9)} ${f(y - 6 * k)} ${f(x - fuss * .4)} ${f(y - 9 * k)} ${f(x)} ${f(y - 10 * k)}C${f(x + fuss * .5)} ${f(y - 9 * k)} ${f(x + fuss * .9)} ${f(y - 5 * k)} ${f(x + fuss * 1.1)} ${f(y)}Z" fill="${pal[3]}"/>`;
+  for (let i = 0; i < n; i++) { const u = (i / (n - 1 || 1) - .5) * 2, x0 = x + u * fuss * .55, h = (20 + r() * 12) * k, lean = u * (.35 + r() * .3) + (r() - .5) * .2, w0 = (6 + r() * 3) * k;
+    const P = []; for (let q = 0; q <= 6; q++) { const t = q / 6, tw = Math.sin(t * 3.2 + seed + i) * 3 * k; P.push([x0 + Math.sin(lean) * h * t + tw, y - 4 * k - Math.cos(lean) * h * t, w0 * (1 - .45 * t) * (1 + .25 * Math.sin(t * 7 + i))]); }
+    const lft = P.map(([px, py, w]) => `${f(px - w)} ${f(py)}`), rgt = P.slice().reverse().map(([px, py, w]) => `${f(px + w)} ${f(py)}`);
+    rinde += `<path d="M${lft.join('L')}L${rgt.join('L')}Z" fill="${pal[3]}"/>`;
+    glanz += `<path d="M${P.map(([px, py, w]) => `${f(px + w * .45)} ${f(py)}`).join('L')}" stroke="${pal[4]}" stroke-width="${f(1.6 * k)}" fill="none" opacity=".7"/><path d="M${P.map(([px, py, w]) => `${f(px - w * .2)} ${f(py)}`).join('L')}" stroke="#1e1812" stroke-width="${f(.9 * k)}" fill="none" opacity=".45"/>`;
+    if (r() > .35) { const q = P[1 + Math.floor(r() * 3)]; rinde += `<ellipse cx="${f(q[0])}" cy="${f(q[1])}" rx="${f(q[2] * .38)}" ry="${f(q[2] * .7)}" fill="#1a140e"/>`; }
+    rinde += `<ellipse cx="${f(P[6][0])}" cy="${f(P[6][1])}" rx="${f(P[6][2])}" ry="${f(P[6][2] * .8)}" fill="${pal[3]}"/>`;
+    tops.push([P[6][0], P[6][1], lean, P[6][2]]); }
+  /* Äste: rekursiv, verjüngt, knorrig; an den Enden Laubbüschel */
+  const ast = (px, py, an, len, w, d) => { const bend = (r() - .5) * .7, mx = px + Math.sin(an + bend * .5) * len * .5, my = py - Math.cos(an + bend * .5) * len * .5, ex = px + Math.sin(an + bend) * len, ey = py - Math.cos(an + bend) * len;
+    aeste += `<path d="M${f(px)} ${f(py)}Q${f(mx + (r() - .5) * 4 * k)} ${f(my)} ${f(ex)} ${f(ey)}" stroke="${pal[3]}" stroke-width="${f(Math.max(.7 * k, w))}" fill="none" stroke-linecap="round"/>`;
+    if (d === 0 || w < 1.1 * k) { blaetter.push([ex, ey]); if (r() > .5) blaetter.push([mx, my]); return; }
+    const m = 2 + (r() > .6 ? 1 : 0); for (let i = 0; i < m; i++) ast(ex, ey, an + bend + (i - (m - 1) / 2) * (.55 + r() * .35), len * (.62 + r() * .18), w * .62, d - 1); };
+  tops.forEach(([tx, ty, lean, w]) => { const m = 2 + (r() > .5 ? 1 : 0); for (let i = 0; i < m; i++) ast(tx, ty, lean * 1.6 + (i - (m - 1) / 2) * (.8 + r() * .3), (12 + r() * 6) * k, w * 1.1, 3); });
+  /* Laub: lockere Büschel aus schmalen Blättern, oben heller */
+  let laub = ''; const yo = Math.min(...blaetter.map(b => b[1])), yu = Math.max(...blaetter.map(b => b[1]));
+  blaetter.sort((a, b) => a[1] - b[1]).forEach(([bx, by]) => { const hell = (yu - by) / Math.max(1, yu - yo);
+    laub += `<ellipse cx="${f(bx)}" cy="${f(by)}" rx="${f(8 * k)}" ry="${f(5 * k)}" fill="${LERPC(pal[1], pal[0], hell * .6)}" opacity=".55"/>`;
+    for (let q = 0; q < 12; q++) { const a = r() * 6.283, dd = r() * 8 * k, lx = bx + Math.cos(a) * dd, ly = by + Math.sin(a) * dd * .7, rot = (r() * 180).toFixed(0);
+      laub += `<ellipse cx="${f(lx)}" cy="${f(ly)}" rx="${f(2.4 * k)}" ry="${f(.85 * k)}" fill="${LERPC(pal[1], pal[0], clamp(hell * .8 + r() * .4, 0, 1))}" transform="rotate(${rot} ${f(lx)} ${f(ly)})"/>`; }
+    if (r() > .4) laub += `<ellipse cx="${f(bx + 2 * k)}" cy="${f(by - 2 * k)}" rx="${f(2.6 * k)}" ry="${f(.8 * k)}" fill="${pal[2]}" opacity=".8" transform="rotate(-20 ${f(bx + 2 * k)} ${f(by - 2 * k)})"/>`; });
+  return rinde + aeste + glanz + laub;
+}
+const GRAS = (x0, x1, y, n, seed, col = ['#5a7a3a', '#7a8a4a', '#9a9a5a']) => { const r = RND(seed); r(); let o = ''; for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), h = 4 + r() * 8; o += `<path d="M${x.toFixed(1)} ${y}q${(r() * 4 - 2).toFixed(1)} ${(-h * .6).toFixed(1)} ${(r() * 6 - 3).toFixed(1)} ${(-h).toFixed(1)}" stroke="${col[i % col.length]}" stroke-width="1.1" fill="none"/>`; } return o; };
+/* Steinmauer aus Quadern mit Licht, Fugenschatten und Steinstruktur */
+function QUADERWAND(s, x0, x1, y, h, seed, farbe = ['#d9c8a0', '#cdb88e', '#c2ad84', '#e2d4b0']) {
+  const r = RND(seed); r(); let o = `<rect x="${x0}" y="${y - h}" width="${x1 - x0}" height="${h}" fill="#8a7a5e"/>`;
+  for (let yy = y - h, row = 0; yy < y - .5; yy += 8, row++) { let x = x0 - (row % 2 ? 7 : 0); while (x < x1) { const w = 12 + r() * 12, a = Math.max(x0, x), b = Math.min(x1, x + w) - 1.2; if (b > a + 1) { const c = farbe[Math.floor(r() * farbe.length)], hh = Math.min(6.8, y - yy - .6); if (hh > .5) o += `<rect x="${a.toFixed(1)}" y="${(yy + .6).toFixed(1)}" width="${(b - a).toFixed(1)}" height="${hh.toFixed(1)}" rx=".8" fill="${c}"/><path d="M${a.toFixed(1)} ${(yy + .6 + hh).toFixed(1)}h${(b - a).toFixed(1)}" stroke="#000" stroke-opacity=".18" stroke-width="1.2"/><path d="M${a.toFixed(1)} ${(yy + 1).toFixed(1)}h${(b - a).toFixed(1)}" stroke="#fff" stroke-opacity=".25" stroke-width=".8"/>`; } x += w; } }
+  return o + TEX(`M${x0} ${y - h}H${x1}V${y}H${x0}Z`, 'stein', .55);
+}
+
+/* ---------- Esel mit Satteldecke, schattiert ---------- */
+function ESEL2(s) {
+  const fell = RG(s, [[0, '#a59c8c'], [.6, '#8a8172'], [1, '#5e574c']], .45, .3, .7), bauch = LG(s, [[0, '#8a8172', 0], [1, '#d8d0c0', .9]]);
+  return `<ellipse cx="2" cy="2" rx="32" ry="4.5" fill="#000" opacity=".35" filter="url(#rx-weich1)"/>`
+    + `<path d="M-22 -16q-2 8 -1 18h4l1 -16M-13 -14q1 8 0 16h4l0 -15M12 -14q0 8 -1 16h4l1 -16M19 -16q2 8 2 18h4l-1 -18" fill="#6e665a"/>`
+    + `<path d="M-23 2h5M-14 2h5M11 2h5M21 2h5" stroke="#2a2620" stroke-width="2.4"/>`
+    + `<path d="M-28 -22c-6 2 -8 10 -6 16" stroke="#5e574c" stroke-width="2.4" fill="none"/><path d="M-34 -6c-2 2 -1 6 2 7c2 -2 2 -5 -2 -7Z" fill="#3a352e"/>`
+    + `<path d="M-28 -26C-30 -36 -14 -38 2 -37C16 -36 26 -34 28 -24C30 -14 20 -10 4 -10C-14 -10 -26 -12 -28 -26Z" fill="${fell}"/><path d="M-24 -16C-14 -10 10 -10 24 -16C20 -10 6 -9 -4 -9C-14 -9 -20 -11 -24 -16Z" fill="${bauch}"/>`
+    + `<path d="M20 -30C26 -38 30 -48 34 -54L44 -46C40 -40 34 -32 30 -24Z" fill="${fell}"/><path d="M22 -34C27 -40 30 -47 33 -52" stroke="#3a352e" stroke-width="3" fill="none" stroke-linecap="round"/>`
+    + `<path d="M32 -56c4 -4 12 -2 16 4c3 5 4 10 1 13c-3 3 -9 2 -13 -2c-4 -4 -6 -10 -4 -15Z" fill="#958c7c"/><ellipse cx="48" cy="-41" rx="5" ry="4" fill="#cfc6b4"/><circle cx="50" cy="-42" r="1" fill="#3a352e"/>`
+    + `<circle cx="40" cy="-50" r="1.7" fill="#1a1612"/><circle cx="40.5" cy="-50.5" r=".5" fill="#fff"/>`
+    + `<path d="M33 -57l-6 -20c3 0 6 3 8 8l2 11ZM37 -58l1 -21c3 1 5 5 5 10l-2 11Z" fill="#8a8172"/><path d="M33 -59l-4 -14M38 -60l1 -15" stroke="#5e574c" stroke-width="1.6"/>`
+    + `<path d="M-12 -38h30l3 16h-36Z" fill="#9a2a34"/><path d="M-12 -38h30l3 16h-36Z" fill="${LG(s, [[0, '#fff', .25], [1, '#000', .25]])}"/><path d="M-13 -38h32" stroke="#e0b84a" stroke-width="2.2"/>` + Array.from({ length: 10 }, (_, i) => `<path d="M${-14 + i * 3.8} -22v4" stroke="#e0b84a" stroke-width="1.2"/>`).join('');
+}
+
+/* weiche Wolke aus vielen Ballen auf flacher Unterseite (oben, Mitte, Unterseite) */
+function WOLKE2(s, x, y, w, h, seed, [top, mid, bot]) { const r = RND(seed); r(); const id = gid('wk'), dd = sv('defs', {}); dd.innerHTML = `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y - h}" x2="0" y2="${y + h * .35}"><stop offset="0" stop-color="${top}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${bot}"/></linearGradient>`; s.append(dd);
+  let o = `<ellipse cx="${x + w / 2}" cy="${y}" rx="${w / 2}" ry="${(h * .28).toFixed(1)}" fill="url(#${id})"/>`; const n = Math.round(w / 8);
+  for (let i = 0; i < n; i++) { const t = (i + r()) / n, env = Math.pow(Math.sin(Math.PI * (.06 + .88 * t)), .7), ry = h * (.3 + r() * .6) * env, rx = ry * (1.3 + r() * 1.2); o += `<ellipse cx="${(x + w * t).toFixed(1)}" cy="${(y - ry * .55).toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="url(#${id})"/>`; }
+  return `<g filter="url(#rx-weich1)">${o}</g>`; }
+/* Felsbrocken mit eigener Form, Licht von rechts */
+function BROCKEN2(x, y, k, sd, fl, [mi, li, sh]) { const r = RND(sd); r(); const a = (10.5 + r() * 7) * k, h = a * fl * (.85 + r() * .3), n = 5 + Math.floor(r() * 3);
+  const P = Array.from({ length: n + 1 }, (_, q) => { const an = Math.PI * (1 - q / n), rr = q === 0 || q === n ? 1 : .78 + r() * .4; return [x + Math.cos(an) * a * rr, y - Math.sin(an) * h * rr]; }), f = ([u, v]) => `${u.toFixed(1)} ${v.toFixed(1)}`;
+  const m = Math.max(1, Math.round(n * (.28 + r() * .2))), m2 = Math.min(n - 1, Math.max(m + 1, Math.round(n * (.6 + r() * .18)))), iL = [x - a * (.2 + r() * .25), y - h * (.3 + r() * .15)], iR = [x + a * (.12 + r() * .28), y - h * (.32 + r() * .16)];
+  return `<ellipse cx="${(x - a * .25).toFixed(1)}" cy="${(y + 1).toFixed(1)}" rx="${(a * 1.2).toFixed(1)}" ry="${(2.2 * k).toFixed(1)}" fill="#1a1020" opacity=".3"/><path d="M${P.map(f).join('L')}Z" fill="${mi}"/>`
+    + `<path d="M${P.slice(0, m + 1).map(f).join('L')}L${f(iL)}L${(x - a * .4).toFixed(1)} ${y.toFixed(1)}Z" fill="${sh}"/><path d="M${P.slice(m2).map(f).join('L')}L${(x + a * .35).toFixed(1)} ${y.toFixed(1)}L${f(iR)}Z" fill="${li}"/>`; }
+
+Object.assign(SZ, {
+  /* ===== Bartimäus vor Jericho ===== */
+  /* ===== Bartimäus am Weg vor Jericho: die Welt wird klar ===== */
+  bartimaeus(ctx, o) {
+    const W = 420, H = 230, s = board(ctx, W, H, 'Ein staubiger Weg führt vom Stadttor der Oasenstadt Jericho heran. Palmen und Gärten liegen an der Lehmziegelmauer, dahinter die kahlen Berge der Wüste. Vorn am Wegrand liegen ein Mantel und ein Stock auf einem Stein. Zuerst ist alles verschwommen und grau, dann wird es klar und farbig.');
+    const fid = gid('blur'), d = sv('defs', {}); d.innerHTML = `<filter id="${fid}" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="6"/><feColorMatrix type="saturate" values="0"/></filter>`; s.append(d);
+    const welt = sv('g', { filter: `url(#${fid})` }); s.append(welt);
+    /* Himmel, Sonne, Wolken */
+    put(welt, `<rect width="${W}" height="${H}" fill="${LG(s, [[0, '#3c6cc0'], [.42, '#8cb2e2'], [.72, '#e6d6c0'], [1, '#f2dcb4']])}"/>`
+      + `<circle cx="346" cy="36" r="96" fill="${RG(s, [[0, '#fffbe8', .95], [.12, '#fff0c0', .6], [.4, '#ffe2a8', .18], [1, '#ffd090', 0]])}"/><circle cx="346" cy="36" r="12" fill="#fffdf2"/>`
+      + WOLKE2(s, 18, 44, 140, 13, 3, ['#ffffff', '#eef0f8', '#c6cade']) + WOLKE2(s, 180, 26, 92, 9, 5, ['#ffffff', '#f2f2fa', '#ccd0e2']) + WOLKE2(s, 236, 70, 70, 7, 8, ['#fffaf0', '#f4e8e0', '#d8ccd0']));
+    /* Wüstenberge in zwei Schichten, Licht von rechts */
+    const b1 = 'M0 118C24 110 44 98 70 101C92 104 106 90 130 88C154 86 166 100 192 98C216 96 236 82 262 86C288 90 298 104 322 102C348 100 378 90 420 96V150H0Z';
+    const b2 = 'M0 136C34 128 62 118 96 122C126 126 146 114 176 116C208 118 228 130 258 126C290 122 326 116 364 122C388 126 406 128 420 126V160H0Z';
+    put(welt, `<path d="${b1}" fill="${LG(s, [[0, '#c4aab4'], [1, '#d4bcb0']])}"/><path d="M130 88C154 86 166 100 192 98M262 86C288 90 298 104 322 102" stroke="#fff2dc" stroke-width="1.4" fill="none" opacity=".7"/>`
+      
+      + `<path d="${b2}" fill="${LG(s, [[0, '#c09a7a'], [1, '#b08a6c']])}"/><path d="M96 122C126 126 146 114 176 116M258 126C290 122 326 116 364 122" stroke="#ffe8c8" stroke-width="1.3" fill="none" opacity=".6"/>`
+      );
+    /* Ebene */
+    const ebene = 'M0 150C80 142 160 140 240 144C320 148 380 142 420 140V230H0Z';
+    put(welt, `<path d="${ebene}" fill="${LG(s, [[0, '#dcc69c'], [.5, '#d2b88a'], [1, '#c2a474']])}"/>`);
+    /* Oasengärten hinter und neben der Mauer */
+    put(welt, (() => { const r = RND(41); r(); let g = ''; for (let i = 0; i < 70; i++) { const x = 164 + r() * 256, y = 146 + r() * 12, rx = 6 + r() * 9; g += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${(rx * .6).toFixed(1)}" fill="${['#5a7a44', '#4a6a3a', '#6a8a4c'][i % 3]}"/>`; } return g; })()
+      + PALME2(196, 154, 58, 21, .62) + PALME2(214, 152, 66, 25, .7) + PALME2(378, 146, 64, 27, .66) + PALME2(402, 150, 74, 29, .74));
+    /* Mauer von Jericho aus Lehmziegeln mit Torturm; Licht von rechts */
+    const mauer = 'M248 160V128L254 126V122H262V126H274V121H282V126H294V128H350V123H358V127H372V122H380V127H392V123H400V128H420V160Z';
+    put(welt, `<path d="${mauer}" fill="${LG(s, [[0, '#b89268'], [.6, '#cfae80'], [1, '#e2c696']], 0)}"/>`
+      + (() => { const r = RND(47); r(); let z = ''; for (let i = 0; i < 26; i++) { const x = 252 + r() * 166, y = 132 + r() * 24, w = 5 + r() * 7; if (x > 296 && x < 350) continue; z += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}h${w.toFixed(1)}" stroke="#9a7a54" stroke-width=".9" opacity=".55"/>`; } return z; })()
+      + `<path d="M248 128H420" stroke="#f2deb4" stroke-width="1.2" opacity=".8"/>`
+      + `<path d="M298 160V104H302V98H310V104H318V98H326V104H334V98H342V104H348V160Z" fill="${LG(s, [[0, '#c4a074'], [.55, '#d8b888'], [1, '#ecd2a2']], 0)}"/><path d="M348 104L356 108V160H348Z" fill="#f2dcac"/>`
+      + `<path d="M298 104H348M348 104L356 108" stroke="#fff0cc" stroke-width="1.2" fill="none"/><rect x="306" y="116" width="5" height="8" rx="2.5" fill="#4a3424"/><rect x="334" y="116" width="5" height="8" rx="2.5" fill="#4a3424"/>`
+      + `<path d="M312 160V140a11 11 0 0 1 22 0V160Z" fill="${LG(s, [[0, '#2a1c14'], [1, '#4a3424']])}"/><path d="M312 160V140a11 11 0 0 1 22 0" stroke="#f0dcb0" stroke-width="1.6" fill="none"/>`
+      + `<ellipse cx="300" cy="161" rx="70" ry="3" fill="#6a4e34" opacity=".25" filter="url(#rx-weich1)"/>`);
+    /* Weg vom Tor heran, verbreitert sich nach vorn */
+    const weg = 'M316 160C300 172 254 182 196 194C138 206 66 218 0 224V230H190C244 222 296 206 322 186C334 176 336 166 332 160Z';
+    put(welt, `<path d="${weg}" fill="${LG(s, [[0, '#ecdcb6'], [1, '#dcc49a']])}"/>`
+      + `<path d="M318 164C296 176 246 186 188 198C134 210 70 220 6 226M330 166C322 182 290 198 250 210C220 218 196 224 176 230" stroke="#bea078" stroke-width="1" fill="none" opacity=".55"/>`);
+    /* Palmen vorn links, Gras, Steine am Wegrand */
+    put(welt, PALME2(34, 176, 124, 11, 1.18) + PALME2(82, 172, 94, 5, .95) + `<ellipse cx="58" cy="178" rx="54" ry="5" fill="#5a4630" opacity=".25" filter="url(#rx-weich)"/>`);
+    put(welt, BROCKEN2(232, 214, .7, 31, .55, ['#c8b090', '#eedcb8', '#8c7462']) + BROCKEN2(252, 218, .45, 37, .8, ['#c8b090', '#eedcb8', '#8c7462']) + BROCKEN2(372, 196, .6, 41, .6, ['#c8b090', '#eedcb8', '#8c7462']) + BROCKEN2(60, 200, .5, 43, .7, ['#c8b090', '#eedcb8', '#8c7462'])
+      + GRAS(0, 160, 230, 50, 4, ['#9a9050', '#b0a060', '#7a7a44']) + GRAS(220, 420, 230, 40, 9, ['#9a9050', '#b0a060', '#7a7a44']) + GRAS(340, 420, 200, 14, 12, ['#9a9050', '#b0a060']));
+    /* Stein mit Mantel und Stock */
+    put(welt, BROCKEN2(160, 218, 2.6, 53, .62, ['#b8a68c', '#e2d2b0', '#7e6c5c']));
+    /* Mantel: über die rechte Hälfte des Steins gelegt, fällt in Falten bis auf den Boden */
+    const mantel = put(welt, `<path d="M150 200C152 193 160 189 170 189C180 189 188 193 192 200C196 206 197 212 196 218C192 215 188 218 184 216C180 219 176 215 172 218C168 214 164 217 160 214C156 212 152 210 150 206Z" fill="${LG(s, [[0, '#b0567a'], [.55, '#8a3656'], [1, '#5a2038']])}"/>`
+      + `<path d="M162 192C162 200 164 208 166 215M174 190C176 198 178 207 180 216M186 194C188 202 190 209 192 216" stroke="#5a1c34" stroke-width="1.4" fill="none" opacity=".55"/>`
+      + `<path d="M165 192C165 200 167 207 169 214M177 191C179 199 181 207 183 215" stroke="#e29ab4" stroke-width="1" fill="none" opacity=".6"/>`
+      + `<path d="M152 198C156 192 164 189 172 189C182 189 189 194 192 200" stroke="#f0b4c8" stroke-width="1.3" fill="none"/>`, { style: 'transition:transform .9s;transform-box:fill-box;transform-origin:center' });
+    put(welt, `<path d="M192 218L210 156" stroke="#6a4a2a" stroke-width="3.4" stroke-linecap="round"/><path d="M193.5 216L211 157" stroke="#c09a64" stroke-width="1"/>`);
+    const spur = put(welt, Array.from({ length: 11 }, (_, i) => { const t = i / 10, x = 200 + t * 116, y = 204 - t * 42; return `<ellipse cx="${(x + (i % 2 ? 4 : -4)).toFixed(1)}" cy="${y.toFixed(1)}" rx="${(3.6 - t * 1.8).toFixed(1)}" ry="${(1.9 - t * .9).toFixed(1)}" fill="#a88a5c" opacity="${(0.8 - t * .35).toFixed(2)}"/>`; }).join(''), { opacity: 0, style: 'transition:opacity 1.2s' });
+    const dunkel = put(s, `<rect width="${W}" height="${H}" fill="#060a18"/>`, { opacity: .55 });
+    const blur = d.querySelector('feGaussianBlur'), sat = d.querySelector('feColorMatrix');
+    const set = v => { const k = v / 10; blur.setAttribute('stdDeviation', (6 * (1 - k)).toFixed(2)); sat.setAttribute('values', k.toFixed(2)); dunkel.setAttribute('opacity', (.55 * (1 - k)).toFixed(2));
+      mantel.style.transform = v === 10 ? 'translate(-74px,8px) rotate(-12deg) scale(1, .72)' : ''; spur.setAttribute('opacity', v === 10 ? 1 : 0);
+      ctx.cap(v === 0 ? 'Bartimäus sitzt am Weg und bettelt. Er sieht nur Dunkel.' : v < 10 ? 'Er ruft: Sohn Davids, erbarme dich meiner!' : 'Er wirft den Mantel ab, sieht und folgt Jesus auf dem Weg.'); };
+    slider(ctx, { label: o.label || 'Sehen', min: 0, max: 10, step: 1, value: 0, fmt: v => v === 0 ? 'blind' : v === 10 ? 'sehend' : '…', on: set }); set(0);
+    return s;
+  },
+  /* ===== Einzug in Jerusalem: Blick über die Straße am Fuß des Ölbergs zum Stadttor; die Straße liegt flach im Vordergrund ===== */
+  einzug(ctx, o) {
+    const HOSANNA = 'M908 -671C889 -677 881 -678 863 -678C821 -678 777 -650 712 -581C672 -538 658 -512 641 -450L614 -353L605 -322H392L440 -501L448 -538L487 -571L429 -573C331 -573 263 -555 209 -515C155 -475 131 -429 131 -366C131 -351 133 -340 140 -316L215 -341C206 -373 203 -388 203 -410C203 -465 226 -506 267 -523C291 -533 315 -536 377 -536L320 -320L284 -282L310 -280C262 -94 240 -67 133 -67C119 -67 106 -67 80 -69L33 -4C55 -1 65 0 82 0C114 0 139 -3 159 -10C189 -19 240 -59 292 -113C345 -168 348 -174 381 -278L597 -289C592 -268 588 -254 587 -248C545 -93 529 -26 529 -10C529 1 539 11 551 11C558 11 568 9 579 6C605 -1 610 -2 730 -24L748 -49C694 -44 678 -43 654 -43C633 -43 621 -53 621 -70C621 -101 621 -101 670 -290L740 -538C762 -608 779 -626 821 -626C841 -626 852 -624 874 -616Z M1129 -319C1129 -373 1092 -411 1039 -411C999 -411 935 -382 876 -338C812 -290 767 -186 767 -87C767 -26 801 13 854 13C882 13 910 3 956 -21C1006 -49 1039 -74 1057 -98C1097 -152 1129 -250 1129 -319ZM1052 -265C1052 -223 1038 -171 1013 -122C985 -65 949 -34 911 -34C870 -34 844 -71 844 -128C844 -244 917 -364 987 -364C1027 -364 1052 -325 1052 -265Z M1457 -377C1437 -401 1418 -411 1390 -411C1317 -411 1223 -324 1223 -258C1223 -227 1239 -203 1277 -176C1327 -141 1334 -132 1334 -107C1334 -71 1288 -29 1249 -29C1227 -29 1210 -41 1200 -63C1193 -78 1191 -93 1190 -127C1179 -119 1171 -114 1167 -111C1159 -106 1150 -101 1141 -95C1141 -95 1133 -90 1123 -83C1122 -74 1121 -66 1121 -60C1121 -17 1151 13 1195 13C1226 13 1269 0 1301 -18C1360 -52 1396 -103 1396 -153C1396 -190 1389 -198 1333 -233C1299 -255 1285 -274 1285 -300C1285 -334 1314 -364 1348 -364C1371 -364 1388 -353 1410 -325C1444 -358 1444 -358 1457 -377Z M1891 -99V-128C1872 -116 1806 -69 1790 -69C1780 -69 1778 -82 1778 -91C1778 -128 1823 -311 1835 -360C1839 -366 1859 -391 1864 -396C1830 -405 1786 -411 1746 -411C1679 -411 1672 -404 1626 -372C1599 -353 1574 -342 1555 -312C1505 -234 1486 -133 1486 -70C1486 -40 1494 14 1529 14C1566 14 1656 -61 1708 -97L1701 -52C1695 -18 1689 13 1713 13C1738 13 1862 -78 1891 -99ZM1714 -136C1684 -114 1618 -60 1592 -60C1566 -60 1561 -87 1561 -111C1561 -175 1581 -248 1607 -299C1624 -334 1640 -363 1685 -363C1710 -363 1741 -356 1766 -351Z M2340 -128C2240 -71 2236 -69 2226 -69C2216 -69 2210 -80 2210 -96C2210 -117 2217 -150 2236 -219C2283 -387 2283 -387 2283 -394C2283 -405 2276 -411 2263 -411C2248 -411 2226 -402 2190 -379L2053 -294C2062 -327 2077 -390 2077 -398C2077 -405 2071 -411 2064 -411C2053 -411 1981 -374 1907 -330L1901 -304C1965 -333 1969 -334 1978 -334C1985 -334 1990 -328 1990 -320C1990 -299 1971 -216 1946 -125L1923 -44L1909 10L1984 -19L2043 -254C2168 -333 2171 -334 2185 -334C2192 -334 2196 -329 2196 -321C2196 -306 2188 -268 2159 -154C2137 -65 2133 -48 2133 -29C2133 -15 2137 -2 2148 16C2194 -5 2263 -48 2333 -100Z M2800 -128C2700 -71 2696 -69 2686 -69C2676 -69 2670 -80 2670 -96C2670 -117 2677 -150 2696 -219C2743 -387 2743 -387 2743 -394C2743 -405 2736 -411 2723 -411C2708 -411 2686 -402 2650 -379L2513 -294C2522 -327 2537 -390 2537 -398C2537 -405 2531 -411 2524 -411C2513 -411 2441 -374 2367 -330L2361 -304C2425 -333 2429 -334 2438 -334C2445 -334 2450 -328 2450 -320C2450 -299 2431 -216 2406 -125L2383 -44L2369 10L2444 -19L2503 -254C2628 -333 2631 -334 2645 -334C2652 -334 2656 -329 2656 -321C2656 -306 2648 -268 2619 -154C2597 -65 2593 -48 2593 -29C2593 -15 2597 -2 2608 16C2654 -5 2723 -48 2793 -100Z M3231 -99V-128C3212 -116 3146 -69 3130 -69C3120 -69 3118 -82 3118 -91C3118 -128 3163 -311 3175 -360C3179 -366 3199 -391 3204 -396C3170 -405 3126 -411 3086 -411C3019 -411 3012 -404 2966 -372C2939 -353 2914 -342 2895 -312C2845 -234 2826 -133 2826 -70C2826 -40 2834 14 2869 14C2906 14 2996 -61 3048 -97L3041 -52C3035 -18 3029 13 3053 13C3078 13 3202 -78 3231 -99ZM3054 -136C3024 -114 2958 -60 2932 -60C2906 -60 2901 -87 2901 -111C2901 -175 2921 -248 2947 -299C2964 -334 2980 -363 3025 -363C3050 -363 3081 -356 3106 -351Z';
+    const W = 420, H = 230, s = board(ctx, W, H, 'Eine staubige Straße führt am Fuß des Ölbergs entlang zum Stadttor von Jerusalem. Links steigt der Ölberg mit Ölbäumen an, rechts stehen die Stadtmauer mit dem Tor, Häuser und der Tempel. Ein Esel geht die Straße entlang zum Tor, hinter ihm liegen Kleider und Palmzweige auf dem Boden.');
+    put(s, `<rect width="${W}" height="${H}" fill="${LG(s, [[0, '#7ea4da'], [.45, '#b2cdec'], [.8, '#ebe8de'], [1, '#f4e8cc']])}"/>`
+      + `<circle cx="70" cy="30" r="240" fill="${RG(s, [[0, '#ffffff', .85], [.25, '#f6f8fc', .5], [.6, '#eef2fa', .18], [1, '#ffffff', 0]])}"/><circle cx="70" cy="30" r="90" fill="${RG(s, [[0, '#fffbe8', .95], [.12, '#fff0c0', .55], [.4, '#ffe2a8', .16], [1, '#ffd090', 0]])}"/><circle cx="70" cy="30" r="11" fill="#fffdf2"/>`
+      + WOLKE2(s, 150, 88, 80, 7, 13, ['#ffffff', '#eef0f8', '#c8ccde']) + WOLKE2(s, 344, 84, 64, 6, 17, ['#ffffff', '#f0f0f8', '#ccd0e0']));
+    /* ferne Berge */
+    put(s, `<path d="M0 112C40 106 80 112 120 118C160 110 190 104 230 108C270 112 300 100 340 104C370 107 396 100 420 104V160H0Z" fill="${LG(s, [[0, '#b6aec6'], [1, '#c8bec6']])}"/>`);
+    /* Jerusalem: Hügel, Häuser, Tempel, Mauer mit Tor am Ende der Straße; Licht von oben */
+    put(s, `<path d="M150 170C180 150 214 134 254 128C300 122 360 122 420 118V190H150Z" fill="${LG(s, [[0, '#c4a87e'], [1, '#d6bc90']], 0)}"/>`);
+    let haeuser = ''; const rh = RND(31); rh();
+    for (let i = 0; i < 24; i++) { const x = 196 + i * 9.4 + rh() * 4, w = 10 + rh() * 9, h = 8 + rh() * 15, y = 136 - Math.min(10, (x - 196) * .05) + rh() * 4;
+      haeuser += `<rect x="${x.toFixed(1)}" y="${(y - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${['#e8dcc0', '#dccca8', '#d0bc96', '#e2d2b0'][i % 4]}"/><rect x="${(x + w * .6).toFixed(1)}" y="${(y - h).toFixed(1)}" width="${(w * .4).toFixed(1)}" height="${h.toFixed(1)}" fill="#fff6e0" opacity=".3"/><rect x="${x.toFixed(1)}" y="${(y - h).toFixed(1)}" width="${w.toFixed(1)}" height="1.4" fill="#b8a27c"/>`
+        + (rh() > .4 ? `<rect x="${(x + 2.5).toFixed(1)}" y="${(y - h + 3.5).toFixed(1)}" width="2.4" height="3.4" fill="#5a4430"/>` : ''); }
+    put(s, haeuser + `<path d="M270 98H330V124H270Z" fill="${LG(s, [[0, '#e8dcbc'], [.6, '#f4ead0'], [1, '#fff8e4']], 0)}"/><path d="M266 98H334V94H266Z" fill="#d6ae48"/><path d="M266 94H334" stroke="#fff0b0" stroke-width="1"/>`
+      + [278, 288, 298, 308, 318].map(x => `<rect x="${x}" y="104" width="4" height="20" fill="#d8c8a4"/>`).join('') + `<rect x="293" y="110" width="11" height="14" fill="#3a2c1e"/>`);
+    const mauer = 'M190 184V146L196 144V140H202V144H214V139H220V144H232V140H238V144H250V142H256V144H300V134H306V130H312V134H318V130H324V134H330V130H336V134H342V144H356V140H362V144H374V139H380V144H392V140H398V144H420V184Z';
+    put(s, `<path d="${mauer}" fill="${LG(s, [[0, '#c4a87c'], [.5, '#d8c094'], [1, '#e6d2a6']], 0)}"/><path d="M190 146H300M342 144H420M300 134H342" stroke="#fff0cc" stroke-width="1.2" fill="none"/>`
+      + (() => { const r = RND(57); r(); let z = ''; for (let i = 0; i < 34; i++) { const x = 192 + r() * 226, y = 150 + r() * 30, w = 5 + r() * 8; if (x > 298 && x < 344 && y > 152) continue; z += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}h${w.toFixed(1)}" stroke="#a08460" stroke-width=".9" opacity=".5"/>`; } return z; })()
+      + `<path d="M309 184V160a12 12 0 0 1 24 0V184Z" fill="${LG(s, [[0, '#2a1c14'], [1, '#4a3424']])}"/><path d="M309 184V160a12 12 0 0 1 24 0" stroke="#f0dcb0" stroke-width="1.5" fill="none"/>`
+      + OELB2(374, 187, .4, 31) + OELB2(408, 190, .32, 33));
+    /* Ölberg links: unebener Hang mit Ölbäumen, fällt zur Straße hin ab */
+    const berg = 'M0 86C16 80 34 78 52 79C66 80 78 76 92 79C112 83 128 94 146 108C164 122 180 138 200 150C222 162 248 172 276 178C292 181 304 183 316 184L318 190H0Z', RY = x => { const q = [[0, 86], [52, 79], [92, 79], [146, 108], [200, 150], [240, 168], [276, 178], [316, 184]]; for (let i = 1; i < q.length; i++) if (x <= q[i][0]) { const [a, b] = q[i - 1], [c, d] = q[i]; return b + (d - b) * (x - a) / (c - a); } return 188; };
+    put(s, `<path d="${berg}" fill="${LG(s, [[0, '#c8ac88'], [.3, '#b48c64'], [.7, '#a87e58'], [1, '#c4a678']])}"/>` + (() => { const r = RND(91); r(); let g = ''; for (let i = 0; i < 46; i++) { const x = r() * 300, top = RY(x) + 4, y = top + r() * (186 - top), rx = 4 + r() * 6; g += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${(rx * .35).toFixed(1)}" fill="${['#7a8c52', '#8a9a5c', '#6a7c48'][i % 3]}" opacity=".75"/>`; } return g; })() + `<path d="M0 86C16 80 34 78 52 79C66 80 78 76 92 79C112 83 128 94 146 108C164 122 180 138 200 150C222 162 248 172 276 178" stroke="#e2cfa8" stroke-width="3" fill="none" opacity=".35" filter="url(#rx-weich1)"/>`
+      + `<path d="M8 102C30 98 52 98 72 102M100 110C114 116 124 122 132 128M4 132C30 126 56 130 80 136M112 142C132 150 148 158 160 168M14 164C40 158 70 162 100 170M168 176C186 180 200 184 214 186M236 178C256 180 276 182 300 186" stroke="#e0d2a8" stroke-width="2" fill="none" opacity=".45" stroke-linecap="round"/>`
+      + BROCKEN2(232, 180, .46, 79, .55, ['#b8a888', '#e8dab8', '#7e7062']) + BROCKEN2(120, 112, .42, 71, .6, ['#b8a888', '#e8dab8', '#7e7062']) + BROCKEN2(58, 134, .48, 73, .7, ['#b8a888', '#e8dab8', '#7e7062']) + BROCKEN2(156, 150, .5, 77, .5, ['#b8a888', '#e8dab8', '#7e7062'])
+      + [[26, 100, .3, 3], [86, 98, .28, 5], [52, 124, .36, 9], [136, 128, .34, 15], [16, 152, .42, 17], [98, 154, .42, 19], [176, 164, .38, 23], [214, 182, .34, 27], [262, 186, .28, 29], [44, 190, .5, 21]].map(([x, y, k, sd]) => OELB2(x, y, k, sd)).join(''));
+    /* Straße: liegt flach im Vordergrund, wird zum Tor hin schmaler; Ränder mit Steinen und Gras */
+    const strasse = 'M0 188C80 186 160 186 240 185C276 184 300 184 312 184H330C334 186 340 190 340 192C300 196 240 202 180 210C120 218 60 224 0 226Z';
+    put(s, `<path d="M0 182C100 180 220 180 420 178V230H0Z" fill="${LG(s, [[0, '#c8ac80'], [1, '#b49a6e']])}"/>`
+      + `<path d="${strasse}" fill="${LG(s, [[0, '#ecdcb6'], [1, '#dcc6a0']])}"/><path d="M0 188C80 186 160 186 240 185C276 184 300 184 312 184" stroke="#b89c70" stroke-width="1" fill="none" opacity=".6"/><path d="M0 226C60 224 120 218 180 210C240 202 300 196 340 192" stroke="#a88c62" stroke-width="1.2" fill="none" opacity=".6"/>`
+      + `<path d="M0 204C80 202 170 198 250 192C290 189 316 188 326 188M0 214C70 212 150 206 220 200C270 196 306 192 330 190" stroke="#c8ae84" stroke-width="1" fill="none" stroke-dasharray="9 6" opacity=".55"/>`
+      + BROCKEN2(352, 206, .7, 81, .55, ['#c8b090', '#eedcb8', '#8c7462']) + BROCKEN2(396, 214, 1, 83, .45, ['#c8b090', '#eedcb8', '#8c7462']) + BROCKEN2(18, 186, .45, 85, .7, ['#c8b090', '#eedcb8', '#8c7462'])
+      + GRAS(340, 420, 230, 30, 14, ['#9a9050', '#b0a060', '#7a8a44']) + GRAS(0, 200, 188, 26, 18, ['#8a8a4a', '#a09858']) + GRAS(0, 420, 230, 40, 22, ['#9a9050', '#b0a060']));
+    /* Mittellinie der Straße für Esel und Kleider: links vorn (groß) nach rechts hinten zum Tor (klein) */
+    const P = t => { const x = 20 + 300 * t, y = 212 - 24 * t - 6 * Math.sin(Math.PI * t) * .3; return [x, y]; }, K = t => 1 - .55 * t;
+    const deck = sv('g', {}); s.append(deck);
+    const C = [['#a8323a', '#6a1a22'], ['#3a5aa8', '#1e3468'], ['#c98a2a', '#8a5a14'], ['#e8e0d0', '#b8b0a0'], ['#7a3a7a', '#4a1e4a'], ['#5a8a4a', '#2e5a26']], r = RND(17), teile = []; r();
+    for (let i = 0; i < 22; i++) { const t = (i + .3) / 22, [x, y] = P(t), k = K(t), dy = (r() - .5) * 6 * k;
+      let m; if (i % 3 === 1) m = `<path d="M-15 0Q0 -2 15 0" stroke="#6a7a3a" stroke-width="1.4" fill="none"/>` + Array.from({ length: 10 }, (_, j) => { const xx = -13 + j * 3; return `<path d="M${xx} -.5q-2 -3 -6 -4M${xx} .5q-2 3 -6 4" stroke="${j % 2 ? '#4f8a4a' : '#6faa5a'}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`; }).join('');
+      else { const [c1, c2] = C[Math.floor(r() * C.length)]; m = `<ellipse cx="1" cy="1.5" rx="13" ry="4" fill="#5a4630" opacity=".25"/><path d="M-12 -4q6 -2 12 0t12 0l-1 8q-6 2 -11 0t-12 0Z" fill="${c1}"/><path d="M-4 -4q-1 4 1 8M5 -4q2 4 0 8" stroke="${c2}" stroke-width="1.5" fill="none" opacity=".8"/><path d="M-12 -4q6 -2 12 0t12 0" stroke="#fff" stroke-opacity=".35" fill="none"/>`; }
+      const g = put(deck, m, { transform: `translate(${x.toFixed(1)} ${(y + dy).toFixed(1)}) scale(${(k * 1.25).toFixed(2)} ${(k * .62).toFixed(2)}) rotate(${(r() * 24 - 12).toFixed(0)})`, opacity: 0 }); g.style.transition = 'opacity .4s'; teile.push([t, g]); }
+    const esel = put(s, ESEL2(s));
+    /* „Hosanna!“ als festlicher Schriftzug: Kanzleischrift (TeX Gyre Chorus, freie GUST-Lizenz) als Umriss, goldene Füllung, warmer Schein, funkelnde Sterne */
+    const HT = 'scale(.062) translate(-1580 250)', STERN = 'M0 -7L1.5 -1.5 7 0 1.5 1.5 0 7 -1.5 1.5 -7 0 -1.5 -1.5Z';
+    const ruf = put(s, `<g filter="url(#rx-weich)" opacity=".7"><path d="${HOSANNA}" transform="${HT}" fill="#ffffff" stroke="#ffffff" stroke-width="220" stroke-linejoin="round"/></g>`
+      + `<g filter="url(#rx-weich1)" opacity=".8"><path d="${HOSANNA}" transform="${HT}" fill="#fff8e0" stroke="#fff3cc" stroke-width="70" stroke-linejoin="round"/></g>`
+      + `<path d="${HOSANNA}" transform="${HT}" fill="${LG(s, [[0, '#ffffff'], [.55, '#fffdf4'], [1, '#fff0c8']])}" stroke="#f4dc9c" stroke-width="12" stroke-opacity=".7" stroke-linejoin="round" paint-order="stroke"/>`
+      + [[-118, -18, .8], [112, -24, 1], [-100, 22, .6], [124, 14, .7], [-14, -36, .7], [40, 30, .55]].map(([x, y, k], i) => `<path d="${STERN}" transform="translate(${x} ${y}) scale(${k})" fill="#fffbe0">${REDUCED ? '' : `<animate attributeName="opacity" values=".2;1;.2" dur="1.8s" begin="${(i * .3).toFixed(1)}s" repeatCount="indefinite"/>`}</path>`).join(''),
+      { opacity: 0, style: 'transform:translate(264px,48px) scale(.6);transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s;pointer-events:none' });
+    const set = v => { const t = v / 10 * .92, [x, y] = P(t), k = K(t);
+      esel.setAttribute('transform', `translate(${x.toFixed(1)} ${(y + 4 * k).toFixed(1)}) scale(${(.62 * k).toFixed(3)})`); teile.forEach(([tt, g]) => g.setAttribute('opacity', tt < t - .05 ? 1 : 0));
+      ruf.setAttribute('opacity', v >= 4 ? 1 : 0); ruf.style.transform = `translate(264px,48px) scale(${v >= 4 ? (.85 + .3 * (v - 4) / 6).toFixed(2) : .6})`; ctx.cap(v === 0 ? 'Vom Ölberg kommend zieht Jesus auf die Stadt zu.' : v < 10 ? 'Die Menschen legen Kleider und Zweige auf den Weg.' : 'Ein König auf einem Esel, nicht auf einem Kriegspferd (nach Sach 9,9).'); };
+    slider(ctx, { label: o.label || 'Weg', min: 0, max: 10, step: 1, value: 0, fmt: v => v === 0 ? 'Ölberg' : v === 10 ? 'Stadttor' : '…', on: set }); set(0);
+    return s;
+  },
+  abendmahl(ctx, o) {
+    const W = 420, H = 230, s = board(ctx, W, H, 'Ein Saal mit Steinwänden und Holzbalken im warmen Licht von Öllampen. Auf dem Tisch liegen Brot und ein Becher mit Wein, links stehen Krug, Schale und Tuch, durch ein Bogenfenster sieht man nachts den Ölberg, im dunklen Winkel liegt ein Beutel mit Silbermünzen.');
+    put(s, `<rect width="${W}" height="${H}" fill="#3a2c22"/>` + QUADERWAND(s, 0, W, 176, 176, 41, ['#8a7258', '#7e6650', '#957c60', '#74604a'])
+      + `<path d="M0 0H${W}V22H0Z" fill="#2a1c12"/>` + [30, 140, 280, 390].map(x => `<path d="M${x - 10} 0h20l-4 22h-12Z" fill="${LG(s, [[0, '#6a4a2a'], [1, '#3a2614']], 0)}"/>`).join('') + TEX('M0 0H420V22H0Z', 'holz', .7)
+      + `<rect y="176" width="${W}" height="54" fill="${LG(s, [[0, '#5a4636'], [1, '#2e221a']])}"/>` + Array.from({ length: 8 }, (_, i) => `<path d="M${i * 60 - 20} 230L${210 + (i - 3.5) * 30} 176" stroke="#000" stroke-opacity=".2"/>`).join('') + `<path d="M0 194H420M0 212H420" stroke="#000" stroke-opacity=".15"/>` + TEX('M0 176H420V230H0Z', 'stein', .5));
+    const nachtbaum = ['#3a4e48', '#1e2e2a', '#5a7070', '#141c1a', '#2a3432'];
+    const fen = put(s, `<path d="M244 120V62a36 36 0 0 1 72 0V120Z" fill="#5a4636"/><path d="M252 116V64a28 28 0 0 1 56 0V116Z" fill="${LG(s, [[0, '#060c26'], [1, '#1a2850']])}"/>` + (() => { const rr = RND(99); rr(); return Array.from({ length: 14 }, () => `<circle cx="${(256 + rr() * 48).toFixed(1)}" cy="${(40 + rr() * 40).toFixed(1)}" r="${(.4 + rr() * .7).toFixed(1)}" fill="#fff" opacity=".8"/>`).join(''); })()
+      + `<circle cx="294" cy="52" r="16" fill="#cfe3ff" opacity=".12"/><circle cx="294" cy="52" r="7" fill="#f4f0dc"/><circle cx="291" cy="50" r="6" fill="#0c1636"/>`
+      + `<path d="M252 116V92Q270 80 288 88T308 84V116Z" fill="#1c2a3a"/>` + OELB2(262, 104, .3, 2, nachtbaum) + OELB2(292, 100, .26, 6, nachtbaum)
+      + `<path d="M244 120V62a36 36 0 0 1 72 0" fill="none" stroke="#a88a6a" stroke-width="2"/><path d="M252 116h56" stroke="#a88a6a" stroke-width="3"/>`);
+    put(s, `<ellipse cx="200" cy="130" rx="230" ry="130" fill="${RG(s, [[0, '#ffc870', .55], [.5, '#ff9a40', .18], [1, '#000', 0]])}" style="mix-blend-mode:screen"/>`);
+    put(s, `<ellipse cx="200" cy="184" rx="160" ry="8" fill="#000" opacity=".45" filter="url(#rx-weich)"/><path d="M66 150h268v8H66Z" fill="#4e3420"/><path d="M80 158v26M320 158v26" stroke="#3a2614" stroke-width="7"/>`
+      + `<path d="M60 146h280l-4 18q-12 -4 -20 2q-14 -6 -24 0q-12 -5 -22 1q-14 -6 -26 0q-12 -5 -24 1q-14 -5 -26 0q-12 -6 -22 0q-14 -5 -26 0q-12 -5 -22 1q-12 -5 -20 0q-10 -4 -20 0Z" fill="${LG(s, [[0, '#fbf6ea'], [1, '#d8ccb4']])}"/><path d="M60 146h280" stroke="#fff" stroke-width="1.4"/>`);
+    const bd = 'M126 143c0 -9 12 -13 24 -13c13 0 24 4 24 12c-2 5 -14 7 -24 7c-12 0 -24 -2 -24 -6Z';
+    const brot = put(s, `<ellipse cx="150" cy="146" rx="26" ry="6" fill="#000" opacity=".35" filter="url(#rx-weich1)"/><path d="${bd}" fill="${RG(s, [[0, '#f0c07a'], [.7, '#c8843e'], [1, '#8a5424']], .45, .35, .7)}"/>`
+      + `<path d="M136 136q4 4 10 3M150 134q5 4 11 2M162 138q3 3 7 2" stroke="#7a4a1e" stroke-width="1.4" fill="none"/><path d="M174 143c4 -2 8 0 9 3c-3 3 -8 3 -10 1Z" fill="#d89a52"/>` + TEX(bd, 'putz', .5));
+    const kelch = put(s, `<ellipse cx="232" cy="146" rx="13" ry="3.4" fill="#000" opacity=".35" filter="url(#rx-weich1)"/><path d="M222 146h20l-3 -5h-14Z" fill="${LG(s, [[0, '#7a5a30'], [.4, '#c8a060'], [1, '#6a4a24']], 0)}"/><path d="M229 141V128h6v13Z" fill="${LG(s, [[0, '#6a4a24'], [.5, '#c8a060'], [1, '#5a3a18']], 0)}"/>`
+      + `<path d="M218 108h28c0 14-6 20-14 20s-14-6-14-20Z" fill="${LG(s, [[0, '#6a4a24'], [.3, '#e0bc78'], [.55, '#a87a40'], [1, '#4e3418']], 0)}"/><ellipse cx="232" cy="108" rx="14" ry="3" fill="#4a0e18"/><ellipse cx="232" cy="108" rx="11" ry="2" fill="#7a1a2a"/><path d="M222 112q2 10 8 13" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" fill="none"/>`);
+    const lampen = [104, 290].map(x => { put(s, `<ellipse cx="${x + 4}" cy="146" rx="16" ry="3" fill="#000" opacity=".35" filter="url(#rx-weich1)"/><path d="M${x - 12} 144c0 -8 10 -10 18 -8l9 -4c-2 6 -4 8 -8 9c3 6 -3 9 -11 9c-5 0 -8 -2 -8 -6Z" fill="${LG(s, [[0, '#c88850'], [1, '#7a4a22']])}"/><circle cx="${x - 2}" cy="138" r="2.2" fill="#3a2010"/>`);
+      const f = put(s, `<circle cx="${x + 15}" cy="124" r="26" fill="${RG(s, [[0, '#fff0b0', .9], [.35, '#ffb850', .35], [1, '#ff8a20', 0]])}"/><path d="M${x + 15} 115c3 4 4.5 7 4.5 9a4.5 4.5 0 0 1 -9 0c0 -2 1.5 -5 4.5 -9Z" fill="${U('flame')}"/>`); f.style.transformBox = 'fill-box'; f.style.transformOrigin = 'center bottom'; return f; }); flicker(ctx, lampen);
+    const wasser = put(s, `<ellipse cx="44" cy="206" rx="40" ry="7" fill="#000" opacity=".45" filter="url(#rx-weich)"/><path d="M28 204c-10 0 -13 -18 -8 -30l5 -12h14l5 12c5 12 2 30 -8 30Z" fill="${LG(s, [[0, '#c48a5a'], [.6, '#8a5a34'], [1, '#5a3a20']], 0)}"/><rect x="25" y="158" width="18" height="6" rx="2" fill="#7a4a28"/><path d="M26 172q8 -4 16 0" stroke="#e0a874" stroke-width="1.4" fill="none" opacity=".6"/>`
+      + `<path d="M50 208c0 -8 10 -12 24 -12s24 4 24 12c-4 4 -14 6 -24 6s-20 -2 -24 -6Z" fill="${LG(s, [[0, '#a87a52'], [1, '#5a3c24']])}"/><ellipse cx="74" cy="198" rx="22" ry="4" fill="${LG(s, [[0, '#9cc0e0'], [1, '#4a6a90']])}"/><path d="M60 197q8 -2 16 0" stroke="#fff" stroke-opacity=".5" fill="none"/>`
+      + `<path d="M46 184c8 -6 22 -6 30 -2l-2 12c-8 -4 -20 -4 -28 0Z" fill="${LG(s, [[0, '#fbf6ea'], [1, '#cfc4ac']])}"/><path d="M50 186q12 -3 24 0" stroke="#bfb49c" fill="none"/>`);
+    const geld = put(s, `<ellipse cx="384" cy="214" rx="28" ry="5" fill="#000" opacity=".5" filter="url(#rx-weich)"/><path d="M364 194h40v6h-40Z" fill="#4e3420"/><path d="M368 200v16M400 200v16" stroke="#3a2614" stroke-width="4"/>`
+      + `<path d="M382 194q-15 -2 -13 -16q2 -11 13 -13h2q11 2 13 13q2 14 -13 16Z" fill="${RG(s, [[0, '#8a6a44'], [1, '#3a2814']], .4, .4, .7)}"/><path d="M375 166l7 -6 7 6" stroke="#b89060" stroke-width="2" fill="none"/>`
+      + [0, 1, 2, 3, 4, 5].map(i => `<ellipse cx="${368 + i * 6}" cy="${192 - (i % 2) * 2}" rx="3.6" ry="2" fill="${LG(s, [[0, '#f0f2f8'], [1, '#7a8090']])}" stroke="#4a5060" stroke-width=".5"/>`).join(''));
+    put(s, `<rect width="${W}" height="${H}" fill="${RG(s, [[0, '#000', 0], [.7, '#000', .15], [1, '#000', .6]], .48, .55, .75)}" style="pointer-events:none"/>`);
+    const ziele = [[brot, 'Brot', 'Jesus bricht das Brot: Das ist mein Leib.'], [kelch, 'Becher', 'Er reicht den Becher mit Wein: Das ist mein Blut des neuen Bundes.'], [wasser, 'Krug, Schale und Tuch', 'Jesus wäscht den Jüngern die Füße und dient ihnen (nach Joh 13).'], [fen, 'Fenster zum Ölberg', 'In der Nacht betet Jesus am Ölberg in Angst.'], [geld, 'Beutel', 'Judas verrät ihn für 30 Silberstücke.']];
+    const halo = put(s, `<circle r="44" fill="${RG(s, [[0, '#fff4c8', .55], [1, '#ffd75e', 0]])}"/>`, { opacity: 0, style: 'transition:opacity .3s;pointer-events:none' });
+    ziele.forEach(([g, n, c]) => tap(g, () => { const b = g.getBBox(); halo.setAttribute('transform', `translate(${(b.x + b.width / 2).toFixed(0)} ${(b.y + b.height / 2).toFixed(0)})`); halo.setAttribute('opacity', 1); ctx.cap(c); }, n));
+    return s;
+  },
+
+  /* ===== Golgota: vom Karfreitag zum Ostermorgen ===== */
+  /* ===== Golgota: Karfreitagsnacht und Ostermorgen – klare Bildsprache, Gegenlicht, Lichtsäume ===== */
+  golgota(ctx, o) {
+    const W = 420, H = 230, s = board(ctx, W, H, 'Ein felsiger, karg bewachsener Hügel mit Felsbrocken und niedrigem Buschwerk. Oben stehen drei gleich große Kreuze vor dem Himmel. In der Nacht stehen Mond und Sterne über dunklen Hügeln und der fernen Stadt. Mit dem Regler geht hinter dem Hügel die Sonne auf, Wolken leuchten golden, Lichtstrahlen fallen über das Land, die Kreuze bekommen helle Lichtsäume, über jedem der drei Kreuze hängt ein weißes Tuch, Blumen blühen, Schwalben fliegen.');
+    const SX = 366;
+    const himN = put(s, `<rect width="${W}" height="${H}" fill="${LG(s, [[0, '#070c30'], [.55, '#18245e'], [1, '#3a3d7c']])}"/>`);
+    const himM = put(s, `<rect width="${W}" height="${H}" fill="${LG(s, [[0, '#2d4e9c'], [.32, '#7a8ed0'], [.58, '#f0a890'], [.74, '#ffcf8c'], [.86, '#fff0c4'], [1, '#fff6dc']])}"/>`);
+    const sterne = sv('g', {}); s.append(sterne); sky(ctx, sterne, 70, 0, 0, W, 140, 23);
+    const mond = put(s, `<circle cx="70" cy="44" r="34" fill="${RG(s, [[0, '#e8eeff', .35], [1, '#e8eeff', 0]])}"/><circle cx="70" cy="44" r="12" fill="#f4f2e6"/><circle cx="66" cy="41" r="2.4" fill="#d8d4c4"/><circle cx="74" cy="48" r="1.8" fill="#d8d4c4"/>`);
+    /* Sonne mit Hof und Strahlen */
+    const sonne = sv('g', {}); s.append(sonne);
+    put(sonne, `<circle r="190" fill="${RG(s, [[0, '#fffbe8', 1], [.1, '#fff0b8', .85], [.3, '#ffd08a', .4], [1, '#ff9a60', 0]])}"/>`);
+    const rid = gid('ray'), rdef = sv('defs', {}); rdef.innerHTML = `<radialGradient id="${rid}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="360"><stop offset="0" stop-color="#fff6d8" stop-opacity=".75"/><stop offset=".5" stop-color="#fff0c8" stop-opacity=".25"/><stop offset="1" stop-color="#fff0c8" stop-opacity="0"/></radialGradient>`; s.append(rdef);
+    const strahlen = put(sonne, Array.from({ length: 18 }, (_, i) => { const a = (-180 + i * 10.6) * Math.PI / 180, w = .02 + (i % 3) * .012; return `<path d="M0 0L${(460 * Math.cos(a - w)).toFixed(0)} ${(460 * Math.sin(a - w)).toFixed(0)}L${(460 * Math.cos(a + w)).toFixed(0)} ${(460 * Math.sin(a + w)).toFixed(0)}Z" fill="url(#${rid})"/>`; }).join(''), { style: 'mix-blend-mode:screen' });
+    put(sonne, `<circle r="17" fill="#fffdf2"/><circle r="17" fill="none" stroke="#fff3c4" stroke-width="3" opacity=".7"/>`);
+    /* Wolkenbänder: oben beleuchtet, unten im Schatten */
+    /* Wolken: viele unregelmäßige, weich gezeichnete Ballen auf einer flachen Unterseite; am Morgen leuchtet die Unterseite golden */
+    const WOLKE = (x, y, w, h, seed, [top, mid, bot]) => { const r = RND(seed); r(); const id = gid('wk'), dd = sv('defs', {}); dd.innerHTML = `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y - h}" x2="0" y2="${y + h * .35}"><stop offset="0" stop-color="${top}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${bot}"/></linearGradient>`; s.append(dd);
+      let o2 = `<ellipse cx="${x + w / 2}" cy="${y}" rx="${w / 2}" ry="${(h * .28).toFixed(1)}" fill="url(#${id})"/>`; const n = Math.round(w / 8);
+      for (let i = 0; i < n; i++) { const t = (i + r()) / n, env = Math.pow(Math.sin(Math.PI * (.06 + .88 * t)), .7), ry = h * (.3 + r() * .6) * env, rx = ry * (1.3 + r() * 1.2); o2 += `<ellipse cx="${(x + w * t).toFixed(1)}" cy="${(y - ry * .55).toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="url(#${id})"/>`; }
+      return `<g filter="url(#rx-weich1)">${o2}</g>`; };
+    const SCHLEIER = (c) => [[150, 22, 70], [330, 70, 60], [60, 66, 50], [250, 96, 46]].map(([x, y, rx]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="1.6" fill="${c}" opacity=".35" filter="url(#rx-weich1)"/>`).join('');
+    const WK = [[232, 58, 150, 17, 3], [-10, 100, 200, 13, 5], [286, 114, 150, 11, 8], [112, 36, 96, 9, 11]];
+    const wolkN = put(s, SCHLEIER('#5a64a8') + WK.map(w => WOLKE(...w, ['#4a54a0', '#2c3670', '#1a2250'])).join(''));
+    const wolkM = put(s, SCHLEIER('#ffe8d0') + WK.map(w => WOLKE(...w, ['#a99cc8', '#f2b4aa', '#ffe4b4'])).join(''));
+    /* Ferne Hügel und Stadt im Dunst, mittlere Hügel */
+    const stadt = sv('path', { d: 'M8 158V140h6v-4h5v4h12v-12h4v-5h5v5h4v12h7v-6h6v6h10v-9h9v9h7v-17h3l4.5 -7l4.5 7h3v17h9v-6h7v6h8v18Z' }); s.append(stadt);
+    const fenster = put(s, [[22, 146], [40, 136], [58, 148], [76, 146], [92, 138], [108, 150], [124, 148]].map(([x, y]) => `<rect x="${x}" y="${y}" width="2.4" height="3.2" fill="#ffd88a"/>`).join(''));
+    const fern = sv('path', { d: 'M0 156C10 152 20 151 30 152C60 153 100 152 140 150S180 152 220 146S300 136 340 142S400 150 420 146V230H0Z' }); s.append(fern);
+    const mitte = sv('path', { d: 'M0 176C50 164 90 158 130 164S200 176 250 168S350 156 420 166V230H0Z' }); s.append(mitte);
+    /* Golgota: felsiger Hang, der auf den Betrachter zuläuft. Links steigt der Rücken flach an, oben liegt ein unebenes Plateau, rechts fällt er in Stufen ab.
+       Tiefe entsteht durch Geländefalten und dadurch, dass Felsen, Büsche und Gras nach vorn größer werden. */
+    const oben = 'M0 170C22 167 40 163 58 157C72 152 80 147 94 142C104 138 110 131 122 128C138 124 150 127 166 124C182 121 196 125 212 122C228 119 244 123 258 120C272 117 286 121 298 119C306 118 312 120 316 125', kante = 'C324 129 328 133 336 137C344 141 348 148 358 152C368 157 372 163 384 167C396 171 408 174 420 176';
+    const hd = oben + kante + 'V230H0Z';
+    const cid = gid('clip'), cdef = sv('defs', {}); cdef.innerHTML = `<clipPath id="${cid}"><path d="${hd}"/></clipPath>`; s.append(cdef);
+    put(s, `<path d="${hd}" fill="${LG(s, [[0, '#1c2254'], [.5, '#12163a'], [1, '#0a0e28']])}"/>`);
+    const felsM = put(s, `<path d="${hd}" fill="${LG(s, [[0, '#ead8b0'], [.4, '#d0b68e'], [1, '#9e866c']])}"/>`);
+    const gratP = sv('path', { d: oben + kante, fill: 'none' }); s.append(gratP); const gratL = gratP.getTotalLength(), GP = t => gratP.getPointAtLength(gratL * t);
+    const GY = Array.from({ length: 141 }, (_, q) => GP(q / 140)), OY = x => { let b = GY[0]; GY.forEach(q => { if (Math.abs(q.x - x) < Math.abs(b.x - x)) b = q; }); return b.y; }, PK = y => .45 + clamp((y - 125) / 85, 0, 1) * .95;
+    const wand = sv('g', { 'clip-path': `url(#${cid})` }); s.append(wand);
+    /* Geländefalten: weiche Schatten- und Lichtlinien, die vom Plateau nach vorn auseinanderlaufen */
+    const FALTEN = ['M126 130C116 150 92 172 40 196', 'M176 126C166 150 140 180 96 230', 'M252 122C262 150 286 184 330 230', 'M304 122C326 146 360 172 420 200', 'M70 150C50 166 26 180 0 190'];
+    put(wand, `<rect width="${W}" height="${H}" fill="${LG(s, [[0, '#201430', .38], [.75, '#201430', 0]], 0)}"/>` + `<g filter="url(#rx-weich)">` + FALTEN.map(d => `<path d="${d}" stroke="#2a1c2c" stroke-width="12" fill="none" opacity=".16" stroke-linecap="round"/>`).join('') + '</g>');
+    const wandLicht = put(wand, `<g filter="url(#rx-weich)">` + FALTEN.map(d => `<path d="${d}" stroke="#fff4d8" stroke-width="8" fill="none" opacity=".3" transform="translate(9 -2)" stroke-linecap="round"/>`).join('') + '</g>'
+      + `<path d="M298 119C306 118 312 120 316 125C324 129 328 133 336 137C344 141 348 148 358 152C368 157 372 163 384 167C396 171 408 174 420 176V194C402 190 384 184 368 176C352 168 340 160 328 150C316 141 306 131 298 119Z" fill="#fff2cc" opacity=".28"/>`
+      + [[80, 186, 46, 12], [330, 186, 40, 10], [130, 214, 50, 9], [286, 214, 44, 9]].map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#8a9460" opacity=".22"/>`).join(''));
+    const saum = put(s, `<path d="${oben}${kante}" stroke="#fff4d0" stroke-width="1.6" fill="none"/>`), mondsaum = put(s, `<path d="${oben}" stroke="#3c4888" stroke-width="1.2" fill="none"/>`);
+    /* Felsbrocken: jeder mit eigener Form (hoch, flach, breit), in Gruppen mit kleinen Begleitsteinen statt gleichmäßig verteilt;
+       helle Sonnenseite rechts, Schattenseite links; nach vorn größer */
+    const BROCKEN = (x, y, k, sd, fl, [mi, li, sh]) => { const r = RND(sd); r(); const a = (10.5 + r() * 7) * k, h = a * fl * (.85 + r() * .3), n = 5 + Math.floor(r() * 3);
+      const P = Array.from({ length: n + 1 }, (_, q) => { const an = Math.PI * (1 - q / n), rr = q === 0 || q === n ? 1 : .78 + r() * .4; return [x + Math.cos(an) * a * rr, y - Math.sin(an) * h * rr]; }), f = ([u, v]) => `${u.toFixed(1)} ${v.toFixed(1)}`;
+      const m = Math.max(1, Math.round(n * (.28 + r() * .2))), m2 = Math.min(n - 1, Math.max(m + 1, Math.round(n * (.6 + r() * .18)))), iL = [x - a * (.2 + r() * .25), y - h * (.3 + r() * .15)], iR = [x + a * (.12 + r() * .28), y - h * (.32 + r() * .16)];
+      return `<ellipse cx="${(x - a * .25).toFixed(1)}" cy="${(y + 1).toFixed(1)}" rx="${(a * 1.2).toFixed(1)}" ry="${(2.2 * k).toFixed(1)}" fill="#1a1020" opacity=".3"/><path d="M${P.map(f).join('L')}Z" fill="${mi}"/>`
+        + `<path d="M${P.slice(0, m + 1).map(f).join('L')}L${f(iL)}L${(x - a * .4).toFixed(1)} ${y.toFixed(1)}Z" fill="${sh}"/><path d="M${P.slice(m2).map(f).join('L')}L${(x + a * .35).toFixed(1)} ${y.toFixed(1)}L${f(iR)}Z" fill="${li}"/>`
+        + (r() > .45 ? `<path d="M${f(P[m])}L${f(iL)}L${(x - a * .1 + r() * a * .3).toFixed(1)} ${y.toFixed(1)}" stroke="${sh}" stroke-width=".8" fill="none" opacity=".7"/>` : ''); };
+    /* [x, y, Größe, Höhe:Breite] */
+    const BR = [[252, 170, .8, .9], [298, 164, .6, .6], [268, 166, 1.7, 1.15], [288, 175, 1.2, .5], [274, 180, .5, .7],
+      [76, 192, .6, .8], [92, 188, 1.4, .55], [114, 195, .8, 1], [158, 146, .9, .45], [172, 150, .5, .9],
+      [348, 203, .6, .6], [366, 198, 1.5, .95], [386, 205, .8, .5], [40, 180, .8, 1.1], [206, 176, 1.1, .4], [226, 198, 1.3, .7], [214, 203, .5, .9],
+      [140, 212, 1.2, .6], [326, 150, .7, .8], [246, 144, .6, .5], [16, 207, 1, .9], [310, 208, 1, .45], [190, 208, .7, 1], [124, 162, .6, .6]].sort((u, v) => u[1] - v[1]);
+    const brockenN = put(s, BR.map(([x, y, g, fl], q) => BROCKEN(x, y, PK(y) * g, q * 5 + 7, fl, ['#1a2050', '#141a44', '#2e3a78'])).join(''));
+    const brockenM = put(s, BR.map(([x, y, g, fl], q) => BROCKEN(x, y, PK(y) * g, q * 5 + 7, fl, ['#cbb594', '#f2e2be', '#8c7868'])).join(''));
+    const geroell = put(s, (() => { const r = RND(83); r(); let o2 = ''; [[270, 178], [96, 196], [366, 206], [164, 152], [222, 204]].forEach(([cx, cy]) => { for (let q = 0; q < 6; q++) { const x = cx + (r() - .5) * 46, y = cy + (r() - .2) * 10, g = (.8 + r() * 1.6) * PK(y); o2 += `<path d="M${(x - g).toFixed(1)} ${y.toFixed(1)}c0 -${g.toFixed(1)} ${(g * .5).toFixed(1)} -${(g * 1.2).toFixed(1)} ${g.toFixed(1)} -${(g * 1.1).toFixed(1)}s${g.toFixed(1)} ${(g * .5).toFixed(1)} ${g.toFixed(1)} ${(g * 1.1).toFixed(1)}Z"/>`; } }); for (let q = 0; q < 46; q++) { const x = r() * 420, top = OY(x) + 6, y = top + r() * (214 - top), g = (1 + r() * 2.4) * PK(y); o2 += `<path d="M${(x - g).toFixed(1)} ${y.toFixed(1)}c0 -${g.toFixed(1)} ${(g * .5).toFixed(1)} -${(g * 1.2).toFixed(1)} ${g.toFixed(1)} -${(g * 1.1).toFixed(1)}s${g.toFixed(1)} ${(g * .5).toFixed(1)} ${g.toFixed(1)} ${(g * 1.1).toFixed(1)}Z"/>`; } return o2; })());
+    /* Karges Buschwerk in Flecken, trockenes Gras, ein kahler Strauch an der Kante */
+    const BUSCH = (x, y, k, seed, cs) => { const r = RND(seed); r(); let o2 = `<ellipse cx="${x}" cy="${y + 1}" rx="${14 * k}" ry="${2.6 * k}" fill="#1a1020" opacity=".25"/>`; for (let q = 0; q < 22; q++) { const a = r() * Math.PI, d = r(); const bx = x + Math.cos(a) * d * 14 * k * (r() < .5 ? -1 : 1), by = y - Math.sin(a) * d * 9 * k - 2 * k; o2 += `<ellipse cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" rx="${((3 + r() * 2.5) * k).toFixed(1)}" ry="${((2.2 + r() * 1.5) * k).toFixed(1)}" fill="${cs[by < y - 5 * k ? 0 : 1]}"/>`; } return o2; };
+    const BU = [[58, 178], [96, 162], [128, 168], [70, 198], [112, 190], [150, 206], [262, 208], [322, 172], [344, 194], [378, 186], [404, 206], [22, 206], [300, 188], [166, 160], [238, 150], [44, 170], [72, 158]].map(([x, y]) => [x, y, PK(y) * .8]);
+    const bueschN = put(s, BU.map(([x, y, k], q) => BUSCH(x, y, k, q * 7 + 3, ['#141a3e', '#0a0e26'])).join(''));
+    const bueschM = put(s, BU.map(([x, y, k], q) => BUSCH(x, y, k, q * 7 + 3, q % 3 ? ['#8e9a66', '#56623e'] : ['#7c8c58', '#4a5838'])).join(''));
+    const strauch = put(s, `<path d="M307 121l-3 -13m3 13l2 -16m-2 16l7 -11m-10 -2l-4 -6m4 6l1 -7m4 -3l3 -6m-3 6l-3 -5m9 9l5 -4m-17 2l-3 -3" stroke-width="1.1" fill="none" stroke-linecap="round"/>`);
+    const trocken = put(s, (() => { const r = RND(53); r(); let o2 = ''; for (let q = 0; q < 30; q++) { const g = GP(r()), nb = 2 + Math.floor(r() * 3); for (let n2 = 0; n2 < nb; n2++) { const h = 3 + r() * 6, dx = (r() - .5) * 6; o2 += `<path d="M${(g.x + (n2 - nb / 2) * 1.4).toFixed(1)} ${(g.y + 2).toFixed(1)}q${(dx * .3).toFixed(1)} ${(-h * .6).toFixed(1)} ${dx.toFixed(1)} ${(-h - 2).toFixed(1)}" stroke-width="1.1" fill="none" stroke-linecap="round"/>`; } }
+      BR.forEach(([bx, by, g]) => { const k = PK(by) * g; [-10, 9].forEach(dx => { if (r() > .35) for (let n2 = -1; n2 <= 1; n2++) { const h = (4 + r() * 4) * Math.min(1.2, k); o2 += `<path d="M${(bx + dx * k).toFixed(1)} ${(by + 1).toFixed(1)}q${(n2 * .9).toFixed(1)} ${(-h * .6).toFixed(1)} ${(n2 * 2.2).toFixed(1)} ${(-h).toFixed(1)}" stroke-width="1" fill="none" stroke-linecap="round"/>`; } }); });
+      for (let q = 0; q < 70; q++) { const x = r() * 420, top = OY(x) + 8, y = top + r() * (218 - top), k = PK(y); for (let n2 = -2; n2 <= 2; n2++) { const h = (4 + r() * 4) * k; o2 += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}q${(n2 * .9 * k).toFixed(1)} ${(-h * .6).toFixed(1)} ${(n2 * 2.2 * k).toFixed(1)} ${(-h).toFixed(1)}" stroke-width="${(.8 + .4 * k).toFixed(1)}" fill="none" stroke-linecap="round"/>`; } } return o2; })());
+    /* Kreuze: drei gleiche Kreuze oben auf dem Plateau, mit leicht ungleichen Abständen */
+    /* Kreuze: grob behauene, oft gebrauchte Balken – leicht schief, ungleich dick, mit rissigen, schräg abgesägten Enden.
+       Alle drei etwa gleich groß, aber keines wie das andere. [x, y, Höhe, Balkenlänge, Dicke, Neigung, Balkenschräge, Versatz, Zufall] */
+    const KS = [[142, 134, 91, 52, 7, -2.2, 2.4, -2, 5], [216, 130, 93, 56, 7.5, 1.5, -1.8, 3, 9], [298, 127, 89, 54, 7, -.9, 2.8, 1, 13]];
+    const BALKEN = ([x, y, h, w, b, lean, tilt, off, sd]) => { const r = RND(sd); r(); const j = a => (r() - .5) * a, f = v => v.toFixed(1), pts = A => A.map(q => f(q[0]) + ' ' + f(q[1])).join('L');
+      const Lk = [], Rk = []; for (let q = 0; q <= 8; q++) { const t = q / 8, bw = b / 2 + .9 - t * 1.4 + j(.9), sw = Math.sin(t * 5 + sd) * .7; Lk.push([-bw + sw, -t * h]); Rk.push([bw + sw, -t * h]); }
+      Lk[8][1] += 1.5 + r() * 2.5; Rk[8][1] -= r() * 1.5;
+      const post = 'M' + pts(Lk) + 'L' + pts(Rk.reverse()) + 'Z', by = -h * .76, th = b * .85, c = by + th / 2, T = [], B = [];
+      for (let q = 0; q <= 6; q++) { const u = -w / 2 + off + w * q / 6; T.push([u, by + j(1) + (q === 0 || q === 6 ? .8 : 0)]); B.push([u + (q === 0 ? 1.5 + r() * 2.5 : q === 6 ? -1 - r() * 2.5 : 0), by + th + j(1) + (q === 3 ? .8 : 0)]); }
+      const bar = 'M' + pts(T) + 'L' + pts(B.reverse()) + 'Z', rad = lean * Math.PI / 180;
+      return { tf: `translate(${x} ${y}) rotate(${lean})`, bt: `rotate(${tilt} ${off} ${f(c)})`, post, bar,
+        grain: `M${f(-b * .15)} ${f(-h * .08)}q1 ${f(-h * .2)} -.5 ${f(-h * .4)}M${f(b * .2)} ${f(-h * .28)}q-1 ${f(-h * .15)} .4 ${f(-h * .3)}M${f(-b * .1)} ${f(-h * .82)}l.6 ${f(-h * .14)}M${f(j(1.5))} ${f(-h + 1)}l${f(j(1.2))} ${f(6 + r() * 5)}`,
+        risse: `M${f(-w / 2 + off + 1)} ${f(c)}l${f(5 + r() * 5)} ${f(j(1.2))}M${f(w / 2 + off - 1)} ${f(c - 1)}l${f(-4 - r() * 6)} ${f(j(1.4))}M${f(off - w * .28)} ${f(by + 1)}l${f(6 + r() * 4)} .6`,
+        cx: x + Math.sin(rad) * h * .76 + off * Math.cos(rad), cy: y - Math.cos(rad) * h * .76 + off * Math.sin(rad) }; };
+    const KB = KS.map(BALKEN), FORM = (k, at = '') => `<g transform="${k.tf}"><path d="${k.post}" ${at}/><path d="${k.bar}" transform="${k.bt}" ${at}/></g>`;
+    /* Fuß jedes Kreuzes: Schatten, aufgeworfene Erde und Keilsteine, damit es fest im Boden steht */
+    put(s, KS.map(([x, y, h, w, b]) => `<ellipse cx="${x - 4}" cy="${y + 1.5}" rx="13" ry="3" fill="#1a1020" opacity=".4"/>`).join(''));
+    const rand = put(s, KB.map(k => FORM(k, 'fill="#ffe8b0"')).join(''), { transform: 'translate(1.5 -.4)' });
+    const mondrand = put(s, KB.map(k => FORM(k, 'fill="#8a9ad8"')).join(''), { transform: 'translate(-1.1 0)' });
+    const kreuze = put(s, KB.map(k => FORM(k)).join(''));
+    const holz = put(s, KB.map(k => `<g transform="${k.tf}"><path d="${k.grain}" stroke="#140a06" stroke-width=".9" fill="none" opacity=".75"/><path d="${k.risse}" stroke="#140a06" stroke-width=".9" fill="none" opacity=".8" transform="${k.bt}"/><path d="${k.grain}" stroke="#8a6a48" stroke-width=".6" fill="none" opacity=".5" transform="translate(1.1 0)"/></g>`).join(''));
+    const schatten = put(s, '');
+    const keile = put(s, KS.map(([x, y, h, w, b]) => `<path d="M${x - 9} ${y + 2}c0 -5 3 -7 6 -6s4 3 3 6ZM${x + 3} ${y + 2}c0 -4 2 -6 5 -5s4 2 4 5ZM${x - 3} ${y + 3}c1 -3 3 -4 5 -3s2 2 2 3Z"/>`).join(''));
+    /* Tuch */
+    const lein = LG(s, [[0, '#d9d2e2'], [.35, '#f6f2ea'], [.75, '#fffaf0'], [1, '#ffe6b4']], 0), leinD = LG(s, [[0, '#c4bcd2'], [.6, '#e8e2dc'], [1, '#f8eedc']], 0);
+    /* Leinentuch über dem Querbalken: zwei Bahnen, jede mit eigenem Fall (Breite, Länge, Schwung, Zahl und Tiefe der Falten, Saum).
+       Ortskoordinaten: x = 0 ist die Kreuzmitte, y = 0 die Oberkante des Querbalkens. */
+    const BAHN = (sg, [xo, len, flare, n, drift, tilt, tiefe], seed) => { const r = RND(seed); r(); const xi = sg * 4.5, xa = sg * xo, y0 = 2, bi = [xi + drift, len + tilt / 2], bo = [xa + sg * flare + drift, len - tilt / 2];
+      const P = Array.from({ length: n + 1 }, (_, q) => { const t = q / n; return [bo[0] + (bi[0] - bo[0]) * t + (q && q < n ? (r() - .5) * 2.4 : 0), bo[1] + (bi[1] - bo[1]) * t + (q && q < n ? (r() - .5) * 3 : 0)]; });
+      let d = `M${xi} ${y0}L${xa} ${y0}C${(xa + sg * flare * .15).toFixed(1)} ${(len * .4).toFixed(1)} ${(bo[0] - sg * flare * .2).toFixed(1)} ${(len * .8).toFixed(1)} ${bo[0].toFixed(1)} ${bo[1].toFixed(1)}`;
+      for (let q = 1; q <= n; q++) d += `Q${((P[q - 1][0] + P[q][0]) / 2).toFixed(1)} ${((P[q - 1][1] + P[q][1]) / 2 + (q % 2 ? 3.2 : -2.2)).toFixed(1)} ${P[q][0].toFixed(1)} ${P[q][1].toFixed(1)}`;
+      d += `C${(bi[0] - drift * .3).toFixed(1)} ${(len * .7).toFixed(1)} ${xi} ${(len * .4).toFixed(1)} ${xi} ${y0}Z`;
+      let f = ''; for (let q = 1; q < n; q++) { const tx0 = xi + (xa - xi) * (1 - q / n), c = sg * tiefe * (.6 + r() * .8) * (q % 2 ? 1 : -.6), fd = `M${tx0.toFixed(1)} ${y0 + 1}C${(tx0 + c).toFixed(1)} ${(len * .35).toFixed(1)} ${(P[q][0] - c * .6).toFixed(1)} ${(len * .7).toFixed(1)} ${P[q][0].toFixed(1)} ${(P[q][1] - 1).toFixed(1)}`;
+        f += `<path d="${fd}" stroke="#c9bfd6" stroke-width="${(1.2 + r() * .9).toFixed(1)}" fill="none"/><path d="${fd}" stroke="#fff" stroke-width="1" fill="none" opacity=".85" transform="translate(${1.4 * sg} 0)"/>`; }
+      const kante = sg > 0 ? `<path d="M${xa} ${y0}C${(xa + flare * .15).toFixed(1)} ${(len * .4).toFixed(1)} ${(bo[0] - flare * .2).toFixed(1)} ${(len * .8).toFixed(1)} ${bo[0].toFixed(1)} ${bo[1].toFixed(1)}" stroke="#ffdc98" stroke-width="1.5" fill="none"/>` : '';
+      return `<path d="${d}" fill="${lein}"/>` + f + kante; };
+    const TUECHER = [
+      [[23, 54, 9, 4, -2, 3, 2], [22, 49, 11, 3, 2, -4, 3]],     /* links etwas länger, rechts drei breite Falten */
+      [[22, 51, 7, 4, 1, -2, 2.6], [23, 54, 8, 4, 2, 3, 2.6]],   /* beide Bahnen fast gleich, eng gefältelt */
+      [[22, 47, 6, 3, -1, -3, 2.8], [24, 57, 9, 5, 2, 4, 2]]];   /* links kürzer, rechts länger mit feinen Falten */
+    const tuch = sv('g', { style: 'transition:opacity 1.4s' }); s.append(tuch); const bahnen = [];
+    KS.forEach(([x, y, h], i) => { const [pl, pr] = TUECHER[i], g = put(tuch, `<path d="M${-pl[0] - 3} 4C${-pl[0] * .5} -6 ${pr[0] * .5} -6 ${pr[0] + 3} 4C${pr[0] * .5} 1 ${-pl[0] * .5} 1 ${-pl[0] - 3} 4Z" fill="${leinD}"/>`, { transform: `translate(${KB[i].cx.toFixed(1)} ${KB[i].cy.toFixed(1)}) rotate(${(KS[i][6] * .7).toFixed(1)})` });
+      bahnen.push([put(g, BAHN(-1, pl, 11 + i * 5), { style: 'transform-box:fill-box;transform-origin:top center' }), 1.4 + i * .2, i * 1.1], [put(g, BAHN(1, pr, 23 + i * 7), { style: 'transform-box:fill-box;transform-origin:top center' }), 1.8 - i * .2, i * 1.1 + .7]);
+      put(g, `<path d="M${-pl[0] - 1} 3C${-pl[0] * .5} -5 ${pr[0] * .5} -5 ${pr[0] + 1} 3C${pr[0] * .5} -1 ${-pl[0] * .5} -1 ${-pl[0] - 1} 3Z" fill="${lein}"/><path d="M${-pl[0] + 1} 1.5C${-pl[0] * .5} -4 ${pr[0] * .5} -4 ${pr[0] - 1} 1.5" stroke="#fff" stroke-width="1.3" fill="none"/>`); });
+    if (!REDUCED) { let t = 0; ctx.add({ tick(dt) { t += dt; bahnen.forEach(([b, a, ph]) => { b.style.transform = `skewX(${(a * Math.sin(t * 1.1 + ph)).toFixed(2)}deg)`; }); } }); }
+    /* Vordergrund: Gras als klare Silhouette, Blumen im Licht */
+    const vg = 'M0 230V210C30 204 60 206 90 212S150 220 190 216S260 206 300 210S380 220 420 212V230Z';
+    const vorn = sv('path', { d: vg }); s.append(vorn);
+    const halme = put(s, (() => { const r = RND(5); r(); let o2 = ''; for (let i = 0; i < 120; i++) { const x = r() * 420, h = 6 + r() * 14, y = 214 + r() * 16; o2 += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}q${(r() * 6 - 3).toFixed(1)} ${(-h * .6).toFixed(1)} ${(r() * 8 - 4).toFixed(1)} ${(-h).toFixed(1)}" stroke-width="1.3" fill="none"/>`; } return o2; })());
+    const blumen = put(s, (() => { const r = RND(12); r(); let o2 = ''; for (let i = 0; i < 26; i++) { const x = 8 + r() * 404, y = 212 + r() * 14, c = ['#fff6e0', '#ffd25a', '#ff8fb0', '#c8a8ff'][i % 4], k = .8 + r() * .6;
+      o2 += `<path d="M${x.toFixed(1)} ${(y + 10).toFixed(1)}q1 -6 0 -10" stroke="#3a5a2a" stroke-width="1.2" fill="none"/>` + [0, 72, 144, 216, 288].map(a => `<ellipse cx="${(x + 2.4 * k * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(y + 2.4 * k * Math.sin(a * Math.PI / 180)).toFixed(1)}" rx="${(2 * k).toFixed(1)}" ry="${(1.4 * k).toFixed(1)}" fill="${c}" transform="rotate(${a} ${(x + 2.4 * k * Math.cos(a * Math.PI / 180)).toFixed(1)} ${(y + 2.4 * k * Math.sin(a * Math.PI / 180)).toFixed(1)})"/>`).join('') + `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.2 * k).toFixed(1)}" fill="#e8a020"/>`; } return o2; })(), { style: 'transition:opacity 1.4s' });
+    const vogel = (x, y, k) => `<path d="M${x - 7 * k} ${y - 2 * k}q${4 * k} ${-4 * k} ${7 * k} ${2 * k}q${3 * k} ${-6 * k} ${7 * k} ${-2 * k}" stroke="#3a2a3a" stroke-width="${1.4 * k}" fill="none" stroke-linecap="round"/>`;
+    const voegel = put(s, vogel(58, 72, 1.2) + vogel(80, 62, .9) + vogel(346, 34, 1));
+    if (!REDUCED) { let t = 0; ctx.add({ tick(dt) { t += dt; voegel.setAttribute('transform', `translate(${(8 * Math.sin(t * .4)).toFixed(1)} ${(3 * Math.sin(t * .9)).toFixed(1)})`); } }); }
+    const set = v => { const k = v / 10, e = k * k * (3 - 2 * k);
+      himM.setAttribute('opacity', e.toFixed(2)); sterne.setAttribute('opacity', clamp(1 - k * 1.6, 0, 1).toFixed(2)); mond.setAttribute('opacity', clamp(1 - k * 1.3, 0, 1).toFixed(2));
+      wolkN.setAttribute('opacity', (1 - e).toFixed(2)); wolkM.setAttribute('opacity', e.toFixed(2));
+      sonne.setAttribute('transform', `translate(${SX} ${(206 - 110 * e).toFixed(1)})`); sonne.setAttribute('opacity', clamp(k * 1.4, 0, 1).toFixed(2)); strahlen.setAttribute('opacity', clamp((k - .4) * 1.7, 0, 1).toFixed(2));
+      fern.setAttribute('fill', LERPC('#1e2656', '#a79ac4', e)); stadt.setAttribute('fill', LERPC('#161c48', '#8e80ae', e)); fenster.setAttribute('opacity', (1 - e).toFixed(2)); mitte.setAttribute('fill', LERPC('#141b44', '#7c6a98', e));
+      felsM.setAttribute('opacity', e.toFixed(2)); wandLicht.setAttribute('opacity', e.toFixed(2)); saum.setAttribute('opacity', e.toFixed(2)); mondsaum.setAttribute('opacity', (1 - e).toFixed(2)); brockenM.setAttribute('opacity', e.toFixed(2)); bueschM.setAttribute('opacity', e.toFixed(2)); geroell.setAttribute('fill', LERPC('#161a40', '#b8a48c', e)); strauch.setAttribute('stroke', LERPC('#0a0e26', '#5a4a3c', e)); trocken.setAttribute('stroke', LERPC('#10143a', '#a89a5c', e)); keile.setAttribute('fill', LERPC('#10142e', '#8a7672', e));
+      kreuze.setAttribute('fill', LERPC('#05071a', '#3a2418', e)); rand.setAttribute('opacity', e.toFixed(2)); holz.setAttribute('opacity', e.toFixed(2)); mondrand.setAttribute('opacity', (1 - e).toFixed(2)); schatten.setAttribute('opacity', 0);
+      vorn.setAttribute('fill', LERPC('#070a1e', '#2a2034', e)); halme.setAttribute('stroke', LERPC('#0c1028', '#3c3048', e)); voegel.setAttribute('opacity', v >= 9 ? 1 : 0);
+      tuch.style.opacity = v === 10 ? 1 : 0; blumen.style.opacity = v >= 8 ? 1 : 0;
+      ctx.cap(v === 0 ? 'Karfreitag: Jesus stirbt am Kreuz wie ein Verbrecher, einer von vielen.' : v < 10 ? 'Am dritten Tag, früh am Morgen …' : 'Ostern: Der Tod hat nicht das letzte Wort. Weiße Tücher sind in vielen Kirchen das Zeichen dafür.'); };
+    slider(ctx, { label: o.label || 'Ostermorgen', min: 0, max: 10, step: 1, value: 0, fmt: v => v === 0 ? 'Karfreitag' : v === 10 ? 'Ostern' : '…', on: set }); set(0);
+    return s;
+  },
+});
 /* ===================== Religion 9 ===================== */
 BLOCKS = ['Verantwortlich entscheiden', 'Jesus von Nazaret', 'Freundschaft, Partnerschaft, Liebe', 'Christsein in Bedrängnis', 'Jüdischer Glaube'];
 const HEROS = { 1: ['kompass', 'Die innere Stimme hören'], 2: ['schluessel', 'Neu anfangen dürfen', 'abend'], 3: ['baumpaar', 'Liebe ist stark wie der Tod.', 'tag'], 4: ['kerze', 'Ein Licht, das niemand auslöschen kann.'], 5: ['menora', 'Die Wurzel, die uns trägt', 'abend'] };
@@ -1994,7 +2383,7 @@ const KURS = [
     FO('a32', { q: 'Umkehr hat Schritte. Bringe sie in eine sinnvolle Reihenfolge.', how: 'Schiebe den Regler.',
       sz: ['zeit', { label: 'Schritt', ev: [['1', 'kompass', 'Schuld erkennen'], ['2', 'herz', 'Bereuen'], ['3', 'brief', 'Um Verzeihung bitten'], ['4', 'zahnraeder', 'Wiedergutmachen'], ['5', 'sonne', 'Neu anfangen']] }],
       ui: RF(['Schuld erkennen', 'Bereuen', 'Um Verzeihung bitten', 'Wiedergutmachen, so gut es geht', 'Neu anfangen'], 'Umkehr heißt auf Griechisch „metanoia“: umdenken, neu ausrichten.') }),
-    FO('a33', { q: 'In Collodis Roman „Pinocchio“ (1883) wächst der Holzpuppe bei jeder Lüge die Nase, und eine sprechende Grille mahnt ihn. Am Ende sorgt er für seinen alten Vater und wird ein echter Junge. Was zeigt die Geschichte?', how: 'Tippe auf „Verwandeln“.',
+    FO('a33', { q: 'In Collodis Roman „Pinocchio“ (1883) wächst der Holzpuppe die Nase, wenn sie lügt, und eine sprechende Grille mahnt ihn. Am Ende sorgt er für seinen alten Vater und wird ein echter Junge. Was zeigt die Geschichte?', how: 'Tippe auf „Verwandeln“.',
       sz: ['wandel', { marke: 'Literatur: Carlo Collodi', a: ['keule', 'Holzpuppe'], b: ['herz', 'echter Junge'], btn: 'Verantwortung übernehmen', cap: 'Wer Verantwortung übernimmt, wird ein ganzer Mensch.' }],
       ui: MC('Das Gewissen meldet sich, auch wenn man es überhören will. Wer Verantwortung übernimmt, wird ein ganzer Mensch.', [['Lügen ist harmlos.', 'Die Nase zeigt: Lügen werden sichtbar.'], ['Man soll nie auf andere hören.', 'Pinocchio gerät gerade in Not, weil er nicht hört.']], 'Die Grille ist ein Bild für das Gewissen: leise, aber beharrlich.') }),
     FO('a34', { q: 'Gibt es Schuld, die man nicht wiedergutmachen kann? Was bleibt dann nach christlichem Glauben?', how: 'Schiebe den Regler.',
@@ -2041,7 +2430,7 @@ const KURS = [
     FO('b33', { q: 'Was passt zu Jesus, was nicht?', how: 'Tippe auf die Bilder.',
       sz: ['tap', { items: [['krug', 'heilt', 'Er berührt sogar Aussätzige.'], ['brot', 'isst mit', 'Er isst mit Zöllnern.'], ['schluessel', 'vergibt', 'Deine Sünden sind dir vergeben.']] }],
       ui: KL(['passt zu Jesus', 'passt nicht'], [['Er berührt einen Aussätzigen.', 0], ['Er isst mit Zöllnern und Sündern.', 0], ['Er vergibt Sünden.', 0], ['Er meidet Kranke, um rein zu bleiben.', 1], ['Er verurteilt Sünder ohne Gnade.', 1]], 'In Jesu Taten wird sichtbar, wie Gott ist.') }),
-    FO('b34', { q: '„Der Menschensohn ist nicht gekommen, dass er sich dienen lasse, sondern dass er diene und gebe sein Leben zur Erlösung für viele“ (Mk 10,45, Luther 1912). Wie zeigt sich Jesu Macht?', how: 'Tippe auf „Wiegen“.',
+    FO('b34', { q: 'Der Menschensohn ist nicht gekommen, um sich dienen zu lassen, sondern um zu dienen und sein Leben für viele hinzugeben (nach Mk 10,45). Wie zeigt sich Jesu Macht?', how: 'Tippe auf „Wiegen“.',
       sz: ['waage', { l: ['krone', 'herrschen'], r: ['krug', 'dienen'], schwer: 'r', cap: 'Wer groß sein will, soll Diener aller sein.' }],
       ui: MC('Im Dienen und in der Hingabe, nicht im Herrschen', [['In Reichtum und Palästen', 'Jesus hatte nichts, wohin er sein Haupt legen konnte.'], ['In Kriegen gegen Rom', 'Jesus lehnte Gewalt ab.']], 'Diese Umkehrung der Macht ist der Kern seiner Botschaft.') }),
   ]),
