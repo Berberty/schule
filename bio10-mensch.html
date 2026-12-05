@@ -1536,6 +1536,12 @@ function artEye(g, x, y, r, iris = '#5a3a1a', schlitz = false) {
 function furStrokes(g, pts, c, len = 5, w = 0.9, a = 0.5) { pts.forEach(([x, y, ang]) => { const r = ang * Math.PI / 180; g.append(ml(`M${x} ${y}l${(len * Math.cos(r)).toFixed(1)} ${(len * Math.sin(r)).toFixed(1)}`, c, w, `opacity:${a}`)); }); }
 
 /* Beschneidungspfad: alles innerhalb der Form d */
+/* Lider mit Wimpern vor der Hornhaut (Auge im Schnitt, Vorderseite bei x = 168): Das Auge sitzt geschützt in der Augenhöhle */
+function eyeLids(sk) {
+  const L = sv('g'), lid = 'M211 27C190 31 168 52 159 78C158.4 82.4 163 85 167.4 82.6C174 72 184 62 198 54C204 46 208 37 211 27Z';
+  L.append(sv('path', { d: lid, fill: sk }), sv('path', { d: 'M159.6 78C163 62 177 44 196 33', style: 'fill:none;stroke:#fff;stroke-width:1.2;stroke-linecap:round;opacity:.3' }), sv('path', { d: 'M160 78q-9 -2 -13 -9M160.6 80.6q-9 1 -15 -3M162 82.6q-7 3 -13 2', style: 'fill:none;stroke:#3a2416;stroke-width:1.1;stroke-linecap:round' }));
+  const L2 = sv('g', { transform: 'translate(0 224) scale(1 -1)' }); L2.append(sv('path', { d: lid, fill: sk }), sv('path', { d: 'M160 78q-7 -1 -10 -6M161 81q-7 1 -11 -1', style: 'fill:none;stroke:#3a2416;stroke-width:1;stroke-linecap:round' })); return [L, L2];
+}
 function clipOf(root, d) { root = root.ownerSVGElement || root; const id = (root.id0 || 'b') + 'c' + (GRN++), c = sv('clipPath', { id }); c.append(sv('path', { d })); defsOf(root).append(c); return `url(#${id})`; }
 /* Form mit Verlauf, Zeichnungen und Schattierung, die nicht über den Rand ragen */
 function shaped(g, d, fill, inner = [], stroke = 'rgba(8,14,34,.9)', w = 1.2) {
@@ -1840,15 +1846,22 @@ function artHare(g) {
     legs[1].setAttribute('d', F(12, 4, 80 + 30 * st, -20, 2.6)); legs[2].setAttribute('d', F(14, 4, 70 + 36 * st, -18, 3)); };
 }
 /* Lunge von vorn: Luftröhre mit Knorpelspangen, Bronchienbaum, rechter Flügel mit drei, linker mit zwei Lappen (Ursprung: Gabelung der Luftröhre) */
-function artLungs(g, cx, cy, s = 1) {
-  const R = g.ownerSVGElement || g, w = sv('g', { transform: `translate(${cx} ${cy}) scale(${s})` }), lf = rgrad(R, [[0, '#ffd0da'], [0.6, '#f29aae'], [1, '#c45a74']], 0.45, 0.35, 0.8);
-  const Lr = 'M-8 -40C-30 -44 -54 -10 -60 40C-64 76 -50 96 -30 94C-14 92 -8 80 -6 60Z', Ll = 'M8 -40C30 -44 54 -10 60 40C64 76 50 96 30 94C18 92 12 86 10 74C22 66 22 50 10 44Z';
-  shaped(w, Lr, lf, [ml('M-58 26C-44 20 -24 22 -8 16', '#b04a64', 1.1, 'opacity:.8'), ml('M-48 60C-36 50 -20 44 -8 40', '#b04a64', 1.1, 'opacity:.8')], '#8a3450', 1.2);
-  shaped(w, Ll, lf, [ml('M58 40C44 30 26 22 10 16', '#b04a64', 1.1, 'opacity:.8')], '#8a3450', 1.2);
-  const br = (d, wd) => w.append(ml(d, '#a8b4cc', wd + 1.6), ml(d, '#eef2fa', wd));
-  br('M0 -86V-6', 7); for (let y = -82; y < -8; y += 6) w.append(ml(`M-3.4 ${y}h6.8`, '#b8c4dc', 1.4));
-  br('M0 -6Q-10 0 -22 12', 5); br('M0 -6Q10 0 22 12', 5);
-  [['M-22 12L-36 6', 3], ['M-22 12L-40 30', 3], ['M-22 12L-26 46', 3], ['M22 12L38 14', 3], ['M22 12L30 48', 3], ['M-36 6L-46 0M-36 6L-44 14', 1.6], ['M-40 30L-52 34M-40 30L-46 44', 1.6], ['M-26 46L-36 62M-26 46L-22 66', 1.6], ['M38 14L50 10M38 14L48 26', 1.6], ['M30 48L44 58M30 48L30 70', 1.6]].forEach(([d, wd]) => br(d, wd));
+/* Lunge von vorne (selbst gezeichnet): rechter Lungenflügel (im Bild links) mit drei Lappen, linker mit zwei Lappen und Herzbucht;
+   Luftröhre mit 18 Knorpelspangen (16 bis 20 sind es), rechter Hauptbronchus steiler und kürzer als der linke, verzweigter Bronchialbaum bis zu den Lungenbläschen; der linke Flügel ist schmaler (Herz).
+   Luftröhre oben bei y = −86, Gabelung bei 0,−6, Flügel etwa x ±60, y −46 … 94. o.gap rückt die Flügel auseinander (Platz für das Herz), o.noTrachea lässt Luftröhre und Hauptbronchien weg. */
+function artLungs(g, cx, cy, s = 1, o = {}) {
+  const R = g.ownerSVGElement || g, w = sv('g', { transform: `translate(${cx} ${cy}) scale(${s})` }), gap = o.gap || 0, lf = rgrad(R, [[0, '#ffd6de'], [0.55, '#f4a2b4'], [1, '#c2566f']], 0.42, 0.3, 0.85);
+  const Lr = 'M-9 -42C-12 -50 -26 -48 -34 -36C-48 -18 -56 6 -59 34C-62 58 -62 78 -57 92C-44 84 -24 80 -8 86C-6 60 -6 10 -9 -42Z', Ll = 'M9 -42C12 -50 25 -48 32 -36C45 -18 52 6 55 34C58 58 58 80 54 94C44 87 34 84 27 88C23 80 31 71 29 59C27 46 12 42 9 30C7 6 7 -20 9 -42Z';
+  const lobe = (d, dx, fis) => { const q = sv('g', { transform: `translate(${dx} 0)` }); shaped(q, d, lf, fis.map(f => ml(f, '#a8455e', 1, 'opacity:.7')), '#8a3450', 1.1); q.append(sv('path', { d, fill: grad(R, [[0, '#fff', 0.16], [0.4, '#fff', 0], [1, '#5a1228', 0.22]], 0.8, 1) })); w.append(q); return q; };
+  const qr = lobe(Lr, -gap, ['M-57 30C-42 22 -24 22 -8 14', 'M-52 70C-38 56 -22 46 -8 42']), ql = lobe(Ll, gap, ['M54 46C40 33 24 22 9 13']);
+  /* Bronchialbaum: jede Verzweigung etwas kürzer und dünner, an den Enden Lungenbläschen */
+  const seg = [], tips = [], tree = (x, y, a, len, wd, d, k) => { const x2 = x + len * Math.cos(a), y2 = y + len * Math.sin(a); seg.push([x, y, x2, y2, wd]); if (d > 0) { const sp = 0.44 + 0.1 * Math.sin(k * 2.1); tree(x2, y2, a - sp, len * 0.74, wd * 0.7, d - 1, k * 2 + 1); tree(x2, y2, a + sp * 0.9, len * 0.74, wd * 0.7, d - 1, k * 2 + 2); } else tips.push([x2, y2]); };
+  const draw = (q, d) => { const t = sv('g', { 'clip-path': clipOf(R, d) }), f = v => v.toFixed(1); seg.forEach(([x, y, x2, y2, wd]) => t.append(ml(`M${f(x)} ${f(y)}L${f(x2)} ${f(y2)}`, '#a9a4c0', wd + 1.3))); seg.forEach(([x, y, x2, y2, wd]) => t.append(ml(`M${f(x)} ${f(y)}L${f(x2)} ${f(y2)}`, '#f2f4fb', wd))); tips.forEach(([x, y]) => t.append(sv('circle', { cx: f(x), cy: f(y), r: 1.7, style: 'fill:#fff0f3;opacity:.8' }))); q.append(t); seg.length = 0; tips.length = 0; };
+  const D = Math.PI / 180; tree(-14, 11, -124 * D, 20, 3.4, 3, 1); tree(-14, 11, 170 * D, 16, 3, 3, 2); tree(-14, 11, 114 * D, 22, 3.6, 3, 3); draw(qr, Lr);
+  tree(19, 6, -60 * D, 17, 3.2, 3, 4); tree(19, 6, 30 * D, 13, 2.6, 3, 5); tree(19, 6, 72 * D, 25, 3.4, 3, 6); draw(ql, Ll);
+  const br = (d, wd) => w.append(ml(d, '#a9a4c0', wd + 1.6), ml(d, '#f2f4fb', wd));
+  if (o.noTrachea) { g.append(w); return w; }
+  br(`M0 -6Q-7 2 ${-15 - gap} 11.6`, 5.6); br(`M0 -6Q10 -2 ${21 + gap} 6.6`, 4.8); br('M0 -86V-6', 7.4); for (let k = 0; k < 18; k++) w.append(ml(`M-3.6 ${(-83 + k * 4.3).toFixed(1)}q3.6 1.5 7.2 0`, '#b9c0da', 1.4));
   g.append(w); return w;
 }
 /* Hand im Figurenstil (selbst gezeichnet): Handgelenk bei 0,0, Finger zeigen nach -y, Daumen auf +x.
@@ -2407,15 +2420,20 @@ class Gait {
 const BR = [['Schimpanse', 'heute', 400], ['Australopithecus', 'vor 3 Mio. Jahren', 450], ['Homo habilis', 'vor 2 Mio. Jahren', 600], ['Homo erectus', 'vor 1 Mio. Jahren', 900], ['Neandertaler', 'vor 50 000 Jahren', 1500], ['Homo sapiens', 'heute', 1350]];
 class Brain {
   constructor(host) {
-    this.seen = {}; this.p = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Balkendiagramm: Gehirnvolumen von Schimpanse, Australopithecus, Homo habilis, Homo erectus, Neandertaler und Homo sapiens'); panel(svg, W, H);
+    this.seen = {}; this.p = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Balkendiagramm mit je einem Schädel im Profil: Gehirnvolumen von Schimpanse, Australopithecus, Homo habilis, Homo erectus, Neandertaler und Homo sapiens'); panel(svg, W, H);
     svg.append(tlab(210, 26, 'Gehirnvolumen in cm³ (Faustwerte)', 'bt2'));
-    this.bars = BR.map(([n, t, v], i) => { const y = 42 + i * 32; svg.append(tlab(18, y + 12, n, 'bt', 'start'), tlab(18, y + 25, t, 'bt', 'start')); const r = sv('rect', { x: 132, y: y + 4, width: 0, height: 18, rx: 4, fill: i === 0 ? '#8f9cc0' : i === 5 ? '#ffc94a' : '#6fe3b0' }), l = tlab(0, y + 18, v + ' cm³', 'bt', 'end'); l.style.fill = '#0d1630'; l.style.fontWeight = 700; svg.append(r, l); return { r, l, v }; });
+    /* Schädel im Profil (Blick nach links), Größe nach dem Gehirnvolumen; farbig ist der Hirnschädel-Innenraum. v Größe, f Stirn (0 fliehend … 1 steil), b Überaugenwulst, p vorspringende Schnauze, c Kinn */
+    const SK = [[0.70, 0.1, 0.9, 1, 0], [0.73, 0.2, 0.7, 0.85, 0], [0.80, 0.35, 0.6, 0.6, 0], [0.92, 0.3, 0.9, 0.45, 0], [1.08, 0.45, 0.8, 0.3, 0], [1.04, 1, 0.1, 0, 1]], F1 = v => v.toFixed(1);
+    const skull = (x, y, [v, f, b, p, c], col) => { const g = sv('g', { transform: `translate(${x} ${y})` }), Fx = -9 - 1.5 * b + (1 - f) * 2.2, Mx = -10 - 5 * p, Ux = -9.5 - 5 * p, Cx = -8.5 - 3.6 * p - (c ? 1.2 : -1.4);
+      const d = `M${F1(12 * v)} 1C${F1(12 * v)} ${F1(-6.5 * v)} ${F1(8 * v)} ${F1(-11 * v)} ${F1(2 * v)} ${F1(-11 * v)}C${F1(-4 * v)} ${F1(-11 * v)} ${F1(lerp(-6, -9.6, f))} ${F1(lerp(-8, -8.6, f) * v)} ${F1(Fx)} -3.4Q${F1(Fx - 1.6 * b)} -2.4 ${F1(Fx - 0.4 * b)} -1.2L-8.8 -0.2L${F1(-9.2 - 1.6 * p)} 1.8L${F1(Mx)} 5.2L${F1(Ux)} 7.4L${F1(Ux + 0.7)} 8.8L${F1(Cx)} 11.4C${F1(Cx + 0.6)} 13 ${F1(Cx + 4)} 13.2 ${F1(Cx + 6)} 12.4L3.2 10.6L4.6 4.8C7 5.6 ${F1(10 * v)} 5.4 ${F1(12 * v)} 1Z`;
+      g.append(sv('path', { d, style: `fill:${BC.bone};stroke:#0d1630;stroke-width:.9;stroke-linejoin:round` }), sv('ellipse', { cx: F1(3.2 * v), cy: F1(-4.4 * v), rx: F1(7.8 * v), ry: F1(5.5 * v), transform: `rotate(-6 ${F1(3.2 * v)} ${F1(-4.4 * v)})`, style: `fill:${col};opacity:.9` }), sv('ellipse', { cx: -6, cy: 0.2, rx: 1.7, ry: 1.9, fill: '#2a2f45' }), ml(`M${F1(Ux + 0.5)} 7.7L-1.4 7.2`, '#0d1630', 0.6), ml(`M${F1(Ux + 1.6)} 6.6v2M${F1(Ux + 3.4)} 6.5v2M${F1(Ux + 5.2)} 6.4v2`, '#0d1630', 0.4)); return g; };
+    this.bars = BR.map(([n, t, v], i) => { const y = 42 + i * 32, col = i === 0 ? '#8f9cc0' : i === 5 ? '#ffc94a' : '#6fe3b0'; svg.append(tlab(14, y + 12, n, 'bt', 'start'), tlab(14, y + 25, t, 'bt', 'start'), skull(132, y + 12, SK[i], col)); const r = sv('rect', { x: 152, y: y + 4, width: 0, height: 18, rx: 4, fill: col }), l = tlab(0, y + 18, v + ' cm³', 'bt', 'end'); l.style.fill = '#0d1630'; l.style.fontWeight = 700; svg.append(r, l); return { r, l, v }; });
     this.tick(0);
   }
   fill() { this.all = 1; this.p = 1; }
   tick(dt) {
     this.p = Math.min(1, this.p + Math.min(dt, 0.05) / 1.5); const e = ease(this.p);
-    this.bars.forEach(b => { const w = b.v / 1500 * 262 * e; b.r.setAttribute('width', w.toFixed(1)); b.l.setAttribute('x', (132 + w - 6).toFixed(1)); b.l.style.opacity = this.p > 0.9 ? 1 : 0; });
+    this.bars.forEach(b => { const w = b.v / 1500 * 250 * e; b.r.setAttribute('width', w.toFixed(1)); b.l.setAttribute('x', (152 + w - 6).toFixed(1)); b.l.style.opacity = this.p > 0.9 ? 1 : 0; });
   }
   destroy() { this.svg.remove(); }
 }
