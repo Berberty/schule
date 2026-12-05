@@ -1536,6 +1536,12 @@ function artEye(g, x, y, r, iris = '#5a3a1a', schlitz = false) {
 function furStrokes(g, pts, c, len = 5, w = 0.9, a = 0.5) { pts.forEach(([x, y, ang]) => { const r = ang * Math.PI / 180; g.append(ml(`M${x} ${y}l${(len * Math.cos(r)).toFixed(1)} ${(len * Math.sin(r)).toFixed(1)}`, c, w, `opacity:${a}`)); }); }
 
 /* Beschneidungspfad: alles innerhalb der Form d */
+/* Lider mit Wimpern vor der Hornhaut (Auge im Schnitt, Vorderseite bei x = 168): Das Auge sitzt geschützt in der Augenhöhle */
+function eyeLids(sk) {
+  const L = sv('g'), lid = 'M211 27C190 31 168 52 159 78C158.4 82.4 163 85 167.4 82.6C174 72 184 62 198 54C204 46 208 37 211 27Z';
+  L.append(sv('path', { d: lid, fill: sk }), sv('path', { d: 'M159.6 78C163 62 177 44 196 33', style: 'fill:none;stroke:#fff;stroke-width:1.2;stroke-linecap:round;opacity:.3' }), sv('path', { d: 'M160 78q-9 -2 -13 -9M160.6 80.6q-9 1 -15 -3M162 82.6q-7 3 -13 2', style: 'fill:none;stroke:#3a2416;stroke-width:1.1;stroke-linecap:round' }));
+  const L2 = sv('g', { transform: 'translate(0 224) scale(1 -1)' }); L2.append(sv('path', { d: lid, fill: sk }), sv('path', { d: 'M160 78q-7 -1 -10 -6M161 81q-7 1 -11 -1', style: 'fill:none;stroke:#3a2416;stroke-width:1;stroke-linecap:round' })); return [L, L2];
+}
 function clipOf(root, d) { root = root.ownerSVGElement || root; const id = (root.id0 || 'b') + 'c' + (GRN++), c = sv('clipPath', { id }); c.append(sv('path', { d })); defsOf(root).append(c); return `url(#${id})`; }
 /* Form mit Verlauf, Zeichnungen und Schattierung, die nicht über den Rand ragen */
 function shaped(g, d, fill, inner = [], stroke = 'rgba(8,14,34,.9)', w = 1.2) {
@@ -1840,15 +1846,22 @@ function artHare(g) {
     legs[1].setAttribute('d', F(12, 4, 80 + 30 * st, -20, 2.6)); legs[2].setAttribute('d', F(14, 4, 70 + 36 * st, -18, 3)); };
 }
 /* Lunge von vorn: Luftröhre mit Knorpelspangen, Bronchienbaum, rechter Flügel mit drei, linker mit zwei Lappen (Ursprung: Gabelung der Luftröhre) */
-function artLungs(g, cx, cy, s = 1) {
-  const R = g.ownerSVGElement || g, w = sv('g', { transform: `translate(${cx} ${cy}) scale(${s})` }), lf = rgrad(R, [[0, '#ffd0da'], [0.6, '#f29aae'], [1, '#c45a74']], 0.45, 0.35, 0.8);
-  const Lr = 'M-8 -40C-30 -44 -54 -10 -60 40C-64 76 -50 96 -30 94C-14 92 -8 80 -6 60Z', Ll = 'M8 -40C30 -44 54 -10 60 40C64 76 50 96 30 94C18 92 12 86 10 74C22 66 22 50 10 44Z';
-  shaped(w, Lr, lf, [ml('M-58 26C-44 20 -24 22 -8 16', '#b04a64', 1.1, 'opacity:.8'), ml('M-48 60C-36 50 -20 44 -8 40', '#b04a64', 1.1, 'opacity:.8')], '#8a3450', 1.2);
-  shaped(w, Ll, lf, [ml('M58 40C44 30 26 22 10 16', '#b04a64', 1.1, 'opacity:.8')], '#8a3450', 1.2);
-  const br = (d, wd) => w.append(ml(d, '#a8b4cc', wd + 1.6), ml(d, '#eef2fa', wd));
-  br('M0 -86V-6', 7); for (let y = -82; y < -8; y += 6) w.append(ml(`M-3.4 ${y}h6.8`, '#b8c4dc', 1.4));
-  br('M0 -6Q-10 0 -22 12', 5); br('M0 -6Q10 0 22 12', 5);
-  [['M-22 12L-36 6', 3], ['M-22 12L-40 30', 3], ['M-22 12L-26 46', 3], ['M22 12L38 14', 3], ['M22 12L30 48', 3], ['M-36 6L-46 0M-36 6L-44 14', 1.6], ['M-40 30L-52 34M-40 30L-46 44', 1.6], ['M-26 46L-36 62M-26 46L-22 66', 1.6], ['M38 14L50 10M38 14L48 26', 1.6], ['M30 48L44 58M30 48L30 70', 1.6]].forEach(([d, wd]) => br(d, wd));
+/* Lunge von vorne (selbst gezeichnet): rechter Lungenflügel (im Bild links) mit drei Lappen, linker mit zwei Lappen und Herzbucht;
+   Luftröhre mit 18 Knorpelspangen (16 bis 20 sind es), rechter Hauptbronchus steiler und kürzer als der linke, verzweigter Bronchialbaum bis zu den Lungenbläschen; der linke Flügel ist schmaler (Herz).
+   Luftröhre oben bei y = −86, Gabelung bei 0,−6, Flügel etwa x ±60, y −46 … 94. o.gap rückt die Flügel auseinander (Platz für das Herz), o.noTrachea lässt Luftröhre und Hauptbronchien weg. */
+function artLungs(g, cx, cy, s = 1, o = {}) {
+  const R = g.ownerSVGElement || g, w = sv('g', { transform: `translate(${cx} ${cy}) scale(${s})` }), gap = o.gap || 0, lf = rgrad(R, [[0, '#ffd6de'], [0.55, '#f4a2b4'], [1, '#c2566f']], 0.42, 0.3, 0.85);
+  const Lr = 'M-9 -42C-12 -50 -26 -48 -34 -36C-48 -18 -56 6 -59 34C-62 58 -62 78 -57 92C-44 84 -24 80 -8 86C-6 60 -6 10 -9 -42Z', Ll = 'M9 -42C12 -50 25 -48 32 -36C45 -18 52 6 55 34C58 58 58 80 54 94C44 87 34 84 27 88C23 80 31 71 29 59C27 46 12 42 9 30C7 6 7 -20 9 -42Z';
+  const lobe = (d, dx, fis) => { const q = sv('g', { transform: `translate(${dx} 0)` }); shaped(q, d, lf, fis.map(f => ml(f, '#a8455e', 1, 'opacity:.7')), '#8a3450', 1.1); q.append(sv('path', { d, fill: grad(R, [[0, '#fff', 0.16], [0.4, '#fff', 0], [1, '#5a1228', 0.22]], 0.8, 1) })); w.append(q); return q; };
+  const qr = lobe(Lr, -gap, ['M-57 30C-42 22 -24 22 -8 14', 'M-52 70C-38 56 -22 46 -8 42']), ql = lobe(Ll, gap, ['M54 46C40 33 24 22 9 13']);
+  /* Bronchialbaum: jede Verzweigung etwas kürzer und dünner, an den Enden Lungenbläschen */
+  const seg = [], tips = [], tree = (x, y, a, len, wd, d, k) => { const x2 = x + len * Math.cos(a), y2 = y + len * Math.sin(a); seg.push([x, y, x2, y2, wd]); if (d > 0) { const sp = 0.44 + 0.1 * Math.sin(k * 2.1); tree(x2, y2, a - sp, len * 0.74, wd * 0.7, d - 1, k * 2 + 1); tree(x2, y2, a + sp * 0.9, len * 0.74, wd * 0.7, d - 1, k * 2 + 2); } else tips.push([x2, y2]); };
+  const draw = (q, d) => { const t = sv('g', { 'clip-path': clipOf(R, d) }), f = v => v.toFixed(1); seg.forEach(([x, y, x2, y2, wd]) => t.append(ml(`M${f(x)} ${f(y)}L${f(x2)} ${f(y2)}`, '#a9a4c0', wd + 1.3))); seg.forEach(([x, y, x2, y2, wd]) => t.append(ml(`M${f(x)} ${f(y)}L${f(x2)} ${f(y2)}`, '#f2f4fb', wd))); tips.forEach(([x, y]) => t.append(sv('circle', { cx: f(x), cy: f(y), r: 1.7, style: 'fill:#fff0f3;opacity:.8' }))); q.append(t); seg.length = 0; tips.length = 0; };
+  const D = Math.PI / 180; tree(-14, 11, -124 * D, 20, 3.4, 3, 1); tree(-14, 11, 170 * D, 16, 3, 3, 2); tree(-14, 11, 114 * D, 22, 3.6, 3, 3); draw(qr, Lr);
+  tree(19, 6, -60 * D, 17, 3.2, 3, 4); tree(19, 6, 30 * D, 13, 2.6, 3, 5); tree(19, 6, 72 * D, 25, 3.4, 3, 6); draw(ql, Ll);
+  const br = (d, wd) => w.append(ml(d, '#a9a4c0', wd + 1.6), ml(d, '#f2f4fb', wd));
+  if (o.noTrachea) { g.append(w); return w; }
+  br(`M0 -6Q-7 2 ${-15 - gap} 11.6`, 5.6); br(`M0 -6Q10 -2 ${21 + gap} 6.6`, 4.8); br('M0 -86V-6', 7.4); for (let k = 0; k < 18; k++) w.append(ml(`M-3.6 ${(-83 + k * 4.3).toFixed(1)}q3.6 1.5 7.2 0`, '#b9c0da', 1.4));
   g.append(w); return w;
 }
 /* Hand im Figurenstil (selbst gezeichnet): Handgelenk bei 0,0, Finger zeigen nach -y, Daumen auf +x.
@@ -2544,18 +2557,34 @@ class Embryo {
 /* ---------- Kondom und Pille ---------- */
 class Schutz {
   constructor(host, o = {}) {
-    this.t = 0; this.k = o.k || 0; this.seen = { ['m' + this.k]: 1 }; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Links ein Schema: Eine Hülle hält Spermienzellen und Krankheitserreger zurück. Rechts: Hormone der Pille verhindern den Eisprung'); panel(svg, W, H);
+    this.t = 0; this.k = o.k || 0; this.seen = { ['m' + this.k]: 1 }; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Links ein Schnitt: Eine dünne Hülle hält Spermienzellen und Krankheitserreger zurück. Rechts eine Packung mit 21 Tabletten; ihre Hormone verhindern im Eierstock den Eisprung'); panel(svg, W, H);
     this.G = [sv('g', { class: 'bdim' }), sv('g', { class: 'bdim' })]; svg.append(...this.G);
     const A = this.G[0], B = this.G[1];
     A.append(sv('rect', { x: 14, y: 14, width: 192, height: 190, rx: 10, class: 'tile' }), tlab(110, 40, 'Kondom', 'bt3'), tlab(110, 60, 'Hülle als Barriere', 'bt'));
-    A.append(ml('M152 70Q144 116 152 162', '#9cd8ff', 5));
-    this.sp = [0, 1, 2, 3].map(i => { const g = sv('g', {}, sv('ellipse', { rx: 3.4, ry: 2.4, fill: '#9cd8ff' }), ml('M-3 0q-4 -3 -8 0t-8 0', '#9cd8ff', 1.2)); A.append(g); return g; });
-    this.vi = [0, 1, 2].map(i => { const g = sv('g', {}, sv('circle', { r: 4.5, fill: '#ff8a7a' }), ml('M-7 0h14M0 -7v14M-5 -5l10 10M5 -5l-10 10', '#ff8a7a', 1.2)); A.append(g); return g; });
+    /* links der Hülle Flüssigkeit mit Spermienzellen und Erregern, rechts bleibt es frei */
+    A.append(sv('path', { d: 'M24 70H150Q142 117 150 164H24Z', fill: grad(svg, [[0, '#3b6fb0', 0.05], [1, '#5aa0e0', 0.3]], 1, 0) }));
+    /* die Hülle im Schnitt: dünne, durchscheinende Haut mit Glanzlinie */
+    A.append(sv('path', { d: 'M150 68Q141.6 117 150 166L154.4 166Q146 117 154.4 68Z', style: 'fill:rgba(205,232,255,.75);stroke:#9cd8ff;stroke-width:.8;stroke-linejoin:round' }), ml('M152.6 72Q145.4 117 152.6 162', '#fff', 0.8, 'opacity:.8'), ml('M158 117H166', '#8fa0c8', 0.8), tlab(169, 121, 'Hülle', 'bt', 'start'));
+    this.sp = [0, 1, 2, 3].map(() => { const g = sv('g'); A.append(g); return g; });
+    /* Krankheitserreger: zwei Viren mit Hüllstacheln, ein stäbchenförmiges Bakterium mit Geißeln */
+    const virus = () => { const g = sv('g'); let d = ''; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; d += `M${(4.2 * Math.cos(a)).toFixed(1)} ${(4.2 * Math.sin(a)).toFixed(1)}L${(6.6 * Math.cos(a)).toFixed(1)} ${(6.6 * Math.sin(a)).toFixed(1)}`; }
+      g.append(ml(d, '#ffb3a6', 0.9)); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.append(sv('circle', { cx: (6.8 * Math.cos(a)).toFixed(1), cy: (6.8 * Math.sin(a)).toFixed(1), r: 0.9, fill: '#ffd0c6' })); }
+      g.append(sv('circle', { r: 4.6, style: `fill:${rgrad(svg, [[0, '#ffc2b6'], [0.6, '#f0705e'], [1, '#a8382c']])};stroke:#6a1a12;stroke-width:.6` })); return g; };
+    const bact = () => { const g = sv('g'); g.append(ml('M-7 -1C-10 -3 -12 1 -15 -1C-17 -2.4 -19 0 -21 -1M-7 1.4C-10 4 -13 1 -16 3.4', '#f6cf86', 0.6), sv('rect', { x: -7.5, y: -3.2, width: 15, height: 6.4, rx: 3.2, style: `fill:${grad(svg, [[0, '#f8d48a'], [1, '#c98a2a']])};stroke:#6a4208;stroke-width:.6` }), ml('M-4 -1.2H3.4', '#fff', 0.8, 'opacity:.5')); return g; };
+    this.vi = [virus(), bact(), virus()]; this.vi.forEach(g => A.append(g));
     A.append(tlab(110, 182, 'hält Spermienzellen und', 'bt'), tlab(110, 197, 'Krankheitserreger zurück', 'bt'));
     B.append(sv('rect', { x: 214, y: 14, width: 192, height: 190, rx: 10, class: 'tile' }), tlab(310, 40, 'Pille', 'bt3'), tlab(310, 60, 'Hormone in Tablettenform', 'bt'));
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) B.append(sv('circle', { cx: 238 + c * 12, cy: 84 + r * 12, r: 4.4, style: 'fill:#fff;stroke:#8f9cc0;stroke-width:1' }));
-    B.append(sv('ellipse', { cx: 266, cy: 160, rx: 22, ry: 15, style: 'fill:#f7c6dc;stroke:#b8443b;stroke-width:1.4' }), sv('circle', { cx: 266, cy: 160, r: 6, style: 'fill:#fff3c4;stroke:#8a6a00;stroke-width:1' }), ml('M252 146L280 174M280 146L252 174', '#ff5a4f', 3));
-    B.append(tlab(296, 150, 'Eierstock:', 'bt', 'start'), tlab(296, 166, 'kein Eisprung', 'bt', 'start'));
+    /* Tablettenpackung: Folienkarte mit 21 Tabletten in drei Reihen, jede in einer gewölbten Blase */
+    B.append(sv('rect', { x: 234, y: 68, width: 152, height: 50, rx: 6, style: `fill:${grad(svg, [[0, '#eef2fa'], [0.45, '#aab4cc'], [0.55, '#d6dcea'], [1, '#8691ae']], 1, 1)};stroke:#4a5676;stroke-width:1` }), ml('M240 72.4H380', '#fff', 0.8, 'opacity:.6'));
+    { const blis = rgrad(svg, [[0, '#fff', 0.5], [0.7, '#fff', 0.12], [1, '#5a6686', 0.45]]), pill = rgrad(svg, [[0, '#fff'], [0.7, '#f1e9f6'], [1, '#c2b2cf']]);
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) { const cx = 250 + c * 20, cy = 79.6 + r * 13.4; B.append(sv('circle', { cx, cy, r: 5.9, style: `fill:${blis};stroke:#5a6686;stroke-width:.5` }), sv('circle', { cx, cy, r: 4, style: `fill:${pill};stroke:#8a7a9a;stroke-width:.5` }), sv('ellipse', { cx: cx - 1.2, cy: cy - 1.4, rx: 1.5, ry: 0.9, fill: '#fff', opacity: 0.8 })); } }
+    /* Hormone wirken auf den Eierstock */
+    B.append(ml('M300 121C298 132 288 142 276 148', '#c9a2e8', 1.4, 'stroke-dasharray:1 3.4'), fl('M279.6 143.6L271.6 150L281.6 151Z', '#c9a2e8', 'none', 0), tlab(304, 136, 'Hormone', 'bt', 'start'));
+    /* Eierstock mit ruhenden Eibläschen; keine Eizelle wird frei */
+    B.append(sv('path', { d: 'M236 168C235 158 244 150.6 256 150.6C270 150.6 281 157 281.6 166.6C282 176.4 271.6 183.4 258 183.4C245.4 183.4 236.8 177.6 236 168Z', style: `fill:${rgrad(svg, [[0, '#ffe0ea'], [0.6, '#f2a6c0'], [1, '#c8647e']])};stroke:#8a2e46;stroke-width:1` }));
+    [[247, 163, 3], [256, 172.6, 3.6], [266, 161, 4.2], [270.6, 172, 2.6], [244.6, 173, 2.4], [257, 158.6, 2.2]].forEach(([x, y, r]) => B.append(sv('circle', { cx: x, cy: y, r, style: 'fill:#fff3e2;stroke:#b0566e;stroke-width:.6' }), sv('circle', { cx: x, cy: y, r: r * 0.36, fill: '#e8b85a' })));
+    B.append(ml('M286 167H314', '#9aa7d0', 1.2, 'stroke-dasharray:3 3'), sv('circle', { cx: 324, cy: 167, r: 6.4, style: 'fill:none;stroke:#e8c66a;stroke-width:.8;stroke-dasharray:1.4 1.6;opacity:.7' }), sv('circle', { cx: 324, cy: 167, r: 4.2, style: 'fill:#fff3c4;stroke:#8a6a00;stroke-width:.8;opacity:.7' }), ml('M294 160L306 174M306 160L294 174', '#ff5a4f', 2.4));
+    B.append(tlab(258, 198, 'Eierstock', 'bt'), tlab(346, 186, 'kein', 'bt'), tlab(346, 199, 'Eisprung', 'bt'));
     this.rd = tlab(210, 226, '', 'bt2'); svg.append(this.rd);
     if (!o.fix) benchChips(host, 'Methode', [0, 1], this.k, v => v ? 'Pille' : 'Kondom', v => { this.k = v; this.seen['m' + v] = 1; this.mk(); });
     this.mk(); this.tick(0);
@@ -2564,9 +2593,10 @@ class Schutz {
   fill() { this.all = 1; }
   tick(dt) {
     this.t += Math.min(dt, 0.05); const t = this.t;
-    const bounce = (i, ph) => { const u = ((t * 0.5 + ph) % 1), x = u < 0.6 ? lerp(30, 140, u / 0.6) : lerp(140, 80, (u - 0.6) / 0.4); return x; };
-    this.sp.forEach((g, i) => { const x = bounce(i, i * 0.25); g.setAttribute('transform', `translate(${x.toFixed(1)} ${82 + i * 22})`); });
-    this.vi.forEach((g, i) => { const x = bounce(i, 0.12 + i * 0.3); g.setAttribute('transform', `translate(${x.toFixed(1)} ${94 + i * 26})`); });
+    /* alles schwimmt zur Hülle, prallt ab und treibt zurück */
+    const run = (ph, x0, x1) => { const u = (t * 0.32 + ph) % 1, hin = u < 0.55; return [hin ? lerp(x0, x1, u / 0.55) : lerp(x1, x0, (u - 0.55) / 0.45), hin]; };
+    this.sp.forEach((g, i) => { const [x, hin] = run(i * 0.27, 44, 142), y = 82 + i * 24 + 2 * Math.sin(t * 3 + i); artSperm(g, t * 14 + i * 2); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${hin ? 1 : -1} 1)`); });
+    this.vi.forEach((g, i) => { const [x] = run(0.14 + i * 0.31, 36, i === 1 ? 139 : 140.6), y = 94 + i * 24 + 2.4 * Math.sin(t * 2.2 + i * 2); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(i === 1 ? 10 * Math.sin(t * 2) : t * 40 % 360).toFixed(1)})`); });
   }
   destroy() { this.svg.remove(); }
 }
