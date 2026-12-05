@@ -116,17 +116,17 @@ DATEN = {
    kap('Arbeitsaufträge verstehen', 'klemmbrett', 'nennen, beschreiben, erklären, begründen, vergleichen · Fachsprache der Aufgaben'),
    kap('Sprache in Mathematik und Physik', 'messbecher', 'Zahlen, Formen, Größen, Versuche beschreiben · Passiv, man-Sätze'),
    kap('Meinung sagen', 'blasen', 'diskutieren, zustimmen, widersprechen · weil, obwohl, deshalb, Satzgefüge'),
-   kap('Fabeln und Mythen lesen', 'feder', 'Fabeln nach Äsop, Ikarus, Odysseus · Lesestrategien, Schlüsselwörter, Wörterbuch'),
-   kap('Wörter bauen', 'bausteine', 'zusammengesetzte Wörter, Vorsilben, Nachsilben, Wortfamilien · Nominalisierung'),
-   kap('Bewerbung und Formulare', 'mappe', 'Praktikum, Lebenslauf, Anträge · formelle Briefe'),
-   kap('Sprachen vergleichen', 'globus', 'Mehrsprachigkeit, Internationalismen, Satzstellung im Vergleich')]),
+   kap('Fabeln und Mythen lesen', 'feder', 'Fabeln nach Äsop, König Midas · Lesestrategien, W-Fragen, Lehre'),
+   kap('Wörter bauen', 'bausteine', 'zusammengesetzte Wörter, Vorsilben, Nachsilben · Wörter aus Griechisch und Latein'),
+   kap('Bewerbung und Formulare', 'mappe', 'Praktikum, Formulare, Lebenslauf · formelle Briefe, Sie oder du'),
+   kap('Sprachen vergleichen', 'globus', 'verwandte Wörter, falsche Freunde, Satzstellung im Vergleich · Babel')]),
  'B2': dict(titel='Bereit für die Regelklasse', lead='Sachtexte erschließen, ein Referat halten, erörtern, Gedichte verstehen, berichten und sicher schreiben.', kap=[
    kap('Sachtexte erschließen', 'zeitung', 'Nominalstil, Funktionsverbgefüge, Diagramme lesen, zusammenfassen'),
    kap('Ein Referat halten', 'mikrofon', 'gliedern, Folien gestalten, frei sprechen, Fragen beantworten'),
    kap('Erörtern', 'waage', 'These, Argument, Beispiel, Gegenargument · Konnektoren'),
-   kap('Gedichte und Balladen', 'mond', 'gemeinfreie Dichtung, Reim und Metrum, Bild und Symbol'),
-   kap('Berichten und zitieren', 'radio', 'Nachrichten, Bericht, indirekte Rede · Konjunktiv I'),
-   kap('Richtig schreiben', 'bleistift', 'Rechtschreibstrategien, Groß- und Kleinschreibung, Kommasetzung, wörtliche Rede')]),
+   kap('Gedichte und Balladen', 'mond', 'Goethe: Erlkönig, Wandrers Nachtlied · Reim, Rhythmus, Deutung'),
+   kap('Berichten und zitieren', 'radio', 'Bericht, Präteritum, indirekte Rede · Konjunktiv I, Plinius, zitieren'),
+   kap('Richtig schreiben', 'bleistift', 'das oder dass, Kommasetzung, Groß und klein · Verlängern und Ableiten')]),
 }
 STUFEN = list(DATEN)
 # Frage je Kapitel (aus dem Lernpfad, vor dem Einbau gegen die Folien geprüft); gebaute Kapitel aus zahlen.json (build.py)
@@ -147,6 +147,19 @@ FRAGEN = {
  'A2-5': 'Morgens −3 °C, mittags 5 °C: Um wie viel Grad wird es wärmer?',
  'A2-6': 'Warum hat der Watzmann sieben kleine Gipfel?',
  'A2-7': 'Sehr geehrte oder Hallo: Wie schreibst du deiner Lehrerin?',
+ 'B1-1': 'Beschreibe, begründe, vergleiche: Was genau verlangt die Aufgabe?',
+ 'B1-2': 'Wie sagt man in Mathe und Physik, was man rechnet und beobachtet?',
+ 'B1-3': 'Ich finde, dass …: Wie sagst du deine Meinung höflich und klar?',
+ 'B1-4': 'Warum redet der Fuchs die Trauben schlecht – und was lernte König Midas?',
+ 'B1-5': 'Haus + Tür + Schlüssel: Warum heißt es der Haustürschlüssel?',
+ 'B1-6': 'Wie bewirbst du dich um ein Praktikum?',
+ 'B1-7': 'Mutter, mother, madre, matka: Was haben deine Sprachen gemeinsam?',
+ 'B2-1': 'Die Verdunstung des Wassers: Wie liest man Sachtexte und Diagramme?',
+ 'B2-2': 'Was kann man von Demosthenes für ein Referat lernen?',
+ 'B2-3': 'Soll die Schule erst um 9 Uhr beginnen? These, Argument, Beispiel.',
+ 'B2-4': 'Über allen Gipfeln ist Ruh: Wie klingen Reim und Rhythmus?',
+ 'B2-5': 'Die Wolke habe wie eine Pinie ausgesehen: Wie berichtet man genau?',
+ 'B2-6': 'das oder dass, Rad oder Rat: Welche Probe hilft?',
 }
 for st, d in DATEN.items():
     for i, k in enumerate(d['kap']):
