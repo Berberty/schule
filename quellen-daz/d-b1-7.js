@@ -111,10 +111,11 @@ const ALLCOURSE = [
         q: 'Eine alte Geschichte aus der Bibel. Lies. Was will sie erklären?',
         how: 'Bau den Turm. Tippe auf ein Wort: Du hörst es.',
         scene: ctx => {
-          const s = board(ctx, 420, 130, 'Ein Turm wächst Stein für Stein in den Himmel; dann erscheinen Sprechblasen mit Hallo in vielen Sprachen');
+          const s = board(ctx, 420, 130, 'Vier Menschen bauen einen Turm, der Stein für Stein in den Himmel wächst; dann spricht jeder eine andere Sprache: Hallo, Ciao, Cześć, Merhaba');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 130, fill: linDef(s, gid('w'), '#e8a46a', '#4a86c8') }), sv('rect', { x: 0, y: 118, width: 420, height: 12, fill: '#c8a870' }));
           const T = []; for (let i = 0; i < 6; i++) { const w = 110 - i * 14, r = sv('rect', { x: 210 - w / 2, y: 100 - i * 18, width: w, height: 18, fill: i % 2 ? '#c8a070' : '#b08a5a', stroke: '#6a4a2a', opacity: 0 }); s.append(r); T.push(r); }
-          const G = [['Hallo', 40, 30], ['Ciao', 330, 24], ['Cześć', 50, 76], ['Merhaba', 320, 70]].map(([w, x, y]) => { const b = blase(s, x, y, 70, 28, { text: w, size: 13, zipfel: 20 }); b.setAttribute('opacity', 0); return b; });
+          [[104, 128, 0.64, 1, { armR: 'locker' }], [56, 121, 0.58, 3, { tilt: 5 }], [366, 129, 0.66, 4, { armL: 'tasche' }], [322, 120, 0.57, 5, { tilt: -4, feet: 0.5 }]].sort((a, b) => a[1] - b[1]).forEach(([x, y, k, n, o]) => mensch(s, x, y, k, n, o));
+          const G = [['Hallo', 30, 34, 26], ['Ciao', 344, 32, 22], ['Cześć', 76, 58, 26], ['Merhaba', 284, 54, 40]].map(([w, x, y, z]) => { const b = blase(s, x, y, 70, 26, { text: w, size: 13, zipfel: z }); b.setAttribute('opacity', 0); return b; });
           sbtn(ctx, 'Turm bauen', b => { b.disabled = true; T.forEach((r, i) => ctx.later(() => r.setAttribute('opacity', 1), i * 350)); ctx.later(() => G.forEach((g, i) => ctx.later(() => g.setAttribute('opacity', 1), i * 300)), 2300); });
           deText(ctx, ['Früher sprachen alle Menschen eine Sprache. Sie wollten einen Turm bis in den Himmel bauen.', 'Da verwirrte Gott ihre Sprache. Sie verstanden einander nicht mehr und hörten auf zu bauen.', 'So erzählt die Bibel vom Turm zu Babel.']);
           return s;

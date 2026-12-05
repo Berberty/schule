@@ -11,6 +11,7 @@ REPO = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '../schule')
 OUT = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else 'out'); OUT.mkdir(exist_ok=True)
 src = pathlib.Path('engine-chemie8.html').read_text(encoding='utf8')  # eingefrorene Engine (chemie8-stoffe.html, Stand e6a22ce, 02.12.2026)
 LIB = pathlib.Path('dlib.js').read_text(encoding='utf8')
+MENSCH_JS = pathlib.Path('mensch/mensch.js').read_text(encoding='utf8') + '\n'
 
 M1 = 'const LB = 2;\n/* ===================== Die Stationen: Chemie 8 (NTG) ===================== */'
 M2 = '/* ===== App: Zustand, Ablauf, Auswertung ===== */'
@@ -83,7 +84,8 @@ def page(st, lb, open_=False):
     # Lautsprecher vor jeder Frage; beim Folienwechsel verstummt die Sprachausgabe
     a = rep(a, "el('p', { class: 'q', html: T(step.q) })", "el('p', { class: 'q' }, hoerQ(step.q), el('span', { html: T(step.q) }))")
     a = rep(a, "function teardown() {\n", "function teardown() {\n  still();\n")
-    stations = LIB + pathlib.Path(t['js']).read_text(encoding='utf8')
+    js = pathlib.Path(t['js']).read_text(encoding='utf8')
+    stations = (MENSCH_JS if 'mensch(' in js or 'bueste(' in js else '') + LIB + js
     out = h + f'const LB = {lb};\n/* ===================== Die Stationen: Deutsch als Zweitsprache {st} ===================== */\n' + stations + '\n' + a
     for w in ('chemie', 'Chemie'):
         assert w not in out.split('<script>', 1)[1].replace('Chemiker', ''), w
