@@ -1059,7 +1059,7 @@ Task.slots = o => ctx => {
   check.addEventListener('click', () => {
     cells.forEach(x => { x.dup = false; });
     (o.distinct || []).forEach(g => { const seen = new Set(); g.forEach(i => { const c = cells[i]; if (c.val != null && seen.has(c.val)) c.dup = true; seen.add(c.val); }); });
-    const okc = x => x.want.includes(x.val) && !x.dup;
+    const gleich = (a, b) => a === b || (chips.has(a) && chips.has(b) && chips.get(a).h === chips.get(b).h), okc = x => x.val != null && x.want.some(w => gleich(w, x.val)) && !x.dup;
     const right = cells.filter(okc).length;
     if (first == null) first = right;
     if (right === cells.length) {
@@ -2048,6 +2048,83 @@ const ALLCOURSE = [
     ]
   },
   {
+    block: 2, title: 'Denken und Forschen', sub: 'G6 3',
+    steps: [
+      { id: 'g1e', pts: 1, ein: 1,
+        q: 'Eine Sonnenfinsternis galt lange als Zeichen zorniger Götter. Der Überlieferung nach sagte Thales von Milet die Finsternis des Jahres 585 v. Chr. voraus. Was war neu an diesem Denken?',
+        how: 'Schiebe den Mond vor die Sonne.',
+        scene: ctx => {
+          const s = board(ctx, 420, 180, 'Der Mond schiebt sich vor die Sonne; der Himmel wird dunkel, Sterne erscheinen');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#3a5a9a' }));
+          const dark = sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#060a1c', opacity: 0 }); s.append(dark);
+          const st = sky(ctx, s, 26, 0, 0, 420, 130, 3);
+          s.append(sv('path', { d: 'M0 150Q210 130 420 150V180H0Z', fill: '#2a3a2a' }));
+          const halo = sv('circle', { cx: 210, cy: 70, r: 52, fill: glowDef(s, '#ffd75e', gid('s')) }), sun = sv('circle', { cx: 210, cy: 70, r: 24, fill: '#ffd75e' }), moon = sv('circle', { cy: 70, r: 24, fill: '#0a0e20' }); s.append(halo, sun, moon);
+          const set = v => { const k = 1 - Math.abs(v - 5) / 5; moon.setAttribute('cx', 150 + v * 12); dark.setAttribute('opacity', (0.85 * k * k).toFixed(2)); st.forEach(([c]) => c.setAttribute('visibility', k > 0.7 ? 'visible' : 'hidden')); ctx.cap(v === 5 ? 'Der Mond steht genau vor der Sonne. Mitten am Tag wird es Nacht.' : ''); };
+          slider(ctx, { label: 'Mond', min: 0, max: 10, step: 1, value: 0, fmt: v => v === 5 ? 'total' : v < 5 ? 'kommt' : 'zieht weiter', on: set }); set(0);
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Naturerscheinungen haben natürliche Ursachen. Man kann sie beobachten, berechnen und erklären.', ok: 1 }, { t: 'Thales konnte die Sonne anhalten.', fb: 'Er erklärte und berechnete, er zauberte nicht.' }, { t: 'Er verbot den Glauben an die Götter.', fb: 'Verboten hat er nichts. Er suchte nur nach anderen Erklärungen.' }],
+          ok: 'Vom Mythos zum Logos, sagt man: von der Erzählung zur begründeten Erklärung. So beginnt in Griechenland die Wissenschaft.' })
+      },
+      { id: 'g2', pts: 2,
+        q: 'Um 240 v. Chr. bestimmte Eratosthenes in Alexandria den Umfang der Erde. Mittags warf ein Stab in Syene keinen Schatten, in Alexandria schon. Der Unterschied entsprach einem Fünfzigstel des Vollkreises. Die Orte liegen rund 800 km auseinander (Faustwert). Wie groß ist der Erdumfang?',
+        how: 'Miss die Schatten.',
+        scene: ctx => {
+          const s = board(ctx, 420, 200, 'Ein Stück der gekrümmten Erde mit zwei Stäben; parallele Sonnenstrahlen fallen ein, nur ein Stab wirft einen Schatten');
+          fachMarke(s, 6, 6, 'Mathematik 6 · Brüche');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }));
+          const cx = 210, cy = 600, R = 440, pt = (a, r = R) => [cx + r * Math.sin(a), cy - r * Math.cos(a)], aS = 0.2, aA = -0.2;
+          s.append(sv('circle', { cx, cy, r: R, fill: '#7a6640', stroke: '#c8a870', 'stroke-width': 2 }));
+          const rays = sv('g', { opacity: 0.25 }); for (let i = -4; i <= 4; i++) { const [x, y] = pt(i * 0.1), dx = Math.sin(aS), dy = -Math.cos(aS); rays.append(sv('path', { d: `M${(x + dx * 170).toFixed(1)} ${(y + dy * 170).toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}`, stroke: '#ffd75e', 'stroke-width': 1.4 })); } s.append(rays);
+          [[aS, 'Syene'], [aA, 'Alexandria']].forEach(([a, n]) => { const [x, y] = pt(a), [x2, y2] = pt(a, R + 36); s.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`, stroke: '#eef2fb', 'stroke-width': 4, 'stroke-linecap': 'round' })); const [lx, ly] = pt(a, R - 18); tx(s, lx, ly, n, 'ink sm'); });
+          const [ax, ay] = pt(aA), [bx, by] = pt(aA - 0.036); const sh = sv('path', { d: `M${ax.toFixed(1)} ${ay.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}`, stroke: '#0a0e20', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: 0 }); s.append(sh);
+          const [m1x, m1y] = pt(aA, R - 40), [m2x, m2y] = pt(aS, R - 40); const bow = sv('g', { opacity: 0 }); bow.append(sv('path', { d: `M${m1x.toFixed(1)} ${m1y.toFixed(1)}A${R - 40} ${R - 40} 0 0 1 ${m2x.toFixed(1)} ${m2y.toFixed(1)}`, stroke: '#ffc52e', 'stroke-width': 3, fill: 'none' })); tx(bow, 210, 192, '800 km', 'y sm'); s.append(bow);
+          qbox(ctx, s, 300, 6, 112, 'Erdumfang', '? km', '40 000 km');
+          sbtn(ctx, 'Sonne scheinen lassen', b => { b.disabled = true; rays.setAttribute('opacity', 0.9); sh.setAttribute('opacity', 1); ctx.cap('Nur in Alexandria fällt ein Schatten: Die Erdoberfläche ist gekrümmt.'); ctx.later(() => bow.setAttribute('opacity', 1), REDUCED ? 0 : 900); });
+          return s;
+        },
+        done: REV,
+        ui: Task.num({ sym: 'Umfang', post: 'km', v: 40000, tol: 0, nopm: true, diag: v => v === 16 ? 'Hier wurde geteilt. 800 km sind erst ein Fünfzigstel des ganzen Kreises.' : v === 850 ? 'Hier wurde addiert. Das Stück passt 50-mal in den ganzen Kreis.' : v === 4000 || v === 400000 ? 'Prüfe die Nullen: 50 · 800.' : null,
+          ok: `${Z('50 · 800 km = 40 000 km')}. Fast genau der heutige Wert, gemessen mit einem Stab, einem Schatten und klugem Denken.` })
+      },
+      { id: 'g3', pts: 2,
+        q: 'Sokrates stellte den Menschen auf dem Marktplatz von Athen unbequeme Fragen. 399 v. Chr. verurteilte ihn ein Volksgericht zum Tod. Was wollte er mit seinen Fragen erreichen?',
+        how: 'Lass Sokrates fragen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 190, 'Der Marktplatz von Athen mit einer Säulenhalle; Fragezeichen steigen auf und werden größer');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: linDef(s, gid('h'), '#1a2a5c', '#4a5a90') }), sv('rect', { x: 0, y: 150, width: 420, height: 40, fill: '#c8b890' }));
+          tempel(s, 300, 150, 160, 80, { n: 7 });
+          const Q = ['Was ist Gerechtigkeit?', 'Woher weißt du das?', 'Was ist Mut?', 'Bist du dir sicher?'], F = []; let n = 0;
+          loop(ctx, (t, dt) => F.forEach(f => { f.y -= dt * 22; f.el.setAttribute('y', f.y.toFixed(1)); f.el.setAttribute('opacity', clamp((f.y - 10) / 60, 0, 1).toFixed(2)); }));
+          sbtn(ctx, 'Frage stellen', () => { const e = tx(s, 60 + (n % 3) * 50, 140, '?', 'y big'); e.setAttribute('style', `font-size:${22 + (n % 4) * 6}px`); F.push({ el: e, y: 140 }); ctx.cap('„' + Q[n % 4] + '“'); n++; });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Die Menschen sollten selbst nachdenken und prüfen, was sie zu wissen glaubten.', ok: 1 }, { t: 'Er wollte zeigen, dass er alles besser wusste.', fb: 'Sokrates sagte von sich, er wisse, dass er nichts wisse.' }, { t: 'Er wollte König von Athen werden.', fb: 'Macht suchte er nicht. Er suchte die Wahrheit.' }],
+          ok: 'Philosophie heißt „Liebe zur Weisheit“. Sein Schüler Platon schrieb die Gespräche auf, dessen Schüler Aristoteles wurde der Lehrer Alexanders des Großen.' })
+      },
+      { id: 'g4', pts: 2,
+        q: 'Griechische Forscher legten Grundlagen, auf denen wir bis heute aufbauen. Wer steht wofür?',
+        how: 'Verlängere den Hebel des Archimedes.',
+        scene: ctx => {
+          const s = board(ctx, 420, 190, 'Ein Hebel auf einem Stein als Drehpunkt hebt einen schweren Block; je länger der Hebelarm, desto kürzer der Kraftpfeil');
+          fachMarke(s, 6, 6, 'Physik · Hebel');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 0, y: 160, width: 420, height: 30, fill: '#3a4a3a' }), sv('path', { d: 'M110 160l14 -26 14 26Z', fill: '#8a8a90', stroke: '#5a5a62' }));
+          const beam = sv('path', { stroke: '#a8723c', 'stroke-width': 6, 'stroke-linecap': 'round' }), block = sv('rect', { width: 44, height: 40, fill: '#a89a86', stroke: '#5a5040', 'stroke-width': 2 }), arr = sv('g', {}), sh = sv('path', { stroke: '#ffc52e', 'stroke-width': 5, 'stroke-linecap': 'round' }), hd = sv('path', { fill: '#ffc52e' }); arr.append(sh, hd); s.append(block, beam, arr);
+          const lab = tx(s, 0, 0, 'Kraft', 'y sm', 'start');
+          const set = v => { const Lr = 60 + v * 44, a = 0.15, x1 = 124 - 64 * Math.cos(a), y1 = 134 + 64 * Math.sin(a), x2 = 124 + Lr * Math.cos(a), y2 = 134 - Lr * Math.sin(a), f = 96 / (v + 1) + 10;
+            beam.setAttribute('d', `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`); block.setAttribute('x', (x1 - 22).toFixed(1)); block.setAttribute('y', (y1 - 44).toFixed(1));
+            sh.setAttribute('d', `M${x2.toFixed(1)} ${(y2 - f - 6).toFixed(1)}V${(y2 - 18).toFixed(1)}`); hd.setAttribute('d', `M${x2.toFixed(1)} ${(y2 - 5).toFixed(1)}l-8 -13h16Z`); lab.setAttribute('x', (x2 - 12).toFixed(1)); lab.setAttribute('y', (y2 - f / 2 - 8).toFixed(1)); lab.setAttribute('text-anchor', 'end'); ctx.cap(v === 5 ? '„Gebt mir einen festen Punkt, und ich hebe die Erde aus den Angeln“, soll Archimedes gesagt haben.' : v ? 'Längerer Hebelarm, kleinere Kraft.' : ''); };
+          slider(ctx, { label: 'Hebelarm', min: 0, max: 5, step: 1, value: 0, fmt: v => ['kurz', 'länger', 'länger', 'lang', 'lang', 'sehr lang'][v], on: set }); set(0);
+          return s;
+        },
+        ui: Task.match({
+          pairs: [['Pythagoras', 'Mathematik: der Satz über das rechtwinklige Dreieck'], ['Hippokrates', 'Medizin: Krankheiten haben natürliche Ursachen'], ['Herodot', 'Geschichtsschreibung: fragt nach und vergleicht Berichte'], ['Archimedes', 'Physik: Hebel und Auftrieb'], ['Aristoteles', 'ordnet das Wissen seiner Zeit, Lehrer Alexanders']],
+          ok: 'Mathematik, Physik, Biologie, Geographie, Philosophie, Politik: Schon die Namen unserer Schulfächer sind griechisch.' })
+      }
+    ]
+  },
+  {
     block: 2, title: 'Athen auf dem Weg zur Demokratie', sub: 'G6 3',
     steps: [
       { id: 'd1e', pts: 1, ein: 1,
@@ -2298,7 +2375,7 @@ function load() { try { const s = JSON.parse((function(){try{localStorage.remove
 function clock(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
 /* ---------- Fortschritt sichtbar: Bänder oben, offene Aufgaben in den Köpfen (04.12.2026) ---------- */
 const ETW = 'Folie', ETS = ['Station', 'Stationen'];
-function etGruppen() { if (typeof BLOCKS !== 'undefined' && COURSE.every(c => c.block != null) && new Set(COURSE.map(c => c.block)).size > 1) return BLOCKS.map((name, k) => ({ name, k, st: COURSE.map((c, i) => c.block === k ? i : -1).filter(i => i >= 0) })); return COURSE.map((c, i) => ({ name: c.title, st: [i] })); }
+function etGruppen() { /* Ein Lernpfad ist ein einziger Lernbereich, deshalb ein Band je Station (Etappen nur, wenn mehrere belegt sind) */ if (typeof BLOCKS !== 'undefined' && COURSE.every(c => c.block != null)) { const G = BLOCKS.map((name, k) => ({ name, k, st: COURSE.map((c, i) => c.block === k ? i : -1).filter(i => i >= 0) })).filter(g => g.st.length); if (G.length > 1) return G; } return COURSE.map((c, i) => ({ name: c.title, st: [i] })); }
 function etZahl(st) { let n = 0, d = 0; st.forEach(i => COURSE[i].steps.forEach(s => { n++; if (S.res[s.id]) d++; })); return { n, d, rest: n - d }; }
 function etPl(z) { return `${z} ${ETW}${z === 1 ? '' : 'n'}`; }
 function etAlle() { return etZahl(COURSE.map((c, i) => i)); }
