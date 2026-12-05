@@ -2574,6 +2574,101 @@ function MENGE(s, pts, seed) {
     + `<path d="${blatt}" fill="#5e9a44"/><path d="${wedel}" stroke="#4a6a2a" stroke-width=".35" fill="none"/>`;
 }
 
+/* Pfad mit absoluten Befehlen punktweise umrechnen: fn(x, y) → [x, y]. Relative Befehle bleiben unverändert (dann wird nichts umgerechnet). */
+function PFAD_MAP(d, fn) {
+  if (/[a-ln-y]/.test(d.replace(/e-?\d/g, ''))) return d;
+  const t = d.match(/[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?/g) || []; let o = '', cmd = '', buf = [], cx = 0, cy = 0;
+  const flush = () => { if (!buf.length) return; const f = v => +v.toFixed(2);
+    if (cmd === 'H') { buf.forEach(x => { const [a, b] = fn(x, cy); o += ` ${f(a)}`; cx = x; }); }
+    else if (cmd === 'V') { buf.forEach(y => { const [a, b] = fn(cx, y); o += ` ${f(b)}`; cy = y; }); }
+    else for (let i = 0; i + 1 < buf.length; i += 2) { const [a, b] = fn(buf[i], buf[i + 1]); o += ` ${f(a)} ${f(b)}`; cx = buf[i]; cy = buf[i + 1]; }
+    buf = []; };
+  t.forEach(k => { if (/[A-Za-z]/.test(k)) { flush(); cmd = k; o += k; } else buf.push(+k); }); flush();
+  return o.replace(/([A-Z]) /g, '$1');
+}
+/* GESICHT: macht ein Gesicht der Vorderansicht (person/antik) unverwechselbar. Vor DREH aufrufen.
+   o.w Gesichtsbreite (0,9…1,1), o.ch Kinn länger (Einheiten), o.es Augenabstand, o.ey Augenhöhe, o.eg Augengröße, o.bw Brauenstärke, o.bs Brauenneigung,
+   o.nl Nasenlänge, o.nw Nasenbreite, o.mw Mundbreite, o.alter (0…1 Falten), o.haar ('kurz' | 'glatze' | 'locken'), o.bart ('voll' | 'kurz' | 'kinn' | 'stoppel' | 'keiner'), o.hairC */
+function GESICHT(g, o) {
+  const G = g.firstChild, head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')); if (!head) return g;
+  const w = o.w || 1, ch = o.ch || 0, es = o.es || 1, ey = o.ey || 0, eg = o.eg || 1, nl = o.nl || 1, nw = o.nw || 1, mw = o.mw || 1, hc = o.hairC || '#3a2616';
+  const P = (d, a) => MENSCH.sv('path', Object.assign({ d }, a));
+  [...head.children].forEach(e => { const tag = e.tagName, d = e.getAttribute('d') || '', fill = e.getAttribute('fill') || '';
+    const set = fn => e.setAttribute('d', PFAD_MAP(d, fn));
+    if (d.startsWith('M0 -100C3.4') || d.startsWith('M3.6 -99')) set((x, y) => [x * w, y > -90 ? y + ch * (y + 90) / 5.4 : y]);
+    else if (tag === 'ellipse' && +e.getAttribute('rx') === .8) e.setAttribute('cx', (+e.getAttribute('cx') * w).toFixed(2));
+    else if (tag === 'ellipse' && fill === '#2e211a') { e.setAttribute('cx', (+e.getAttribute('cx') * es).toFixed(2)); e.setAttribute('cy', (+e.getAttribute('cy') + ey).toFixed(2)); e.setAttribute('rx', (.6 * eg).toFixed(2)); e.setAttribute('ry', (.8 * eg).toFixed(2)); }
+    else if (tag === 'circle' && +e.getAttribute('r') === .2) { e.setAttribute('cx', (+e.getAttribute('cx') * es).toFixed(2)); e.setAttribute('cy', (+e.getAttribute('cy') + ey).toFixed(2)); }
+    else if (tag === 'ellipse' && fill === '#f08a7a') { e.setAttribute('cx', (+e.getAttribute('cx') * w).toFixed(2)); e.setAttribute('cy', (+e.getAttribute('cy') + ch * .2).toFixed(2)); }
+    else if (d.startsWith('M-3.3 -93.75')) { set((x, y) => [x * es, y + ey - (o.bs || 0) * (Math.abs(x) - 2.2)]); if (o.bw) e.setAttribute('stroke-width', o.bw); }
+    else if (d.startsWith('M-0.2 -90.9')) set((x, y) => [x * nw, -90.9 + (y + 90.9) * nl + ey * .4]);
+    else if (d.startsWith('M-1.5 -88Q')) set((x, y) => [x * mw, y + ch * .3]);
+    else if (o.haar === 'glatze' && (d.startsWith('M-6 -92.3') || d.startsWith('M-4.7 -98.3') || d.startsWith('M3.2 -97.4'))) e.style.display = 'none';
+    else if (d.startsWith('M-5.75 -92.2') || d.startsWith('M-5.2 -90.4') || d.startsWith('M-2.9 -88.3')) {
+      const b = o.bart || 'voll';
+      if (b === 'keiner') e.style.display = 'none';
+      else if (b === 'kurz') set((x, y) => [x * w * .97, y < -88 ? y : -88 + (y + 88) * .62 + ch * .5]);
+      else if (b === 'stoppel') { set((x, y) => [x * w, y < -88 ? y : -88 + (y + 88) * .55 + ch * .5]); if (!d.startsWith('M-2.9')) e.setAttribute('opacity', d.startsWith('M-5.2') ? 0 : .38); }
+      else if (b === 'kinn') { if (d.startsWith('M-5.75')) e.setAttribute('d', `M-2.5 -87.4C-2.7 -85.2 -1.5 ${(-82.6 + ch * .8).toFixed(2)} 0 ${(-82.2 + ch).toFixed(2)}C1.5 ${(-82.6 + ch * .8).toFixed(2)} 2.7 -85.2 2.5 -87.4C1.5 -86.8 -1.5 -86.8 -2.5 -87.4Z`); else if (d.startsWith('M-5.2')) e.style.display = 'none'; }
+      else set((x, y) => [x * w, y < -88 ? y : y + ch * (y + 88) / 6]);
+    } });
+  if (o.haar === 'glatze') head.append(P('M-6.2 -92.6C-6.7 -95.4 -6 -97.6 -4.8 -98.6C-5.3 -96.6 -5.1 -94.6 -4.8 -92.8Z', { fill: hc }), P('M6.2 -92.6C6.7 -95.4 6 -97.6 4.8 -98.6C5.3 -96.6 5.1 -94.6 4.8 -92.8Z', { fill: hc }), P('M-2.6 -99.2C-1 -99.8 1.2 -99.8 2.4 -99.2', { stroke: '#fff', 'stroke-opacity': .35, 'stroke-width': .5, fill: 'none', 'stroke-linecap': 'round' }));
+  if (o.haar === 'locken') for (let i = 0; i < 13; i++) { const a = Math.PI * (1.02 + i * .0745), x = Math.cos(a) * 6.2 * w, y = -94.5 + Math.sin(a) * 6.2; head.append(MENSCH.sv('circle', { cx: x.toFixed(2), cy: y.toFixed(2), r: (1.05 + (i % 3) * .15).toFixed(2), fill: hc })); }
+  if (o.alter) { const a = Math.min(1, o.alter), s = `rgba(110,55,30,${(.18 + .22 * a).toFixed(2)})`;
+    head.append(P('M-3.2 -96.6Q0 -97.3 3.2 -96.6M-2.5 -97.8Q0 -98.4 2.5 -97.8', { stroke: s, 'stroke-width': .25, fill: 'none', 'stroke-linecap': 'round' }),
+      P(`M${(-1.6 * nw).toFixed(2)} -89.9Q${(-2.5 * w).toFixed(2)} -88.8 ${(-2.3 * mw).toFixed(2)} -87.4M${(1.6 * nw).toFixed(2)} -89.9Q${(2.5 * w).toFixed(2)} -88.8 ${(2.3 * mw).toFixed(2)} -87.4`, { stroke: s, 'stroke-width': .25, fill: 'none', 'stroke-linecap': 'round' }),
+      P(`M${(-3 * es).toFixed(2)} ${(-91.1 + ey).toFixed(2)}Q${(-2.2 * es).toFixed(2)} ${(-90.6 + ey).toFixed(2)} ${(-1.4 * es).toFixed(2)} ${(-91.1 + ey).toFixed(2)}M${(1.4 * es).toFixed(2)} ${(-91.1 + ey).toFixed(2)}Q${(2.2 * es).toFixed(2)} ${(-90.6 + ey).toFixed(2)} ${(3 * es).toFixed(2)} ${(-91.1 + ey).toFixed(2)}`, { stroke: s, 'stroke-width': .2, fill: 'none' })); }
+  return g;
+}
+/* GESICHT_S: Seitenansicht (personSide/antikSide; Kopf nach +x). o.bart ('voll' | 'kurz' | 'keiner'), o.alter, o.nase (Nasengröße 0,8…1,3) */
+function GESICHT_S(g, o) {
+  const hd = g.headG; if (!hd) return g; const all = [...hd.querySelectorAll('path')];
+  all.forEach(e => { const d = e.getAttribute('d') || '';
+    if (d.startsWith('M.5 -1C') || d.startsWith('M1.4 3.6C') || d.startsWith('M5.1 3Q') || d.startsWith('M5.2 3C')) {
+      if (o.bart === 'keiner') e.style.display = 'none';
+      else if (o.bart === 'kurz' && (d.startsWith('M.5 -1C') || d.startsWith('M1.4 3.6C'))) e.setAttribute('d', PFAD_MAP(d, (x, y) => [x, y < 3 ? y : 3 + (y - 3) * .62])); } });
+  if (o.nase && o.nase !== 1) { const n = MENSCH.sv('path', { d: `M5.6 -1.4C${(6.4 + 1.6 * (o.nase - 1)).toFixed(2)} .2 ${(7.2 + 2 * (o.nase - 1)).toFixed(2)} 1.2 ${(6.6 + 1.2 * (o.nase - 1)).toFixed(2)} 2C6.2 2.3 5.8 2.1 5.6 1.9Z`, fill: o.skin || '#d4a07a' }); hd.append(n); }
+  if (o.alter) hd.append(MENSCH.sv('path', { d: 'M3.6 -5.4Q5.2 -5.9 6.2 -5.2M3.4 -4.2Q4.8 -4.6 5.8 -4.1M4.6 1.6Q4.1 2.8 4.5 3.8', stroke: `rgba(110,55,30,${(.2 + .2 * o.alter).toFixed(2)})`, 'stroke-width': .25, fill: 'none', 'stroke-linecap': 'round' }));
+  return g;
+}
+/* DREH: macht aus einer Vorderansicht (person/antik) eine Dreiviertelansicht. th in Grad (+ nach rechts, − nach links, bis etwa ±40).
+   Jeder Punkt von Augen, Brauen, Nase, Mund und Bart wandert wie auf einer Kugel (Radius 5,7) zur Seite; was über den Rand ginge, bleibt am Rand.
+   Kinn und Kieferlinie folgen der Drehung, das abgewandte Ohr verschwindet, die Nase bekommt eine Schattenkante; der Körper wird etwas schmaler. */
+function DREH(g, th) {
+  const G = g.firstChild, head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (!head || !th) return g;
+  const R = 5.7, t = th * Math.PI / 180, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  const F = x => R * Math.sin(cl(t + Math.asin(cl(x / R, -1, 1)), -Math.PI / 2, Math.PI / 2)), S = x => { const a = Math.asin(cl(x / R, -.99, .99)); return cl(Math.cos(cl(t + a, -1.5, 1.5)) / Math.cos(a), .15, 1.2); };
+  const haar = d => /^M(0 -100C3\.4|-6|-4\.9 -98|-4\.7 -98|3\.6 -99|1\.6 -97|3\.2 -97|3\.1 -86|3\.3 -85|-5\.6 -90|-6\.3|-6\.2|6\.2 -92\.6|-2\.6 -99\.2)/.test(d);
+  [...head.children].forEach(e => {
+    const tag = e.tagName, d = e.getAttribute('d') || '';
+    if (tag === 'ellipse' && +e.getAttribute('rx') === .8 && +e.getAttribute('ry') === 1.4) { const cx = +e.getAttribute('cx'); if (cx * th > 0) e.style.display = 'none'; else e.setAttribute('cx', (F(cx) * .92).toFixed(2)); return; }
+    if (tag === 'ellipse' || tag === 'circle') { const cx = +e.getAttribute('cx'), cy = +e.getAttribute('cy'); if (cy < -95.5 && tag === 'circle' && +e.getAttribute('r') > .5) return; /* Locken bleiben */
+      e.setAttribute('cx', F(cx).toFixed(2)); if (tag === 'ellipse') e.setAttribute('rx', (+e.getAttribute('rx') * S(cx)).toFixed(2)); return; }
+    if (tag !== 'path') return;
+    if (d.startsWith('M0 -100C3.4') || d.startsWith('M3.6 -99')) { e.setAttribute('d', PFAD_MAP(d, (x, y) => { const k = cl((y + 91) / 6.4, 0, 1); return [cl(x + (F(x) - x) * k * .8, -R, R), y]; })); return; }
+    if (haar(d)) return;
+    const nase = d.startsWith('M-0.2 -90.9');
+    e.setAttribute('d', PFAD_MAP(d, (x, y) => [F(x) + (nase ? .3 * Math.sign(th) : 0), y]));
+  });
+  const nx = F(0) + .3 * Math.sign(th), sg = Math.sign(th);
+  head.append(MENSCH.sv('path', { d: `M${(nx - sg * .35).toFixed(2)} -93.2Q${(nx + sg * .15).toFixed(2)} -91.4 ${(nx + sg * .5).toFixed(2)} -89.7`, stroke: 'rgba(120,60,30,.3)', 'stroke-width': .45, fill: 'none', 'stroke-linecap': 'round' }));
+  const kb = 1 - Math.abs(th) / 300; G.setAttribute('transform', (G.getAttribute('transform') || '') + ` scale(${kb.toFixed(3)} 1)`);
+  head.setAttribute('transform', `scale(${(1 / kb).toFixed(3)} 1) ` + head.getAttribute('transform'));
+  return g;
+}
+
+/* VORNFIG: Mensch von vorn bis Dreiviertel (antik + DREH), mit erhobenem Arm und Palmwedel, wenn o.a ≥ .8. Maßstab wie JUBEL: Größe sc·101 ⇒ hier k = sc·2.15 */
+function VORNFIG(o) {
+  const M = MENSCH, f = M.antik(o.kleid, { rock: o.rock, bart: o.bart, hairC: o.hairC, hair: o.hair === 'zopf' ? 'lang' : o.hair, erw: o.kind ? 0 : 1, skin: o.skin, umhang: o.umhang, guertel: o.guertel || '#8a6a3a', borte: o.borte || o.kleid, tilt: o.tilt || 0, armL: o.armL });
+  f.pose(o.a || 0);
+  /* jedes Gesicht anders: Breite, Kinn, Augen, Brauen, Nase, Mund, Bart */
+  if (o.z) { const z = o.z, L = (a, b, t) => a + (b - a) * t; GESICHT(f, { w: L(.92, 1.08, z[0]), ch: L(-.3, 1, z[1]), es: L(.95, 1.06, z[2]), eg: L(.9, 1.15, z[3]), bw: L(.3, .6, z[4]), bs: L(-.1, .2, z[5]), nl: L(.9, 1.25, z[1] * z[4]), nw: L(.9, 1.25, z[2] * z[5]), mw: L(.9, 1.15, z[3]), alter: o.kind ? 0 : z[0] * z[5], haar: o.kind ? '' : ['', '', 'locken', '', 'glatze'][Math.floor(z[4] * 4.99)], bart: o.kind || !o.bart ? 'keiner' : ['voll', 'kurz', 'kinn', 'stoppel', 'voll'][Math.floor(z[2] * 4.99)], hairC: o.hairC }); }
+  DREH(f, o.th || 0);
+  if ((o.a || 0) >= .8 && o.wedel !== false) { const z = M.sv('g', {}); z.innerHTML = `<path d="M11.3 -37.5Q12.6 -48 15.6 -62" stroke="#5e7a32" stroke-width=".9" fill="none" stroke-linecap="round"/>` + Array.from({ length: 9 }, (_, j) => { const t = .2 + j * .09, x = 11.3 + (15.6 - 11.3) * t * t, y = -37.5 - 24.5 * t, l = 6 - j * .45; return `<path d="M${x.toFixed(2)} ${y.toFixed(2)}q${(-l * .7).toFixed(2)} ${(-l * .1).toFixed(2)} ${(-l).toFixed(2)} ${(l * .5).toFixed(2)}M${x.toFixed(2)} ${y.toFixed(2)}q${(l * .7).toFixed(2)} ${(-l * .3).toFixed(2)} ${l.toFixed(2)} ${(l * .25).toFixed(2)}" stroke="${j % 2 ? '#4f8a3a' : '#6aa04a'}" stroke-width="1" fill="none" stroke-linecap="round"/>`; }).join(''); f.insertBefore(z, f.firstChild); }
+  return f;
+}
+
 /* ---------- Esel mit Satteldecke, schattiert ---------- */
 function ESEL2(s) {
   const fell = RG(s, [[0, '#a59c8c'], [.6, '#8a8172'], [1, '#5e574c']], .45, .3, .7), bauch = LG(s, [[0, '#8a8172', 0], [1, '#d8d0c0', .9]]);
@@ -2657,7 +2752,9 @@ Object.assign(SZ, {
     const TY = ['steh', 'zeig', 'klatsch', 'steh', 'trag', 'ruf', 'steh', 'zeig'];
     const neu = (x, y, t) => { const kind = rb() < .2, frau = !kind && rb() < .4, o = { kleid: FB[Math.floor(rb() * FB.length)], skin: HT[Math.floor(rb() * HT.length)], hairC: HR[Math.floor(rb() * HR.length)], kind, typ: t, kopf: (rb() - .5) * 10, z: [rb(), rb(), rb(), rb(), rb(), rb()], wk: .7 };
       if (frau) o.hair = 'zopf'; else if (!kind && rb() < .7) o.bart = o.hairC; if (!kind && rb() < .25) o.umhang = FB[Math.floor(rb() * FB.length)];
-      const g = sv('g', {}); g.append(JUBEL(s, o)); const sc = SC(y) * (kind ? .8 : 1) * (.94 + rb() * .12); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(-sc).toFixed(3)} ${sc.toFixed(3)})`); leute.push([y, g]); };
+      const sc = SC(y) * (kind ? .8 : 1) * (.94 + rb() * .12), g = sv('g', {});
+      if (rb() < .4) { o.a = [0, 0, .6, .9][Math.floor(rb() * 4)]; o.wedel = false; o.th = -(6 + rb() * 10); o.tilt = (rb() - .5) * 10; g.append(VORNFIG(o)); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(sc * 2.15).toFixed(3)})`); }
+      else { g.append(JUBEL(s, o)); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(-sc).toFixed(3)} ${sc.toFixed(3)})`); } leute.push([y, g]); };
     /* große Menge hinter Jesus: auf dem Weg bis zum Tor und zu beiden Seiten, unregelmäßig gestreut */
     { const orte = []; let n = 0; while (orte.length < 46 && n++ < 8000) { const x = 236 + rb() * 184, y = 163 + Math.pow(rb(), 1.1) * 60; if (y < oben(x) - 8 || (x < 262 && y > 196) || y > 226) continue;
         if (Math.hypot((x - 250) * .6, y - 196) < 10) continue; const d = 2.5 + (y - 160) * .11; if (orte.some(([a, b]) => Math.abs(a - x) < d && Math.abs(b - y) < d * .5)) continue; orte.push([x, y]); }
@@ -2758,7 +2855,9 @@ Object.assign(SZ, {
       const o = { kleid: c, rock: rm() < .3 ? FARBE[Math.floor(rm() * FARBE.length)] : c, skin: HAUT[Math.floor(rm() * HAUT.length)], hairC: HAAR[Math.floor(rm() * HAAR.length)], kind, kopf: (rm() - .5) * 10,
         typ: t, zwei: rm() < .3, wk: .8 + rm() * .4, tuch: FARBE[Math.floor(rm() * FARBE.length)], z: [rm(), rm(), rm(), rm(), rm(), rm()] };
       if (frau) o.hair = rm() < .7 ? 'zopf' : ''; else if (!kind && rm() < .75) o.bart = o.hairC; if (!kind && rm() < .3) o.umhang = FARBE[Math.floor(rm() * FARBE.length)];
-      const g = sv('g', {}); g.append(JUBEL(s, o)); leute.push({ g, x, y, sc: KY(y) * (kind ? .78 : 1) * k * (.92 + rm() * .16) * .62 }); };
+      const sc = KY(y) * (kind ? .78 : 1) * k * (.92 + rm() * .16) * .62, g = sv('g', {});
+      if (t !== 'breit' && rm() < .38) { o.a = [0, .9, 1, 1, .6][Math.floor(rm() * 5)]; o.th = (x > 210 ? -1 : 1) * (6 + rm() * 10); o.tilt = (rm() - .5) * 10; g.append(VORNFIG(o)); leute.push({ g, x, y, sc: sc * 2.15, vorn: 1 }); }
+      else { g.append(JUBEL(s, o)); leute.push({ g, x, y, sc }); } };
     /* Orte: zufällig gestreut mit Mindestabstand (in der Tiefe dichter erlaubt), nie vor der Spur des Reiters */
     const spur = x => 212 - 24 * Math.max(0, Math.min(1, (x - 20) / 300)), orte = [];
     const streu = (n, x0, x1, y0, y1, seed) => { const r = RND(seed); r(); let v = 0; while (n > 0 && v++ < 4000) { const x = x0 + r() * (x1 - x0), y = y0 + Math.pow(r(), .8) * (y1 - y0);
@@ -2780,81 +2879,88 @@ Object.assign(SZ, {
       { opacity: 0, style: 'transform:translate(264px,48px) scale(.6);transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s;pointer-events:none' });
     const set = v => { const t = .06 + v / 10 * .86, [x, y] = P(t), k = K(t);
       zug.setAttribute('transform', `translate(${x.toFixed(1)} ${(y + 3 * k).toFixed(1)}) scale(${(.7 * k).toFixed(3)})`);
-      leute.forEach(L => L.g.setAttribute('transform', `translate(${L.x.toFixed(1)} ${L.y.toFixed(1)}) scale(${(L.x > x + 6 ? -L.sc : L.sc).toFixed(3)} ${L.sc.toFixed(3)})`));
+      leute.forEach(L => L.g.setAttribute('transform', `translate(${L.x.toFixed(1)} ${L.y.toFixed(1)}) scale(${(L.x > x + 6 && !L.vorn ? -L.sc : L.sc).toFixed(3)} ${L.sc.toFixed(3)})`));
       [...leute.map(L => [L.y, L.g]), [y + 3 * k, zug]].sort((a, b) => a[0] - b[0]).forEach(([, g]) => s.insertBefore(g, ruf));
       ruf.setAttribute('opacity', v >= 4 ? 1 : 0); ruf.style.transform = `translate(264px,48px) scale(${v >= 4 ? (.85 + .3 * (v - 4) / 6).toFixed(2) : .6})`; ctx.cap(v === 0 ? 'Jesus kommt vom Ölberg herab, auf einem Esel.' : v < 10 ? 'Die Menschen legen Kleider und Zweige auf den Weg und rufen: Hosanna!' : 'Ein König auf einem Esel, nicht auf einem Kriegspferd (nach Sach 9,9).'); };
     slider(ctx, { label: o.label || 'Weg', min: 0, max: 10, step: 1, value: 0, fmt: v => v === 0 ? 'Ölberg' : v === 10 ? 'Stadttor' : '…', on: set }); set(0);
     return s;
   },
   abendmahl(ctx, o) {
-    const W = 420, H = 230, s = board(ctx, W, H, 'Ein Obergemach am Abend, von Öllampen warm erleuchtet: verputzte Steinwände, eine Holzdecke mit Balken, ein Boden aus Steinplatten. In der Mitte steht ein niedriger Tisch mit Polstern ringsum. Auf dem Tisch liegen ungesäuerte Fladenbrote, eines gebrochen, daneben ein Tonbecher mit Wein, ein Krug und Lampen. Links stehen ein Wasserkrug, eine Schale und ein Tuch. Durch ein Bogenfenster sieht man in der Dämmerung den Ölberg unter dem Vollmond. Hinten führt eine Tür hinaus in die Nacht, vorn rechts liegt auf einem Hocker ein Beutel mit Silbermünzen.');
-    const VX = 236, VY = 100, BX = 58, BT = 26, BB = 150;
-    const fl = (x, y) => [VX + (x - VX) * (230 - VY) / (y - VY), 230];
-    /* Decke mit Balken, die zur Tiefe laufen */
-    const deckeP = `M0 0H${W}V${BT}H${BX}L0 2Z`;
-    let decke = `<path d="${deckeP}" fill="${LG(s, [[0, '#4a3220'], [1, '#7a5a3c']])}"/>` + TEX(deckeP, 'holz', .22);
-    [96, 150, 206, 262, 318, 374].forEach(x => { const f = d => VX + (x + d - VX) * VY / (VY - BT); decke += `<path d="M${x - 5} ${BT}L${f(-5).toFixed(1)} 0H${f(5).toFixed(1)}L${x + 5} ${BT}Z" fill="${LG(s, [[0, '#3a2414'], [.5, '#6a4a2c'], [1, '#2e1c10']], 0)}"/><path d="M${x - 5} ${BT}L${f(-5).toFixed(1)} 0" stroke="#a07850" stroke-opacity=".5"/>`; });
-    put(s, decke);
-    /* Rückwand: verputzter Kalkstein, vom Lampenlicht warm */
-    put(s, QUADERWAND(s, BX, W, BB, BB - BT, 52, ['#d8c09a', '#ccb48c', '#e0caa2', '#c8ac84'])
-      + `<rect x="${BX}" y="${BT}" width="${W - BX}" height="${BB - BT}" fill="#e6d2ac" opacity=".74"/><rect x="${BX}" y="${BT}" width="${W - BX}" height="${BB - BT}" fill="${LG(s, [[0, '#3a2410', .35], [.4, '#3a2410', 0], [1, '#3a2410', .12]])}"/>` + TEX(`M${BX} ${BT}H${W}V${BB}H${BX}Z`, 'putz', .5)
-      + `<path d="M${BX} ${BT}H${W}" stroke="#2a1a0e" stroke-width="2.5"/><path d="M${BX} ${BB}H${W}" stroke="#5a4430" stroke-width="2"/>`);
-    /* Linke Seitenwand mit Lampennische */
-    const lw = `M0 2L${BX} ${BT}V${BB}L0 166Z`;
-    put(s, `<path d="${lw}" fill="${LG(s, [[0, '#a88a64'], [1, '#c8ae86']], 0)}"/>` + TEX(lw, 'putz', .5) + `<path d="M${BX} ${BT}V${BB}" stroke="#8a6e4e" stroke-width="1.2"/>`
-      + `<path d="M18 92V74a9 9 0 0 1 18 2V96Z" fill="#5a4230"/><path d="M18 92V74a9 9 0 0 1 18 2" fill="none" stroke="#e8d6b0" stroke-width="1.2"/>`);
-    /* Tür hinten links: hinaus in die Nacht */
-    put(s, `<path d="M92 ${BB}V78a20 20 0 0 1 40 0V${BB}Z" fill="#c8b08a"/><path d="M97 ${BB}V80a15 15 0 0 1 30 0V${BB}Z" fill="${LG(s, [[0, '#141c3c'], [1, '#0a0e20']])}"/><path d="M97 ${BB}l8 -10h22v10" fill="#1c1a24"/>`
-      + `<circle cx="120" cy="88" r=".8" fill="#fff"/><circle cx="108" cy="96" r=".6" fill="#fff" opacity=".7"/><path d="M92 ${BB}V78a20 20 0 0 1 40 0V${BB}" fill="none" stroke="#8a6e4e" stroke-width="1.4"/>`);
-    /* Bogenfenster: Dämmerung über dem Ölberg, Vollmond (Pascha fällt auf den Vollmond) */
+    const W = 420, H = 230, s = board(ctx, W, H, 'Das Obergemach in der Nacht vor dem Leiden Jesu, nah gesehen. Jesus sitzt in der Mitte hinter dem niedrigen Tisch, hinter ihm ein Bogenfenster mit dem Ölberg unter dem Vollmond. Er hebt die rechte Hand zum Segen über Brot und Becher; das Licht der Öllampen sammelt sich bei ihm. Zu beiden Seiten sitzen die Jünger, jeder ein anderer Mensch: der kahlköpfige Petrus mit grauem Bart hebt die Hand, der junge Johannes lehnt sich zu Jesus, andere zeigen, fragen, stützen das Kinn. Vorn rechts sitzt Judas mit gesenktem Kopf, an seinem Gürtel ein Beutel mit Silbermünzen. Links vorn stehen Wasserkrug, Schale und Tuch.');
+    const M = MENSCH, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    /* Decke, Rückwand, warmes Licht */
+    put(s, `<rect width="${W}" height="${H}" fill="#2a1c12"/>`
+      + `<path d="M0 0H${W}V18H0Z" fill="${LG(s, [[0, '#2a1a0e'], [1, '#4a3220']])}"/>` + [24, 92, 160, 296, 364].map(x => `<path d="M${x - 9} 0h18l-2 18h-14Z" fill="${LG(s, [[0, '#2a1a0c'], [.5, '#5a3e24'], [1, '#22140a']], 0)}"/>`).join('')
+      + QUADERWAND(s, 0, W, 176, 158, 46, ['#cdb48c', '#c2a880', '#d6be96', '#bca07a']) + `<rect x="0" y="18" width="${W}" height="158" fill="#d8c29c" opacity=".72"/>` + TEX(`M0 18H${W}V176H0Z`, 'putz', .45)
+      + `<path d="M0 18H${W}" stroke="#1a100a" stroke-width="2.4"/>`);
+    /* Bogenfenster hinter Jesus: Dämmerung, Vollmond (Pascha fällt auf den Vollmond), der Ölberg mit Ölbäumen */
     const nachtbaum = ['#4a5e58', '#26362f', '#6a8080', '#1a221e', '#2e3836'];
-    const fen = put(s, `<path d="M306 122V66a32 32 0 0 1 64 0V122Z" fill="#a8906c"/><path d="M314 118V68a24 24 0 0 1 48 0V118Z" fill="${LG(s, [[0, '#1a2458'], [.55, '#4a4c88'], [.85, '#a07894'], [1, '#d89a86']])}"/>`
-      + `<circle cx="346" cy="62" r="13" fill="#fff6dc" opacity=".18"/><circle cx="346" cy="62" r="6.5" fill="#fbf4dc"/><circle cx="344" cy="60" r="1.2" fill="#e0d6bc"/><circle cx="348" cy="64" r=".9" fill="#e0d6bc"/>`
-      + `<path d="M314 118V100Q328 88 340 94T362 92V118Z" fill="#2e3448"/>` + OELB2(324, 112, .22, 2, nachtbaum) + OELB2(350, 108, .2, 6, nachtbaum)
-      + `<path d="M306 122V66a32 32 0 0 1 64 0" fill="none" stroke="#f0e2c4" stroke-width="1.4"/><path d="M304 122h68v4h-68Z" fill="#b89c76"/>`);
-    /* Boden aus Steinplatten in Fluchtung */
-    const bodenP = `M0 166L${BX} ${BB}H${W}V${H}H0Z`;
-    let boden = `<path d="${bodenP}" fill="${LG(s, [[0, '#9a8062'], [1, '#6a5440']])}"/>`;
-    for (let x = BX + 22; x < W + 260; x += 44) { const [fx] = fl(x, BB); boden += `<path d="M${x} ${BB}L${fx.toFixed(1)} ${H}" stroke="#3a2c20" stroke-opacity=".3"/>`; }
-    [158, 170, 186, 208].forEach(y => { const x0 = Math.max(0, VX - (VX - BX) * (y - VY) / (BB - VY)); boden += `<path d="M${x0.toFixed(1)} ${y}H${W}" stroke="#3a2c20" stroke-opacity=".25"/>`; });
-    put(s, boden + TEX(bodenP, 'stein', .45));
-    /* warmes Licht der Lampen im Raum */
-    put(s, `<ellipse cx="226" cy="150" rx="250" ry="140" fill="${RG(s, [[0, '#ffd890', .5], [.45, '#ffb860', .2], [1, '#ff9a40', 0]])}" style="mix-blend-mode:screen;pointer-events:none"/>`);
-    /* Niedriger Tisch mit Polstern ringsum; Tisch und Dinge darauf vergrößert nach vorn geholt */
-    const tg = sv('g', { transform: 'translate(236 180) scale(1.45) translate(-236 -170)' }); s.append(tg);
-    const pol = (x, y, w, h, c1, c2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${LG(s, [[0, c1], [1, c2]])}"/><path d="M${x + 4} ${y + 2}h${w - 8}" stroke="#fff" stroke-opacity=".35" stroke-linecap="round"/>`;
-    put(tg, [[146, 156, 34, 9, '#b0483a', '#7a2a22'], [186, 155, 30, 9, '#c8963e', '#8a6224'], [222, 156, 32, 9, '#4a6a8a', '#2a4058'], [260, 155, 30, 9, '#6a7a44', '#40502a'], [296, 156, 30, 9, '#a8603a', '#6e3a20']].map(a => pol(...a)).join('')
-      + `<ellipse cx="236" cy="194" rx="130" ry="7" fill="#000" opacity=".35" filter="url(#rx-weich)"/>`
-      + `<path d="M140 166H332L352 182H120Z" fill="${LG(s, [[0, '#8a5a34'], [1, '#6a4224']])}"/>` + TEX('M140 166H332L352 182H120Z', 'holz', .18)
-      + `<path d="M120 182H352V188H120Z" fill="#4a2c16"/><path d="M128 188v8h6v-8M340 188v8h6v-8" fill="#3a2210"/><path d="M140 166H332" stroke="#c8925a" stroke-width="1"/>`
-      + `<path d="M176 168H300L306 180H170Z" fill="${LG(s, [[0, '#f4ead4'], [1, '#d8c8a8']])}"/><path d="M170 180H306V182H170Z" fill="#c8b490"/>`);
-    /* Lampen auf dem Tisch und in der Nische */
+    const fen = put(s, `<path d="M186 128V62a42 42 0 0 1 84 0V128Z" fill="#a8906c"/><path d="M194 124V64a34 34 0 0 1 68 0V124Z" fill="${LG(s, [[0, '#141c48'], [.5, '#3a3c78'], [.82, '#8a6a8e'], [1, '#c88a7a']])}"/>`
+      + `<circle cx="244" cy="54" r="15" fill="#fff6dc" opacity=".16"/><circle cx="244" cy="54" r="7" fill="#fbf4dc"/><circle cx="242" cy="52" r="1.3" fill="#e2d8be"/><circle cx="246.4" cy="56" r="1" fill="#e2d8be"/>`
+      + [[204, 40], [214, 70], [256, 82], [222, 46], [250, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".6" fill="#fff" opacity=".8"/>`).join('')
+      + `<path d="M194 124V100Q212 88 230 94T262 90V124Z" fill="#2a3044"/>` + OELB2(206, 116, .26, 2, nachtbaum) + OELB2(248, 112, .22, 6, nachtbaum)
+      + `<path d="M186 128V62a42 42 0 0 1 84 0" fill="none" stroke="#f0e2c4" stroke-width="1.6"/><path d="M182 128h92v5h-92Z" fill="#b89c76"/>`);
+    /* Nische mit Lampe links, Tür rechts hinten in die Nacht */
+    put(s, `<path d="M40 104V84a11 11 0 0 1 22 0V104Z" fill="#4a3424"/><path d="M40 104V84a11 11 0 0 1 22 0" fill="none" stroke="#efe0bc" stroke-width="1.2"/>`
+      + `<path d="M364 176V92a24 24 0 0 1 48 0V176Z" fill="#c4ac86"/><path d="M370 176V94a18 18 0 0 1 36 0V176Z" fill="${LG(s, [[0, '#121a3a'], [1, '#080c1c']])}"/><circle cx="392" cy="104" r=".8" fill="#fff"/><circle cx="380" cy="118" r=".6" fill="#fff" opacity=".7"/>`);
+    /* Licht: um Jesus am hellsten, zu den Rändern hin Nacht */
+    put(s, `<ellipse cx="228" cy="132" rx="230" ry="150" fill="${RG(s, [[0, '#ffe2a0', .55], [.35, '#ffc070', .22], [1, '#ff9a40', 0]])}" style="mix-blend-mode:screen;pointer-events:none"/>`);
+    /* Figuren hinter dem Tisch: Unterkörper durch den Tisch verdeckt */
+    const clipId = 'amt' + Math.floor(Math.random() * 1e6), cp = M.sv('clipPath', { id: clipId }); cp.append(M.sv('rect', { x: 0, y: 0, width: W, height: 163 })); s.append(cp);
+    const hinter = M.sv('g', { 'clip-path': `url(#${clipId})` }); s.append(hinter);
+    const SEITE = { tisch: { sp: [5, 9, 7], head: 5, wristF: [18, -36], wristB: [15, -37] }, zeig: { sp: [3, 6, 3], head: -3, wristF: [25, -49], wristB: [14, -37], openF: 1 },
+      lehn: { sp: [14, 22, 16], head: 12, wristF: [21, -40], wristB: [15, -36] }, arme: { sp: [-3, -4, -2], head: -5, wristF: [20, -47], wristB: [16, -44], openF: 1 }, kinn: { sp: [7, 11, 11], head: 7, wristF: [12, -62], wristB: [15, -37] },
+      gesenkt: { sp: [10, 16, 20], head: 24, wristF: [16, -34], wristB: [12, -33] } };
+    const seite = (x, y, r, h, kl, oo) => { const g = M.antikSide(kl, { bart: oo.bart === 'keiner' ? null : oo.hairC, hairC: oo.hairC, skin: oo.skin, guertel: oo.guertel || '#5a4028', borte: oo.borte || kl, umhang: oo.umhang, schuh: '#6a4a2a' });
+      const hd = g.headG, head = g.gHead.firstChild; [...head.children].filter(e => e !== hd).forEach(e => hd.append(e)); hd.setAttribute('transform', `scale(${oo.kopf || .9})`);
+      GESICHT_S(g, oo); g.pose(Object.assign({ hip: [0, -27], ankleF: 17, ankleB: 13 }, SEITE[h])); const sc = oo.sc || 1.38; g.setAttribute('transform', `translate(${x} ${(y + 27 * sc).toFixed(2)}) scale(${r * sc} ${sc})`); return g; };
+    const vorn = (x, y, kl, oo) => { const f = M.antik(kl, { bart: oo.hairC, hairC: oo.hairC, hair: oo.haar === 'lang' ? 'lang' : '', erw: 1, skin: oo.skin, lang: oo.lang, umhang: oo.umhang, guertel: oo.guertel || '#5a4028', borte: oo.borte || kl, tilt: oo.tilt || 0 });
+      f.pose(oo.a || 0); GESICHT(f, oo); DREH(f, oo.th || 0); const k = oo.k || 3; f.setAttribute('transform', `translate(${x} ${(y + 24 * k).toFixed(2)}) scale(${k})`); return f; };
+    const R = [
+      [y => seite(44, y, 1, 'kinn', '#6a5a7a', { hairC: '#7a746a', bart: 'voll', skin: '#c89070', alter: .7, nase: 1.2, umhang: '#4a3a2a' }), 168],
+      [y => vorn(80, y, '#4a6a3a', { hairC: '#1e1410', skin: '#b87a54', w: 1.0, ch: 1.0, es: 1.05, bw: .55, bs: -.1, nl: 1.2, haar: 'locken', bart: 'voll', a: .6, th: 10, tilt: -4, lang: 1 }), 167],
+      [y => seite(114, y, 1, 'zeig', '#8a4a3a', { hairC: '#4a3424', bart: 'kurz', skin: '#d4a07a', nase: 1.1 }), 168.6],
+      [y => vorn(148, y, '#7a5a3a', { hairC: '#9a958c', skin: '#c89070', w: 1.08, ch: .3, es: 1.02, bw: .6, bs: .12, nl: 1.15, nw: 1.25, mw: 1.1, alter: .9, haar: 'glatze', bart: 'kurz', a: .85, th: 12, tilt: 5, umhang: '#3a4a6a' }), 166],
+      [y => seite(182, y, 1, 'lehn', '#4a6a8a', { hairC: '#6a4426', bart: 'keiner', skin: '#e2b490', sc: 1.34, kopf: .95 }), 167.4],
+      [y => seite(322, y, -1, 'arme', '#3a6a6a', { hairC: '#3a2616', bart: 'voll', skin: '#c48a62', nase: .9 }), 168.2],
+      [y => vorn(292, y, '#9a3a4a', { hairC: '#4a3424', skin: '#d4a07a', w: 1.05, ch: -.3, es: .98, eg: 1.15, bw: .4, nl: .9, nw: 1.15, mw: 1.15, bart: 'kinn', th: -8, tilt: -6 }), 166.6],
+      [y => vorn(352, y, '#5a5a8a', { hairC: '#3a2616', skin: '#a86e4a', w: 1.02, es: 1.06, bw: .35, nw: 1.1, bart: 'stoppel', haar: 'locken', a: .5, th: -10, tilt: 4, lang: 1 }), 167.2],
+      [y => seite(380, y, -1, 'tisch', '#7a6a4a', { hairC: '#8a8478', bart: 'kurz', skin: '#d4a07a', alter: .5, nase: 1.15, umhang: '#5a3a2a' }), 168.4],
+      [y => vorn(410, y, '#4a7a5a', { hairC: '#6a6258', skin: '#c48a62', w: .96, ch: .6, bw: .5, bs: .2, nl: 1.1, mw: .9, alter: .6, bart: 'voll', th: -14, tilt: 3 }), 166.8]];
+    const jesus = () => vorn(228, 165.6, '#efe6d2', { hairC: '#3e2a1a', skin: '#d4a07a', haar: 'lang', bart: 'voll', w: .98, ch: .5, nl: 1.05, mw: .95, a: .95, th: 4, tilt: 6, k: 3.2, umhang: '#9a3428', guertel: '#b89a6a', borte: '#e2d4b4', lang: 1 });
+    [...R.map(([f, y]) => [y, f]), [169, jesus]].sort((a, b) => a[0] - b[0]).forEach(([y, f]) => hinter.append(f(y)));
+    /* Tisch: niedrig, Platte mit Tuch, davor die Stirnseite */
+    put(s, `<path d="M8 160H412L420 176H0Z" fill="${LG(s, [[0, '#8a5a34'], [1, '#6a4224']])}"/>` + TEX('M8 160H412L420 176H0Z', 'holz', .16)
+      + `<path d="M0 176H420V192H0Z" fill="${LG(s, [[0, '#4a2c16'], [1, '#2e1a0c']])}"/><path d="M8 160H412" stroke="#d8a06a" stroke-width="1"/>`
+      + `<path d="M58 162H370L378 174H50Z" fill="${LG(s, [[0, '#f6eed8'], [1, '#d8caa8']])}"/><path d="M50 174H378V177H50Z" fill="#c8b490"/>`
+      + `<path d="M0 192H420V230H0Z" fill="${LG(s, [[0, '#3a2a1e'], [1, '#2a1e14']])}"/>`);
+    /* Dinge auf dem Tisch */
     const lampe = (x, y, k = 1) => `<ellipse cx="${x + 2 * k}" cy="${y + 1}" rx="${11 * k}" ry="${2 * k}" fill="#000" opacity=".3"/><path d="M${x - 9 * k} ${y}c0 ${-6 * k} ${8 * k} ${-7 * k} ${14 * k} ${-6 * k}l${7 * k} ${-3 * k}c${-1 * k} ${4 * k} ${-3 * k} ${6 * k} ${-6 * k} ${7 * k}c${2 * k} ${4 * k} ${-2 * k} ${6 * k} ${-8 * k} ${6 * k}c${-4 * k} 0 ${-7 * k} ${-1 * k} ${-7 * k} ${-4 * k}Z" fill="${LG(s, [[0, '#d09a62'], [1, '#8a5a30']])}"/><circle cx="${x - 1 * k}" cy="${y - 5 * k}" r="${1.6 * k}" fill="#3a2010"/>`;
-    put(tg, lampe(160, 176) + lampe(296, 176)); put(s, lampe(26, 92, .7));
-    const flammen = [[171, 167, 1, tg], [307, 167, 1, tg], [33.7, 86, .7, s]].map(([x, y, k, gg]) => { const f = put(gg, `<circle cx="${x}" cy="${y - 4 * k}" r="${20 * k}" fill="${RG(s, [[0, '#fff2b8', .85], [.35, '#ffc060', .3], [1, '#ff9030', 0]])}"/><path d="M${x} ${y - 10 * k}c${2.6 * k} ${3.4 * k} ${3.8 * k} ${6 * k} ${3.8 * k} ${7.6 * k}a${3.8 * k} ${3.8 * k} 0 0 1 ${-7.6 * k} 0c0 ${-1.6 * k} ${1.2 * k} ${-4.2 * k} ${3.8 * k} ${-7.6 * k}Z" fill="${U('flame')}"/>`); f.style.transformBox = 'fill-box'; f.style.transformOrigin = 'center bottom'; return f; });
+    put(s, lampe(170, 172, 1.1) + lampe(292, 172, 1.1) + lampe(48, 101, .8) + lampe(30, 172, .9));
+    const flammen = [[182.1, 162, 1.1], [304.1, 162, 1.1], [55.7, 94.5, .8], [39.9, 163.5, .9]].map(([x, y, k]) => { const f = put(s, `<circle cx="${x}" cy="${y - 4 * k}" r="${22 * k}" fill="${RG(s, [[0, '#fff2b8', .85], [.35, '#ffc060', .3], [1, '#ff9030', 0]])}"/><path d="M${x} ${y - 10 * k}c${2.6 * k} ${3.4 * k} ${3.8 * k} ${6 * k} ${3.8 * k} ${7.6 * k}a${3.8 * k} ${3.8 * k} 0 0 1 ${-7.6 * k} 0c0 ${-1.6 * k} ${1.2 * k} ${-4.2 * k} ${3.8 * k} ${-7.6 * k}Z" fill="${U('flame')}"/>`); f.style.transformBox = 'fill-box'; f.style.transformOrigin = 'center bottom'; return f; });
     flicker(ctx, flammen);
-    /* Krug mit Wein und eine Schale mit Kräutern als Beiwerk */
-    put(tg, `<path d="M214 178c-6 0 -7 -8 -5 -13l2 -5h8l2 5c2 5 1 13 -5 13Z" fill="${LG(s, [[0, '#c07a4a'], [1, '#7a4422']], 0)}"/><rect x="212" y="158" width="10" height="3" rx="1" fill="#8a5030"/><path d="M221 163q5 0 4 6" stroke="#8a5030" stroke-width="1.6" fill="none"/>`
-      + `<path d="M272 176c0 -4 6 -5 12 -5s12 1 12 5c-2 3 -7 4 -12 4s-10 -1 -12 -4Z" fill="#9a6a44"/><path d="M274 173q3 -4 6 -1q3 -5 6 -1q3 -4 7 0" stroke="#6a8a3a" stroke-width="2" fill="none" stroke-linecap="round"/>`);
-    /* Ungesäuerte Fladenbrote, eines gebrochen */
-    const brot = put(tg, `<ellipse cx="190" cy="178" rx="18" ry="3" fill="#000" opacity=".25"/>`
-      + `<path d="M174 175c0 -4 7 -6 16 -6s16 2 16 6c0 3 -7 4 -16 4s-16 -1 -16 -4Z" fill="${LG(s, [[0, '#f2d6a0'], [1, '#c89a5c']])}"/>`
-      + `<path d="M176 172c0 -4 7 -6 15 -6s15 2 15 6c0 3 -7 4 -15 4s-15 -1 -15 -4Z" fill="${LG(s, [[0, '#f8e2b2'], [1, '#d4a866']])}"/>` + [[183, 170], [190, 169], [197, 170], [186, 173], [194, 173]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" fill="#9a6a34"/>`).join('')
-      + `<path d="M205 176c1 -3 5 -4 9 -3l-2 2l3 1l-3 2c-3 1 -6 0 -7 -2Z" fill="${LG(s, [[0, '#f4dcaa'], [1, '#c89656']])}"/><path d="M176 172c0 -3 6 -5 13 -5" stroke="#fff" stroke-opacity=".5" fill="none"/>`);
+    put(s, `<path d="M330 172c-7 0 -8 -9 -6 -15l2 -6h9l2 6c2 6 1 15 -7 15Z" fill="${LG(s, [[0, '#c07a4a'], [1, '#7a4422']], 0)}"/><rect x="327.5" y="149" width="11" height="3.4" rx="1" fill="#8a5030"/><path d="M337 154q6 0 5 7" stroke="#8a5030" stroke-width="1.8" fill="none"/>`
+      + `<path d="M110 171c0 -4 7 -5 14 -5s14 1 14 5c-2 3 -8 4 -14 4s-12 -1 -14 -4Z" fill="#9a6a44"/><path d="M113 168q3 -4 6 -1q3 -5 6 -1q3 -4 8 0" stroke="#6a8a3a" stroke-width="2.2" fill="none" stroke-linecap="round"/>`
+      + `<path d="M356 171c0 -3 5 -4 10 -4s10 1 10 4c-2 2 -6 3 -10 3s-8 -1 -10 -3Z" fill="#8a5a3a"/>` + [[361, 167.5], [365, 166.6], [369, 167.4], [366, 168.6]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2" ry="1.3" fill="#4a2a1a"/>`).join(''));
+    /* Ungesäuerte Fladenbrote vor Jesus, eines gebrochen */
+    const brot = put(s, `<g transform="translate(213 168) scale(1.25) translate(-213 -168)"><ellipse cx="214" cy="173" rx="22" ry="3.4" fill="#000" opacity=".25"/>`
+      + `<path d="M194 170c0 -4 9 -6 19 -6s19 2 19 6c0 3 -9 4 -19 4s-19 -1 -19 -4Z" fill="${LG(s, [[0, '#f2d6a0'], [1, '#c89a5c']])}"/>`
+      + `<path d="M196 167c0 -4 8 -6 17 -6s17 2 17 6c0 3 -8 4 -17 4s-17 -1 -17 -4Z" fill="${LG(s, [[0, '#f8e2b2'], [1, '#d4a866']])}"/>` + [[204, 165], [212, 164], [220, 165], [207, 168], [216, 168]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".9" fill="#9a6a34"/>`).join('')
+      + `<path d="M231 171c1 -3 6 -4 10 -3l-2 2l3 1l-3 2c-3 1 -7 0 -8 -2Z" fill="${LG(s, [[0, '#f4dcaa'], [1, '#c89656']])}"/><path d="M196 167c0 -3 7 -5 15 -5" stroke="#fff" stroke-opacity=".5" fill="none"/></g>`);
     /* Becher aus Ton mit Wein */
-    const kelch = put(tg, `<ellipse cx="252" cy="178" rx="9" ry="2" fill="#000" opacity=".3"/><path d="M244 177c0 -1 1 -2 2 -2l-1 -14h14l-1 14c1 0 2 1 2 2c-2 2 -14 2 -16 0Z" fill="${LG(s, [[0, '#8a4a2a'], [.35, '#c8784a'], [.6, '#a85e36'], [1, '#6a341a']], 0)}"/>`
-      + `<ellipse cx="252" cy="161" rx="7" ry="1.8" fill="#5a2014"/><ellipse cx="252" cy="161.3" rx="5.6" ry="1.2" fill="#8a1e2e"/><path d="M247 164q0 7 2 11" stroke="#fff" stroke-opacity=".4" stroke-width="1.2" fill="none"/>`);
-    /* Wasserkrug, Schale mit Wasser und Tuch links vorn */
-    const wasser = put(s, `<ellipse cx="50" cy="218" rx="44" ry="6" fill="#000" opacity=".35" filter="url(#rx-weich)"/><path d="M30 216c-11 0 -14 -20 -9 -32l5 -12h15l5 12c5 12 2 32 -9 32Z" fill="${LG(s, [[0, '#a86a40'], [.35, '#d89a64'], [.6, '#b0744a'], [1, '#6a3e20']], 0)}"/><rect x="26" y="168" width="20" height="6" rx="2" fill="#8a5030"/><path d="M27 182q9 -4 18 0" stroke="#f0c494" stroke-width="1.2" fill="none" opacity=".6"/>`
-      + `<path d="M54 216c0 -7 11 -11 25 -11s25 4 25 11c-4 4 -14 5 -25 5s-21 -1 -25 -5Z" fill="${LG(s, [[0, '#c08a5a'], [1, '#6a4428']])}"/><ellipse cx="79" cy="208" rx="22" ry="3.6" fill="${LG(s, [[0, '#b8d4ec'], [1, '#5a7ea4']])}"/><path d="M66 207q8 -2 16 0" stroke="#fff" stroke-opacity=".6" fill="none"/>`
-      + `<path d="M92 205c4 -2 10 -1 12 2l-2 12c-3 -2 -7 -2 -10 0Z" fill="${LG(s, [[0, '#fbf6ea'], [1, '#d4c8ae']], 0)}"/><path d="M94 210q4 -1 8 1" stroke="#c4b89c" fill="none"/>`);
-    /* Hocker rechts vorn mit Beutel und Silbermünzen */
-    const geld = put(s, `<ellipse cx="392" cy="224" rx="26" ry="4" fill="#000" opacity=".4" filter="url(#rx-weich)"/><path d="M370 204h44v6h-44Z" fill="${LG(s, [[0, '#8a5a34'], [1, '#5a3a20']])}"/><path d="M374 210v14M410 210v14" stroke="#4a2c16" stroke-width="4"/>`
-      + `<path d="M390 204q-14 -1 -12 -14q2 -9 12 -11h2q10 2 12 11q2 13 -12 14Z" fill="${RG(s, [[0, '#a07a50'], [1, '#4a321a']], .4, .4, .7)}"/><path d="M384 180l7 -5 7 5" stroke="#c8a070" stroke-width="2" fill="none"/>`
-      + [[374, 202], [380, 203], [386, 201.5], [400, 203], [406, 202], [395, 202.5]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="3.4" ry="1.6" fill="${LG(s, [[0, '#f4f6fa'], [1, '#8a90a0']])}" stroke="#5a6070" stroke-width=".4"/>`).join(''));
-    /* sanfte Abdunklung der Ränder */
-    put(s, `<rect width="${W}" height="${H}" fill="${RG(s, [[0, '#000', 0], [.75, '#000', .08], [1, '#000', .35]], .52, .6, .78)}" style="pointer-events:none"/>`);
-    const ziele = [[brot, 'Brot', 'Jesus bricht das Brot: Das ist mein Leib.'], [kelch, 'Becher', 'Er reicht den Becher mit Wein: Das ist mein Blut des neuen Bundes.'], [wasser, 'Krug, Schale und Tuch', 'Jesus wäscht den Jüngern die Füße und dient ihnen (nach Joh 13).'], [fen, 'Fenster zum Ölberg', 'In der Nacht betet Jesus am Ölberg in Angst.'], [geld, 'Beutel', 'Judas verrät ihn für 30 Silberstücke.']];
+    const kelch = put(s, `<ellipse cx="252" cy="173" rx="10" ry="2.2" fill="#000" opacity=".3"/><path d="M243 172c0 -1 1 -2 2 -2l-1 -17h16l-1 17c1 0 2 1 2 2c-2 2 -16 2 -18 0Z" fill="${LG(s, [[0, '#8a4a2a'], [.35, '#c8784a'], [.6, '#a85e36'], [1, '#6a341a']], 0)}"/>`
+      + `<ellipse cx="252" cy="153" rx="8" ry="2" fill="#5a2014"/><ellipse cx="252" cy="153.3" rx="6.4" ry="1.3" fill="#8a1e2e"/><path d="M246.5 156q0 8 2 13" stroke="#fff" stroke-opacity=".4" stroke-width="1.3" fill="none"/>`);
+    /* Judas vorn rechts am Tischende, Kopf gesenkt, Beutel am Gürtel */
+    const judas = seite(398, 197, -1, 'gesenkt', '#3a3a32', { hairC: '#1e1410', bart: 'voll', skin: '#c48a62', nase: 1.2, sc: 1.75, umhang: '#2a2a24', guertel: '#4a3420' }); s.append(judas);
+    const geld = put(s, `<path d="M382 196q-9 -1 -8 -9q1 -6 8 -7h1q7 1 8 7q1 8 -8 9Z" fill="${RG(s, [[0, '#a07a50'], [1, '#4a321a']], .4, .4, .7)}"/><path d="M378 181l5 -4 5 4" stroke="#c8a070" stroke-width="1.6" fill="none"/>`
+      + [[372, 200], [377, 201], [390, 200.6]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.8" ry="1.3" fill="${LG(s, [[0, '#f4f6fa'], [1, '#8a90a0']])}" stroke="#5a6070" stroke-width=".4"/>`).join(''));
+    /* Wasserkrug, Schale und Tuch links vorn */
+    const wasser = put(s, `<ellipse cx="34" cy="221" rx="34" ry="5" fill="#000" opacity=".35" filter="url(#rx-weich)"/><path d="M18 220c-10 0 -12 -17 -8 -27l4 -10h13l4 10c4 10 2 27 -8 27Z" fill="${LG(s, [[0, '#a86a40'], [.35, '#d89a64'], [.6, '#b0744a'], [1, '#6a3e20']], 0)}"/><rect x="14" y="179" width="17" height="5" rx="2" fill="#8a5030"/>`
+      + `<path d="M38 220c0 -6 9 -9 21 -9s21 3 21 9c-3 3 -12 4 -21 4s-18 -1 -21 -4Z" fill="${LG(s, [[0, '#c08a5a'], [1, '#6a4428']])}"/><ellipse cx="59" cy="213" rx="18" ry="3" fill="${LG(s, [[0, '#b8d4ec'], [1, '#5a7ea4']])}"/>`
+      + `<path d="M72 210c4 -2 9 -1 11 2l-2 10c-3 -2 -6 -2 -9 0Z" fill="${LG(s, [[0, '#fbf6ea'], [1, '#d4c8ae']], 0)}"/>`);
+    /* Nacht an den Rändern */
+    put(s, `<rect width="${W}" height="${H}" fill="${RG(s, [[0, '#000', 0], [.6, '#000', .06], [1, '#000', .42]], .54, .52, .72)}" style="pointer-events:none"/>`);
+    const ziele = [[brot, 'Brot', 'Jesus nimmt das Brot, spricht den Segen, bricht es und sagt: Das ist mein Leib (nach Mk 14,22).'], [kelch, 'Becher', 'Er reicht den Becher mit Wein: Das ist mein Blut des Bundes, vergossen für viele (nach Mk 14,24).'], [wasser, 'Krug, Schale und Tuch', 'Jesus wäscht den Jüngern die Füße und dient ihnen (nach Joh 13).'], [fen, 'Fenster zum Ölberg', 'In dieser Nacht betet Jesus am Ölberg in Angst.'], [geld, 'Beutel', 'Judas verrät ihn für dreißig Silberstücke.']];
     const halo = put(s, `<circle r="40" fill="${RG(s, [[0, '#fff4c8', .55], [1, '#ffd75e', 0]])}"/>`, { opacity: 0, style: 'transition:opacity .3s;pointer-events:none' });
     ziele.forEach(([g, n, c]) => tap(g, () => { const b = g.getBBox(), m = s.getScreenCTM().inverse().multiply(g.getScreenCTM()), pt = new DOMPoint(b.x + b.width / 2, b.y + b.height / 2).matrixTransform(m); halo.setAttribute('transform', `translate(${pt.x.toFixed(0)} ${pt.y.toFixed(0)})`); halo.setAttribute('opacity', 1); ctx.cap(c); }, n));
     return s;
