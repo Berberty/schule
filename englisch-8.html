@@ -2946,6 +2946,46 @@ FIG.reader = (ctx, s, g, who, x, y, k = .9, col = '#5aa2ff', flip = 0) => {
   EA.anim(ctx, t => { const c = t % 3; pg.setAttribute('transform', c < .6 ? `scale(${Math.cos(Math.PI * c / .6)} 1)` : ''); }, 1);
   return e;
 };
+/* Barfuß in der Seitenansicht: den Turnschuh durch einen Fuß in Hautfarbe ersetzen (Form wie die Sandale in antikSide, ohne Sohle und Riemen) */
+FIG.barefoot = (p, sk) => [p.gBack, p.gLegs].forEach((L, i) => [...L.children].forEach(e => { if (e.tagName === 'g' && (e.firstChild?.getAttribute('d') || '').startsWith('M-4.5 -1.5C-5.1 -3.6'))
+  e.replaceChildren(sv('path', { d: 'M-4.2 -.4C-4.6 -3.4 -4.4 -5.6 -3.6 -7.4C-2.6 -8 -1.6 -7.8 -1.2 -7C0 -5 3.4 -3.8 7 -3.4C9.2 -3.2 10.6 -2.4 10.6 -1.2C10.6 -.4 10 0 9.2 0H-3.6C-4 0 -4.2 -.2 -4.2 -.4Z', fill: i === 0 ? BIO.FK.dk(sk, .84) : sk })); }));
+/* Schwimmer im Kraulstil: Seitenansicht waagrecht, Kopf in Schwimmrichtung (+x), Gesicht zum Wasser, Rücken knapp an der Oberfläche (y ≈ −3).
+   Füße bei x = 0, Kopf bei x ≈ 90 (mal k). g.swim(t, ph) bewegt die Arme im Kreis (einer zieht unter dem Körper, der andere kommt über dem Wasser nach vorn) und die Beine im Wechselschlag.
+   Die Szene legt danach halbdurchsichtiges Wasser über den Körper. o.cap: Farbe der Badekappe. */
+FIG.swimmer = (s, who, o = {}) => {
+  const k = o.k || 1, out = sv('g', { class: 'fig' }), id = 'swm' + (FIG.nSw = (FIG.nSw || 0) + 1);
+  const sk = (KIDS[who] || {}).skin || '#f2c9a0', e = EA.side(s, 0, 0, { who, k: 1, shirt: o.suit, wear: { pants: o.trunks || sk, beine: o.trunks ? '' : 'nackt', shoe: sk }, pose: {} }); e.setAttribute('transform', 'translate(0 2.5) rotate(90)'); e.id = id;
+  /* über Wasser voll, unter Wasser durchscheinend (Wasserlinie y = 0) */
+  const cA = sv('clipPath', { id: id + 'a' }), cB = sv('clipPath', { id: id + 'b' }); cA.append(sv('rect', { x: -40, y: -60, width: 200, height: 60 })); cB.append(sv('rect', { x: -40, y: 0, width: 200, height: 60 }));
+  const up = sv('g', { 'clip-path': `url(#${id}a)` }), dn = sv('use', { href: '#' + id, 'clip-path': `url(#${id}b)`, opacity: .55 }); up.append(e); out.append(cA, cB, dn, up);
+  FIG.barefoot(e.person, sk);
+  if (o.cap) e.person.gHead.firstChild.append(sv('path', { d: 'M6.4 -3.2C6.6 -7.4 3.4 -9.8 -.6 -9.8C-5.4 -9.8 -9.2 -6.4 -9 -1.2C-8.9 .6 -8.4 1.8 -7.6 2.6C-6.4 -1.8 -3 -4 1.2 -4C3.2 -4 5 -3.7 6.4 -3.2Z', fill: o.cap }), sv('path', { d: 'M3.6 -7.6C1 -8.8 -3 -8.6 -5.6 -6.6', stroke: 'rgba(255,255,255,.45)', 'stroke-width': .7, fill: 'none', 'stroke-linecap': 'round' }));
+  const J0 = e.pose({ sp: [0, 0, 2], neck: 4, head: -8 }), S = J0.S;
+  const sw = (t, ph = 0) => { const a = t * 2.4 + ph, R = 27.5, W = q => [S[0] + R * Math.sin(q) * (Math.sin(q) > 0 ? 1 : .38), S[1] - R * Math.cos(q)];
+    e.pose({ sp: [0, 0, 2], neck: 4, head: -8 + 6 * Math.max(0, Math.sin(a * .5)), wristF: W(a), wristB: W(a + Math.PI), ankleF: -1.1 + 2.6 * Math.sin(t * 9 + ph), ankleB: 1.3 - 2.6 * Math.sin(t * 9 + ph) }); };
+  out.swim = sw; out.setAttribute('transform', `scale(${k})`); s.append(out); sw(0);
+  return out;
+};
+/* Römischer Legionär auf dem Marsch, von der Seite (Blick nach rechts): Tunika, Helm mit Busch, Sandalen (antikSide);
+   der Schild hängt am linken Arm auf der abgewandten Seite, über der rechten Schulter trägt er die Tragstange mit dem Gepäck.
+   g.step(t, ph): Schritte und Gegenschwung mit eigener Phase. */
+FIG.legion = (s, who, o = {}) => {
+  const e = EA.side(s, 0, 0, { who, k: 1, shirt: o.tunic || '#b8302a', antik: Object.assign({ rock: o.tunic || '#b8302a', helm: 1, busch: o.busch || '#d9443a', guertel: '#8a5a2e' }, o.antik || {}) }), p = e.person;
+  /* Schild hinter dem Körper (gewölbt, rot mit Goldrand und Buckel) */
+  const sh = sv('g'); sh.append(sv('path', { d: 'M-16 -82Q-19 -59 -16 -36L4 -36Q7 -59 4 -82Z', fill: o.shield || '#a8282a' }), sv('path', { d: 'M-16 -82Q-19 -59 -16 -36L4 -36Q7 -59 4 -82Z', fill: 'none', stroke: '#d8b04a', 'stroke-width': 1.4 }), sv('ellipse', { cx: -6, cy: -59, rx: 3.4, ry: 4, fill: '#d8b04a' }), sv('path', { d: 'M-12 -78L0 -40M0 -78L-12 -40', stroke: '#d8b04a', 'stroke-width': .7, opacity: .7 }));
+  p.gBack.prepend(sh);
+  /* Tragstange (furca) mit Bündel: liegt auf der rechten Schulter, die rechte Hand hält sie vorn */
+  const fu = sv('g'); fu.append(sv('path', { d: 'M19 -61L-20 -100', stroke: '#6b4a2a', 'stroke-width': 1.6, 'stroke-linecap': 'round' }), sv('ellipse', { cx: -21, cy: -96, rx: 6, ry: 5, fill: '#b89868' }), sv('path', { d: 'M-25 -99q4 3 8 0', stroke: '#8a6a40', 'stroke-width': .7, fill: 'none' }), sv('rect', { x: -22, y: -108, width: 5, height: 6, rx: 1.5, fill: '#8a6a40' }));
+  p.gTorso.append(fu);
+  e.step = (t, ph = 0) => { const a = t * 5.2 + ph, sw = Math.sin(a);
+    e.pose({ hip: [1, -51 + .8 * Math.abs(Math.cos(a))], sp: [-1, -2, 4], head: 2, ankleF: -1 + 7 * sw, ankleB: 1 - 7 * sw, wristF: [11, -65], wristB: [-2 + 2 * sw, -50] }); };
+  e.step(0); return e;
+};
+/* Brustbild einer Figur (BIO.artBust), Fuß der Schultern bei y = 0, Höhe 128, Breite 124; Farben und Frisur wie die ganze Figur */
+FIG.bust = (who, x, y, k) => { const K = KIDS[who] || {}, w = FIG.wear[who] || {}, b = BIO.artBust(K.shirt || '#4f8be0', { skin: K.skin || '#f2c9a0', hairC: K.hair || '#5a3a22', hair: w.hair || '' }); b.setAttribute('transform', `translate(${x} ${y}) scale(${k})`); return b; };
+/* mehrere Brustbilder in einem Rahmen (Foto, Fenster): L = [[who, x, k], …] von hinten nach vorn, unten am Rahmen abgeschnitten */
+FIG.inFrame = (g, L, x, y, w, h) => { const id = 'frm' + (FIG.nFr = (FIG.nFr || 0) + 1), c = sv('clipPath', { id }), G = sv('g', { 'clip-path': `url(#${id})` }); c.append(sv('rect', { x, y, width: w, height: h })); g.append(c, G);
+  L.forEach(([who, bx, k, dy]) => G.append(FIG.bust(who, bx, y + h + (dy || 0), k))); return G; };
 
 /* Lageskizzen aus Längen- und Breitengraden (vereinfacht), berechnet mit karten.py */
 const UKMAP = {"sco": "M132.0 105.7L119.0 109.9L105.3 112.2L102.6 105.2L110.8 93.5L106.7 84.2L97.1 95.9L98.5 81.9L95.7 70.2L88.9 65.6L97.1 51.6L94.4 37.6L105.3 21.3L132.7 20.2L119.0 44.6L149.1 44.6L145.0 56.3L139.6 70.2L132.7 81.9L146.4 86.6L138.2 100.5Z", "eng": "M146.4 86.6L151.9 91.2L154.6 107.5L158.7 114.5L171.1 126.2L175.2 137.8L177.9 149.5L197.1 158.8L197.1 175.1L186.1 179.8L193.0 191.4L186.1 200.7L173.8 203.1L160.1 203.1L146.4 207.7L132.7 205.4L125.9 214.7L116.3 212.4L95.7 219.4L105.3 207.7L116.3 193.7L132.7 193.7L136.8 185.6L132.7 175.1L131.3 163.5L132.7 151.8L132.7 144.8L132.7 130.8L127.2 121.5L124.5 114.5L132.0 105.7L138.2 100.5Z", "wal": "M136.8 185.6L130.0 189.1L117.7 184.4L101.2 182.1L110.8 172.8L117.7 163.5L108.1 156.5L110.8 144.8L128.6 143.6L132.7 144.8L132.7 151.8L131.3 163.5L132.7 175.1Z", "ni": "M91.6 128.5L98.5 119.2L94.4 105.2L88.9 99.4L73.8 100.5L69.7 111.0L62.9 118.0L77.9 121.5L88.9 127.3Z", "ie": "M73.8 100.5L60.1 100.5L56.0 114.5L36.8 123.8L38.2 142.5L43.7 161.1L32.7 172.8L42.3 184.4L58.8 184.4L86.2 170.4L91.6 151.8L88.9 140.2L91.6 128.5L88.9 127.3L77.9 121.5L62.9 118.0L69.7 111.0Z"};
@@ -3597,12 +3637,10 @@ sceneFor('c1', ctx => {
   g.append(EA.treeBig(s, 360, 186, .9));
   const maya = kidAt(ctx, s, g, 'maya', 320, 200, .7);
   g.append(sv('path', { d: 'M332 172l14 -4v12l-14 4zM346 168l14 4v12l-14 -4z', fill: '#fffdf6', stroke: '#c8b48a' }));
-  const hd = sv('g'); hd.append(sv('circle', { r: 9, fill: KIDS.ben.skin }), sv('path', { d: 'M-9 -1a9 9 0 0 1 18 0q-9 -5 -18 0z', fill: '#ffc52e' })); g.append(hd);
-  const arm = sv('path', { stroke: KIDS.ben.skin, 'stroke-width': 5, 'stroke-linecap': 'round', fill: 'none' }); g.append(arm);
+  const sw = FIG.swimmer(s, 'ben', { cap: '#ffc52e', suit: '#1d2433' }), hd = sv('g'); hd.append(sw); g.append(hd);
   const rip = [0, 1].map(() => { const e = sv('ellipse', { fill: 'none', stroke: '#fff', 'stroke-opacity': .6 }); g.append(e); return e; });
   EA.anim(ctx, t => {
-    const x = 40 + ((t * 18) % 110); hd.setAttribute('transform', `translate(${x} ${150 + 1.5 * Math.sin(t * 4)})`);
-    arm.setAttribute('d', `M${x + 6} 152q${10 * Math.cos(t * 4)} ${-14 * Math.abs(Math.sin(t * 4))} 18 2`);
+    const x = 40 + ((t * 18) % 110); hd.setAttribute('transform', `translate(${x - 40} ${151 + Math.sin(t * 4)}) scale(.56)`); sw.swim(t);
     rip.forEach((e, i) => { const u = (t * .8 + i / 2) % 1; e.setAttribute('cx', x - 10 - u * 20); e.setAttribute('cy', 154); e.setAttribute('rx', 6 + u * 18); e.setAttribute('ry', 2 + u * 3); e.setAttribute('stroke-opacity', (.6 * (1 - u)).toFixed(2)); });
     glint.setAttribute('d', `M${170 + 6 * Math.sin(t)} 138h60M${180 + 6 * Math.sin(t + 1)} 148h40M${190 + 4 * Math.sin(t + 2)} 158h22`);
   }, 1);
@@ -3613,10 +3651,16 @@ sceneFor('c2', ctx => {
   const hm = sv('g'); g.append(hm);
   hm.append(sv('path', { d: 'M-160 -20Q0 60 160 -20', stroke: '#c89a6a', 'stroke-width': 2, fill: 'none' }), sv('path', { d: 'M-130 -4Q0 70 130 -4Q0 40 -130 -4Z', fill: EA.lin(s, [[0, '#ff8a4c'], [1, '#d9443a']]) }));
   for (let i = -100; i <= 100; i += 25) hm.append(sv('path', { d: `M${i} ${18 + 22 * (1 - (i / 130) ** 2)}l${i / 12} -24`, stroke: '#ffc52e', 'stroke-width': 2 }));
-  hm.append(sv('circle', { cx: -70, cy: 4, r: 13, fill: KIDS.emma.skin || '#f2c9a0' }), sv('path', { d: 'M-83 2q0 -15 13 -15q13 0 13 13q-8 -8 -26 2z', fill: KIDS.emma.hair }), sv('circle', { cx: -66, cy: 4, r: 1.6, fill: '#1d2433' }), sv('path', { d: 'M-40 16l22 -10v16l-22 10zM-18 6l22 10v16l-22 -10z', fill: '#fffdf6', stroke: '#c8b48a' }), sv('path', { d: 'M-56 22q60 22 110 6', stroke: KIDS.emma.shirt, 'stroke-width': 14, 'stroke-linecap': 'round', fill: 'none' }));
+  /* Emma liegt halb zurückgelehnt in der Hängematte (Seitenansicht, gedreht), das Buch in beiden Händen vor dem Gesicht; der vordere Rand der Matte liegt über Hüfte und Beinen */
+  const lie = sv('g', { transform: 'translate(39 49) rotate(-62)' }); hm.append(lie);
+  const em = EA.side(s, 0, 0, { who: 'emma', k: 1.5, pose: {} }); lie.append(em); em.setAttribute('transform', 'scale(1.5)');
+  const J = em.pose({ hip: [0, -36], sp: [-4, 0, 8], neck: 6, head: 12, ankleF: 30, ankleB: 26, wristF: [22, -66], wristB: [20, -64] });
+  const bk = sv('g', { transform: `translate(${.93 * J.WF[0] + 4} ${.93 * J.WF[1] - 2}) rotate(62) scale(1 -1)` }); bk.append(sv('path', { d: 'M0 0L-11 -5L-11.5 -3.4L0 1.8L11.5 -3.4L11 -5Z', fill: '#5aa2ff' }), sv('path', { d: 'M0 0L-10.6 -5.6L0 -1.2L10.6 -5.6Z', fill: '#fbf8ee' })); em.append(bk);
+  const pg = sv('path', { d: 'M0 -1.2L10.6 -5.6', stroke: '#e8e2d0', 'stroke-width': 1.2 }); bk.append(pg);
+  hm.append(sv('path', { d: 'M-130 -4Q0 70 130 -4Q0 54 -130 -4Z', fill: EA.lin(s, [[0, '#ff9a5c'], [1, '#d9443a']]) }));
   const bf = [0, 1, 2].map(i => { const b = sv('g'); b.append(sv('path', { d: 'M0 0q-10 -12 -12 0q2 8 12 0q10 -12 12 0q-2 8 -12 0', fill: ['#ff6f9f', '#ffc52e', '#a58bff'][i] })); g.append(b); return b; });
   EA.anim(ctx, t => {
-    hm.setAttribute('transform', `translate(210 ${fy - 70}) rotate(${4 * Math.sin(t * 1.4)})`);
+    hm.setAttribute('transform', `translate(210 ${fy - 70}) rotate(${4 * Math.sin(t * 1.4)})`); { const c = t % 4; pg.setAttribute('transform', c < .6 ? `scale(${Math.cos(Math.PI * c / .6)} 1)` : ''); }
     bf.forEach((b, i) => b.setAttribute('transform', `translate(${(80 + i * 120 + 50 * Math.sin(t * .7 + i)) % 420} ${60 + 30 * Math.sin(t * 1.3 + i * 2)}) scale(${Math.abs(Math.sin(t * 9 + i))} 1)`));
   }, 1);
   return s;
@@ -3810,7 +3854,9 @@ sceneFor('e2', ctx => {
   g.append(sv('rect', { x: 0, y: 84, width: 420, height: 126, fill: EA.lin(s, [[0, '#9a7a5a'], [1, '#5a4432']]) })); for (let i = 0; i < 24; i++) g.append(sv('circle', { cx: (i * 71) % 420, cy: 96 + (i * 29) % 30, r: 3 + i % 3, fill: '#7a5e44' }));
   g.append(sv('path', { d: 'M0 136h420v58h-420z', fill: '#3a3236' }), sv('path', { d: 'M0 136q210 -20 420 0', stroke: '#2a2428', 'stroke-width': 6, fill: 'none' }), sv('rect', { x: 0, y: 190, width: 420, height: 6, fill: '#6a6066' }));
   g.append(sv('rect', { x: 140, y: 176, width: 140, height: 14, fill: '#c8b48a' }), sv('rect', { x: 140, y: 176, width: 140, height: 3, fill: '#ffc52e' }), sv('path', { d: 'M150 84v92M160 84v92', stroke: '#8a8a8a', 'stroke-width': 2 }), sv('path', { d: 'M150 84l10 92M160 84l-10 92', stroke: '#8a8a8a', 'stroke-width': 1 }));
-  const tr = sv('g'); for (let i = 0; i < 3; i++) { const x = i * 112; tr.append(sv('rect', { x, y: 144, width: 106, height: 40, rx: i === 2 ? 16 : 6, fill: EA.lin(s, [[0, '#f4f7fb'], [1, '#b8c0cc']]) }), sv('rect', { x, y: 166, width: 106, height: 6, fill: '#c4271c' }), sv('rect', { x: x + 8, y: 150, width: 90, height: 12, rx: 3, fill: '#2a3a5a' })); for (let k = 0; k < 4; k++) tr.append(sv('circle', { cx: x + 16 + k * 24, cy: 156, r: 3.5, fill: '#f2c9a0' })); } g.append(tr);
+  const tr = sv('g'); for (let i = 0; i < 3; i++) { const x = i * 112; tr.append(sv('rect', { x, y: 144, width: 106, height: 40, rx: i === 2 ? 16 : 6, fill: EA.lin(s, [[0, '#f4f7fb'], [1, '#b8c0cc']]) }), sv('rect', { x, y: 166, width: 106, height: 6, fill: '#c4271c' }), sv('rect', { x: x + 8, y: 150, width: 90, height: 12, rx: 3, fill: '#2a3a5a' })); /* Fahrgäste hinter den Fenstern: Brustbilder, unregelmäßig verteilt */
+    const W = ['mrs', 'tom', 'grandpa', 'amy', 'mr', 'lisa', 'sam', 'gran', 'ben', 'maya', 'emma', 'mr'], P = [[14, 40, 61, 88], [11, 37, 70, 83], [19, 45, 58, 86]][i];
+    const c = sv('clipPath', { id: 'e2w' + i }); c.append(sv('rect', { x: x + 8, y: 150, width: 90, height: 12, rx: 3 })); const G = sv('g', { 'clip-path': `url(#e2w${i})` }); P.forEach((dx, k) => G.append(FIG.bust(W[i * 4 + k], x + 4 + dx, 165 + (k % 2), .085 + (k % 3) * .006))); tr.append(c, G); } g.append(tr);
   const bus = EA.bus(s, 0, 0, .5); g.append(bus);
   const P = ['emma', 'mr', 'gran'].map(w => { const f = EA.kid(s, 0, 0, Object.assign({ k: .42 }, KIDS[w])); g.append(f); return f; });
   EA.anim(ctx, t => {
@@ -3946,13 +3992,19 @@ sceneFor('h1', ctx => {
   g.append(sv('rect', { x: 0, y: 136, width: 420, height: 50, fill: EA.lin(s, [[0, '#4a8ac8'], [1, '#2a5a98']]) }), sv('path', { d: 'M0 186q140 -12 280 0t140 -4V210H0Z', fill: EA.lin(s, [[0, '#8a9a4a'], [1, '#5a6a2a']]) }));
   [[30, 190, 1], [380, 192, 1.1], [330, 196, .8]].forEach(([x, y, k]) => g.append(EA.treeBig(s, x, y, k)));
   g.querySelectorAll('circle[fill="#2f7a44"],circle[fill="#3f9a56"]').forEach((c, i) => c.setAttribute('fill', ['#d9283a', '#e8742a', '#b81a28'][i % 3]));
-  const ca = sv('g'); ca.append(sv('path', { d: 'M-40 0q40 10 80 0l-6 -8h-68z', fill: EA.lin(s, [[0, '#d9742a'], [1, '#8a3a1a']]) }));
-  [-14, 14].forEach(x => { const p = sv('g', { transform: `translate(${x} -8)` }); p.append(sv('rect', { x: -6, y: -22, width: 12, height: 18, rx: 4, fill: x < 0 ? '#2f5ea8' : '#5fd17a' }), sv('circle', { cy: -28, r: 7, fill: '#f2c9a0' })); ca.append(p); });
-  const pad = sv('path', { stroke: '#5a3418', 'stroke-width': 2.5 }); ca.append(pad); g.append(ca);
+  /* zwei sitzen im Kanu (Seitenansicht, Blick in Fahrtrichtung); jeder hält sein Paddel mit beiden Händen, die Schläge sind gegeneinander versetzt. Der Rumpf verdeckt Beine und Hüfte. */
+  const ca = sv('g'), PK = .45 * .93, cl = sv('clipPath', { id: 'kanuC' }), sit = sv('g', { 'clip-path': 'url(#kanuC)' }); cl.append(sv('rect', { x: -60, y: -80, width: 120, height: 82 })); ca.append(cl, sit);
+  const PD = [['tom', -20, 0], ['lisa', 13, 1.3]].map(([w, x0, ph]) => { const f = EA.side(s, 0, 0, { who: w, k: .45, pose: {} }); f.setAttribute('transform', `translate(${x0} ${-5 + 30 * PK}) scale(.45)`); sit.append(f); return { f, x0, ph }; });
+  ca.append(sv('path', { d: 'M-40 0q40 10 80 0l-6 -8h-68z', fill: EA.lin(s, [[0, '#d9742a'], [1, '#8a3a1a']]) }), sv('path', { d: 'M-34 -8h68', stroke: '#f0a860', 'stroke-width': 1.2 }));
+  PD.forEach(d => { d.sh = sv('path', { stroke: '#5a3418', 'stroke-width': 1.6, 'stroke-linecap': 'round' }); d.bl = sv('ellipse', { rx: 1.8, ry: 4.6, fill: '#7a4a22' }); ca.append(d.sh, d.bl); });
+  const paddle = t => PD.forEach(({ f, x0, ph, sh, bl }) => { const a = .5 * Math.sin(t * 2.6 + ph), u = [Math.sin(a), Math.cos(a)], P = [x0 + 8, -13], G = [P[0] - u[0] * 14, P[1] - u[1] * 14], B = [P[0] + u[0] * 19, P[1] + u[1] * 19];
+    sh.setAttribute('d', `M${G[0]} ${G[1]}L${B[0]} ${B[1]}`); bl.setAttribute('transform', `translate(${B[0] - u[0] * 3} ${B[1] - u[1] * 3}) rotate(${-a * 57.3})`);
+    const L = q => [(q[0] - x0) / PK, (q[1] + 5 - 30 * PK) / PK]; f.pose({ hip: [0, -30], sp: [4, 2, 4], head: -4, ankleF: 40, ankleB: 36, wristF: L(P), wristB: L(G) }); });
+  g.append(ca);
   const L = [...Array(8)].map((_, i) => { const l = sv('path', { d: E8.maple, fill: ['#d9283a', '#e8742a'][i % 2], transform: 'scale(.35)' }); const w = sv('g'); w.append(l); g.append(w); return w; });
   const wk = sv('path', { stroke: '#fff', 'stroke-opacity': .5, 'stroke-width': 1.5, fill: 'none' }); g.append(wk);
   EA.anim(ctx, t => {
-    const x = 60 + ((t * 16) % 300); ca.setAttribute('transform', `translate(${x} ${164 + 1.5 * Math.sin(t * 2)})`); pad.setAttribute('d', `M${20 + 6 * Math.sin(t * 3)} -30l${-8 * Math.cos(t * 3)} 30`);
+    const x = 60 + ((t * 16) % 300); ca.setAttribute('transform', `translate(${x} ${164 + 1.5 * Math.sin(t * 2)})`); paddle(t);
     wk.setAttribute('d', `M${x - 44} 166l-30 3M${x - 44} 168l-30 6`);
     L.forEach((l, i) => { const u = (t * .1 + i / 8) % 1; l.setAttribute('transform', `translate(${(i * 53 + 20 * Math.sin(t + i)) % 420} ${u * 190}) rotate(${t * 80 + i * 45})`); });
   }, 1);
@@ -4067,7 +4119,8 @@ const A8 = {
     const { s, g, fy } = EA.stage(ctx, 170, 'Ein Waldteich: Ein junger Mann beugt sich über das Wasser und betrachtet sein Spiegelbild; aus den Felsen hallt ein Ruf als Echo immer leiser zurück; am Ufer blüht eine Narzisse auf', 'park', { trees: false, top: '#9ad0b0', bot: '#e8f4d8' });
     const rocks = sv('path', { d: `M330 ${fy + 10}q10 -60 50 -70q40 10 40 70z`, fill: EA.lin(s, [[0, '#9a9a9a'], [1, '#6a6a6a']]) }); g.append(rocks);
     g.append(sv('ellipse', { cx: 210, cy: fy + 22, rx: 110, ry: 18, fill: EA.lin(s, [[0, '#5aa0d0'], [1, '#2a6aa0']]) }));
-    const refl = sv('g', { opacity: .55 }); refl.append(sv('circle', { r: 10, fill: '#f2c9a0' }), sv('path', { d: 'M-10 4q10 12 20 0', fill: '#5a3a22' })); g.append(refl);
+    /* Spiegelbild: Kopf und Schultern des jungen Mannes, auf dem Kopf stehend und durchscheinend */
+    const pc = sv('clipPath', { id: 'a8pool' }); pc.append(sv('ellipse', { cx: 210, cy: fy + 22, rx: 108, ry: 16 })); const rw = sv('g', { 'clip-path': 'url(#a8pool)' }), refl = sv('g', { opacity: .5 }); refl.append(FIG.bust('sam', 0, -6, .15)); rw.append(refl); g.append(pc, rw);
     const nar = kidAt(ctx, s, g, 'sam', 82, fy + 10, .72, { shirt: '#e8dcc0', antik: { rock: '#e8dcc0', borte: '#6a8ac0', guertel: '#6a8ac0' } }); nar.head.setAttribute('transform', 'translate(0 -86) rotate(28)');
     const rip = [0, 1, 2].map(() => { const e = sv('ellipse', { fill: 'none', stroke: '#fff', 'stroke-opacity': .5 }); g.append(e); return e; });
     const words = ['Hello!', 'hello', 'llo', 'lo'].map((w, i) => { const e = sv('text', { x: 0, y: 0, 'text-anchor': 'middle', style: `font:700 ${16 - i * 3}px var(--f-display);fill:#fff`, text: w }); g.append(e); return e; });
@@ -4136,8 +4189,8 @@ einVor('c1', { id: 'e8c', q: '„Swimming is fun.“ Was ist hier <i>swimming</i
   scene: ctx => {
     const { s, g, fy } = EA.stage(ctx, 150, 'Ein Kind schwimmt im Becken hin und her', 'paper');
     g.append(sv('rect', { x: 30, y: 60, width: 360, height: 70, rx: 10, fill: EA.lin(s, [[0, '#7fd0f0'], [1, '#3a9ad0']]) }));
-    const sw = sv('g'); sw.append(sv('circle', { r: 9, fill: '#f2c9a0' }), sv('path', { d: 'M-9 -2q9 -10 18 0', fill: '#5a3a22' }), sv('path', { d: 'M-24 6q8 -6 16 0', stroke: '#fff', 'stroke-width': 2, fill: 'none' })); g.append(sw);
-    EA.anim(ctx, t => { const p = (Math.sin(t * .6) + 1) / 2; sw.setAttribute('transform', `translate(${70 + 280 * p} ${94 + 3 * Math.sin(t * 4)}) scale(${Math.cos(t * .6) > 0 ? 1 : -1} 1)`); }, 1);
+    const fs = FIG.swimmer(s, 'lisa', { suit: '#2a6ac0', cap: '#f4f6ff' }), sw = sv('g'); sw.append(fs); g.append(sw);
+    EA.anim(ctx, t => { const p = (Math.sin(t * .6) + 1) / 2; const dir = Math.cos(t * .6) > 0 ? 1 : -1; sw.setAttribute('transform', `translate(${70 + 280 * p - dir * 30} ${84 + Math.sin(t * 4)}) scale(${.66 * dir} .66)`); fs.swim(t); }, 1);
     return s;
   },
   ui: Task.mc({ opts: [{ t: 'das Schwimmen (wie ein Nomen)', ok: 1 }, { t: 'er schwimmt (ein Verb im Satz)', fb: 'Das Verb des Satzes ist <i>is</i>.' }],
