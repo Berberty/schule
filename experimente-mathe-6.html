@@ -333,7 +333,7 @@ const WEITER = wo => `<p class="sm weiter">Die Messung bleibt offen: Jeder weite
 /* ---------- Experimente Mathematik: Messlabor ----------
    c: { teile:[[key,label]…] (ein oder zwei Reihen), stufen?:{ name, opt:[[wert,label]…], start, neu? }, x:{ name, min, max, step, start?, text(st) },
         X:{ sym, einheit, nk }, Y:{ sym, einheit, nk }, punkt(st) → { X, Y } oder { fehlt:'…' }, szene(st, punkt) → SVG,
-        dia:{ kopf, titel, xmax, xt, ymax, yt, ymin? }, fit:{ key:{ art:'gerade'|'ausgleich'|'hyperbel'|'parabel'|'linie'|'punkte' } }, min, minText,
+        dia:{ kopf, titel, xmax, xt, ymax, yt, ymin? }, fit:{ key:{ art:'gerade'|'ausgleich'|'hyperbel'|'parabel'|'expo'|'linie'|'punkte' } }, min, minText,
         quot?:{ kopf, f(X,Y), nk, text, fmt?(X,Y) }, zusatz?(d) → HTML über den Fragen, aktion?:{ name, tun(st) }, x darf fehlen (dann nur Stufen), fragen, echt:{ intro, mat, schritte, sicher?, xlab, ylab, xlo, xhi, ylo, yhi, urteil(liste) → HTML, ohne?: true (keine Eingabe eigener Werte) } } */
 const RUHE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DREI = (x, y, c) => `<path d="M${P2(x, y - 5.8)}L${P2(x + 5.4, y + 4)}L${P2(x - 5.4, y + 4)}z" fill="${c}" stroke="#0b1022"/>`;
@@ -364,6 +364,7 @@ function MLAB(root, c) {
       else if (f.art === 'parabel' && p.length >= 3) { const S = k2 => sum(p, x => Math.pow(x, k2)), R = k2 => sum(p, x => Math.pow(x, k2) * y(x)), A = [[S(4), S(3), S(2), R(2)], [S(3), S(2), S(1), R(1)], [S(2), S(1), p.length, R(0)]];
         for (let i = 0; i < 3; i++) { let m = i; for (let r = i + 1; r < 3; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r; [A[i], A[m]] = [A[m], A[i]]; for (let r = 0; r < 3; r++) if (r !== i) { const q0 = A[r][i] / A[i][i]; for (let k2 = i; k2 < 4; k2++) A[r][k2] -= q0 * A[i][k2]; } }
         const a2 = A[0][3] / A[0][0], b2 = A[1][3] / A[1][1], c2 = A[2][3] / A[2][2]; s += kurve(x => a2 * x * x + b2 * x + c2, col); }
+      else if (f.art === 'expo' && p.filter(x => y(x) > 0).length >= 2) { const pp = p.filter(x => y(x) > 0), n = pp.length, sx = sum(pp, x => x), sy = sum(pp, x => Math.log(y(x))), sxx = sum(pp, x => x * x), sxy = sum(pp, x => x * Math.log(y(x))), m = (n * sxy - sx * sy) / (n * sxx - sx * sx), t = (sy - m * sx) / n; s += kurve(x => Math.exp(m * x + t), col); }
       else if (f.art === 'linie' && p.length >= 3) s += `<path d="${p.map((x, n) => (n ? 'L' : 'M') + P2(X(x), Y(Math.max(ax.ymin, Math.min(y(x), ax.ymax))))).join('')}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="6 4"/>`; });
     xs(T[0][0]).forEach(x => { s += `<circle cx="${X(x).toFixed(1)}" cy="${Y(st.d[T[0][0]][x]).toFixed(1)}" r="4.6" fill="${CY}" stroke="#0b1022"/>`; });
     if (zwei) xs(T[1][0]).forEach(x => { s += `<rect x="${(X(x) - 4.4).toFixed(1)}" y="${(Y(st.d[T[1][0]][x]) - 4.4).toFixed(1)}" width="8.8" height="8.8" fill="${CB}" stroke="#0b1022"/>`; });
@@ -435,6 +436,31 @@ const ZEHN = (seed, n) => { let s = seed; const z = () => { s = (s * 1103515245 
 
 /* Spaltenvektor wie im Lernpfad */
 const VEC = (a, b, c) => `<span class="vec"><span>${a}</span><span>${b}</span><span>${c}</span></span>`;
+/* ---------- Gemeinsame Bausteine für realistischere Szenen (Mathematik-Experimente, Dezember 2026) ----------
+   Muster: die Demonstrationsexperimente der Chemie. Tafel mit Verlauf, Tisch, Glas mit Glanzlicht, Metall, Papier, Holz, Zeile unter dem Bild. */
+const MDEFS = `<defs>
+  <linearGradient id="mtaf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#111b3a"/><stop offset="1" stop-color="#090e20"/></linearGradient>
+  <linearGradient id="mbk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27325a"/><stop offset="1" stop-color="#141b36"/></linearGradient>
+  <linearGradient id="mgl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".12" stop-color="#fff" stop-opacity=".05"/><stop offset=".85" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient>
+  <linearGradient id="mst" x1="0" x2="1"><stop offset="0" stop-color="#5f6779"/><stop offset=".5" stop-color="#e3e8f2"/><stop offset="1" stop-color="#596173"/></linearGradient>
+  <linearGradient id="msth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a7286"/><stop offset=".45" stop-color="#e3e8f2"/><stop offset="1" stop-color="#565e70"/></linearGradient>
+  <linearGradient id="mpap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdfaf0"/><stop offset="1" stop-color="#ddd5c0"/></linearGradient>
+  <linearGradient id="mholz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e2a4"/><stop offset=".5" stop-color="#e6c873"/><stop offset="1" stop-color="#c49f48"/></linearGradient>
+  <linearGradient id="mwas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa6e8" stop-opacity=".7"/><stop offset="1" stop-color="#1f5fa8" stop-opacity=".88"/></linearGradient>
+  <linearGradient id="meis" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6fcff"/><stop offset=".55" stop-color="#c3e4fb"/><stop offset="1" stop-color="#8fc6ee"/></linearGradient>
+  <linearGradient id="mgras" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cb673"/><stop offset="1" stop-color="#2f7c48"/></linearGradient>
+  <radialGradient id="mziff" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#1b2752"/><stop offset="1" stop-color="#090e20"/></radialGradient>
+  <radialGradient id="mkug" cx=".34" cy=".28" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".35" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient>
+</defs>`;
+/* Tafel: abgerundete Fläche mit Verlauf; tisch = Höhe der Tischkante (0: kein Tisch); unten bleibt Platz für die Zeile */
+const TAFEL = (w, h, tisch) => `<rect x="2" y="2" width="${w - 4}" height="${h - 4}" rx="9" fill="url(#mtaf)" stroke="#27335a"/>` + (tisch ? `<rect x="3" y="${tisch}" width="${w - 6}" height="${h - 27 - tisch}" fill="url(#mbk)"/><path d="M3 ${tisch}H${w - 3}" stroke="#3d4a78"/>` : '');
+const ZEILE = (w, h, t) => `<path d="M3 ${h - 27}H${w - 3}V${h - 12}Q${w - 3} ${h - 3} ${w - 12} ${h - 3}H12Q3 ${h - 3} 3 ${h - 12}Z" fill="#1a2444"/><path d="M3 ${h - 27}H${w - 3}" stroke="#2c3a66"/>` + TX(w / 2, h - 10, t, 'middle', '#dfe6fa', 11);
+const SZ = (inner, w, h, zeile, lab, tisch = 0) => SK(MDEFS + TAFEL(w, h, tisch) + inner + ZEILE(w, h, zeile), w, h, lab);
+/* Becherglas: Flüssigkeit bis zur Höhe yl, Wand mit Glanzlicht, Ausguss */
+const MBECHER = (x, y, w, h, yl, fl) => `<path d="M${x + 2} ${yl}V${y + h - 6}a6 6 0 0 0 6 6H${x + w - 8}a6 6 0 0 0 6 -6V${yl}Z" fill="${fl}"/><path d="M${x + 2} ${yl}H${x + w - 2}" stroke="#fff" stroke-opacity=".45"/>`;
+const MGLAS = (x, y, w, h) => `<path d="M${x + 2} ${y}V${y + h - 6}a6 6 0 0 0 6 6H${x + w - 8}a6 6 0 0 0 6 -6V${y}" fill="url(#mgl)"/><path d="M${x - 4} ${y - 3}Q${x} ${y - 1} ${x} ${y + 3}V${y + h - 6}a8 8 0 0 0 8 8H${x + w - 8}a8 8 0 0 0 8 -8V${y}" fill="none" stroke="#d6e6ff" stroke-opacity=".75" stroke-width="1.6"/><path d="M${x + 6} ${y + 10}V${y + h - 12}" stroke="#fff" stroke-opacity=".4" stroke-width="2.4" stroke-linecap="round"/>`;
+/* weicher Schatten unter einem flachen Gegenstand */
+const MSCH = (x, y, w, h, r = 3) => `<rect x="${x + 2}" y="${y + 3}" width="${w}" height="${h}" rx="${r}" fill="#000" opacity=".32"/>`;
 /* ---------- Experimente Mathematik 6 ---------- */
 const KLASSE = { nr: 6, pfad: 'mathe-6.html' };
 
@@ -451,9 +477,9 @@ const SAITE = { teile: [['S', 'Saite']], min: 4,
     s += TX(304, y + 62, 'Länge in cm', 'end', 'currentColor', 11);
     s += `<path d="M${x0} ${y}Q${(x0 + xf) / 2} ${y - 2 * b} ${xf} ${y}Q${(x0 + xf) / 2} ${y + 2 * b} ${x0} ${y}z" fill="${CY}" opacity=".28"/>` + LN(x0, y, xf, y, CY, 2.2) + (st.p < 60 ? LN(xf, y, x0 + 260, y, '#8e9ac0', 1.6) : '');
     s += `<path d="M${x0} ${y - 12}V${y + 14}M${x0 + 260} ${y - 12}V${y + 14}" stroke="${GLAS}" stroke-width="4" stroke-linecap="round"/>`;
-    if (st.p < 60) s += `<circle cx="${xf.toFixed(1)}" cy="${y}" r="7" fill="#e8b48a" stroke="#0b1022"/>` + TX(xf, y - 14, 'Finger', 'middle', 'currentColor', 11);
+    if (st.p < 60) { const x = xf.toFixed(1); s += `<path d="M${x} ${y - 30}V${y - 6}M${(xf - 5).toFixed(1)} ${y - 13}L${x} ${y - 5}L${(xf + 5).toFixed(1)} ${y - 13}" stroke="${CG}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` + TX(xf, y - 36, 'hier gedrückt', 'middle', CG, 11); }
     s += ANZ(22, 36, 124, `${st.p} cm`, 'schwingende Länge') + ANZ(174, 36, 124, `${D(p.Y, 0)} Hz`, 'Frequenz');
-    return SK(s, 320, 190, 'Eine Saite ist zwischen zwei Stegen gespannt; ein Finger verkürzt den schwingenden Teil'); },
+    return SK(s, 320, 190, 'Eine Saite ist zwischen zwei Stegen gespannt; ein Pfeil zeigt, wo sie heruntergedrückt wird und der schwingende Teil endet'); },
   dia: { kopf: 'Frequenz über der Länge', titel: 'Frequenz über der schwingenden Länge', xmax: 60, xt: 10, ymax: 500, yt: 100 }, fit: { S: { art: 'hyperbel' } },
   minText: 'Für die Auswertung brauchst du mindestens vier verschiedene Längen.',
   quot: { kopf: 'Anteil der Saite', f: l => l / 60, nk: 2, fmt: l => TEIL[l] || D(l / 60, 2) },
