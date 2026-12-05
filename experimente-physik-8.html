@@ -376,6 +376,10 @@ table.mt tr.neu td{animation:neuz 1.6s ease-out}
   .mlw .dgc>p{font-size:.7rem;line-height:1.25}
 }
 
+/* Tippen am Handy: siehe exp.js (Klasse tipp am html-Element, solange ein Eingabefeld den Fokus hat) */
+html.tipp{scroll-snap-type:none}
+html.tipp .blick>#sz,html.tipp #dsz{position:static}
+
 /* Bruchstrich statt Doppelpunkt (03.12.2026): <x-b><x-z>Zähler</x-z><x-n>Nenner</x-n></x-b> */
 x-b{display:inline-flex;flex-direction:column;align-items:stretch;vertical-align:middle;text-align:center;margin:0 .12em;font-size:.92em;line-height:1.15}
 x-z{display:block;padding:0 .12em .05em;border-bottom:1.2px solid currentColor}
@@ -679,8 +683,8 @@ const EXPS = [
         wahl: st => { st.p = 2; }, klick: (id, st, zeig) => { st.p = Math.max(0, Math.min(st.h, Math.round((st.p + (id === 'td' ? 0.5 : -0.5)) * 10) / 10)); zeig(); },
         nach: st => { const d = st.p - st.h / 1.33; return Math.abs(d) < 0.35 ? 'Stift und Münze bleiben beim Kopfbewegen beieinander: Jetzt ablesen.' : d < 0 ? 'Die Münze scheint tiefer zu liegen als der Stift. Schiebe ihn tiefer.' : 'Die Münze scheint höher zu liegen als der Stift. Schiebe ihn höher.'; },
         szene: st => { const k = 9, wy = 40, by = wy + st.h * k, py = wy + st.p * k, sy = wy + st.h / 1.33 * k;
-          let g = `<rect x="0" y="0" width="320" height="${by}" fill="#121a30"/>` + R_TISCH(30, by, 290) + R_GLAS(60, wy - 14, 100, by - wy + 14, by - wy) + `<ellipse cx="110" cy="${by - 4}" rx="14" ry="3.5" fill="#d9b24a" stroke="#7a5f14" opacity=".85"/>` + `<rect x="166" y="${py - 3}" width="34" height="6" rx="3" fill="#2a7a4a"/><path d="M166 ${py}l-6 0" stroke="#e8eefc" stroke-width="2"/>` + TX(204, py + 4, 'Stift', 'start', CG, 10);
-          g += SRULV(40, wy, st.h, k, 0.5, 2, 1, 14) + TX(47, wy - 6, 'cm', 'middle', 'currentColor', 9) + TX(110, 20, 'Wasseroberfläche bei 0 cm', 'middle', 'currentColor', 9.5);
+          let g = `<rect x="0" y="0" width="320" height="${by}" fill="#121a30"/>` + R_TISCH(10, by, 290) + R_GLAS(60, wy - 14, 100, by - wy + 14, by - wy) + `<ellipse cx="110" cy="${by - 4}" rx="14" ry="3.5" fill="#d9b24a" stroke="#7a5f14" opacity=".85"/>` + `<rect x="166" y="${py - 3}" width="34" height="6" rx="3" fill="#2a7a4a"/><path d="M166 ${py}l-6 0" stroke="#e8eefc" stroke-width="2"/>` + TX(204, py + 4, 'Stift', 'start', CG, 10);
+          g += SRULV(20, wy, st.h, k, 0.5, 2, 1, 14) + TX(27, wy - 6, 'cm', 'middle', 'currentColor', 9) + TX(110, 20, 'Wasseroberfläche bei 0 cm', 'middle', 'currentColor', 9.5);
           const ox = 262, oy = 158, R = 40, dx = Math.max(-R + 6, Math.min(R - 6, (py - sy) * 2.2)); g += `<circle cx="${ox}" cy="${oy}" r="${R}" fill="#0d1733" stroke="${CL}" stroke-width="1.4"/><ellipse cx="${ox - 10}" cy="${oy}" rx="12" ry="4" fill="#d9b24a"/><path d="M${ox + 6} ${(oy + dx).toFixed(1)}h28" stroke="${CG}" stroke-width="3"/>` + TX(ox, oy - R - 6, 'Blick von oben, Kopf bewegt', 'middle', 'currentColor', 9);
           return SK(g, 320, 222, 'Ein Glas mit Wasser und einer Münze, daneben ein Lineal und ein Stift außen am Glas; rechts der Blick von oben'); } }) },
     ein: [{ k: 'h', lab: `${M('h')}: wirkliche Tiefe`, unit: 'cm', lo: 1, hi: 100, ph: 'z. B. 12' }, { k: 'hs', lab: `${M('h′')}: scheinbare Tiefe`, unit: 'cm', lo: 0.5, hi: 100, ph: 'z. B. 9' }],
@@ -1346,6 +1350,13 @@ if (typeof module !== 'undefined' && module.exports) { module.exports = { KLASSE
 document.addEventListener('click', ev => { const a = ev.target.closest ? ev.target.closest('a[href^="#"]') : null; if (!a || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.shiftKey) return; ev.preventDefault(); geh(a.getAttribute('href')); });
 const zurueck = () => { const h = ausAdresse(); if (h !== ZIEL) { ZIEL = h; route(); } };
 window.addEventListener('popstate', zurueck); window.addEventListener('hashchange', zurueck);
+/* Tippen am Handy (05.12.2026): Solange ein Eingabefeld den Fokus hat, klebt das Bild nicht mehr oben und die Seite rastet nicht ein;
+   das Feld wird in die Mitte des freien Bildschirms geholt, sobald die Tastatur da ist – sonst verdeckt sie im Querformat das Feld. */
+const TIPPFELD = 'input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button]),textarea';
+document.addEventListener('focusin', ev => { const t = ev.target; if (!t.matches || !t.matches(TIPPFELD)) return; document.documentElement.classList.add('tipp');
+  const hol = () => { if (document.activeElement === t) t.scrollIntoView({ block: 'center' }); }; setTimeout(hol, 350);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', hol, { once: true }); });
+document.addEventListener('focusout', () => document.documentElement.classList.remove('tipp'));
 ZIEL = ausAdresse(); route();
 })();
 </script>
