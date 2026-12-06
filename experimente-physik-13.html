@@ -912,12 +912,13 @@ const FHMX = {}, FHIM = {}; ['h', 'n'].forEach(c => { const P = FHP[c], m = []; 
 /* Anregungszonen (04.12.2026, Norbert: „Die Anregungszonen sollten langsam nach vorne wandern … dass die Maxima mit dem Aufleuchten der Anregungszonen übereinstimmen.“)
    Zone j liegt dort, wo die Elektronen die j-te Anregung erreichen: Anteil f = (M_j − U_0) : (U − U_0) des Wegs von K nach G, U_0 = M_1 − (M_2 − M_1) (Kontaktspannung).
    Bei U = M_j (j-tes Maximum) entsteht sie am Gitter und leuchtet auf, während der Strom fällt; mit steigender Spannung wandert sie zur Kathode. */
-const FHZO = (c, U) => { const L = FHMX[c], hg = c === 'h', { S, G } = FHGEO[c], ym = 78, U0 = L[0] - (L[1] - L[0]); let g = '';
-  if (U <= L[0]) return '';
+/* 06.12.2026, 19:59, Norbert: „die Anregungszone ist genau da, wo die inelastischen Stöße stattfinden“ → die Zonen liegen jetzt dort, wo die Elektronen
+   der Simulation im Mittel stoßen: Energie-Nullpunkt FHU0 wie in der Simulation, j-te Zone bei der gewonnenen Energie j · ΔE + mittlerer Überschuss FHOM. */
+const FHU0 = c => FHMX[c][0] - 0.94 * (FHMX[c][1] - FHMX[c][0]), FHOM = { h: 0.15, n: 0.6 };
+const FHZO = (c, U) => { const L = FHMX[c], hg = c === 'h', { K, S, G } = FHGEO[c], ym = 78, dE = L[1] - L[0], ue = Math.max(0, U - FHU0(c)), u1 = Math.min(FHU1[c], ue / 2); let g = '';
   /* Quecksilber leuchtet im Ultravioletten (254 nm): für das Auge unsichtbar, hier violett eingefärbt. Neon leuchtet rot-orange. */
-  const u1 = Math.min(FHU1[c], (U - U0) / 2);   /* Neon: die Steuerspannung zwischen K und G1 bringt rund 2 eV, beschleunigt wird danach zwischen G1 und G */
-  L.forEach(Mj => { const f = (Mj - U0 - u1) / (U - U0 - u1); if (f > 1) return; const a = Math.min(1, (1 - f) / 0.07), x = S + (G - S) * f;
-    g += `<ellipse cx="${x.toFixed(1)}" cy="${ym}" rx="${hg ? 9 : 12}" ry="36" fill="url(#${hg ? 'fhHg' : 'fhNe'})" opacity="${(hg ? 0.85 : 1) * a}"/>`; });
+  for (let j = 1; j * dE + FHOM[c] <= ue; j++) { const Ej = j * dE + FHOM[c], x = S <= K ? K + (G - K) * Ej / ue : Ej <= u1 ? K + (S - K) * Ej / u1 : S + (G - S) * (Ej - u1) / (ue - u1), a = Math.min(1, (G - x) / (0.07 * (G - K)));
+    g += `<ellipse cx="${x.toFixed(1)}" cy="${ym}" rx="${hg ? 9 : 12}" ry="36" fill="url(#${hg ? 'fhHg' : 'fhNe'})" opacity="${((hg ? 0.85 : 1) * a).toFixed(2)}"/>`; }
   return g; };
 const FHUB = U => TX(133, 164, `U<tspan font-size="7" dy="2">B</tspan><tspan dy="-2"> = ${D(U, 1)} V</tspan>`, 'middle', CY, 9.5);
 /* Bild (überarbeitet 06.12.2026, Norbert: „es sollte die Anregung der Quecksilberatome zu sehen sein. Erst der elastische Stoß und dann der inelastische Stoß …
@@ -993,7 +994,7 @@ function FHLAB(root) {
       <div class="chips" role="group" aria-label="Röhre">${T.map((q, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-c="${q[0]}">${q[1]}</button>`).join('')}</div>
       <p class="sm" id="zl" style="margin:0 0 .3rem"></p>
       <div class="regler"><button type="button" class="btn ghost" id="zm" aria-label="Beschleunigungsspannung verringern">−</button><input type="range" id="zs" min="0" max="30" step="0.1" value="0" aria-label="Beschleunigungsspannung"><button type="button" class="btn ghost" id="zp" aria-label="Beschleunigungsspannung erhöhen">+</button></div>
-      <div class="row"><button type="button" class="btn" id="auto">Kennlinie aufnehmen</button></div><div class="chips" role="group" aria-label="Tempo"><span class="sm dim" style="align-self:center">Flugzeit eines Elektrons:</span> <button type="button" class="chip on" data-t="1">1 s</button><button type="button" class="chip" data-t="10">10 s</button><button type="button" class="chip" data-t="60">1 min</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
+      <div class="row"><button type="button" class="btn" id="auto">Kennlinie aufnehmen</button></div><div class="chips" role="group" aria-label="Tempo"><span class="sm dim" style="align-self:center">Flugzeit eines Elektrons:</span> <button type="button" class="chip on" data-t="1">1 s</button><button type="button" class="chip" data-t="3">3 s</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
       <div class="tbw"><div id="tb"></div><button type="button" class="link" id="neu">Neu beginnen</button></div></div></div>
     <div class="card dgc"><h2>Kennlinie</h2><div id="dg"></div><p class="sm dim" id="dgh" style="margin:0"></p></div></div>
     <div class="card"><h2>Auswertung</h2><div id="aw"></div></div>`;
@@ -1067,10 +1068,10 @@ function FHLAB(root) {
   /* 06.12.2026, 19:19, Norbert: „Die Elektronen müssen viel, viel langsamer sein. Die Vorgänge müssen viel, viel langsamer sein.“ → alle Zeiten mal ZT.
      19:39: „noch um ein Vielfaches langsamer … dass man einzelne Elektronen beobachten kann“ → ZT = 7, deutlich weniger Elektronen; beim ersten Einschalten wird die Röhre einmal vorgefüllt; Leuchtdauer ZV;
      „gezackte Linien … nicht schön. In der Leuchtzone sollten die Quecksilberatome kurz aufleuchten und dann wieder in ihren Grundzustand zurückkehren.“ */
-  /* 19:44, Norbert: „Ein Elektron sollte ungefähr 1 Sekunde brauchen, um von der einen Seite zur anderen zu gelangen.“ → Tempo wählbar: Flugzeit K→A rund 1 s (Grundeinstellung), 10 s oder 1 min. */
-  const TEMPO = { 1: [0.11, 0.45], 10: [1.1, 1.2], 60: [6.7, 2.5] }; st.tempo = 1; let [ZT, ZV] = TEMPO[1];
+  /* 19:44, Norbert: „Ein Elektron sollte ungefähr 1 Sekunde brauchen, um von der einen Seite zur anderen zu gelangen.“ → Tempo wählbar: Flugzeit K→A rund 1 s (Grundeinstellung) oder 3 s (19:59: „1 Minute ist sowieso viel, viel, viel zu lang … ob es 1 Sekunde oder meinetwegen 3 Sekunden braucht“). */
+  const TEMPO = { 1: [0.11, 0.45], 3: [0.34, 0.7] }; st.tempo = 1; let [ZT, ZV] = TEMPO[1];
   const YA = 45, YB = 111, naechst = (q, rmax, xm = 1e9) => { let b = null, bd = rmax * rmax; sim.at.forEach(a => { if (a.x > xm) return; const d = (a.x - q.x) ** 2 + (a.y - q.y) ** 2; if (d < bd) { bd = d; b = a; } }); return b; };
-  const schritt = dt0 => { const dt = dt0, c = st.c, P = FHP[c], U = st.z[c], { K, S, G, A } = FHGEO[c], L = FHMX[c], dE = L[1] - L[0], U0 = L[0] - 0.94 * dE,   /* so liegt der Abfall der Zählung hinter dem Maximum der Kennlinie */ UG = FHUG[c], ue = Math.max(0, U - U0), dm = c === 'h' ? 0.15 : 0.6, u1 = Math.min(FHU1[c], ue / 2);
+  const schritt = dt0 => { const dt = dt0, c = st.c, P = FHP[c], U = st.z[c], { K, S, G, A } = FHGEO[c], L = FHMX[c], dE = L[1] - L[0], U0 = FHU0(c),   /* so liegt der Abfall der Zählung hinter dem Maximum der Kennlinie */ UG = FHUG[c], ue = Math.max(0, U - U0), dm = FHOM[c], u1 = Math.min(FHU1[c], ue / 2);
     /* Energiegewinn von K bis x bei der jetzt eingestellten Spannung: So passt das Bild auch beim Hochregeln sofort zur Spannung. */
     const PHI = x => S <= K ? ue * (x - K) / (G - K) : x < S ? u1 * (x - K) / (S - K) : u1 + (ue - u1) * (x - S) / (G - S);
     if (sim.c !== c) { sim.e = []; sim.f = []; sim.el = []; sim.an = []; sim.c = c; sim.warm = 0; const za = ZUF(c === 'h' ? 91 : 93); sim.at = []; for (let n = 0; n < 20; n++) sim.at.push({ x: K + 8 + za() * (A - K - 14), y: YA + za() * (YB - YA), vx: (za() - 0.5) * 6, vy: (za() - 0.5) * 6 }); }
@@ -1082,7 +1083,7 @@ function FHLAB(root) {
     sim.e.forEach(q => { const v = (12 + 30 * Math.sqrt(Math.max(0, q.E) / dE)) / ZT, dx = v * dt * q.d;
       if (q.d > 0 && q.x < G) { q.x = Math.min(G, q.x + dx); q.E = Math.max(0, q.Ec + PHI(q.x) - PHI(q.xc));
         if (q.E >= dE + q.o && !q.s && zuf() > P.d[Math.min(q.k, P.d.length - 1)]) { q.s = 1; q.o += 2.5 * dE; }   /* manche Elektronen fliegen an der Stufe vorbei und stoßen erst später: Die Minima gehen nicht auf null */
-        if (q.E >= dE + q.o) { q.E -= dE; q.Ec = q.E; q.xc = q.x; q.o = exp1(dm); q.s = 0; q.k++; const at = naechst(q, 400, G - 3); if (at && (at.x - q.x) ** 2 + (at.y - q.y) ** 2 > 400) { at.x = q.x + 3; at.y = q.y + (q.y < 78 ? 3 : -3); } const f = { at, x: at ? at.x : q.x, y: at ? at.y : q.y, t: 0, w: (at ? at.y : q.y) < 78 ? 1 : -1 }; sim.f.push(f); sim.li = f; }
+        if (q.E >= dE + q.o) { q.E -= dE; q.Ec = q.E; q.xc = q.x; q.o = exp1(dm); q.s = 0; q.k++; const f = { at: null, x: q.x + 2, y: q.y + (q.y < 78 ? 2.5 : -2.5), t: 0 }; sim.f.push(f); sim.li = f; }
         else { q.n -= Math.abs(dx); if (q.n <= 0 && q.x > K + 6) { const at = naechst(q, 16, G - 3); if (at) { const d = (q.y < at.y ? -1 : 1) * (3 + zuf() * 4); if (zuf() < 0.35) { const s = { at, x: at.x, y: at.y, t: 0 }; sim.el.push(s); sim.le = s; } q.y = Math.max(46, Math.min(110, q.y + d)); q.n = exp1(70); } else q.n = exp1(12); } } }
       else if (q.d > 0) { q.x += dx; q.E -= UG * dx / (A - G); if (q.E <= 0) { q.E = 0; q.d = -1; q.z = 1; } if (q.x >= A) { q.x = A; q.weg = 1; sim.f.push({ x: A, y: q.y, t: 0, a: 1 }); sim.an.push(sim.T); } }
       else { q.x += dx; q.E += UG * (-dx) / (A - G); if (q.x <= G) q.weg = 1; } });
@@ -1096,12 +1097,9 @@ function FHLAB(root) {
     $('#fhfl', root).innerHTML = sim.f.map(f => { if (f.a) return `<circle cx="${(f.x + 1).toFixed(1)}" cy="${f.y.toFixed(1)}" r="${(2 + 6 * f.t / ZV).toFixed(1)}" fill="none" stroke="${CG}" stroke-width="1.4" opacity="${(1 - f.t / (0.5 * ZV)).toFixed(2)}"/>`;
         /* angeregtes Atom: leuchtet rasch auf und klingt ab, dann ist es wieder im Grundzustand (grau) */
         const x = f.at ? f.at.x : f.x, y = f.at ? f.at.y : f.y, u = f.t / (1.6 * ZV), h = u < 0.12 ? u / 0.12 : Math.exp(-(u - 0.12) * 3.2), k = Math.max(0, Math.min(1, h));
-        const o = `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(4 + 7 * k).toFixed(1)}" fill="url(#${hg ? 'fhHg' : 'fhNe'})" opacity="${(0.95 * k).toFixed(2)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.9 + 1.6 * k).toFixed(1)}" fill="${k > 0.15 ? fz : '#9aa3b5'}" opacity="${(0.55 + 0.45 * k).toFixed(2)}"/>`;
+        const o = `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(4 + 7 * k).toFixed(1)}" fill="url(#${hg ? 'fhHg' : 'fhNe'})" opacity="${(0.95 * k).toFixed(2)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.9 + 1.6 * k).toFixed(1)}" fill="${k > 0.15 ? fz : '#9aa3b5'}" opacity="${((0.55 + 0.45 * k) * Math.min(1, (1 - u) * 4)).toFixed(2)}"/>`;   /* das gestoßene Atom: leuchtet auf, wird wieder grau und tritt zurück unter die übrigen Atome */
         return o; }).join('') + sim.el.map(s => `<circle cx="${s.at.x.toFixed(1)}" cy="${s.at.y.toFixed(1)}" r="${(3 + 8 * s.t / ZV).toFixed(1)}" fill="none" stroke="#dfe4ee" stroke-width=".8" opacity="${(1 - s.t / (0.6 * ZV)).toFixed(2)}"/>`).join('');
-    /* Beschriftung: jüngster elastischer und jüngster unelastischer Stoß */
-    const lab = (s, txt, col) => { const sy = s.at ? s.at.y : s.y, sx = s.at ? s.at.x : s.x, y = sy < 60 ? sy + 14 : sy - 8, x = Math.max(40, Math.min(220, sx)); return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-size="7.5" fill="${col}" stroke="#0b1022" stroke-width="2.4" paint-order="stroke">${txt}</text>`; };
-    const nah = sim.le && sim.li && Math.abs(sim.le.at.x - (sim.li.at ? sim.li.at.x : sim.li.x)) < 80 && Math.abs(sim.le.at.y - (sim.li.at ? sim.li.at.y : sim.li.y)) < 18;
-    $('#fhtx', root).innerHTML = (sim.le && !nah ? lab(sim.le, 'elastischer Stoß', '#dfe4ee') : '') + (sim.li ? lab(sim.li, `unelastisch: − ${D(dE, 1)} eV`, fz) : '');
+    /* 06.12.2026, 19:59: keine Beschriftung der Stöße mehr („Als Text braucht man das nicht.“) */
     const an = $('#fhan', root); const W = Math.min(60, 10 * st.tempo); if (an) an.textContent = sim.T > 3 ? `${sim.an.length} ${sim.an.length === 1 ? 'Elektron' : 'Elektronen'} in ${W < 60 ? W + ' s' : '1 min'} an A` : ''; };
   st.still = () => { sim.e = []; sim.f = []; sim.el = []; sim.an = []; for (let n = 0; n < Math.min(12000, 160 * st.tempo + 300); n++) schritt(0.02); bild(); };
   let zuletzt = 0; const takt = ms => { if (!root.isConnected) return; const dt = Math.min(0.05, (ms - (zuletzt || ms)) / 1000); zuletzt = ms; if (!document.hidden) { if (!sim.warm && sim.c === st.c && st.z[st.c] > 0.5) { sim.warm = 1; const zl = st.zl; st.zl = false; for (let n = 0; n < Math.min(12000, 160 * st.tempo + 300); n++) schritt(0.02); st.zl = zl; } schritt(dt); bild(); } requestAnimationFrame(takt); };
