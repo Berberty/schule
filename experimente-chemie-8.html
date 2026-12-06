@@ -737,6 +737,31 @@ const XELEKTR = (d, n, dur, rev) => { if (XR0()) return ''; let g = ''; for (let
 const XMOTOR = (x, y, an) => `<rect x="${x - 20}" y="${y - 14}" width="40" height="34" rx="6" fill="#c8ccd6" stroke="#6b7590"/><rect x="${x - 2}" y="${y - 26}" width="4" height="14" fill="#8a93a6"/>`
   + `<g transform="translate(${x} ${y - 28})"><g><ellipse cx="0" cy="0" rx="26" ry="5" fill="#ffc52e" opacity=".85"/>${an && !XR0() ? `<animateTransform attributeName="transform" type="scale" values="1 1;0.15 1;1 1" dur=".25s" repeatCount="indefinite"/>` : ''}</g></g>`
   + `<circle cx="${x - 12}" cy="${y + 24}" r="3" fill="#2f6fd6"/><circle cx="${x + 12}" cy="${y + 24}" r="3" fill="#e0463b"/>`;
+/* ===================== Heimexperimente im großen Format (Norbert, 06.12.2026) =====================
+   Küche statt Labor: Fliesenwand, Arbeitsplatte aus Holz (Oberkante y = 394). Nur Küchenmaterial.
+   XHEIM hat dieselbe Schnittstelle wie AUFBAU (Auswahl, Knöpfe, lauf, Rückgabe { st, zeig }); „Ablesen und eintragen“ und die Bildzeile arbeiten unverändert.
+   c.szene(st) liefert den Inhalt der Bühne 520 × 440 (c.y0: leeren oberen Rand abschneiden), c.rechts = [[Titel, st => Inhalt 300 × 230, Bildtext]…]. */
+const XKUECHE = () => { let g = `<defs><linearGradient id="x-holz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfa26a"/><stop offset="1" stop-color="#94703f"/></linearGradient></defs><rect width="520" height="440" rx="10" fill="#141b30"/><path d="`;
+  for (let x = 40; x < 520; x += 40) g += `M${x} 0V394`; for (let y = 34; y < 394; y += 40) g += `M0 ${y}H520`;
+  return g + `" stroke="#1d2643" stroke-width="1.2"/><rect x="0" y="394" width="520" height="46" fill="url(#x-holz)"/><path d="M0 394.5H520" stroke="#ecc58c"/><path d="M0 405H520M0 423H520" stroke="#8a6436" stroke-opacity=".25"/>`; };
+/* Schrift auf der Arbeitsplatte */
+const XPLATTE = (x, y, t, a = 'middle') => `<text x="${x}" y="${y}" font-size="11.5" font-weight="700" fill="#2b1c0c" text-anchor="${a}">${t}</text>`;
+/* Küchenwecker: Gehäuse bei (x, y), 90 × 66, Anzeige in Minuten:Sekunden */
+const XWECKER = (x, y, min) => { const m = Math.floor(min + 1e-6), s = Math.min(59, Math.round((min - m) * 60));
+  return `<rect x="${x}" y="${y}" width="90" height="66" rx="12" fill="#e8ecf4" stroke="#8a93a6"/><rect x="${x + 10}" y="${y + 10}" width="70" height="28" rx="4" fill="#1b2414"/><text x="${x + 45}" y="${y + 31}" font-size="18" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#7dff9a" text-anchor="middle">${m}:${String(s).padStart(2, '0')}</text>`
+    + `<circle cx="${x + 24}" cy="${y + 51}" r="6" fill="#c8ccd6" stroke="#6b7590"/><circle cx="${x + 45}" cy="${y + 51}" r="6" fill="#c8ccd6" stroke="#6b7590"/><circle cx="${x + 66}" cy="${y + 51}" r="6" fill="#e0463b" stroke="#6b7590"/>`; };
+const XHEIM = (el, c) => { const st = c.st, q = s => el.querySelector(s);
+  el.innerHTML = XCSS + `<div class="card xl-weit"><div class="xl-gr"><div class="xl-box"><h3>${c.titel || 'Aufbau in der Küche'}</h3><div id="dsz"></div>`
+    + (c.gruppen || []).map(g => `<div class="chips" role="group" aria-label="${g.name}" style="margin-top:.6rem">${g.opt.map(o => `<button type="button" class="chip" data-g="${g.k}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`).join('')
+    + `<div class="xl-st">${c.knoepfe.map(k => `<button type="button" class="btn${k[2] ? ' ' + k[2] : ''}" id="${k[0]}">${k[1]}</button>`).join('')}</div><p class="xl-wert" id="dz" aria-live="polite"></p></div>`
+    + `<div class="xl-re">${c.rechts.map((r, i) => `<div class="xl-box"><h3>${r[0]}</h3><div id="xh-${i}"></div></div>`).join('')}</div></div></div>`;
+  const zeig = () => { q('#dsz').innerHTML = `<svg viewBox="0 ${c.y0 || 0} 520 ${440 - (c.y0 || 0)}" role="img" aria-label="${c.alt(st)}">${XDEFS}${XKUECHE()}${c.szene(st)}</svg>`;
+    c.rechts.forEach((r, i) => { q('#xh-' + i).innerHTML = `<svg viewBox="0 0 300 230" role="img" aria-label="${r[2]}"><rect width="300" height="230" rx="10" fill="#131a33"/>${r[1](st)}</svg>`; });
+    el.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', String(st[b.dataset.g]) === b.dataset.v)); q('#dz').innerHTML = c.nach ? c.nach(st) : '';
+    if (c.text) c.knoepfe.forEach(k => { const t = c.text(k[0], st); if (t) q('#' + k[0]).textContent = t; }); };
+  const lauf = f => { const takt = () => { if (!el.isConnected) return; const w = f(JETZT()); zeig(); if (w !== false) requestAnimationFrame(takt); }; requestAnimationFrame(takt); };
+  el.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.classList.contains('chip')) { const v = t.dataset.v; st[t.dataset.g] = isNaN(+v) ? v : +v; if (c.wahl) c.wahl(st, t.dataset.g); zeig(); } else if (c.klick) c.klick(t.id, st, zeig, lauf); });
+  zeig(); return { st, zeig }; };
 
 /* ---------- Heimexperimente · Chemie 8 ---------- */
 const KLASSE = { nr: 8, pfad: 'chemie8.html', fach: 'Chemie' };
@@ -744,9 +769,6 @@ const KLASSE = { nr: 8, pfad: 'chemie8.html', fach: 'Chemie' };
 const RKF = ['#e8204a', '#c8409a', '#8a5cd6', '#4a7fe0', '#38c47a', '#e0d24a'], RKN = ['rot', 'rotviolett', 'violett', 'blau', 'grün', 'gelb'];
 const RKP = [['zi', 'Zitronensaft', 1, '#f3eaa0', 0.35], ['es', 'Essig', 1, '#eef2fb', 0.18], ['wa', 'Leitungswasser', 3, '#eef2fb', 0.14], ['na', 'Natronlösung', 4, '#eef2fb', 0.28], ['se', 'Seifenlösung', 5, '#eef2fb', 0.42]];
 const RKART = s => s <= 2 ? 'sauer' : s === 3 ? 'neutral' : s === 6 ? 'stark basisch' : 'basisch';
-const MIX = (a, b, f) => { const h = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), A = h(a), B = h(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * f).toString(16).padStart(2, '0')).join(''); };
-const SKALA = (x, y, w) => RKF.map((c, i) => `<rect x="${(x + i * w / 6).toFixed(1)}" y="${y}" width="${(w / 6).toFixed(1)}" height="20" fill="${c}"/>` + TX(x + (i + 0.5) * w / 6, y + 15, String(i + 1), 'middle', '#0a1126', 12)).join('')
-  + TX(x + w / 12, y + 36, 'sauer', 'middle', CL, 11) + TX(x + 2.5 * w / 6, y + 36, 'neutral', 'middle', CL, 11) + TX(x + 4.5 * w / 6, y + 36, 'basisch', 'middle', CL, 11);
 const GLAS = (x, y, w, h, fill, op) => `<rect x="${x + 3}" y="${y + h * 0.4}" width="${w - 6}" height="${h * 0.6 - 3}" rx="4" fill="${fill}" opacity="${op}"/><path d="M${x - 3} ${y}h3V${y + h - 6}a6 6 0 0 0 6 6h${w - 12}a6 6 0 0 0 6 -6V${y}h3" fill="none" stroke="#d4dcf0" stroke-width="2"/>`;
 const EXPS = [
   { id: 'e1', titel: 'Rotkohl als Detektiv', lb: '2', dauer: 'etwa 30 Minuten', app: 'nein',
@@ -756,19 +778,9 @@ const EXPS = [
     mat: ['ein Viertel Rotkohl (oder drei große Blätter)', 'heißes Wasser aus dem Wasserkocher, eine Schüssel, ein Sieb', 'fünf kleine Gläser und einen Löffel', 'Zitronensaft, Essig, Leitungswasser', 'Natron (Kaiser-Natron) und etwas Flüssigseife, jeweils in Wasser gelöst'],
     sicher: 'Heißes Wasser nur mit Erlaubnis zu Hause. Nichts davon trinken, Seife und Essig von den Augen fernhalten. Rotkohlsaft färbt Kleidung und Holz.',
     schritte: ['Rotkohl klein schneiden, mit heißem Wasser übergießen und 10 Minuten ziehen lassen. Durch das Sieb abgießen: Du hast einen violetten Saft.', 'In jedes Glas einen Fingerbreit Probe geben: Zitronensaft, Essig, Leitungswasser, Natronlösung, Seifenlösung.', 'In jedes Glas drei Löffel Rotkohlsaft geben und umrühren.', 'Jede Farbe mit der Farbskala vergleichen und die Stufe von 1 bis 6 notieren.'],
-    digi: { los: ['Wähle eine Probe. Im Glas ist ein Fingerbreit davon.', 'Tippe auf „Rotkohlsaft zugeben“ und vergleiche die Farbe mit der Farbskala darunter.', 'Mach das mit allen fünf Proben und trage die Stufen unten ein.'],
+    digi: { los: ['Wähle eine Probe. Im Glas ist ein Fingerbreit davon.', 'Tippe auf „Rotkohlsaft zugeben“ und vergleiche die Farbe mit der Farbskala an der Wand.', 'Mach das mit allen fünf Proben und trage die Stufen unten ein.'],
       lies: st => { const w = RKP.filter(p => st.d[p[0]]).map(p => [p[0], p[2], 'Farbskala bei ' + p[1]]); return { w, fehlt: w.length ? '' : 'Gib zuerst Rotkohlsaft zu einer Probe.' }; },
-      bau: el => AUFBAU(el, { st: { p: 'zi', d: {}, f: 0, an: 0 }, gruppen: [{ k: 'p', name: 'Probe', opt: RKP.map(p => [p[0], p[1]]) }], knoepfe: [['rk', 'Rotkohlsaft zugeben']],
-        wahl: st => { st.an = 0; st.f = st.d[st.p] ? 1 : 0; },
-        klick: (id, st, zeig, lauf) => { if (st.an || st.d[st.p]) return; const t0 = JETZT(); st.an = 1; lauf(n => { st.f = Math.min(1, (n - t0) / 1400); if (st.f >= 1) { st.an = 0; st.d[st.p] = 1; return false; } }); },
-        text: (id, st) => st.d[st.p] ? 'Saft ist drin' : 'Rotkohlsaft zugeben',
-        nach: st => st.d[st.p] ? `${RKP.find(p => p[0] === st.p)[1]}: Vergleiche mit der Farbskala.` : '',
-        szene: st => { const p = RKP.find(q => q[0] === st.p), c = st.f > 0 ? MIX(p[3], RKF[p[2] - 1], st.f) : p[3], op = st.f > 0 ? p[4] + (0.92 - p[4]) * st.f : p[4];
-          let g = GLAS(120, 40, 80, 110, c, op) + TX(160, 172, p[1], 'middle', 'currentColor', 13);
-          if (st.an) g += `<path d="M160 6V${(40 + 66 * Math.min(1, st.f * 3)).toFixed(0)}" stroke="${RKF[2]}" stroke-width="5" stroke-linecap="round"/>`;
-          g += `<path d="M226 52h50v-12a25 10 0 0 0 -50 0z" fill="none" stroke="${CL}" stroke-width="1.8"/><ellipse cx="251" cy="40" rx="25" ry="5" fill="${RKF[2]}" opacity=".85"/>` + TX(251, 70, 'Rotkohlsaft', 'middle', CL, 11);
-          g += SKALA(20, 192, 280) + RKP.map((q, i) => `<circle cx="${24 + i * 14}" cy="22" r="5" fill="${st.d[q[0]] ? RKF[q[2] - 1] : 'none'}" stroke="${CL}" stroke-width="1.2"/>`).join('') + TX(24, 44, 'getestet', 'start', CL, 10);
-          return SK(g, 320, 236, `Glas mit ${p[1]}${st.d[st.p] ? ', mit Rotkohlsaft gefärbt' : ''}; darunter die Farbskala von 1 rot bis 6 gelb`); } }) },
+      bau: el => HRK(el) },
     ein: RKP.map(p => ({ k: p[0], lab: `${p[1]}: Stufe`, unit: '', lo: 1, hi: 6, ph: 'z. B. 3' })),
     rechne: v => { const s = RKP.map(p => Math.round(v[p[0]])), ok = s[0] <= 2 && s[1] <= 2 && s[2] >= 2 && s[2] <= 4 && s[3] >= 3 && s[4] >= 4, h = [];
       if (s[0] > 2 || s[1] > 2) h.push('Zitronensaft und Essig sind Säuren. Ist der Saft frisch? Zu viel Rotkohlsaft macht die Farbe dunkler und schwerer zu lesen.');
@@ -781,19 +793,11 @@ const EXPS = [
 ];
 
 /* ---------- e2 Filzstift-Chromatographie ---------- */
-const CHF = 8.0, CHS = 18;   /* Laufstrecke des Wassers in cm; Pixel je cm in der Skizze */
+const CHF = 8.0;   /* Laufstrecke des Wassers in cm */
 const CHR = [['schwarz', 'Schwarz', '#26262c', [['gelb', '#f2c21a', 0.78], ['rosa', '#e8559a', 0.55], ['blau', '#3a6fe0', 0.30]]],
   ['braun', 'Braun', '#7a4a2a', [['gelb', '#f2c21a', 0.78], ['rot', '#e04848', 0.50], ['blau', '#3a6fe0', 0.30]]],
   ['gruen', 'Grün', '#2f9a5a', [['gelb', '#f2c21a', 0.78], ['blau', '#3a6fe0', 0.30]]],
   ['blau', 'Blau', '#3a6fe0', [['blau', '#3a6fe0', 0.30]]]];
-const STREIFEN = (x, y0, k, stift, lineal) => { const st = 190, w = 54, fy = st + 10 - (CHF * CHS + 10) * k; let g = `<rect x="${x}" y="${y0}" width="${w}" height="${214 - y0}" fill="#f4f1ea"/>`;
-  if (k > 0) g += `<rect x="${x}" y="${fy.toFixed(1)}" width="${w}" height="${(214 - fy).toFixed(1)}" fill="#c9dcf2" opacity=".55"/>`;
-  g += LN(x + 6, st, x + w - 6, st, '#8a8a92', 1.2);
-  stift[3].forEach(([n, c, r]) => { const y = st - r * CHF * CHS * k, ry = 4 + 6 * k; g += `<ellipse cx="${x + w / 2}" cy="${y.toFixed(1)}" rx="${(8 + 3 * k).toFixed(1)}" ry="${ry.toFixed(1)}" fill="${c}" opacity="${k > 0.05 ? 0.85 : 0}"/>`; });
-  g += `<circle cx="${x + w / 2}" cy="${st}" r="6" fill="${stift[2]}" opacity="${Math.max(0, 1 - k * 1.6).toFixed(2)}"/>`;
-  if (lineal) { g += `<rect x="${x + w + 10}" y="${st - CHF * CHS - 14}" width="26" height="${CHF * CHS + 26}" rx="3" fill="#e9d9a8" opacity=".9"/>`;
-    for (let c = 0; c <= CHF; c += 0.5) { const y = st - c * CHS; g += LN(x + w + 10, y, x + w + (c % 1 ? 17 : 22), y, '#3a2e10', 1) + (c % 1 ? '' : TX(x + w + 30, y + 4, String(c), 'middle', '#3a2e10', 9)); } }
-  return g; };
 EXPS.push({ id: 'e2', titel: 'Filzstift-Chromatographie', lb: '2', dauer: 'etwa 30 Minuten', app: 'nein',
   frage: 'Steckt in einem schwarzen Filzstift nur eine Farbe? Ein Streifen Kaffeefilter und etwas Wasser trennen die Tinte auf.',
   pic: SK(`<path d="M60 70v76a6 6 0 0 0 6 6h68a6 6 0 0 0 6 -6v-76" fill="none" stroke="${CL}" stroke-width="2"/><rect x="62" y="126" width="76" height="18" fill="#7fb0ff" opacity=".35"/>`
@@ -805,16 +809,7 @@ EXPS.push({ id: 'e2', titel: 'Filzstift-Chromatographie', lb: '2', dauer: 'etwa 
   digi: { los: ['Wähle einen Filzstift. Sein Punkt sitzt auf der Startlinie.', 'Tippe auf „Wasser aufsteigen lassen“ und beobachte den Punkt.', 'Lies am Lineal ab: die Wasserkante und beim schwarzen Stift die Mitte des blauen und des gelben Flecks.'],
     lies: st => { if (!st.d.schwarz) return { w: [], fehlt: 'Lass zuerst das Wasser am schwarzen Stift aufsteigen.' }; const S = CHR[0][3], r = n => Math.round(S.find(f => f[0] === n)[2] * CHF * 10) / 10;
       return { w: [['front', CHF, 'Wasserkante'], ['n', S.length, 'Farbflecken (schwarz)'], ['blau', r('blau'), 'blauer Fleck'], ['gelb', r('gelb'), 'gelber Fleck']] }; },
-    bau: el => AUFBAU(el, { st: { s: 'schwarz', d: {}, k: 0, an: 0 }, gruppen: [{ k: 's', name: 'Filzstift', opt: CHR.map(c => [c[0], c[1]]) }], knoepfe: [['go', 'Wasser aufsteigen lassen']],
-      wahl: st => { st.an = 0; st.k = st.d[st.s] ? 1 : 0; },
-      klick: (id, st, zeig, lauf) => { if (st.an || st.d[st.s]) return; const t0 = JETZT(); st.an = 1; lauf(n => { st.k = Math.min(1, (n - t0) / 4000); if (st.k >= 1) { st.an = 0; st.d[st.s] = 1; return false; } }); },
-      text: (id, st) => st.d[st.s] ? 'Fertig' : st.an ? 'Wasser steigt …' : 'Wasser aufsteigen lassen',
-      nach: st => { const c = CHR.find(q => q[0] === st.s); return st.d[st.s] ? `${c[1]}: ${c[3].length === 1 ? 'nur ein Farbstoff' : c[3].length + ' Farbstoffe, ' + c[3].map(f => f[0]).join(', ')}.` : ''; },
-      szene: st => { const c = CHR.find(q => q[0] === st.s); let g = `<path d="M70 70V208a8 8 0 0 0 8 8h108a8 8 0 0 0 8 -8V70" fill="none" stroke="${CL}" stroke-width="2"/><rect x="72" y="198" width="120" height="17" fill="#7fb0ff" opacity=".35"/>`;
-        g += STREIFEN(104, 34, st.k, c, true) + `<rect x="100" y="26" width="62" height="12" rx="3" fill="${CL}"/>` + TX(131, 20, 'Wäscheklammer', 'middle', CL, 10);
-        g += TX(240, 196, 'Startlinie', 'start', CL, 10) + LN(200, 190, 236, 192, CL, 1) + TX(50, 230, `${c[1]}er Filzstift · ${st.an || st.k ? Math.round(st.k * 15) : 0} min`, 'start', 'currentColor', 12);
-        g += CHR.map((q, i) => `<circle cx="${250 + i * 14}" cy="22" r="5" fill="${st.d[q[0]] ? CG : 'none'}" stroke="${CL}" stroke-width="1.2"/>`).join('') + TX(250, 44, 'getestet', 'start', CL, 10);
-        return SK(g, 320, 240, `Papierstreifen im Glas mit ${c[1].toLowerCase()}em Punkt, Lineal daneben${st.d[st.s] ? '; der Punkt ist in Farbflecken getrennt' : ''}`); } }) },
+    bau: el => HCH(el) },
   ein: [{ k: 'front', lab: 'Startlinie bis Wasserkante', unit: 'cm', lo: 1, hi: 20, ph: 'z. B. 8,0' }, { k: 'n', lab: 'Farbflecken im schwarzen Stift', unit: '', lo: 1, hi: 8, ph: 'z. B. 3' },
     { k: 'blau', lab: 'Startlinie bis blauer Fleck', unit: 'cm', lo: 0, hi: 20, ph: 'z. B. 2,4' }, { k: 'gelb', lab: 'Startlinie bis gelber Fleck', unit: 'cm', lo: 0, hi: 20, ph: 'z. B. 6,2' }],
   rechne: v => { const n = Math.round(v.n), rb = v.blau / v.front, rg = v.gelb / v.front, ok = n >= 2 && v.blau < v.gelb && v.gelb <= v.front + 0.2, h = [];
@@ -836,28 +831,10 @@ EXPS.push({ id: 'e3', titel: 'Brausetabletten auf der Waage', lb: '3', dauer: 'e
   mat: ['zwei leere PET-Sprudelflaschen (1,5 L) mit Deckel, keine Glasflaschen', 'vier Brausetabletten (zum Beispiel Vitamin C)', 'eine Küchenwaage; eine Briefwaage mit 0,1 g ist noch besser', 'Wasser, ein Messbecher'],
   sicher: 'Nur PET-Flaschen für Sprudel verwenden, niemals Glas. Höchstens zwei Tabletten pro Flasche. Den Deckel am Ende langsam über dem Spülbecken öffnen, die Öffnung zeigt von dir weg.',
   schritte: ['300 mL Wasser in die Flasche füllen. Flasche, Deckel und zwei Brausetabletten zusammen auf die Waage legen und den Wert notieren.', 'Versuch offen: Die Tabletten ins Wasser werfen, der Deckel bleibt daneben auf der Waage liegen. Warten, bis es nicht mehr sprudelt (etwa 5 Minuten), und den Wert notieren.', 'Versuch verschlossen: zweite Flasche mit 300 mL Wasser, zwei neue Tabletten, alles auf die Waage, Wert notieren. Tabletten hinein und den Deckel sofort fest zudrehen.', 'Warten, bis es nicht mehr sprudelt, und den Wert notieren. Zum Schluss den Deckel langsam öffnen und noch einmal wiegen.'],
-  digi: { los: ['Wähle offen oder verschlossen. Auf der Waage stehen Flasche, Deckel und zwei Tabletten.', 'Tippe auf „Tabletten hinein“. Drei Minuten laufen im Zeitraffer.', 'Lies die Waage vorher und nachher ab, für beide Versuche.'],
+  digi: { los: ['Wähle offen oder verschlossen. Auf der Waage stehen Flasche, Deckel und zwei Tabletten.', 'Tippe auf „Tabletten hinein“. Fünf Minuten laufen im Zeitraffer.', 'Lies die Waage vorher und nachher ab, für beide Versuche.'],
     lies: st => { const w = []; ['o', 'z'].forEach(m => { if (st.d[m]) w.push([m + 'v', BRM, `Waage vorher (${m === 'o' ? 'offen' : 'verschlossen'})`], [m + 'n', st.d[m], `Waage nachher (${m === 'o' ? 'offen' : 'verschlossen'})`]); });
       return { w, fehlt: w.length ? '' : 'Lass zuerst die Tabletten sprudeln, bis es aufhört.' }; },
-    bau: el => AUFBAU(el, { st: { m: 'o', d: {}, k: 0, a: 0, an: 0 }, gruppen: [{ k: 'm', name: 'Flasche', opt: [['o', 'offen'], ['z', 'verschlossen']] }], knoepfe: [['los', 'Tabletten hinein'], ['auf', 'Deckel öffnen']],
-      wahl: st => { st.an = 0; st.k = 0; st.a = 0; st.hin = ''; },
-      klick: (id, st, zeig, lauf) => { if (st.an) return;
-        if (id === 'los' && st.k === 0) { st.hin = ''; const t0 = JETZT(); st.an = 1; lauf(n => { st.k = Math.min(1, (n - t0) / 5000); if (st.k >= 1) { st.an = 0; st.d[st.m] = Math.round(BRMASSE(st) * 10) / 10; return false; } }); }
-        if (id === 'auf' && st.m === 'o') { st.hin = 'Beim offenen Versuch liegt der Deckel neben der Flasche.'; zeig(); }
-        if (id === 'auf' && st.m === 'z' && st.k < 1) { st.hin = 'Erst die Tabletten hinein und warten, bis es nicht mehr sprudelt.'; zeig(); }
-        if (id === 'auf' && st.m === 'z' && st.k >= 1 && !st.a) { const t0 = JETZT(); st.an = 1; lauf(n => { st.a = Math.min(1, (n - t0) / 1200); if (st.a >= 1) { st.an = 0; return false; } }); } },
-      text: (id, st) => id === 'los' ? (st.k >= 1 ? 'Sprudeln beendet' : st.an ? 'Es sprudelt …' : 'Tabletten hinein') : (st.m === 'z' && st.a >= 1 ? 'Deckel ist offen' : 'Deckel öffnen'),
-      nach: st => st.hin && !st.an && st.k < 1 || st.hin && st.m === 'o' ? st.hin : st.k >= 1 ? (st.m === 'o' ? 'Das Sprudeln ist vorbei. Vergleiche mit dem Wert vorher.' : st.a >= 1 ? 'Beim Öffnen zischt es: Das Gas entweicht. Jetzt zeigt die Waage weniger.' : 'Das Sprudeln ist vorbei, der Deckel ist noch zu. Vergleiche mit dem Wert vorher.') : '',
-      szene: st => { const zu = st.m === 'z' && st.a < 1, m = BRMASSE(st); let g = `<rect x="40" y="200" width="240" height="18" rx="5" fill="${CL}"/><rect x="60" y="218" width="200" height="8" fill="#56618a"/>` + ANZ(220, 204, 54, G1(m) + ' g');
-        g += `<path d="M138 44h34v20c0 10 26 16 26 34v92a6 6 0 0 1 -6 6h-74a6 6 0 0 1 -6 -6v-92c0-18 26-24 26-34z" fill="none" stroke="#d4dcf0" stroke-width="2.2"/><rect x="115" y="150" width="78" height="44" fill="#7fb0ff" opacity=".35"/>`;
-        g += zu ? `<rect x="136" y="32" width="38" height="14" rx="3" fill="#4fd494"/>` : `<rect x="74" y="184" width="30" height="14" rx="3" fill="#4fd494"/>`;
-        if (st.k === 0) g += `<rect x="234" y="186" width="16" height="12" rx="2" fill="#eef2fb"/><rect x="254" y="186" width="16" height="12" rx="2" fill="#eef2fb"/>`;
-        else { const f = Math.max(0, 1 - st.k); if (f > 0.05) g += `<rect x="140" y="${186 - 4 * f}" width="${10 * f + 2}" height="${6 * f + 2}" fill="#eef2fb"/><rect x="160" y="${186 - 3 * f}" width="${10 * f + 2}" height="${6 * f + 2}" fill="#eef2fb"/>`;
-          const T = JETZT() / 1000; for (let i = 0; i < Math.round(14 * f); i++) { const y = 194 - ((T * 40 + i * 17) % 44); g += `<circle cx="${122 + (i * 37) % 66}" cy="${y.toFixed(1)}" r="2.4" fill="none" stroke="#eef2fb"/>`; }
-          if (!zu && st.an) for (let i = 0; i < 3; i++) { const y = 40 - ((T * 30 + i * 12) % 30); g += `<circle cx="${150 + i * 6}" cy="${y.toFixed(1)}" r="3" fill="none" stroke="#9aa6cc" opacity=".7"/>`; }
-          if (zu) g += TX(155, 112, 'Gas bleibt drin', 'middle', CY, 11); }
-        g += TX(20, 24, `${st.m === 'o' ? 'offen' : 'verschlossen'} · ${Math.round(st.k * 3)} min`, 'start', 'currentColor', 12) + TX(247, 196, st.k === 0 ? 'Tabletten' : '', 'middle', CL, 10);
-        return SK(g, 320, 236, `PET-Flasche ${st.m === 'o' ? 'offen' : 'verschlossen'} auf der Waage, Anzeige ${G1(m)} Gramm`); } }) },
+    bau: el => HBR(el) },
   ein: [{ k: 'ov', lab: 'offen: Waage vorher', unit: 'g', lo: 10, hi: 5000, ph: 'z. B. 345' }, { k: 'on', lab: 'offen: Waage nachher', unit: 'g', lo: 10, hi: 5000, ph: '' },
     { k: 'zv', lab: 'verschlossen: Waage vorher', unit: 'g', lo: 10, hi: 5000, ph: '' }, { k: 'zn', lab: 'verschlossen: Waage nachher', unit: 'g', lo: 10, hi: 5000, ph: '' }],
   rechne: v => { const dO = v.on - v.ov, dZ = v.zn - v.zv, ok = dO <= -0.3 && Math.abs(dZ) < 0.35, h = [];
@@ -867,6 +844,164 @@ EXPS.push({ id: 'e3', titel: 'Brausetabletten auf der Waage', lb: '3', dauer: 'e
     return { ok, z: [`Offen: ${D(v.on, 1)} g − ${D(v.ov, 1)} g = ${D(dO, 1)} g`, `Verschlossen: ${D(v.zn, 1)} g − ${D(v.zv, 1)} g = ${D(dZ, 1)} g`],
       t: ok ? 'Offen fehlt etwa 1 g: Das entstandene Kohlenstoffdioxid ist in die Luft entwichen. Verschlossen bleibt alles in der Flasche, und die Masse bleibt gleich. Bei einer chemischen Reaktion geht keine Masse verloren.' : 'Die Werte passen noch nicht ganz zur Erwartung.', h }; },
   dahinter: 'In der Tablette stecken Natron und eine Säure. Im Wasser reagieren sie, dabei entsteht das Gas Kohlenstoffdioxid. Die Atome bleiben alle erhalten, sie werden nur neu verbunden: Das ist der Satz von der Erhaltung der Masse. Ein Luftballon statt des Deckels klingt einleuchtend, doch der pralle Ballon verdrängt Luft und erfährt Auftrieb. Die Waage zeigt dann trotzdem etwas weniger an, obwohl nichts verloren ging.', pfad: { name: 'Reaktions-Werkstatt', href: 'chemie8-reaktion.html' } });
+/* ---------- Heimexperimente Chemie 8 im großen Format (06.12.2026): Küche, Teilchenmodell, Graph ---------- */
+/* Trinkglas (leicht konisch), Rand bei top, steht auf der Arbeitsplatte; lv: Füllhöhe in px */
+const HGLAS = (x, top, hw, lv, fill, op) => { const bot = 392, w = y => hw - (y - top) / (bot - top) * 4; let g = '';
+  if (lv > 0) { const ly = bot - lv; g += `<path d="M${(x - w(ly) + 2).toFixed(1)} ${ly}L${(x - w(bot - 6) + 2).toFixed(1)} ${bot - 6}Q${x - hw + 5} ${bot} ${x - hw + 10} ${bot}H${x + hw - 10}Q${x + hw - 5} ${bot} ${(x + w(bot - 6) - 2).toFixed(1)} ${bot - 6}L${(x + w(ly) - 2).toFixed(1)} ${ly}Z" fill="${fill}" opacity="${op}"/><path d="M${(x - w(ly) + 2).toFixed(1)} ${ly}H${(x + w(ly) - 2).toFixed(1)}" stroke="#fff" stroke-opacity=".35"/>`; }
+  const d = `M${x - hw} ${top}L${x - hw + 4} ${bot - 4}Q${x - hw + 5} ${bot + 2} ${x - hw + 11} ${bot + 2}H${x + hw - 11}Q${x + hw - 5} ${bot + 2} ${x + hw - 4} ${bot - 4}L${x + hw} ${top}`;
+  return g + `<path d="${d}Z" fill="url(#x-gl)"/><path d="${d}" fill="none" stroke="#d6e6ff" stroke-opacity=".8" stroke-width="1.6"/><path d="M${x - hw + 6} ${top + 8}L${x - hw + 9} ${bot - 10}" stroke="#fff" stroke-opacity=".3" stroke-width="2.4" stroke-linecap="round"/><rect x="${x - hw + 6}" y="${bot - 3}" width="${2 * hw - 12}" height="5" rx="2" fill="#d6e6ff" opacity=".25"/>`; };
+/* Teilchen-Platz im Modell: feste, gleichmäßig gestreute Lagen */
+const HPL = (i, x0, y0, w, h) => [x0 + ((i * 73 + 17) % w), y0 + ((i * 47 + 11) % h)];
+
+/* e1 Rotkohl: Messbecher mit 300 mL Saft, fünf Gläser mit je 2 cm Probe, je 3 Esslöffel (45 mL) Saft dazu */
+function HRK(el) {
+  const GX = [160, 220, 280, 340, 400], KURZ = ['Zitrone', 'Essig', 'Wasser', 'Natron', 'Seife'];
+  return XHEIM(el, { y0: 110, st: { p: 'zi', d: {}, f: 0, an: 0 }, gruppen: [{ k: 'p', name: 'Probe', opt: RKP.map(p => [p[0], p[1]]) }], knoepfe: [['rk', 'Rotkohlsaft zugeben']],
+    wahl: st => { st.an = 0; st.f = st.d[st.p] ? 1 : 0; },
+    klick: (id, st, zeig, lauf) => { if (st.an || st.d[st.p]) return; const t0 = JETZT(); st.an = 1; lauf(n => { st.f = Math.min(1, (n - t0) / 1800); if (st.f >= 1) { st.an = 0; st.d[st.p] = 1; return false; } }); },
+    text: (id, st) => st.d[st.p] ? 'Saft ist drin' : st.an ? 'Saft läuft …' : 'Rotkohlsaft zugeben',
+    nach: st => { const p = RKP.find(q => q[0] === st.p); return st.an ? 'Drei Esslöffel Rotkohlsaft laufen ins Glas.' : st.d[st.p] ? `${p[1]}: Vergleiche mit der Farbskala an der Wand und lies die Stufe ab.` : `${p[1]}: Im Glas sind 2 cm Probe, noch ohne Saft.`; },
+    alt: st => `Küche: Messbecher mit Rotkohlsaft, Farbskala an der Wand, fünf Gläser mit Proben; ausgewählt ist ${RKP.find(q => q[0] === st.p)[1]}`,
+    szene: st => { const n = RKP.filter(p => st.d[p[0]]).length + (st.an ? st.f : 0), saft = 300 - 45 * n, i0 = RKP.findIndex(p => p[0] === st.p); let g = '';
+      /* Farbskala auf Karton, an die Wand gelehnt */
+      g += `<rect x="150" y="146" width="320" height="60" rx="4" fill="#f4f1ea"/><path d="M150 206h320" stroke="#000" stroke-opacity=".3" stroke-width="3"/>` + RKF.map((c, i) => `<rect x="${158 + i * 51}" y="152" width="49" height="26" fill="${c}"/><text x="${182 + i * 51}" y="170" font-size="13" font-weight="700" fill="#0a1126" text-anchor="middle">${i + 1}</text>`).join('')
+        + `<text x="209" y="196" font-size="11" fill="#2b2b33" text-anchor="middle">sauer</text><text x="285" y="196" font-size="11" fill="#2b2b33" text-anchor="middle">neutral</text><text x="388" y="196" font-size="11" fill="#2b2b33" text-anchor="middle">basisch</text>`;
+      /* Messbecher aus Kunststoff, Skala bis 500 mL */
+      const Y = v => 388 - v / 500 * 112;
+      g += `<path d="M42 ${Y(saft)}V382a8 8 0 0 0 8 8h52a8 8 0 0 0 8 -8V${Y(saft)}Z" fill="#6a34a8" opacity=".85"/><path d="M38 262l-6 -6h84V382a10 10 0 0 1 -10 10H48a10 10 0 0 1 -10 -10Z" fill="#e8eef8" fill-opacity=".12" stroke="#e8eef8" stroke-opacity=".75" stroke-width="1.8"/>`
+        + `<path d="M38 282c-26 0 -26 60 0 64" fill="none" stroke="#e8eef8" stroke-opacity=".75" stroke-width="5"/>`;
+      for (let v = 100; v <= 500; v += 100) g += `<path d="M84 ${Y(v)}h24" stroke="#eef3ff" stroke-opacity=".7"/><text x="80" y="${Y(v) + 3.5}" font-size="8.5" fill="#dfe6f5" text-anchor="end">${v}</text>`;
+      /* fünf Gläser */
+      RKP.forEach((p, i) => { const x = GX[i], f = p[0] === st.p ? st.f : st.d[p[0]] ? 1 : 0, c = f > 0 ? XMIX(p[3], RKF[p[2] - 1], f) : p[3], op = f > 0 ? p[4] + (0.92 - p[4]) * f : p[4];
+        g += HGLAS(x, 300, 23, 18 + 20 * f, c, op) + XPLATTE(x, 414, KURZ[i]); if (i === i0) g += `<path d="M${x - 7} 432h14l-7 -7z" fill="#2b1c0c"/>`; });
+      /* Esslöffel über dem gewählten Glas, beim Gießen gekippt */
+      const x = GX[i0], kipp = st.an ? 32 : 0, sp = 392 - 18 - 20 * st.f;
+      if (st.an) g += `<path d="M${x - 6} 276V${sp}" stroke="#6a34a8" stroke-width="4" stroke-linecap="round" opacity=".9"/>`;
+      if (!st.d[st.p] || st.an) g += `<g transform="rotate(${-kipp} ${x} 268)"><path d="M${x + 12} 266L${x + 78} 244" stroke="#c8ccd6" stroke-width="5" stroke-linecap="round"/><ellipse cx="${x}" cy="268" rx="15" ry="8" fill="#c8ccd6" stroke="#8a93a6"/><ellipse cx="${x}" cy="266" rx="11" ry="5" fill="${st.an ? '#6a34a8' : '#8a93a6'}"/></g>`;
+      g += XL(116, 232, 'Messbecher', 70, 272, 'anfangs 300 mL Saft') + XL(160, 136, 'Farbskala auf Karton', 154, 150) + XL(436, 330, 'Gläser', 420, 350, 'Probe 2 cm hoch');
+      if (!st.d[st.p] || st.an) g += x >= 330 ? XL(x - 32, 236, 'Esslöffel', x - 6, 262, '3 Löffel = 45 mL') : XL(x + 84, 236, 'Esslöffel', x + 66, 250, '3 Löffel = 45 mL');
+      return g; },
+    rechts: [['Teilchenmodell', st => { const p = RKP.find(q => q[0] === st.p), s = p[2], hat = st.f > 0, nS = s === 1 ? 10 : 0, nL = [0, 0, 0, 4, 8, 12][s - 1]; let h = '';
+      for (let i = 0; i < 30; i++) { const [x, y] = HPL(i, 18, 18, 264, 150); h += `<circle cx="${x}" cy="${y}" r="3.5" fill="#8792b0" opacity=".55"/>`; }
+      for (let i = 0; i < nS; i++) { const [x, y] = HPL(i + 40, 22, 22, 256, 146); h += `<circle cx="${x}" cy="${y}" r="5" fill="#ff6b6b"/>`; }
+      for (let i = 0; i < nL; i++) { const [x, y] = HPL(i + 60, 22, 22, 256, 146); h += `<circle cx="${x}" cy="${y}" r="5" fill="#6fa8ff"/>`; }
+      if (hat) [[70, 60], [160, 110], [240, 52], [110, 150], [220, 150]].forEach(([x, y]) => { const r = 6 + 6 * st.f, pts = [0, 1, 2, 3, 4, 5].map(k => `${(x + r * Math.cos(k * Math.PI / 3)).toFixed(1)},${(y + r * Math.sin(k * Math.PI / 3)).toFixed(1)}`).join(' ');
+        h += `<polygon points="${pts}" fill="${XMIX(RKF[2], RKF[s - 1], st.f)}" stroke="#0b1022"/>`; });
+      h += `<circle cx="22" cy="188" r="3.5" fill="#8792b0"/><text x="30" y="191" font-size="9.5" fill="#aeb8d0">Wasser</text><circle cx="82" cy="188" r="5" fill="#ff6b6b"/><text x="91" y="191" font-size="9.5" fill="#aeb8d0">Säure-T.</text><circle cx="148" cy="188" r="5" fill="#6fa8ff"/><text x="157" y="191" font-size="9.5" fill="#aeb8d0">Lauge-T.</text><polygon points="226,182 232,182 235,188 232,194 226,194 223,188" fill="${RKF[2]}"/><text x="240" y="191" font-size="9.5" fill="#aeb8d0">Farbstoff</text>`;
+      return h + `<text x="150" y="214" font-size="10.5" fill="#ffc52e" text-anchor="middle">${hat ? `${p[1]}: Der Farbstoff wird ${RKN[s - 1]}, die Probe ist ${RKART(s)}.` : `${p[1]}: noch kein Farbstoff in der Probe`}</text>`; }, 'Teilchenmodell: Farbstoff-Teilchen in der Probe ändern ihre Farbe je nach Säure- und Lauge-Teilchen'],
+    ['Farbstufen der Proben', st => { const Y = v => 196 - v * 28; let h = '';
+      for (let v = 1; v <= 6; v++) h += `<path d="M44 ${Y(v)}H292" stroke="#2a3560" stroke-width=".6"/><rect x="30" y="${Y(v) - 5}" width="9" height="10" fill="${RKF[v - 1]}"/><text x="26" y="${Y(v) + 3.5}" font-size="10" fill="#aeb8d0" text-anchor="end">${v}</text>`;
+      h += `<path d="M44 196H294M44 196V22" stroke="#dfe6f5" stroke-width="1.3"/><text x="50" y="18" font-size="10.5" fill="#dfe6f5">Stufe</text>`;
+      RKP.forEach((p, i) => { const x = 50 + i * 49, cur = p[0] === st.p, f = st.d[p[0]] ? 1 : cur ? st.f : 0, v = p[2] * f;
+        if (f > 0) h += `<rect x="${x + 6}" y="${Y(v).toFixed(1)}" width="32" height="${(196 - Y(v)).toFixed(1)}" fill="${RKF[p[2] - 1]}" opacity="${0.4 + 0.6 * f}"/>`;
+        if (cur) h += `<rect x="${x + 3}" y="24" width="38" height="172" fill="none" stroke="#ffc52e" stroke-dasharray="3 3"/>`;
+        h += `<text x="${x + 22}" y="210" font-size="9.5" fill="#aeb8d0" text-anchor="middle">${KURZ[i]}</text>`; });
+      return h + `<text x="292" y="224" font-size="9.5" fill="#aeb8d0" text-anchor="end">1–2 sauer · 3 neutral · 4–6 basisch</text>`; }, 'Säulendiagramm: Farbstufe jeder getesteten Probe']] });
+}
+
+/* e2 Chromatographie: 26 px je cm. Streifen 2 cm × 12 cm, Startlinie 2 cm über dem Ende, Wasser 1 cm hoch.
+   Die Wasserkante steigt wie die Wurzel der Zeit: s(t) = 9,6 cm · √(t / 15 min) − 1,6 cm über der Startlinie, nach 15 min 8,0 cm. */
+function HCH(el) {
+  const P = 26, SY = 320, front = k => 9.6 * Math.sqrt(k) - 1.6, fy = s => SY - s * P;
+  return XHEIM(el, { st: { s: 'schwarz', d: {}, k: 0, an: 0 }, gruppen: [{ k: 's', name: 'Filzstift', opt: CHR.map(c => [c[0], c[1]]) }], knoepfe: [['go', 'Wasser aufsteigen lassen']],
+    wahl: st => { st.an = 0; st.k = st.d[st.s] ? 1 : 0; },
+    klick: (id, st, zeig, lauf) => { if (st.an || st.d[st.s]) return; const t0 = JETZT(); st.an = 1; lauf(n => { st.k = Math.min(1, (n - t0) / 6000); if (st.k >= 1) { st.an = 0; st.d[st.s] = 1; return false; } }); },
+    text: (id, st) => st.d[st.s] ? 'Fertig' : st.an ? 'Wasser steigt …' : 'Wasser aufsteigen lassen',
+    nach: st => { const c = CHR.find(q => q[0] === st.s); return st.d[st.s] ? `${c[1]}: ${c[3].length === 1 ? 'nur ein Farbstoff' : c[3].length + ' Farbstoffe, ' + c[3].map(f => f[0]).join(', ')}. Lies am Lineal ab.` : st.an ? 'Das Wasser zieht im Papier nach oben.' : ''; },
+    alt: st => `Trinkglas mit 1 cm Wasser, darin ein Kaffeefilter-Streifen mit ${CHR.find(q => q[0] === st.s)[1].toLowerCase()}em Punkt, daneben ein Lineal`,
+    szene: st => { const c = CHR.find(q => q[0] === st.s), s = front(st.k), sp = Math.max(0, s), y = fy(s); let g = '';
+      /* hohes Trinkglas, Rand bei 90, Wasser von 362 bis zum Boden */
+      g += `<path d="M156 362L159 384Q160 390 168 390H268Q276 390 277 384L280 362Z" fill="#7fb0ff" opacity=".35"/><path d="M156 362H280" stroke="#cfe2ff" stroke-opacity=".7"/>`;
+      /* Streifen: trocken, nass bis zur Wasserkante, Startlinie, Farbflecken */
+      g += `<rect x="192" y="60" width="52" height="312" fill="#f4f1ea"/><path d="M192 60l4 -3 4 3 4 -3 4 3 4 -3 4 3 4 -3 4 3 4 -3 4 3 4 -3 4 3 4 -3" fill="none" stroke="#d8d2c4"/>`;
+      g += `<rect x="192" y="${Math.min(372, y).toFixed(1)}" width="52" height="${Math.max(0, 372 - y).toFixed(1)}" fill="#c9dcf2" opacity=".6"/>`;
+      g += `<path d="M196 ${SY}H240" stroke="#7a7a84" stroke-width="1.3"/>`;
+      c[3].forEach(([n, col, r]) => { const yy = SY - r * sp * P, k = sp / CHF; g += `<ellipse cx="218" cy="${yy.toFixed(1)}" rx="${(8 + 4 * k).toFixed(1)}" ry="${(4 + 7 * k).toFixed(1)}" fill="${col}" opacity="${sp > 0.15 ? 0.85 : 0}"/>`; });
+      g += `<circle cx="218" cy="${SY}" r="6.5" fill="${c[2]}" opacity="${Math.max(0, 1 - sp / CHF * 1.6).toFixed(2)}"/>`;
+      g += `<path d="M150 90L154 384Q155 394 166 394H270Q281 394 282 384L286 90Z" fill="url(#x-gl)"/><path d="M150 90L154 384Q155 394 166 394H270Q281 394 282 384L286 90" fill="none" stroke="#d6e6ff" stroke-opacity=".8" stroke-width="1.8"/><path d="M160 104L163 370" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>`;
+      /* Wäscheklammer am Glasrand */
+      g += `<rect x="206" y="66" width="11" height="54" rx="3" fill="#d9b27a" stroke="#8a6436"/><rect x="219" y="66" width="11" height="54" rx="3" fill="#cfa66c" stroke="#8a6436"/><path d="M204 92h28" stroke="#9aa3b4" stroke-width="3"/>`;
+      /* Lineal, 0 auf der Startlinie */
+      g += `<rect x="304" y="50" width="38" height="292" rx="3" fill="#e8eef8" opacity=".9"/>`;
+      for (let mm = 0; mm <= 100; mm++) { const yy = SY - mm * P / 10; g += `<path d="M304 ${yy.toFixed(1)}h${mm % 10 ? (mm % 5 ? 5 : 8) : 12}" stroke="#1a2440" stroke-width="${mm % 10 ? 0.7 : 1.1}"/>` + (mm % 10 ? '' : `<text x="333" y="${(yy + 3.5).toFixed(1)}" font-size="10" fill="#1a2440" text-anchor="middle">${mm / 10}</text>`); }
+      /* Hilfslinien zum Ablesen */
+      if (s > 0) g += `<path d="M244 ${y.toFixed(1)}H304" stroke="#7fb0ff" stroke-dasharray="4 3"/>`;
+      if (st.d[st.s]) c[3].forEach(([n, col, r]) => { const yy = SY - r * CHF * P; g += `<path d="M232 ${yy.toFixed(1)}H304" stroke="${col}" stroke-dasharray="4 3"/>`; });
+      /* Küchenmaterial: Kaffeefilter, Filzstift, Küchenwecker */
+      g += `<path d="M22 344H98L86 392H34Z" fill="#f4f1ea" stroke="#c9c1ae"/><path d="M22 344l4 -3 4 3 4 -3 4 3 4 -3 4 3 4 -3 4 3 4 -3 4 3 4 -3 4 3 4 -3 4 3 4 -3 4 3 4 -3 4 3 4 -3" fill="none" stroke="#c9c1ae"/>`
+        + `<rect x="150" y="404" width="96" height="13" rx="4" fill="#eef2f8" stroke="#8a93a6"/><rect x="246" y="403" width="30" height="15" rx="4" fill="${c[2]}"/><path d="M150 406l-10 4 10 4z" fill="${c[2]}"/>` + XPLATTE(284, 415, 'Filzstift', 'start') + XPLATTE(60, 414, 'Kaffeefilter')
+        + XWECKER(410, 326, st.k * 15);
+      g += XL(140, 82, 'Wäscheklammer', 206, 86) + XL(140, 150, 'Filterstreifen', 192, 170, '2 cm breit') + XL(140, 232, 'Trinkglas', 158, 250, 'Wasser 1 cm hoch') + XL(140, 316, 'Startlinie', 200, SY)
+        + XL(354, 290, 'Lineal in cm', 342, 278, 'Startlinie bei 0') + XL(412, 312, 'Küchenwecker', 408, 330);
+      if (st.d[st.s]) g += XL(354, fy(CHF) - 4, 'Wasserkante', 342, fy(CHF), '8,0 cm');
+      return g; },
+    rechts: [['Teilchenmodell im Papier', st => { const c = CHR.find(q => q[0] === st.s), sp = Math.max(0, front(st.k)), Ym = v => 196 - v / CHF * 160; let h = '';
+      for (let i = 0; i < 6; i++) { const x = 40 + i * 44; h += `<path d="M${x} 206C${x + 8} 160 ${x - 8} 110 ${x} 30" stroke="#d8d2c4" stroke-width="5" fill="none" opacity=".6"/>`; }
+      const wy = Ym(sp) - (st.k > 0 ? 0 : -20); for (let i = 0; i < 56; i++) { const x = 28 + (i % 8) * 34 + (i * 13) % 11, y = 20 + Math.floor(i / 8) * 28 + (i * 7) % 9; if (y >= wy && y < 206) h += `<circle cx="${x}" cy="${y}" r="3" fill="#7fb0ff" opacity=".7"/>`; }
+      if (sp > 0) h += `<path d="M18 ${Ym(sp).toFixed(1)}H282" stroke="#7fb0ff" stroke-dasharray="4 3"/><text x="282" y="${(Ym(sp) - 4).toFixed(1)}" font-size="9.5" fill="#7fb0ff" text-anchor="end">Wasserkante</text>`;
+      h += `<path d="M18 196H282" stroke="#9a9aa4" stroke-width="1.2"/><text x="20" y="192" font-size="9.5" fill="#aeb8d0">Start</text>`;
+      c[3].forEach(([n, col, r], j) => { const y = Ym(r * sp); for (let i = 0; i < 4; i++) { const x = 70 + j * 14 + i * 50; h += `<circle cx="${x}" cy="${(y + (i % 2) * 6 - 3).toFixed(1)}" r="5" fill="${col}" stroke="#0b1022" stroke-width=".6"/>`; } });
+      const gelb = c[3].find(f => f[0] === 'gelb'), blau = c[3].find(f => f[0] === 'blau');
+      if (sp > 1 && gelb) h += `<text x="282" y="${(Ym(gelb[2] * sp) + 18).toFixed(1)}" font-size="9.5" fill="#f2c21a" text-anchor="end">haftet kaum</text>`;
+      if (sp > 1 && blau) h += `<text x="282" y="${(Ym(blau[2] * sp) + 18).toFixed(1)}" font-size="9.5" fill="#7fb0ff" text-anchor="end">haftet stark</text>`;
+      return h + `<text x="150" y="222" font-size="10.5" fill="#ffc52e" text-anchor="middle">${sp > 0 ? 'Das Wasser nimmt die Farbstoffe verschieden weit mit.' : 'Alle Farbstoff-Teilchen sitzen noch im Punkt.'}</text>`; }, 'Teilchenmodell: Wasser steigt zwischen den Papierfasern, Farbstoffe haften verschieden stark'],
+    ['Laufstrecke über der Zeit', st => { const c = CHR.find(q => q[0] === st.s), G = XDIAG(0, 15, 5, 0, 10, 2, 't in min', 's in cm'), pts = f => { const a = []; for (let i = 0; i <= 60; i++) { const k = i / 60 * st.k; a.push(`${G.X(k * 15).toFixed(1)},${G.Y(f(Math.max(0, front(k)))).toFixed(1)}`); } return a.join(' '); };
+      let h = G.g; if (st.k > 0) { h += `<polyline points="${pts(s => s)}" fill="none" stroke="#7fb0ff" stroke-width="2.2"/>`; c[3].forEach(([n, col, r]) => { h += `<polyline points="${pts(s => r * s)}" fill="none" stroke="${col}" stroke-width="2"/>`; }); }
+      return h + `<text x="60" y="40" font-size="9.5" fill="#7fb0ff">Wasserkante</text><text x="60" y="54" font-size="9.5" fill="#aeb8d0">Farbflecken: farbige Linien</text>`; }, 'Diagramm: Laufstrecke von Wasserkante und Farbflecken über der Zeit']] });
+}
+
+/* e3 Brausetabletten: PET-Flasche 1,5 L mit 300 mL Wasser, zwei Tabletten; Waage vorher 345,0 g; offen entweichen in 5 min 1,0 g Kohlenstoffdioxid */
+function HBR(el) {
+  const zeit = 5000;
+  return XHEIM(el, { st: { m: 'o', d: {}, k: 0, a: 0, an: 0, pk: { o: [[0, BRM]], z: [[0, BRM]] } }, gruppen: [{ k: 'm', name: 'Flasche', opt: [['o', 'offen'], ['z', 'verschlossen']] }], knoepfe: [['los', 'Tabletten hinein'], ['auf', 'Deckel öffnen', 'ghost']],
+    wahl: st => { st.an = 0; st.k = 0; st.a = 0; st.hin = ''; st.pk[st.m] = [[0, BRM]]; },
+    klick: (id, st, zeig, lauf) => { if (st.an) return;
+      if (id === 'los' && st.k === 0) { st.hin = ''; const t0 = JETZT(); st.an = 1; lauf(n => { st.k = Math.min(1, (n - t0) / zeit); const a = st.pk[st.m]; if (st.k * 5 - a[a.length - 1][0] >= 0.05 || st.k >= 1) a.push([st.k * 5, BRMASSE(st)]);
+        if (st.k >= 1) { st.an = 0; st.d[st.m] = Math.round(BRMASSE(st) * 10) / 10; return false; } }); }
+      if (id === 'auf' && st.m === 'o') { st.hin = 'Beim offenen Versuch liegt der Deckel neben der Flasche.'; zeig(); }
+      if (id === 'auf' && st.m === 'z' && st.k < 1) { st.hin = 'Erst die Tabletten hinein und warten, bis es nicht mehr sprudelt.'; zeig(); }
+      if (id === 'auf' && st.m === 'z' && st.k >= 1 && !st.a) { const t0 = JETZT(); st.an = 1; lauf(n => { st.a = Math.min(1, (n - t0) / 1500); st.pk.z.push([5, BRMASSE(st)]); if (st.a >= 1) { st.an = 0; return false; } }); } },
+    text: (id, st) => id === 'los' ? (st.k >= 1 ? 'Sprudeln beendet' : st.an ? 'Es sprudelt …' : 'Tabletten hinein') : (st.m === 'z' && st.a >= 1 ? 'Deckel ist offen' : 'Deckel öffnen'),
+    nach: st => st.hin && !st.an && st.k < 1 || st.hin && st.m === 'o' ? st.hin : st.k >= 1 ? (st.m === 'o' ? 'Das Sprudeln ist vorbei. Vergleiche mit dem Wert vorher.' : st.a >= 1 ? 'Beim Öffnen zischt es: Das Gas entweicht. Jetzt zeigt die Waage weniger.' : (st.a > 0 ? 'Es zischt: Das Gas entweicht.' : 'Das Sprudeln ist vorbei, der Deckel ist noch zu. Vergleiche mit dem Wert vorher.')) : st.an ? 'Kohlenstoffdioxid entsteht.' : 'Auf der Waage: Flasche, Deckel und zwei Tabletten.',
+    alt: st => `PET-Flasche ${st.m === 'o' ? 'offen' : 'verschlossen'} auf der Küchenwaage, Anzeige ${G1(BRMASSE(st))} Gramm`,
+    szene: st => { const zu = st.m === 'z' && st.a === 0, m = BRMASSE(st), T = JETZT() / 1000, R0 = XR0(), f = Math.max(0, 1 - st.k); let g = '';
+      /* Küchenwaage */
+      g += `<rect x="120" y="360" width="260" height="34" rx="9" fill="url(#x-ru)" stroke="#8a93a6"/><rect x="140" y="350" width="220" height="10" rx="3" fill="#cfd6e2" stroke="#8a93a6"/><rect x="190" y="366" width="96" height="22" rx="3" fill="#1b2414"/><text x="280" y="383" font-size="16" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#7dff9a" text-anchor="end">${G1(m)} g</text><circle cx="306" cy="377" r="6" fill="#2b3142"/><text x="306" y="380" font-size="6.5" fill="#c8d2ea" text-anchor="middle">ON</text><circle cx="330" cy="377" r="6" fill="#2b3142"/><text x="330" y="380" font-size="6.5" fill="#c8d2ea" text-anchor="middle">T</text>`;
+      /* Wasser 300 mL, Schaum, Blasen, Tabletten */
+      g += `<path d="M191 306V342Q191 348 197 348H263Q269 348 269 342V306Z" fill="#7fb0ff" opacity=".35"/>`;
+      if (st.k > 0) { g += `<path d="M191 ${306 - 6 * f}q10 -4 20 0t20 0t20 0t20 0v${6 * f}h-78z" fill="#eef2fb" opacity="${(0.6 * f).toFixed(2)}"/>`;
+        if (f > 0.03) g += `<rect x="${206 - 6 * f}" y="${344 - 5 * f}" width="${22 * f + 2}" height="${5 * f + 1}" rx="1.5" fill="#f4f6fb"/><rect x="240" y="${344 - 5 * f}" width="${22 * f + 2}" height="${5 * f + 1}" rx="1.5" fill="#f4f6fb"/>`;
+        const nb = R0 ? Math.round(6 * f) : Math.round(18 * f); for (let i = 0; i < nb; i++) { const y = 344 - ((T * 46 + i * 19) % 40); g += `<circle cx="${197 + (i * 37) % 66}" cy="${y.toFixed(1)}" r="2.6" fill="none" stroke="#eef2fb"/>`; } }
+      else g += `<rect x="286" y="343" width="24" height="6" rx="2" fill="#f4f6fb" stroke="#c8ccd6"/><rect x="316" y="343" width="24" height="6" rx="2" fill="#f4f6fb" stroke="#c8ccd6"/>`;
+      /* Gas im Kopfraum oder über dem Hals */
+      const n = Math.round(10 * st.k * (st.m === 'z' ? 1 - st.a : 1));
+      if (st.m === 'z') for (let i = 0; i < n; i++) { const [x, y] = HPL(i, 200, 130, 60, 160); g += `<circle cx="${x}" cy="${y}" r="3" fill="#9aa6cc" opacity=".8"/>`; }
+      if (st.m === 'o' ? st.an && st.k < 1 : st.a > 0 && st.a < 1) for (let i = 0; i < 6; i++) { const y = 80 - ((T * 34 + i * 14) % 70); g += `<circle cx="${226 + (i * 7) % 14}" cy="${y.toFixed(1)}" r="3" fill="#9aa6cc" opacity=".75"/>`; }
+      /* PET-Flasche 1,5 L */
+      const d = 'M189 176C189 140 216 126 216 106V86H244V106C244 126 271 140 271 176V342Q271 352 261 352H199Q189 352 189 342Z';
+      g += `<path d="${d}" fill="url(#x-gl)"/><rect x="189" y="226" width="82" height="34" fill="#5a8fd6" opacity=".45"/><path d="${d}" fill="none" stroke="#d6e6ff" stroke-opacity="${zu && st.k > 0.5 ? 1 : 0.8}" stroke-width="${zu && st.k > 0.5 ? 2.4 : 1.8}"/><path d="M189 200H271M189 290H271" stroke="#d6e6ff" stroke-opacity=".3"/><rect x="212" y="84" width="36" height="5" rx="2" fill="#d6e6ff" opacity=".5"/>`;
+      g += zu ? `<rect x="213" y="64" width="34" height="22" rx="3" fill="#4fd494" stroke="#2f8a5a"/><path d="M217 68v14M223 68v14M229 68v14M235 68v14M241 68v14" stroke="#2f8a5a"/>` : `<rect x="148" y="338" width="34" height="12" rx="3" fill="#4fd494" stroke="#2f8a5a"/>`;
+      if (st.m === 'z' && st.a > 0 && st.a < 1) g += `<text x="270" y="60" font-size="16" font-weight="700" fill="#cfe2ff">Zisch!</text>`;
+      g += XWECKER(16, 326, st.k * 5);
+      g += XL(176, 196, 'PET-Flasche 1,5 L', 191, 214, 'mit 300 mL Wasser') + XL(400, 364, 'Küchenwaage', 380, 372, 'zeigt 0,1 g genau') + XL(16, 312, 'Küchenwecker', 60, 326, '', 1);
+      g += zu ? XL(176, 70, 'Deckel, fest zu', 214, 74) : XL(130, 300, 'Deckel', 160, 338);
+      if (st.k === 0) g += XL(372, 300, 'Brausetabletten', 312, 342, 'zwei Stück');
+      if (zu && st.k > 0) g += XL(300, 150, 'Gas bleibt drin', 252, 170, 'Flasche wird prall');
+      if (!zu && st.an && st.k < 1) g += XL(300, 40, 'Kohlenstoffdioxid', 240, 50, 'entweicht in die Luft');
+      return g; },
+    rechts: [['Teilchenmodell', st => { const zu = st.m === 'z' && st.a === 0, n = Math.round(10 * st.k), weg = zu ? 0 : st.m === 'z' ? Math.round(10 * st.a) : n; let h = '';
+      h += `<path d="M90 80C90 60 130 56 130 40V22H170V40C170 56 210 60 210 80V188Q210 196 202 196H98Q90 196 90 188Z" fill="none" stroke="#d6e6ff" stroke-opacity=".7" stroke-width="1.6"/>` + (zu ? `<rect x="126" y="12" width="48" height="12" rx="3" fill="#4fd494"/>` : '');
+      h += `<rect x="92" y="150" width="116" height="44" fill="#7fb0ff" opacity=".18"/>`;
+      const rest = 6 - Math.round(6 * st.k); for (let i = 0; i < rest; i++) h += `<rect x="${104 + i * 16}" y="176" width="9" height="9" fill="#eef2fb"/><circle cx="${108 + i * 16}" cy="166" r="4" fill="#ffc52e"/>`;
+      const co2 = (x, y) => `<circle cx="${x - 9}" cy="${y}" r="5" fill="#ff6b6b"/><circle cx="${x}" cy="${y}" r="6" fill="#4a4f5c" stroke="#aeb8d0" stroke-width=".8"/><circle cx="${x + 9}" cy="${y}" r="5" fill="#ff6b6b"/>`;
+      const IN = [[116, 72], [150, 72], [184, 72], [116, 96], [150, 96], [184, 96], [116, 120], [150, 120], [184, 120], [150, 142]]; for (let i = 0; i < n - weg; i++) h += co2(IN[i][0], IN[i][1]);
+      const PL = [[26, 16], [58, 16], [90, 16], [26, 38], [58, 38], [90, 38], [210, 16], [242, 16], [210, 38], [242, 38]]; for (let i = 0; i < weg; i++) h += co2(PL[i][0], PL[i][1]);
+      h += `<rect x="16" y="150" width="9" height="9" fill="#eef2fb"/><text x="30" y="158" font-size="9.5" fill="#aeb8d0">Natron</text><circle cx="21" cy="172" r="4" fill="#ffc52e"/><text x="30" y="175" font-size="9.5" fill="#aeb8d0">Säure</text>${co2(242, 162)}<text x="242" y="180" font-size="9.5" fill="#aeb8d0" text-anchor="middle">CO₂</text>`;
+      return h + `<text x="150" y="216" font-size="10.5" fill="#ffc52e" text-anchor="middle">${st.k === 0 ? 'Natron und Säure stecken in der Tablette.' : zu ? 'Verschlossen: Alle Teilchen bleiben in der Flasche.' : `${weg} von 10 CO₂-Teilchen sind entwichen.`}</text>`; }, 'Teilchenmodell: Aus Natron und Säure entstehen Kohlenstoffdioxid-Teilchen, die offen entweichen'],
+    ['Anzeige der Waage', st => { const G = XDIAG(0, 5, 1, 343.5, 345.5, 0.5, 't in min', 'Anzeige in g'), L = a => a.map(([x, y]) => `${G.X(x).toFixed(1)},${G.Y(y).toFixed(1)}`).join(' ');
+      return G.g + `<polyline points="${L(st.pk.o)}" fill="none" stroke="#ff8a6a" stroke-width="2.2"/><polyline points="${L(st.pk.z)}" fill="none" stroke="#7fb0ff" stroke-width="2.2"/><text x="290" y="40" font-size="9.5" fill="#ff8a6a" text-anchor="end">offen</text><text x="290" y="54" font-size="9.5" fill="#7fb0ff" text-anchor="end">verschlossen</text>`; }, 'Diagramm: Anzeige der Waage über der Zeit, offen und verschlossen']] });
+}
+
 /* ---------- Demonstrationsexperiment: Destillation von Rotwein ---------- */
 const DST = (() => {
   const KX = 74, KY = 150, KR = 30;
