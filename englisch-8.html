@@ -2988,6 +2988,8 @@ FIG.bust = (who, x, y, k) => { const K = KIDS[who] || {}, w = FIG.wear[who] || {
 /* mehrere Brustbilder in einem Rahmen (Foto, Fenster): L = [[who, x, k], …] von hinten nach vorn, unten am Rahmen abgeschnitten */
 FIG.inFrame = (g, L, x, y, w, h) => { const id = 'frm' + (FIG.nFr = (FIG.nFr || 0) + 1), c = sv('clipPath', { id }), G = sv('g', { 'clip-path': `url(#${id})` }); c.append(sv('rect', { x, y, width: w, height: h })); g.append(c, G);
   L.forEach(([who, bx, k, dy]) => G.append(FIG.bust(who, bx, y + h + (dy || 0), k))); return G; };
+/* Kamera: engerer Bildausschnitt (Anleitung 6b). Zeigt das Rechteck ab (x|y) mit Breite w, Seitenverhältnis wie die Szene; kann in einer Animation mitfahren. */
+EA.cam = (s, x, y, w) => { const vb = s._vb || (s._vb = s.getAttribute('viewBox').split(' ').map(Number)), h = w * vb[3] / vb[2]; s.setAttribute('viewBox', `${x.toFixed(1)} ${y.toFixed(1)} ${w} ${h.toFixed(1)}`); };
 
 /* Lageskizzen aus Längen- und Breitengraden (vereinfacht), berechnet mit karten.py */
 const UKMAP = {"sco": "M132.0 105.7L119.0 109.9L105.3 112.2L102.6 105.2L110.8 93.5L106.7 84.2L97.1 95.9L98.5 81.9L95.7 70.2L88.9 65.6L97.1 51.6L94.4 37.6L105.3 21.3L132.7 20.2L119.0 44.6L149.1 44.6L145.0 56.3L139.6 70.2L132.7 81.9L146.4 86.6L138.2 100.5Z", "eng": "M146.4 86.6L151.9 91.2L154.6 107.5L158.7 114.5L171.1 126.2L175.2 137.8L177.9 149.5L197.1 158.8L197.1 175.1L186.1 179.8L193.0 191.4L186.1 200.7L173.8 203.1L160.1 203.1L146.4 207.7L132.7 205.4L125.9 214.7L116.3 212.4L95.7 219.4L105.3 207.7L116.3 193.7L132.7 193.7L136.8 185.6L132.7 175.1L131.3 163.5L132.7 151.8L132.7 144.8L132.7 130.8L127.2 121.5L124.5 114.5L132.0 105.7L138.2 100.5Z", "wal": "M136.8 185.6L130.0 189.1L117.7 184.4L101.2 182.1L110.8 172.8L117.7 163.5L108.1 156.5L110.8 144.8L128.6 143.6L132.7 144.8L132.7 151.8L131.3 163.5L132.7 175.1Z", "ni": "M91.6 128.5L98.5 119.2L94.4 105.2L88.9 99.4L73.8 100.5L69.7 111.0L62.9 118.0L77.9 121.5L88.9 127.3Z", "ie": "M73.8 100.5L60.1 100.5L56.0 114.5L36.8 123.8L38.2 142.5L43.7 161.1L32.7 172.8L42.3 184.4L58.8 184.4L86.2 170.4L91.6 151.8L88.9 140.2L91.6 128.5L88.9 127.3L77.9 121.5L62.9 118.0L69.7 111.0Z"};
@@ -3896,11 +3898,12 @@ sceneFor('e2', ctx => {
   const tr = sv('g'); for (let i = 0; i < 3; i++) { const x = i * 112; tr.append(sv('rect', { x, y: 144, width: 106, height: 40, rx: i === 2 ? 16 : 6, fill: EA.lin(s, [[0, '#f4f7fb'], [1, '#b8c0cc']]) }), sv('rect', { x, y: 166, width: 106, height: 6, fill: '#c4271c' }), sv('rect', { x: x + 8, y: 150, width: 90, height: 12, rx: 3, fill: '#2a3a5a' })); /* Fahrgäste hinter den Fenstern: Brustbilder, unregelmäßig verteilt */
     const W = ['mrs', 'tom', 'grandpa', 'amy', 'mr', 'lisa', 'sam', 'gran', 'ben', 'maya', 'emma', 'mr'], P = [[14, 40, 61, 88], [11, 37, 70, 83], [19, 45, 58, 86]][i];
     const c = sv('clipPath', { id: 'e2w' + i }); c.append(sv('rect', { x: x + 8, y: 150, width: 90, height: 12, rx: 3 })); const G = sv('g', { 'clip-path': `url(#e2w${i})` }); P.forEach((dx, k) => G.append(FIG.bust(W[i * 4 + k], x + 4 + dx, 165 + (k % 2), .085 + (k % 3) * .006))); tr.append(c, G); } g.append(tr);
+  /* Fußgänger auf dem Gehweg hinter der Fahrbahn, der Bus fährt davor vorbei */
+  const P = ['emma', 'mr', 'gran'].map(w => { const f = EA.kid(s, 0, 0, Object.assign({ k: .52 }, KIDS[w])); g.append(f); return f; });
   const bus = EA.bus(s, 0, 0, .5); g.append(bus);
-  const P = ['emma', 'mr', 'gran'].map(w => { const f = EA.kid(s, 0, 0, Object.assign({ k: .42 }, KIDS[w])); g.append(f); return f; });
   EA.anim(ctx, t => {
     tr.setAttribute('transform', `translate(${((t * 160) % 900) - 380} 0)`); bus.setAttribute('transform', `translate(${430 - ((t * 40) % 540)} 82) scale(-.5 .5)`);
-    P.forEach((f, i) => f.setAttribute('transform', `translate(${(40 + i * 120 + t * 12) % 420} ${76 - Math.abs(Math.sin(t * 6 + i)) * 2}) scale(.42)`));
+    P.forEach((f, i) => { f.setAttribute('transform', `translate(${(60 + [0, 97, 212][i] + t * (11 + i * .5)) % 400 + 10} ${74 + i}) scale(${.5 + i * .02})`); EA.walk(f, t, i * 1.9, 6.5); });
   }, 2);
   return s;
 });
@@ -4043,7 +4046,7 @@ sceneFor('h1', ctx => {
   const L = [...Array(8)].map((_, i) => { const l = sv('path', { d: E8.maple, fill: ['#d9283a', '#e8742a'][i % 2], transform: 'scale(.35)' }); const w = sv('g'); w.append(l); g.append(w); return w; });
   const wk = sv('path', { stroke: '#fff', 'stroke-opacity': .5, 'stroke-width': 1.5, fill: 'none' }); g.append(wk);
   EA.anim(ctx, t => {
-    const x = 70 + ((t * 16) % 290); ca.setAttribute('transform', `translate(${x} ${168 + 1.5 * Math.sin(t * 2)}) scale(1.6)`); paddle(t);
+    const x = 70 + ((t * 16) % 290); ca.setAttribute('transform', `translate(${x} ${168 + 1.5 * Math.sin(t * 2)}) scale(1.6)`); paddle(t); /* die Kamera fährt mit dem Kanu, enger Ausschnitt */ EA.cam(s, Math.min(160, Math.max(0, x - 120)), 80, 260);
     wk.setAttribute('d', `M${x - 68} 172l-34 3M${x - 68} 174l-34 6`);
     L.forEach((l, i) => { const u = (t * .1 + i / 8) % 1; l.setAttribute('transform', `translate(${(i * 53 + 20 * Math.sin(t + i)) % 420} ${u * 190}) rotate(${t * 80 + i * 45})`); });
   }, 1);
