@@ -896,7 +896,8 @@ const QDS = (() => { const dichte = (x, s) => Math.exp(-x * x / 9000) * (s === '
 const FHP = { h: { dU: 4.9, U1: 7.0, Um: 30, Uc: 0.6, d: [0.78, 0.7, 0.62, 0.56, 0.5], I0: 48, Ug: '1,5 V' }, n: { dU: 19.2, U1: 20.0, Um: 80, Uc: 3, d: [0.62, 0.56, 0.5, 0.45], I0: 36, Ug: '7 V' } };
 /* Gegenspannung (V) und Lage der Elektroden im Bild (05.12.2026): Quecksilber als Triode K–G–A, kleiner Abstand G–A; Neon als Tetrode K–G1–G2–A
    mit den Abständen 2 mm : 5 mm : 2 mm (Steuergitter G1 dicht an der Kathode, Leuchtschichten zwischen G1 und G2). Gemessen wird bei Neon ein Abstand der Maxima von rund 19 V. */
-const FHUG = { h: 1.5, n: 7 }, FHU1 = { h: 0, n: 2 }, FHGEO = { h: { K: 30, S: 30, G: 150, A: 178 }, n: { K: 30, S: 63, G: 145, A: 178 } };
+/* 06.12.2026: Röhre über die ganze Breite; der Raum zwischen G und A ist zur Deutlichkeit breiter gezeichnet als in Wirklichkeit. */
+const FHUG = { h: 1.5, n: 7 }, FHU1 = { h: 0, n: 2 }, FHGEO = { h: { K: 26, S: 26, G: 240, A: 292 }, n: { K: 26, S: 72, G: 240, A: 292 } };
 const FHI = (c, U) => { const P = FHP[c], e = Math.max(0, U - P.Uc) / (P.Um - P.Uc), env = Math.pow(e, 1.5), f = (U - P.U1) / P.dU, a = 0.3, k = Math.floor(f), psi = f - k,
     v = psi < a ? (1 + Math.cos(Math.PI * psi / a)) / 2 : (1 - Math.cos(Math.PI * (psi - a) / (1 - a))) / 2, ramp = Math.max(0, Math.min(1, (f + 0.35) / 0.35)), sm = ramp * ramp * (3 - 2 * ramp),
     fi = Math.max(0, Math.min(P.d.length - 1, f + 1 - a)), i0 = Math.floor(fi), dep = (P.d[i0] + (P.d[Math.min(P.d.length - 1, i0 + 1)] - P.d[i0]) * (fi - i0)) * sm; return P.I0 * env * (1 - dep * (1 - v)); };
@@ -908,62 +909,55 @@ const FHMX = {}, FHIM = {}; ['h', 'n'].forEach(c => { const P = FHP[c], m = []; 
 /* Anregungszonen (04.12.2026, Norbert: „Die Anregungszonen sollten langsam nach vorne wandern … dass die Maxima mit dem Aufleuchten der Anregungszonen übereinstimmen.“)
    Zone j liegt dort, wo die Elektronen die j-te Anregung erreichen: Anteil f = (M_j − U_0) : (U − U_0) des Wegs von K nach G, U_0 = M_1 − (M_2 − M_1) (Kontaktspannung).
    Bei U = M_j (j-tes Maximum) entsteht sie am Gitter und leuchtet auf, während der Strom fällt; mit steigender Spannung wandert sie zur Kathode. */
-const FHZO = (c, U) => { const L = FHMX[c], hg = c === 'h', { S, G } = FHGEO[c], ym = 61, U0 = L[0] - (L[1] - L[0]); let g = '';
+const FHZO = (c, U) => { const L = FHMX[c], hg = c === 'h', { S, G } = FHGEO[c], ym = 78, U0 = L[0] - (L[1] - L[0]); let g = '';
   if (U <= L[0]) return '';
   /* Quecksilber leuchtet im Ultravioletten (254 nm): für das Auge unsichtbar, hier violett eingefärbt. Neon leuchtet rot-orange. */
   const u1 = Math.min(FHU1[c], (U - U0) / 2);   /* Neon: die Steuerspannung zwischen K und G1 bringt rund 2 eV, beschleunigt wird danach zwischen G1 und G */
   L.forEach(Mj => { const f = (Mj - U0 - u1) / (U - U0 - u1); if (f > 1) return; const a = Math.min(1, (1 - f) / 0.07), x = S + (G - S) * f;
-    g += `<ellipse cx="${x.toFixed(1)}" cy="${ym}" rx="${hg ? 7 : 9}" ry="28" fill="url(#${hg ? 'fhHg' : 'fhNe'})" opacity="${(hg ? 0.85 : 1) * a}"/>`; });
+    g += `<ellipse cx="${x.toFixed(1)}" cy="${ym}" rx="${hg ? 9 : 12}" ry="36" fill="url(#${hg ? 'fhHg' : 'fhNe'})" opacity="${(hg ? 0.85 : 1) * a}"/>`; });
   return g; };
-const FHUB = U => TX(88, 134, `U<tspan font-size="7" dy="2">B</tspan><tspan dy="-2"> = ${D(U, 1)} V</tspan>`, 'middle', CY, 9.5);
-/* Bild (überarbeitet 05.12.2026, Norbert: „Die Elektronen sollten durch den inelastischen Stoß abgebremst werden … und dann dieses Gegenfeld nicht mehr durchlaufen können.
-   Genau das sollte in dem Experiment klar erkennbar sein.“): oben die Röhre (Quecksilber im Ofen, Neon im Gehäuse mit Sichtfenster) mit den Elektronen,
-   darunter, an denselben Orten, die Bewegungsenergie jedes Elektrons; zwischen G und A der Keil des Gegenfelds. Rechts die Energiestufen des Atoms.
-   Die Stufe, die der Versuch liefert, steht dort als „?“, bis sie gemessen ist (E: gemessene Energie oder null). */
-const FHEM = { h: 6.4, n: 24 }, FHEY = (c, E) => 222 - Math.max(0, E) / FHEM[c] * 66;
-const FHSZ = (c, z, E) => { const P = FHP[c], hg = c === 'h', U = Math.min(z, P.Um), { K, S, G, A } = FHGEO[c], ty = 30, tb = 92, ym = (ty + tb) / 2, L = FHMX[c], dE = L[1] - L[0], UG = FHUG[c], ey = e => FHEY(c, e);
-    let g = `<defs><linearGradient id="fhGlas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".2" stop-color="#fff" stop-opacity=".05"/><stop offset=".8" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient><linearGradient id="fhOfen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3424"/><stop offset="1" stop-color="#2e1a12"/></linearGradient><linearGradient id="fhGeh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4256"/><stop offset="1" stop-color="#1c2232"/></linearGradient><radialGradient id="fhNe" r=".5"><stop offset="0" stop-color="#ffb070" stop-opacity=".95"/><stop offset=".45" stop-color="#ff7a2a" stop-opacity=".55"/><stop offset="1" stop-color="#ff5a1a" stop-opacity="0"/></radialGradient><radialGradient id="fhHg" r=".5"><stop offset="0" stop-color="#e6d2ff" stop-opacity=".95"/><stop offset=".45" stop-color="#b07cff" stop-opacity=".5"/><stop offset="1" stop-color="#8a5cff" stop-opacity="0"/></radialGradient><linearGradient id="fhKat" x1="0" x2="1"><stop offset="0" stop-color="#5f6779"/><stop offset=".5" stop-color="#dfe4ee"/><stop offset="1" stop-color="#596173"/></linearGradient></defs>`;
-    /* Quecksilberröhre im Ofen (etwa 180 °C, Dampfdruck um 10 hPa); Neonröhre im Gehäuse mit Sichtfenster */
-    if (hg) g += `<rect x="4" y="2" width="200" height="108" rx="8" fill="url(#fhOfen)" stroke="#8a5a3c"/>` + TX(104, 12, 'Ofen, etwa 180 °C: Quecksilberdampf', 'middle', '#f0d8c8', 8.5) + `<rect x="190" y="30" width="6" height="56" rx="3" fill="#e8eefc"/><rect x="191.5" y="46" width="3" height="38" fill="${CR}"/><circle cx="193" cy="88" r="5" fill="${CR}"/>`;
-    else g += `<rect x="4" y="2" width="200" height="108" rx="8" fill="url(#fhGeh)" stroke="#5a6480"/><rect x="9" y="20" width="190" height="84" rx="5" fill="#070b16" stroke="#11182a" stroke-width="2"/>` + TX(104, 13, 'Gehäuse mit Sichtfenster · Neon, wenige hPa', 'middle', '#c8d0e4', 8.5);
-    g += `<rect x="12" y="${ty}" width="176" height="${tb - ty}" rx="${(tb - ty) / 2}" fill="url(#fhGlas)" stroke="#d6e6ff" stroke-opacity=".7" stroke-width="1.4"/>`;
-    /* Leuchten der Stoßzonen (Quecksilber: UV, eingefärbt) */
+const FHUB = U => TX(133, 164, `U<tspan font-size="7" dy="2">B</tspan><tspan dy="-2"> = ${D(U, 1)} V</tspan>`, 'middle', CY, 9.5);
+/* Bild (überarbeitet 06.12.2026, Norbert: „es sollte die Anregung der Quecksilberatome zu sehen sein. Erst der elastische Stoß und dann der inelastische Stoß …
+   im Gegenfeld sollte klar zu erkennen sein: wenn die Elektronen ihre Energie noch nicht abgegeben haben, können sie das Gegenfeld überwinden …
+   Du kannst zu diesem Zweck die Röhre vergrößern und über den gesamten Bildschirm ziehen … Das Entscheidende ist die Kennlinie und der Zusammenhang
+   zwischen den Geschehnissen in der Röhre und der Kennlinie.“): Röhre über die ganze Breite mit den Atomen (grau), Gegenfeld zwischen G und A als
+   roter Bereich, darunter die Schaltung mit Auffängerstrom und eine Zeile, die sagt, was gerade in der Röhre geschieht und was das für die Kennlinie heißt.
+   Energieschema und Energiebild der Elektronen entfallen. E (gemessene Energie) wird nur noch in der Tabelle gebraucht. */
+const FHIA = (c, U) => TX(286, 170, `I<tspan font-size="6" dy="2">A</tspan><tspan dy="-2"> = ${D(FHI(c, U), 1)} nA</tspan>`, 'middle', CY, 9.5);
+const FHPH = (c, U) => { const L = FHMX[c], dE = L[1] - L[0], hg = c === 'h', dI = FHI(c, U + 0.05) - FHI(c, U - 0.05), e = D(dE, 1);
+  if (U < 0.5) return 'Ohne Spannung bleiben die Elektronen an der Kathode.';
+  if (U < L[0] - 0.15 * dE) return `Unter ${e} eV stoßen die Elektronen nur elastisch und behalten ihre Energie. Sie kommen durch das Gegenfeld: Der Strom steigt.`;
+  if (U <= L[0] + 0.02) return `Kurz vor dem Gitter erreichen die ersten Elektronen ${e} eV. Gleich beginnen die unelastischen Stöße.`;
+  return dI < 0 ? `Dicht vor dem Gitter geben die Elektronen ${e} eV an ein Atom ab. Ohne Energie kehren sie im Gegenfeld um: Der Strom fällt.`
+    : `Die Stoßzone ist zur Kathode gewandert. Nach dem Stoß gewinnen die Elektronen bis zum Gitter wieder Energie und kommen durch: Der Strom steigt.`; };
+const FHSZ = (c, z, E) => { const P = FHP[c], hg = c === 'h', U = Math.min(z, P.Um), { K, S, G, A } = FHGEO[c], ty = 36, tb = 120, UG = FHUG[c], fz = hg ? '#c9a2ff' : '#ff9a4a';
+    let g = `<defs><linearGradient id="fhGlas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".2" stop-color="#fff" stop-opacity=".05"/><stop offset=".8" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient><linearGradient id="fhOfen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3424"/><stop offset="1" stop-color="#2e1a12"/></linearGradient><linearGradient id="fhGeh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4256"/><stop offset="1" stop-color="#1c2232"/></linearGradient><radialGradient id="fhNe" r=".5"><stop offset="0" stop-color="#ffb070" stop-opacity=".95"/><stop offset=".45" stop-color="#ff7a2a" stop-opacity=".55"/><stop offset="1" stop-color="#ff5a1a" stop-opacity="0"/></radialGradient><radialGradient id="fhHg" r=".5"><stop offset="0" stop-color="#e6d2ff" stop-opacity=".95"/><stop offset=".45" stop-color="#b07cff" stop-opacity=".5"/><stop offset="1" stop-color="#8a5cff" stop-opacity="0"/></radialGradient><linearGradient id="fhKat" x1="0" x2="1"><stop offset="0" stop-color="#5f6779"/><stop offset=".5" stop-color="#dfe4ee"/><stop offset="1" stop-color="#596173"/></linearGradient><linearGradient id="fhGF" x1="0" x2="1"><stop offset="0" stop-color="${CR}" stop-opacity=".06"/><stop offset="1" stop-color="${CR}" stop-opacity=".42"/></linearGradient></defs>`;
+    /* Gehäuse: Ofen (etwa 180 °C, Dampfdruck um 10 hPa) bzw. Gehäuse mit Sichtfenster */
+    if (hg) g += `<rect x="2" y="2" width="316" height="128" rx="8" fill="url(#fhOfen)" stroke="#8a5a3c"/>` + TX(12, 14, 'Ofen, etwa 180 °C: Quecksilberdampf', 'start', '#f0d8c8', 8.5) + `<rect x="300" y="5" width="5" height="22" rx="2.5" fill="#e8eefc"/><rect x="301.2" y="12" width="2.6" height="13" fill="${CR}"/><circle cx="302.5" cy="27" r="3.6" fill="${CR}"/>`;
+    else g += `<rect x="2" y="2" width="316" height="128" rx="8" fill="url(#fhGeh)" stroke="#5a6480"/><rect x="6" y="20" width="308" height="106" rx="5" fill="#070b16" stroke="#11182a" stroke-width="2"/>` + TX(12, 14, 'Gehäuse mit Sichtfenster · Neon, wenige hPa', 'start', '#c8d0e4', 8.5);
+    g += `<rect x="9" y="${ty}" width="302" height="${tb - ty}" rx="${(tb - ty) / 2}" fill="url(#fhGlas)" stroke="#d6e6ff" stroke-opacity=".7" stroke-width="1.4"/>`;
+    /* Gegenfeld zwischen G und A */
+    g += `<rect x="${G}" y="${ty + 6}" width="${A - G}" height="${tb - ty - 12}" fill="url(#fhGF)"/>` + TX((G + A) / 2, tb - 10, 'Gegenfeld', 'middle', CR, 8) + TX((G + A) / 2, ty + 14, `− ${D(UG, 1)} eV`, 'middle', CR, 8);
+    /* Atome im Dampf (grau), feste Lage */
+    const za = ZUF(hg ? 91 : 93); for (let n = 0; n < 70; n++) { const x = K + 8 + za() * (A - K - 14), y = ty + 9 + za() * (tb - ty - 18); g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.7" fill="#9aa3b5" opacity=".5"/>`; }
     g += `<g id="fhzo">${FHZO(c, U)}</g>`;
     /* Kathode (indirekt geheizt), bei Neon Steuergitter G1, Gitter G, Auffänger A */
-    g += `<rect x="${K - 6}" y="${ty + 10}" width="5" height="${tb - ty - 20}" rx="1" fill="url(#fhKat)"/><path d="M${K - 12} ${ty + 14}l3 4-3 4 3 4-3 4 3 4-3 4 3 4" stroke="#ff8a3a" stroke-width="1.6" fill="none"/>`
+    g += `<rect x="${K - 6}" y="${ty + 12}" width="5" height="${tb - ty - 24}" rx="1" fill="url(#fhKat)"/><path d="M${K - 13} ${ty + 16}l3 4-3 4 3 4-3 4 3 4-3 4 3 4-3 4 3 4-3 4 3 4" stroke="#ff8a3a" stroke-width="1.6" fill="none"/>`
       + (hg ? '' : `<path d="M${S} ${ty + 8}V${tb - 8}" stroke="#aab3c6" stroke-width="1.1" stroke-dasharray="2 2.5"/>` + TX(S, ty - 4, 'G<tspan font-size="7" dy="2">1</tspan>', 'middle', 'currentColor', 10))
-      + `<path d="M${G} ${ty + 6}V${tb - 6}" stroke="#dfe4ee" stroke-width="1.6" stroke-dasharray="3 3"/><rect x="${A}" y="${ty + 12}" width="4" height="${tb - ty - 24}" fill="url(#fhKat)"/>`
+      + `<path d="M${G} ${ty + 6}V${tb - 6}" stroke="#dfe4ee" stroke-width="1.8" stroke-dasharray="3 3"/><rect x="${A}" y="${ty + 14}" width="5" height="${tb - ty - 28}" fill="url(#fhKat)"/>`
       + TX(K - 4, ty - 4, 'K', 'middle', 'currentColor', 10) + TX(G, ty - 4, 'G', 'middle', 'currentColor', 10) + TX(A + 2, ty - 4, 'A', 'middle', 'currentColor', 10);
-    /* Elektronen und Lichtblitze: Ebene für die Bewegung (FHLAB) */
-    g += `<g id="fhfl"></g><g id="fhel"></g>`;
-    /* Schaltung */
-    g += `<path d="M${K - 4} ${tb}V122H${G - 4}M${G} ${tb}V${tb + 6}H${G - 4}V122" stroke="${CL}" stroke-width="1.1" fill="none"/><path d="M${G + 4} ${tb + 6}H${G + 10}V122H${A + 2}V${tb - 10}" stroke="${CL}" stroke-width="1.1" fill="none"/>`
-      + `<g id="fhub">${FHUB(U)}</g>` + TX(A - 16, 134, `Gegenspannung ${P.Ug}`, 'middle', 'currentColor', 8.5);
-    /* Energie der Elektronen längs der Röhre: Anregungsenergie, Keil des Gegenfelds */
-    const xa = K - 8, tk = hg ? [0, 2, 4, 6] : [0, 5, 10, 15, 20];
-    g += `<rect x="${xa - 22}" y="146" width="${A + 34 - xa}" height="88" rx="6" fill="#0b1022" fill-opacity=".55" stroke="#26304f"/>` + TX(xa - 18, 154, 'Energie der Elektronen in eV', 'start', 'currentColor', 7.5);
-    tk.forEach(e => { g += `<path d="M${xa} ${ey(e).toFixed(1)}H${A + 6}" stroke="#1c2647" stroke-width=".8"/>` + TX(xa - 3, ey(e) + 2.5, String(e), 'end', '#8e97ab', 7); });
-    g += `<path d="M${G} ${ey(0)}V${ey(UG).toFixed(1)}L${A} ${ey(0)}Z" fill="${CR}" fill-opacity=".22" stroke="${CR}" stroke-width="1"/>` + TX((G + A) / 2 + 2, ey(UG) - 3, 'Gegenfeld', 'middle', CR, 7)
-      + `<path d="M${S} ${ey(dE).toFixed(1)}H${G}" stroke="${hg ? '#c9a2ff' : '#ff9a4a'}" stroke-width="1.1" stroke-dasharray="4 3"/>` + TX(S + 3, ey(dE) - 3, `Anregungsenergie ${D(dE, 1)} eV`, 'start', hg ? '#c9a2ff' : '#ff9a4a', 7)
-      + LN(xa, ey(0), A + 8, ey(0), CL, 1.1) + LN(xa, ey(0), xa, 156, CL, 1.1) + [[K, 'K'], [G, 'G'], [A, 'A']].map(([x, n]) => `<path d="M${x} ${ey(0)}v3" stroke="${CL}"/>` + TX(x + (n === 'A' ? 2 : 0), 231, n, 'middle', 'currentColor', 8)).join('') + `<g id="fhes"></g>`;
-    /* Zeichenerklärung und Auffängerstrom */
-    g += `<rect x="208" y="146" width="108" height="88" rx="6" fill="#0b1022" fill-opacity=".55" stroke="#26304f"/>` + TX(214, 158, 'Elektronen', 'start', 'currentColor', 8)
-      + `<circle cx="218" cy="170" r="2.6" fill="${CB}" stroke="#0b1022" stroke-width=".5"/>` + TX(225, 173, 'unterwegs', 'start', 'currentColor', 7.5)
-      + `<circle cx="218" cy="183" r="2.6" fill="${CR}" stroke="#0b1022" stroke-width=".5"/>` + TX(225, 186, 'kehrt im Gegenfeld um', 'start', 'currentColor', 7.5)
-      + `<circle cx="218" cy="196" r="2.6" fill="${CG}" stroke="#0b1022" stroke-width=".5"/>` + TX(225, 199, 'erreicht A: Strom', 'start', 'currentColor', 7.5)
-      + `<path d="M302 152V160" stroke="${hg ? '#c9a2ff' : '#ff9a4a'}" stroke-width="1.6"/><path d="M299.4 158l2.6 4 2.6 -4Z" fill="${hg ? '#c9a2ff' : '#ff9a4a'}"/>` + TX(298, 158, 'Stoß', 'end', hg ? '#c9a2ff' : '#ff9a4a', 7)
-      + (hg ? TX(214, 210, 'Violett: UV-Licht, unsichtbar', 'start', '#c9a2ff', 7) : '') + `<g id="fhia">${TX(262, 227, `I<tspan font-size="6" dy="2">A</tspan><tspan dy="-2"> = ${D(FHI(c, U), 1)} nA</tspan>`, 'middle', CY, 9.5)}</g>`;
-    /* Energieniveaus des Atoms */
-    const ex = 212, oy = 0, ew = 104, eT = 30 + oy, eB = 120 + oy, Em = hg ? 11 : 22.5, EY = E => hg ? eB - (E / Em) * (eB - eT) : E < 1 ? eB - E * 8 : eB - 34 - ((E - 15) / 7.5) * (eB - 34 - eT), Eh = hg ? 4.9 : 18.7, gm = E !== null;
-    const LV = hg ? [[0, 'Grundzustand', 0], [Eh, gm ? `${D(E, 1)} eV` : '?', 1], [10.4, '10,4 eV', 2]] : [[0, 'Grundzustand', 0], [16.7, gm ? '16,7 eV' : '', 0], [Eh, gm ? `${D(E, 1)} eV` : '?', 1], [21.6, '21,6 eV', 2]];
-    g += `<rect x="${ex - 4}" y="${2 + oy}" width="${ew + 6}" height="128" rx="6" fill="#0b1022" fill-opacity=".6" stroke="#3a4670"/>` + (hg ? '' : `<path d="M${ex + 34} ${eB - 14}l6 -3M${ex + 34} ${eB - 19}l6 -3" stroke="#8e97ab" stroke-width="1.2"/>`) + TX(ex + ew / 2, 11 + oy, hg ? 'Quecksilberatom' : 'Neonatom', 'middle', 'currentColor', 9);
-    LV.forEach(([E0, t, art]) => { const y = EY(E0); if (art === 2) g += TX(ex + 22, y - 3, 'Ionisation', 'start', '#8e97ab', 7);
-      g += `<path d="M${ex + 20} ${y.toFixed(1)}H${ex + 54}" stroke="${art === 2 ? '#8e97ab' : art === 1 ? CY : '#dfe4ee'}" stroke-width="${art === 2 ? 1 : 2}" ${art === 2 ? 'stroke-dasharray="3 2"' : ''}/>` + TX(ex + 57, y + 3, t, 'start', art === 2 ? '#8e97ab' : art === 1 ? CY : 'currentColor', art === 1 && !gm ? 11 : 7); });
-    if (!gm) g += TX(ex + ew / 2, 21 + oy, 'Die Stufe „?“ liefert die Messung.', 'middle', '#8e97ab', 6.5);
-    if (U >= FHMX[c][0]) { g += `<path d="M${ex + 30} ${EY(0) - 2}V${EY(Eh) + 7}" stroke="${CY}" stroke-width="2"/><path d="M${ex + 26} ${EY(Eh) + 8}l4 -6 4 6Z" fill="${CY}"/>` + TX(ex + 14, (EY(0) + EY(Eh)) / 2 + 3, 'Stoß', 'middle', CY, 7.5);
-      g += hg ? `<path d="M${ex + 48} ${EY(4.9) + 2}l-3 5 6 5-6 5 6 5-6 5 6 5-6 5 3 4" stroke="#c9a2ff" stroke-width="1.6" fill="none"/><path d="M${ex + 44} ${EY(0) - 8}l4 6 4 -6Z" fill="#c9a2ff"/>` + TX(ex + 66, EY(2.6) + 3, gm ? '254 nm, UV' : 'UV', 'start', '#c9a2ff', 7.5)
-        : `<path d="M${ex + 48} ${EY(18.7) + 2}V${EY(16.7) - 6}" stroke="#ff9a4a" stroke-width="2"/><path d="M${ex + 44} ${EY(16.7) - 7}l4 6 4 -6Z" fill="#ff9a4a"/>` + TX(ex + 57, EY(16.7) + 14, 'Licht:', 'start', '#ff9a4a', 7.5) + TX(ex + 57, EY(16.7) + 24, 'rot-orange', 'start', '#ff9a4a', 7.5) + (gm ? TX(ex + 57, EY(16.7) + 34, 'ΔE ≈ 2 eV', 'start', '#ff9a4a', 7.5) : ''); }
-    return SK(g, 320, 236, `Franck-Hertz-Röhre mit ${hg ? 'Quecksilberdampf im Ofen' : 'Neon'}: Kathode, ${hg ? '' : 'Steuergitter, '}Gitter, Auffänger; darunter die Energie der Elektronen längs der Röhre mit dem Gegenfeld vor dem Auffänger; rechts die Energiestufen des Atoms`, 'gr'); };
+    g += `<g id="fhfl"></g><g id="fhel"></g><g id="fhtx"></g>`;
+    /* Schaltung: U_B zwischen K und G, Gegenspannung zwischen G und A, Strommesser im Auffängerkreis */
+    const yl = 146, xb = (K + G) / 2, xg = G + 14, xm = A - 6;
+    g += `<path d="M${K - 4} ${tb}V${yl}H${xb - 4}M${xb + 4} ${yl}H${G}V${tb - 6}M${G} ${yl}H${xg - 3}M${xg + 3} ${yl}H${xm - 8}M${xm + 8} ${yl}H${A + 2}V${tb - 14}" stroke="${CL}" stroke-width="1.1" fill="none"/>`
+      + `<path d="M${xb - 4} ${yl - 7}V${yl + 7}M${xb + 4} ${yl - 4}V${yl + 4}" stroke="${CL}" stroke-width="2"/><path d="M${xg - 3} ${yl - 4}V${yl + 4}M${xg + 3} ${yl - 7}V${yl + 7}" stroke="${CL}" stroke-width="2"/>`
+      + `<circle cx="${xm}" cy="${yl}" r="8" fill="#0b1022" stroke="${CL}" stroke-width="1.1"/>` + TX(xm, yl + 3.5, 'A', 'middle', 'currentColor', 9)
+      + `<g id="fhub">${FHUB(U)}</g>` + TX(G - 5, 140, `Gegenspannung ${P.Ug}`, 'end', 'currentColor', 7.5) + `<g id="fhia">${FHIA(c, U)}</g>`;
+    /* Zeichenerklärung und was gerade geschieht */
+    const lg = (x, col, txt) => `<circle cx="${x}" cy="190" r="2.8" fill="${col}" stroke="#0b1022" stroke-width=".5"/>` + TX(x + 6, 193, txt, 'start', 'currentColor', 7.5);
+    g += lg(8, '#9fe6ff', 'mit Energie') + lg(72, '#3c4c6e', 'ohne Energie') + lg(140, CR, 'kehrt um') + lg(192, CG, 'erreicht A') + `<circle cx="252" cy="190" r="3.2" fill="${fz}"/>` + TX(258, 193, 'Atom angeregt', 'start', fz, 7.5);
+    g += `<rect x="4" y="200" width="312" height="30" rx="6" fill="#0b1022" fill-opacity=".6" stroke="#26304f"/><foreignObject x="10" y="202" width="300" height="27"><div xmlns="http://www.w3.org/1999/xhtml" id="fhph" style="font-size:8.6px;line-height:1.3;color:${CG};text-align:center">${FHPH(c, U)}</div></foreignObject>`;
+    return SK(g, 320, 234, `Franck-Hertz-Röhre mit ${hg ? 'Quecksilberdampf im Ofen' : 'Neon'} über die ganze Breite: Kathode, ${hg ? '' : 'Steuergitter, '}Gitter, Gegenfeld, Auffänger; die Atome sind grau, Elektronen fliegen von der Kathode zum Auffänger; darunter die Schaltung mit dem Auffängerstrom und ein Satz zum Geschehen in der Röhre`, 'gr'); };
 /* Das Labor (Norbert, 04.12.2026: „Beim Franck-Hertz-Experiment möchte ich lediglich erreichen, dass die Energieniveaus herausgefunden werden können.“)
    Spannung hochregeln → Kennlinie entsteht im Diagramm → zwei benachbarte Maxima antippen → ΔU, E = e · ΔU → die Stufe erscheint im Energieniveauschema. */
 const FHF = [
@@ -1014,9 +1008,9 @@ function FHLAB(root) {
   const tabelle = () => !st.r.length ? '<p class="sm dim" style="margin:.2rem 0 0">Noch keine Messwerte.</p>'
     : `<table class="mt"><tr><th>Röhre</th><th>Maxima</th><th>${M('ΔU')} in V</th><th>${M('E')} in eV</th></tr>${st.r.map((q, i) => `<tr${i === st.neu ? ' class="neu"' : ''}><td>${nm(q.c)}</td><td>${q.a + 1}. und ${q.b + 1}.</td><td>${F1(q.dU)}</td><td>${F1(q.dU)}</td></tr>`).join('')}</table>`;
   const hinweis = () => { const c = st.c, P = FHP[c]; return st.um[c] < FHMX[c][1] + 0.3 * P.dU ? 'Regle die Spannung hoch: Die Kennlinie entsteht, bis mindestens zwei Maxima zu sehen sind.' : st.sel.length ? 'Tippe auf das benachbarte Maximum.' : st.r.some(q => q.c === c) ? 'Weitere Paare benachbarter Maxima machen das Ergebnis genauer; im Energieniveauschema steht der Mittelwert.' : 'Tippe auf zwei benachbarte Maxima der Kennlinie.'; };
-  const zeig = () => { const c = st.c, P = FHP[c], z = st.z[c], E = Em(c), key = [c, z >= FHMX[c][0], E].join('|');
+  const zeig = () => { const c = st.c, P = FHP[c], z = st.z[c], E = Em(c), key = c;
     if (key !== st.key || !$('#fhub', root)) { $('#sz', root).innerHTML = FHSZ(c, z, E); st.key = key; } else { $('#fhub', root).innerHTML = FHUB(z); $('#fhzo', root).innerHTML = FHZO(c, z);
-      $('#fhia', root).innerHTML = TX(262, 227, `I<tspan font-size="6" dy="2">A</tspan><tspan dy="-2"> = ${D(FHI(c, z), 1)} nA</tspan>`, 'middle', CY, 9.5); }
+      $('#fhia', root).innerHTML = FHIA(c, z); const ph = $('#fhph', root); if (ph) ph.textContent = FHPH(c, z); }
     if (st.ruhig && st.still) st.still();
     const zs = $('#zs', root); zs.max = P.Um; zs.step = SCHRITT[c]; zs.value = z;
     $('#zl', root).innerHTML = `Beschleunigungsspannung ${M(`U<sub>B</sub> = ${D(z, 1)} V`)} · Auffängerstrom ${D(FHI(c, z), 1)} nA`;
@@ -1047,37 +1041,44 @@ function FHLAB(root) {
     if (t.dataset.c) { st.c = t.dataset.c; st.sel = []; root.querySelectorAll('.chip').forEach(q => q.classList.toggle('on', q.dataset.c === st.c)); mz(''); zeig(); }
     else if (t.id === 'zm' || t.id === 'zp') setZ(st.z[st.c] + (t.id === 'zp' ? 1 : -1) * SCHRITT[st.c]);
     else if (t.id === 'auto') { if (st.t) { halt(); return; } const P = FHP[st.c]; if (st.z[st.c] >= P.Um - 1e-9) st.z[st.c] = 0; t.textContent = 'Anhalten'; mz('Achte auf die Röhre: Jedes Mal, wenn am Gitter eine neue Zone aufleuchtet, fällt der Strom hinter einem Maximum ab.');
-      st.t = setInterval(() => { if (!root.isConnected) return halt(); setZ(st.z[st.c] + P.Um / 750); if (st.z[st.c] >= P.Um - 1e-9) { halt(); mz(`Die Kennlinie für ${nm(st.c)} ist aufgenommen. Tippe auf zwei benachbarte Maxima.`); } }, 40); }
+      st.t = setInterval(() => { if (!root.isConnected) return halt(); setZ(st.z[st.c] + P.Um / 1500); if (st.z[st.c] >= P.Um - 1e-9) { halt(); mz(`Die Kennlinie für ${nm(st.c)} ist aufgenommen. Tippe auf zwei benachbarte Maxima.`); } }, 40); }
     else if (t.id === 'zlp') { st.zl = !st.zl; t.setAttribute('aria-pressed', st.zl ? 'true' : 'false'); t.textContent = st.zl ? 'Normal schnell' : 'Zeitlupe'; }
     else if (t.id === 'hoch') $('#sz', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
     else if (t.id === 'neu') { st.z = { h: 0, n: 0 }; st.um = { h: 0, n: 0 }; st.sel = []; st.r = []; st.neu = -1; mz(''); zeig(); daten(); }
     else fragenKlick(t, FHF, st); });
   $('#zs', root).addEventListener('input', ev => { halt(); setZ(+ev.target.value); });
-  /* Elektronen in der Röhre (05.12.2026): Jedes Elektron startet an der Kathode und gewinnt zwischen K (bei Neon ab G1) und G die Energie e · (U − U0).
-     Erreicht es die Anregungsenergie ΔE (Abstand der Maxima) und ein kleines, zufälliges Stück darüber, stößt es unelastisch: Es verliert ΔE, an der Stelle blitzt
-     das Atom auf. Hinter G bremst das Gegenfeld: Wer am Gitter weniger als e · U_G hat, kehrt um und landet auf dem Gitter (rot); die anderen erreichen A (grün).
-     Bei „Bewegung reduzieren“ steht das Bild still und zeigt einen Augenblick dieses Ablaufs. */
+  /* Elektronen in der Röhre (überarbeitet 06.12.2026, langsamer): Jedes Elektron startet an der Kathode und gewinnt zwischen K (bei Neon ab G1) und G die
+     Energie e · (U − U0); seine Geschwindigkeit wächst mit der Wurzel der Energie. Unterwegs stößt es immer wieder elastisch mit Atomen: Es wird abgelenkt,
+     behält aber seine Energie (das Atom ist rund 370 000-mal schwerer). Erreicht es die Anregungsenergie ΔE (und ein kleines, zufälliges Stück darüber),
+     stößt es unelastisch: Das Atom leuchtet auf (angeregt) und sendet kurz danach ein Photon aus, das Elektron verliert ΔE und kriecht fast ohne Energie
+     weiter. Hinter G bremst das Gegenfeld: Wer am Gitter weniger als e · U_G hat, kehrt um und landet auf dem Gitter (rot); die anderen erreichen A (grün).
+     Farbe der Elektronen: hell mit viel, dunkel mit wenig Energie. Bei „Bewegung reduzieren“ steht das Bild still und zeigt einen Augenblick dieses Ablaufs. */
   st.ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const sim = { e: [], f: [], s: [], neu: 0, c: '' }, zuf = ZUF(4711), exp1 = m => -m * Math.log(1 - zuf() * 0.999);
-  const schritt = dt0 => { const dt = dt0 * (st.zl ? 0.3 : 1), c = st.c, U = st.z[c], { K, S, G, A } = FHGEO[c], L = FHMX[c], dE = L[1] - L[0], U0 = L[0] - dE, UG = FHUG[c], ue = Math.max(0, U - U0), dm = c === 'h' ? 0.3 : 1.1;
-    if (sim.c !== c) { sim.e = []; sim.f = []; sim.s = []; sim.c = c; }
-    if (ue > 0.3) { sim.neu += dt * 9; while (sim.neu >= 1) { sim.neu -= 1; if (sim.e.length < 36) sim.e.push({ x: K + 1, E: 0, d: 1, y: 40 + zuf() * 42, o: exp1(dm), z: 0 }); } }
-    sim.e.forEach(q => { const v = 26 + 74 * Math.sqrt(Math.max(0, q.E) / dE), dx = v * dt * q.d;
+  const sim = { e: [], f: [], el: [], neu: 0, c: '', le: null, li: null }, zuf = ZUF(4711), exp1 = m => -m * Math.log(1 - zuf() * 0.999);
+  const ECOL = (E, dE) => { const k = Math.max(0, Math.min(1, E / dE)), a = [60, 76, 110], b = [159, 230, 255]; return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`; };
+  const schritt = dt0 => { const dt = dt0 * (st.zl ? 0.35 : 1), c = st.c, U = st.z[c], { K, S, G, A } = FHGEO[c], L = FHMX[c], dE = L[1] - L[0], U0 = L[0] - dE, UG = FHUG[c], ue = Math.max(0, U - U0), dm = c === 'h' ? 0.3 : 1.1;
+    if (sim.c !== c) { sim.e = []; sim.f = []; sim.el = []; sim.c = c; }
+    if (ue > 0.3) { sim.neu += dt * 3; while (sim.neu >= 1) { sim.neu -= 1; if (sim.e.length < 40) sim.e.push({ x: K + 1, E: 0, d: 1, y: 48 + zuf() * 60, o: exp1(dm), n: exp1(50), z: 0 }); } }
+    sim.e.forEach(q => { const v = 9 + 34 * Math.sqrt(Math.max(0, q.E) / dE), dx = v * dt * q.d;
       if (q.d > 0 && q.x < G) { const x1 = Math.min(G, q.x + dx), a0 = Math.max(q.x, S); const u1 = Math.min(FHU1[c], ue / 2); if (q.x < S) q.E += u1 * (Math.min(x1, S) - q.x) / (S - K); if (x1 > a0) q.E += (ue - u1) * (x1 - a0) / (G - S); q.x = x1;
-        if (q.E >= dE + q.o) { sim.s.push({ x: q.x, a: q.E, b: q.E - dE, t: 0 }); q.E -= dE; sim.f.push({ x: q.x, y: q.y, t: 0 }); q.o = exp1(dm); } }
+        if (q.E >= dE + q.o) { q.E -= dE; q.o = exp1(dm); const f = { x: q.x + 2, y: q.y + (zuf() < 0.5 ? -3 : 3), t: 0, w: q.y < 78 ? 1 : -1 }; sim.f.push(f); sim.li = f; }
+        else { q.n -= Math.abs(dx); if (q.n <= 0 && q.x > K + 6) { const d = (zuf() < 0.5 ? -1 : 1) * (3 + zuf() * 5); const s = { x: q.x + 2, y: q.y + (d > 0 ? -2.5 : 2.5), t: 0 }; sim.el.push(s); sim.le = s; q.y = Math.max(46, Math.min(110, q.y + d)); q.n = exp1(50); } } }
       else if (q.d > 0) { q.x += dx; q.E -= UG * dx / (A - G); if (q.E <= 0) { q.E = 0; q.d = -1; q.z = 1; } if (q.x >= A) { q.x = A; q.weg = 1; sim.f.push({ x: A, y: q.y, t: 0, a: 1 }); } }
       else { q.x += dx; q.E += UG * (-dx) / (A - G); if (q.x <= G) q.weg = 1; } });
-    sim.e = sim.e.filter(q => !q.weg); sim.f.forEach(f => f.t += dt); sim.f = sim.f.filter(f => f.t < (f.a ? 0.35 : 0.6)); sim.s.forEach(s => s.t += dt); sim.s = sim.s.filter(s => s.t < 0.9); };
-  const bild = () => { const el = $('#fhel', root); if (!el) return; const c = st.c, hg = c === 'h';
-    el.innerHTML = sim.e.map(q => `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="2.1" fill="${q.z ? CR : CB}" stroke="#0b1022" stroke-width=".5"/>`).join('');
-    /* Stoß im Energiebild: senkrechter Pfeil um ΔE nach unten – diese Energie bekommt das Atom; der jüngste Stoß trägt die Beschriftung */
-    const fs = hg ? '#c9a2ff' : '#ff9a4a', dEt = D(FHMX[c][1] - FHMX[c][0], 1);
-    $('#fhes', root).innerHTML = sim.s.map((s, i) => { const o = (1 - s.t / 0.9).toFixed(2), y1 = FHEY(c, s.a), y2 = FHEY(c, s.b) - 3;
-      return `<g opacity="${o}"><path d="M${s.x.toFixed(1)} ${y1.toFixed(1)}V${y2.toFixed(1)}" stroke="${fs}" stroke-width="1.6"/><path d="M${(s.x - 2.6).toFixed(1)} ${(y2 - 3).toFixed(1)}l2.6 4 2.6 -4Z" fill="${fs}"/>`
-        + (i === sim.s.length - 1 ? TX(s.x - 3, (y1 + y2) / 2 + 2, `− ${dEt} eV ans Atom`, 'end', fs, 6.5) : '') + '</g>'; }).join('') + sim.e.map(q => `<circle cx="${q.x.toFixed(1)}" cy="${FHEY(c, q.E).toFixed(1)}" r="2" fill="${q.z ? CR : CB}" stroke="#0b1022" stroke-width=".4"/>`).join('');
-    $('#fhfl', root).innerHTML = sim.f.map(f => f.a ? `<circle cx="${(f.x + 1).toFixed(1)}" cy="${f.y.toFixed(1)}" r="${(2 + 6 * f.t).toFixed(1)}" fill="none" stroke="${CG}" stroke-width="1.4" opacity="${(1 - f.t / 0.35).toFixed(2)}"/>`
-      : `<ellipse cx="${f.x.toFixed(1)}" cy="${f.y.toFixed(1)}" rx="${(4 + 4 * f.t).toFixed(1)}" ry="${(7 + 6 * f.t).toFixed(1)}" fill="url(#${hg ? 'fhHg' : 'fhNe'})" opacity="${(0.8 * (1 - f.t / 0.6)).toFixed(2)}"/>`).join(''); };
-  st.still = () => { sim.e = []; sim.f = []; for (let n = 0; n < 150; n++) schritt(0.02); bild(); };
+    sim.e = sim.e.filter(q => !q.weg); sim.f.forEach(f => f.t += dt); sim.f = sim.f.filter(f => f.t < (f.a ? 0.5 : 2.2)); sim.el.forEach(s => s.t += dt); sim.el = sim.el.filter(s => s.t < 0.5);
+    if (sim.le && sim.le.t > 1.2) sim.le = null; if (sim.li && sim.li.t > 2) sim.li = null; };
+  const bild = () => { const el = $('#fhel', root); if (!el) return; const c = st.c, hg = c === 'h', L = FHMX[c], dE = L[1] - L[0], fz = hg ? '#c9a2ff' : '#ff9a4a';
+    el.innerHTML = sim.e.map(q => `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="2.5" fill="${q.z ? CR : ECOL(q.E, dE)}" stroke="#0b1022" stroke-width=".5"/>`).join('');
+    /* angeregte Atome: leuchten 0,8 s, dann fliegt ein Photon (Quecksilber: UV, violett gezeichnet; Neon: rot-orange) davon */
+    $('#fhfl', root).innerHTML = sim.f.map(f => { if (f.a) return `<circle cx="${(f.x + 1).toFixed(1)}" cy="${f.y.toFixed(1)}" r="${(2 + 6 * f.t).toFixed(1)}" fill="none" stroke="${CG}" stroke-width="1.4" opacity="${(1 - f.t / 0.5).toFixed(2)}"/>`;
+        let o = `<circle cx="${f.x.toFixed(1)}" cy="${f.y.toFixed(1)}" r="${f.t < 0.8 ? 3.4 : 2}" fill="${f.t < 0.8 ? fz : '#9aa3b5'}" opacity="${f.t < 0.8 ? 1 : 0.6}"/>` + (f.t < 0.8 ? `<circle cx="${f.x.toFixed(1)}" cy="${f.y.toFixed(1)}" r="${(6 + 3 * Math.sin(f.t * 12)).toFixed(1)}" fill="url(#${hg ? 'fhHg' : 'fhNe'})" opacity=".8"/>` : '');
+        if (f.t >= 0.8) { const s = Math.min(22, (f.t - 0.8) * 18), y0 = f.y + f.w * (4 + s); let d = `M${f.x.toFixed(1)} ${y0.toFixed(1)}`; for (let k = 1; k <= 8; k++) d += `L${(f.x + (k % 2 ? 2.4 : -2.4)).toFixed(1)} ${(y0 + f.w * k * 1.6).toFixed(1)}`; o += `<path d="${d}" stroke="${fz}" stroke-width="1.3" fill="none" opacity="${Math.max(0, 1 - (f.t - 0.8) / 1.4).toFixed(2)}"/>`; }
+        return o; }).join('') + sim.el.map(s => `<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="2.4" fill="#dfe4ee" opacity="${(1 - s.t / 0.5).toFixed(2)}"/><circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${(3 + 8 * s.t).toFixed(1)}" fill="none" stroke="#dfe4ee" stroke-width=".8" opacity="${(1 - s.t / 0.5).toFixed(2)}"/>`).join('');
+    /* Beschriftung: jüngster elastischer und jüngster unelastischer Stoß */
+    const lab = (s, txt, col) => { const y = s.y < 60 ? s.y + 14 : s.y - 8, x = Math.max(40, Math.min(220, s.x)); return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-size="7.5" fill="${col}" stroke="#0b1022" stroke-width="2.4" paint-order="stroke">${txt}</text>`; };
+    const nah = sim.le && sim.li && Math.abs(sim.le.x - sim.li.x) < 80 && Math.abs(sim.le.y - sim.li.y) < 18;
+    $('#fhtx', root).innerHTML = (sim.le && !nah ? lab(sim.le, 'elastischer Stoß', '#dfe4ee') : '') + (sim.li ? lab(sim.li, `unelastisch: − ${D(dE, 1)} eV`, fz) : ''); };
+  st.still = () => { sim.e = []; sim.f = []; sim.el = []; for (let n = 0; n < 900; n++) schritt(0.02); bild(); };
   let zuletzt = 0; const takt = ms => { if (!root.isConnected) return; const dt = Math.min(0.05, (ms - (zuletzt || ms)) / 1000); zuletzt = ms; if (!document.hidden) { schritt(dt); bild(); } requestAnimationFrame(takt); };
   zeig(); daten();
   if (!st.ruhig) requestAnimationFrame(takt);
@@ -1562,20 +1563,24 @@ const BB84 = (() => { const lauf = (n, eve) => { const r = ZUF(eve ? 9173 : 5521
    Glasplättchen in Weg B (Gangunterschied λ/2). Modell daneben: Zeiger der beiden Wege an D1 und D2.
    Wahrscheinlichkeiten: vollständig P(D1) = cos²(δ/2); gesperrt 50 % absorbiert, Rest 50/50; Filter 50/50; Radierer: 50 % durch die Filter,
    davon Interferenz wie vollständig; Delayed Choice: halb mit, halb ohne Strahlteiler 2. */
-const MZI = (() => { const NAME = { mz: 'vollständig', sp: 'Weg A gesperrt', pol: 'Filter 0° / 90° in den Wegen', rad: 'Filter, dazu Radierer 45°', dc: 'Strahlteiler 2 zufällig (Delayed Choice)' };
-  const zaehl = s => { const r = ZUF(311 + s.a.length * 17 + (s.k === 'h' ? 5 : 0) + +s.n), n = +s.n, P1 = s.k === 'h' ? 0 : 1; let d1 = 0, d2 = 0, ab = 0, o1 = 0, o2 = 0;
+const MZI = (() => { const LAM = ['0', 'λ/4', 'λ/2', '3λ/4', 'λ'], P1 = s => Math.pow(Math.cos(+s.k * Math.PI / 4), 2); let LETZT = null;
+  const NAME = { st: 'nur Strahlteiler 1', mz: 'vollständig', sp: 'Weg A gesperrt', pol: 'Filter 0° / 90° in den Wegen', rad: 'Filter, dazu Radierer 45°', dc: 'Strahlteiler 2 zufällig (Delayed Choice)' };
+  const zaehl = s => { const n = +s.n, key = s.a + s.k; if (n === 1 && LETZT && LETZT.key === key) return LETZT.z;
+    const r = n === 1 ? Math.random : ZUF(311 + s.a.length * 17 + +s.k * 5 + n), p = P1(s); let d1 = 0, d2 = 0, ab = 0, o1 = 0, o2 = 0;
     for (let i = 0; i < n; i++) { const q = r();
-      if (s.a === 'mz') { if (q < P1) d1++; else d2++; }
+      if (s.a === 'st') { if (q < 0.5) d1++; else d2++; }
+      else if (s.a === 'mz') { if (q < p) d1++; else d2++; }
       else if (s.a === 'sp') { if (q < 0.5) ab++; else if (r() < 0.5) d1++; else d2++; }
       else if (s.a === 'pol') { if (q < 0.5) d1++; else d2++; }
-      else if (s.a === 'rad') { if (q < 0.5) ab++; else if (r() < P1) d1++; else d2++; }
-      else { if (q < 0.5) { if (r() < P1) d1++; else d2++; } else { if (r() < 0.5) o1++; else o2++; } } }
-    return { d1, d2, ab, o1, o2 }; };
+      else if (s.a === 'rad') { if (q < 0.5) ab++; else if (r() < p) d1++; else d2++; }
+      else { if (q < 0.5) { if (r() < p) d1++; else d2++; } else { if (r() < 0.5) o1++; else o2++; } } }
+    const z = { d1, d2, ab, o1, o2 }; if (n === 1) LETZT = { key, z }; return z; };
   const text = s => { const z = zaehl(s), n = +s.n, p = x => D(x / n * 100, 0) + ' %';
+    if (n === 1) return (s.a === 'dc' ? (z.o1 + z.o2 ? 'ohne Strahlteiler 2: ' : 'mit Strahlteiler 2: ') : '') + (z.ab ? 'Photon absorbiert' : `Photon an ${z.d1 + z.o1 ? 'D1' : 'D2'} nachgewiesen`);
     if (s.a === 'dc') return `mit Strahlteiler 2: D1 ${z.d1}, D2 ${z.d2} · ohne: D1 ${z.o1}, D2 ${z.o2}`;
     return `D1 ${z.d1} (${p(z.d1)}), D2 ${z.d2} (${p(z.d2)})` + (z.ab ? `, absorbiert ${z.ab}` : ''); };
-  const szene = s => { const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, z = zaehl(s), f = v => v.toFixed(1);
-    const bx = 120, by = 52, mx = 246, my = 132, bs2 = s.a !== 'dc', A = s.a !== 'sp';
+  const szene = s => { if (s.n === '1') LETZT = null; const ruhig = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, z = zaehl(s), f = v => v.toFixed(1);
+    const bx = 120, by = 52, mx = 246, my = 132, bs2 = s.a !== 'dc' && s.a !== 'st', A = s.a !== 'sp';
     let g = `<defs><linearGradient id="mzM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3e7f0"/><stop offset=".5" stop-color="#8b93a6"/><stop offset="1" stop-color="#4b5263"/></linearGradient></defs>`;
     g += `<rect x="4" y="4" width="312" height="190" rx="6" fill="#1a2030" stroke="#3a4466"/>`;
     for (let x = 14; x < 312; x += 14) for (let y = 14; y < 190; y += 14) g += `<circle cx="${x}" cy="${y}" r=".8" fill="#3a4466"/>`;
@@ -1593,41 +1598,43 @@ const MZI = (() => { const NAME = { mz: 'vollständig', sp: 'Weg A gesperrt', po
     const bs = (x, y, on = true) => `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" fill="#9fc4ff" fill-opacity="${on ? 0.35 : 0.08}" stroke="#d6e6ff" stroke-opacity="${on ? 1 : 0.4}" ${on ? '' : 'stroke-dasharray="2 2"'}/><path d="M${x - 7} ${y + 7}L${x + 7} ${y - 7}" stroke="#d6e6ff" stroke-width="1" opacity="${on ? 1 : 0.4}"/>`;
     const sp = (x, y) => `<path d="M${x - 8} ${y + 8}L${x + 8} ${y - 8}" stroke="#e3e7f0" stroke-width="3" stroke-linecap="round"/>`;
     g += bs(bx, by) + TX(bx, by - 12, 'Strahlteiler 1', 'middle', 'currentColor', 7) + sp(mx, by) + TX(mx + 10, by - 6, 'S1', 'start', 'currentColor', 7.5) + sp(bx, my) + TX(bx - 10, my + 4, 'S2', 'end', 'currentColor', 7.5);
-    g += bs(mx, my, bs2) + TX(mx - 10, my - 11, bs2 ? 'Strahlteiler 2' : 'Strahlteiler 2: zufällig', 'end', bs2 ? 'currentColor' : '#ffd23e', 7);
+    g += s.a === 'st' ? TX(mx - 10, my - 11, 'ohne Strahlteiler 2', 'end', '#8e97ab', 7) : bs(mx, my, bs2) + TX(mx - 10, my - 11, bs2 ? 'Strahlteiler 2' : 'Strahlteiler 2: zufällig', 'end', bs2 ? 'currentColor' : '#ffd23e', 7);
     g += TX(214, by - 6, 'Weg A', 'middle', '#8e97ab', 7) + TX(214, my + 12, 'Weg B', 'middle', '#8e97ab', 7);
     if (!A) g += `<rect x="176" y="${by - 9}" width="6" height="18" fill="#2a3350" stroke="#ff6a5a"/>` + TX(179, by + 18, 'gesperrt', 'middle', CR, 7);
     if (s.a === 'pol' || s.a === 'rad') g += `<rect x="166" y="${by - 9}" width="4" height="18" fill="#7fb0ff" fill-opacity=".5" stroke="#d6e6ff"/>` + TX(168, by + 18, 'Filter 0°', 'middle', CB, 7) + `<rect x="166" y="${my - 9}" width="4" height="18" fill="#7fb0ff" fill-opacity=".5" stroke="#d6e6ff"/>` + TX(168, my + 18, 'Filter 90°', 'middle', CB, 7);
     if (s.a === 'rad') g += `<rect x="268" y="${my - 9}" width="4" height="18" fill="#c78bff" fill-opacity=".5" stroke="#e7cfff"/><rect x="${mx - 9}" y="150" width="18" height="4" fill="#c78bff" fill-opacity=".5" stroke="#e7cfff"/>` + TX(270, my - 12, 'Radierer 45°', 'middle', '#c78bff', 7) + TX(mx + 12, 156, 'Radierer 45°', 'start', '#c78bff', 7);
-    if (s.k === 'h') g += `<rect x="${bx - 5}" y="84" width="10" height="5" fill="#cfe6ff" fill-opacity=".5" stroke="#d6e6ff"/>` + TX(bx + 9, 89, 'Glas: + λ/2', 'start', '#8e97ab', 7);
+    if (s.k !== '0') g += `<rect x="${bx - 5}" y="84" width="10" height="5" fill="#cfe6ff" fill-opacity=".5" stroke="#d6e6ff"/>` + TX(bx + 9, 89, `Glas: Weg B + ${LAM[s.k]}`, 'start', '#8e97ab', 7);
     /* Detektoren und Koinzidenzzähler */
     g += `<rect x="292" y="${my - 8}" width="16" height="16" rx="2" fill="#2a3350" stroke="#8e97ab"/>` + TX(300, my + 3, 'D1', 'middle', '#fff', 7) + `<rect x="${mx - 8}" y="170" width="16" height="16" rx="2" fill="#2a3350" stroke="#8e97ab"/>` + TX(mx, 181, 'D2', 'middle', '#fff', 7);
+    if (s.n === '1') { const h1 = z.d1 + z.o1 > 0, h2 = z.d2 + z.o2 > 0; if (h1) g += `<circle cx="300" cy="${my}" r="13" fill="#7dffb0" opacity=".35"/><rect x="292" y="${my - 8}" width="16" height="16" rx="2" fill="#2f6b4a" stroke="#7dffb0"/>` + TX(300, my + 3, 'D1', 'middle', '#fff', 7); if (h2) g += `<circle cx="${mx}" cy="178" r="13" fill="#7dffb0" opacity=".35"/><rect x="${mx - 8}" y="170" width="16" height="16" rx="2" fill="#2f6b4a" stroke="#7dffb0"/>` + TX(mx, 181, 'D2', 'middle', '#fff', 7); }
     g += `<rect x="12" y="96" width="74" height="74" rx="4" fill="url(#mzM)" stroke="#0b1022"/><rect x="17" y="112" width="64" height="52" rx="2" fill="#071018"/>` + TX(49, 107, 'Koinzidenzzähler', 'middle', '#1b2030', 6.5);
     g += TX(21, 125, 'T', 'start', '#7dffb0', 8) + TX(77, 125, String(+s.n), 'end', '#7dffb0', 8) + TX(21, 140, 'T+D1', 'start', '#7dffb0', 8) + TX(77, 140, String(z.d1 + z.o1), 'end', '#7dffb0', 8) + TX(21, 155, 'T+D2', 'start', '#7dffb0', 8) + TX(77, 155, String(z.d2 + z.o2), 'end', '#7dffb0', 8);
     g += `<path d="M97 22Q90 60 82 96M300 ${my + 8}Q300 196 86 160M${mx} 186Q200 196 86 150" stroke="#5a6480" stroke-width=".8" fill="none"/>`;
     if (!ruhig) g += `<circle r="2.4" fill="#ffd23e"><animateMotion dur="2.4s" repeatCount="indefinite" path="M78 ${by}H${bx}"/></circle><g opacity=".8"><circle r="2" fill="#ffd23e"><animateMotion dur="2.4s" repeatCount="indefinite" keyPoints="0;0;1" keyTimes="0;.35;1" path="M${bx} ${by}H${A ? mx : 176}${A ? `V${my}` : ''}"/></circle><circle r="2" fill="#ffd23e"><animateMotion dur="2.4s" repeatCount="indefinite" keyPoints="0;0;1" keyTimes="0;.35;1" path="M${bx} ${by}V${my}H${mx}"/></circle></g>`;
     /* Modell: Zeiger der beiden Wege an D1 und D2, darunter die Zählung */
-    const py = 214, zg = (cx, lab, wA, wB, add) => { const L = 11, v = w => { const r = (w - 90) * Math.PI / 180; return [L * Math.cos(r), L * Math.sin(r)]; }, a = wA === null ? [0, 0] : v(wA), bb = wB === null ? [0, 0] : v(wB);
+    const py = 214, zg = (cx, lab, wA, wB, add) => { const L = 11, v = w => { const r = w * Math.PI / 180; return [L * Math.cos(r), -L * Math.sin(r)]; }, a = wA === null ? [0, 0] : v(wA), bb = wB === null ? [0, 0] : v(wB);
       const x0 = cx - (a[0] + bb[0]) / 2, y0 = py + 24 - (a[1] + bb[1]) / 2, pf = (x, y, d, c) => `<path d="M${f(x)} ${f(y)}l${f(d[0])} ${f(d[1])}" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><circle cx="${f(x + d[0])}" cy="${f(y + d[1])}" r="1.8" fill="${c}"/>`;
       let o = `<circle cx="${cx}" cy="${py + 24}" r="20" fill="none" stroke="#3a4466"/>` + TX(cx, py + 56, lab, 'middle', 'currentColor', 8);
       const getr = add && add.indexOf('nicht') === 0, geg = wA !== null && Math.abs(Math.abs(wA - wB) % 360 - 180) < 1;
       if (getr) return o + pf(cx - 4, py + 21, a, '#ffd23e') + pf(cx + 4, py + 27, bb, '#ff9a3a') + TX(cx, py + 2, add, 'middle', '#8e97ab', 6.8);
       if (wA !== null) o += pf(x0, y0 - (geg ? 3 : 0), a, '#ffd23e'); if (wB !== null) o += pf(x0 + a[0], y0 + a[1] + (geg ? 3 : 0), bb, '#ff9a3a'); const sx = a[0] + bb[0], sy = a[1] + bb[1]; o += Math.hypot(sx, sy) > 1 ? `<path d="M${f(x0)} ${f(y0)}l${f(sx)} ${f(sy)}" stroke="${CG}" stroke-width="1.2" stroke-dasharray="2 2" transform="translate(5 0)"/>` : `<circle cx="${f(x0 + 5)}" cy="${f(y0)}" r="2" fill="none" stroke="${CG}"/>`; if (add) o += TX(cx, py + 2, add, 'middle', '#8e97ab', 6.8); return o; };
-    const dB = s.k === 'h' ? 180 : 0, weg = s.a === 'pol' || s.a === 'dc' && false;
-    let m = `<rect x="4" y="${py - 10}" width="312" height="82" rx="6" fill="#0b1022" stroke="#2c3b66"/>` + TX(12, py + 2, 'Modell: Zeiger', 'start', 'currentColor', 8.5) + TX(12, py + 13, 'gelb Weg A, orange Weg B', 'start', '#8e97ab', 7) + TX(12, py + 24, 'grün gestrichelt: Summe', 'start', CG, 7);
-    if (s.a === 'sp') m += zg(116, 'an D1', null, 0, 'nur Weg B') + zg(176, 'an D2', null, 90, 'nur Weg B');
-    else if (s.a === 'pol') m += zg(116, 'an D1', 0, dB, 'nicht addierbar') + zg(176, 'an D2', 90, 270 + dB, 'nicht addierbar');
-    else m += zg(116, 'an D1', 0, dB, (dB ? 'heben sich auf' : 'addieren sich')) + zg(176, 'an D2', 90, 270 + dB, (dB ? 'addieren sich' : 'heben sich auf'));
+    const dB = +s.k * 90, P = P1(s), wie = (a, b) => a > 0.99 ? 'addieren sich' : a < 0.01 ? 'heben sich auf' : 'teilweise';
+    let m = `<rect x="4" y="${py - 10}" width="312" height="82" rx="6" fill="#0b1022" stroke="#2c3b66"/>` + TX(12, py + 2, 'Modell: Zeiger', 'start', 'currentColor', 8.5) + TX(12, py + 13, 'gelb Weg A, orange Weg B', 'start', '#8e97ab', 7) + TX(12, py + 23, 'grün gestrichelt: Summe', 'start', CG, 7) + TX(12, py + 37, 'Reflexion am Strahlteiler:', 'start', '#8e97ab', 6.8) + TX(12, py + 46, 'Zeiger + 90°', 'start', '#8e97ab', 6.8) + TX(12, py + 57, 'Weg B je λ/4 länger:', 'start', '#8e97ab', 6.8) + TX(12, py + 66, 'Zeiger B + 90°', 'start', '#8e97ab', 6.8);
+    if (s.a === 'st') m += zg(150, 'an D1', null, 90 + dB, 'nur Weg B') + zg(202, 'an D2', 0, null, 'nur Weg A');
+    else if (s.a === 'sp') m += zg(150, 'an D1', null, 90 + dB, 'nur Weg B') + zg(202, 'an D2', null, 180 + dB, 'nur Weg B');
+    else if (s.a === 'pol') m += zg(150, 'an D1', 90, 90 + dB, 'nicht addierbar') + zg(202, 'an D2', 0, 180 + dB, 'nicht addierbar');
+    else m += zg(150, 'an D1', 90, 90 + dB, wie(P)) + zg(202, 'an D2', 0, 180 + dB, wie(1 - P));
     const n = +s.n, hb = 46, bar = (x, v, c, lab) => `<rect x="${x}" y="${f(py + 54 - hb * v / n)}" width="16" height="${f(hb * v / n)}" fill="${c}"/>` + TX(x + 8, py + 64, lab, 'middle', 'currentColor', 7);
     m += `<path d="M222 ${py + 54}H308" stroke="${CL}"/>` + bar(228, z.d1 + z.o1, CG, 'D1') + bar(252, z.d2 + z.o2, CB, 'D2') + bar(276, z.ab, '#5a6480', 'weg') + TX(266, py + 2, 'Zählung', 'middle', 'currentColor', 8);
     g += m;
     return SK(g + TX(160, py + 84, text(s), 'middle', CG, 9.5), 320, py + 92, 'Mach-Zehnder-Interferometer von oben mit Laser, Kristall, Triggerdetektor, zwei Strahlteilern, zwei Spiegeln und zwei Detektoren; darunter das Zeigermodell und die Zählung', 'gr'); };
-  return { gruppen: [{ k: 'a', name: 'Aufbau', opt: [['mz', 'vollständig'], ['sp', 'Weg A gesperrt'], ['pol', 'Filter 0° / 90°'], ['rad', 'Filter + Radierer 45°'], ['dc', 'Delayed Choice']] }, { k: 'k', name: 'Weg B', opt: [['0', 'gleich lang'], ['h', 'Glasplättchen: + λ/2']] }, { k: 'n', name: 'Zahl der Photonen', opt: [['20', '20'], ['1000', '1000']] }],
-    szene, zeile: s => [NAME[s.a], s.k === 'h' ? '+ λ/2' : 'gleich', s.n, text(s)], kopf: ['Aufbau', 'Weg B', 'Photonen', 'Koinzidenzen'], min: 6,
-    fertig: l => l.length >= 6 && ['mz', 'sp', 'pol', 'rad', 'dc'].every(a => l.some(s => s.a === a && s.n === '1000')) && l.some(s => s.a === 'mz' && s.k === 'h' && s.n === '1000'),
-    minText: 'Für die Auswertung brauchst du mindestens sechs Beobachtungen mit 1000 Photonen: alle fünf Aufbauten und dazu das vollständige Interferometer mit Glasplättchen.',
+  return { gruppen: [{ k: 'a', name: 'Aufbau', opt: [['st', 'nur Strahlteiler 1'], ['mz', 'vollständig'], ['sp', 'Weg A gesperrt'], ['pol', 'Filter 0° / 90°'], ['rad', 'Filter + Radierer 45°'], ['dc', 'Delayed Choice']] }, { k: 'k', name: 'Weg B länger um', opt: [['0', '0'], ['1', 'λ/4'], ['2', 'λ/2'], ['3', '3λ/4'], ['4', 'λ']] }, { k: 'n', name: 'Zahl der Photonen', opt: [['1', '1 Photon'], ['20', '20'], ['1000', '1000']] }],
+    szene, zeile: s => [NAME[s.a], s.k === '0' ? 'gleich' : '+ ' + LAM[s.k], s.n, text(s)], kopf: ['Aufbau', 'Weg B', 'Photonen', 'Koinzidenzen'], min: 7,
+    fertig: l => l.length >= 7 && ['st', 'mz', 'sp', 'pol', 'rad', 'dc'].every(a => l.some(s => s.a === a && s.n === '1000')) && l.some(s => s.a === 'mz' && s.k === '2' && s.n === '1000'),
+    minText: 'Für die Auswertung brauchst du mindestens sieben Beobachtungen mit 1000 Photonen: alle sechs Aufbauten und dazu das vollständige Interferometer mit Weg B + λ/2. Beginne mit einzelnen Photonen am Strahlteiler 1.',
     fragen: [
       { q: 'Wozu dienen der Kristall und der Triggerdetektor T?', opt: [['Gezählt wird nur, was gleichzeitig mit T ankommt. Dann ist sicher genau ein Photon im Interferometer.', null], ['T misst, durch welchen Weg das Photon geht.', 'T steht vor dem Interferometer.'], ['Der Kristall verstärkt das Licht.', 'Der Kristall erzeugt Photonenpaare.']], ok: 'Das ist die Koinzidenzmethode. Ein abgeschwächter Laser allein liefert keine echten Einzelphotonen; Photonenpaare aus dem Kristall dagegen schon: Meldet T ein Photon, ist sein Partner gerade unterwegs.' },
-      { q: 'Vollständiges Interferometer, gleiche Weglängen: Wo kommen die Photonen an?', opt: [['Alle an D1, obwohl jedes Photon einzeln unterwegs ist.', null], ['Zufällig je zur Hälfte an D1 und D2.', 'Wähle „vollständig“ und 1000 Photonen.'], ['Gar nicht, sie löschen sich aus.', 'Der Zähler zählt alle 1000.']], ok: 'Beide Wege tragen bei, und an D2 heben sich ihre Zeiger auf. Mit dem Glasplättchen (λ/2) dreht sich das um: Dann kommen alle an D2 an.' },
+      { q: 'Vollständiges Interferometer, gleiche Weglängen: Wo kommen die Photonen an?', opt: [['Alle an D1, obwohl jedes Photon einzeln unterwegs ist.', null], ['Zufällig je zur Hälfte an D1 und D2.', 'Wähle „vollständig“ und 1000 Photonen.'], ['Gar nicht, sie löschen sich aus.', 'Der Zähler zählt alle 1000.']], ok: 'An D1 stehen die Zeiger beider Wege gleich (je 90°) und addieren sich; an D2 stehen sie entgegengesetzt (0° und 180°) und heben sich auf. Ist Weg B um λ/2 länger, dreht sich Zeiger B um 180°: Dann kommen alle an D2 an, bei λ/4 je die Hälfte.' },
       { q: 'Was bewirken die Filter 0° und 90° in den Wegen, und was der Radierer?', opt: [['Die Filter machen die Wege unterscheidbar, die Interferenz verschwindet. Der Radierer löscht die Weginformation, die Interferenz kehrt zurück.', null], ['Die Filter schwächen nur das Licht, sonst ändert sich nichts.', 'Vergleiche „vollständig“ mit „Filter 0° / 90°“.'], ['Der Radierer macht alles rückgängig, auch die Absorption.', 'Mit Radierer kommt nur die Hälfte der Photonen durch.']], ok: 'Weginformation und Interferenz schließen sich aus: Komplementarität. Entscheidend ist, ob die Information grundsätzlich verfügbar ist, nicht ob jemand nachsieht.' },
       { q: 'Delayed Choice: Strahlteiler 2 wird erst gesetzt, nachdem das Photon Strahlteiler 1 passiert hat. Was zeigt die Zählung?', opt: [['Mit Strahlteiler 2 Interferenz, ohne ihn 50 : 50. Das Ergebnis hängt nur vom Aufbau beim Nachweis ab.', null], ['Die Photonen „wissen“ vorher, welcher Aufbau kommt.', 'Gewählt wird zufällig und erst danach.'], ['Ohne Strahlteiler 2 kommen alle an D1.', 'Lies die Zahlen ohne Strahlteiler 2 ab.']], ok: 'Das Photon hat vor dem Nachweis keinen festen Weg. Man darf nicht sagen, es habe sich an Strahlteiler 1 schon für einen Weg oder für beide entschieden.' }] };
 })();
