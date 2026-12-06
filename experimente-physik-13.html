@@ -1061,39 +1061,42 @@ function FHLAB(root) {
   const ECOL = (E, dE) => { const k = Math.max(0, Math.min(1, E / dE)), a = [60, 76, 110], b = [159, 230, 255]; return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`; };
   /* Atome (06.12.2026, Norbert: „Die Atome in der Röhre sollten sich bewegen, langsam bewegen.“ – „die Röhre ist relativ voll mit Gasatomen … dann wird das Experiment eben nicht funktionieren“): 20 Atome treiben langsam und zufällig durch die Röhre.
      Jeder Stoß findet an einem dieser Atome statt: Beim elastischen blitzt es weiß, beim unelastischen leuchtet es auf und sendet danach ein Photon aus. */
-  const YA = 45, YB = 111, naechst = (q, rmax) => { let b = null, bd = rmax * rmax; sim.at.forEach(a => { const d = (a.x - q.x) ** 2 + (a.y - q.y) ** 2; if (d < bd) { bd = d; b = a; } }); return b; };
-  const schritt = dt0 => { const dt = dt0 * (st.zl ? 0.3 : 1), c = st.c, P = FHP[c], U = st.z[c], { K, S, G, A } = FHGEO[c], L = FHMX[c], dE = L[1] - L[0], U0 = L[0] - 0.94 * dE,   /* so liegt der Abfall der Zählung hinter dem Maximum der Kennlinie */ UG = FHUG[c], ue = Math.max(0, U - U0), dm = c === 'h' ? 0.15 : 0.6;
+  /* 06.12.2026, 19:19, Norbert: „Die Elektronen müssen viel, viel langsamer sein. Die Vorgänge müssen viel, viel langsamer sein.“ → alle Zeiten mal ZT */
+  const ZT = 3, YA = 45, YB = 111, naechst = (q, rmax) => { let b = null, bd = rmax * rmax; sim.at.forEach(a => { const d = (a.x - q.x) ** 2 + (a.y - q.y) ** 2; if (d < bd) { bd = d; b = a; } }); return b; };
+  const schritt = dt0 => { const dt = dt0 * (st.zl ? 0.3 : 1), c = st.c, P = FHP[c], U = st.z[c], { K, S, G, A } = FHGEO[c], L = FHMX[c], dE = L[1] - L[0], U0 = L[0] - 0.94 * dE,   /* so liegt der Abfall der Zählung hinter dem Maximum der Kennlinie */ UG = FHUG[c], ue = Math.max(0, U - U0), dm = c === 'h' ? 0.15 : 0.6, u1 = Math.min(FHU1[c], ue / 2);
+    /* Energiegewinn von K bis x bei der jetzt eingestellten Spannung: So passt das Bild auch beim Hochregeln sofort zur Spannung. */
+    const PHI = x => S <= K ? ue * (x - K) / (G - K) : x < S ? u1 * (x - K) / (S - K) : u1 + (ue - u1) * (x - S) / (G - S);
     if (sim.c !== c) { sim.e = []; sim.f = []; sim.el = []; sim.an = []; sim.c = c; const za = ZUF(c === 'h' ? 91 : 93); sim.at = []; for (let n = 0; n < 20; n++) sim.at.push({ x: K + 8 + za() * (A - K - 14), y: YA + za() * (YB - YA), vx: (za() - 0.5) * 6, vy: (za() - 0.5) * 6 }); }
     sim.T += dt;
-    sim.at.forEach(a => { a.vx += (zuf() - 0.5) * 8 * dt; a.vy += (zuf() - 0.5) * 8 * dt; const v = Math.hypot(a.vx, a.vy); if (v > 4) { a.vx *= 4 / v; a.vy *= 4 / v; }
+    sim.at.forEach(a => { a.vx += (zuf() - 0.5) * 8 / ZT * dt; a.vy += (zuf() - 0.5) * 8 / ZT * dt; const v = Math.hypot(a.vx, a.vy), vm = 4 / ZT; if (v > vm) { a.vx *= vm / v; a.vy *= vm / v; }
       a.x += a.vx * dt; a.y += a.vy * dt; if (a.x < K + 6 || a.x > A - 4) { a.vx = -a.vx; a.x = Math.max(K + 6, Math.min(A - 4, a.x)); } if (a.y < YA || a.y > YB) { a.vy = -a.vy; a.y = Math.max(YA, Math.min(YB, a.y)); } });
     /* Mit der Spannung verlassen mehr Elektronen die Kathode (die Hüllkurve der Kennlinie steigt). */
-    if (U > 0.5) { sim.neu += dt * (0.6 + 14 * Math.pow(Math.max(0, U - P.Uc) / (P.Um - P.Uc), 1.5)); while (sim.neu >= 1) { sim.neu -= 1; if (sim.e.length < 80) sim.e.push({ x: K + 1, E: 0, k: 0, d: 1, y: 48 + zuf() * 60, o: exp1(dm), n: exp1(70), z: 0 }); } }
-    sim.e.forEach(q => { const v = 7 + 30 * Math.sqrt(Math.max(0, q.E) / dE), dx = v * dt * q.d;
-      if (q.d > 0 && q.x < G) { const x1 = Math.min(G, q.x + dx), a0 = Math.max(q.x, S); const u1 = Math.min(FHU1[c], ue / 2); if (q.x < S) q.E += u1 * (Math.min(x1, S) - q.x) / (S - K); if (x1 > a0) q.E += (ue - u1) * (x1 - a0) / (G - S); q.x = x1;
+    if (U > 0.5) { sim.neu += dt * (0.6 + 14 * Math.pow(Math.max(0, U - P.Uc) / (P.Um - P.Uc), 1.5)); while (sim.neu >= 1) { sim.neu -= 1; if (sim.e.length < 320) sim.e.push({ x: K + 1, xc: K + 1, Ec: 0, E: 0, k: 0, d: 1, y: 48 + zuf() * 60, o: exp1(dm), n: exp1(70), z: 0 }); } }
+    sim.e.forEach(q => { const v = (7 + 30 * Math.sqrt(Math.max(0, q.E) / dE)) / ZT, dx = v * dt * q.d;
+      if (q.d > 0 && q.x < G) { q.x = Math.min(G, q.x + dx); q.E = Math.max(0, q.Ec + PHI(q.x) - PHI(q.xc));
         if (q.E >= dE + q.o && !q.s && zuf() > P.d[Math.min(q.k, P.d.length - 1)]) { q.s = 1; q.o += 2.5 * dE; }   /* manche Elektronen fliegen an der Stufe vorbei und stoßen erst später: Die Minima gehen nicht auf null */
-        if (q.E >= dE + q.o) { q.E -= dE; q.o = exp1(dm); q.s = 0; q.k++; const at = naechst(q, 400); if (at && (at.x - q.x) ** 2 + (at.y - q.y) ** 2 > 400) { at.x = q.x + 3; at.y = q.y + (q.y < 78 ? 3 : -3); } const f = { at, x: at ? at.x : q.x, y: at ? at.y : q.y, t: 0, w: (at ? at.y : q.y) < 78 ? 1 : -1 }; sim.f.push(f); sim.li = f; }
-        else { q.n -= Math.abs(dx); if (q.n <= 0 && q.x > K + 6) { const at = naechst(q, 16); if (at) { const d = (q.y < at.y ? -1 : 1) * (3 + zuf() * 4); const s = { at, x: at.x, y: at.y, t: 0 }; sim.el.push(s); sim.le = s; q.y = Math.max(46, Math.min(110, q.y + d)); q.n = exp1(70); } else q.n = exp1(12); } } }
+        if (q.E >= dE + q.o) { q.E -= dE; q.Ec = q.E; q.xc = q.x; q.o = exp1(dm); q.s = 0; q.k++; const at = naechst(q, 400); if (at && (at.x - q.x) ** 2 + (at.y - q.y) ** 2 > 400) { at.x = q.x + 3; at.y = q.y + (q.y < 78 ? 3 : -3); } const f = { at, x: at ? at.x : q.x, y: at ? at.y : q.y, t: 0, w: (at ? at.y : q.y) < 78 ? 1 : -1 }; sim.f.push(f); sim.li = f; }
+        else { q.n -= Math.abs(dx); if (q.n <= 0 && q.x > K + 6) { const at = naechst(q, 16); if (at) { const d = (q.y < at.y ? -1 : 1) * (3 + zuf() * 4); if (zuf() < 0.35) { const s = { at, x: at.x, y: at.y, t: 0 }; sim.el.push(s); sim.le = s; } q.y = Math.max(46, Math.min(110, q.y + d)); q.n = exp1(70); } else q.n = exp1(12); } } }
       else if (q.d > 0) { q.x += dx; q.E -= UG * dx / (A - G); if (q.E <= 0) { q.E = 0; q.d = -1; q.z = 1; } if (q.x >= A) { q.x = A; q.weg = 1; sim.f.push({ x: A, y: q.y, t: 0, a: 1 }); sim.an.push(sim.T); } }
       else { q.x += dx; q.E += UG * (-dx) / (A - G); if (q.x <= G) q.weg = 1; } });
-    sim.e = sim.e.filter(q => !q.weg); sim.f.forEach(f => f.t += dt); sim.f = sim.f.filter(f => f.t < (f.a ? 0.5 : 2.2)); sim.el.forEach(s => s.t += dt); sim.el = sim.el.filter(s => s.t < 0.6); sim.an = sim.an.filter(x => sim.T - x < 10);
-    if (sim.le && sim.le.t > 1.2) sim.le = null; if (sim.li && sim.li.t > 2) sim.li = null; };
+    sim.e = sim.e.filter(q => !q.weg); sim.f.forEach(f => f.t += dt); sim.f = sim.f.filter(f => f.t < (f.a ? 0.5 : 2.2) * ZT); sim.el.forEach(s => s.t += dt); sim.el = sim.el.filter(s => s.t < 0.6 * ZT); sim.an = sim.an.filter(x => sim.T - x < 20);
+    if (sim.le && sim.le.t > 1.2 * ZT) sim.le = null; if (sim.li && sim.li.t > 2 * ZT) sim.li = null; };
   const bild = () => { const el = $('#fhel', root); if (!el) return; const c = st.c, hg = c === 'h', L = FHMX[c], dE = L[1] - L[0], fz = hg ? '#c9a2ff' : '#ff9a4a';
-    const ang = new Set(sim.f.filter(f => f.at && f.t < 0.8).map(f => f.at)), ela = new Set(sim.el.map(s => s.at));
+    const ang = new Set(sim.f.filter(f => f.at && f.t < 0.8 * ZT).map(f => f.at)), ela = new Set(sim.el.map(s => s.at));
     $('#fhat', root).innerHTML = sim.at.map(a => ang.has(a) ? '' : `<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="${ela.has(a) ? 2.4 : 1.9}" fill="${ela.has(a) ? '#ffffff' : '#9aa3b5'}" opacity="${ela.has(a) ? 1 : 0.55}"/>`).join('');
-    el.innerHTML = sim.e.map(q => `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="2.5" fill="${q.z ? CR : ECOL(q.E, dE)}" stroke="#0b1022" stroke-width=".5"/>`).join('');
+    el.innerHTML = sim.e.map(q => `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="1.9" fill="${q.z ? CR : ECOL(q.E, dE)}" stroke="#0b1022" stroke-width=".3"/>`).join('');
     /* angeregte Atome: leuchten 0,8 s, dann fliegt ein Photon (Quecksilber: UV, violett gezeichnet; Neon: rot-orange) davon */
-    $('#fhfl', root).innerHTML = sim.f.map(f => { if (f.a) return `<circle cx="${(f.x + 1).toFixed(1)}" cy="${f.y.toFixed(1)}" r="${(2 + 6 * f.t).toFixed(1)}" fill="none" stroke="${CG}" stroke-width="1.4" opacity="${(1 - f.t / 0.5).toFixed(2)}"/>`;
+    $('#fhfl', root).innerHTML = sim.f.map(f => { if (f.a) return `<circle cx="${(f.x + 1).toFixed(1)}" cy="${f.y.toFixed(1)}" r="${(2 + 6 * f.t / ZT).toFixed(1)}" fill="none" stroke="${CG}" stroke-width="1.4" opacity="${(1 - f.t / (0.5 * ZT)).toFixed(2)}"/>`;
         const x = f.at ? f.at.x : f.x, y = f.at ? f.at.y : f.y;
-        let o = f.t < 0.8 ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(6 + 3 * Math.sin(f.t * 12)).toFixed(1)}" fill="url(#${hg ? 'fhHg' : 'fhNe'})" opacity=".85"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${fz}"/>` : '';
-        if (f.t >= 0.8) { if (f.x0 === undefined) { f.x0 = x; f.y0 = y; } const s = Math.min(22, (f.t - 0.8) * 18), y0 = f.y0 + f.w * (4 + s); let d = `M${f.x0.toFixed(1)} ${y0.toFixed(1)}`; for (let k = 1; k <= 8; k++) d += `L${(f.x0 + (k % 2 ? 2.4 : -2.4)).toFixed(1)} ${(y0 + f.w * k * 1.6).toFixed(1)}`; o += `<path d="${d}" stroke="${fz}" stroke-width="1.3" fill="none" opacity="${Math.max(0, 1 - (f.t - 0.8) / 1.4).toFixed(2)}"/>`; }
-        return o; }).join('') + sim.el.map(s => `<circle cx="${s.at.x.toFixed(1)}" cy="${s.at.y.toFixed(1)}" r="${(3 + 8 * s.t).toFixed(1)}" fill="none" stroke="#dfe4ee" stroke-width=".8" opacity="${(1 - s.t / 0.6).toFixed(2)}"/>`).join('');
+        let o = f.t < 0.8 * ZT ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(6 + 3 * Math.sin(f.t * 12 / ZT)).toFixed(1)}" fill="url(#${hg ? 'fhHg' : 'fhNe'})" opacity=".85"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${fz}"/>` : '';
+        if (f.t >= 0.8 * ZT) { if (f.x0 === undefined) { f.x0 = x; f.y0 = y; } const s = Math.min(22, (f.t - 0.8 * ZT) * 18 / ZT), y0 = f.y0 + f.w * (4 + s); let d = `M${f.x0.toFixed(1)} ${y0.toFixed(1)}`; for (let k = 1; k <= 8; k++) d += `L${(f.x0 + (k % 2 ? 2.4 : -2.4)).toFixed(1)} ${(y0 + f.w * k * 1.6).toFixed(1)}`; o += `<path d="${d}" stroke="${fz}" stroke-width="1.3" fill="none" opacity="${Math.max(0, 1 - (f.t - 0.8 * ZT) / (1.4 * ZT)).toFixed(2)}"/>`; }
+        return o; }).join('') + sim.el.map(s => `<circle cx="${s.at.x.toFixed(1)}" cy="${s.at.y.toFixed(1)}" r="${(3 + 8 * s.t / ZT).toFixed(1)}" fill="none" stroke="#dfe4ee" stroke-width=".8" opacity="${(1 - s.t / (0.6 * ZT)).toFixed(2)}"/>`).join('');
     /* Beschriftung: jüngster elastischer und jüngster unelastischer Stoß */
     const lab = (s, txt, col) => { const sy = s.at ? s.at.y : s.y, sx = s.at ? s.at.x : s.x, y = sy < 60 ? sy + 14 : sy - 8, x = Math.max(40, Math.min(220, sx)); return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-size="7.5" fill="${col}" stroke="#0b1022" stroke-width="2.4" paint-order="stroke">${txt}</text>`; };
     const nah = sim.le && sim.li && Math.abs(sim.le.at.x - (sim.li.at ? sim.li.at.x : sim.li.x)) < 80 && Math.abs(sim.le.at.y - (sim.li.at ? sim.li.at.y : sim.li.y)) < 18;
     $('#fhtx', root).innerHTML = (sim.le && !nah ? lab(sim.le, 'elastischer Stoß', '#dfe4ee') : '') + (sim.li ? lab(sim.li, `unelastisch: − ${D(dE, 1)} eV`, fz) : '');
-    const an = $('#fhan', root); if (an) an.textContent = sim.T > 3 ? `${sim.an.length} ${sim.an.length === 1 ? 'Elektron' : 'Elektronen'} in 10 s an A` : ''; };
-  st.still = () => { sim.e = []; sim.f = []; sim.el = []; sim.an = []; for (let n = 0; n < 900; n++) schritt(0.02); bild(); };
+    const an = $('#fhan', root); if (an) an.textContent = sim.T > 3 ? `${sim.an.length} ${sim.an.length === 1 ? 'Elektron' : 'Elektronen'} in 20 s an A` : ''; };
+  st.still = () => { sim.e = []; sim.f = []; sim.el = []; sim.an = []; for (let n = 0; n < 3000; n++) schritt(0.02); bild(); };
   let zuletzt = 0; const takt = ms => { if (!root.isConnected) return; const dt = Math.min(0.05, (ms - (zuletzt || ms)) / 1000); zuletzt = ms; if (!document.hidden) { schritt(dt); bild(); } requestAnimationFrame(takt); };
   zeig(); daten();
   if (!st.ruhig) requestAnimationFrame(takt);
