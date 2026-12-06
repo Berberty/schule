@@ -2144,6 +2144,49 @@ const zahl = v => Math.round(v).toLocaleString('de-DE');
 const kom = (v, d = 1) => v.toFixed(d).replace('.', ',');
 const figur = (x, y, s, o) => { const f = FIG.person(o.c || '#c2504a', o); f.pose(0); f.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s})`); return f; };
 
+/* ---------- Zeichenbausteine für Landschaften ---------- */
+const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const mischen = (a, b, t) => { const A = hx(a), B = hx(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+/* Laubkrone aus vielen Blattballen, Licht von links oben; dunst 0 … 1 hellt zur Ferne auf */
+function krone(P, cx, cy, rx, ry, pal, q, o = {}) {
+  const n = o.n || Math.round(14 + rx * ry / 9), d = o.dunst || 0, H = o.haze || '#b9cfc6', C = c => d ? mischen(c, H, d) : c;
+  P.append(sv('ellipse', { cx, cy: cy + ry * .18, rx: rx * .96, ry: ry * .82, fill: C(pal[0]) }));
+  for (let i = 0; i < n; i++) { const a = q() * Math.PI * 2, r = Math.sqrt(q()), x = cx + Math.cos(a) * rx * r * .92, y = cy + Math.sin(a) * ry * r * .86, t = .5 - (x - cx) / rx * .32 - (y - cy) / ry * .42 + (q() - .5) * .3;
+    P.append(sv('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: (Math.min(rx, ry) * (.2 + q() * .22) * (o.fein || 1)).toFixed(1), fill: C(t > .72 ? pal[3] || pal[2] : t > .5 ? pal[2] : t > .28 ? pal[1] : pal[0]) })); }
+}
+/* Stamm mit Rinde: von (x, yb) bis yt, Breite w unten, w2 oben */
+function stamm(P, svg, x, yb, yt, w, w2, c = '#6a5644', o = {}) {
+  const k = o.k || 0, d = o.dunst || 0, C = v => d ? mischen(v, o.haze || '#b9cfc6', d) : v;
+  P.append(sv('path', { d: `M${x - w / 2} ${yb}C${x - w / 2 + k} ${(yb + yt) / 2} ${x - w2 / 2 + k} ${yt + 10} ${x - w2 / 2 + k} ${yt}H${x + w2 / 2 + k}C${x + w2 / 2 + k} ${yt + 10} ${x + w / 2 + k} ${(yb + yt) / 2} ${x + w / 2} ${yb}Z`, fill: C(c) }));
+  P.append(sv('path', { d: `M${x - w / 2} ${yb}C${x - w / 2 + k} ${(yb + yt) / 2} ${x - w2 / 2 + k} ${yt + 10} ${x - w2 / 2 + k} ${yt}H${x - w2 * .1 + k}C${x - w * .15} ${(yb + yt) / 2} ${x - w * .2} ${yb} ${x - w * .2} ${yb}Z`, fill: C('#ffffff'), 'fill-opacity': .14 }));
+  P.append(sv('path', { d: `M${x + w * .18} ${yb}C${x + w * .2 + k} ${(yb + yt) / 2} ${x + w2 * .2 + k} ${yt + 10} ${x + w2 / 2 + k} ${yt}V${yt}L${x + w / 2} ${yb}Z`, fill: '#000000', 'fill-opacity': .2 }));
+}
+const ast = (P, x0, y0, x1, y1, w, c) => P.append(sv('path', { d: `M${x0} ${y0}Q${(x0 + x1) / 2 + (x1 - x0) * .1} ${(y0 + y1) / 2 + 4} ${x1} ${y1}`, stroke: c, 'stroke-width': w, fill: 'none', 'stroke-linecap': 'round' }));
+const farn = (P, x, y, s, c, q) => { for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * .42 + (q() - .5) * .2, L = s * (.8 + q() * .4), ex = x + Math.cos(a) * L, ey = y + Math.sin(a) * L * .8, mx = x + Math.cos(a) * L * .55, my = y + Math.sin(a) * L * .4 - 2;
+  P.append(sv('path', { d: `M${x} ${y}Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`, stroke: c, 'stroke-width': .7, fill: 'none' }));
+  for (let j = 1; j < 7; j++) { const t = j / 7, px = x + (ex - x) * t, py = y + (ey - y) * t - Math.sin(t * Math.PI) * 3, l = (1 - t) * s * .28 + 1; P.append(sv('path', { d: `M${px.toFixed(1)} ${py.toFixed(1)}l${(-l * .7).toFixed(1)} ${(-l * .5).toFixed(1)}M${px.toFixed(1)} ${py.toFixed(1)}l${(l * .7).toFixed(1)} ${(-l * .5).toFixed(1)}`, stroke: c, 'stroke-width': .9 })); } } };
+const palme = (P, x, y, h, c, q) => { P.append(sv('path', { d: `M${x} ${y}q${(q() - .5) * 4} ${-h / 2} ${(q() - .5) * 3} ${-h}`, stroke: '#6a5a40', 'stroke-width': 1.6, fill: 'none' })); const tx0 = x, ty0 = y - h;
+  for (let i = 0; i < 7; i++) { const a = Math.PI + i * Math.PI / 6 + (q() - .5) * .2, L = h * .45, ex = tx0 + Math.cos(a) * L, ey = ty0 + Math.sin(a) * L * .4 + L * .35;
+    P.append(sv('path', { d: `M${tx0} ${ty0}Q${(tx0 + ex) / 2} ${ty0 - L * .3} ${ex.toFixed(1)} ${ey.toFixed(1)}`, stroke: c, 'stroke-width': 2.2, fill: 'none', 'stroke-linecap': 'round' })); } };
+/* Zebu von der Seite (Blick nach rechts, Füße bei y = 0): Buckel über der Schulter, Wamme, Leierhörner, lange Beine */
+const zebu = (x, y, s, d, c = '#e8e2d4') => { const g = sv('g', { transform: `translate(${x} ${y}) scale(${d * s} ${s})` }), sh = mischen(c, '#2a1e14', .4), lt = mischen(c, '#ffffff', .25);
+  const bein = (bx, w, f) => g.append(sv('path', { d: `M${bx - w} -8.6C${bx - w * .9} -6 ${bx - w * .45} -3.4 ${bx - w * .42} -.6H${bx + w * .42}C${bx + w * .45} -3.4 ${bx + w * .8} -6 ${bx + w} -8.6Z`, fill: f }), sv('path', { d: `M${bx - w * .5} -.8h${w}l.2 .8h${-w * 1.4}Z`, fill: '#1e1610' }));
+  bein(-8.8, 1.25, sh); bein(5.2, 1.15, sh);
+  g.append(sv('path', { d: 'M-12 -10.6C-12.6 -13.6 -11 -15.4 -8.4 -15.6C-4 -15.8 0 -15.4 2.6 -15.8C3.8 -18.6 6.6 -19.4 7.8 -16.8C8.8 -16.2 10 -15.4 10.8 -14.4L11.4 -10.4C10.6 -8.6 9.6 -7.4 8.2 -7.2C4 -7 -2 -7.4 -7 -7.6C-9.6 -7.8 -11.6 -8.6 -12 -10.6Z', fill: c }));
+  g.append(sv('path', { d: 'M-12 -10.6C-12.6 -13.6 -11 -15.4 -8.4 -15.6C-4 -15.8 0 -15.4 2.6 -15.8C3.8 -18.6 6.6 -19.4 7.8 -16.8C5 -16.2 -2 -14.8 -6 -14.2C-9 -13.6 -11 -12.4 -12 -10.6Z', fill: lt, 'fill-opacity': .7 }));
+  g.append(sv('path', { d: 'M-7 -7.6C-2 -7.4 4 -7 8.2 -7.2C9 -7.4 9.6 -7.8 10 -8.4C8 -6.2 3 -6.4 -1 -6.6C-4 -6.8 -6 -7 -7 -7.6Z', fill: sh, 'fill-opacity': .6 }));
+  g.append(sv('path', { d: 'M9.4 -9.6C10 -7.2 10.6 -5.4 9.8 -4.6C9 -5.6 8.6 -7 8.4 -8.4Z', fill: c }));
+  bein(-6.6, 1.35, c); bein(7.6, 1.25, c);
+  g.append(sv('path', { d: 'M10.4 -14.8C11.6 -15.6 13 -15.4 13.8 -14.6L17.6 -10.6C18.2 -9.8 17.8 -8.8 16.8 -8.7C15.6 -8.6 14.2 -9.2 13.2 -10L10.8 -12.2Z', fill: c }), sv('path', { d: 'M17.6 -10.6C18.2 -9.8 17.8 -8.8 16.8 -8.7L16.2 -9.6Z', fill: '#3a2a22' }), sv('circle', { cx: 14.4, cy: -12.6, r: .42, fill: '#14100c' }));
+  g.append(sv('path', { d: 'M12.6 -14.6C12.2 -16.4 12.8 -18.2 14.2 -19M13.6 -14.8C14.2 -16.6 15.6 -17.6 16.8 -17.4', stroke: '#e6dcc4', 'stroke-width': .75, fill: 'none', 'stroke-linecap': 'round' }), sv('path', { d: 'M12.8 -13.6L10.4 -13.2L12.2 -12.4Z', fill: sh }));
+  g.append(sv('path', { d: 'M-12 -10.8C-13.2 -9 -13.4 -6.4 -13 -3.4', stroke: c, 'stroke-width': .6, fill: 'none' }), sv('path', { d: 'M-13 -3.6l-.7 1.8l1.3 -.3Z', fill: '#1e1610' }));
+  return g; };
+const ziege = (x, y, s, d, c = '#6a4a32') => sv('g', { transform: `translate(${x} ${y}) scale(${d * s} ${s})` },
+  sv('path', { d: 'M-4.4 -3.4V0M-3 -3.4V0M2.6 -3.4V0M3.8 -3.4V0', stroke: mischen(c, '#000000', .3), 'stroke-width': .8 }),
+  sv('path', { d: 'M-5 -3.6C-5.6 -5.4 -4.6 -6.8 -2.6 -6.8H3C4.4 -6.8 5 -6 5 -4.8C5 -3.6 4.2 -3 3 -3.2H-3.4C-4.2 -3.2 -4.8 -3.2 -5 -3.6Z', fill: c }),
+  sv('path', { d: 'M4 -6.2L6.2 -9.4C6.8 -10 7.8 -9.8 8 -9L8.4 -7.8C8.2 -7.2 7.4 -7.2 7 -7.6L5.2 -5Z', fill: c }), sv('path', { d: 'M6.6 -9.6Q6.4 -10.8 5.6 -11.2', stroke: '#3a2a1a', 'stroke-width': .5, fill: 'none' }), sv('path', { d: 'M7.6 -7.4l-.2 1.4', stroke: mischen(c, '#000000', .3), 'stroke-width': .5 }), sv('path', { d: 'M-5 -5.8l-1 -1.6', stroke: c, 'stroke-width': .9, 'stroke-linecap': 'round' }));
+
+
 /* ---------- Ein Schultag: Dorf in Malawi, Markt in Niamey, Bayern ---------- */
 const TAG = {
   Chikondi: [[0, 5, 'Schlaf'], [5, 6, 'Wasser'], [6, 7, 'Weg'], [7, 12.5, 'Schule'], [12.5, 13.5, 'Weg'], [13.5, 16, 'Feld'], [16, 17, 'Wasser'], [17, 19, 'Kochen'], [19, 20, 'Lernen'], [20, 24, 'Schlaf']],
@@ -2157,7 +2200,7 @@ function tagBand(g, x, y, w, name, label) {
   [0, 6, 12, 18, 24].forEach(h => g.append(sv('path', { d: `M${X(h)} ${y + 15}v3`, stroke: '#c8d2ea', 'stroke-width': .7 }), tx(X(h), y + 26, `${h} Uhr`, { s: 6.8, a: 'middle', c: '#9aa7c7' })));
   let lx = x; [...new Set(D.map(d => d[2]))].forEach(t => { g.append(sv('rect', { x: lx, y: y + 32, width: 9, height: 8, rx: 1.5, fill: TAGC[t] }), tx(lx + 12, y + 39, t, { s: 7.3, c: '#dfe5f5' })); lx += 20 + t.length * 4.3; });
 }
-const huette = (x, y, w, h, o = {}) => { const g = sv('g', { transform: `translate(${x} ${y})` }), wall = o.wall || '#a8553a', roof = o.blech ? '#9aa3ad' : '#c9a45e';
+const lehmhaus = (x, y, w, h, o = {}) => { const g = sv('g', { transform: `translate(${x} ${y})` }), wall = o.wall || '#a8553a', roof = o.blech ? '#9aa3ad' : '#c9a45e';
   g.append(sv('ellipse', { cx: w / 2 + 6, cy: 1, rx: w / 2 + 10, ry: 3, fill: '#2a1a10', 'fill-opacity': .25 }));
   g.append(sv('rect', { x: 0, y: -h, width: w, height: h, fill: wall }), sv('rect', { x: w * .62, y: -h, width: w * .38, height: h, fill: '#000', 'fill-opacity': .14 }));
   for (let r = 1; r < h / 3; r++) g.append(sv('path', { d: `M0 ${-r * 3}H${w}`, stroke: '#7a3a24', 'stroke-width': .35, 'stroke-opacity': .5 }));
@@ -2183,40 +2226,75 @@ class Alltag {
     const g = this.g, svg = this.svg, n = this.names[this.k], q = RNG(n === 'Moussa' ? 41 : 17); g.innerHTML = '';
     const P = sv('g', { 'clip-path': rbox(svg, 'alc', 12, 10, 396, 160, 8) }); g.append(P);
     if (n === 'Chikondi') {
-      P.append(sv('rect', { x: 0, y: 0, width: 420, height: 120, fill: ART.lin(svg, 'mwhim', [[0, '#5f93cf'], [1, '#d9e6ee']]) }));
-      P.append(sv('path', { d: 'M0 92Q60 62 120 80T250 70T420 84V110H0Z', fill: '#8fa3b8' }), sv('path', { d: 'M0 100Q90 84 170 96T420 94V120H0Z', fill: '#7f9a70' }));
-      P.append(sv('path', { d: 'M0 104H420V180H0Z', fill: ART.lin(svg, 'mwboden', [[0, '#b97a4a'], [1, '#c98a58']]) }), ART.tex(svg, 'M0 104H420V180H0Z', 'acker', .25));
-      for (let i = 0; i < 60; i++) { const x = q() * 140, y = 106 + q() * 18; P.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}v-${(6 + q() * 5).toFixed(1)}M${x.toFixed(1)} ${(y - 4).toFixed(1)}l-3 -2M${x.toFixed(1)} ${(y - 6).toFixed(1)}l3 -2`, stroke: q() < .5 ? '#7a9a3a' : '#8aa848', 'stroke-width': .8 })); }
-      P.append(huette(232, 120, 34, 16), huette(292, 118, 30, 14, { blech: 1, solar: 1 }), huette(176, 116, 24, 11, { wall: '#9a4e34' }));
-      P.append(ART.tree(368, 136, 2.1, ['#2f6a3a', '#3f8448', '#5aa05a']));
-      P.append(sv('path', { d: 'M150 180Q170 150 230 132T330 120', stroke: '#d9a878', 'stroke-width': 14, fill: 'none', 'stroke-opacity': .55 }));
-      // Handpumpe auf Betonplatte
-      P.append(sv('ellipse', { cx: 128, cy: 160, rx: 34, ry: 8, fill: '#b9b4aa' }), sv('ellipse', { cx: 128, cy: 158.5, rx: 34, ry: 8, fill: '#cfcac0' }), sv('ellipse', { cx: 128, cy: 158.5, rx: 22, ry: 5, fill: '#8aa9c4', 'fill-opacity': .45 }));
-      P.append(sv('rect', { x: 124, y: 112, width: 8, height: 46, fill: '#4a6f9a' }), sv('rect', { x: 129, y: 112, width: 3, height: 46, fill: '#000', 'fill-opacity': .18 }), sv('rect', { x: 121, y: 108, width: 14, height: 7, rx: 1.5, fill: '#3a5a82' }));
+      // Himmel, Hügel mit Miombo-Wald im Dunst, rote Lateriterde, Maisfelder, Lehmziegelhäuser, Mangobaum, Brunnen
+      P.append(sv('rect', { x: 0, y: 0, width: 420, height: 130, fill: ART.lin(svg, 'mwhim', [[0, '#5a8fcf'], [1, '#dbe7ef']]) }));
+      [[300, 30, 1.2], [110, 44, .9]].forEach(([x, y, s]) => { for (let i = 0; i < 8; i++) { const a = q() * Math.PI, r = q(); P.append(sv('circle', { cx: x + Math.cos(a) * 24 * s * r, cy: y - Math.sin(a) * 9 * s * r, r: (6 + q() * 6) * s, fill: q() < .4 ? '#e8eef4' : '#ffffff' })); } P.append(sv('ellipse', { cx: x, cy: y + 4 * s, rx: 26 * s, ry: 3.4 * s, fill: '#cdd6e0' })); });
+      P.append(sv('path', { d: 'M0 96Q50 70 110 84Q160 62 230 78Q300 58 360 76Q395 70 420 80V112H0Z', fill: '#8fa6b8' }));
+      for (let i = 0; i < 260; i++) { const x = q() * 420, top = 86 - 14 * Math.sin(x / 70) * .6, y = top + 6 + q() * 18; P.append(sv('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: (1.4 + q() * 1.6).toFixed(1), ry: (1 + q()).toFixed(1), fill: ['#6f8a78', '#7a9484', '#647e6e'][Math.floor(q() * 3)], 'fill-opacity': .7 })); }
+      P.append(sv('path', { d: 'M0 104Q120 96 220 102T420 100V180H0Z', fill: ART.lin(svg, 'mwboden', [[0, '#b8723e'], [1, '#c98552']]) }), ART.tex(svg, 'M0 104H420V180H0Z', 'acker', .22));
+      // Maisfeld hinten links: Pflanzen mit Fahnen, unregelmäßig
+      for (let r = 0; r < 5; r++) { const y = 108 + r * 5 + r * r * .4, h = 7 + r * 3; for (let x = 4 + q() * 6; x < 150 - r * 12; x += 5 + r + q() * 4) { const k = (q() - .5) * 2; P.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}q${k} ${-h / 2} ${k * 1.4} ${-h}`, stroke: '#5a8a2e', 'stroke-width': .5 + r * .14 }));
+          for (let b = 0; b < 3; b++) { const yy = y - h * (.25 + b * .22), d = b % 2 ? 1 : -1; P.append(sv('path', { d: `M${(x + k * .3).toFixed(1)} ${yy.toFixed(1)}q${d * h * .2} ${-h * .1} ${d * h * .36} ${h * .08}`, stroke: q() < .5 ? '#6a9a3a' : '#7aaa44', 'stroke-width': .4 + r * .12, fill: 'none' })); }
+          P.append(sv('path', { d: `M${(x + k * 1.4).toFixed(1)} ${(y - h).toFixed(1)}l-.8 -2M${(x + k * 1.4).toFixed(1)} ${(y - h).toFixed(1)}l.8 -2`, stroke: '#c9b46a', 'stroke-width': .5 })); } }
+      // Häuser: Lehmziegel mit Walmdach aus Stroh, eines mit Wellblech und Solarmodul, Speicherkorb
+      const haus = (x, y, w, h, blech) => { const r = w * .18;
+        P.append(sv('ellipse', { cx: x + w / 2 + 4, cy: y + 1, rx: w * .62, ry: 2.4, fill: '#3a2014', 'fill-opacity': .3 }));
+        P.append(sv('rect', { x, y: y - h, width: w, height: h, fill: '#a8563a' }), sv('rect', { x: x + w * .66, y: y - h, width: w * .34, height: h, fill: '#000', 'fill-opacity': .16 }));
+        for (let k = 1; k < h / 2.2; k++) P.append(sv('path', { d: `M${x} ${y - k * 2.2}H${x + w}`, stroke: '#7a3a24', 'stroke-width': .3, 'stroke-opacity': .55 }));
+        P.append(sv('rect', { x: x + w * .4, y: y - h * .66, width: w * .16, height: h * .66, fill: '#3a2216' }), sv('rect', { x: x + w * .12, y: y - h * .72, width: w * .14, height: h * .26, fill: '#2a1a12' }));
+        if (blech) { P.append(sv('path', { d: `M${x - 3} ${y - h + 1}L${x + w * .5} ${y - h - h * .5}L${x + w + 3} ${y - h + 1}Z`, fill: '#a8b2ba' }), sv('path', { d: `M${x + w * .5} ${y - h - h * .5}L${x + w + 3} ${y - h + 1}H${x + w * .5}Z`, fill: '#000', 'fill-opacity': .14 }));
+          for (let k = 0; k < 12; k++) P.append(sv('path', { d: `M${x - 3 + k * (w + 6) / 12} ${y - h + 1}L${x + w * .5} ${y - h - h * .5}`, stroke: '#7d8890', 'stroke-width': .35 }));
+          P.append(sv('path', { d: `M${x + w * .58} ${y - h - h * .2}l9 -2.4l2.4 4.6l-9 2.4Z`, fill: '#243a64', stroke: '#c8d2ea', 'stroke-width': .35 })); }
+        else { const roof = `M${x - r} ${y - h + 1.4}L${x + w * .22} ${y - h - h * .62}H${x + w * .78}L${x + w + r} ${y - h + 1.4}Z`; P.append(sv('path', { d: roof, fill: '#c9a45e' }), sv('path', { d: `M${x + w * .78} ${y - h - h * .62}L${x + w + r} ${y - h + 1.4}H${x + w * .6}Z`, fill: '#000', 'fill-opacity': .15 }));
+          for (let k = 0; k < 22; k++) { const t = k / 21, bx = x - r + t * (w + 2 * r), tx2 = x + w * .22 + t * w * .56; P.append(sv('path', { d: `M${bx.toFixed(1)} ${(y - h + 1.4).toFixed(1)}L${tx2.toFixed(1)} ${(y - h - h * .62).toFixed(1)}`, stroke: '#9a7a3a', 'stroke-width': .3, 'stroke-opacity': .6 })); }
+          P.append(sv('path', { d: `M${x - r} ${y - h + 1.4}H${x + w + r}`, stroke: '#8a6a32', 'stroke-width': .9 })); } };
+      haus(226, 124, 32, 15, 0); haus(288, 121, 28, 13, 1); haus(170, 118, 22, 10, 0);
+      P.append(sv('path', { d: 'M266 126v-6M272 126v-6M278 126v-6', stroke: '#5a3a24', 'stroke-width': .8 }), sv('ellipse', { cx: 272, cy: 114, rx: 7, ry: 6.4, fill: '#b8925a' }), sv('path', { d: 'M265 114h14M265.6 111h12.8M266 117h12', stroke: '#8a6a3a', 'stroke-width': .4 }), sv('path', { d: 'M263 110L272 99L281 110Z', fill: '#c9a45e' }));
+      // Mangobaum
+      stamm(P, svg, 372, 140, 104, 6, 3.4, '#5a4636'); ast(P, 372, 110, 356, 92, 2.2, '#5a4636'); ast(P, 372, 108, 390, 90, 2.2, '#5a4636');
+      P.append(sv('ellipse', { cx: 374, cy: 141, rx: 34, ry: 4, fill: '#3a2014', 'fill-opacity': .3 })); krone(P, 372, 82, 36, 28, ['#173a22', '#22502e', '#2f6a3a', '#4f8a4a'], q, { n: 90 });
+      P.append(sv('path', { d: 'M150 180Q170 150 230 132T330 122', stroke: '#d9a878', 'stroke-width': 14, fill: 'none', 'stroke-opacity': .5 }));
+      // Handpumpe auf Betonplatte mit Ablaufrinne
+      P.append(sv('path', { d: 'M150 162L190 170L192 166L154 158Z', fill: '#a9a49a' }), sv('ellipse', { cx: 128, cy: 160, rx: 34, ry: 8, fill: '#b9b4aa' }), sv('ellipse', { cx: 128, cy: 158.5, rx: 34, ry: 8, fill: '#d2cdc2' }), sv('ellipse', { cx: 126, cy: 159, rx: 20, ry: 4.4, fill: '#8aa9c4', 'fill-opacity': .4 }));
+      P.append(sv('rect', { x: 124, y: 112, width: 8, height: 46, fill: '#4a6f9a' }), sv('rect', { x: 124, y: 112, width: 2.4, height: 46, fill: '#ffffff', 'fill-opacity': .22 }), sv('rect', { x: 129, y: 112, width: 3, height: 46, fill: '#000', 'fill-opacity': .2 }), sv('rect', { x: 121, y: 108, width: 14, height: 7, rx: 1.5, fill: '#3a5a82' }));
       P.append(sv('path', { d: 'M132 111L168 100', stroke: '#3a5a82', 'stroke-width': 3.2, 'stroke-linecap': 'round' }), sv('path', { d: 'M124 128h-11v4', stroke: '#3a5a82', 'stroke-width': 3, fill: 'none' }));
       [[96, 166, 1.05], [84, 170, 1.1, '#e2a91a'], [104, 172, 1.15], [70, 168, 1, '#3f8fd6']].forEach(([x, y, s, c]) => P.append(kanister(x, y, s, c)));
       P.append(figur(300, 136, 1.12, { c: '#d06a3a', top: 'tshirt', bottom: 'lang', pants: '#3a4a6a', skin: '#5a3a28', hairC: '#1a1210', armL: 'locker', armR: 'haengen', tilt: -3, shoe: '#6a4a2a' }));
       P.append(kanister(186, 176, 1.25), figur(206, 178, 1.72, { c: '#2f8a8a', top: 'tshirt', bottom: 'rock', pants: '#c2504a', skin: '#6b4430', hair: 'bob', hairC: '#1a1210', armL: 'haengen', armR: 'locker', tilt: 4, shoe: '#d9cfb8' }));
       P.append(sv('rect', { x: 18, y: 18, width: 168, height: 30, rx: 6, fill: '#0f1838', 'fill-opacity': .72 }), tx(26, 31, 'Chikondi, 13, Dorf in Malawi', { s: 9, w: 700, c: '#ffc52e' }), tx(26, 43, 'Das Wasser kommt von der Pumpe.', { s: 7.8, c: '#f1f4fc' }));
     } else if (n === 'Moussa') {
-      P.append(sv('rect', { x: 0, y: 0, width: 420, height: 130, fill: ART.lin(svg, 'nihim', [[0, '#b9c6d0'], [1, '#e9dcc0']]) }));
-      P.append(sv('circle', { cx: 330, cy: 36, r: 14, fill: '#fff3d6', 'fill-opacity': .8 }));
-      [[0, 70, 80, 60], [70, 82, 70, 48], [300, 76, 120, 54]].forEach(([x, y, w, h], i) => { P.append(sv('rect', { x, y, width: w, height: h, fill: ['#c99a64', '#d4a872', '#bf8e5a'][i] })); for (let j = 0; j < 4; j++) P.append(sv('rect', { x: x + 6 + j * w / 4, y: y + 12, width: 6, height: 9, fill: '#5a3a24' })); P.append(sv('path', { d: `M${x} ${y}h${w}`, stroke: '#9a6e40', 'stroke-width': 2 })); });
-      P.append(ART.tree(240, 124, 1.9, ['#4f6a32', '#62803e', '#86a050']));
-      P.append(sv('path', { d: 'M0 122H420V180H0Z', fill: ART.lin(svg, 'nisand', [[0, '#d8b98a'], [1, '#c9a676']]) }), ART.tex(svg, 'M0 122H420V180H0Z', 'acker', .2));
-      // Moped mit Tank, Sitzbank und Motor
-      P.append(sv('g', { transform: 'translate(350 158)' }, sv('ellipse', { cx: 2, cy: 8, rx: 30, ry: 3, fill: '#000', 'fill-opacity': .2 }),
+      // dunstiger Harmattan-Himmel, Lehmhäuser mit Flachdach, Brüstung und Wasserspeiern, Neembaum, sandige Straße
+      P.append(sv('rect', { x: 0, y: 0, width: 420, height: 130, fill: ART.lin(svg, 'nihim', [[0, '#aebccb'], [1, '#e8dcc2']]) }));
+      P.append(sv('circle', { cx: 330, cy: 36, r: 12, fill: '#fff6dc', 'fill-opacity': .85 }), sv('circle', { cx: 330, cy: 36, r: 26, fill: '#fff6dc', 'fill-opacity': .18 }));
+      const bau = (x, y, w, h, c) => { P.append(sv('rect', { x, y: y - h, width: w, height: h, fill: c }), ART.tex(svg, `M${x} ${y - h}h${w}v${h}h${-w}Z`, 'acker', .18));
+        P.append(sv('path', { d: `M${x} ${y - h}h${w}v3h${-w}Z`, fill: mischen(c, '#5a3a1a', .2) }));
+        for (let k = 0; k < Math.floor(w / 22); k++) P.append(sv('path', { d: `M${x + 10 + k * 22} ${y - h + 2}l7 1.6`, stroke: '#6a4a2a', 'stroke-width': 1.6, 'stroke-linecap': 'round' }));
+        for (let k = 0; k < Math.floor(w / 18); k++) { const wx = x + 8 + k * 18 + (k % 2) * 3; P.append(sv('rect', { x: wx, y: y - h * .7, width: 6, height: 8, fill: '#3a2818' }), sv('rect', { x: wx - .6, y: y - h * .7 + 8, width: 7.2, height: 1.2, fill: mischen(c, '#ffffff', .2) })); }
+        P.append(sv('rect', { x: x + w * .7, y: y - h, width: w * .3, height: h, fill: '#000', 'fill-opacity': .1 })); };
+      bau(0, 124, 84, 54, '#c99a64'); bau(78, 122, 64, 40, '#d6aa74'); bau(296, 124, 124, 50, '#bf8e5a');
+      stamm(P, svg, 244, 124, 92, 4.4, 2.6, '#5a4838'); ast(P, 244, 96, 232, 80, 1.6, '#5a4838'); ast(P, 244, 94, 258, 80, 1.6, '#5a4838');
+      krone(P, 244, 70, 30, 22, ['#24402a', '#2f5a34', '#3f723e', '#6a944e'], q, { n: 70 });
+      P.append(sv('path', { d: 'M0 122H420V180H0Z', fill: ART.lin(svg, 'nisand', [[0, '#dcbf90'], [1, '#c9a676']]) }), ART.tex(svg, 'M0 122H420V180H0Z', 'acker', .2));
+      for (let i = 0; i < 30; i++) { const x = q() * 420, y = 128 + q() * 50; P.append(sv('path', { d: `M${x.toFixed(1)} ${y.toFixed(1)}q4 -1 8 0`, stroke: '#b8925e', 'stroke-width': .5, fill: 'none' })); }
+      // Moped
+      P.append(sv('g', { transform: 'translate(354 160)' }, sv('ellipse', { cx: 2, cy: 8, rx: 30, ry: 3, fill: '#000', 'fill-opacity': .2 }),
         sv('circle', { cx: -18, cy: 0, r: 8, fill: '#1e1e1e' }), sv('circle', { cx: 20, cy: 0, r: 8, fill: '#1e1e1e' }), sv('circle', { cx: -18, cy: 0, r: 3.2, fill: '#9aa3ad' }), sv('circle', { cx: 20, cy: 0, r: 3.2, fill: '#9aa3ad' }),
         sv('path', { d: 'M-18 0L-8 -6H8L20 0', stroke: '#5a5a5a', 'stroke-width': 2.2, fill: 'none' }), sv('rect', { x: -8, y: -10, width: 14, height: 8, rx: 2, fill: '#6a6f78' }),
         sv('path', { d: 'M-16 -12Q-10 -20 0 -16L4 -12H-16Z', fill: '#c2255c' }), sv('rect', { x: -22, y: -16, width: 14, height: 4, rx: 2, fill: '#1a1a1a' }),
         sv('path', { d: 'M4 -14L14 -24M10 -26h8', stroke: '#3a3a3a', 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }), sv('path', { d: 'M14 -18Q22 -14 20 -4', stroke: '#c2255c', 'stroke-width': 3, fill: 'none' })));
-      // Moussa hinter dem Stand, Kundin davor
+      // Moussa hinter dem Stand: Mattendach auf Holzstangen, Tisch, Zwiebeln und Tomaten, Säcke
       P.append(figur(196, 160, 1.7, { c: '#e8e2d2', top: 'lang', bottom: 'lang', pants: '#4a5a7a', skin: '#4a3022', hairC: '#120c08', armL: 'locker', armR: 'haengen', tilt: -2, shoe: '#3a2a1a' }));
-      P.append(sv('path', { d: 'M136 52L264 46L260 58L140 64Z', fill: '#2f6ab0' }), sv('path', { d: 'M140 58V172M258 52V170', stroke: '#6a4a2a', 'stroke-width': 2.4 }));
-      P.append(sv('rect', { x: 140, y: 132, width: 118, height: 8, fill: '#8a6a44' }), sv('rect', { x: 144, y: 140, width: 110, height: 34, fill: '#7a5a38' }));
-      const haufen = (cx, cy, c, n, r) => { for (let i = 0; i < n; i++) { const a = q() * Math.PI, rr = q() * 12; P.append(sv('circle', { cx: (cx + Math.cos(a) * rr * 1.4).toFixed(1), cy: (cy - Math.sin(a) * rr * .6).toFixed(1), r: r + q(), fill: c, stroke: '#00000033', 'stroke-width': .4 })); } };
-      haufen(170, 132, '#9a3a5a', 22, 3.4); haufen(206, 132, '#d94c3d', 18, 3.2); haufen(238, 132, '#b8466a', 16, 3.4);
+      P.append(sv('path', { d: 'M134 52L266 46L262 58L138 64Z', fill: '#c9a45e' }));
+      for (let k = 0; k < 26; k++) P.append(sv('path', { d: `M${136 + k * 5} ${52 - k * .22}l-.6 ${11.6}`, stroke: '#9a7a3a', 'stroke-width': .5 }));
+      P.append(sv('path', { d: 'M140 58V172M258 52V170', stroke: '#6a4a2a', 'stroke-width': 2.4 }));
+      P.append(sv('rect', { x: 140, y: 132, width: 118, height: 6, fill: '#8a6a44' }), sv('rect', { x: 144, y: 138, width: 110, height: 36, fill: '#6a4a30' }));
+      for (let k = 0; k < 8; k++) P.append(sv('path', { d: `M${144 + k * 14} 138v36`, stroke: '#4a3220', 'stroke-width': .5 }));
+      const haufen = (cx, cy, c1, c2, n, r) => { for (let i = 0; i < n; i++) { const a = q() * Math.PI, rr = q() * 12, x = cx + Math.cos(a) * rr * 1.4, y = cy - Math.sin(a) * rr * .6, rad = r + q();
+          P.append(sv('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: rad.toFixed(1), fill: q() < .5 ? c1 : c2 }), sv('circle', { cx: (x - rad * .35).toFixed(1), cy: (y - rad * .35).toFixed(1), r: (rad * .35).toFixed(1), fill: '#ffffff', 'fill-opacity': .25 })); } };
+      haufen(170, 132, '#8a2a4a', '#a8405e', 22, 3.4); haufen(206, 132, '#d94c3d', '#c23a2c', 18, 3.2); haufen(238, 132, '#9a3456', '#b8466a', 16, 3.4);
+      [[120, 172, '#d8c8a4'], [270, 172, '#cdbb94']].forEach(([x, y, c]) => P.append(sv('path', { d: `M${x - 9} ${y}Q${x - 11} ${y - 14} ${x - 6} ${y - 20}H${x + 6}Q${x + 11} ${y - 14} ${x + 9} ${y}Z`, fill: c }), sv('ellipse', { cx: x, cy: y - 20, rx: 6, ry: 2, fill: '#9a3456' })));
       P.append(figur(84, 178, 1.76, { c: '#6a4fb0', top: 'tshirt', bottom: 'rock', pants: '#e8b23a', skin: '#5a3a28', hair: 'lang', hairC: '#1a120c', armL: 'haengen', armR: 'locker', tilt: 3, shoe: '#c9a06a' }));
+      P.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#e8d2a8', 'fill-opacity': .08 }));
       P.append(sv('rect', { x: 18, y: 18, width: 186, height: 30, rx: 6, fill: '#0f1838', 'fill-opacity': .72 }), tx(26, 31, 'Moussa, 14, Niamey (Niger)', { s: 9, w: 700, c: '#ffc52e' }), tx(26, 43, 'Nachmittags hilft er am Marktstand.', { s: 7.8, c: '#f1f4fc' }));
     } else {
       P.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#1c2a52' }), tx(210, 90, 'Und euer Schultag?', { s: 16, w: 700, a: 'middle', f: 'display', c: '#ffc52e' }), tx(210, 110, 'Vergleicht die drei Bänder unten.', { s: 9, a: 'middle', c: '#c8d2ea' }));
