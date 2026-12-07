@@ -2178,6 +2178,8 @@ function robotGrid(ctx, o) {
     if (!q.length) onEnd(P);
     return r; };
   s.run = cmds => s.play(gxFromCmds(cmds));
+  /* einzelne Ereignisse anhängen, ohne zurückzusetzen (Beispiel zum Durchklicken) */
+  s.feed = (evs, pnl) => { panel = pnl || panel; evs.forEach(e => q.push(Object.assign({}, e, { line: null }))); };
   s.reset = reset; s.status = st; s.geo = { x0, y0, W, H, u }; s.world = o;
   return s;
 }
@@ -2561,6 +2563,61 @@ function outCode(o) {
   const go = () => { new MutationObserver(kick).observe(document.body, { childList: true, subtree: true }); addEventListener('resize', kick); kick(); };
   if (document.body) go(); else addEventListener('DOMContentLoaded', go);
 })();
+
+/* ---------- Beispiel zum Durchklicken (07.12.2026) ----------
+   Ein fertiges Programm Zeile für Zeile ausführen: Zeilenmarke, Roboter, Zähler und ein Satz, was gerade passiert.
+   pyStepper(ctx, src, welt, { say(step) → Satz, count: 'S' (zählt Schritte) }) – am Ende ctx.zeigFertig(). */
+function pyStepper(ctx, src, w, o = {}) {
+  const g = robotGrid(ctx, Object.assign({ u: 38, quiet: true }, w)); ctx.grid = g;
+  const p = code(ctx, src.split('\n'), { lh: o.lh || 20, fs: o.fs || 13.5, label: 'Python-Programm' }); ctx.code = p;
+  const r = pyRobot(src, w), ev = r.ev.slice(), T = [];
+  r.r.steps.forEach(st => { if (st.err) return; const e = []; while (ev.length && ev[0].line === st.line) e.push(ev.shift()); T.push({ line: st.line, loop: st.loop, check: st.check, ev: e }); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = 0, n = 0;
+  const say = t => { const e = t.ev.find(x => x.a !== 'C'), c = t.ev.find(x => x.a === 'C');
+    if (o.say) { const x = o.say(t, n); if (x) return x; }
+    if (t.loop) return `Durchlauf ${t.loop}: Die eingerückten Zeilen kommen jetzt dran.`;
+    if (t.check != null) return `${c ? c.badge[0].toUpperCase() + c.badge.slice(1) : 'Bedingung geprüft'}: Die Bedingung ist ${t.check ? 'wahr' : 'falsch'}.`;
+    if (e && e.a === 'S') return `schritt(): ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
+    if (e && e.a === 'L') return 'links(): eine Vierteldrehung nach links.';
+    if (e && e.a === 'R') return 'rechts(): eine Vierteldrehung nach rechts.';
+    if (e && e.a === 'P') return 'aufheben(): Das Paket wird geladen.';
+    return 'Diese Zeile ist ausgeführt.'; };
+  const show = () => { info.textContent = k === 0 ? 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.' : k >= T.length ? `Fertig. ${o.ende || ''}` : ''; };
+  const next = () => { if (k >= T.length) return; const t = T[k++]; if (t.ev.some(x => x.a === 'S')) n++;
+    const c = t.ev.find(x => x.a === 'C'); p.mark(t.line, t.loop ? t.loop : t.check != null ? (t.check ? 'wahr' : 'falsch') : '', t.check === true ? 'ok' : t.check === false ? 'no' : '');
+    g.feed(t.ev.filter(x => x.a !== 'C')); info.textContent = say(t);
+    if (k >= T.length) { b1.hidden = true; ctx.later(() => { info.textContent = `Fertig. ${o.ende || ''}`; if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+  const b1 = gxBtn(ctx, 'Nächste Zeile', next);
+  gxBtn(ctx, 'Von vorn', () => { k = 0; n = 0; g.reset(); p.mark(-1); b1.hidden = false; show(); });
+  show(); return g;
+}
+/* Aufgabe „Beispiel“: fertig, wenn das Beispiel ganz durchgeklickt ist; volle Punkte für das Mitdenken */
+Task.zeig = o => ctx => {
+  let over = false;
+  ctx.ui.append(el('p', { class: 'zg-hint', text: o.hint || 'Tippe das Beispiel bis zum Ende durch.' }));
+  ctx.zeigFertig = () => { if (over || ctx.locked) return; over = true; ctx.finish(ctx.max, T(o.ok), 'ok'); };
+};
+(function () { if (document.getElementById('gx-zg')) return; const st = document.createElement('style'); st.id = 'gx-zg'; st.textContent = `
+.zg-info{min-height:2.6em;margin:.35rem .2rem 0;font:600 .95rem/1.3 var(--f-body,sans-serif);color:#ffe08a}
+.zg-hint{margin:.2rem 0;color:var(--ink2,#b9c3dc);font-size:.95rem}`; document.head.append(st); })();
+/* Beispiel in Teilen: jeder Tipp auf „Nächster Teil“ blendet Gruppen ein (zeige) oder aus (weg), führt tu() aus und zeigt den Satz t.
+   zeigTeile(ctx, [{ t, zeige: [g], weg: [g], tu() }], { start, reset() }) – am Ende ctx.zeigFertig(). Gruppe: zg(s). */
+function zg(s) { const g = sv('g'); s.append(g); return g; }
+function zeigTeile(ctx, teile, o = {}) {
+  const G = new Set(); teile.forEach(t => [...(t.zeige || []), ...(t.weg || [])].forEach(g => G.add(g)));
+  const anfang = new Map(); G.forEach(g => { g.style.transition = 'opacity .45s'; anfang.set(g, teile.some(t => (t.weg || []).includes(g)) && !teile.some(t => (t.zeige || []).includes(g)) ? 1 : 0); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = -1, b = null;
+  const start = () => { k = -1; G.forEach(g => { g.style.opacity = anfang.get(g); }); if (o.reset) o.reset(); info.textContent = o.start || 'Tippe auf „Nächster Teil“.'; if (b) b.hidden = false; if (typeof refit === 'function') refit(); };
+  const go = () => { if (k >= teile.length - 1) return; const t = teile[++k];
+    (t.zeige || []).forEach(g => { g.style.opacity = 1; }); (t.weg || []).forEach(g => { g.style.opacity = 0; }); if (t.tu) t.tu(); info.innerHTML = t.t;
+    if (k === teile.length - 1) { b.hidden = true; ctx.later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 600); }
+    if (typeof refit === 'function') refit(); };
+  b = gxBtn(ctx, 'Nächster Teil', go); gxBtn(ctx, 'Von vorn', start); start();
+}
+/* Gegenstand gleitend an einen Ort schieben (CSS-Übergang auf dem SVG-Element) */
+function zgZu(g, x, y, s = .8) { g.style.transition = `transform ${s}s cubic-bezier(.3,.7,.3,1), opacity .45s`; g.style.transform = `translate(${x}px, ${y}px)`; }
 
 /* Menschenfiguren: Bausteine wortgleich aus bio5-mensch.html (bio-common.js), nach claude/menschenfiguren-anleitung.md; eigener Namensraum MF */
 const MF = (() => {
@@ -3292,6 +3349,9 @@ function lock(s, x, y, cls) { const sh = sv('path', { class: 'bk ' + (cls || 'y'
 .kmwob{animation:kmWob .45s ease-in-out 2;transform-box:fill-box;transform-origin:50% 100%}
 .kmt{transition:transform .8s cubic-bezier(.2,.8,.2,1),opacity .5s}
 @media (prefers-reduced-motion:reduce){.kmpop,.kmglow,.kmwob{animation:none}.kmt{transition:none}}`; document.head.append(st); })();
+function kmBrief(s, x, y, col = '#ffc52e') { const g = sv('g'); g.append(sv('rect', { x: -10, y: -7, width: 20, height: 14, rx: 2, fill: col, stroke: '#0d1630', 'stroke-width': 1.2 }), sv('path', { d: 'M-10 -7L0 1L10 -7', fill: 'none', stroke: '#0d1630', 'stroke-width': 1.2 })); g.style.transform = `translate(${x}px, ${y}px)`; s.append(g); return g; }
+function kmHin(g, x, y) { g.style.transition = 'none'; g.style.transform = `translate(${x}px, ${y}px)`; }
+function kmZeichen(g, x, y, gut) { g.append(sv('circle', { cx: x, cy: y, r: 10, fill: gut ? '#4fd494' : '#ff8a80' }), sv('path', { d: gut ? `M${x - 5} ${y}l3.5 3.5l6.5 -7` : `M${x - 5} ${y - 5}l10 10M${x + 5} ${y - 5}l-10 10`, fill: 'none', stroke: '#0d1630', 'stroke-width': 2.4, 'stroke-linecap': 'round' })); }
 function kmCheck(s, x, y, ok = true) { const g = sv('g', { class: 'kmpop' }); g.append(sv('circle', { cx: x, cy: y, r: 10, fill: ok ? '#4fd494' : '#ff8a80' }), sv('path', { d: ok ? `M${x - 5} ${y}l3.5 3.5l6.5 -7` : `M${x - 4} ${y - 4}l8 8m0 -8l-8 8`, fill: 'none', stroke: '#0d1630', 'stroke-width': 2.4, 'stroke-linecap': 'round' })); s.append(g); return g; }
 function HERO(host) {
   const s = sv('svg', { viewBox: '0 0 420 170', class: 'board fd', role: 'img', 'aria-label': 'Auf einem Handy erscheinen nacheinander Nachrichten; daneben schließt sich ein Schloss' }); host.append(s);
@@ -3320,6 +3380,25 @@ const COURSE = [
         done: ctx => { const g = sv('g', { class: 'kmt' }); box(g, 120, 24, 90, 56, 'fill-y', 4); ctx.s.append(g); gxLater(ctx, () => g.style.transform = 'translate(260px,-14px) scale(.45)', 80); }
       },
       {
+        id: 'k0b', pts: 1,
+        q: 'Beispiel: Lea schreibt in eine Gruppe. Tippe dich durch und verfolge, wohin die Nachricht wandert.',
+        scene: ctx => { const s = board(ctx, 420, 180, 'Eine Nachricht geht vom Handy über den Server des Anbieters an drei Gruppenmitglieder');
+          const handy = (x, y) => { box(s, x - 15, y - 24, 30, 48, 'tile on', 6); box(s, x - 11, y - 18, 22, 34, 'tile', 3); };
+          const R = [[350, 30, 'Ben'], [350, 90, 'Mia'], [350, 150, 'Can']];
+          line(s, 62, 80, 176, 80, 'w', 2); R.forEach(([x, y]) => line(s, 224, 80, x - 18, y, 'w', 2));
+          handy(46, 80); tx(s, 46, 122, 'Lea', 'sm'); server(s, 200, 90, 'Server'); R.forEach(([x, y, n]) => { handy(x, y); tx(s, x + 24, y + 5, n, 'sm', 'start'); });
+          const eigen = kmBrief(s, 46, 78), E0 = kmBrief(s, 46, 78), C = R.map(() => zg(s));
+          const B = C.map(g => kmBrief(g, 200, 40));
+          const X = zg(s); kmZeichen(X, 46, 78, 0);
+          zeigTeile(ctx, [
+            { tu: () => zgZu(E0, 200, 40), t: 'Lea tippt auf Senden. Die Nachricht geht nicht direkt zu den anderen, sondern zum Server des Anbieters.' },
+            { zeige: C, tu: () => B.forEach((b, i) => zgZu(b, R[i][0], R[i][1] - 2)), t: 'Der Server stellt jedem Gruppenmitglied eine eigene Kopie zu. Oft bleibt auch auf dem Server eine.' },
+            { weg: [eigen], zeige: [X], t: 'Lea löscht die Nachricht auf ihrem Handy. Ben, Mia und Can haben ihre Kopien längst und können sie speichern oder weiterleiten.' }],
+            { reset: () => { kmHin(E0, 46, 78); B.forEach(b => kmHin(b, 200, 40)); } });
+          return s; },
+        ui: Task.zeig({ ok: 'Nachrichten laufen über den <b>Server des Anbieters</b>. In einer Gruppe bekommt jedes Mitglied eine eigene Kopie.' })
+      },
+      {
         id: 'k1', pts: 3,
         q: 'Ordne jedem Dienst seine typische Verwendung zu.',
         scene: ctx => { const s = board(ctx, 420, 100, 'Brief, Sprechblasen und ein Beitrag für viele'); ctx.s = s; box(s, 40, 26, 90, 56, 'tile on', 4); s.append(sv('path', { class: 'bk y', d: 'M40 30l45 30 45-30', style: 'stroke-width:2' })); box(s, 168, 24, 76, 26, 'fill-w', 8); box(s, 190, 56, 76, 26, 'fill-b', 8); box(s, 300, 20, 90, 64, 'tile on', 6); [0, 1, 2, 3].forEach(i => s.append(sv('circle', { class: 'fill-g', cx: 312 + i * 22, cy: 92, r: 6 }))); return s; },
@@ -3345,21 +3424,35 @@ const COURSE = [
     block: 1, title: 'Sichere Passwörter', sub: 'Länge zählt',
     steps: [
       {
-        id: 'k3', pts: 2,
-        q: 'Eine PIN hat 4 Ziffern von 0 bis 9. Wie viele verschiedene PINs gibt es?',
-        scene: ctx => { const s = board(ctx, 420, 100, 'Vier Stellen, jede mit zehn möglichen Ziffern'); ctx.s = s; [0, 1, 2, 3].forEach(i => { box(s, 70 + i * 74, 20, 58, 58, 'tile on', 8); tx(s, 99 + i * 74, 56, '0–9', 'y'); }); return s; },
-        ui: Task.num({ v: 10000, sym: 'Anzahl', nopm: true, ph: '?',
-          ok: '10 · 10 · 10 · 10 = 10 000. Mit 6 Ziffern sind es schon 1 000 000. Jede weitere Stelle verzehnfacht die Zahl der Möglichkeiten.' }),
-        done: ctx => { const s = ctx.s, D = [...s.querySelectorAll('text')].filter(t => t.textContent === '0–9').map(t => { t.setAttribute('class', 't y big'); return t; }), lab = tx(s, 210, 96, '', 'y sm'); let n = 0, t0 = 0;
-          gxLoop(ctx, s, dt => { if (n >= 9999) return; t0 += dt; n = Math.min(9999, Math.floor(Math.pow(t0 / 2.2, 2.2) * 9999)); String(n).padStart(4, '0').split('').forEach((c, i) => D[i].textContent = c); lab.textContent = (n + 1).toLocaleString('de-DE') + ' Möglichkeiten'; }); }
-      },
-      {
         id: 'k4', pts: 1, ein: 1,
         q: 'Welches Passwort ist am sichersten?',
         scene: ctx => { const s = board(ctx, 420, 80, 'Schloss mit Passwortfeld'); ctx.s = s; lock(s, 60, 46, 'y'); box(s, 110, 26, 280, 36, 'tile on', 8); tx(s, 130, 50, '• • • • • • • • • • • •', 'dim', 'start'); return s; },
         ui: Task.mc({ opts: [{ t: CODE('Rabe7!Tulpe-Kiesel'), ok: true }, { t: CODE('lena2014') }, { t: CODE('12345678') }],
           ok: 'Lang, mit Buchstaben, Ziffern und Zeichen, ohne Namen und Geburtsjahr. Ein Satz aus zufälligen Wörtern lässt sich gut merken und schwer erraten.' }),
         done: ctx => { const s = ctx.s; s.setAttribute('viewBox', '0 0 420 150'); [['12345678', 22, 'r'], ['lena2014', 50, 'r'], ['Rabe7!Tulpe-Kiesel', 250, 'g']].forEach(([t, w, c], i) => { mtx(s, 110, 88 + i * 22, t, '', 'start', 12); const r = box(s, 270, 79 + i * 22, 0, 10, 'fill-' + c, 3); r.style.transition = 'width 1s cubic-bezier(.2,.8,.2,1)'; gxLater(ctx, () => r.setAttribute('width', Math.min(130, w * .52)), 200 + i * 350); }); }
+      },
+      {
+        id: 'k4b', pts: 1,
+        q: 'Beispiel: Wie viele PINs gibt es mit 1, 2 und 3 Ziffern? Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 150, 'PINs mit einer, zwei und drei Ziffern und die Anzahl der Möglichkeiten');
+          const reihe = (n, y, t) => { const g = zg(s); for (let i = 0; i < n; i++) { box(g, 16 + i * 40, y, 34, 34, 'tile on', 6); tx(g, 33 + i * 40, y + 22, '0–9', 'y sm'); } tx(g, 150, y + 22, t, '', 'start'); return g; };
+          const Z = [reihe(1, 8, '1 Ziffer: 10'), reihe(2, 56, '2 Ziffern: 10 · 10 = 100'), reihe(3, 104, '3 Ziffern: 10 · 10 · 10 = 1 000')];
+          zeigTeile(ctx, [
+            { zeige: [Z[0]], t: 'Eine Stelle: zehn Möglichkeiten, die Ziffern 0 bis 9.' },
+            { zeige: [Z[1]], t: 'Zu jeder der 10 ersten Ziffern passen 10 zweite: 10 · 10 = 100 PINs, von 00 bis 99.' },
+            { zeige: [Z[2]], t: 'Noch eine Stelle: wieder mal 10, also 1 000 PINs, von 000 bis 999.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Jede weitere Stelle <b>verzehnfacht</b> die Anzahl der Möglichkeiten. Darum sind lange Passwörter so viel sicherer.' })
+      },
+      {
+        id: 'k3', pts: 2,
+        q: 'Eine PIN hat 5 Ziffern von 0 bis 9. Wie viele verschiedene PINs gibt es?',
+        scene: ctx => { const s = board(ctx, 420, 100, 'Fünf Stellen, jede mit zehn möglichen Ziffern'); ctx.s = s; [0, 1, 2, 3, 4].forEach(i => { box(s, 44 + i * 68, 20, 56, 56, 'tile on', 8); tx(s, 72 + i * 68, 55, '0–9', 'y'); }); return s; },
+        ui: Task.num({ v: 100000, sym: 'Anzahl', nopm: true, ph: '?',
+          diag: v => v === 100 ? 'Ohne Punkt eingeben, also 100000 oder 100 000. Ein Punkt gilt hier als Komma.' : v === 50 ? 'Nicht addieren: Zu jeder Wahl an einer Stelle passen alle Wahlen an den anderen Stellen.' : v === 10000 ? 'Das wären vier Stellen. Hier sind es fünf.' : null,
+          ok: '10 · 10 · 10 · 10 · 10 = 100 000. Jede weitere Stelle verzehnfacht die Zahl der Möglichkeiten.' }),
+        done: ctx => { const s = ctx.s, D = [...s.querySelectorAll('text')].filter(t => t.textContent === '0–9').map(t => { t.setAttribute('class', 't y big'); return t; }), lab = tx(s, 210, 96, '', 'y sm'); let n = 0, t0 = 0;
+          gxLoop(ctx, s, dt => { if (n >= 99999) return; t0 += dt; n = Math.min(99999, Math.floor(Math.pow(t0 / 2.2, 2.2) * 99999)); String(n).padStart(5, '0').split('').forEach((c, i) => D[i].textContent = c); lab.textContent = (n + 1).toLocaleString('de-DE') + ' Möglichkeiten'; }); }
       },
       {
         id: 'k5', pts: 2,
@@ -3386,6 +3479,21 @@ const COURSE = [
         done: ctx => { const s = ctx.s, b = sv('g', { class: 'kmpop' }); box(b, 200, 4, 120, 26, 'fill-g', 13); tx(b, 260, 22, 'Einverstanden?', 'ink sm'); s.append(b); gxLater(ctx, () => kmCheck(s, 300, 66), 900); }
       },
       {
+        id: 'k6b', pts: 1,
+        q: 'Beispiel: Ein Profil in einer App. Welche Angaben sind unbedenklich, welche nicht? Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 172, 'Ein Profil mit vier Angaben, die geprüft werden');
+          tx(s, 210, 18, 'Mein Profil', 'y sm');
+          const zeile = (i, t, gut) => { const y = 30 + i * 35; box(s, 14, y, 392, 28, 'tile on', 6); tx(s, 28, y + 19, t, 'sm', 'start'); const g = zg(s); kmZeichen(g, 388, y + 14, gut); return g; };
+          const M = [zeile(0, 'Lieblingsfarbe: Grün', 1), zeile(1, 'Geburtsdatum mit Jahr', 0), zeile(2, 'Hobby: Schwimmen', 1), zeile(3, 'Name meiner Schule', 0)];
+          zeigTeile(ctx, [
+            { zeige: [M[0]], t: 'Die Lieblingsfarbe verrät nicht, wer du bist oder wo du bist: unbedenklich.' },
+            { zeige: [M[1]], t: 'Mit dem genauen Geburtsdatum können sich Fremde leichter als du ausgeben: lieber nicht.' },
+            { zeige: [M[2]], t: 'Ein Hobby allein führt niemanden zu dir: unbedenklich.' },
+            { zeige: [M[3]], t: 'Der Name der Schule verrät, wo man dich an jedem Schultag findet: lieber nicht.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Die Prüffrage lautet: <b>Führt diese Angabe zu mir</b>, allein oder zusammen mit anderen? Dann behalte ich sie für mich.' })
+      },
+      {
         id: 'k7', pts: 2,
         q: 'Was behältst du im Netz besser für dich?',
         scene: ctx => { const s = board(ctx, 420, 90, 'Persönliche Daten'); lock(s, 210, 52, 'b'); return s; },
@@ -3399,20 +3507,37 @@ const COURSE = [
     block: 1, title: 'Gefahren erkennen', sub: 'Schadprogramme und Falschmeldungen',
     steps: [
       {
-        id: 'k8', pts: 4,
-        q: 'Ordne jeder Gefahr die passende Beschreibung zu.',
-        scene: ctx => { const s = board(ctx, 420, 80, 'Vier Warnzeichen'); ctx.s = s; [0, 1, 2, 3].forEach(i => { poly(s, [[70 + i * 94, 14], [100 + i * 94, 66], [40 + i * 94, 66]], 'fill-y'); tx(s, 70 + i * 94, 60, '!', 'ink big'); }); return s; },
-        ui: Task.match({ pairs: [['Virus', 'hängt sich an Dateien und verbreitet sich'], ['Trojaner', 'tarnt sich als nützliches Programm'], ['Abofalle', 'ein Gratis-Angebot, das heimlich Geld kostet'], ['Fake News', 'eine Falschmeldung, die wie eine Nachricht aussieht']],
-          ok: 'Schadprogramme greifen das Gerät an, Abofallen den Geldbeutel, Falschmeldungen das Urteil. Gegen alle hilft: erst prüfen, dann klicken.' }),
-        done: ctx => { const s = ctx.s, P = [...s.querySelectorAll('polygon, path')].filter(e => e.getAttribute('class') && e.getAttribute('class').includes('fill-y')); ['Virus', 'Trojaner', 'Abofalle', 'Fake News'].forEach((w, i) => gxLater(ctx, () => { if (P[i]) P[i].classList.add('kmwob'); const ex = [...s.querySelectorAll('text')].filter(t => t.textContent === '!')[i]; if (ex) ex.classList.add('kmwob'); const t = tx(s, 70 + i * 94, 80, w, 'y sm'); t.classList.add('kmpop'); }, 150 + i * 400)); s.setAttribute('viewBox', '0 0 420 88'); }
-      },
-      {
         id: 'k9', pts: 1, ein: 1,
         q: '„Du hast ein Handy gewonnen! Klicke hier und gib deine Adresse ein.“ Was tust du?',
         scene: ctx => { const s = board(ctx, 420, 120, 'Verdächtige Nachricht mit Gewinnversprechen'); ctx.s = s; box(s, 60, 14, 300, 92, 'tile on', 10); tx(s, 210, 48, 'GEWONNEN!', 'y big'); box(s, 150, 64, 120, 28, 'fill-r', 14); tx(s, 210, 83, 'Hier klicken', 'ink sm'); return s; },
         ui: Task.mc({ opts: [{ t: 'Nicht klicken, die Nachricht löschen und bei Unsicherheit einem Erwachsenen zeigen.', ok: true }, { t: 'Klicken, aber nur den Vornamen eingeben.' }, { t: 'An Freunde weiterleiten, damit sie auch gewinnen.' }],
           ok: 'Wer nichts verlost hat, kann auch nichts verschenken. Solche Nachrichten wollen Daten oder Geld.' }),
         done: ctx => { const s = ctx.s, g = sv('g', { class: 'kmpop' }); line(g, 150, 64, 270, 92, 'w', 5); line(g, 270, 64, 150, 92, 'w', 5); s.append(g); gxLater(ctx, () => kmCheck(s, 360, 18), 700); }
+      },
+      {
+        id: 'k9b', pts: 1,
+        q: 'Beispiel: Woran erkennst du, dass diese Nachricht eine Falle ist? Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 172, 'Eine verdächtige Nachricht mit vier Warnzeichen');
+          box(s, 10, 8, 272, 156, 'tile on', 10);
+          tx(s, 22, 34, 'Von: gewinn@superpreis.example', 'sm', 'start'); tx(s, 146, 70, 'Du hast ein Handy gewonnen!', 'y sm'); tx(s, 146, 100, 'Nur noch heute gültig!', 'sm');
+          box(s, 76, 116, 140, 32, 'fill-r', 16); tx(s, 146, 137, 'Adresse eingeben', 'ink sm');
+          const warn = (y, h, t) => { const g = zg(s); g.append(sv('rect', { x: 16, y: y - 17, width: 260, height: h, rx: 6, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2 })); box(g, 292, y - 14, 118, 26, 'fill-y', 8); tx(g, 351, y + 4, t, 'ink sm'); return g; };
+          const W = [warn(30, 24, 'unbekannt'), warn(66, 24, 'zu schön'), warn(96, 24, 'Zeitdruck'), warn(134, 36, 'will Daten')];
+          zeigTeile(ctx, [
+            { zeige: [W[0]], t: 'Den Absender kennst du nicht, und die Adresse gehört zu keiner Firma, die du kennst.' },
+            { zeige: [W[1]], t: 'Du hast an keinem Gewinnspiel teilgenommen. Wer nichts verlost hat, verschenkt auch nichts.' },
+            { zeige: [W[2]], t: '„Nur noch heute“ soll dich hetzen, damit du nicht nachdenkst.' },
+            { zeige: [W[3]], t: 'Am Ende geht es um deine Daten. Genau die will der Absender haben.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Unbekannter Absender, ein Gewinn ohne Teilnahme, Zeitdruck und die Bitte um Daten sind <b>Warnzeichen</b>. Nicht klicken, sondern löschen.' })
+      },
+      {
+        id: 'k8', pts: 4,
+        q: 'Ordne jeder Gefahr die passende Beschreibung zu.',
+        scene: ctx => { const s = board(ctx, 420, 80, 'Vier Warnzeichen'); ctx.s = s; [0, 1, 2, 3].forEach(i => { poly(s, [[70 + i * 94, 14], [100 + i * 94, 66], [40 + i * 94, 66]], 'fill-y'); tx(s, 70 + i * 94, 60, '!', 'ink big'); }); return s; },
+        ui: Task.match({ pairs: [['Virus', 'hängt sich an Dateien und verbreitet sich'], ['Trojaner', 'tarnt sich als nützliches Programm'], ['Abofalle', 'ein Gratis-Angebot, das heimlich Geld kostet'], ['Fake News', 'eine Falschmeldung, die wie eine Nachricht aussieht']],
+          ok: 'Schadprogramme greifen das Gerät an, Abofallen den Geldbeutel, Falschmeldungen das Urteil. Gegen alle hilft: erst prüfen, dann klicken.' }),
+        done: ctx => { const s = ctx.s, P = [...s.querySelectorAll('polygon, path')].filter(e => e.getAttribute('class') && e.getAttribute('class').includes('fill-y')); ['Virus', 'Trojaner', 'Abofalle', 'Fake News'].forEach((w, i) => gxLater(ctx, () => { if (P[i]) P[i].classList.add('kmwob'); const ex = [...s.querySelectorAll('text')].filter(t => t.textContent === '!')[i]; if (ex) ex.classList.add('kmwob'); const t = tx(s, 70 + i * 94, 80, w, 'y sm'); t.classList.add('kmpop'); }, 150 + i * 400)); s.setAttribute('viewBox', '0 0 420 88'); }
       },
       {
         id: 'k10', pts: 2,
@@ -3438,6 +3563,20 @@ const COURSE = [
         done: ctx => { const s = ctx.s; [...s.querySelectorAll('*')].forEach(e => { if (e.classList.contains('r') || e.classList.contains('fill-r')) { e.style.transition = 'opacity .8s'; e.style.opacity = .12; } });
           /* Helfer treten hinter und neben die Person (hinten zuerst, damit niemand den Vordergrund verdeckt) */
           [[262, 111, 88, { c: MF.KL.hemd[2], skin: MF.KL.haut[1], hairC: MF.KL.haar[1], bottom: 'kurz', armL: 'locker' }], [356, 113, 92, { c: MF.KL.hemd[5], top: 'lang', bottom: 'rock', hair: 'bob', skin: MF.KL.haut[2], hairC: MF.KL.haar[3], armR: 'locker', tilt: -6 }]].forEach(([x, y, h, o], i) => gxLater(ctx, () => { const P = sv('g', { class: 'kmpop' }); MF.steh(P, x, y, h, o); s.insertBefore(P, ctx.opfer); }, 500 + i * 400)); }
+      },
+      {
+        id: 'k11b', pts: 1,
+        q: 'Beispiel: Was kannst du tun, wenn jemand in der Gruppe gemobbt wird? Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 176, 'Vier Karten mit Schritten gegen Cybermobbing');
+          const karte = (i, t) => { const g = zg(s), y = 6 + i * 42; box(g, 14, y, 392, 36, 'tile on', 8); g.append(sv('circle', { cx: 36, cy: y + 18, r: 12, fill: '#4fd494' })); tx(g, 36, y + 23, String(i + 1), 'ink sm'); tx(g, 58, y + 23, t, 'sm', 'start'); return g; };
+          const K = [karte(0, 'Nicht mitmachen, nichts weiterleiten'), karte(1, 'Beweise sichern: Bildschirmfotos'), karte(2, 'In der App melden und blockieren'), karte(3, 'Lehrkraft oder Eltern Bescheid sagen')];
+          zeigTeile(ctx, [
+            { zeige: [K[0]], t: 'Kein Daumen hoch, kein Weiterleiten. Wer mitlacht, macht mit.' },
+            { zeige: [K[1]], t: 'Bildschirmfotos mit Datum und Namen. Die braucht man später als Beweis.' },
+            { zeige: [K[2]], t: 'Fast jede App hat eine Funktion zum Melden. Wer blockiert ist, kann nicht mehr schreiben.' },
+            { zeige: [K[3]], t: 'Allein muss das niemand lösen. Erwachsene können eingreifen.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Gegen Cybermobbing hilft: <b>nicht mitmachen, Beweise sichern, melden, Bescheid sagen</b>.' })
       },
       {
         id: 'k12', pts: 2,

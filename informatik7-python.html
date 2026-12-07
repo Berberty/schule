@@ -2178,6 +2178,8 @@ function robotGrid(ctx, o) {
     if (!q.length) onEnd(P);
     return r; };
   s.run = cmds => s.play(gxFromCmds(cmds));
+  /* einzelne Ereignisse anhängen, ohne zurückzusetzen (Beispiel zum Durchklicken) */
+  s.feed = (evs, pnl) => { panel = pnl || panel; evs.forEach(e => q.push(Object.assign({}, e, { line: null }))); };
   s.reset = reset; s.status = st; s.geo = { x0, y0, W, H, u }; s.world = o;
   return s;
 }
@@ -2561,6 +2563,61 @@ function outCode(o) {
   const go = () => { new MutationObserver(kick).observe(document.body, { childList: true, subtree: true }); addEventListener('resize', kick); kick(); };
   if (document.body) go(); else addEventListener('DOMContentLoaded', go);
 })();
+
+/* ---------- Beispiel zum Durchklicken (07.12.2026) ----------
+   Ein fertiges Programm Zeile für Zeile ausführen: Zeilenmarke, Roboter, Zähler und ein Satz, was gerade passiert.
+   pyStepper(ctx, src, welt, { say(step) → Satz, count: 'S' (zählt Schritte) }) – am Ende ctx.zeigFertig(). */
+function pyStepper(ctx, src, w, o = {}) {
+  const g = robotGrid(ctx, Object.assign({ u: 38, quiet: true }, w)); ctx.grid = g;
+  const p = code(ctx, src.split('\n'), { lh: o.lh || 20, fs: o.fs || 13.5, label: 'Python-Programm' }); ctx.code = p;
+  const r = pyRobot(src, w), ev = r.ev.slice(), T = [];
+  r.r.steps.forEach(st => { if (st.err) return; const e = []; while (ev.length && ev[0].line === st.line) e.push(ev.shift()); T.push({ line: st.line, loop: st.loop, check: st.check, ev: e }); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = 0, n = 0;
+  const say = t => { const e = t.ev.find(x => x.a !== 'C'), c = t.ev.find(x => x.a === 'C');
+    if (o.say) { const x = o.say(t, n); if (x) return x; }
+    if (t.loop) return `Durchlauf ${t.loop}: Die eingerückten Zeilen kommen jetzt dran.`;
+    if (t.check != null) return `${c ? c.badge[0].toUpperCase() + c.badge.slice(1) : 'Bedingung geprüft'}: Die Bedingung ist ${t.check ? 'wahr' : 'falsch'}.`;
+    if (e && e.a === 'S') return `schritt(): ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
+    if (e && e.a === 'L') return 'links(): eine Vierteldrehung nach links.';
+    if (e && e.a === 'R') return 'rechts(): eine Vierteldrehung nach rechts.';
+    if (e && e.a === 'P') return 'aufheben(): Das Paket wird geladen.';
+    return 'Diese Zeile ist ausgeführt.'; };
+  const show = () => { info.textContent = k === 0 ? 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.' : k >= T.length ? `Fertig. ${o.ende || ''}` : ''; };
+  const next = () => { if (k >= T.length) return; const t = T[k++]; if (t.ev.some(x => x.a === 'S')) n++;
+    const c = t.ev.find(x => x.a === 'C'); p.mark(t.line, t.loop ? t.loop : t.check != null ? (t.check ? 'wahr' : 'falsch') : '', t.check === true ? 'ok' : t.check === false ? 'no' : '');
+    g.feed(t.ev.filter(x => x.a !== 'C')); info.textContent = say(t);
+    if (k >= T.length) { b1.hidden = true; ctx.later(() => { info.textContent = `Fertig. ${o.ende || ''}`; if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+  const b1 = gxBtn(ctx, 'Nächste Zeile', next);
+  gxBtn(ctx, 'Von vorn', () => { k = 0; n = 0; g.reset(); p.mark(-1); b1.hidden = false; show(); });
+  show(); return g;
+}
+/* Aufgabe „Beispiel“: fertig, wenn das Beispiel ganz durchgeklickt ist; volle Punkte für das Mitdenken */
+Task.zeig = o => ctx => {
+  let over = false;
+  ctx.ui.append(el('p', { class: 'zg-hint', text: o.hint || 'Tippe das Beispiel bis zum Ende durch.' }));
+  ctx.zeigFertig = () => { if (over || ctx.locked) return; over = true; ctx.finish(ctx.max, T(o.ok), 'ok'); };
+};
+(function () { if (document.getElementById('gx-zg')) return; const st = document.createElement('style'); st.id = 'gx-zg'; st.textContent = `
+.zg-info{min-height:2.6em;margin:.35rem .2rem 0;font:600 .95rem/1.3 var(--f-body,sans-serif);color:#ffe08a}
+.zg-hint{margin:.2rem 0;color:var(--ink2,#b9c3dc);font-size:.95rem}`; document.head.append(st); })();
+/* Beispiel in Teilen: jeder Tipp auf „Nächster Teil“ blendet Gruppen ein (zeige) oder aus (weg), führt tu() aus und zeigt den Satz t.
+   zeigTeile(ctx, [{ t, zeige: [g], weg: [g], tu() }], { start, reset() }) – am Ende ctx.zeigFertig(). Gruppe: zg(s). */
+function zg(s) { const g = sv('g'); s.append(g); return g; }
+function zeigTeile(ctx, teile, o = {}) {
+  const G = new Set(); teile.forEach(t => [...(t.zeige || []), ...(t.weg || [])].forEach(g => G.add(g)));
+  const anfang = new Map(); G.forEach(g => { g.style.transition = 'opacity .45s'; anfang.set(g, teile.some(t => (t.weg || []).includes(g)) && !teile.some(t => (t.zeige || []).includes(g)) ? 1 : 0); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = -1, b = null;
+  const start = () => { k = -1; G.forEach(g => { g.style.opacity = anfang.get(g); }); if (o.reset) o.reset(); info.textContent = o.start || 'Tippe auf „Nächster Teil“.'; if (b) b.hidden = false; if (typeof refit === 'function') refit(); };
+  const go = () => { if (k >= teile.length - 1) return; const t = teile[++k];
+    (t.zeige || []).forEach(g => { g.style.opacity = 1; }); (t.weg || []).forEach(g => { g.style.opacity = 0; }); if (t.tu) t.tu(); info.innerHTML = t.t;
+    if (k === teile.length - 1) { b.hidden = true; ctx.later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 600); }
+    if (typeof refit === 'function') refit(); };
+  b = gxBtn(ctx, 'Nächster Teil', go); gxBtn(ctx, 'Von vorn', start); start();
+}
+/* Gegenstand gleitend an einen Ort schieben (CSS-Übergang auf dem SVG-Element) */
+function zgZu(g, x, y, s = .8) { g.style.transition = `transform ${s}s cubic-bezier(.3,.7,.3,1), opacity .45s`; g.style.transform = `translate(${x}px, ${y}px)`; }
 
 /* ===================== Informatik: Geräte im Detailgrad der Experimente (06.12.2026) =====================
    Selbst gezeichnet nach dem Bau üblicher Schul- und Heimgeräte (nichts übernommen): Laptop als Client, WLAN-Router,
@@ -2981,6 +3038,13 @@ const COURSE = [
         done: ctx => ctx.reveal()
       },
       {
+        id: 'a1b', pts: 1,
+        q: 'Beispiel: Tippe dich durch das Programm und beobachte, was der Roboter nach jeder Zeile tut.',
+        scene: ctx => pyStepper(ctx, P('schritt()', 'rechts()', 'schritt()', 'schritt()'), { cols: 4, rows: 3, u: 40, start: [0, 0, 0] },
+          { ende: 'Ein Befehl pro Zeile, ausgeführt in der Reihenfolge, in der sie dastehen. Die Klammern () gehören zu jedem Aufruf.' }),
+        ui: Task.zeig({ ok: 'Jede Zeile ist ein <b>Aufruf</b> wie schritt(). Python führt die Zeilen von oben nach unten aus.' })
+      },
+      {
         id: 'a2', pts: 2,
         q: 'Legt die Befehle in die richtige Reihenfolge und probiert euer Programm aus.',
         scene: ctx => { const g = robotGrid(ctx, { cols: 5, rows: 3, u: 38, start: [0, 2, 0], goal: [2, 0] }); ctx.grid = g; pyRobotTry(ctx, v => v.join('\n')); return g; },
@@ -3018,6 +3082,13 @@ const COURSE = [
         done: ctx => ctx.reveal()
       },
       {
+        id: 'b1b', pts: 1,
+        q: 'Beispiel: Zwei Befehle werden wiederholt. Tippe dich durch und achte auf die eingerückten Zeilen.',
+        scene: ctx => pyStepper(ctx, P('for i in range(4):', '    schritt()', '    links()'), { cols: 3, rows: 3, u: 40, start: [0, 2, 0] },
+          { ende: 'Vier Durchläufe mit je einem Schritt und einer Drehung: ein kleines Quadrat, und der Roboter steht wieder am Start.' }),
+        ui: Task.zeig({ ok: 'Was unter <b>for</b> eingerückt steht, läuft in jedem Durchlauf einmal, in derselben Reihenfolge.' })
+      },
+      {
         id: 'b2', pts: 2,
         q: 'Welches Programm lässt den Roboter ein Quadrat fahren, sodass er wieder am Start ankommt?',
         scene: ctx => { const g = robotGrid(ctx, { cols: 4, rows: 4, u: 34, start: [0, 3, 0] }); ctx.grid = g; return g; },
@@ -3045,6 +3116,14 @@ const COURSE = [
         q: 'Der Sensor beantwortet die Frage: Steht direkt vor dem Roboter eine Wand? Was antwortet er hier?',
         scene: ctx => robotGrid(ctx, { u: 38, cols: 5, rows: 1, start: [1, 0, 0], walls: [[2, 0]] }),
         ui: Task.mc({ opts: [{ t: 'Ja, also True', ok: true }, { t: 'Nein, also False' }], ok: 'Die Wand steht im Feld direkt vor ihm. vor_wand() liefert True, ein Schritt wäre jetzt nicht möglich.' })
+      },
+      {
+        id: 'b9zb', pts: 1,
+        q: 'Beispiel: while und if fragen die Sensoren. Tippe dich durch und achte darauf, was jede Frage antwortet.',
+        scene: ctx => pyStepper(ctx, P('while not vor_wand():', '    schritt()', '    if auf_paket():', '        aufheben()'), { cols: 6, rows: 1, u: 40, start: [0, 0, 0], walls: [[5, 0]], marks: [[2, 0], [3, 0]], bag: 1 },
+          { lh: 19, say: t => t.check == null ? null : t.line === 0 ? (t.check ? 'Vor dem Roboter ist frei: noch ein Durchlauf.' : 'Jetzt steht die Wand direkt davor: Die Wiederholung endet.') : (t.check ? 'Hier liegt ein Paket: aufheben() läuft.' : 'Kein Paket: aufheben() wird übersprungen.'),
+            ende: 'while hat entschieden, wie oft gefahren wird, if, wo aufgehoben wird.' }),
+        ui: Task.zeig({ ok: '<b>while</b> fragt vor jedem Durchlauf, <b>if</b> fragt einmal an dieser Stelle. Beide nutzen die Antwort True oder False.' })
       },
       {
         id: 'c1', pts: 2,

@@ -2178,6 +2178,8 @@ function robotGrid(ctx, o) {
     if (!q.length) onEnd(P);
     return r; };
   s.run = cmds => s.play(gxFromCmds(cmds));
+  /* einzelne Ereignisse anhängen, ohne zurückzusetzen (Beispiel zum Durchklicken) */
+  s.feed = (evs, pnl) => { panel = pnl || panel; evs.forEach(e => q.push(Object.assign({}, e, { line: null }))); };
   s.reset = reset; s.status = st; s.geo = { x0, y0, W, H, u }; s.world = o;
   return s;
 }
@@ -2561,6 +2563,61 @@ function outCode(o) {
   const go = () => { new MutationObserver(kick).observe(document.body, { childList: true, subtree: true }); addEventListener('resize', kick); kick(); };
   if (document.body) go(); else addEventListener('DOMContentLoaded', go);
 })();
+
+/* ---------- Beispiel zum Durchklicken (07.12.2026) ----------
+   Ein fertiges Programm Zeile für Zeile ausführen: Zeilenmarke, Roboter, Zähler und ein Satz, was gerade passiert.
+   pyStepper(ctx, src, welt, { say(step) → Satz, count: 'S' (zählt Schritte) }) – am Ende ctx.zeigFertig(). */
+function pyStepper(ctx, src, w, o = {}) {
+  const g = robotGrid(ctx, Object.assign({ u: 38, quiet: true }, w)); ctx.grid = g;
+  const p = code(ctx, src.split('\n'), { lh: o.lh || 20, fs: o.fs || 13.5, label: 'Python-Programm' }); ctx.code = p;
+  const r = pyRobot(src, w), ev = r.ev.slice(), T = [];
+  r.r.steps.forEach(st => { if (st.err) return; const e = []; while (ev.length && ev[0].line === st.line) e.push(ev.shift()); T.push({ line: st.line, loop: st.loop, check: st.check, ev: e }); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = 0, n = 0;
+  const say = t => { const e = t.ev.find(x => x.a !== 'C'), c = t.ev.find(x => x.a === 'C');
+    if (o.say) { const x = o.say(t, n); if (x) return x; }
+    if (t.loop) return `Durchlauf ${t.loop}: Die eingerückten Zeilen kommen jetzt dran.`;
+    if (t.check != null) return `${c ? c.badge[0].toUpperCase() + c.badge.slice(1) : 'Bedingung geprüft'}: Die Bedingung ist ${t.check ? 'wahr' : 'falsch'}.`;
+    if (e && e.a === 'S') return `schritt(): ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
+    if (e && e.a === 'L') return 'links(): eine Vierteldrehung nach links.';
+    if (e && e.a === 'R') return 'rechts(): eine Vierteldrehung nach rechts.';
+    if (e && e.a === 'P') return 'aufheben(): Das Paket wird geladen.';
+    return 'Diese Zeile ist ausgeführt.'; };
+  const show = () => { info.textContent = k === 0 ? 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.' : k >= T.length ? `Fertig. ${o.ende || ''}` : ''; };
+  const next = () => { if (k >= T.length) return; const t = T[k++]; if (t.ev.some(x => x.a === 'S')) n++;
+    const c = t.ev.find(x => x.a === 'C'); p.mark(t.line, t.loop ? t.loop : t.check != null ? (t.check ? 'wahr' : 'falsch') : '', t.check === true ? 'ok' : t.check === false ? 'no' : '');
+    g.feed(t.ev.filter(x => x.a !== 'C')); info.textContent = say(t);
+    if (k >= T.length) { b1.hidden = true; ctx.later(() => { info.textContent = `Fertig. ${o.ende || ''}`; if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+  const b1 = gxBtn(ctx, 'Nächste Zeile', next);
+  gxBtn(ctx, 'Von vorn', () => { k = 0; n = 0; g.reset(); p.mark(-1); b1.hidden = false; show(); });
+  show(); return g;
+}
+/* Aufgabe „Beispiel“: fertig, wenn das Beispiel ganz durchgeklickt ist; volle Punkte für das Mitdenken */
+Task.zeig = o => ctx => {
+  let over = false;
+  ctx.ui.append(el('p', { class: 'zg-hint', text: o.hint || 'Tippe das Beispiel bis zum Ende durch.' }));
+  ctx.zeigFertig = () => { if (over || ctx.locked) return; over = true; ctx.finish(ctx.max, T(o.ok), 'ok'); };
+};
+(function () { if (document.getElementById('gx-zg')) return; const st = document.createElement('style'); st.id = 'gx-zg'; st.textContent = `
+.zg-info{min-height:2.6em;margin:.35rem .2rem 0;font:600 .95rem/1.3 var(--f-body,sans-serif);color:#ffe08a}
+.zg-hint{margin:.2rem 0;color:var(--ink2,#b9c3dc);font-size:.95rem}`; document.head.append(st); })();
+/* Beispiel in Teilen: jeder Tipp auf „Nächster Teil“ blendet Gruppen ein (zeige) oder aus (weg), führt tu() aus und zeigt den Satz t.
+   zeigTeile(ctx, [{ t, zeige: [g], weg: [g], tu() }], { start, reset() }) – am Ende ctx.zeigFertig(). Gruppe: zg(s). */
+function zg(s) { const g = sv('g'); s.append(g); return g; }
+function zeigTeile(ctx, teile, o = {}) {
+  const G = new Set(); teile.forEach(t => [...(t.zeige || []), ...(t.weg || [])].forEach(g => G.add(g)));
+  const anfang = new Map(); G.forEach(g => { g.style.transition = 'opacity .45s'; anfang.set(g, teile.some(t => (t.weg || []).includes(g)) && !teile.some(t => (t.zeige || []).includes(g)) ? 1 : 0); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = -1, b = null;
+  const start = () => { k = -1; G.forEach(g => { g.style.opacity = anfang.get(g); }); if (o.reset) o.reset(); info.textContent = o.start || 'Tippe auf „Nächster Teil“.'; if (b) b.hidden = false; if (typeof refit === 'function') refit(); };
+  const go = () => { if (k >= teile.length - 1) return; const t = teile[++k];
+    (t.zeige || []).forEach(g => { g.style.opacity = 1; }); (t.weg || []).forEach(g => { g.style.opacity = 0; }); if (t.tu) t.tu(); info.innerHTML = t.t;
+    if (k === teile.length - 1) { b.hidden = true; ctx.later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 600); }
+    if (typeof refit === 'function') refit(); };
+  b = gxBtn(ctx, 'Nächster Teil', go); gxBtn(ctx, 'Von vorn', start); start();
+}
+/* Gegenstand gleitend an einen Ort schieben (CSS-Übergang auf dem SVG-Element) */
+function zgZu(g, x, y, s = .8) { g.style.transition = `transform ${s}s cubic-bezier(.3,.7,.3,1), opacity .45s`; g.style.transform = `translate(${x}px, ${y}px)`; }
 
 /* ===================== Informatik: Geräte im Detailgrad der Experimente (06.12.2026) =====================
    Selbst gezeichnet nach dem Bau üblicher Schul- und Heimgeräte (nichts übernommen): Laptop als Client, WLAN-Router,
@@ -3014,6 +3071,26 @@ const COURSE = [
         done: ctx => { ctx.lk.forEach((e, i) => gxLater(ctx, () => { const b = e.getBBox(), g = sv('g', { class: 'nzpop' }); g.append(sv('circle', { cx: b.x + b.width / 2, cy: b.y - 6, r: 8, fill: '#ffc52e' })); tx(g, b.x + b.width / 2, b.y - 2, String(i + 1), 'ink sm'); ctx.s.append(g); e.classList.add('nzglow'); }, 200 + i * 400)); }
       },
       {
+        id: 'n1b', pts: 1,
+        q: 'Beispiel: Was steckt in einem Verweis? Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 170, 'Eine Webseite mit dem Verweis Tiere, seine Objektkarte und die Zielseite');
+          box(s, 10, 10, 190, 120, 'tile on', 10); tx(s, 105, 34, 'Unser Schulgarten', 'y sm');
+          tx(s, 24, 62, 'Hier leben viele', '', 'start'); const w = tx(s, 152, 62, 'Tiere', 'b', 'start'); w.setAttribute('text-decoration', 'underline');
+          tx(s, 24, 88, 'und Pflanzen.', '', 'start');
+          const g1 = zg(s); g1.append(sv('rect', { x: 146, y: 46, width: 48, height: 22, rx: 5, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2 }));
+          const g2 = zg(s); arrow(g2, 170, 72, 170, 142, 'y', 7); box(g2, 108, 142, 124, 24, 'fill-y', 6); mtx(g2, 170, 159, 'tiere.html', 'ink', 'middle', 12);
+          const g3 = zg(s); objCard(g3, 214, 10, 200, 'verweis1', 'VERWEIS', ['Text = Tiere', 'Zieladresse = tiere.html']);
+          const g4 = zg(s); arrow(g4, 236, 154, 262, 154, 'g', 7); box(g4, 268, 96, 146, 70, 'tile on', 8); mtx(g4, 341, 114, 'tiere.html', 'g', 'middle', 12);
+          g4.append(sv('ellipse', { cx: 306, cy: 142, rx: 16, ry: 9, fill: '#c98d4e' }), sv('circle', { cx: 320, cy: 136, r: 6, fill: '#c98d4e' })); tx(g4, 378, 146, 'Igel', 'sm');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Das blau unterstrichene Wort ist ein Verweis. Diesen Text siehst du und tippst ihn an.' },
+            { zeige: [g2], t: 'Dahinter steht, unsichtbar, die Zieladresse: tiere.html.' },
+            { zeige: [g3], t: 'Wie in Klasse 6: Der Verweis ist ein Objekt. Seine Attribute sind Text und Zieladresse.' },
+            { weg: [g3], zeige: [g4], t: 'Ein Tipp auf den Verweis öffnet die Seite unter der Zieladresse.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Jeder Verweis ist ein Objekt der Klasse <b>VERWEIS</b> mit den Attributen Text und Zieladresse.' })
+      },
+      {
         id: 'n2', pts: 2,
         q: 'Jeder Verweis ist ein Objekt der Klasse VERWEIS. Fülle die Objektkarte für den Verweis „Pflanzen“ aus.',
         scene: ctx => { const s = board(ctx, 420, 130, 'Objektkarte eines Verweises'); objCard(s, 80, 10, 260, 'verweis2', 'VERWEIS', ['Text = ?', 'Zieladresse = ?']); return s; },
@@ -3036,7 +3113,34 @@ const COURSE = [
     block: 0, title: 'Hypertext als Graph', sub: 'Knoten und Kanten',
     steps: [
       {
-        id: 'n4', pts: 1, ein: 1,
+        id: 'n3z', pts: 1, ein: 1,
+        q: 'Im echten Leben: Bei einer Schnitzeljagd führt jeder Zettel zum nächsten Ort. Wie oft folgst du einem Zettel, bis du am Ziel bist?',
+        scene: ctx => { const s = board(ctx, 420, 90, 'Schnitzeljagd: Start, Brunnen, Linde, Ziel'); const X = [52, 158, 264, 370];
+          ['Start', 'Brunnen', 'Linde', 'Ziel'].forEach((t, i) => rnode(s, X[i], 44, 88, t, i === 3 ? 'y' : null));
+          [0, 1, 2].forEach(i => arrow(s, X[i] + 46, 44, X[i + 1] - 46, 44, 'w', 8)); return s; },
+        ui: Task.num({ v: 3, sym: 'Zettel', nopm: true, ph: '?',
+          ok: 'Drei Wege, jeder führt nur in eine Richtung. Genauso verbinden Verweise Webseiten.' })
+      },
+      {
+        id: 'n3b', pts: 1,
+        q: 'Beispiel: Aus Webseiten wird ein Graph. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 170, 'Drei Webseiten werden zu einem Graphen mit Knoten und Pfeilen');
+          const PQ = { Start: [210, 34], Tiere: [80, 130], Quiz: [340, 130] };
+          const seiten = zg(s); Object.entries(PQ).forEach(([n, [x, y]]) => { box(seiten, x - 54, y - 26, 108, 52, 'tile on', 6); tx(seiten, x, y - 6, n, 'y sm'); [0, 1].forEach(k => box(seiten, x - 40, y + 4 + k * 9, 80 - k * 20, 4, 'fill-w', 1)); });
+          const knoten = zg(s); Object.entries(PQ).forEach(([n, [x, y]]) => rnode(knoten, x, y, 96, n, 'b'));
+          const k1 = zg(s); arrow(k1, 170, 50, 112, 112, 'y', 9);
+          const k2 = zg(s); arrow(k2, 244, 46, 304, 112, 'y', 9); arrow(k2, 292, 116, 232, 52, 'y', 9);
+          const klick = zg(s); klick.append(sv('circle', { cx: 80, cy: 130, r: 26, fill: 'none', stroke: '#ff8a80', 'stroke-width': 3 })); tx(klick, 80, 166, 'Sackgasse', 'r sm');
+          zeigTeile(ctx, [
+            { weg: [seiten], zeige: [knoten], t: 'Jede Seite wird ein Knoten.' },
+            { zeige: [k1], t: 'Start verweist auf Tiere: Daraus wird ein Pfeil von Start nach Tiere, eine gerichtete Kante.' },
+            { zeige: [k2], t: 'Start und Quiz verweisen aufeinander: zwei Pfeile, einer in jede Richtung.' },
+            { zeige: [klick], t: 'Ein Klick folgt einem Pfeil, nur in Pfeilrichtung. Von Tiere führt kein Pfeil weg.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Ein Hypertext lässt sich als <b>Graph</b> zeichnen: Seiten sind Knoten, Verweise sind gerichtete Kanten (Pfeile).' })
+      },
+      {
+        id: 'n4', pts: 1,
         q: 'Seiten sind Knoten, Verweise sind gerichtete Kanten. Wie viele Kanten hat dieser Graph?',
         scene: ctx => { const s = webGraph(ctx); ctx.s = s; return s; },
         ui: Task.num({ v: 6, sym: 'Anzahl der Kanten', nopm: true, ph: '?',
@@ -3066,6 +3170,24 @@ const COURSE = [
         scene: ctx => { const s = board(ctx, 420, 100, 'Gast, Bedienung und Küche nebeneinander'); [['Gast', 70, 'b'], ['?', 210, ''], ['Küche', 350, 'y']].forEach(([t, x, c]) => rnode(s, x, 46, 100, t, c)); arrow(s, 122, 40, 158, 40, 'w', 7); arrow(s, 262, 40, 298, 40, 'w', 7); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: 'die Bedienung', ok: true }, { t: 'der Gast selbst' }, { t: 'der Koch' }], ok: 'Die Bedienung vermittelt zwischen Gast und Küche. Im Internet übernehmen Router diese Rolle.' }),
         done: ctx => { const s = ctx.s, q = [...s.querySelectorAll('text')].find(t => t.textContent === '?'); if (q) { q.textContent = 'Bedienung'; q.classList.add('nzpop'); } nzRoundTrip(ctx, s, [[70, 46], [210, 46], [350, 46]], [[210, 46]], 120); }
+      },
+      {
+        id: 'n5b', pts: 1,
+        q: 'Beispiel: Der Weg einer Anfrage durchs Internet. Tippe dich durch und verfolge das Datenpaket.',
+        scene: ctx => { const s = board(ctx, 420, 118, 'Laptop, zwei Router und ein Server; ein Datenpaket wandert hin und zurück');
+          [[74, 40, 142], [178, 40, 242], [278, 40, 346]].forEach(([x1, y, x2]) => line(s, x1, y, x2, y, 'w', 2));
+          pc(s, 50, 40, 'Client'); router(s, 160, 40, 'Router'); router(s, 260, 40, 'Router'); server(s, 370, 44, 'Server');
+          const env = nzEnv(s, '#ffc52e'), X = [50, 160, 260, 370], hin = i => zgZu(env, X[i], 8);
+          const farbe = c => env.firstChild.setAttribute('fill', c);
+          zeigTeile(ctx, [
+            { tu: () => { farbe('#ffc52e'); hin(0); }, t: 'Der Client, dein Laptop mit dem Browser, schickt eine Anfrage los: ein Datenpaket mit der Zieladresse.' },
+            { tu: () => hin(1), t: 'Ein Router liest die Zieladresse und schickt das Paket in das nächste Netz weiter.' },
+            { tu: () => hin(2), t: 'Der nächste Router macht dasselbe. Im echten Internet sind es oft mehr als zehn.' },
+            { tu: () => hin(3), t: 'Der Server hält die Seite bereit. Er packt sie in ein Antwortpaket.' },
+            { tu: () => { farbe('#7fb0ff'); env.style.transition = 'transform 2.2s cubic-bezier(.3,.7,.3,1)'; env.style.transform = `translate(${X[0]}px, 8px)`; }, t: 'Die Antwort läuft über Router zurück, und der Browser zeigt die Seite.' }],
+            { reset: () => { farbe('#ffc52e'); env.style.transition = 'none'; env.style.transform = `translate(${X[0]}px, 8px)`; } });
+          return s; },
+        ui: Task.zeig({ ok: '<b>Client</b> fragt an, <b>Router</b> leiten weiter, der <b>Server</b> antwortet. Hin und zurück laufen Datenpakete.' })
       },
       {
         id: 'n6', pts: 3,
@@ -3098,6 +3220,24 @@ const COURSE = [
         done: ctx => { [192, 168, 4, 20].forEach((v, i) => gxLater(ctx, () => { ctx.ph[i].textContent = String(v); ctx.ph[i].setAttribute('class', 't y big'); ctx.ph[i].setAttribute('y', 60); ctx.ph[i].classList.add('nzpop'); }, 200 + i * 300)); }
       },
       {
+        id: 'n8b', pts: 1,
+        q: 'Beispiel: Aus welchen Teilen besteht eine Internetadresse? Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 172, 'Die Adresse https://www.tierpark.example/tiere/igel.html wird in Teile zerlegt');
+          const parts = [['https://', 'y', 66], ['www.tierpark.example', 'b', 180], ['/tiere/igel.html', 'g', 150]]; let x = 12; const G = [];
+          parts.forEach(([t, c, w]) => { box(s, x, 14, w, 32, 'tile on', 6); mtx(s, x + w / 2, 35, t, '', 'middle', 12); const g = zg(s); box(g, x, 14, w, 32, 'fill-' + c, 6); mtx(g, x + w / 2, 35, t, 'ink', 'middle', 12); G.push([g, x + w / 2]); x += w; });
+          const lab = (i, t) => { const g = zg(s); tx(g, G[i][1], 66, t, 'y sm'); return g; };
+          const L = [lab(0, 'Protokoll'), lab(1, 'Name des Servers'), lab(2, 'Pfad')];
+          const baum = zg(s); rnode(baum, 300, 92, 80, 'tiere', null); line(baum, 300, 108, 300, 124, 'w', 2); rnode(baum, 300, 140, 110, 'igel.html', 'g');
+          const dns = zg(s); box(dns, 12, 84, 112, 40, 'tile on', 8); tx(dns, 68, 108, 'Namensdienst', 'sm'); arrow(dns, 68, 124, 68, 140, 'w', 7); rnode(dns, 68, 154, 120, '203.0.113.7', 'y');
+          zeigTeile(ctx, [
+            { zeige: [G[0][0], L[0]], t: 'https:// ist das Protokoll: die Regeln der Übertragung. Das s steht für sicher, die Daten sind verschlüsselt.' },
+            { zeige: [G[1][0], L[1]], t: 'www.tierpark.example ist der Name des Servers, auf dem die Seite liegt.' },
+            { zeige: [G[2][0], L[2], baum], t: '/tiere/igel.html ist der Pfad auf dem Server, wie in Klasse 6 im Dateisystem: Ordner tiere, darin die Datei igel.html.' },
+            { zeige: [dns], t: 'Rechner brauchen die IP-Adresse. Ein Namensdienst übersetzt den Namen in die IP-Adresse des Servers.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Eine <b>URL</b> besteht aus Protokoll, Servername und Pfad. Den Servernamen übersetzt ein Namensdienst in eine IP-Adresse.' })
+      },
+      {
         id: 'n9', pts: 3,
         q: 'Eine URL ist die Adresse einer Seite. Ordne die Teile zu.',
         scene: ctx => { const s = board(ctx, 420, 110, 'Aufbau einer URL'); ctx.s = s; ctx.pt = []; const parts = [['https://', 'y', 76], ['www.beispiel.de', 'b', 140], ['/garten/tiere.html', 'g', 160]]; let x = 22; parts.forEach(([t, c, w]) => { const g = sv('g'); g.style.transition = 'transform .8s cubic-bezier(.2,.8,.2,1)'; box(g, x, 24, w, 36, 'fill-' + c, 6); mtx(g, x + w / 2, 48, t, 'ink', 'middle', 13); s.append(g); ctx.pt.push([g, x + w / 2]); x += w; }); return s; },
@@ -3126,6 +3266,27 @@ const COURSE = [
         ui: Task.mc({ opts: [{ t: CODE('Weinbergschnecke Alter'), ok: true }, { t: CODE('Tiere') }, { t: CODE('Ich möchte gerne wissen, wie das ist mit den Schnecken') }],
           ok: 'Wenige, genaue Begriffe treffen am besten. Ein einzelnes allgemeines Wort liefert zu viel, ein langer Satz verwässert die Suche.' }),
         done: ctx => { const w = 'Weinbergschnecke Alter'; let k = 0; ctx.q.setAttribute('class', 't y'); const typ = () => { ctx.q.textContent = w.slice(0, ++k); if (k < w.length) gxLater(ctx, typ, 55); else [0, 1, 2].forEach(i => gxLater(ctx, () => { const g = sv('g', { class: 'nzpop' }); box(g, 40, 66 + i * 20, 12, 12, i ? 'fill-w' : 'fill-g', 3); box(g, 60, 68 + i * 20, 200 - i * 40, 4, 'fill-b', 1); box(g, 60, 75 + i * 20, 260 - i * 30, 3, 'fill-w', 1); ctx.s.append(g); }, 250 + i * 250)); }; typ(); }
+      },
+      {
+        id: 'n11b', pts: 1,
+        q: 'Beispiel: Ist diese Seite über Weinbergschnecken verlässlich? Tippe dich durch die drei Prüffragen.',
+        scene: ctx => { const s = board(ctx, 420, 172, 'Eine Webseite über Weinbergschnecken wird mit drei Fragen geprüft');
+          box(s, 10, 8, 250, 156, 'tile on', 10); tx(s, 135, 32, 'Die Weinbergschnecke', 'y sm');
+          [0, 1, 2].forEach(k => box(s, 24, 44 + k * 10, 220 - k * 30, 4, 'fill-w', 1));
+          const zeile = (y, t) => { tx(s, 24, y, t, 'sm', 'start'); };
+          zeile(100, 'Autorin: Dr. M. Sommer, Museum'); zeile(122, 'Quellen: zwei Fachbücher'); zeile(144, 'Stand: März 2025');
+          const hk = (y) => { const g = zg(s); g.append(sv('rect', { x: 18, y: y - 15, width: 236, height: 21, rx: 5, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2 })); return g; };
+          const H = [hk(100), hk(122), hk(144)];
+          const frage = (i, t) => { const g = zg(s); box(g, 276, 22 + i * 42, 134, 32, 'fill-g', 8); tx(g, 343, 43 + i * 42, t, 'ink sm'); return g; };
+          const F = [frage(0, 'Wer? ✓'), frage(1, 'Belege? ✓'), frage(2, 'Wann? ✓')];
+          const urteil = zg(s); tx(urteil, 343, 160, 'eher verlässlich', 'g sm');
+          zeigTeile(ctx, [
+            { zeige: [H[0], F[0]], t: 'Wer schreibt? Hier steht ein Name und ein Museum. Man weiß, wer verantwortlich ist.' },
+            { zeige: [H[1], F[1]], t: 'Mit welchen Belegen? Die Seite nennt ihre Quellen, man kann nachprüfen.' },
+            { zeige: [H[2], F[2]], t: 'Von wann? Das Datum zeigt, ob die Angaben aktuell sind.' },
+            { zeige: [urteil], t: 'Alle drei Fragen lassen sich beantworten: Die Seite ist eher verlässlich.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Drei Fragen helfen, eine Quelle einzuschätzen: <b>Wer</b> schreibt? Mit welchen <b>Belegen</b>? Von <b>wann</b>?' })
       },
       {
         id: 'n12', pts: 2,
