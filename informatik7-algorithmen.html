@@ -2178,6 +2178,8 @@ function robotGrid(ctx, o) {
     if (!q.length) onEnd(P);
     return r; };
   s.run = cmds => s.play(gxFromCmds(cmds));
+  /* einzelne Ereignisse anhängen, ohne zurückzusetzen (Beispiel zum Durchklicken) */
+  s.feed = (evs, pnl) => { panel = pnl || panel; evs.forEach(e => q.push(Object.assign({}, e, { line: null }))); };
   s.reset = reset; s.status = st; s.geo = { x0, y0, W, H, u }; s.world = o;
   return s;
 }
@@ -2561,6 +2563,61 @@ function outCode(o) {
   const go = () => { new MutationObserver(kick).observe(document.body, { childList: true, subtree: true }); addEventListener('resize', kick); kick(); };
   if (document.body) go(); else addEventListener('DOMContentLoaded', go);
 })();
+
+/* ---------- Beispiel zum Durchklicken (07.12.2026) ----------
+   Ein fertiges Programm Zeile für Zeile ausführen: Zeilenmarke, Roboter, Zähler und ein Satz, was gerade passiert.
+   pyStepper(ctx, src, welt, { say(step) → Satz, count: 'S' (zählt Schritte) }) – am Ende ctx.zeigFertig(). */
+function pyStepper(ctx, src, w, o = {}) {
+  const g = robotGrid(ctx, Object.assign({ u: 38, quiet: true }, w)); ctx.grid = g;
+  const p = code(ctx, src.split('\n'), { lh: o.lh || 20, fs: o.fs || 13.5, label: 'Python-Programm' }); ctx.code = p;
+  const r = pyRobot(src, w), ev = r.ev.slice(), T = [];
+  r.r.steps.forEach(st => { if (st.err) return; const e = []; while (ev.length && ev[0].line === st.line) e.push(ev.shift()); T.push({ line: st.line, loop: st.loop, check: st.check, ev: e }); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = 0, n = 0;
+  const say = t => { const e = t.ev.find(x => x.a !== 'C'), c = t.ev.find(x => x.a === 'C');
+    if (o.say) { const x = o.say(t, n); if (x) return x; }
+    if (t.loop) return `Durchlauf ${t.loop}: Die eingerückten Zeilen kommen jetzt dran.`;
+    if (t.check != null) return `${c ? c.badge[0].toUpperCase() + c.badge.slice(1) : 'Bedingung geprüft'}: Die Bedingung ist ${t.check ? 'wahr' : 'falsch'}.`;
+    if (e && e.a === 'S') return `schritt(): ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
+    if (e && e.a === 'L') return 'links(): eine Vierteldrehung nach links.';
+    if (e && e.a === 'R') return 'rechts(): eine Vierteldrehung nach rechts.';
+    if (e && e.a === 'P') return 'aufheben(): Das Paket wird geladen.';
+    return 'Diese Zeile ist ausgeführt.'; };
+  const show = () => { info.textContent = k === 0 ? 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.' : k >= T.length ? `Fertig. ${o.ende || ''}` : ''; };
+  const next = () => { if (k >= T.length) return; const t = T[k++]; if (t.ev.some(x => x.a === 'S')) n++;
+    const c = t.ev.find(x => x.a === 'C'); p.mark(t.line, t.loop ? t.loop : t.check != null ? (t.check ? 'wahr' : 'falsch') : '', t.check === true ? 'ok' : t.check === false ? 'no' : '');
+    g.feed(t.ev.filter(x => x.a !== 'C')); info.textContent = say(t);
+    if (k >= T.length) { b1.hidden = true; ctx.later(() => { info.textContent = `Fertig. ${o.ende || ''}`; if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+  const b1 = gxBtn(ctx, 'Nächste Zeile', next);
+  gxBtn(ctx, 'Von vorn', () => { k = 0; n = 0; g.reset(); p.mark(-1); b1.hidden = false; show(); });
+  show(); return g;
+}
+/* Aufgabe „Beispiel“: fertig, wenn das Beispiel ganz durchgeklickt ist; volle Punkte für das Mitdenken */
+Task.zeig = o => ctx => {
+  let over = false;
+  ctx.ui.append(el('p', { class: 'zg-hint', text: o.hint || 'Tippe das Beispiel bis zum Ende durch.' }));
+  ctx.zeigFertig = () => { if (over || ctx.locked) return; over = true; ctx.finish(ctx.max, T(o.ok), 'ok'); };
+};
+(function () { if (document.getElementById('gx-zg')) return; const st = document.createElement('style'); st.id = 'gx-zg'; st.textContent = `
+.zg-info{min-height:2.6em;margin:.35rem .2rem 0;font:600 .95rem/1.3 var(--f-body,sans-serif);color:#ffe08a}
+.zg-hint{margin:.2rem 0;color:var(--ink2,#b9c3dc);font-size:.95rem}`; document.head.append(st); })();
+/* Beispiel in Teilen: jeder Tipp auf „Nächster Teil“ blendet Gruppen ein (zeige) oder aus (weg), führt tu() aus und zeigt den Satz t.
+   zeigTeile(ctx, [{ t, zeige: [g], weg: [g], tu() }], { start, reset() }) – am Ende ctx.zeigFertig(). Gruppe: zg(s). */
+function zg(s) { const g = sv('g'); s.append(g); return g; }
+function zeigTeile(ctx, teile, o = {}) {
+  const G = new Set(); teile.forEach(t => [...(t.zeige || []), ...(t.weg || [])].forEach(g => G.add(g)));
+  const anfang = new Map(); G.forEach(g => { g.style.transition = 'opacity .45s'; anfang.set(g, teile.some(t => (t.weg || []).includes(g)) && !teile.some(t => (t.zeige || []).includes(g)) ? 1 : 0); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = -1, b = null;
+  const start = () => { k = -1; G.forEach(g => { g.style.opacity = anfang.get(g); }); if (o.reset) o.reset(); info.textContent = o.start || 'Tippe auf „Nächster Teil“.'; if (b) b.hidden = false; if (typeof refit === 'function') refit(); };
+  const go = () => { if (k >= teile.length - 1) return; const t = teile[++k];
+    (t.zeige || []).forEach(g => { g.style.opacity = 1; }); (t.weg || []).forEach(g => { g.style.opacity = 0; }); if (t.tu) t.tu(); info.innerHTML = t.t;
+    if (k === teile.length - 1) { b.hidden = true; ctx.later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 600); }
+    if (typeof refit === 'function') refit(); };
+  b = gxBtn(ctx, 'Nächster Teil', go); gxBtn(ctx, 'Von vorn', start); start();
+}
+/* Gegenstand gleitend an einen Ort schieben (CSS-Übergang auf dem SVG-Element) */
+function zgZu(g, x, y, s = .8) { g.style.transition = `transform ${s}s cubic-bezier(.3,.7,.3,1), opacity .45s`; g.style.transform = `translate(${x}px, ${y}px)`; }
 
 /* ===================== Informatik: Geräte im Detailgrad der Experimente (06.12.2026) =====================
    Selbst gezeichnet nach dem Bau üblicher Schul- und Heimgeräte (nichts übernommen): Laptop als Client, WLAN-Router,
@@ -3055,6 +3112,23 @@ const COURSE = [
         done: ctx => { const P = [3, 0, 2, 1]; ctx.K.forEach((g, i) => g.style.transform = `translateX(${(P[i] - i) * 102}px)`); }
       },
       {
+        id: 'g0b', pts: 1,
+        q: 'Beispiel: Vier Anweisungen an den Roboter. Tippe dich durch und sieh, welche ein Roboter sicher ausführen kann.',
+        scene: ctx => { const s = board(ctx, 420, 176, 'Vier Anweisungen an den Roboter, unklare und eindeutige');
+          const karte = (y, t, gut) => { const g = zg(s); box(g, 14, y, 392, 34, 'tile on', 8); tx(g, 28, y + 22, t, '', 'start');
+            if (gut) g.append(sv('circle', { cx: 386, cy: y + 17, r: 10, fill: '#4fd494' }), sv('path', { d: `M381 ${y + 17}l3.5 3.5l6.5 -7`, fill: 'none', stroke: '#0d1630', 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
+            else g.append(sv('circle', { cx: 386, cy: y + 17, r: 10, fill: '#ff8a80' }), sv('path', { d: `M381 ${y + 12}l10 10M391 ${y + 12}l-10 10`, stroke: '#0d1630', 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
+            return g; };
+          const K = [karte(6, '„Fahr ein Stück vor.“', 0), karte(48, '„Fahre 2 Felder vor.“', 1), karte(90, '„Fahre immer weiter vor.“', 0), karte(132, '„Fahre vor, bis eine Wand vor dir ist.“', 1)];
+          zeigTeile(ctx, [
+            { zeige: [K[0]], t: 'Unklar: Wie weit ist „ein Stück“? Zwei Roboter würden verschieden weit fahren.' },
+            { zeige: [K[1]], t: 'Eindeutig: Jeder, der das ausführt, fährt genau zwei Felder.' },
+            { zeige: [K[2]], t: '„Immer weiter“ hört nie auf. Ein Algorithmus muss irgendwann fertig sein.' },
+            { zeige: [K[3]], t: 'Mit einer prüfbaren Bedingung ist nach endlich vielen Schritten Schluss.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Ein <b>Algorithmus</b> besteht aus eindeutigen, ausführbaren Schritten und ist nach endlich vielen Schritten fertig.' })
+      },
+      {
         id: 'g1', pts: 2,
         q: 'Ein Algorithmus ist eine eindeutige Folge von ausführbaren Schritten. Was ist ein Algorithmus?',
         scene: ctx => teeKarte(ctx),
@@ -3083,6 +3157,12 @@ const COURSE = [
         done: ctx => pyAfter(ctx, P('schritt()', 'schritt()', 'schritt()'))
       },
       {
+        id: 'g3b', pts: 1,
+        q: 'Beispiel: Eine Sequenz. Tippe dich durch das Programm und beobachte, was der Roboter nach jeder Zeile tut.',
+        scene: ctx => pyStepper(ctx, P('schritt()', 'schritt()', 'links()', 'schritt()'), { cols: 4, rows: 3, u: 40, start: [0, 2, 0] }, { ende: 'Jede Zeile kam genau einmal dran, von oben nach unten.' }),
+        ui: Task.zeig({ ok: 'Eine <b>Sequenz</b> ist eine Folge von Anweisungen. Sie werden genau in dieser Reihenfolge ausgeführt, jede einmal.' })
+      },
+      {
         id: 'g4', pts: 2,
         q: 'Lege die Befehle in die richtige Reihenfolge und probiere dein Programm aus.',
         scene: ctx => { const s = robo(ctx, { cols: 5, rows: 3, start: [0, 2, 0], goal: [2, 0] }); pyRobotTry(ctx, v => v.join('\n')); return s; },
@@ -3104,12 +3184,25 @@ const COURSE = [
     block: 1, title: 'Wiederholung mit fester Anzahl', sub: 'for i in range(n)',
     steps: [
       {
-        id: 'h1', pts: 1, ein: 1,
+        id: 'h0', pts: 1, ein: 1,
+        q: 'Im echten Leben: Ein Lied hat drei Strophen. Nach jeder Strophe singt ihr den Kehrreim zweimal. Wie oft singt ihr den Kehrreim insgesamt?',
+        scene: ctx => { const s = board(ctx, 420, 92, 'Drei Strophen, nach jeder zweimal der Kehrreim'); [0, 1, 2].forEach(i => { const x = 18 + i * 134; box(s, x, 14, 46, 60, 'tile on', 6); tx(s, x + 23, 49, (i + 1) + '.', 'y'); [0, 1].forEach(k => { box(s, x + 54 + k * 34, 26, 28, 36, 'tile', 5); tx(s, x + 68 + k * 34, 49, 'K', 'sm'); }); }); return s; },
+        ui: Task.num({ v: 6, sym: 'Kehrreim', nopm: true, ph: '?', post: '&nbsp;mal',
+          ok: '3 Strophen, nach jeder 2-mal der Kehrreim: 3 · 2 = 6. Genau so wiederholt ein Programm einen Block mehrmals.' })
+      },
+      {
+        id: 'h0b', pts: 1,
+        q: 'Beispiel: So führt Python eine Wiederholung aus. Tippe dich durch das Programm und beobachte, welche Zeilen mehrmals drankommen.',
+        scene: ctx => pyStepper(ctx, P('for i in range(3):', '    schritt()', '    schritt()'), { cols: 7, rows: 1, u: 40, start: [0, 0, 0] }, { ende: 'Drei Durchläufe mit je zwei Schritten: sechs Felder.' }),
+        ui: Task.zeig({ ok: 'Die Zeile mit <b>for</b> zählt die Durchläufe. Was darunter eingerückt steht, läuft in jedem Durchlauf einmal. range(3) bedeutet drei Durchläufe.' })
+      },
+      {
+        id: 'h1', pts: 1,
         q: 'Wie oft wird schritt() bei diesem Programm insgesamt ausgeführt?',
-        scene: ctx => prog(ctx, P('for i in range(3):', '    schritt()', '    schritt()'), { lh: 22, fs: 14 }),
-        ui: Task.num({ v: 6, sym: 'Anzahl', nopm: true, ph: '?',
-          ok: 'Der eingerückte Teil läuft dreimal, und er enthält zwei Schritte: 3 · 2 = 6. Die Einrückung zeigt Python, was zur Wiederholung gehört.' }),
-        done: ctx => traceOnly(ctx, ctx.code, P('for i in range(3):', '    schritt()', '    schritt()'), 'S', 'schritt() ausgeführt')
+        scene: ctx => prog(ctx, P('for i in range(4):', '    schritt()', '    schritt()'), { lh: 22, fs: 14 }),
+        ui: Task.num({ v: 8, sym: 'Anzahl', nopm: true, ph: '?',
+          ok: 'Der eingerückte Teil läuft viermal, und er enthält zwei Schritte: 4 · 2 = 8. Die Einrückung zeigt Python, was zur Wiederholung gehört.' }),
+        done: ctx => traceOnly(ctx, ctx.code, P('for i in range(4):', '    schritt()', '    schritt()'), 'S', 'schritt() ausgeführt')
       },
       {
         id: 'h2', pts: 2,
@@ -3140,6 +3233,14 @@ const COURSE = [
         ui: Task.num({ v: 2, sym: 'Schritte', nopm: true, ph: '?', ok: 'Zwei. Danach steht die Wand direkt vor ihm. Ein Programm prüft das vor jedem Schritt neu.' })
       },
       {
+        id: 'h9b', pts: 1,
+        q: 'Beispiel: Eine Wiederholung mit Bedingung. Tippe dich durch das Programm und achte darauf, wann die Bedingung geprüft wird.',
+        scene: ctx => pyStepper(ctx, P('while not vor_wand():', '    schritt()'), { cols: 5, rows: 1, u: 40, start: [0, 0, 0] },
+          { say: t => t.check == null ? null : t.check ? 'Vor dem Roboter ist frei. Die Bedingung not vor_wand() ist wahr: noch ein Durchlauf.' : 'Jetzt ist die Wand direkt voraus. Die Bedingung ist falsch: Die Wiederholung endet.',
+            ende: 'Vier Schritte bis zur Wand. Gezählt hat niemand, die Bedingung hat entschieden.' }),
+        ui: Task.zeig({ ok: '<b>while</b> prüft vor jedem Durchlauf die Bedingung. Solange sie wahr ist, läuft der eingerückte Teil noch einmal.' })
+      },
+      {
         id: 'i1', pts: 2,
         q: 'Der Roboter blickt nach rechts. Wie viele Schritte macht er bei diesem Programm?',
         scene: ctx => { const s = robo(ctx, { cols: 7, rows: 2, start: [1, 0, 0], walls: [[5, 0]] }); prog(ctx, P('while not vor_wand():', '    schritt()')); return s; },
@@ -3161,7 +3262,26 @@ const COURSE = [
     block: 2, title: 'Bedingte Anweisung', sub: 'if – else',
     steps: [
       {
-        id: 'j1', pts: 1, ein: 1,
+        id: 'j0', pts: 1, ein: 1,
+        q: 'Im echten Leben: Wenn es regnet, nimmst du den Schirm mit, sonst die Sonnenbrille. Heute regnet es. Was nimmst du mit?',
+        scene: ctx => { const s = board(ctx, 420, 120, 'Wenn es regnet: Schirm, sonst: Sonnenbrille');
+          rnode(s, 210, 24, 150, 'Regnet es?', 'y'); arrow(s, 170, 40, 110, 76, 'g', 8); arrow(s, 250, 40, 310, 76, 'r', 8);
+          tx(s, 128, 54, 'ja', 'g sm'); tx(s, 294, 54, 'nein', 'r sm'); rnode(s, 100, 94, 130, 'Schirm', 'b'); rnode(s, 320, 94, 150, 'Sonnenbrille', null);
+          [0, 1, 2, 3].forEach(i => s.append(sv('path', { d: `M${36 + i * 8} ${10 + (i % 2) * 6}l-3 8`, stroke: '#7fb0ff', 'stroke-width': 2, 'stroke-linecap': 'round' })));
+          return s; },
+        ui: Task.mc({ opts: [{ t: 'den Schirm', ok: true }, { t: 'die Sonnenbrille' }, { t: 'beides' }],
+          ok: 'Die Bedingung „es regnet“ ist wahr, also gilt der dann-Teil: Schirm. Der sonst-Teil fällt heute weg.' })
+      },
+      {
+        id: 'j0b', pts: 1,
+        q: 'Beispiel: Eine bedingte Anweisung. Tippe dich durch das Programm und achte darauf, wann aufheben() drankommt und wann nicht.',
+        scene: ctx => pyStepper(ctx, P('for i in range(4):', '    schritt()', '    if auf_paket():', '        aufheben()'), { cols: 5, rows: 1, u: 40, start: [0, 0, 0], marks: [[2, 0], [4, 0]], bag: 1 },
+          { lh: 19, say: t => t.check == null ? null : t.check ? 'Hier liegt ein Paket. Die Bedingung auf_paket() ist wahr: aufheben() wird ausgeführt.' : 'Hier liegt kein Paket. Die Bedingung ist falsch: aufheben() wird übersprungen.',
+            ende: 'Zwei Pakete geladen: aufheben() lief nur dort, wo die Bedingung wahr war.' }),
+        ui: Task.zeig({ ok: 'Was unter <b>if</b> eingerückt steht, läuft nur, wenn die Bedingung wahr ist. Mit <b>else</b> kommt ein sonst-Teil dazu, der bei falscher Bedingung läuft.' })
+      },
+      {
+        id: 'j1', pts: 1,
         q: 'Vor dem Roboter ist eine Wand. Was tut er bei diesem Programm?',
         scene: ctx => { const s = robo(ctx, { cols: 5, rows: 2, u: 34, start: [1, 0, 0], walls: [[2, 0]] }); prog(ctx, P('if vor_wand():', '    rechts()', 'else:', '    schritt()'), { lh: 18 }); return s; },
         ui: Task.mc({ opts: [{ t: 'Er dreht sich nach rechts.', ok: true }, { t: 'Er macht einen Schritt.' }, { t: 'Beides nacheinander.' }],
@@ -3195,6 +3315,19 @@ const COURSE = [
         q: 'Ein Struktogramm liest man von oben nach unten. Welche Anweisung kommt zuerst dran?',
         scene: ctx => struk(ctx, ['nimm()', 'schritt()', 'lege()'], { x: 110, w: 200 }),
         ui: Task.mc({ opts: [{ t: CODE('nimm()'), ok: true }, { t: CODE('schritt()') }, { t: CODE('lege()') }], ok: 'Der oberste Block zuerst, dann der Reihe nach nach unten.' })
+      },
+      {
+        id: 'j3b', pts: 1,
+        q: 'Beispiel: Struktogramm und Programm nebeneinander. Tippe dich durch und vergleiche, was zusammengehört.',
+        scene: ctx => { const st = struk(ctx, [{ loop: 'wiederhole 3-mal', body: ['schritt()', 'links()'] }, 'aufheben()'], { x: 60, w: 300 }); const p = prog(ctx, P('for i in range(3):', '    schritt()', '    links()', 'aufheben()'));
+          const m = i => { st.mark(i); p.mark(i); };
+          zeigTeile(ctx, [
+            { tu: () => m(0), t: 'Der Kasten „wiederhole 3-mal“ ist die Wiederholung. Im Programm steht dafür for i in range(3):.' },
+            { tu: () => m(1), t: 'Was im Kasten steht, ist im Programm eingerückt: schritt() …' },
+            { tu: () => m(2), t: '… und links(). Beide laufen in jedem Durchlauf einmal.' },
+            { tu: () => m(3), t: 'aufheben() steht unter dem Kasten und ist nicht eingerückt. Es läuft danach genau einmal.' }], { reset: () => m(-1) });
+          return st; },
+        ui: Task.zeig({ ok: 'Ein <b>Struktogramm</b> zeigt dasselbe wie das Programm: Was im Kasten einer Wiederholung steht, ist im Programm eingerückt.' })
       },
       {
         id: 'j4', pts: 2,

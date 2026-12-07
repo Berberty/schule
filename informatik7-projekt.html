@@ -2178,6 +2178,8 @@ function robotGrid(ctx, o) {
     if (!q.length) onEnd(P);
     return r; };
   s.run = cmds => s.play(gxFromCmds(cmds));
+  /* einzelne Ereignisse anhängen, ohne zurückzusetzen (Beispiel zum Durchklicken) */
+  s.feed = (evs, pnl) => { panel = pnl || panel; evs.forEach(e => q.push(Object.assign({}, e, { line: null }))); };
   s.reset = reset; s.status = st; s.geo = { x0, y0, W, H, u }; s.world = o;
   return s;
 }
@@ -2561,6 +2563,61 @@ function outCode(o) {
   const go = () => { new MutationObserver(kick).observe(document.body, { childList: true, subtree: true }); addEventListener('resize', kick); kick(); };
   if (document.body) go(); else addEventListener('DOMContentLoaded', go);
 })();
+
+/* ---------- Beispiel zum Durchklicken (07.12.2026) ----------
+   Ein fertiges Programm Zeile für Zeile ausführen: Zeilenmarke, Roboter, Zähler und ein Satz, was gerade passiert.
+   pyStepper(ctx, src, welt, { say(step) → Satz, count: 'S' (zählt Schritte) }) – am Ende ctx.zeigFertig(). */
+function pyStepper(ctx, src, w, o = {}) {
+  const g = robotGrid(ctx, Object.assign({ u: 38, quiet: true }, w)); ctx.grid = g;
+  const p = code(ctx, src.split('\n'), { lh: o.lh || 20, fs: o.fs || 13.5, label: 'Python-Programm' }); ctx.code = p;
+  const r = pyRobot(src, w), ev = r.ev.slice(), T = [];
+  r.r.steps.forEach(st => { if (st.err) return; const e = []; while (ev.length && ev[0].line === st.line) e.push(ev.shift()); T.push({ line: st.line, loop: st.loop, check: st.check, ev: e }); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = 0, n = 0;
+  const say = t => { const e = t.ev.find(x => x.a !== 'C'), c = t.ev.find(x => x.a === 'C');
+    if (o.say) { const x = o.say(t, n); if (x) return x; }
+    if (t.loop) return `Durchlauf ${t.loop}: Die eingerückten Zeilen kommen jetzt dran.`;
+    if (t.check != null) return `${c ? c.badge[0].toUpperCase() + c.badge.slice(1) : 'Bedingung geprüft'}: Die Bedingung ist ${t.check ? 'wahr' : 'falsch'}.`;
+    if (e && e.a === 'S') return `schritt(): ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
+    if (e && e.a === 'L') return 'links(): eine Vierteldrehung nach links.';
+    if (e && e.a === 'R') return 'rechts(): eine Vierteldrehung nach rechts.';
+    if (e && e.a === 'P') return 'aufheben(): Das Paket wird geladen.';
+    return 'Diese Zeile ist ausgeführt.'; };
+  const show = () => { info.textContent = k === 0 ? 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.' : k >= T.length ? `Fertig. ${o.ende || ''}` : ''; };
+  const next = () => { if (k >= T.length) return; const t = T[k++]; if (t.ev.some(x => x.a === 'S')) n++;
+    const c = t.ev.find(x => x.a === 'C'); p.mark(t.line, t.loop ? t.loop : t.check != null ? (t.check ? 'wahr' : 'falsch') : '', t.check === true ? 'ok' : t.check === false ? 'no' : '');
+    g.feed(t.ev.filter(x => x.a !== 'C')); info.textContent = say(t);
+    if (k >= T.length) { b1.hidden = true; ctx.later(() => { info.textContent = `Fertig. ${o.ende || ''}`; if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+  const b1 = gxBtn(ctx, 'Nächste Zeile', next);
+  gxBtn(ctx, 'Von vorn', () => { k = 0; n = 0; g.reset(); p.mark(-1); b1.hidden = false; show(); });
+  show(); return g;
+}
+/* Aufgabe „Beispiel“: fertig, wenn das Beispiel ganz durchgeklickt ist; volle Punkte für das Mitdenken */
+Task.zeig = o => ctx => {
+  let over = false;
+  ctx.ui.append(el('p', { class: 'zg-hint', text: o.hint || 'Tippe das Beispiel bis zum Ende durch.' }));
+  ctx.zeigFertig = () => { if (over || ctx.locked) return; over = true; ctx.finish(ctx.max, T(o.ok), 'ok'); };
+};
+(function () { if (document.getElementById('gx-zg')) return; const st = document.createElement('style'); st.id = 'gx-zg'; st.textContent = `
+.zg-info{min-height:2.6em;margin:.35rem .2rem 0;font:600 .95rem/1.3 var(--f-body,sans-serif);color:#ffe08a}
+.zg-hint{margin:.2rem 0;color:var(--ink2,#b9c3dc);font-size:.95rem}`; document.head.append(st); })();
+/* Beispiel in Teilen: jeder Tipp auf „Nächster Teil“ blendet Gruppen ein (zeige) oder aus (weg), führt tu() aus und zeigt den Satz t.
+   zeigTeile(ctx, [{ t, zeige: [g], weg: [g], tu() }], { start, reset() }) – am Ende ctx.zeigFertig(). Gruppe: zg(s). */
+function zg(s) { const g = sv('g'); s.append(g); return g; }
+function zeigTeile(ctx, teile, o = {}) {
+  const G = new Set(); teile.forEach(t => [...(t.zeige || []), ...(t.weg || [])].forEach(g => G.add(g)));
+  const anfang = new Map(); G.forEach(g => { g.style.transition = 'opacity .45s'; anfang.set(g, teile.some(t => (t.weg || []).includes(g)) && !teile.some(t => (t.zeige || []).includes(g)) ? 1 : 0); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = -1, b = null;
+  const start = () => { k = -1; G.forEach(g => { g.style.opacity = anfang.get(g); }); if (o.reset) o.reset(); info.textContent = o.start || 'Tippe auf „Nächster Teil“.'; if (b) b.hidden = false; if (typeof refit === 'function') refit(); };
+  const go = () => { if (k >= teile.length - 1) return; const t = teile[++k];
+    (t.zeige || []).forEach(g => { g.style.opacity = 1; }); (t.weg || []).forEach(g => { g.style.opacity = 0; }); if (t.tu) t.tu(); info.innerHTML = t.t;
+    if (k === teile.length - 1) { b.hidden = true; ctx.later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 600); }
+    if (typeof refit === 'function') refit(); };
+  b = gxBtn(ctx, 'Nächster Teil', go); gxBtn(ctx, 'Von vorn', start); start();
+}
+/* Gegenstand gleitend an einen Ort schieben (CSS-Übergang auf dem SVG-Element) */
+function zgZu(g, x, y, s = .8) { g.style.transition = `transform ${s}s cubic-bezier(.3,.7,.3,1), opacity .45s`; g.style.transform = `translate(${x}px, ${y}px)`; }
 
 /* Menschenfiguren: Bausteine wortgleich aus bio5-mensch.html (bio-common.js), nach claude/menschenfiguren-anleitung.md; eigener Namensraum MF */
 const MF = (() => {
@@ -3322,20 +3379,35 @@ const COURSE = [
     block: 0, title: 'Ein Projekt planen', sub: 'Phasen und Zeit',
     steps: [
       {
-        id: 'w1', pts: 2,
-        q: 'Bringe die Phasen eines Projekts in die richtige Reihenfolge.',
-        scene: ctx => { const s = board(ctx, 420, 70, 'Fünf Phasen als Pfeilkette'); ctx.s = s; for (let i = 0; i < 5; i++) { box(s, 12 + i * 82, 16, 66, 36, 'tile on', 6); tx(s, 45 + i * 82, 40, String(i + 1), 'y'); if (i < 4) arrow(s, 78 + i * 82, 34, 92 + i * 82, 34, 'w', 6); } return s; },
-        ui: Task.order({ col: true, nocap: true, end: '', words: ['Idee festlegen', 'Aufgaben verteilen', 'Umsetzen', 'Testen', 'Vorstellen'], accept: ['Idee festlegen Aufgaben verteilen Umsetzen Testen Vorstellen'],
-          ok: 'Erst klären, was entstehen soll, und wer was macht. Getestet wird, bevor andere das Ergebnis sehen.' }),
-        done: ctx => { const s = ctx.s; s.setAttribute('viewBox', '0 0 420 84'); ['Idee', 'Aufteilen', 'Umsetzen', 'Testen', 'Vorstellen'].forEach((w, i) => gxLater(ctx, () => { const t = tx(s, 45 + i * 82, 74, w, 'y sm'); t.classList.add('pjpop'); }, 150 + i * 300)); }
-      },
-      {
         id: 'w2', pts: 1, ein: 1,
         q: 'Ihr habt 6 Stunden. Planen braucht 1 Stunde, Testen 1 und Vorstellen 1. Wie viele Stunden bleiben zum Umsetzen?',
         scene: ctx => { const s = board(ctx, 420, 80, 'Zeitleiste mit sechs Stunden'); ctx.s = s; for (let i = 0; i < 6; i++) box(s, 30 + i * 60, 22, 56, 34, i === 0 ? 'fill-y' : i >= 4 ? 'fill-b' : 'tile', 5); tx(s, 58, 72, 'Planen', 'dim sm'); tx(s, 358, 72, 'Testen, Vorstellen', 'dim sm'); return s; },
         ui: Task.num({ v: 3, sym: 'Stunden', nopm: true, ph: '?',
           ok: '6 − 1 − 1 − 1 = 3 Stunden. Wer die Zeit vorher aufteilt, merkt rechtzeitig, wenn es knapp wird.' }),
         done: ctx => { const s = ctx.s, C = ['y', 'g', 'g', 'g', 'b', 'b']; C.forEach((c, i) => gxLater(ctx, () => { const r = box(s, 30 + i * 60, 22, 56, 34, 'fill-' + c, 5); r.classList.add('pjpop'); }, 150 + i * 220)); gxLater(ctx, () => { const t = tx(s, 180, 44, '3 h Umsetzen', 'ink sm'); t.classList.add('pjpop'); }, 1600); }
+      },
+      {
+        id: 'w2b', pts: 1,
+        q: 'Beispiel: Ein Team baut Seiten über den Schulgarten. Tippe dich durch die fünf Phasen.',
+        scene: ctx => { const s = board(ctx, 420, 176, 'Fünf Phasen eines Projekts mit je einem Beispiel');
+          const P = [['Idee', 'Seiten über den Schulgarten'], ['Aufteilen', 'Tim Text, Ela Bilder, Jo Verweise'], ['Umsetzen', 'jeder baut seinen Teil'], ['Testen', 'jeden Verweis anklicken'], ['Vorstellen', 'der Klasse zeigen']];
+          const G = P.map(([n, b], i) => { const y = 4 + i * 34; box(s, 10, y, 400, 28, 'tile', 6); tx(s, 22, y + 19, `${i + 1}. ${n}`, 'y sm', 'start'); const g = zg(s); box(g, 10, y, 400, 28, 'tile on', 6); tx(g, 22, y + 19, `${i + 1}. ${n}`, 'y sm', 'start'); tx(g, 134, y + 19, b, 'sm', 'start'); return g; });
+          zeigTeile(ctx, [
+            { zeige: [G[0]], t: 'Zuerst klärt das Team, was am Ende entstehen soll.' },
+            { zeige: [G[1]], t: 'Dann wird aufgeteilt: Wer macht was, und bis wann? Jede Aufgabe hat eine verantwortliche Person.' },
+            { zeige: [G[2]], t: 'Jetzt baut jede Person ihren Teil. Zwischenstände zeigen, ob alle im Plan sind.' },
+            { zeige: [G[3]], t: 'Vor dem Vorstellen wird getestet: Funktioniert jeder Verweis, stimmt jeder Text?' },
+            { zeige: [G[4]], t: 'Erst zum Schluss sehen andere das Ergebnis.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Ein Projekt läuft in <b>Phasen</b>: Idee, Aufteilen, Umsetzen, Testen, Vorstellen.' })
+      },
+      {
+        id: 'w1', pts: 2,
+        q: 'Bringe die Phasen eines Projekts in die richtige Reihenfolge.',
+        scene: ctx => { const s = board(ctx, 420, 70, 'Fünf Phasen als Pfeilkette'); ctx.s = s; for (let i = 0; i < 5; i++) { box(s, 12 + i * 82, 16, 66, 36, 'tile on', 6); tx(s, 45 + i * 82, 40, String(i + 1), 'y'); if (i < 4) arrow(s, 78 + i * 82, 34, 92 + i * 82, 34, 'w', 6); } return s; },
+        ui: Task.order({ col: true, nocap: true, end: '', words: ['Idee festlegen', 'Aufgaben verteilen', 'Umsetzen', 'Testen', 'Vorstellen'], accept: ['Idee festlegen Aufgaben verteilen Umsetzen Testen Vorstellen'],
+          ok: 'Erst klären, was entstehen soll, und wer was macht. Getestet wird, bevor andere das Ergebnis sehen.' }),
+        done: ctx => { const s = ctx.s; s.setAttribute('viewBox', '0 0 420 84'); ['Idee', 'Aufteilen', 'Umsetzen', 'Testen', 'Vorstellen'].forEach((w, i) => gxLater(ctx, () => { const t = tx(s, 45 + i * 82, 74, w, 'y sm'); t.classList.add('pjpop'); }, 150 + i * 300)); }
       },
       {
         id: 'w3', pts: 2,
@@ -3370,6 +3442,21 @@ const COURSE = [
           gxLater(ctx, () => { const r = box(s, 296, 14 + 2 * 28, 28, 20, 'fill-g', 10); r.classList.add('pjpop'); tx(s, 310, 28 + 2 * 28, '✓', 'ink'); tx(s, 210, 96, 'repariert', 'g sm'); }, 2600); }
       },
       {
+        id: 'x2b', pts: 1,
+        q: 'Beispiel: Ein Eintrag im Projekttagebuch nach dem zweiten Treffen. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 176, 'Ein Eintrag im Projekttagebuch mit vier Zeilen');
+          box(s, 10, 4, 400, 168, 'tile on', 10); tx(s, 210, 26, 'Treffen 2', 'y sm');
+          const Z = [['Wer?', 'Tim Text, Ela Bilder, Jo Verweise'], ['Problem', 'Das Foto vom Teich war zu groß.'], ['Lösung', 'Ela hat es verkleinert.'], ['Als Nächstes', 'alle Verweise testen']].map(([a, b], i) => {
+            const y = 40 + i * 32, g = zg(s); box(g, 22, y, 104, 26, 'fill-b', 6); tx(g, 74, y + 18, a, 'ink sm'); tx(g, 136, y + 18, b, 'sm', 'start'); return g; });
+          zeigTeile(ctx, [
+            { zeige: [Z[0]], t: 'Wer hat welche Aufgabe? So ist klar, wen man fragt.' },
+            { zeige: [Z[1]], t: 'Welches Problem gab es? Das hilft, wenn es wieder auftaucht.' },
+            { zeige: [Z[2]], t: 'Wie wurde es gelöst? Dann muss niemand die Lösung zweimal suchen.' },
+            { zeige: [Z[3]], t: 'Was ist bis zum nächsten Mal zu tun? Auch wer gefehlt hat, weiß Bescheid.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Ein <b>Projekttagebuch</b> hält Aufgaben, Probleme, Lösungen und nächste Schritte fest.' })
+      },
+      {
         id: 'x3', pts: 2,
         q: 'Ein kurzes Projekttagebuch hält fest, was geschehen ist. Was gehört hinein?',
         scene: ctx => { const s = board(ctx, 420, 100, 'Aufgeschlagenes Heft'); ctx.s = s; box(s, 110, 12, 200, 76, 'tile on', 6); line(s, 210, 12, 210, 88, 'b', 2); [0, 1, 2].forEach(i => { box(s, 122, 28 + i * 18, 76, 5, 'fill-w', 1); box(s, 222, 28 + i * 18, 76, 5, 'fill-w', 1); }); return s; },
@@ -3389,6 +3476,27 @@ const COURSE = [
         scene: ctx => { const s = board(ctx, 420, 130, 'Eine Verkehrsampel mit drei Lichtern'); ctx.s = s; ctx.amp = gIn(s, gVerkehrsampel(210, 14, .9)); return s; },
         ui: Task.mc({ opts: [{ t: 'Grün', ok: true }, { t: 'Gelb' }, { t: 'Rot' }], ok: 'Grün heißt fahren. Spannend wird es bei der Reihenfolge der Phasen dazwischen.' }),
         done: ctx => { gAmpelSetze(ctx.amp, [0, 0, 1]); }
+      },
+      {
+        id: 'y0b', pts: 1,
+        q: 'Beispiel: Wie bringt das Board eine Leuchtdiode zum Leuchten? Tippe dich durch den Stromkreis.',
+        scene: ctx => { const s = board(ctx, 420, 140, 'Stromkreis vom Board über einen Widerstand und eine Leuchtdiode zurück zum Board');
+          box(s, 14, 26, 92, 96, 'tile on', 8); tx(s, 60, 46, 'Board', 'y sm'); tx(s, 98, 70, 'Pin 13', 'sm', 'end'); tx(s, 98, 108, 'GND', 'sm', 'end');
+          const draht = (g, d, c = '#cfd8f0', w = 3) => g.append(sv('path', { d, fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linejoin': 'round' }));
+          draht(s, 'M106 66H170'); draht(s, 'M222 66H292'); draht(s, 'M316 66H372V104H106');
+          box(s, 170, 58, 52, 16, 'tile on', 3); tx(s, 192, 96, 'Widerstand', 'sm');
+          s.append(sv('path', { d: 'M292 54L292 78L316 66Z', fill: '#6a7390', stroke: '#cfd8f0', 'stroke-width': 2 }), sv('path', { d: 'M316 54V78', stroke: '#cfd8f0', 'stroke-width': 3 })); tx(s, 304, 96, 'Leuchtdiode', 'sm');
+          const g1 = zg(s); draht(g1, 'M106 66H170', '#ffc52e', 5);
+          const g2 = zg(s); box(g2, 170, 58, 52, 16, 'fill-y', 3);
+          const g3 = zg(s); draht(g3, 'M222 66H292', '#ffc52e', 5); g3.append(sv('circle', { cx: 302, cy: 66, r: 22, fill: '#ff5a4f', opacity: .35 }), sv('path', { d: 'M292 54L292 78L316 66Z', fill: '#ff5a4f' }));
+          const g4 = zg(s); draht(g4, 'M316 66H372V104H106', '#ffc52e', 5);
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Das Programm schaltet Pin 13 ein. Jetzt liegt dort Spannung an.' },
+            { zeige: [g2], t: 'Der Strom fließt durch den Widerstand. Er schützt die Leuchtdiode vor zu viel Strom.' },
+            { zeige: [g3], t: 'Fließt Strom durch die Leuchtdiode, leuchtet sie.' },
+            { zeige: [g4], t: 'Über GND fließt der Strom zurück zum Board. Der Stromkreis ist geschlossen.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Jede Leuchtdiode der Ampel hat so einen <b>Stromkreis</b> an einem eigenen Pin. Das Programm schaltet die Pins nacheinander ein und aus.' })
       },
       {
         id: 'y1', pts: 2,
