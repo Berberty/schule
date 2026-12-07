@@ -264,6 +264,26 @@ table.mt th{font:600 .8rem/1.2 var(--f-display);letter-spacing:.04em;color:var(-
 .wahl.ok{border-color:var(--ok);background:var(--ok-bg)}.wahl.no{opacity:.5}
 .frage .fb{margin:.5rem 0 0}
 #lab .sk{max-width:23rem}
+.sk.gr,#lab .sk.gr{max-width:44rem}
+/* Franck-Hertz (05.12.2026, Norbert: „dass man den Graphen und die Vorgänge in der Röhre parallel sieht“): Röhre, Kennlinie und Bedienung gleichzeitig im Blick.
+   Hochformat: Röhre, darunter die Kennlinie, darunter die Bedienung, nichts klebt oben. Breiter Bildschirm: Röhre links, Kennlinie rechts, Bedienung darunter.
+   Querformat am Handy: die drei Spalten des Messlabors. */
+@media (orientation:portrait),(min-height:601px),(max-width:599px){
+  .mlw.fhw{display:flex;flex-direction:column}
+  .mlw.fhw>.blick{display:contents}
+  .mlw.fhw #sz{order:1;position:static;padding:0}
+  .mlw.fhw #sz .sk{max-height:none;margin:0 auto .2rem}
+  .mlw.fhw .dgc{order:2;margin-top:.3rem}
+  .mlw.fhw .dgc #dg .sk{max-width:26rem;margin:0 auto}
+  .mlw.fhw .bed{order:3}
+}
+@media (min-width:1000px) and (min-height:601px){
+  .mlw.fhw{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"sz dg" "bed bed";gap:.6rem 1rem;align-items:start;
+    width:min(94vw,76rem);margin-left:calc(50% - min(47vw,38rem))}
+  .mlw.fhw #sz{grid-area:sz}
+  .mlw.fhw .dgc{grid-area:dg;margin:0}
+  .mlw.fhw .bed{grid-area:bed}
+}
 .stellen{display:grid;gap:.35rem;margin:0 0 .8rem}
 .stellen .wahl{margin:0;padding:.5rem .7rem;font-size:.95rem}
 .mz{margin:.55rem 0 0;min-height:1.35em;color:var(--good,#5fd08a)}
@@ -416,7 +436,8 @@ const brk = h => { const A = '<span class="m">'; let out = '', i = 0;
 const proz = (a, b) => Math.abs(a - b) / Math.abs(b) * 100;
 /* ---------- Skizzen ---------- */
 const CL = '#9aa6cc', CY = '#ffc52e', CB = '#7fb0ff', CG = '#4fd494', CR = '#ff9a8a';
-const SK = (inner, w = 300, h = 160, lab = 'Skizze zum Experiment') => `<svg class="sk" viewBox="0 0 ${w} ${h}" role="img" aria-label="${lab}">${inner.indexOf('url(#r') >= 0 && typeof RDEF !== 'undefined' ? RDEF : ''}${inner}</svg>`;
+/* kl: zusätzliche Klasse, „gr“ = großes Bild für die Oberstufenaufbauten (05.12.2026) */
+const SK = (inner, w = 300, h = 160, lab = 'Skizze zum Experiment', kl = '') => `<svg class="sk${kl ? ' ' + kl : ''}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${lab}">${inner.indexOf('url(#r') >= 0 && typeof RDEF !== 'undefined' ? RDEF : ''}${inner}</svg>`;
 const TX = (x, y, t, a = 'middle', c = 'currentColor', s = 13) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${s}" fill="${c}">${t}</text>`;
 const LN = (x1, y1, x2, y2, c = CL, w = 2, extra = '') => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" ${extra}/>`;
 /* Pfeilspitze bei (x2|y2), ohne SVG-Marker (läuft so auf jedem Gerät gleich) */
@@ -759,8 +780,22 @@ const XHEIM = (el, c) => { const st = c.st, q = s => el.querySelector(s);
     c.rechts.forEach((r, i) => { q('#xh-' + i).innerHTML = `<svg viewBox="0 0 300 230" role="img" aria-label="${r[2]}"><rect width="300" height="230" rx="10" fill="#131a33"/>${r[1](st)}</svg>`; });
     el.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', String(st[b.dataset.g]) === b.dataset.v)); q('#dz').innerHTML = c.nach ? c.nach(st) : '';
     if (c.text) c.knoepfe.forEach(k => { const t = c.text(k[0], st); if (t) q('#' + k[0]).textContent = t; }); };
-  const lauf = f => { const takt = () => { if (!el.isConnected) return; const w = f(JETZT()); zeig(); if (w !== false) requestAnimationFrame(takt); }; requestAnimationFrame(takt); };
-  el.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.classList.contains('chip')) { const v = t.dataset.v; st[t.dataset.g] = isNaN(+v) ? v : +v; if (c.wahl) c.wahl(st, t.dataset.g); zeig(); } else if (c.klick) c.klick(t.id, st, zeig, lauf); });
+  /* In der „Ganzen Messreihe“ läuft der Zeitraffer 2,5-mal so schnell */
+  const lauf = f => { const s0 = JETZT(), k = st.eil ? 2.5 : 1, takt = () => { if (!el.isConnected) return; const w = f(s0 + (JETZT() - s0) * k); zeig(); if (w !== false) requestAnimationFrame(takt); }; requestAnimationFrame(takt); };
+  /* Ganze Messreihe wie in Physik (Norbert, 07.12.2026): Ein Klick führt alle nötigen Durchgänge nacheinander aus und trägt nach jedem die Werte ein
+     (0,8 s Pause je Eintrag). Der Knopf wird zu „Anhalten“; jeder andere Klick hält an. c.reihe = [{ set: { Gruppe: Wert }, knopf: id oder st => id, fertig: st => bool }…] */
+  let R = null; const ab = document.getElementById('abl');
+  const halt = () => { if (!R) return; clearTimeout(R.t); R = null; st.eil = 0; const b = document.getElementById('reihe'); if (b) b.textContent = 'Ganze Messreihe'; };
+  const schritt = () => { if (!R) return; if (!el.isConnected || !ab.isConnected) { R = null; return; } const s = c.reihe[R.i];
+    if (!s) { halt(); return; }
+    if (!R.an) { R.an = 1; if (s.set) { Object.assign(st, s.set); if (c.wahl) Object.keys(s.set).forEach(g => c.wahl(st, g)); zeig(); } }
+    if (st.an) { R.t = setTimeout(schritt, 100); return; }
+    if (!s.fertig(st)) { const id = typeof s.knopf === 'function' ? s.knopf(st) : s.knopf; R.int = 1; c.klick(id, st, zeig, lauf); R.int = 0; R.t = setTimeout(schritt, 120); return; }
+    R.int = 1; ab.click(); if (R) { R.int = 0; R.i++; R.an = 0; R.t = setTimeout(schritt, 800); } };
+  if (c.reihe && ab) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.id = 'reihe'; b.textContent = 'Ganze Messreihe'; ab.after(b);
+    b.addEventListener('click', () => { if (R) { halt(); return; } R = { i: 0, an: 0, t: 0, int: 0 }; st.eil = 1; b.textContent = 'Anhalten'; schritt(); });
+    ab.addEventListener('click', () => { if (R && !R.int) halt(); }); }
+  el.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (R && !R.int) halt(); if (t.classList.contains('chip')) { const v = t.dataset.v; st[t.dataset.g] = isNaN(+v) ? v : +v; if (c.wahl) c.wahl(st, t.dataset.g); zeig(); } else if (c.klick) c.klick(t.id, st, zeig, lauf); });
   zeig(); return { st, zeig }; };
 
 /* ---------- Heimexperimente · Chemie 10 ---------- */
@@ -841,7 +876,7 @@ const HPL10 = (i, x0, y0, w, h) => [x0 + ((i * 73 + 17) % w), y0 + ((i * 47 + 11
    Im Schälchen auf der Küchenwaage liegen anfangs 8,0 g Natron. Neutral nach 3,5 g. */
 function HTN(el) {
   const VOR = 8.0, GX = 200;
-  return XHEIM(el, { st: { m: 0, an: 0, f: 0, pk: [[0, 100]], hin: '' }, knoepfe: [['g1', '+ 1 g Natron'], ['g02', '+ 0,2 g Natron'], ['neu', 'Neu beginnen', 'ghost']],
+  return XHEIM(el, { st: { m: 0, an: 0, f: 0, pk: [[0, 100]], hin: '' }, reihe: [{ knopf: st => st.m > TNE + 0.25 ? 'neu' : st.m + 1 <= TNE + 1e-9 ? 'g1' : 'g02', fertig: st => st.m >= TNE - 1e-9 && st.m <= TNE + 0.25 }], knoepfe: [['g1', '+ 1 g Natron'], ['g02', '+ 0,2 g Natron'], ['neu', 'Neu beginnen', 'ghost']],
     klick: (id, st, zeig, lauf) => { if (id === 'neu') { Object.assign(st, { m: 0, an: 0, f: 0, pk: [[0, 100]], hin: '' }); zeig(); return; } if (st.an) return;
       const dm = id === 'g1' ? 1 : 0.2; if (st.m + dm > VOR + 1e-9) { st.hin = 'Das Schälchen ist fast leer.'; zeig(); return; } st.hin = '';
       st.m = Math.round((st.m + dm) * 10) / 10; st.pk.push([st.m, Math.max(0, 100 * (1 - st.m / TNE))]); const t0 = JETZT(); st.an = 1; lauf(n => { st.f = Math.min(1, (n - t0) / 1600); if (st.f >= 1) { st.an = 0; return false; } }); },
@@ -897,7 +932,7 @@ function HGA(el) {
     if (z && t > 0) { g += `<path d="M${x - 28} 346h56v-${(3 + z * 1.5).toFixed(1)}h-56z" fill="#f4eee0" opacity=".8"/>`; if (aktiv) for (let i = 0; i < 4 + 3 * z; i++) { const y = 384 - ((T * 40 + i * 17) % 36); g += `<circle cx="${x - 22 + (i * 13) % 44}" cy="${y.toFixed(1)}" r="2" fill="none" stroke="#eef2fb"/>`; } }
     const d = `M${x - 30} 290C${x - 30} 268 ${x - 9} 262 ${x - 9} 248V234H${x + 9}V248C${x + 9} 262 ${x + 30} 268 ${x + 30} 290V384Q${x + 30} 393 ${x + 21} 393H${x - 21}Q${x - 30} 393 ${x - 30} 384Z`;
     return g + `<path d="${d}" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8" stroke-width="1.6"/><path d="M${x - 24} 296V378" stroke="#fff" stroke-opacity=".3" stroke-width="2.4" stroke-linecap="round"/>`; };
-  return XHEIM(el, { st: { z: 1, t: { 0: 0, 1: 0, 3: 0 }, d: {}, an: 0 }, gruppen: [{ k: 'z', name: 'Flasche', opt: GZ.map(q => [q[0], q[1]]) }], knoepfe: [['p10', '+ 10 Minuten'], ['neu', 'Neu beginnen', 'ghost']],
+  return XHEIM(el, { st: { z: 1, t: { 0: 0, 1: 0, 3: 0 }, d: {}, an: 0 }, reihe: GZ.map(q => ({ set: { z: q[0] }, knopf: 'p10', fertig: st => st.t[q[0]] >= 60 })), gruppen: [{ k: 'z', name: 'Flasche', opt: GZ.map(q => [q[0], q[1]]) }], knoepfe: [['p10', '+ 10 Minuten'], ['neu', 'Neu beginnen', 'ghost']],
     klick: (id, st, zeig, lauf) => { if (st.an) return; if (id === 'neu') { st.t = { 0: 0, 1: 0, 3: 0 }; st.d = {}; zeig(); return; } const z = st.z, a = st.t[z]; if (a >= 60) return; const t0 = JETZT(); st.an = 1;
       lauf(n => { st.t[z] = Math.min(a + 10, a + 10 * (n - t0) / 900); if (st.t[z] >= a + 10) { st.t[z] = a + 10; st.an = 0; if (st.t[z] >= 60) st.d[z] = Math.round(GUMF(z, 60)); return false; } }); },
     text: (id, st) => id === 'p10' ? (st.t[st.z] >= 60 ? '60 Minuten vorbei' : st.an ? 'Zeit läuft …' : '+ 10 Minuten') : 'Neu beginnen',
@@ -938,7 +973,7 @@ function HSP(el) {
     s += `<path d="M${x - 45} 236V384Q${x - 45} 393 ${x - 36} 393H${x + 36}Q${x + 45} 393 ${x + 45} 384V236Q${x + 45} 228 ${x + 38} 226H${x - 38}Q${x - 45} 228 ${x - 45} 236Z" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8" stroke-width="1.8"/><path d="M${x - 38} 244V380" stroke="#fff" stroke-opacity=".3" stroke-width="2.6" stroke-linecap="round"/>`;
     s += `<rect x="${x - 42}" y="208" width="84" height="20" rx="4" fill="#c8ccd6" stroke="#8a93a6"/><path d="M${x - 36} 212v12M${x - 26} 212v12M${x - 16} 212v12M${x - 6} 212v12M${x + 4} 212v12M${x + 14} 212v12M${x + 24} 212v12M${x + 34} 212v12" stroke="#8a93a6"/>`;
     return s + '</g>'; };
-  return XHEIM(el, { st: { g: 'o', d: {}, t: 0, an: 0, sh: 0 }, gruppen: [{ k: 'g', name: 'Glas', opt: [['o', 'ohne Spülmittel'], ['m', 'mit Spülmittel']] }], knoepfe: [['schuettel', 'Schütteln']],
+  return XHEIM(el, { st: { g: 'o', d: {}, t: 0, an: 0, sh: 0 }, reihe: ['o', 'm'].map(g => ({ set: { g }, knopf: 'schuettel', fertig: st => st.d[g] !== undefined })), gruppen: [{ k: 'g', name: 'Glas', opt: [['o', 'ohne Spülmittel'], ['m', 'mit Spülmittel']] }], knoepfe: [['schuettel', 'Schütteln']],
     wahl: st => { st.an = 0; st.sh = 0; st.t = st.d[st.g] !== undefined ? -1 : 0; },
     klick: (id, st, zeig, lauf) => { if (st.an) return; const T = SPT[st.g], t0 = JETZT(), wack = 900, dauer = 3500; st.an = 1; st.t = 0; st.sh = 1;
       lauf(n => { const e = n - t0; if (e < wack) return; st.sh = 0; st.t = Math.min(T, T * (e - wack) / dauer); if (st.t >= T) { st.an = 0; st.d[st.g] = T; return false; } }); },
