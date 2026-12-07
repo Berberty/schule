@@ -390,7 +390,7 @@ function MLAB(root, c) {
       ${c.stufen ? `<p class="sm dim chl">${c.stufen.name}</p><div class="chips" role="group" aria-label="${c.stufen.name}">${c.stufen.opt.map(o => `<button type="button" class="chip${o[0] === st.p ? ' on' : ''}" data-p="${o[0]}">${o[1]}</button>`).join('')}</div>` : ''}
       <p class="sm" id="stl" style="margin:0 0 .3rem"></p>
       ${c.x ? `<div class="regler"><button type="button" class="btn ghost" id="um" aria-label="${c.x.name} verringern">−</button><input type="range" id="us" min="${c.x.min}" max="${c.x.max}" step="${c.x.step}" value="${st.x}" aria-label="${c.x.name}"><button type="button" class="btn ghost" id="up" aria-label="${c.x.name} erhöhen">+</button></div>` : ''}
-      <div class="row"><button type="button" class="btn" id="mess">Messwert eintragen</button>${c.aktion ? `<button type="button" class="btn alt" id="akt">${c.aktion.name}</button>` : ''}<button type="button" class="link" id="neu">Messung neu beginnen</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
+      <div class="row"><button type="button" class="btn" id="mess">Messwert eintragen</button><button type="button" class="btn ghost" id="reihe">Ganze Messreihe</button>${c.aktion ? `<button type="button" class="btn alt" id="akt">${c.aktion.name}</button>` : ''}<button type="button" class="link" id="neu">Messung neu beginnen</button></div><p class="sm mz" id="mz" aria-live="polite"></p></div>
     <div class="card"><h2>Messtabelle</h2><div id="tb"></div></div>
     <div class="card" id="dgk"><h2>${c.dia.kopf}</h2><div id="dg"></div>${T.every(t => c.fit[t[0]].art === 'punkte') ? '' : '<p class="sm dim" style="margin:0">Gestrichelt: die Linie durch deine Messpunkte.</p>'}</div>
     <div class="card"><h2>Auswertung</h2><div id="aw"></div></div>
@@ -407,14 +407,29 @@ function MLAB(root, c) {
     if (n.every(v => v >= c.min)) { if (!st.frei) { st.frei = true; $('#aw', root).innerHTML = WEITER('Tabelle, Diagramm und Auswertung') + (zwei && c.quot ? `<p style="margin:0 0 .4rem">${c.quot.text}</p><div id="qt"></div>` : '') + (c.zusatz ? '<div id="zs"></div>' : '') + `<div id="fr">${fragenHtml(c.fragen)}</div>`; } if (zwei && c.quot) $('#qt', root).innerHTML = quot(); if (c.zusatz) $('#zs', root).innerHTML = c.zusatz(st.d); }
     else { st.frei = false; $('#aw', root).innerHTML = `<p class="sm" style="margin:0">${c.minText}<br>${T.map((t, i) => `${zwei ? t[1] + ': ' : ''}${n[i]} von ${c.min}`).join(' · ')}</p>`; } };
   const rund = x => Math.round(Math.round(x / c.x.step) * c.x.step * 1000) / 1000, x0 = () => !c.x ? 0 : c.x.start === undefined ? c.x.min : c.x.start, mE = (v, g) => D(v, g.nk) + (g.einheit ? ' ' + g.einheit : '');
-  root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return;
+  const nameT = k => T.find(q => q[0] === k)[1];
+  const messen = (vor = '') => { const p = c.punkt(st), mz = $('#mz', root);
+    if (p.fehlt) { mz.innerHTML = `<span style="color:var(--warn)">${p.fehlt}</span>`; return; }
+    const neu = !(p.X in st.d[st.c]); st.d[st.c][p.X] = p.Y; daten();
+    mz.innerHTML = `${vor}${neu ? 'Eingetragen' : 'Steht schon in der Tabelle'}: ${zwei ? nameT(st.c) + ', ' : ''}${M(c.X.sym)} = ${mE(p.X, c.X)}, ${M(c.Y.sym)} = ${mE(p.Y, c.Y)}`; };
+  /* Alle Einstellungen, die einen Messwert liefern (je x-Wert der Tabelle die erste), höchstens zwölf, gleichmäßig verteilt */
+  const stellungen = k => { const xs0 = c.x ? (() => { const a = []; for (let x = c.x.min; x <= c.x.max + 1e-9; x = rund(x + c.x.step)) a.push(rund(x)); return a; })() : [st.x],
+      ps = c.stufen ? c.stufen.opt.map(o => o[0]) : [st.p], seen = {}, l = [];
+    ps.forEach(pp => xs0.forEach(x => { const s2 = Object.assign({}, st, { c: k, p: pp, x }), q = c.punkt(s2); if (!q.fehlt && !(q.X in seen)) { seen[q.X] = 1; l.push({ p: pp, x, X: q.X }); } }));
+    l.sort((a, b) => a.X - b.X); if (l.length <= 12) return l;
+    return Array.from({ length: 12 }, (_, i) => l[Math.round(i * (l.length - 1) / 11)]); };
+  const offen = k => stellungen(k).filter(q => !(q.X in st.d[k]));
+  const stelle = q => { if (c.stufen && q.p !== st.p) { st.p = q.p; root.querySelectorAll('.chip[data-p]').forEach(b => b.classList.toggle('on', +b.dataset.p === st.p)); } st.x = q.x; zeig(); };
+  const halt = () => { if (st.t) clearTimeout(st.t); st.t = 0; const b = $('#reihe', root); if (b) b.textContent = 'Ganze Messreihe'; };
+  const lauf = () => { st.t = 0; if (!root.isConnected) return; const f = offen(st.c);
+    if (!f.length) { halt(); const o = zwei ? T.find(q => q[0] !== st.c && offen(q[0]).length) : null; $('#mz', root).innerHTML = `${zwei ? `Die Messreihe für „${nameT(st.c)}“` : 'Die Messreihe'} ist vollständig.${o ? ` Wähle jetzt „${o[1]}“.` : ''}`; return; }
+    stelle(f[0]); messen(); st.t = setTimeout(lauf, 800); };
+  root.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.id !== 'reihe') halt();
     if (t.dataset.c) { st.c = t.dataset.c; root.querySelectorAll('.chip[data-c]').forEach(b => b.classList.toggle('on', b === t)); $('#mz', root).innerHTML = ''; zeig(); }
     else if (t.dataset.p) { st.p = +t.dataset.p; root.querySelectorAll('.chip[data-p]').forEach(b => b.classList.toggle('on', b === t)); if (c.stufen.neu) st.x = x0(); $('#mz', root).innerHTML = ''; zeig(); }
     else if (t.id === 'um') { st.x = Math.max(c.x.min, rund(st.x - c.x.step)); zeig(); } else if (t.id === 'up') { st.x = Math.min(c.x.max, rund(st.x + c.x.step)); zeig(); }
-    else if (t.id === 'mess') { const p = c.punkt(st), mz = $('#mz', root);
-      if (p.fehlt) { mz.innerHTML = `<span style="color:var(--warn)">${p.fehlt}</span>`; return; }
-      const neu = !(p.X in st.d[st.c]); st.d[st.c][p.X] = p.Y; daten();
-      mz.innerHTML = `${neu ? 'Eingetragen' : 'Steht schon in der Tabelle'}: ${zwei ? T.find(q => q[0] === st.c)[1] + ', ' : ''}${M(c.X.sym)} = ${mE(p.X, c.X)}, ${M(c.Y.sym)} = ${mE(p.Y, c.Y)}`; }
+    else if (t.id === 'mess') messen();
+    else if (t.id === 'reihe') { if (st.t) halt(); else if (!stellungen(st.c).length) $('#mz', root).innerHTML = 'Hier stellst du jeden Messwert selbst ein.'; else { t.textContent = 'Anhalten'; lauf(); } }
     else if (t.id === 'hoch') $('#sz', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
     else if (t.id === 'edia') $('#dgk', root).scrollIntoView({ behavior: 'smooth', block: 'start' });
     else if (t.id === 'akt') c.aktion.tun(st);
@@ -425,7 +440,7 @@ function MLAB(root, c) {
       st.e.push([x, y]); $('#ex', root).value = ''; $('#ey', root).value = ''; ez.innerHTML = `Eingetragen: ${M(c.X.sym)} = ${D(x, 2)}${c.X.einheit ? ' ' + c.X.einheit : ''}, ${M(c.Y.sym)} = ${D(y, 2)}${c.Y.einheit ? ' ' + c.Y.einheit : ''}`; $('#etb', root).innerHTML = eigen(); $('#dg', root).innerHTML = diagramm(); }
     else if (t.id === 'eneu') { st.e = []; $('#ez', root).innerHTML = ''; $('#etb', root).innerHTML = ''; $('#dg', root).innerHTML = diagramm(); }
     else fragenKlick(t, c.fragen, st.d); });
-  if (c.x) $('#us', root).addEventListener('input', ev => { st.x = rund(+ev.target.value); zeig(); });
+  if (c.x) $('#us', root).addEventListener('input', ev => { halt(); st.x = rund(+ev.target.value); zeig(); });
   if (!E.ohne) root.querySelectorAll('.mw input').forEach(inp => inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') $('#eadd', root).click(); }));
   zeig(); daten();
 }
