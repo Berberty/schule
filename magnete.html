@@ -806,6 +806,16 @@ table.mini td{font:700 1.125rem var(--f-display)}
 .skin{stroke:#7a4a22;stroke-width:1.7;stroke-linejoin:round}
 .crease{fill:none;stroke:#b27a4c;stroke-width:1.4;stroke-linecap:round}
 
+/* Einstieg, Überspringen und Kapitelende (wie Mathematik) */
+.skip{color:var(--ink2);font-size:.85rem;letter-spacing:.01em;padding-left:.1rem;padding-right:.1rem;text-decoration:underline;text-underline-offset:.2em}
+.ks-ko{width:1.45rem;height:1.45rem;flex:none}
+.task-meta span:last-child{flex:none;white-space:nowrap}
+.ks-ende{display:grid;gap:.35rem;margin:0 0 1rem;padding:.8rem .9rem .85rem;border:2px solid var(--el);border-left:.6rem solid var(--acc,var(--el));border-radius:.8rem;background:var(--paper)}
+.ks-ende b{font:700 1.3rem/1.08 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.ks-ende div{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.3rem}
+.ks-ende a{display:inline-flex;align-items:center;gap:.4rem;min-height:2.7rem;padding:.3rem 1rem;border-radius:.65rem;border:2px solid var(--el);color:var(--ink);text-decoration:none;font:700 1rem/1 var(--f-display);letter-spacing:.07em;text-transform:uppercase}
+.ks-ende a.ks-eb{background:var(--el);color:#0a1126 !important}
+
 /* Leiste oben: Bänder, Länge = Zahl der Aufgaben, leuchtend gefüllt mit den bearbeiteten (04.12.2026) */
 .chain{gap:5px;justify-content:stretch}
 .chain button.etp{min-width:0;width:auto;padding:.5rem 0;margin:0;display:block;flex-basis:0}
@@ -927,8 +937,8 @@ const ICON = {
 };
 
 /* ===== Aufgabentypen ===== */
-function scoreTries(max, tries) { return tries <= 1 ? max : tries === 2 ? Math.floor(max / 2) : 0; }
-const SECOND = 'Ein zweiter Versuch bringt noch die halbe Punktzahl.';
+function scoreTries(max, tries) { return tries <= 1 ? max : tries === 2 ? (max === 1 ? 1 : Math.floor(max / 2)) : 0; }   /* Einstieg (1 Punkt): auch im zweiten Versuch 1 Punkt */
+const second = ctx => ctx.step.ein ? 'Ein zweiter Versuch bringt den Punkt noch.' : 'Ein zweiter Versuch bringt noch die halbe Punktzahl.';
 const Task = {};
 
 /* Eine richtige Antwort */
@@ -950,7 +960,7 @@ Task.mc = o => ctx => { ctx.okText = o.ok;
         b.classList.add('is-no'); b.disabled = true;
         const why = op.fb ? T(op.fb) + ' ' : '';
         if (tries >= maxTries) { over = true; btns.find(x => x.op.ok).b.classList.add('is-ok'); end(); ctx.finish(0, why + T(o.ok), 'no'); }
-        else ctx.note('no', why + SECOND);
+        else ctx.note('no', why + second(ctx));
       }
       if (over && o.after) o.after(ctx, !!op.ok);
     });
@@ -1070,7 +1080,7 @@ Task.num = o => ctx => { ctx.okText = o.ok;
     if (hit) { over = true; lock(); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else {
       const msg = T((o.diag && o.diag(v, unit)) || 'Dieses Ergebnis stimmt noch nicht.') + ' ';
-      if (tries >= 2) { over = true; lock(); ctx.finish(0, msg + T(o.ok), 'no'); } else ctx.note('no', msg + SECOND);
+      if (tries >= 2) { over = true; lock(); ctx.finish(0, msg + T(o.ok), 'no'); } else ctx.note('no', msg + second(ctx));
     }
     if (over && o.after) o.after(ctx, !!hit);
   };
@@ -1167,7 +1177,7 @@ Task.table = o => ctx => { ctx.okText = o.ok;
       ctx.finish(scoreFirst(ctx.max, first, n, tries), (why ? why + ' ' : '') + T(o.ok), 'part', lead + (n > 1 ? 'Die richtigen Werte stehen jetzt in den rot umrandeten Feldern. ' : ''));
     } else {
       const why = o.diag ? T(o.diag(vals, ok, ctx) || '') : '';
-      ctx.note('no', (n > 1 ? `${right} von ${n} Feldern stimmen. ` : 'Dieser Wert stimmt noch nicht. ') + (why ? why + ' ' : '') + (tries === 1 && n === 1 ? SECOND : T('{Verbessere|Verbessert} die rot markierten Felder.')));
+      ctx.note('no', (n > 1 ? `${right} von ${n} Feldern stimmen. ` : 'Dieser Wert stimmt noch nicht. ') + (why ? why + ' ' : '') + (tries === 1 && n === 1 ? second(ctx) : T('{Verbessere|Verbessert} die rot markierten Felder.')));
       const w = ins.find((x, k) => !ok[k]); if (w) w.i.select();
     }
   };
@@ -1232,7 +1242,7 @@ Task.cloze = o => ctx => { ctx.okText = o.ok;
       over = true; gaps.forEach((g, k) => { if (!ok[k]) { put(g, g.want); g.b.classList.add('is-sol'); } }); refresh(); check.remove();
       ctx.finish(scoreFirst(ctx.max, first, n, tries), T(o.ok), 'part', lead + 'Die richtigen Wörter stehen jetzt in den rot umrandeten Lücken. '); if (o.after) o.after(ctx);
     } else {
-      ctx.note('no', T(`${right} von ${n} Lücken stimmen. Die falschen Wörter kommen in den Wortkasten zurück.`) + (tries === 1 && n === 1 ? ' ' + SECOND : ''));
+      ctx.note('no', T(`${right} von ${n} Lücken stimmen. Die falschen Wörter kommen in den Wortkasten zurück.`) + (tries === 1 && n === 1 ? ' ' + second(ctx) : ''));
       ctx.later(() => { gaps.forEach((g, k) => { if (!ok[k] && !over) put(g, null); }); sel = gaps.find(x => x.val == null) || null; refresh(); }, 900);
     }
   });
@@ -1410,7 +1420,7 @@ function showStart() {
       card.append(el('p', { text: 'Eine Person tippt, die andere begründet die Antwort. Bei jeder Station wird getauscht.' }), names,
         el('p', { class: 'note', text: 'Jede Station lässt sich für sich bearbeiten. Am besten fangt ihr vorne an.' }), sheets);
     }
-    card.append(el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Ein Hinweis kostet 1 Punkt, Überspringen kostet 1 Punkt.' }));
+    card.append(el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt. Mit „Kann ich schon“ lassen sie sich auslassen, dann zählen sie nicht mit. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl.' }));
     right.append(card);
   }
   const left = el('div', { style: 'display:flex;flex-direction:column;gap:16px' },
@@ -1544,6 +1554,22 @@ class Earth {
 const sn = (...ks) => ctx => ctx.scene.all || ks.every(k => ctx.scene.seen[k]);
 const sc = (C, o) => ctx => add(ctx, new C(ctx.sceneEl, o));
 
+
+/* ---------- Rückblick (Einstiegsfolien, 07.12.2026): Karte mit Herkunft, Kernaussage und der Frage, die nach der Antwort aufgelöst wird ---------- */
+class RueckK {
+  constructor(host, o = {}) {
+    this.o = o = Object.assign({ kopf: '', zeilen: [], frage: '', antwort: '' }, o); this.auf = false; this.w = 0;
+    const W = 420, n = o.zeilen.length, H = 150 + 40 * n, svg = this.svg = stage(host, W, H, o.alt || o.zeilen.join(' ')); panel(svg, W, H);
+    svg.append(sv('rect', { x: 22, y: 20, width: W - 44, height: 30, rx: 15, fill: '#16244c', stroke: '#3a4a78', 'stroke-width': 1.5 }), tlab(W / 2, 40, '↩ ' + o.kopf, 't1'));
+    o.zeilen.forEach((z, i) => { const l = tlab(W / 2, 100 + 40 * i, z, 't2'); l.style.fontSize = (z.length > 26 ? 20 : 26) + 'px'; svg.append(l); });
+    this.rule = sv('path', { d: `M60 ${H - 50}H${W - 60}`, stroke: '#3a4a78', 'stroke-width': 1.5 }); this.erg = tlab(W / 2, H - 20, '', 't2'); this.erg.style.fontSize = '20px'; svg.append(this.rule, this.erg); this.tick(0);
+  }
+  reveal() { this.auf = true; }
+  fill() { this.auf = true; }
+  tick(dt) { this.w = this.auf ? Math.min(1, this.w + Math.min(dt, 0.05) / 0.5) : 0; this.erg.textContent = this.auf ? this.o.antwort : this.o.frage; this.erg.style.fill = this.auf ? '#6fe3b0' : ''; this.erg.style.opacity = this.auf ? (0.3 + 0.7 * this.w).toFixed(2) : 1; }
+  destroy() { this.svg.remove(); }
+}
+
 const COURSE = [
 /* ---------------------------------------------------------------- 1 */
 {
@@ -1651,7 +1677,7 @@ const COURSE = [
 }
 ];
 
-const CH = { key: 'magnete7', name: 'Magnet-Entdecker', grade: 7, home: 'nt7.html', back: '← Physik 7 · Magnete', h1: 'Magnet-<span>Entdecker</span>',
+const CH = { kom: '7-3', kapn: 3, kapname: 'Magnete', next: ['licht.html', 4], key: 'magnete7', name: 'Magnet-Entdecker', grade: 7, home: 'nt7.html', back: '← Physik 7 · Magnete', h1: 'Magnet-<span>Entdecker</span>',
   lead: 'Magnete ziehen an, stoßen ab und zeigen den Weg. Hier findet ihr heraus, was in ihnen steckt.', mins: 'rund 25 Minuten',
   hero: h => { const p = new Poles(h, { fix: 1 }); let w = 0; const tk = p.tick.bind(p); p.tick = dt => { tk(dt); w += dt; if (w > 3) { w = 0; p.f = p.f ? 0 : 1; p.mk(); } }; return p; },
   cap: 'Verschiedene Pole ziehen sich an, gleiche stoßen sich ab.',
@@ -1681,7 +1707,16 @@ function folRest() {
   const g = $('#etap-rest'), A = etAlle(); if (g) g.textContent = A.rest ? ` · noch ${etPl(A.rest)} bis zum Ziel` : ' · Ziel erreicht';
 }
 function etNoch() { const A = etAlle(), s = COURSE.filter((c, i) => !stScore(i).all).length; return !A.rest ? '. Alles geschafft!' : s ? `. Noch ${s} ${s === 1 ? ETS[0] : ETS[1]} mit ${etPl(A.rest)}.` : `. Noch ${etPl(A.rest)}.`; }
-function stScore(si) { let p = 0, m = 0, n = 0; for (const s of COURSE[si].steps) { m += s.pts; const r = S.res[s.id]; if (r) { p += r.p; n++; } } return { p, m, n, all: n === COURSE[si].steps.length }; }
+function stScore(si) { let p = 0, m = 0, n = 0, sk = 0; for (const s of COURSE[si].steps) { const r = S.res[s.id]; if (!(r && r.skip && s.ein)) m += s.pts; if (r) { p += r.p; n++; if (r.skip && !s.ein) sk++; } } return { p, m, n, sk, all: n === COURSE[si].steps.length }; }
+/* Noch einmal: alle Aufgaben mit Ergebnis, aber ohne volle Punktzahl (ausgelassene Einstiege nicht) */
+function nochListe() { const q = []; COURSE.forEach((c, si) => c.steps.forEach((s, pi) => { const r = S.res[s.id]; if (r && s.pts > 0 && r.p < s.pts && !(s.ein && r.skip)) q.push([si, pi]); })); return q; }
+function nochStart(von) { const q = nochListe(); if (!q.length) return; S.wdh = { q, k: 0, von, d: {}, ok: 0, st: S.st, sp: S.sp }; save(); showStep(q[0][0], q[0][1]); }
+function nochEnde() {
+  const w = S.wdh; S.wdh = null; if (!w) return showStart();
+  S.st = w.st; S.sp = w.sp; const n = Object.keys(w.d).length;
+  save(); if (n) toast(`Noch einmal: ${w.ok} von ${n} jetzt mit voller Punktzahl`);
+  if (w.von === 'sum') showSum(); else showStart();
+}
 function total() { let p = 0, m = 0; COURSE.forEach((c, i) => { const s = stScore(i); p += s.p; m += s.m; }); return { p, m }; }
 function started() { return Object.keys(S.res).length > 0 || S.st > 0 || S.sp > 0; }
 
@@ -1724,6 +1759,10 @@ function showStep(si, pi) {
   teardown();
   const st = COURSE[si], step = st.steps[pi];
   if (TEACHER) { delete S.res[step.id]; window.__lastO = null; }
+  /* „Noch einmal“ (wie Mathematik): S.wdh = { q: [[Station, Folie]…], k, von, d: {erledigt}, ok, st, sp } */
+  const W = S.wdh && S.wdh.q[S.wdh.k] && S.wdh.q[S.wdh.k][0] === si && S.wdh.q[S.wdh.k][1] === pi ? S.wdh : null;
+  if (!W && S.wdh) S.wdh = null;
+  const alt = S.res[step.id], redo = !!W && !!alt && !W.d[step.id];
   S.view = 'step'; S.viewWas = 'step'; S.st = si; S.sp = pi; if (si > S.open) S.open = si; save();
   MODE = 'team';
   cur = { timers: [], objs: [] };
@@ -1731,11 +1770,12 @@ function showStep(si, pi) {
   const sceneEl = el('div', { class: 'scene' }), ui = el('div', { class: 'ui' });
   const fb = el('div', { class: 'fb', role: 'status', 'aria-live': 'polite' }, el('span', { class: 'fb-i' }), el('div', { class: 'fb-b' })); fb.hidden = true;
   const hintHost = el('div', { class: 'ui' });
-  const next = el('button', { class: 'btn', type: 'button', id: 'next', text: pi + 1 < st.steps.length ? 'Weiter' : si + 1 < COURSE.length ? 'Nächste Station' : 'Zur Auswertung' });
+  const next = el('button', { class: 'btn', type: 'button', id: 'next', text: W ? (W.k + 1 < W.q.length ? 'Weiter' : 'Fertig') : pi + 1 < st.steps.length ? 'Weiter' : si + 1 < COURSE.length ? 'Nächste Station' : 'Zur Auswertung' });
   const back = el('button', { class: 'btn plain small', type: 'button', text: 'Zurück' });
   const solveB = TEACHER ? el('button', { class: 'btn small ghost', type: 'button', text: 'Lösung zeigen' }) : null;
-  const locked = !!S.res[step.id];
-  const nextLabel = next.textContent, canSkip = !(locked || S.free) && step.pts > 0; next.disabled = !(locked || S.free || canSkip); if (canSkip) { next.textContent = 'Überspringen (−1 Punkt)'; next.classList.add('ghost'); }
+  const locked = !!S.res[step.id] && !redo;
+  const nextLabel = next.textContent; next.disabled = !(locked || S.free || W);
+  const skipBtn = el('button', { class: 'btn plain small skip', type: 'button', text: step.ein ? 'Kann ich schon' : 'Überspringen' }); skipBtn.hidden = locked || !!S.free || TEACHER || !step.pts || !!W; let skipArmed = false;
   const setFb = (kind, html) => { fb.hidden = false; fb.className = 'fb ' + kind; fb.firstChild.textContent = kind === 'ok' ? '✓' : kind === 'no' ? '✗' : kind === 'warn' ? '!' : 'i'; fb.lastChild.innerHTML = html; };
   let capEl = null, hintBtn = null;
   const ctx = {
@@ -1748,8 +1788,8 @@ function showStep(si, pi) {
     clearNote() { if (!ctx.over) fb.hidden = true; },
     hint(html) {
       const box = el('div', { class: 'fb warn' }, el('span', { class: 'fb-i', text: 'i' }), el('div', { html })); box.hidden = true;
-      hintBtn = el('button', { class: 'btn plain small', type: 'button', text: locked ? 'Hinweis anzeigen' : 'Hinweis anzeigen (kostet 1 Punkt)', style: 'align-self:flex-start' });
-      hintBtn.addEventListener('click', () => { if (!locked) ctx.penalty = 1; box.hidden = false; hintBtn.remove(); hintBtn = null; });
+      hintBtn = el('button', { class: 'btn plain small', type: 'button', text: 'Hinweis anzeigen', style: 'align-self:flex-start' });
+      hintBtn.addEventListener('click', () => { box.hidden = false; hintBtn.remove(); hintBtn = null; });
       hintHost.append(hintBtn, box);
     },
     finish(p, html, kind = 'ok', lead = '') {
@@ -1757,16 +1797,17 @@ function showStep(si, pi) {
       p = clamp(Math.round(p - ctx.penalty), 0, ctx.max);
       let rec = S.res[step.id];
       if (!rec) { rec = S.res[step.id] = { p, m: step.pts }; save(); }
+      if (redo) { rec = S.res[step.id] = { p: Math.max(p, alt.p), m: step.pts, w: 1 }; W.d[step.id] = 1; if (p === step.pts) W.ok++; save(); }   /* es zählt das bessere Ergebnis */
       const k = kind === 'part' ? (p > 0 ? 'ok' : 'no') : kind;
-      const label = !step.pts ? 'Ohne Wertung' : locked ? `Bereits gewertet: ${rec.p} von ${rec.m} Punkten` : `${p} von ${step.pts} Punkten` + (ctx.penalty ? ', 1 Punkt für den Hinweis abgezogen' : '');
+      const label = !step.pts ? 'Ohne Wertung' : locked ? (rec.skip ? (step.ein ? 'Einstieg ausgelassen' : 'Übersprungen: 0 Punkte') : `Bereits gewertet: ${rec.p} von ${rec.m} Punkt${rec.m > 1 ? 'en' : ''}`) : `${p} von ${step.pts} Punkt${step.pts > 1 ? 'en' : ''}` + (redo && alt.p > p ? ` · es bleibt bei ${alt.p} von ${step.pts}` : '');
       setFb(k, `<span class="fb-p">${label}</span>${lead}${html}`);
-      ctx.over = true; next.disabled = false; next.textContent = nextLabel; next.classList.remove('ghost'); if (hintBtn) hintBtn.remove(); if (solveB) { solveB.disabled = true; solveB.textContent = 'Gelöst'; }
+      ctx.over = true; next.disabled = false; next.textContent = nextLabel; skipBtn.hidden = true; if (hintBtn) hintBtn.remove(); if (solveB) { solveB.disabled = true; solveB.textContent = 'Gelöst'; }
       renderTop();
     }
   };
   const task = el('div', { class: 'task' },
-    el('div', { class: 'task-meta' }, el('span', {}, `${step.ref || 'Aufgabe'} · ${pi + 1} von ${st.steps.length}`, el('span', { id: 'fol-rest' })), el('span', { text: !step.pts ? 'ohne Wertung' : locked ? `gewertet: ${S.res[step.id].p} von ${step.pts}` : `${step.pts} Punkte` })),
-    el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveB, next));
+    el('div', { class: 'task-meta' }, el('span', {}, W ? `Noch einmal · Aufgabe ${W.k + 1} von ${W.q.length}` : `${step.ref || 'Aufgabe'} · ${pi + 1} von ${st.steps.length}`, el('span', { id: 'fol-rest' })), el('span', { text: step.ein && locked && S.res[step.id].skip ? 'Einstieg · ausgelassen' : (step.ein ? 'Einstieg · ' : '') + (!step.pts ? 'ohne Wertung' : locked ? (S.res[step.id].skip ? 'übersprungen · 0 Punkte' : `gewertet: ${S.res[step.id].p} von ${step.pts}`) : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}`) })),
+    el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveB, skipBtn, next));
   /* Weg zurück, in jeder Station sichtbar: zur Klassenseite und zur Übersicht der Stationen */
   const kl = typeof CH !== 'undefined' && CH.home ? CH : { home: 'physik8.html', back: '← Physik 8' }, zuSt = el('button', { class: 'eyebrow', type: 'button', text: 'Stationen' });
   zuSt.addEventListener('click', showStart);
@@ -1779,9 +1820,17 @@ function showStep(si, pi) {
         el('h1', { text: st.title })), rolesEl(si)),
     el('div', { class: 'work' + (step.scene ? '' : ' no-scene') }, step.scene ? sceneEl : null, task));
   main.style.setProperty('--acc', st.acc || 'var(--el)'); main.style.setProperty('--acc2', st.acc2 || 'var(--el-soft)');
-  back.addEventListener('click', () => { if (pi > 0) showStep(si, pi - 1); else if (si > 0) showStep(si - 1, COURSE[si - 1].steps.length - 1); else { S.viewWas = 'step'; showStart(); } });
+  skipBtn.addEventListener('click', () => {
+    if (ctx.over || S.res[step.id]) return;
+    if (step.pts && !step.ein && !skipArmed) { skipArmed = true; skipBtn.textContent = 'Sicher? 0 Punkte'; fit(); return; }
+    /* Einstiegsfolien (ein: 1, je 1 Punkt) sind freiwillig: Ausgelassene zählen nicht mit, weiter zur nächsten Kapitelaufgabe */
+    if (step.ein) { let k = pi; while (k < st.steps.length && st.steps[k].ein) { const id = st.steps[k].id; if (!S.res[id]) S.res[id] = { p: 0, m: 0, skip: true }; k++; } save(); renderTop(); if (k < st.steps.length) return showStep(si, k); }
+    else { S.res[step.id] = { p: 0, m: step.pts, skip: true }; save(); renderTop(); }
+    next.disabled = false; next.click();
+  });
+  back.addEventListener('click', () => { if (W) { if (W.k > 0) { W.k--; save(); return showStep(W.q[W.k][0], W.q[W.k][1]); } return nochEnde(); } if (pi > 0) showStep(si, pi - 1); else if (si > 0) showStep(si - 1, COURSE[si - 1].steps.length - 1); else { S.viewWas = 'step'; showStart(); } });
   next.addEventListener('click', () => {
-    if (!ctx.over && !S.res[step.id] && !S.free && step.pts) { S.res[step.id] = { p: -1, m: step.pts, skip: 1 }; save(); toast('Übersprungen: 1 Punkt Abzug'); }
+    if (W) { if (W.k + 1 < W.q.length) { W.k++; save(); return showStep(W.q[W.k][0], W.q[W.k][1]); } return nochEnde(); }
     if (pi + 1 < st.steps.length) return showStep(si, pi + 1);
     const sc = stScore(si);
     if (sc.all) toast(`Station ${si + 1} abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : '') + etNoch());
@@ -1800,7 +1849,7 @@ function stationRows(withAgain) {
   return COURSE.map((c, i) => {
     const sc = stScore(i), ratio = sc.m ? Math.max(0, sc.p / sc.m) : 1, low = sc.all && sc.m > 0 && ratio < 0.7;
     const row = el('div', { class: 'srow' }, el('span', { class: 'n', text: String(i + 1) }),
-      el('span', { class: 't' }, c.title, el('small', { text: c.sub + ` · ${etPl(c.steps.length)}` + ((S.runs[i] || 1) > 1 ? ` · ${S.runs[i]}. Durchgang` : '') })),
+      el('span', { class: 't' }, c.title, el('small', { text: c.sub + ` · ${etPl(c.steps.length)}` + ((S.runs[i] || 1) > 1 ? ` · ${S.runs[i]}. Durchgang` : '') + (sc.sk ? ` · ${sc.sk} übersprungen` : '') })),
       el('span', { class: 'p', text: !sc.m ? (sc.all ? 'angesehen' : 'offen') : sc.n === 0 ? 'offen' : `${sc.p} / ${sc.m}` + (sc.all ? '' : ' …') }));
     if (sc.m) row.append(el('div', { class: 'bar' + (low ? ' low' : '') }, el('i', { style: `width:${Math.round(ratio * 100 * (sc.n ? 1 : 0))}%` })));
     if (withAgain && low) { const b = el('button', { class: 'btn plain small again', type: 'button', text: 'Station noch einmal bearbeiten' }); b.addEventListener('click', () => resetStation(i)); row.append(b); }
@@ -1821,12 +1870,16 @@ function showSum() {
   const who = S.names.length ? S.names.join(' und ') : 'Team';
   const d = S.date ? new Date(S.date) : new Date();
   const again = el('button', { class: 'btn ghost small', type: 'button', text: 'Zurück zu den Stationen' }); again.addEventListener('click', () => gotoStation(0));
+  const nq = TEACHER ? 0 : nochListe().length, nochB = nq ? el('button', { class: 'btn small', type: 'button', text: `Noch einmal: ${nq} Aufgabe${nq > 1 ? 'n' : ''}` }) : null;
+  if (nochB) nochB.addEventListener('click', () => nochStart('sum'));
   main.append(
     el('section', { class: 'st-head' }, el('div', { class: 'st-tt' }, el('div', { class: 'eyebrow', text: CH.name + ' · Physik ' + (CH.grade || 9) }), el('h1', { text: 'Auswertung' }))),
     el('div', { class: 'sum' },
       el('div', { class: 'card score' }, ring, el('p', { class: 'who', text: who }),
         el('p', { class: 'note', text: `${d.toLocaleDateString('de-DE')} · Arbeitszeit ${clock(S.secs)} min · ${Math.round(pct * 100)} %` }), el('p', { text: verdict })),
-      el('div', { class: 'card' }, el('h2', { text: 'Stationen' }), el('div', {}, stationRows(true)), el('div', { class: 'nav' }, again))));
+      el('div', { class: 'card' }, el('h2', { text: 'Stationen' }), el('div', {}, stationRows(true)), nq ? el('p', { class: 'note', text: `Bei ${nq === 1 ? 'einer Aufgabe' : nq + ' Aufgaben'} fehlen noch Punkte. Beim zweiten Anlauf zählt die volle Punktzahl.` }) : null, el('div', { class: 'nav' }, again, nochB))));
+  /* Kapitelende: Hinweis auf den Kompass, sobald alle Stationen bearbeitet sind */
+  if (CH.kom && !open && !TEACHER) { const e = el('div', { class: 'ks-ende' }); e.innerHTML = `<b>Kapitel ${CH.kapn} ist geschafft: ${CH.kapname}</b><span>Sitzt es jetzt? Der Physik-Kompass stellt zu jeder Fertigkeit des Kapitels zwei frische Aufgaben.</span><div><a class="ks-eb" href="grundwissen-physik.html#kap=${CH.kom}-n">${KOMP}Sitzt es jetzt?</a><a href="${CH.next ? CH.next[0] : CH.home}">${CH.next ? 'Weiter mit Kapitel ' + CH.next[1] : 'Zurück zu Physik ' + CH.grade}&nbsp;→</a></div>`; main.insertBefore(e, main.children[1]); }
   fit();
 }
 
@@ -1903,6 +1956,8 @@ function start(data) {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   if (data && data.S && S.view === 'step') showStep(S.st, S.sp); else if (data && data.S && S.view === 'sum') showSum(); else showStart();
+  /* Sprung aus dem Physik-Kompass zu einer Station: kraft.html#st=4 */
+  const hs = /^#st=(\d+)$/.exec(location.hash); if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ S })); } catch (e) { /* nur im Viewer vorhanden */ }
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start); else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
