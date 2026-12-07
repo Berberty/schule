@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3583,6 +3593,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3787,6 +3799,8 @@ function twoTabs(ctx, o = {}) {
   if (o.arrow !== false) s.append(sv('path', { class: 'bk r', d: 'M172 22 C 192 2, 228 2, 246 20', style: 'stroke-width:2;fill:none' }));
   return s;
 }
+/* Beispiele: Rahmen um Zellbereiche als eigene Gruppe; x, y, w, h in Bildkoordinaten */
+function vkR(s, x, y, w, h, col, fill) { const g = zg(s); g.append(sv('rect', { x: x + 1.5, y: y + 1.5, width: w - 3, height: h - 3, rx: 3, fill: fill ? col : 'none', 'fill-opacity': .2, stroke: col || '#ffc52e', 'stroke-width': 2.5 })); return g; }
 const KU = [[1, 'Chor'], [2, 'Robotik'], [3, 'Theater']];
 const BEL = [[1, 1], [1, 2], [2, 2], [3, 1], [4, 3]];
 function threeTabs(ctx, o = {}) {
@@ -3842,6 +3856,21 @@ const COURSE = [
         done: ctx => vkTok(ctx, ctx.s, '1', [[150, 50], [280, 50], [150, 50]], .1, 1.6, null, '#ffc52e')
       },
       {
+        id: 'r0b', pts: 1,
+        q: 'Beispiel: Wie in Klasse 9 wird jede Klasse eine Tabelle. Jetzt stehen Klassen in Beziehung. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 168, 'Drei Beziehungen an der Schule: Schüler und Ausweis 1 zu 1, Klasse und Schüler 1 zu n, Schüler und Kurs n zu m');
+          const B = (y, a, b, ka, kb, verb) => { const g = zg(s); rnode(g, 76, y, 124, a, 'b'); rnode(g, 344, y, 124, b, 'b'); line(g, 138, y, 282, y, 'w', 2); tx(g, 152, y - 8, ka, 'y'); tx(g, 268, y - 8, kb, 'y'); tx(g, 210, y + 18, verb, 'dim sm'); return g; };
+          const g1 = B(24, 'SCHUELER', 'AUSWEIS', '1', '1', 'hat'), g2 = B(80, 'KLASSE', 'SCHUELER', '1', 'n', 'hat'), g3 = B(136, 'SCHUELER', 'KURS', 'n', 'm', 'belegt');
+          const g4 = vkR(s, 254, 60, 30, 24, '#ffc52e');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Ein Schüler hat genau einen Ausweis, ein Ausweis gehört genau einem Schüler: 1:1.' },
+            { zeige: [g2], t: 'Eine Klasse hat viele Schüler, jeder Schüler ist in genau einer Klasse: 1:n.' },
+            { zeige: [g3], t: 'Ein Schüler belegt mehrere Kurse, ein Kurs hat mehrere Schüler: n:m.' },
+            { zeige: [g4], t: 'So liest man es: Das n steht bei SCHUELER, weil zu einer Klasse viele Schüler gehören.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Die <b>Kardinalität</b> sagt, wie viele Objekte auf jeder Seite einer Beziehung stehen: 1:1, 1:n oder n:m.' })
+      },
+      {
         id: 'r1', pts: 3,
         q: 'Die Kardinalität sagt, wie viele Objekte an einer Beziehung beteiligt sind. Welche liegt vor?',
         scene: ctx => { const s = (ctx => { const s = board(ctx, 420, 130, 'Drei Beziehungstypen: 1 zu 1, 1 zu n, n zu m'); [['1', '1', 16], ['1', 'n', 56], ['n', 'm', 96]].forEach(([a, b, y]) => { rnode(s, 90, y + 12, 100, 'A'); rnode(s, 330, y + 12, 100, 'B'); line(s, 140, y + 12, 280, y + 12, 'w', 2); tx(s, 154, y + 6, a, 'y sm'); tx(s, 266, y + 6, b, 'y sm'); }); return s; })(ctx); ctx.s = s; return s; },
@@ -3873,7 +3902,22 @@ const COURSE = [
         done: ctx => vkFollow(ctx, ctx.s, 3, 100, () => { const t = tx(ctx.s, vkX('K2', 2), vkY(2) + 18, '', 'y'); const g = sv('rect', { x: 337, y: vkY(2) + 2, width: 74, height: 22, rx: 4, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.5, class: 'vkpop' }); ctx.s.append(g); })
       },
       {
-        id: 'r4', pts: 1, ein: 1,
+        id: 'r3b', pts: 1,
+        q: 'Beispiel: Ein Fremdschlüssel verweist auf einen Primärschlüssel. Tippe dich durch.',
+        scene: ctx => { const s = twoTabs(ctx), Y = r => 24 + 26 * (r + 1);
+          const k1 = vkR(s, 226, 24, 44, 26 * 4, '#ffc52e'), k2 = vkR(s, 120, 24, 82, 26 * 5, '#ff8a80');
+          const m1 = vkR(s, 8, Y(2), 194, 26, '#ffc52e', 1), m2 = vkR(s, 226, Y(1), 186, 26, '#ffc52e', 1), m3 = zg(s); arrow(m3, 204, Y(2) + 13, 224, Y(1) + 13, 'y', 6);
+          const g4 = zg(s); tx(g4, 210, 168, 'Fremdschlüssel auf der n-Seite', 'r sm');
+          zeigTeile(ctx, [
+            { zeige: [k1], t: 'In KLASSE ist Nr der Primärschlüssel: Jede Klasse hat ihre eigene Nummer.' },
+            { weg: [k1], zeige: [k2], t: 'In SCHUELER steht die Spalte KlasseNr. Sie enthält die Nummer einer Klasse: ein Fremdschlüssel.' },
+            { weg: [k2], zeige: [m1, m2, m3], t: 'Mia hat KlasseNr 2. In KLASSE gehört die Nr 2 zur 10b in Raum 104.' },
+            { zeige: [g4], t: 'Der Fremdschlüssel steht auf der n-Seite: viele Schüler, jeder mit einer KlasseNr. Der Raum steht nur einmal, in KLASSE.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Ein <b>Fremdschlüssel</b> enthält den Primärschlüssel eines Datensatzes aus einer anderen Tabelle. Bei 1:n steht er auf der n-Seite.' })
+      },
+      {
+        id: 'r4', pts: 1,
         q: 'Bei einer 1:n-Beziehung: In welche Tabelle kommt der Fremdschlüssel?',
         scene: ctx => { const s = (ctx => twoTabs(ctx, { h1: { c: [2] } }))(ctx); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: 'in die Tabelle auf der n-Seite, hier SCHUELER', ok: true }, { t: 'in die Tabelle auf der 1-Seite, hier KLASSE' }, { t: 'in beide Tabellen' }],
@@ -3902,6 +3946,24 @@ const COURSE = [
         done: ctx => { const r = sv('rect', { x: 10, y: 26, width: 96, height: 108, rx: 4, fill: 'none', stroke: '#ffc52e', 'stroke-width': 3, class: 'vkpop' }); ctx.s.append(r); }
       },
       {
+        id: 'r5ab', pts: 1,
+        q: 'Beispiel: Vom Klassendiagramm zum Datenbankschema. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 176, 'Klassendiagramm LEHRKRAFT 1 zu n KURS und daraus die Tabellenschemata');
+          rnode(s, 90, 24, 130, 'LEHRKRAFT', 'y'); rnode(s, 330, 24, 110, 'KURS', 'b'); line(s, 155, 24, 275, 24, 'w', 2); tx(s, 168, 16, '1', 'y'); tx(s, 262, 16, 'n', 'y'); tx(s, 215, 44, 'leitet', 'dim sm');
+          const S = (g, y, html) => { const t = mtx(g, 20, y, '', 'y', 'start', 13); t.innerHTML = html; };
+          const g1 = zg(s); S(g1, 78, 'LEHRKRAFT(<tspan text-decoration="underline">Nr</tspan>, Name)');
+          const g2 = zg(s); S(g2, 104, 'KURS(<tspan text-decoration="underline">Nr</tspan>, Titel)');
+          const g3 = zg(s); S(g3, 104, 'KURS(<tspan text-decoration="underline">Nr</tspan>, Titel, <tspan fill="#ff8a80">↑LehrkraftNr</tspan>)'); box(g3, 14, 90, 300, 22, 'tile on', 4).setAttribute('fill-opacity', 0);
+          const g4 = zg(s); S(g4, 140, 'n:m wie SCHUELER – KURS: eigene Tabelle'); S(g4, 164, 'BELEGT(<tspan fill="#ff8a80">↑SchuelerNr</tspan>, <tspan fill="#ff8a80">↑KursNr</tspan>)');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Jede Klasse des Diagramms wird eine Tabelle mit Primärschlüssel. Er ist unterstrichen.' },
+            { zeige: [g2], t: 'Auch KURS bekommt eine eigene Nummer.' },
+            { weg: [g2], zeige: [g3], t: 'Bei 1:n kommt ein Fremdschlüssel auf die n-Seite: Jeder Kurs merkt sich, welche Lehrkraft ihn leitet. Der Pfeil ↑ markiert ihn.' },
+            { zeige: [g4], t: 'Bei n:m reicht das nicht. Dann gibt es eine eigene Tabelle mit zwei Fremdschlüsseln.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Klasse → Tabelle mit <b>Primärschlüssel</b>; 1:n → <b>Fremdschlüssel</b> auf der n-Seite; n:m → eigene <b>Beziehungstabelle</b>.' })
+      },
+      {
         id: 'r5b', pts: 2,
         q: 'Das Klassendiagramm KLASSE 1 – n SCHUELER wird zum Datenbankschema. Ergänze die Tabelle SCHUELER.',
         scene: ctx => { const s = (ctx => { const s = board(ctx, 420, 90, 'Klassendiagramm KLASSE 1 zu n SCHUELER'); rnode(s, 90, 44, 130, 'KLASSE', 'y'); rnode(s, 330, 44, 130, 'SCHUELER', 'b'); line(s, 155, 44, 265, 44, 'w', 2); tx(s, 168, 36, '1', 'y'); tx(s, 252, 36, 'n', 'y'); return s; })(ctx); ctx.s = s; return s; },
@@ -3921,6 +3983,23 @@ const COURSE = [
         scene: ctx => { const s = tableB(ctx, ['Name', 'Klasse', 'Raum'], [['Lena', '10b', '104'], ['Ben', '10a', '101'], ['Mia', '10b', '104'], ['Ela', '10b', '104']], { w: [140, 132, 132], label: 'Tabelle mit Name, Klasse und Raum', title: 'SCHUELER_ALLES' }); ctx.s = s; return s; },
         ui: Task.num({ v: 1, sym: 'Anzahl', nopm: true, ph: '?', ok: 'Einmal, bei Ben. Die 10b steht dagegen dreimal da, jedes Mal mit demselben Raum.' }),
         done: ctx => { const r = sv('rect', { x: 9, y: 24 + 28 * 2 + 1, width: 402, height: 26, rx: 3, fill: '#ffc52e', 'fill-opacity': .25, class: 'vkpop' }); ctx.s.append(r); }
+      },
+      {
+        id: 'r6ab', pts: 1,
+        q: 'Beispiel: Was passiert, wenn Daten doppelt gespeichert sind? Tippe dich durch.',
+        scene: ctx => { const s = tableB(ctx, ['Name', 'Klasse', 'Raum'], [['Tom', '10a', '101'], ['Ida', '10a', '101'], ['Can', '10c', '210']], { w: [140, 132, 132], title: 'SCHUELER_ALLES', label: 'Eine Tabelle, in der der Raum der 10a zweimal steht' }), Y = r => 24 + 28 * (r + 1);
+          s.setAttribute('viewBox', '0 0 420 170');
+          const g1 = zg(s); [0, 1].forEach(r => g1.append(sv('rect', { x: 281, y: Y(r) + 2, width: 128, height: 24, rx: 3, fill: '#ffc52e', 'fill-opacity': .25, stroke: '#ffc52e', 'stroke-width': 2 })));
+          const g2 = zg(s); box(g2, 281, Y(0) + 2, 128, 24, 'tile on', 3); tx(g2, 345, Y(0) + 19, '105', 'r'); g2.append(sv('rect', { x: 281, y: Y(1) + 2, width: 128, height: 24, rx: 3, fill: 'none', stroke: '#ff8a80', 'stroke-width': 2.5 }));
+          const g3 = zg(s); g3.append(sv('rect', { x: 9, y: Y(2) + 1, width: 402, height: 26, fill: '#060b1c', opacity: .7 })); line(g3, 14, Y(2) + 14, 406, Y(2) + 14, 'r', 2);
+          const g4 = zg(s); mtx(g4, 210, 162, 'SCHUELER(Name, ↑KlasseNr)  KLASSE(Nr, Bez, Raum)', 'g', 'middle', 12);
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Der Raum der 10a steht zweimal in der Tabelle. Das heißt Redundanz.' },
+            { weg: [g1], zeige: [g2], t: 'Änderungsanomalie: Die 10a zieht in Raum 105. Wird nur ein Eintrag geändert, widerspricht sich die Tabelle.' },
+            { weg: [g2], zeige: [g3], t: 'Löschanomalie: Verlässt Can die Schule und wird seine Zeile gelöscht, weiß niemand mehr, dass die 10c in Raum 210 ist.' },
+            { weg: [g3], zeige: [g4], t: 'Ausweg: zwei Tabellen. Der Raum steht nur einmal in KLASSE, SCHUELER verweist mit KlasseNr darauf.' }]);
+          return s; },
+        ui: Task.zeig({ ok: '<b>Redundanz</b> führt zu <b>Anomalien</b> und Widersprüchen. Zerlegt man die Tabelle, steht jede Angabe nur einmal.' })
       },
       {
         id: 'r6', pts: 2,
@@ -3952,6 +4031,21 @@ const COURSE = [
           ctx.hos = [90, 210, 330].map((x, i) => { s.append(sv('path', { d: `M${x - 16} 72h32l4 40h-14l-6 -26l-6 26h-14z`, fill: ['#4fd494', '#ff8a80', '#c9a2ff'][i] })); return [x, 72]; }); ctx.s = s; return s; },
         ui: Task.num({ v: 6, sym: 'Kombinationen', nopm: true, ph: '?', ok: '2 · 3 = 6. Jedes der beiden T-Shirts mit jeder der drei Hosen.' }),
         done: ctx => { const s = ctx.s, c = tx(s, 400, 24, '', 'y', 'end'); let n = 0; ctx.tsh.forEach(([x1, y1], i) => ctx.hos.forEach(([x2, y2], k) => gxLater(ctx, () => { const l = sv('line', { x1, y1, x2, y2, stroke: '#ffc52e', 'stroke-width': 2, class: 'vkpop' }); s.insertBefore(l, s.firstChild); c.textContent = String(++n); }, 200 + (i * 3 + k) * 280))); }
+      },
+      {
+        id: 'r7b', pts: 1,
+        q: 'Beispiel: Zwei Tabellen in einer Abfrage. Tippe dich durch.',
+        scene: ctx => { const p = code(ctx, ['SELECT Name, Raum', 'FROM SCHUELER, KLASSE', 'WHERE SCHUELER.KlasseNr = KLASSE.Nr'], { lh: 20, fs: 12.5 });
+          const s = tableB(ctx, ['Name', 'KlasseNr', 'Nr', 'Bez.', 'Raum'], [['Lena', '2', '1', '10a', '101'], ['Lena', '2', '2', '10b', '104'], ['Ben', '1', '1', '10a', '101'], ['Ben', '1', '2', '10b', '104']], { w: [84, 84, 60, 80, 96], title: 'alle Kombinationen', label: 'Alle Kombinationen aus zwei Schülern und zwei Klassen' }), Y = r => 24 + 28 * (r + 1);
+          const g2 = zg(s); [0, 3].forEach(r => g2.append(sv('rect', { x: 9, y: Y(r) + 1, width: 402, height: 26, fill: '#060b1c', opacity: .7 }))); [1, 2].forEach(r => g2.append(sv('rect', { x: 92, y: Y(r) + 2, width: 144, height: 24, rx: 3, fill: 'none', stroke: '#4fd494', 'stroke-width': 2.5 })));
+          const g3 = zg(s); [[8, 84], [316, 96]].forEach(([x, w]) => g3.append(sv('rect', { x: x + 1.5, y: Y(1) + 1.5, width: w - 3, height: 53, rx: 3, fill: '#ffc52e', 'fill-opacity': .2, stroke: '#ffc52e', 'stroke-width': 2.5 })));
+          zeigTeile(ctx, [
+            { tu: () => p.mark(1), t: 'FROM nennt zwei Tabellen. Ohne Bedingung kombiniert die Abfrage jeden Schüler mit jeder Klasse: 2 · 2 = 4 Zeilen.' },
+            { zeige: [g2], tu: () => p.mark(2), t: 'Die Verknüpfungsbedingung behält nur die Paare, bei denen Fremdschlüssel und Primärschlüssel gleich sind.' },
+            { zeige: [g3], tu: () => p.mark(0), t: 'SELECT Name, Raum: Lena hat Unterricht in Raum 104, Ben in Raum 101.' }],
+            { reset: () => p.mark(-1) });
+          return s; },
+        ui: Task.zeig({ ok: 'Bei zwei Tabellen verbindet die <b>Verknüpfungsbedingung</b> Fremdschlüssel und Primärschlüssel. Ohne sie entstehen alle Kombinationen.' })
       },
       {
         id: 'r8', pts: 2,
@@ -3998,6 +4092,20 @@ const COURSE = [
         ui: Task.mc({ opts: [{ t: 'Chor und Robotik', ok: true }, { t: 'nur Chor' }, { t: 'Robotik und Theater' }],
           ok: 'Lena hat Nr 1. In BELEGT stehen (1, 1) und (1, 2), also die Kurse 1 und 2: Chor und Robotik.' }),
         done: ctx => { const s = ctx.s; vkRow(s, 'S3', 0); [0, 1].forEach((b, i) => gxLater(ctx, () => vkTok(ctx, s, '1', [[60, vkY(0) + 13], [vkX('B3', 0), vkY(b) + 13]], 0, .8, () => { vkRow(s, 'B3', b); vkTok(ctx, s, BEL[b][1], [[vkX('B3', 1), vkY(b) + 13], [vkX('U3', 0), vkY(BEL[b][1] - 1) + 13]], .1, .8, () => vkRow(s, 'U3', BEL[b][1] - 1)); }), 200 + i * 900)); }
+      },
+      {
+        id: 'r12b', pts: 1,
+        q: 'Beispiel: Welche Kurse belegt Ben? Tippe dich durch.',
+        scene: ctx => { const s = threeTabs(ctx), Y = r => 24 + 26 * (r + 1);
+          const g1 = vkR(s, 4, Y(1), 110, 26, '#ffc52e', 1), g2 = vkR(s, 126, Y(2), 148, 26, '#ffc52e', 1), g3 = vkR(s, 290, Y(1), 126, 26, '#4fd494', 1);
+          const a2 = zg(s); arrow(a2, 114, Y(1) + 13, 126, Y(2) + 13, 'y', 5); const a3 = zg(s); arrow(a3, 274, Y(2) + 13, 290, Y(1) + 13, 'y', 5);
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'In SCHUELER hat Ben die Nr 2.' },
+            { zeige: [a2, g2], t: 'In BELEGT steht die SchuelerNr 2 einmal, mit der KursNr 2.' },
+            { zeige: [a3, g3], t: 'In KURS gehört die Nr 2 zu Robotik. Ben belegt also Robotik.' },
+            { t: 'BELEGT verbindet SCHUELER und KURS. Jede Zeile ist ein Paar aus Fremdschlüsseln.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Eine <b>n:m-Beziehung</b> fragt man über die Beziehungstabelle ab: von SCHUELER über BELEGT zu KURS.' })
       },
       {
         id: 'r13', pts: 2,
