@@ -264,6 +264,26 @@ table.mt th{font:600 .8rem/1.2 var(--f-display);letter-spacing:.04em;color:var(-
 .wahl.ok{border-color:var(--ok);background:var(--ok-bg)}.wahl.no{opacity:.5}
 .frage .fb{margin:.5rem 0 0}
 #lab .sk{max-width:23rem}
+.sk.gr,#lab .sk.gr{max-width:44rem}
+/* Franck-Hertz (05.12.2026, Norbert: „dass man den Graphen und die Vorgänge in der Röhre parallel sieht“): Röhre, Kennlinie und Bedienung gleichzeitig im Blick.
+   Hochformat: Röhre, darunter die Kennlinie, darunter die Bedienung, nichts klebt oben. Breiter Bildschirm: Röhre links, Kennlinie rechts, Bedienung darunter.
+   Querformat am Handy: die drei Spalten des Messlabors. */
+@media (orientation:portrait),(min-height:601px),(max-width:599px){
+  .mlw.fhw{display:flex;flex-direction:column}
+  .mlw.fhw>.blick{display:contents}
+  .mlw.fhw #sz{order:1;position:static;padding:0}
+  .mlw.fhw #sz .sk{max-height:none;margin:0 auto .2rem}
+  .mlw.fhw .dgc{order:2;margin-top:.3rem}
+  .mlw.fhw .dgc #dg .sk{max-width:26rem;margin:0 auto}
+  .mlw.fhw .bed{order:3}
+}
+@media (min-width:1000px) and (min-height:601px){
+  .mlw.fhw{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"sz dg" "bed bed";gap:.6rem 1rem;align-items:start;
+    width:min(94vw,76rem);margin-left:calc(50% - min(47vw,38rem))}
+  .mlw.fhw #sz{grid-area:sz}
+  .mlw.fhw .dgc{grid-area:dg;margin:0}
+  .mlw.fhw .bed{grid-area:bed}
+}
 .stellen{display:grid;gap:.35rem;margin:0 0 .8rem}
 .stellen .wahl{margin:0;padding:.5rem .7rem;font-size:.95rem}
 .mz{margin:.55rem 0 0;min-height:1.35em;color:var(--good,#5fd08a)}
@@ -416,7 +436,8 @@ const brk = h => { const A = '<span class="m">'; let out = '', i = 0;
 const proz = (a, b) => Math.abs(a - b) / Math.abs(b) * 100;
 /* ---------- Skizzen ---------- */
 const CL = '#9aa6cc', CY = '#ffc52e', CB = '#7fb0ff', CG = '#4fd494', CR = '#ff9a8a';
-const SK = (inner, w = 300, h = 160, lab = 'Skizze zum Experiment') => `<svg class="sk" viewBox="0 0 ${w} ${h}" role="img" aria-label="${lab}">${inner.indexOf('url(#r') >= 0 && typeof RDEF !== 'undefined' ? RDEF : ''}${inner}</svg>`;
+/* kl: zusätzliche Klasse, „gr“ = großes Bild für die Oberstufenaufbauten (05.12.2026) */
+const SK = (inner, w = 300, h = 160, lab = 'Skizze zum Experiment', kl = '') => `<svg class="sk${kl ? ' ' + kl : ''}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${lab}">${inner.indexOf('url(#r') >= 0 && typeof RDEF !== 'undefined' ? RDEF : ''}${inner}</svg>`;
 const TX = (x, y, t, a = 'middle', c = 'currentColor', s = 13) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${s}" fill="${c}">${t}</text>`;
 const LN = (x1, y1, x2, y2, c = CL, w = 2, extra = '') => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" ${extra}/>`;
 /* Pfeilspitze bei (x2|y2), ohne SVG-Marker (läuft so auf jedem Gerät gleich) */
@@ -759,8 +780,22 @@ const XHEIM = (el, c) => { const st = c.st, q = s => el.querySelector(s);
     c.rechts.forEach((r, i) => { q('#xh-' + i).innerHTML = `<svg viewBox="0 0 300 230" role="img" aria-label="${r[2]}"><rect width="300" height="230" rx="10" fill="#131a33"/>${r[1](st)}</svg>`; });
     el.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', String(st[b.dataset.g]) === b.dataset.v)); q('#dz').innerHTML = c.nach ? c.nach(st) : '';
     if (c.text) c.knoepfe.forEach(k => { const t = c.text(k[0], st); if (t) q('#' + k[0]).textContent = t; }); };
-  const lauf = f => { const takt = () => { if (!el.isConnected) return; const w = f(JETZT()); zeig(); if (w !== false) requestAnimationFrame(takt); }; requestAnimationFrame(takt); };
-  el.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.classList.contains('chip')) { const v = t.dataset.v; st[t.dataset.g] = isNaN(+v) ? v : +v; if (c.wahl) c.wahl(st, t.dataset.g); zeig(); } else if (c.klick) c.klick(t.id, st, zeig, lauf); });
+  /* In der „Ganzen Messreihe“ läuft der Zeitraffer 2,5-mal so schnell */
+  const lauf = f => { const s0 = JETZT(), k = st.eil ? 2.5 : 1, takt = () => { if (!el.isConnected) return; const w = f(s0 + (JETZT() - s0) * k); zeig(); if (w !== false) requestAnimationFrame(takt); }; requestAnimationFrame(takt); };
+  /* Ganze Messreihe wie in Physik (Norbert, 07.12.2026): Ein Klick führt alle nötigen Durchgänge nacheinander aus und trägt nach jedem die Werte ein
+     (0,8 s Pause je Eintrag). Der Knopf wird zu „Anhalten“; jeder andere Klick hält an. c.reihe = [{ set: { Gruppe: Wert }, knopf: id oder st => id, fertig: st => bool }…] */
+  let R = null; const ab = document.getElementById('abl');
+  const halt = () => { if (!R) return; clearTimeout(R.t); R = null; st.eil = 0; const b = document.getElementById('reihe'); if (b) b.textContent = 'Ganze Messreihe'; };
+  const schritt = () => { if (!R) return; if (!el.isConnected || !ab.isConnected) { R = null; return; } const s = c.reihe[R.i];
+    if (!s) { halt(); return; }
+    if (!R.an) { R.an = 1; if (s.set) { Object.assign(st, s.set); if (c.wahl) Object.keys(s.set).forEach(g => c.wahl(st, g)); zeig(); } }
+    if (st.an) { R.t = setTimeout(schritt, 100); return; }
+    if (!s.fertig(st)) { const id = typeof s.knopf === 'function' ? s.knopf(st) : s.knopf; R.int = 1; c.klick(id, st, zeig, lauf); R.int = 0; R.t = setTimeout(schritt, 120); return; }
+    R.int = 1; ab.click(); if (R) { R.int = 0; R.i++; R.an = 0; R.t = setTimeout(schritt, 800); } };
+  if (c.reihe && ab) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.id = 'reihe'; b.textContent = 'Ganze Messreihe'; ab.after(b);
+    b.addEventListener('click', () => { if (R) { halt(); return; } R = { i: 0, an: 0, t: 0, int: 0 }; st.eil = 1; b.textContent = 'Anhalten'; schritt(); });
+    ab.addEventListener('click', () => { if (R && !R.int) halt(); }); }
+  el.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (R && !R.int) halt(); if (t.classList.contains('chip')) { const v = t.dataset.v; st[t.dataset.g] = isNaN(+v) ? v : +v; if (c.wahl) c.wahl(st, t.dataset.g); zeig(); } else if (c.klick) c.klick(t.id, st, zeig, lauf); });
   zeig(); return { st, zeig }; };
 
 /* ---------- Heimexperimente · Chemie 8 ---------- */
@@ -856,7 +891,7 @@ const HPL = (i, x0, y0, w, h) => [x0 + ((i * 73 + 17) % w), y0 + ((i * 47 + 11) 
 /* e1 Rotkohl: Messbecher mit 300 mL Saft, fünf Gläser mit je 2 cm Probe, je 3 Esslöffel (45 mL) Saft dazu */
 function HRK(el) {
   const GX = [160, 220, 280, 340, 400], KURZ = ['Zitrone', 'Essig', 'Wasser', 'Natron', 'Seife'];
-  return XHEIM(el, { y0: 110, st: { p: 'zi', d: {}, f: 0, an: 0 }, gruppen: [{ k: 'p', name: 'Probe', opt: RKP.map(p => [p[0], p[1]]) }], knoepfe: [['rk', 'Rotkohlsaft zugeben']],
+  return XHEIM(el, { y0: 110, st: { p: 'zi', d: {}, f: 0, an: 0 }, reihe: RKP.map(p => ({ set: { p: p[0] }, knopf: 'rk', fertig: st => !!st.d[p[0]] })), gruppen: [{ k: 'p', name: 'Probe', opt: RKP.map(p => [p[0], p[1]]) }], knoepfe: [['rk', 'Rotkohlsaft zugeben']],
     wahl: st => { st.an = 0; st.f = st.d[st.p] ? 1 : 0; },
     klick: (id, st, zeig, lauf) => { if (st.an || st.d[st.p]) return; const t0 = JETZT(); st.an = 1; lauf(n => { st.f = Math.min(1, (n - t0) / 1800); if (st.f >= 1) { st.an = 0; st.d[st.p] = 1; return false; } }); },
     text: (id, st) => st.d[st.p] ? 'Saft ist drin' : st.an ? 'Saft läuft …' : 'Rotkohlsaft zugeben',
@@ -903,7 +938,7 @@ function HRK(el) {
    Die Wasserkante steigt wie die Wurzel der Zeit: s(t) = 9,6 cm · √(t / 15 min) − 1,6 cm über der Startlinie, nach 15 min 8,0 cm. */
 function HCH(el) {
   const P = 26, SY = 320, front = k => 9.6 * Math.sqrt(k) - 1.6, fy = s => SY - s * P;
-  return XHEIM(el, { st: { s: 'schwarz', d: {}, k: 0, an: 0 }, gruppen: [{ k: 's', name: 'Filzstift', opt: CHR.map(c => [c[0], c[1]]) }], knoepfe: [['go', 'Wasser aufsteigen lassen']],
+  return XHEIM(el, { st: { s: 'schwarz', d: {}, k: 0, an: 0 }, reihe: [{ set: { s: 'schwarz' }, knopf: 'go', fertig: st => !!st.d.schwarz }], gruppen: [{ k: 's', name: 'Filzstift', opt: CHR.map(c => [c[0], c[1]]) }], knoepfe: [['go', 'Wasser aufsteigen lassen']],
     wahl: st => { st.an = 0; st.k = st.d[st.s] ? 1 : 0; },
     klick: (id, st, zeig, lauf) => { if (st.an || st.d[st.s]) return; const t0 = JETZT(); st.an = 1; lauf(n => { st.k = Math.min(1, (n - t0) / 6000); if (st.k >= 1) { st.an = 0; st.d[st.s] = 1; return false; } }); },
     text: (id, st) => st.d[st.s] ? 'Fertig' : st.an ? 'Wasser steigt …' : 'Wasser aufsteigen lassen',
@@ -953,7 +988,7 @@ function HCH(el) {
 /* e3 Brausetabletten: PET-Flasche 1,5 L mit 300 mL Wasser, zwei Tabletten; Waage vorher 345,0 g; offen entweichen in 5 min 1,0 g Kohlenstoffdioxid */
 function HBR(el) {
   const zeit = 5000;
-  return XHEIM(el, { st: { m: 'o', d: {}, k: 0, a: 0, an: 0, pk: { o: [[0, BRM]], z: [[0, BRM]] } }, gruppen: [{ k: 'm', name: 'Flasche', opt: [['o', 'offen'], ['z', 'verschlossen']] }], knoepfe: [['los', 'Tabletten hinein'], ['auf', 'Deckel öffnen', 'ghost']],
+  return XHEIM(el, { st: { m: 'o', d: {}, k: 0, a: 0, an: 0, pk: { o: [[0, BRM]], z: [[0, BRM]] } }, reihe: ['o', 'z'].map(m => ({ set: { m }, knopf: 'los', fertig: st => st.d[m] !== undefined })), gruppen: [{ k: 'm', name: 'Flasche', opt: [['o', 'offen'], ['z', 'verschlossen']] }], knoepfe: [['los', 'Tabletten hinein'], ['auf', 'Deckel öffnen', 'ghost']],
     wahl: st => { st.an = 0; st.k = 0; st.a = 0; st.hin = ''; st.pk[st.m] = [[0, BRM]]; },
     klick: (id, st, zeig, lauf) => { if (st.an) return;
       if (id === 'los' && st.k === 0) { st.hin = ''; const t0 = JETZT(); st.an = 1; lauf(n => { st.k = Math.min(1, (n - t0) / zeit); const a = st.pk[st.m]; if (st.k * 5 - a[a.length - 1][0] >= 0.05 || st.k >= 1) a.push([st.k * 5, BRMASSE(st)]);
