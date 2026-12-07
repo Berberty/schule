@@ -1757,6 +1757,83 @@ function foxHead(s, x, y, k = 1) {
   s.append(sv('circle', { class: 'pip', cx: x - 9 * k, cy: y - 4 * k, r: 2.4 * k }), sv('circle', { class: 'pip', cx: x + 9 * k, cy: y - 4 * k, r: 2.4 * k }), sv('circle', { class: 'pip', cx: x, cy: y + 20 * k, r: 3 * k }));
 }
 
+/* ===================== Informatik: Python oder Java (7.12.2026) =====================
+   Die Wahl gilt für die Sitzung (sessionStorage „inf-sprache“), nichts wird dauerhaft gespeichert.
+   JAVA: true, wenn Java gewählt ist. PJ(python, java) wählt den passenden Text. SPRN: „Python“ oder „Java“.
+   pyJ(src): übersetzt ein kurzes Python-Programm (Roboter, Variablen, if/while/for range, def, print) nach Java.
+   sprachWahl(): Umschalter „Python | Java“; ein Wechsel lädt die Seite neu und kehrt zur selben Folie zurück. */
+const JAVA = (() => { try { return sessionStorage.getItem('inf-sprache') === 'java'; } catch (e) { return false; } })();
+const SPRN = JAVA ? 'Java' : 'Python';
+const PJ = (py, java) => JAVA ? java : py;
+function pyJ(src) {
+  if (!JAVA || src == null) return src;
+  const camel = w => w.replace(/([a-zA-Z0-9])_([a-zA-Z])/g, (_, a, b) => a + b.toUpperCase());
+  /* Ausdruck: Wörter umsetzen, Text in Anführungszeichen unberührt lassen */
+  const ex = e => e.split(/("[^"]*"|'[^']*')/).map((p, i) => i % 2 ? '"' + p.slice(1, -1) + '"' : camel(p)
+    .replace(/\bnot\s+/g, '!').replace(/\band\b/g, '&&').replace(/\bor\b/g, '||')
+    .replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null')
+    .replace(/\blen\(([^()]*)\)/g, '$1.size()').replace(/\bself\./g, 'this.')).join('');
+  const typ = e => /^\s*["']/.test(e) ? 'String' : /^\s*(True|False)\b|^\s*not\b|[<>]=?|==|!=/.test(e) ? 'boolean' : /\d\.\d|\bfloat\(/.test(e) ? 'double' : 'int';
+  const out = [], stack = [], known = new Set(); let blank = 0;
+  const flush = () => { while (blank) { out.push(''); blank--; } };
+  const close = ind => { while (stack.length && stack[stack.length - 1] >= ind) out.push(' '.repeat(stack.pop()) + '}'); };
+  for (const raw of src.split('\n')) {
+    const s = raw.trim(), ind = raw.length - raw.trimStart().length;
+    if (!s) { blank++; continue; }
+    if (/^#/.test(s)) { close(ind); flush(); out.push(' '.repeat(ind) + '//' + s.slice(1)); continue; }
+    let m;
+    if ((m = s.match(/^(elif\s+(.+)|else)\s*:$/))) {
+      while (stack.length && stack[stack.length - 1] > ind) out.push(' '.repeat(stack.pop()) + '}');
+      if (stack.length && stack[stack.length - 1] === ind) stack.pop();
+      flush(); out.push(' '.repeat(ind) + (m[2] ? `} else if (${ex(m[2])}) {` : '} else {')); stack.push(ind); continue;
+    }
+    close(ind); flush();
+    const pad = ' '.repeat(ind); let t;
+    if ((m = s.match(/^for\s+(\w+)\s+in\s+range\((.*)\)\s*:$/))) { const a = m[2].split(',').map(x => ex(x.trim())); const [lo, hi] = a.length > 1 ? a : ['0', a[0]], st = a[2], v = m[1]; t = !st ? `for (int ${v} = ${lo}; ${v} < ${hi}; ${v}++) {` : /^-/.test(st) ? `for (int ${v} = ${lo}; ${v} > ${hi}; ${st === '-1' ? v + '--' : v + ' -= ' + st.slice(1)}) {` : `for (int ${v} = ${lo}; ${v} < ${hi}; ${v} += ${st}) {`; }
+    else if ((m = s.match(/^for\s+(\w+)\s+in\s+(.+):$/))) t = `for (String ${m[1]} : ${ex(m[2])}) {`;
+    else if ((m = s.match(/^while\s+(.+):$/))) t = `while (${ex(m[1])}) {`;
+    else if ((m = s.match(/^if\s+(.+):$/))) t = `if (${ex(m[1])}) {`;
+    else if ((m = s.match(/^def\s+(\w+)\s*\(([^)]*)\)\s*:$/))) t = `void ${camel(m[1])}(${m[2].split(',').map(x => x.trim()).filter(Boolean).map(x => 'int ' + camel(x)).join(', ')}) {`;
+    else if (/^class\b/.test(s)) t = '/* Klasse: in Java eigens angeben */';
+    else if (s === 'pass') t = ';';
+    else if ((m = s.match(/^return\b\s*(.*)$/))) t = `return${m[1] ? ' ' + ex(m[1]) : ''};`;
+    else if ((m = s.match(/^print\((.*)\)$/))) { const parts = []; let d = 0, cur = '', q = null; for (const c of m[1]) { if (q) { cur += c; if (c === q) q = null; continue; } if (c === '"' || c === "'") { q = c; cur += c; continue; } if (c === '(') d++; if (c === ')') d--; if (c === ',' && !d) { parts.push(cur.trim()); cur = ''; continue; } cur += c; } if (cur.trim()) parts.push(cur.trim()); const js = parts.map(ex).map((q, i) => parts.length > 1 && !/^"[^"]*"$/.test(q) && /[-+*\/%]/.test(q.replace(/"[^"]*"/g, '')) && !/^\(.*\)$/.test(q) ? `(${q})` : q); let e2 = ''; js.forEach((q, i) => { if (!i) { e2 = q; return; } if (/"$/.test(e2)) e2 = e2.slice(0, -1) + ' "'; else if (/^"/.test(q)) q = '" ' + q.slice(1); else e2 += ' + " "'; e2 += ' + ' + q; }); t = `System.out.println(${e2});`; }
+    else if ((m = s.match(/^([A-Za-z_]\w*)\s*=\s*(.+)$/)) && !/^=/.test(m[2])) { const v = camel(m[1]); t = (known.has(v) ? '' : typ(m[2]) + ' ') + `${v} = ${ex(m[2])};`; known.add(v); }
+    else t = ex(s.replace(/;\s*$/, '')) + ';';
+    out.push(pad + t);
+    if (t.endsWith('{')) stack.push(ind);
+  }
+  close(0); flush();
+  return out.join('\n');
+}
+/* Umschalter */
+(function () { if (document.getElementById('spr-css')) return; const st = document.createElement('style'); st.id = 'spr-css'; st.textContent = `
+.spr-wahl{display:inline-flex;align-items:center;gap:.15rem;padding:.18rem;border-radius:999px;border:1px solid #3d5190;background:#0f1a3c;margin:.15rem 0 .5rem;font:600 .8rem/1 var(--f-display,sans-serif);letter-spacing:.05em}
+.spr-wahl span{color:#8f9cc0;padding:0 .45rem 0 .35rem;text-transform:uppercase;font-size:.68rem;letter-spacing:.12em}
+.spr-wahl button{border:0;border-radius:999px;padding:.42rem .8rem;background:transparent;color:#d4dcf0;font:inherit;cursor:pointer}
+.spr-wahl button[aria-pressed="true"]{background:#ffc52e;color:#0d1630}
+.spr-wahl button:focus-visible{outline:2px solid #ffc52e;outline-offset:2px}`; document.head.append(st); })();
+function sprachWechsel(k) {
+  if ((k === 'java') === JAVA) return;
+  try { sessionStorage.setItem('inf-sprache', k);
+    if (typeof S !== 'undefined' && S && S.view === 'step') sessionStorage.setItem('inf-sprung', JSON.stringify({ st: S.st, sp: S.sp }));
+    if (typeof save === 'function') save(); } catch (e) {}
+  location.reload();
+}
+/* als HTML-Text (für Seiten, die Inhalte als Text zusammensetzen); Klicks fängt ein Zuhörer am Dokument ab */
+function sprachWahlHTML(label = true) {
+  return `<div class="spr-wahl" role="group" aria-label="Programmiersprache wählen">${label ? '<span>Sprache</span>' : ''}${[['py', 'Python'], ['java', 'Java']].map(([k, n]) => `<button type="button" data-spr="${k}" aria-pressed="${(k === 'java') === JAVA}">${n}</button>`).join('')}</div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-spr]'); if (b) sprachWechsel(b.dataset.spr); });
+function sprachWahl(o = {}) {
+  const w = document.createElement('div'); w.innerHTML = sprachWahlHTML(o.label !== false); return w.firstChild;
+}
+/* Seitentitel und Kopfzeile in Java */
+if (JAVA) { const fix = () => { document.title = document.title.replace(/Python/g, 'Java'); document.querySelectorAll('header span, .brand span, button span').forEach(e => { if (e.children.length === 0 && /Python-Werkstatt/.test(e.textContent)) e.textContent = e.textContent.replace(/Python/g, 'Java'); }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix); else fix(); }
+/* Programmzeilen als Block in einer Antwortkarte: CODEL('for (…) {', '    schritt();', '}') */
+const CODEL = (...l) => l.map(x => `<code style='font-family:${typeof MONO !== 'undefined' ? MONO : 'monospace'};font-size:.8em;white-space:nowrap'>${x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/ /g, '&nbsp;')}</code>`).join('<br>');
+
 /* ===================== Informatik: gemeinsame Bilder ===================== */
 const MONO = 'ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace';
 const NBS = s => String(s).replace(/ /g, ' ');
@@ -2064,17 +2141,19 @@ function gxExec(lines, w) {
 const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', R: 'rechtsDrehen()' }[c] || c));
 
 /* ---------- Programmtext im Editor-Stil, mit Zeilenmarke ---------- */
-const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|class|int|double|boolean|String|char|void|return|if|elif|else|while|for|in|new|this|extends|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
+const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
+const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
-    const c = /^#/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
+    const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
 }
 function code(ctx, lines, o = {}) {
   const lh = o.lh || 22, fs = o.fs || 14, top = 8, h = o.h || lines.length * lh + 16 + top;
   const BW = o.wide ? 420 : Math.min(420, Math.max(280, Math.round(70 + Math.max(...lines.map(l => l.length)) * fs * .62 + (o.badge === false ? 0 : 80))));
   const s = board(ctx, BW, h, o.label || 'Programmtext');
+  if (o.label === PRGL && ctx.sceneEl && !ctx.sceneEl.querySelector('.spr-wahl')) ctx.sceneEl.prepend(sprachWahl());
   s.append(sv('rect', { x: 6, y: 4, width: BW - 12, height: h - 8, rx: 10, fill: '#0a1230', stroke: GX.room, 'stroke-width': 1.2 }));
   s.append(sv('rect', { x: 6, y: 4, width: 30, height: h - 8, rx: 10, fill: '#111c42' }), sv('rect', { x: 26, y: 4, width: 10, height: h - 8, fill: '#111c42' }));
   const bar = sv('rect', { x: 38, y: top + 4, width: BW - 48, height: lh - 2, rx: 4, fill: GX.led, opacity: 0 }); s.append(bar);
@@ -2178,6 +2257,8 @@ function robotGrid(ctx, o) {
     if (!q.length) onEnd(P);
     return r; };
   s.run = cmds => s.play(gxFromCmds(cmds));
+  /* einzelne Ereignisse anhängen, ohne zurückzusetzen (Beispiel zum Durchklicken) */
+  s.feed = (evs, pnl) => { panel = pnl || panel; evs.forEach(e => q.push(Object.assign({}, e, { line: null }))); };
   s.reset = reset; s.status = st; s.geo = { x0, y0, W, H, u }; s.world = o;
   return s;
 }
@@ -2256,13 +2337,13 @@ function gxGrow() {
    opt.mem: false blendet den Speicher aus, opt.types: Datentyp unter jedem Wert. */
 const PYC = { var: '#22305a', card: '#121a36', head: '#2b3f78', line: '#3d5190', txt: '#d4dcf0', val: '#ffd27a', dim: '#8f9cc0', flash: '#ffc52e', arrow: '#8fb8ff', out: '#7fe0a8', err: '#ff8a80' };
 function pyVal(v, objs) {
-  if (v && typeof v === 'object') { if ('ref' in v) { const o = objs.find(q => q.id === v.ref); return { ref: v.ref, t: o ? o.cls : '?' }; } if ('f' in v) return { t: PY.show(new Number(v.f)), ty: 'float' }; if ('list' in v) return { t: '[' + v.list.map(x => x && typeof x === 'object' && 'ref' in x ? '●' : pyVal(x, objs).t).join(', ') + ']', ty: 'list' }; }
-  const ty = typeof v === 'boolean' ? 'bool' : v === null ? 'None' : typeof v === 'number' ? 'int' : 'str';
+  if (v && typeof v === 'object') { if ('ref' in v) { const o = objs.find(q => q.id === v.ref); return { ref: v.ref, t: o ? o.cls : '?' }; } if ('f' in v) return { t: PY.show(new Number(v.f)), ty: JAVA ? 'double' : 'float' }; if ('list' in v) return { t: '[' + v.list.map(x => x && typeof x === 'object' && 'ref' in x ? '●' : pyVal(x, objs).t).join(', ') + ']', ty: 'list' }; }
+  const ty = JAVA ? (typeof v === 'boolean' ? 'boolean' : v === null ? 'null' : typeof v === 'number' ? 'int' : 'String') : typeof v === 'boolean' ? 'bool' : v === null ? 'None' : typeof v === 'number' ? 'int' : 'str';
   return { t: typeof v === 'string' ? `"${v}"` : PY.show(v), ty };
 }
 function pyStage(ctx, src, opt = {}) {
   const lines = src.split('\n'), r = PY.run(src);
-  const panel = code(ctx, lines, { lh: opt.lh || 18, fs: opt.fs || 13, label: 'Python-Programm' });
+  const panel = code(ctx, lines, { lh: opt.lh || 18, fs: opt.fs || 13, label: PRGL });
   ctx.code = panel;
   const W = 420, objsAll = r.steps.reduce((m, s) => Math.max(m, s.objs.length), 0), outMax = Math.max(1, r.out.length + (r.err ? 1 : 0));
   const varsMax = r.steps.reduce((m, s) => Math.max(m, Object.keys(s.g).length), 0);
@@ -2303,7 +2384,7 @@ function pyStage(ctx, src, opt = {}) {
           if (opt.types) { const ty = sv('text', { x: 130, y: y + 36, 'text-anchor': 'end', style: `font:700 11px var(--f-display,sans-serif);letter-spacing:.1em`, fill: '#8fb8ff' }); ty.textContent = pv.ty; g.append(ty); } }
         G.append(g); });
     }
-    frameT.textContent = st.loc ? `in ${st.fn}: ` + Object.entries(st.loc).filter(([k]) => k !== 'self').map(([k, v]) => `${k} = ${pyVal(v, st.objs).t}`).join(', ') : '';
+    frameT.textContent = st.loc ? `in ${st.fn}: ` + Object.entries(st.loc).filter(([k]) => k !== 'self' && k !== 'this').map(([k, v]) => `${k} = ${pyVal(v, st.objs).t}`).join(', ') : '';
     st.out.forEach((l, i) => { const t = sv('text', { x: 14, y: memH + 38 + i * 18, style: `font:600 13px ${MONO}`, fill: PYC.out }); t.textContent = l; if (anim && prev && i >= prev.out.length) t.setAttribute('class', 'py-new'); G.append(t); });
     if (st.err) { const t = sv('text', { x: 14, y: memH + 38 + st.out.length * 18, style: `font:600 12px ${MONO}`, fill: PYC.err }); t.textContent = 'Fehler: ' + st.err; G.append(t); }
     panel.mark(st.line, st.err ? 'Fehler' : st.check === true ? 'wahr' : st.check === false ? 'falsch' : st.loop ? st.loop : st.ret ? '→ ' + st.ret : '', st.err ? 'no' : st.check === true ? 'ok' : st.check === false ? 'no' : '');
@@ -2380,7 +2461,7 @@ function pyRobot(src, w) {
 /* ---------- Editor zum Eintippen, mit Farben und Zeilennummern ---------- */
 (function () { if (document.getElementById('gx-ed')) return; const st = document.createElement('style'); st.id = 'gx-ed'; st.textContent = `
 .ed{position:relative;border:1px solid #3d5190;border-radius:12px;background:#0a1230;overflow:hidden;margin:.2rem 0 .5rem}
-.ed .gut{position:absolute;left:0;top:0;bottom:0;width:2.2rem;background:#111c42;color:#6f7fa8;font:500 .8rem/1.55 var(--f-mono,monospace);padding:.55rem 0;text-align:center;white-space:pre;pointer-events:none}
+.ed .gut{position:absolute;left:0;top:0;bottom:0;width:2.2rem;background:#111c42;color:#6f7fa8;font:500 .8rem/1.55 var(--f-mono,monospace);line-height:calc(.95rem * 1.55);padding:.55rem 0;text-align:center;white-space:pre;pointer-events:none}
 .ed pre,.ed textarea{margin:0;padding:.55rem .7rem .55rem 2.75rem;font:500 .95rem/1.55 var(--f-mono,monospace);white-space:pre;overflow:hidden;tab-size:4;border:0;min-height:6.5rem}
 .ed pre{position:absolute;inset:0;color:#d4dcf0;pointer-events:none}
 .ed textarea{position:relative;display:block;width:100%;box-sizing:border-box;background:transparent;color:transparent;caret-color:#ffc52e;resize:none;outline:none;overflow-x:auto}
@@ -2396,19 +2477,20 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
-      const c = /^#/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
+    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+      const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
   }).join('\n') + '\n';
 }
 function editor(host, start, keys) {
   const box = el('div', { class: 'ed' }), gut = el('div', { class: 'gut' }), pre = el('pre'), ta = el('textarea');
-  ta.setAttribute('spellcheck', 'false'); ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocorrect', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', 'Python-Programm');
+  ta.setAttribute('spellcheck', 'false'); ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocorrect', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', PRGL);
   ta.value = start || ''; let errLine = -1;
   const sync = () => { const n = ta.value.split('\n').length; ta.rows = Math.max(4, n); gut.textContent = Array.from({ length: Math.max(4, n) }, (_, i) => i + 1).join('\n'); pre.innerHTML = edHL(ta.value, errLine); if (typeof refit === 'function') refit(); };
-  const ins = t => { const a = ta.selectionStart, b = ta.selectionEnd; let txt = t;
-    if (t === '\n') { const lineStart = ta.value.lastIndexOf('\n', a - 1) + 1, cur = ta.value.slice(lineStart, a), ind = cur.match(/^ */)[0].length + (/:\s*$/.test(cur) ? 4 : 0); txt = '\n' + ' '.repeat(ind); }
+  const ins = (t, nd) => { const a = ta.selectionStart, b = ta.selectionEnd; let txt = t;
+    if (t === '\n') { const lineStart = ta.value.lastIndexOf('\n', a - 1) + 1, cur = ta.value.slice(lineStart, a), ind = cur.match(/^ */)[0].length + ((JAVA ? /\{\s*$/ : /:\s*$/).test(cur) ? 4 : 0); txt = '\n' + ' '.repeat(ind); }
+    else if (JAVA && t === '}' && !nd) { const lineStart = ta.value.lastIndexOf('\n', a - 1) + 1, cur = ta.value.slice(lineStart, a); if (/^ {4,}$/.test(cur)) { ta.value = ta.value.slice(0, a - 4) + ta.value.slice(a); ta.selectionStart = ta.selectionEnd = a - 4; return ins(t, 1); } }
     ta.value = ta.value.slice(0, a) + txt + ta.value.slice(b); ta.selectionStart = ta.selectionEnd = a + txt.length; errLine = -1; sync(); ta.focus({ preventScroll: true }); };
   ta.addEventListener('input', () => { errLine = -1; sync(); });
   ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ins('    '); } else if (e.key === 'Enter') { e.preventDefault(); ins('\n'); } });
@@ -2430,7 +2512,7 @@ Task.code = o => ctx => {
   const runB = el('button', { class: 'btn small ghost', type: 'button', text: 'Ausführen' }), check = el('button', { class: 'btn small ghost', type: 'button', text: 'Prüfen' });
   runB.addEventListener('click', () => { if (!over || o.free) exec(); });
   check.addEventListener('click', () => {
-    if (over) return; tries++; const res = exec(); const v = res && !res.err ? o.check(res, ed.value, ctx) : (res && res.err ? 'Python meldet einen Fehler, siehe oben.' : 'Das passt noch nicht.');
+    if (over) return; tries++; const res = exec(); const v = res && !res.err ? o.check(res, ed.value, ctx) : (res && res.err ? SPRN + ' meldet einen Fehler, siehe oben.' : 'Das passt noch nicht.');
     if (v === true) { over = true; ed.lock(); check.disabled = true; ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else if (tries >= 2) { over = true; check.disabled = true; ctx.finish(0, T(v) + ' ' + T(o.ok) + (o.solution ? ' So geht es zum Beispiel: siehe Editor.' : ''), 'no'); if (o.solution) { ed.value = o.solution; exec(); } ed.lock(); }
     else { ctx.note('no', T(v) + ' ' + SEC(ctx)); ctx.tried(); }
@@ -2443,11 +2525,11 @@ function robotCode(o) {
   return Task.code(Object.assign({}, o, {
     run: (src, ctx) => { const res = pyRobot(src, ctx.grid.world); ctx.grid.playEv(res);
       { const b = ctx.grid.getBoundingClientRect(); if (b.top < 0) ctx.grid.scrollIntoView({ block: 'start', behavior: REDUCED ? 'auto' : 'smooth' }); }
-      if (!res.err && /^\s*(schritt|links|rechts|aufheben)\s*$/m.test(src)) res.say = 'Ohne Klammern ruft Python den Befehl nicht auf.';
+      if (!res.err && !JAVA && /^\s*(schritt|links|rechts|aufheben)\s*$/m.test(src)) res.say = 'Ohne Klammern ruft Python den Befehl nicht auf.';
       return res; },
     check: (res, src, ctx) => {
       const v = o.test(res, src); if (v !== true) return v;
-      for (const [w, name] of (o.worlds || [])) { const r2 = pyRobot(src, w); if (r2.err) return `In ${name} meldet Python: ${r2.err.msg}.`; const v2 = o.test(r2, src); if (v2 !== true) return `Hier klappt es, aber nicht in ${name}.`; }
+      for (const [w, name] of (o.worlds || [])) { const r2 = pyRobot(src, w); if (r2.err) return `In ${name} meldet ${SPRN}: ${r2.err.msg}.`; const v2 = o.test(r2, src); if (v2 !== true) return `Hier klappt es, aber nicht in ${name}.`; }
       return true; }
   }));
 }
@@ -2455,7 +2537,7 @@ function robotCode(o) {
 /* Roboter mit Python-Programm zeigen. hidden: erst nach dem Lösen abspielen (done: ctx => ctx.reveal()). */
 function pyRobotShow(ctx, src, w, o = {}) {
   const g = robotGrid(ctx, Object.assign({ u: 38 }, w)); ctx.grid = g;
-  const p = code(ctx, src.split('\n'), { lh: o.lh || 19, fs: o.fs || 13.5, label: 'Python-Programm' }); ctx.code = p;
+  const p = code(ctx, src.split('\n'), { lh: o.lh || 19, fs: o.fs || 13.5, label: PRGL }); ctx.code = p;
   const go = () => { const r = pyRobot(src, w); g.playEv(r, { panel: p, end: () => { if (r.err && !r.bump) { p.mark(r.err.line, 'Fehler', 'no'); g.status.show(`Fehler in Zeile ${r.err.line + 1}`, 'no'); } } }); };
   if (o.hidden) ctx.reveal = () => { gxBtn(ctx, 'Nochmal', go); ctx.later(go, 300); };
   else gxBtn(ctx, 'Ausführen', go);
@@ -2537,12 +2619,12 @@ const outEq = (r, want) => r.out.length === want.length && r.out.every((t, i) =>
 function outCode(o) {
   return Task.code(Object.assign({}, o, {
     run: (src, ctx) => { const r = PY.run(src);
-      if (r.err && /Erwartet „\)“/.test(r.err.msg) && /print\(.*("\s+\w|\w\s+")/.test(src.split('\n')[r.err.line] || '')) r.err = Object.assign({}, r.err, { msg: r.err.msg + '. Fehlt ein Komma zwischen den Teilen in print?' });
+      if (!JAVA && r.err && /Erwartet „\)“/.test(r.err.msg) && /print\(.*("\s+\w|\w\s+")/.test(src.split('\n')[r.err.line] || '')) r.err = Object.assign({}, r.err, { msg: r.err.msg + '. Fehlt ein Komma zwischen den Teilen in print?' });
       ctx.con.show(r); return { err: r.err, r }; },
     check: (res, src) => {
       const v = o.test(res.r, src); if (v !== true) return v;
-      for (const a of (o.alts || [])) { let s2 = src; for (const [re, rep] of a.sub) { if (!re.test(s2)) return a.keep || 'Lasst die vorgegebenen Anfangswerte stehen, damit Python euer Programm auch mit anderen Werten testen kann.'; s2 = s2.replace(re, rep); }
-        const r2 = PY.run(s2); if (r2.err) return `Mit ${a.name} meldet Python: ${r2.err.msg}.`; if (!outEq(r2, a.out)) return `Mit den Werten aus dem Beispiel stimmt es, aber nicht mit ${a.name}. Dort müsste „${a.out.join(' / ')}“ herauskommen.${o.altTip != null ? o.altTip : ' Rechnet mit den Variablen statt mit festen Zahlen.'}`; }
+      for (const a of (o.alts || [])) { let s2 = src; for (const [re, rep] of a.sub) { if (!re.test(s2)) return a.keep || 'Lasst die vorgegebenen Anfangswerte stehen, damit ' + SPRN + ' euer Programm auch mit anderen Werten testen kann.'; s2 = s2.replace(re, rep); }
+        const r2 = PY.run(s2); if (r2.err) return `Mit ${a.name} meldet ${SPRN}: ${r2.err.msg}.`; if (!outEq(r2, a.out)) return `Mit den Werten aus dem Beispiel stimmt es, aber nicht mit ${a.name}. Dort müsste „${a.out.join(' / ')}“ herauskommen.${o.altTip != null ? o.altTip : ' Rechnet mit den Variablen statt mit festen Zahlen.'}`; }
       return true; }
   }));
 }
@@ -2561,6 +2643,64 @@ function outCode(o) {
   const go = () => { new MutationObserver(kick).observe(document.body, { childList: true, subtree: true }); addEventListener('resize', kick); kick(); };
   if (document.body) go(); else addEventListener('DOMContentLoaded', go);
 })();
+
+/* ---------- Beispiel zum Durchklicken (07.12.2026) ----------
+   Ein fertiges Programm Zeile für Zeile ausführen: Zeilenmarke, Roboter, Zähler und ein Satz, was gerade passiert.
+   pyStepper(ctx, src, welt, { say(step) → Satz, count: 'S' (zählt Schritte) }) – am Ende ctx.zeigFertig(). */
+function pyStepper(ctx, src, w, o = {}) {
+  const g = robotGrid(ctx, Object.assign({ u: 38, quiet: true }, w)); ctx.grid = g;
+  const p = code(ctx, src.split('\n'), { lh: o.lh || 20, fs: o.fs || 13.5, label: PRGL }); ctx.code = p;
+  const r = pyRobot(src, w), ev = r.ev.slice(), T = [];
+  r.r.steps.forEach(st => { if (st.err) return; const e = []; while (ev.length && ev[0].line === st.line) e.push(ev.shift()); T.push({ line: st.line, loop: st.loop, check: st.check, ev: e }); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = 0, n = 0;
+  const say = t => { const e = t.ev.find(x => x.a !== 'C'), c = t.ev.find(x => x.a === 'C');
+    if (o.say) { const x = o.say(t, n); if (x) return x; }
+    const zl = (src.split('\n')[t.line] || '').trim();
+    if (t.loop) return JAVA ? (/^for\s*\(.*:/.test(zl) ? `Durchlauf ${t.loop}` : t.loop) + ': Die Zeilen zwischen { und } kommen jetzt dran.' : `Durchlauf ${t.loop}: Die eingerückten Zeilen kommen jetzt dran.`;
+    if (JAVA && t.check === false && /^for\b/.test(zl)) return 'Die Bedingung im for-Kopf ist falsch: Die Wiederholung endet.';
+    if (t.check != null) return `${c ? c.badge[0].toUpperCase() + c.badge.slice(1) : 'Bedingung geprüft'}: Die Bedingung ist ${t.check ? 'wahr' : 'falsch'}.`;
+    const sc = JAVA ? ';' : '';
+    if (e && e.a === 'S') return `schritt()${sc}: ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
+    if (e && e.a === 'L') return `links()${sc}: eine Vierteldrehung nach links.`;
+    if (e && e.a === 'R') return `rechts()${sc}: eine Vierteldrehung nach rechts.`;
+    if (e && e.a === 'P') return `aufheben()${sc}: Das Paket wird geladen.`;
+    return 'Diese Zeile ist ausgeführt.'; };
+  const show = () => { info.textContent = k === 0 ? 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.' : k >= T.length ? `Fertig. ${o.ende || ''}` : ''; };
+  const next = () => { if (k >= T.length) return; const t = T[k++]; if (t.ev.some(x => x.a === 'S')) n++;
+    const c = t.ev.find(x => x.a === 'C'); p.mark(t.line, t.loop ? t.loop : t.check != null ? (t.check ? 'wahr' : 'falsch') : '', t.check === true ? 'ok' : t.check === false ? 'no' : '');
+    g.feed(t.ev.filter(x => x.a !== 'C')); info.textContent = say(t);
+    if (k >= T.length) { b1.hidden = true; ctx.later(() => { info.textContent = `Fertig. ${o.ende || ''}`; if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+  const b1 = gxBtn(ctx, 'Nächste Zeile', next);
+  gxBtn(ctx, 'Von vorn', () => { k = 0; n = 0; g.reset(); p.mark(-1); b1.hidden = false; show(); });
+  show(); return g;
+}
+/* Aufgabe „Beispiel“: fertig, wenn das Beispiel ganz durchgeklickt ist; volle Punkte für das Mitdenken */
+Task.zeig = o => ctx => {
+  let over = false;
+  ctx.ui.append(el('p', { class: 'zg-hint', text: o.hint || 'Tippe das Beispiel bis zum Ende durch.' }));
+  ctx.zeigFertig = () => { if (over || ctx.locked) return; over = true; ctx.finish(ctx.max, T(o.ok), 'ok'); };
+};
+(function () { if (document.getElementById('gx-zg')) return; const st = document.createElement('style'); st.id = 'gx-zg'; st.textContent = `
+.zg-info{min-height:2.6em;margin:.35rem .2rem 0;font:600 .95rem/1.3 var(--f-body,sans-serif);color:#ffe08a}
+.zg-hint{margin:.2rem 0;color:var(--ink2,#b9c3dc);font-size:.95rem}`; document.head.append(st); })();
+/* Beispiel in Teilen: jeder Tipp auf „Nächster Teil“ blendet Gruppen ein (zeige) oder aus (weg), führt tu() aus und zeigt den Satz t.
+   zeigTeile(ctx, [{ t, zeige: [g], weg: [g], tu() }], { start, reset() }) – am Ende ctx.zeigFertig(). Gruppe: zg(s). */
+function zg(s) { const g = sv('g'); s.append(g); return g; }
+function zeigTeile(ctx, teile, o = {}) {
+  const G = new Set(); teile.forEach(t => [...(t.zeige || []), ...(t.weg || [])].forEach(g => G.add(g)));
+  const anfang = new Map(); G.forEach(g => { g.style.transition = 'opacity .45s'; anfang.set(g, teile.some(t => (t.weg || []).includes(g)) && !teile.some(t => (t.zeige || []).includes(g)) ? 1 : 0); });
+  const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+  let k = -1, b = null;
+  const start = () => { k = -1; G.forEach(g => { g.style.opacity = anfang.get(g); }); if (o.reset) o.reset(); info.textContent = o.start || 'Tippe auf „Nächster Teil“.'; if (b) b.hidden = false; if (typeof refit === 'function') refit(); };
+  const go = () => { if (k >= teile.length - 1) return; const t = teile[++k];
+    (t.zeige || []).forEach(g => { g.style.opacity = 1; }); (t.weg || []).forEach(g => { g.style.opacity = 0; }); if (t.tu) t.tu(); info.innerHTML = t.t;
+    if (k === teile.length - 1) { b.hidden = true; ctx.later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 600); }
+    if (typeof refit === 'function') refit(); };
+  b = gxBtn(ctx, 'Nächster Teil', go); gxBtn(ctx, 'Von vorn', start); start();
+}
+/* Gegenstand gleitend an einen Ort schieben (CSS-Übergang auf dem SVG-Element) */
+function zgZu(g, x, y, s = .8) { g.style.transition = `transform ${s}s cubic-bezier(.3,.7,.3,1), opacity .45s`; g.style.transform = `translate(${x}px, ${y}px)`; }
 
 /* ===================== Informatik: Geräte im Detailgrad der Experimente (06.12.2026) =====================
    Selbst gezeichnet nach dem Bau üblicher Schul- und Heimgeräte (nichts übernommen): Laptop als Client, WLAN-Router,
@@ -2708,11 +2848,16 @@ function gAmpelSetze(g, an) { g.querySelectorAll('[data-an]').forEach(e => e.set
 /* Geräte in ein SVG einsetzen (Lernpfade bauen Bilder mit sv(); diese Funktion hängt fertigen SVG-Text als Gruppe an) */
 function gIn(s, html) { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = html; s.append(g); return g; }
 
-/* ===================== Kleiner Python-Kern für die Lernpfade (selbst geschrieben, 2.12.2026) =====================
-   Führt einen Ausschnitt von Python aus und zeichnet jeden Schritt auf: Zeile, Variablen, Objekte, Ausgabe.
-   Unterstützt: Zahlen, Text, True/False/None, Listen, + - * / // % **, Vergleiche, and/or/not, Zuweisung (auch +=, -=, *=),
+/* ===================== Kleiner Python- und Java-Kern für die Lernpfade (selbst geschrieben, 2.12. / 7.12.2026) =====================
+   Führt einen Ausschnitt von Python oder Java aus und zeichnet jeden Schritt auf: Zeile, Variablen, Objekte, Ausgabe.
+   Python: Zahlen, Text, True/False/None, Listen, + - * / // % **, Vergleiche, and/or/not, Zuweisung (auch +=, -=, *=),
    Attribute, Indizes, if/elif/else, while, for … in range(…)/Liste, def, return, class (mit Oberklasse), self, super(),
-   print, len, str, int, float, abs, round, min, max, sum, list.append, list.pop, list.remove, isinstance, type(...).__name__ nicht. */
+   print, len, str, int, float, abs, round, min, max, sum, list.append, list.pop, list.remove, isinstance.
+   Java (Schulausschnitt, Sprache wählt PY.lang oder opt.lang): int, double, boolean, String, char, Felder T[], ArrayList<T>,
+   Deklaration mit Typprüfung, = += -= *= /= %= ++ --, && || !, ?:, (int)/(double), if/else if/else, while, do-while, for (;;),
+   for (T x : liste), Methoden (auch ohne Klasse wie in kompakten Quelldateien), class mit Attributen, Konstruktoren (auch mehrere),
+   this, extends, super(…), super.m(), new, System.out.println/print, Math.*, Integer.parseInt, Double.parseDouble, String.valueOf,
+   String-Methoden length, charAt, substring, equals, indexOf, contains, toUpperCase, toLowerCase. main() wird am Ende aufgerufen. */
 const PY = (() => {
   const KW = new Set(['def', 'class', 'return', 'if', 'elif', 'else', 'while', 'for', 'in', 'and', 'or', 'not', 'True', 'False', 'None', 'pass', 'break', 'continue', 'is']);
   class PyErr extends Error { constructor(msg, line) { super(msg); this.pyLine = line; } }
@@ -2809,42 +2954,228 @@ const PY = (() => {
     }
     return block(0);
   }
+
+  /* ===================== Java: Zerlegen und Zergliedern in dieselben Knoten wie Python ===================== */
+  const JPRIM = new Set(['int', 'double', 'boolean', 'char', 'long', 'float', 'void', 'String', 'var']);
+  const JMOD = new Set(['public', 'private', 'protected', 'static', 'final', 'abstract']);
+  const JKW = new Set(['if', 'else', 'while', 'do', 'for', 'return', 'break', 'continue', 'class', 'extends', 'new', 'this', 'super', 'true', 'false', 'null', 'instanceof']);
+  function jlex(src) {
+    const T = []; let i = 0, line = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\n') { line++; i++; continue; }
+      if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
+      if (src.startsWith('//', i)) { while (i < src.length && src[i] !== '\n') i++; continue; }
+      if (src.startsWith('/*', i)) { const j = src.indexOf('*/', i + 2); const e = j < 0 ? src.length : j + 2; line += (src.slice(i, e).match(/\n/g) || []).length; i = e; continue; }
+      if (/[0-9]/.test(c)) { let j = i; while (j < src.length && /[0-9_.]/.test(src[j])) j++; let t = src.slice(i, j).replace(/_/g, ''); let f = t.includes('.'); if (/[dDfF]/.test(src[j] || '')) { f = true; j++; } else if (/[lL]/.test(src[j] || '')) j++; T.push({ t: 'num', v: f ? parseFloat(t) : parseInt(t, 10), f, line }); i = j; continue; }
+      if (/[A-Za-zÄÖÜäöüß_$]/.test(c)) { let j = i; while (j < src.length && /[A-Za-z0-9ÄÖÜäöüß_$]/.test(src[j])) j++; const w = src.slice(i, j); T.push({ t: JKW.has(w) ? 'kw' : 'id', v: w, line }); i = j; continue; }
+      if (c === '"') { let j = i + 1, o = ''; while (j < src.length && src[j] !== '"' && src[j] !== '\n') { if (src[j] === '\\' && j + 1 < src.length) { j++; o += src[j] === 'n' ? '\n' : src[j] === 't' ? '\t' : src[j]; } else o += src[j]; j++; } if (src[j] !== '"') throw new PyErr('Text ohne schließendes Anführungszeichen "', line); T.push({ t: 'str', v: o, line }); i = j + 1; continue; }
+      if (c === "'") { let j = i + 1, o = ''; if (src[j] === '\\') { j++; o = src[j] === 'n' ? '\n' : src[j]; j++; } else { o = src[j]; j++; } if (src[j] !== "'") throw new PyErr("Ein Zeichen (char) steht zwischen zwei ' und ist genau ein Zeichen lang; Text gehört zwischen \"…\"", line); T.push({ t: 'chr', v: o, line }); i = j + 1; continue; }
+      const two = src.slice(i, i + 2);
+      if (['==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '&&', '||', '++', '--'].includes(two)) { T.push({ t: 'op', v: two, line }); i += 2; continue; }
+      if ('+-*/%<>=()[]{},.;:!?&|'.includes(c)) { T.push({ t: 'op', v: c, line }); i++; continue; }
+      throw new PyErr(`Unbekanntes Zeichen „${c}“`, line);
+    }
+    return T;
+  }
+  function jparse(src) {
+    const T = jlex(src); let p = 0;
+    const last = T.length ? T[T.length - 1].line : 0;
+    const at = (k = 0) => T[p + k];
+    const is = (t, v, k = 0) => { const x = T[p + k]; return !!x && x.t === t && (v === undefined || x.v === v); };
+    const isOp = (v, k = 0) => is('op', v, k);
+    const take = () => T[p++];
+    const ln = () => (T[p] || T[p - 1] || { line: last }).line;
+    const E = (msg, l = ln()) => new PyErr(msg, l);
+    const need = (v, msg) => { if (!isOp(v)) { if (v === ';') throw E(msg || 'Am Ende der Anweisung fehlt ein Semikolon ;', (T[p - 1] || { line: 0 }).line); throw E(msg || `Hier fehlt „${v}“`); } return take(); };
+    /* Typ: Name, Name<…>, Name[] … ; liefert Text oder null (ohne vorzurücken, wenn peek) */
+    function typeAt(k) {
+      const x = T[p + k]; if (!x || x.t !== 'id') return null;
+      let j = k + 1, s = x.v;
+      if (T[p + j] && T[p + j].t === 'op' && T[p + j].v === '<') { let d = 0; for (; p + j < T.length; j++) { const y = T[p + j]; if (y.t === 'op' && y.v === '<') d++; else if (y.t === 'op' && y.v === '>') { d--; if (!d) { j++; break; } } else if (y.t === 'op' && y.v === '>>') { d -= 2; if (d <= 0) { j++; break; } } else if (!(y.t === 'id' || (y.t === 'op' && (y.v === ',' || y.v === '?')))) return null; } s += '<>'; }
+      while (T[p + j] && T[p + j].t === 'op' && T[p + j].v === '[' && T[p + j + 1] && T[p + j + 1].t === 'op' && T[p + j + 1].v === ']') { j += 2; s += '[]'; }
+      return { s, len: j - k };
+    }
+    const declAhead = () => { let k = 0; while (is('id', undefined, k) && JMOD.has(T[p + k].v)) k++; const ty = typeAt(k); if (!ty) return null; const n = T[p + k + ty.len]; if (!n || n.t !== 'id') return null; return { mods: k, ty, nameK: k + ty.len }; };
+    /* --- Ausdrücke --- */
+    const BP = { '?': 1, '||': 2, '&&': 3, '==': 4, '!=': 4, '<': 5, '>': 5, '<=': 5, '>=': 5, instanceof: 5, '+': 6, '-': 6, '*': 7, '/': 7, '%': 7 };
+    function args() { need('('); const a = []; if (isOp(')')) { take(); return a; } for (;;) { a.push(expr(0)); if (isOp(',')) { take(); continue; } need(')', 'Hier fehlt die schließende Klammer )'); return a; } }
+    const STATIC = new Set(['Math', 'Integer', 'Double', 'String', 'Arrays', 'Character', 'Boolean']);
+    function atom() {
+      const t = take(); if (!t) throw E('Ausdruck unvollständig', last);
+      const l = t.line; let n;
+      if (t.t === 'num') n = { k: 'num', v: t.v, f: t.f };
+      else if (t.t === 'str') n = { k: 'str', v: t.v };
+      else if (t.t === 'chr') n = { k: 'chr', v: t.v };
+      else if (t.t === 'kw' && t.v === 'true') n = { k: 'const', v: true };
+      else if (t.t === 'kw' && t.v === 'false') n = { k: 'const', v: false };
+      else if (t.t === 'kw' && t.v === 'null') n = { k: 'const', v: null };
+      else if (t.t === 'kw' && t.v === 'this') n = { k: 'name', v: 'this' };
+      else if (t.t === 'kw' && t.v === 'super') { if (!isOp('.')) throw E('super steht hier nur als super.methode(…)', l); n = { k: 'jsuper' }; }
+      else if (t.t === 'op' && t.v === '!') n = { k: 'not', e: expr(8) };
+      else if (t.t === 'op' && t.v === '-') n = { k: 'neg', e: expr(8) };
+      else if (t.t === 'op' && t.v === '+') n = expr(8);
+      else if (t.t === 'op' && (t.v === '++' || t.v === '--')) throw E(`${t.v} bitte als eigene Anweisung schreiben, z. B. i${t.v};`, l);
+      else if (t.t === 'op' && t.v === '(') {
+        if (is('id') && ['int', 'double', 'long', 'float', 'char', 'String', 'boolean'].includes(at().v) && isOp(')', 1)) { const ty = take().v; take(); n = { k: 'cast', t: ty, e: expr(8) }; }
+        else { n = expr(0); need(')', 'Hier fehlt die schließende Klammer )'); }
+      }
+      else if (t.t === 'kw' && t.v === 'new') {
+        const c = take(); if (!c || c.t !== 'id') throw E('Nach new steht der Name einer Klasse', l);
+        if (isOp('<')) { while (!isOp('>') && p < T.length) take(); need('>'); }
+        if (isOp('[')) { take(); if (isOp(']')) { take(); need('{', 'Nach new int[] stehen die Werte in { }'); const it = []; if (!isOp('}')) for (;;) { it.push(expr(0)); if (isOp(',')) { take(); continue; } break; } need('}'); n = { k: 'list', it }; }
+          else { const len = expr(0); need(']'); n = { k: 'newarr', t: c.v, n: len }; } }
+        else n = { k: 'new', c: c.v, args: args() };
+      }
+      else if (t.t === 'op' && t.v === '{') { const it = []; if (!isOp('}')) for (;;) { it.push(expr(0)); if (isOp(',')) { take(); continue; } break; } need('}'); n = { k: 'list', it }; }
+      else if (t.t === 'id') {
+        if (t.v === 'System' && isOp('.') && is('id', 'out', 1) && isOp('.', 2) && is('id', undefined, 3)) { take(); take(); take(); const m = take().v; if (m !== 'println' && m !== 'print') throw E(`System.out.${m} gibt es hier nicht; nimm println oder print`, l); n = { k: 'call', f: { k: 'name', v: '__' + m }, args: args() }; }
+        else if (STATIC.has(t.v) && isOp('.') && is('id', undefined, 1) && isOp('(', 2)) { take(); const m = take().v; n = { k: 'call', f: { k: 'name', v: t.v + '.' + m }, args: args() }; }
+        else if (t.v === 'Math' && isOp('.') && is('id', 'PI', 1)) { take(); take(); n = { k: 'num', v: Math.PI, f: true }; }
+        else n = { k: 'name', v: t.v };
+      }
+      else throw E(t.v === ';' ? 'Hier fehlt ein Wert' : `Unerwartet: „${t.v}“`, l);
+      for (;;) {
+        if (isOp('.')) { take(); const a = take(); if (!a || a.t !== 'id') throw E('Nach dem Punkt fehlt ein Name'); n = { k: 'attr', o: n, a: a.v }; }
+        else if (isOp('(')) { if (n.k !== 'name' && n.k !== 'attr') throw E('Hier passt keine Klammer'); n = { k: 'call', f: n, args: args() }; }
+        else if (isOp('[')) { take(); const i = expr(0); need(']'); n = { k: 'idx', o: n, i }; }
+        else break;
+      }
+      return n;
+    }
+    function expr(min) {
+      let l = atom();
+      for (;;) {
+        const t = at(); if (!t) break;
+        const op = t.t === 'op' || (t.t === 'kw' && t.v === 'instanceof') ? t.v : null;
+        if (op == null || BP[op] == null || BP[op] <= min) break;
+        take();
+        if (op === '?') { const a = expr(0); need(':', 'Bei ? : fehlt der Doppelpunkt'); const b = expr(BP['?'] - 1); l = { k: 'tern', c: l, a, b }; continue; }
+        if (op === 'instanceof') { const c = take(); l = { k: 'inst', e: l, c: c.v }; continue; }
+        const r = expr(BP[op]);
+        l = { k: 'bin', op: op === '&&' ? 'and' : op === '||' ? 'or' : op, l, r };
+      }
+      return l;
+    }
+    /* --- Anweisungen --- */
+    function blockOrStmt(owner) { if (isOp('{')) return block(); return [stmt(owner)]; }
+    function block() { need('{'); const out = []; while (!isOp('}')) { if (p >= T.length) throw E('Zur Klammer { fehlt die schließende }', last); out.push(stmt()); } take(); return out; }
+    function simple() {
+      /* Deklaration, Zuweisung, ++/--, Aufruf – ohne Semikolon */
+      const l = ln(), d = declAhead();
+      if (d && !(T[p + d.nameK + 1] && T[p + d.nameK + 1].t === 'op' && T[p + d.nameK + 1].v === '(')) {
+        p += d.mods; const ty = d.ty.s; p += d.ty.len; const out = [];
+        for (;;) { const nm = take().v; let e = null; if (isOp('=')) { take(); e = expr(0); } out.push({ k: 'decl', line: l, t: ty, v: nm, e }); if (isOp(',')) { take(); continue; } break; }
+        return out.length === 1 ? out[0] : { k: 'multi', line: l, b: out };
+      }
+      const e = expr(0);
+      if (isOp('=') || isOp('+=') || isOp('-=') || isOp('*=') || isOp('/=') || isOp('%=')) { const op = take().v; if (!['name', 'attr', 'idx'].includes(e.k)) throw E('Links vom = muss eine Variable stehen', l); return { k: 'set', line: l, t: e, op, e: expr(0) }; }
+      if (isOp('++') || isOp('--')) { const op = take().v; if (!['name', 'attr', 'idx'].includes(e.k)) throw E(`${op} geht nur bei einer Variablen`, l); return { k: 'set', line: l, t: e, op: op[0] + '=', e: { k: 'num', v: 1 } }; }
+      if (e.k === 'name') throw E(`Ein Aufruf braucht Klammern: ${e.v}();`, l);
+      if (e.k !== 'call' && e.k !== 'new') { if (is('id')) throw E('Hier fehlt ein Operator oder ein Semikolon ;', (T[p - 1] || T[p]).line); throw E('Das ist keine vollständige Anweisung', l); }
+      return { k: 'expr', line: l, e };
+    }
+    function params() { need('('); const ps = []; if (isOp(')')) { take(); return ps; } for (;;) { while (is('id') && JMOD.has(at().v)) take(); const ty = typeAt(0); if (!ty) throw E('Ein Parameter braucht Datentyp und Namen, z. B. int n'); p += ty.len; const n = take(); if (!n || n.t !== 'id') throw E('Ein Parameter braucht Datentyp und Namen, z. B. int n'); ps.push({ t: ty.s, n: n.v }); if (isOp(',')) { take(); continue; } need(')'); return ps; } }
+    function method(l, ty, name, mods, cls) {
+      const ps = params(); const b = block();
+      return { k: 'jdef', line: l, name, ret: ty, ps, b, stat: mods.includes('static'), ctor: false };
+    }
+    function klass(l) {
+      take(); const nm = take(); if (!nm || nm.t !== 'id') throw E('Nach class steht der Name der Klasse', l);
+      let base = null; if (is('kw', 'extends')) { take(); base = take().v; }
+      need('{', 'Der Inhalt einer Klasse steht in { }'); const fields = [], meth = [];
+      while (!isOp('}')) {
+        if (p >= T.length) throw E('Zur Klammer { der Klasse fehlt die schließende }', last);
+        const l2 = ln(); const mods = []; while (is('id') && JMOD.has(at().v)) mods.push(take().v);
+        if (is('kw', 'class')) throw E('Bitte jede Klasse für sich schreiben', l2);
+        if (is('id', nm.v) && isOp('(', 1)) { take(); const ps = params(); const b = block(); meth.push({ k: 'jdef', line: l2, name: '__init__', ret: 'void', ps, b, stat: false, ctor: true }); continue; }
+        const ty = typeAt(0); if (!ty) throw E('In der Klasse stehen Attribute und Methoden', l2); p += ty.len; const n = take(); if (!n || n.t !== 'id') throw E('Nach dem Datentyp fehlt ein Name', l2);
+        if (isOp('(')) { meth.push(method(l2, ty.s, n.v, mods)); continue; }
+        for (let nn = n;;) { let e = null; if (isOp('=')) { take(); e = expr(0); } fields.push({ t: ty.s, v: nn.v, e, stat: mods.includes('static'), priv: mods.includes('private'), line: l2 }); if (isOp(',')) { take(); nn = take(); continue; } break; }
+        need(';');
+      }
+      take();
+      return { k: 'jclass', line: l, name: nm.v, base, fields, meth };
+    }
+    function stmt() {
+      const t = at(), l = ln();
+      if (!t) throw E('Anweisung unvollständig', last);
+      if (isOp('{')) return { k: 'blk', line: l, b: block() };
+      if (isOp(';')) { take(); return { k: 'pass', line: l, quiet: true }; }
+      if (is('kw', 'if')) { take(); need('(', 'Nach if steht die Bedingung in Klammern ( )'); const c = expr(0); need(')', 'Hier fehlt die schließende Klammer )'); const node = { k: 'if', line: l, br: [[c, blockOrStmt(), l]], el: null };
+        while (is('kw', 'else')) { const el = take().line; if (is('kw', 'if')) { const l2 = take().line; need('('); const c2 = expr(0); need(')'); node.br.push([c2, blockOrStmt(), l2]); } else { node.el = blockOrStmt(); node.elLine = el; break; } }
+        return node; }
+      if (is('kw', 'else')) throw E('else ohne passendes if', l);
+      if (is('kw', 'while')) { take(); need('(', 'Nach while steht die Bedingung in Klammern ( )'); const c = expr(0); need(')', 'Hier fehlt die schließende Klammer )'); if (isOp(';')) throw E('Nach while (…) kein Semikolon: Sonst wiederholt Java nichts', l); return { k: 'while', line: l, c, b: blockOrStmt() }; }
+      if (is('kw', 'do')) { take(); const b = blockOrStmt(); const l2 = ln(); if (!is('kw', 'while')) throw E('Nach do { … } folgt while (…);'); take(); need('('); const c = expr(0); need(')'); need(';'); return { k: 'dowhile', line: l, cl: l2, c, b }; }
+      if (is('kw', 'for')) { take(); need('(', 'Nach for steht der Kopf in Klammern ( )');
+        const d = declAhead();
+        if (d && T[p + d.nameK + 1] && T[p + d.nameK + 1].t === 'op' && T[p + d.nameK + 1].v === ':') { p += d.mods + d.ty.len; const v = take().v; take(); const it = expr(0); need(')'); return { k: 'for', line: l, v, vt: d.ty.s, it, b: blockOrStmt(), each: true }; }
+        const init = isOp(';') ? null : simple(); need(';', 'Im for-Kopf stehen drei Teile, getrennt durch ;');
+        const c = isOp(';') ? { k: 'const', v: true } : expr(0); need(';', 'Im for-Kopf stehen drei Teile, getrennt durch ;');
+        const upd = []; if (!isOp(')')) for (;;) { upd.push(simple()); if (isOp(',')) { take(); continue; } break; }
+        need(')', 'Hier fehlt die schließende Klammer ) des for-Kopfs'); if (isOp(';')) throw E('Nach for (…) kein Semikolon: Sonst wiederholt Java nichts', l);
+        return { k: 'cfor', line: l, init, c, upd, b: blockOrStmt() }; }
+      if (is('kw', 'return')) { take(); const e = isOp(';') ? null : expr(0); need(';'); return { k: 'ret', line: l, e }; }
+      if (is('kw', 'break')) { take(); need(';'); return { k: 'break', line: l }; }
+      if (is('kw', 'continue')) { take(); need(';'); return { k: 'cont', line: l }; }
+      if (is('kw', 'super') && isOp('(', 1)) { take(); const a = args(); need(';'); return { k: 'supcall', line: l, args: a }; }
+      if (is('kw', 'class') || (is('id') && JMOD.has(t.v) && (() => { let k = 0; while (is('id', undefined, k) && JMOD.has(T[p + k].v)) k++; return is('kw', 'class', k); })())) { while (!is('kw', 'class')) take(); return klass(l); }
+      { const d = declAhead(); if (d && T[p + d.nameK + 1] && T[p + d.nameK + 1].t === 'op' && T[p + d.nameK + 1].v === '(') { const mods = []; for (let k = 0; k < d.mods; k++) mods.push(take().v); p += d.ty.len; const n = take().v; return method(l, d.ty.s, n, mods); } }
+      if (is('id') && is('id', undefined, 1) === false && isOp('(', 1) && isOp(')', 2) && isOp('{', 3)) throw E('Vor dem Namen einer Methode steht der Rückgabetyp, z. B. void', l);
+      const s = simple(); need(';'); return s;
+    }
+    const out = []; while (p < T.length) out.push(stmt());
+    return out;
+  }
+
   /* --- Werte --- */
   let OID = 0;
   class PyObj { constructor(cls) { this.cls = cls; this.a = {}; this.id = ++OID; } }
-  class PyClass { constructor(name, base) { this.name = name; this.base = base; this.m = {}; } find(n) { let c = this; while (c) { if (c.m[n]) return { f: c.m[n], c }; c = c.base; } return null; } }
+  class PyClass { constructor(name, base) { this.name = name; this.base = base; this.m = {}; this.ov = {}; this.fields = []; }
+    find(n, ar) { let c = this; while (c) { if (ar != null && c.ov[n]) { const f = c.ov[n].find(q => q.node.ps.length - (q.cls && !q.node.stat ? 1 : 0) === ar); if (f) return { f, c }; } else if (c.m[n]) return { f: c.m[n], c }; c = c.base; } return null; } }
   class PyFn { constructor(node, cls) { this.node = node; this.cls = cls; } }
   class Bound { constructor(self, f) { this.self = self; this.f = f; } }
   class Builtin { constructor(name, fn) { this.name = name; this.fn = fn; } }
   const BRK = {}, CNT = {};
   class Ret { constructor(v) { this.v = v; } }
+  let J = false; /* Java-Ausführung? (während run gesetzt) */
+  const JVOID = { void: 1 }; /* Ergebnis einer void-Methode */
+  const JSTR = v => v instanceof JChr ? v.c : v;
+  class JChr { constructor(c) { this.c = c; } }
   function show(v, inner) {
-    if (v === true) return 'True'; if (v === false) return 'False'; if (v === null || v === undefined) return 'None';
+    if (v instanceof JChr) return inner && !J ? `'${v.c}'` : v.c;
+    if (v === true) return J ? 'true' : 'True'; if (v === false) return J ? 'false' : 'False'; if (v === null || v === undefined) return J ? 'null' : 'None';
     if (typeof v === 'number') return Number.isInteger(v) && !(v instanceof Number) ? String(v) : fmtF(v);
     if (v instanceof Number) return fmtF(+v);
-    if (typeof v === 'string') return inner ? `'${v}'` : v;
+    if (typeof v === 'string') return inner && !J ? `'${v}'` : v;
     if (Array.isArray(v)) return '[' + v.map(x => show(x, true)).join(', ') + ']';
-    if (v instanceof PyObj) return `<${v.cls.name}-Objekt>`;
+    if (v instanceof PyObj) return J ? `${v.cls.name}@${(v.id * 40503 + 7951).toString(16)}` : `<${v.cls.name}-Objekt>`;
     if (v instanceof PyClass) return `<Klasse ${v.name}>`;
     return String(v);
   }
   function fmtF(x) { const s = String(Math.round(x * 1e10) / 1e10); return s.includes('.') || s.includes('e') ? s : s + '.0'; }
   const fl = x => new Number(x); /* Kommazahl als Objekt, damit 5.0 als 5.0 angezeigt wird */
-  const num = v => v instanceof Number ? +v : v;
+  const num = v => v instanceof Number ? +v : v instanceof JChr ? v.c.charCodeAt(0) : v;
   const isF = v => v instanceof Number;
-  const typeName = v => typeof v === 'boolean' ? 'bool' : v === null ? 'NoneType' : isF(v) ? 'float' : typeof v === 'number' ? 'int' : typeof v === 'string' ? 'str' : Array.isArray(v) ? 'list' : v instanceof PyObj ? v.cls.name : 'Funktion';
+  const typeName = v => J ? jtypeName(v) : typeof v === 'boolean' ? 'bool' : v === null ? 'NoneType' : isF(v) ? 'float' : typeof v === 'number' ? 'int' : typeof v === 'string' ? 'str' : Array.isArray(v) ? 'list' : v instanceof PyObj ? v.cls.name : 'Funktion';
+  const jtypeName = v => typeof v === 'boolean' ? 'boolean' : v === null ? 'null' : isF(v) ? 'double' : typeof v === 'number' ? 'int' : typeof v === 'string' ? 'String' : v instanceof JChr ? 'char' : Array.isArray(v) ? 'Liste' : v instanceof PyObj ? v.cls.name : 'Methode';
   /* --- Ausführen mit Aufzeichnung --- */
   function run(src, opt = {}) {
     OID = 0;
-    const G = {}, steps = [], out = []; let n = 0; const LIMIT = opt.limit || 400;
+    J = (opt.lang || api.lang) === 'java';
+    const G = {}, steps = [], out = []; let n = 0, open = false; const LIMIT = opt.limit || 400;
     const objs = []; const frames = [{ name: null, vars: G }];
+    const TY = new WeakMap(); /* Java: Datentyp je Variable, je Umgebung */
+    const tyOf = (env, k) => { const m = TY.get(env); return m && m[k]; };
     const snap = (line, extra) => {
       const fr = frames[frames.length - 1];
-      const vv = o => Object.fromEntries(Object.entries(o).filter(([k, v]) => !(v instanceof PyFn || v instanceof PyClass || v instanceof Builtin)).map(([k, v]) => [k, cp(v)]));
-      const cp = v => v instanceof PyObj ? { ref: v.id } : Array.isArray(v) ? { list: v.map(cp) } : isF(v) ? { f: +v } : v;
+      const vv = o => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && k !== '__cls__' && !(J && k === 'this') && !(v instanceof PyFn || v instanceof PyClass || v instanceof Builtin)).map(([k, v]) => [k, cp(v)]));
+      const cp = v => v instanceof PyObj ? { ref: v.id } : Array.isArray(v) ? { list: v.map(cp) } : isF(v) ? { f: +v } : v instanceof JChr ? v.c : v;
       steps.push(Object.assign({ line, depth: frames.length - 1, fn: fr.name, g: vv(G), loc: frames.length > 1 ? vv(fr.vars) : null, objs: objs.map(o => ({ id: o.id, cls: o.cls.name, a: vv(o.a) })), out: out.slice() }, extra || {}));
       if (++n > LIMIT) throw new PyErr('Das Programm läuft zu lange (Endlosschleife?)', line);
     };
+    const println = (s, nl) => { if (open) out[out.length - 1] += s; else out.push(s); open = !nl; };
     const B = {
       print: new Builtin('print', a => { out.push(a.map(x => show(x)).join(' ')); return null; }),
       len: new Builtin('len', a => { if (typeof a[0] === 'string' || Array.isArray(a[0])) return a[0].length; throw new PyErr('len() braucht Text oder Liste'); }),
@@ -2855,12 +3186,67 @@ const PY = (() => {
       max: new Builtin('max', a => { const L = a.length === 1 ? a[0] : a; return L.reduce((x, y) => num(y) > num(x) ? y : x); }),
       sum: new Builtin('sum', a => { const s = a[0].reduce((x, y) => x + num(y), 0); return a[0].some(isF) ? fl(s) : s; }),
       range: new Builtin('range', a => { let [s, e, d] = a.length === 1 ? [0, a[0], 1] : [a[0], a[1], a[2] || 1]; const r = []; if (d > 0) for (let i = s; i < e; i += d) r.push(i); else for (let i = s; i > e; i += d) r.push(i); return r; }),
-      __x: null,
       isinstance: new Builtin('isinstance', a => { let c = a[0] instanceof PyObj ? a[0].cls : null; while (c) { if (c === a[1]) return true; c = c.base; } return false; }),
     };
-    delete B.__x; for (const [k, f] of Object.entries(opt.builtins || {})) B[k] = new Builtin(k, f);
-    const lookup = (name, env, line) => { if (name in env) return env[name]; if (name in G) return G[name]; if (name in B) return B[name]; throw new PyErr(`Den Namen „${name}“ gibt es nicht`, line); };
+    if (J) { for (const k of Object.keys(B)) delete B[k];
+      const one = (n, f) => new Builtin(n, (a, line) => { if (a.length !== 1) throw new PyErr(`${n}(…) braucht genau einen Wert`, line); return f(a[0]); });
+      const dbl = v => { if (typeof num(v) !== 'number') throw new PyErr('Hier wird eine Zahl gebraucht'); return fl(+num(v)); };
+      Object.assign(B, {
+        __println: new Builtin('println', a => { if (a[0] === JVOID) throw new PyErr('Eine void-Methode liefert keinen Wert, den println ausgeben könnte'); if (a.length > 1) throw new PyErr('println(…) nimmt genau einen Wert; Teile mit + verbinden'); println(a.length ? show(a[0]) : '', true); return null; }),
+        __print: new Builtin('print', a => { if (a.length !== 1) throw new PyErr('print(…) nimmt genau einen Wert'); println(show(a[0]), false); return null; }),
+        'Math.abs': one('Math.abs', v => isF(v) ? fl(Math.abs(+v)) : Math.abs(num(v))),
+        'Math.sqrt': one('Math.sqrt', v => fl(Math.sqrt(num(v)))),
+        'Math.round': one('Math.round', v => Math.round(num(v))),
+        'Math.floor': one('Math.floor', v => fl(Math.floor(num(v)))), 'Math.ceil': one('Math.ceil', v => fl(Math.ceil(num(v)))),
+        'Math.pow': new Builtin('Math.pow', a => fl(num(a[0]) ** num(a[1]))),
+        'Math.max': new Builtin('Math.max', a => isF(a[0]) || isF(a[1]) ? fl(Math.max(num(a[0]), num(a[1]))) : Math.max(num(a[0]), num(a[1]))),
+        'Math.min': new Builtin('Math.min', a => isF(a[0]) || isF(a[1]) ? fl(Math.min(num(a[0]), num(a[1]))) : Math.min(num(a[0]), num(a[1]))),
+        'Integer.parseInt': one('Integer.parseInt', v => { if (typeof v !== 'string' || !/^\s*[-+]?\d+\s*$/.test(v)) throw new PyErr(`Integer.parseInt: „${show(v)}“ ist keine ganze Zahl`); return parseInt(v, 10); }),
+        'Double.parseDouble': one('Double.parseDouble', v => { const x = parseFloat(v); if (typeof v !== 'string' || isNaN(x)) throw new PyErr(`Double.parseDouble: „${show(v)}“ ist keine Zahl`); return fl(x); }),
+        'String.valueOf': one('String.valueOf', v => show(v)), 'Integer.toString': one('Integer.toString', v => show(v)), 'Double.toString': one('Double.toString', v => show(dbl(v))),
+        'Arrays.toString': one('Arrays.toString', v => show(v)),
+      });
+    }
+    for (const [k, f] of Object.entries(opt.builtins || {})) B[k] = new Builtin(k, f);
+    if (J) for (const [k, f] of Object.entries(opt.builtins || {})) { const c = k.replace(/_(\w)/g, (_, x) => x.toUpperCase()); if (c !== k) B[c] = new Builtin(c, f); }
+    const lookup = (name, env, line) => {
+      if (name in env) { if (J && env[name] === undefined) throw new PyErr(`Die Variable „${name}“ hat noch keinen Wert`, line); return env[name]; }
+      if (J) { const self = env.this; if (self instanceof PyObj && name in self.a) return self.a[name];
+        if (self instanceof PyObj) { const f = self.cls.find(name); if (f) return f.f.node.stat ? f.f : new Bound(self, f.f); }
+        const c = env.__cls__; if (c) { const f = c.find(name); if (f) return f.f; } }
+      if (name in G) return G[name]; if (name in B) return B[name];
+      if (J) { if (/^[A-Z]/.test(name)) throw new PyErr(`Die Klasse „${name}“ gibt es nicht`, line); throw new PyErr(`„${name}“ ist nicht deklariert. Vor dem ersten Gebrauch steht der Datentyp, z. B. int ${name} = 0;`, line); }
+      throw new PyErr(`Den Namen „${name}“ gibt es nicht`, line); };
+    /* Java: passt der Wert zum Datentyp? Liefert den (umgewandelten) Wert */
+    function coerce(t, v, line, what) {
+      if (v === JVOID) throw new PyErr('Eine void-Methode liefert keinen Wert, den man speichern oder weitergeben kann', line);
+      if (!J || !t || t === 'var') return v;
+      const base = t.replace(/<>$/, '');
+      const nm = what ? ` (${what})` : '';
+      if (t.endsWith('[]') || base === 'ArrayList' || base === 'List') { if (v !== null && !Array.isArray(v)) throw new PyErr(`Hier wird ${t} erwartet, nicht ${jtypeName(v)}${nm}`, line); return v; }
+      switch (base) {
+        case 'int': case 'long': if (v instanceof JChr) return num(v); if (typeof v !== 'number') { if (isF(v)) throw new PyErr(`Eine Kommazahl passt nicht in int${nm}. Abschneiden geht mit (int)`, line); throw new PyErr(`Hier wird int erwartet, nicht ${jtypeName(v)}${nm}`, line); } return v;
+        case 'double': case 'float': if (typeof v === 'number' || v instanceof JChr) return fl(num(v)); if (!isF(v)) throw new PyErr(`Hier wird double erwartet, nicht ${jtypeName(v)}${nm}`, line); return v;
+        case 'boolean': if (typeof v !== 'boolean') throw new PyErr(`Hier wird boolean (true oder false) erwartet, nicht ${jtypeName(v)}${nm}`, line); return v;
+        case 'char': if (!(v instanceof JChr)) throw new PyErr(`Hier wird char erwartet, nicht ${jtypeName(v)}${nm}`, line); return v;
+        case 'String': if (v !== null && typeof v !== 'string') throw new PyErr(`Hier wird String erwartet, nicht ${jtypeName(v)}${nm}. Mit "" + … wird daraus Text`, line); return v;
+        case 'Integer': case 'Double': case 'Boolean': case 'Object': return coerce(base === 'Integer' ? 'int' : base === 'Double' ? 'double' : base === 'Boolean' ? 'boolean' : 'var', v, line, what);
+        default: if (v !== null && !(v instanceof PyObj && isSub(v.cls, base))) throw new PyErr(`Hier wird ein ${base}-Objekt erwartet, nicht ${jtypeName(v)}${nm}`, line); return v;
+      }
+    }
+    const isSub = (c, name) => { while (c) { if (c.name === name) return true; c = c.base; } return false; };
+    const defVal = t => ({ int: 0, long: 0, double: fl(0), float: fl(0), boolean: false, char: new JChr('\0') })[t] ?? null;
     function arith(op, a, b, line) {
+      if (J) {
+        if (a === JVOID || b === JVOID) throw new PyErr('Eine void-Methode liefert keinen Wert zum Rechnen', line);
+        if (op === '+' && (typeof a === 'string' || typeof b === 'string')) return show(a) + show(b);
+        const x = num(a), y = num(b);
+        if (typeof x !== 'number' || typeof y !== 'number') throw new PyErr(`Mit ${jtypeName(a)} und ${jtypeName(b)} geht „${op}“ nicht`, line);
+        const fa = isF(a) || isF(b);
+        if (!fa && (op === '/' || op === '%') && y === 0) throw new PyErr('Division durch null (ganze Zahlen)', line);
+        switch (op) { case '+': return fa ? fl(x + y) : x + y; case '-': return fa ? fl(x - y) : x - y; case '*': return fa ? fl(x * y) : x * y; case '/': return fa ? fl(x / y) : Math.trunc(x / y); case '%': return fa ? fl(x % y) : x % y; }
+        throw new PyErr(`Den Operator „${op}“ gibt es hier nicht`, line);
+      }
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
@@ -2869,85 +3255,198 @@ const PY = (() => {
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
       switch (op) { case '+': return fa ? fl(X + Y) : X + Y; case '-': return fa ? fl(X - Y) : X - Y; case '*': return fa ? fl(X * Y) : X * Y; case '/': return fl(X / Y); case '//': return fa ? fl(Math.floor(X / Y)) : Math.floor(X / Y); case '%': return fa ? fl(((X % Y) + Y) % Y) : ((X % Y) + Y) % Y; case '**': return fa ? fl(X ** Y) : X ** Y; }
     }
-    function cmp(op, a, b) { const x = num(a), y = num(b); switch (op) { case '==': return eq(x, y); case '!=': return !eq(x, y); case '<': return x < y; case '>': return x > y; case '<=': return x <= y; case '>=': return x >= y; case 'is': return a === b; } }
-    const eq = (x, y) => Array.isArray(x) && Array.isArray(y) ? x.length === y.length && x.every((v, i) => eq(num(v), num(y[i]))) : x === y;
-    const truth = v => { v = num(v); return !(v === false || v === null || v === 0 || v === '' || (Array.isArray(v) && !v.length)); };
+    function cmp(op, a, b, line) {
+      if (J && ['<', '>', '<=', '>='].includes(op) && (typeof num(a) !== 'number' || typeof num(b) !== 'number')) throw new PyErr(`„${op}“ vergleicht nur Zahlen${typeof a === 'string' ? '; Texte vergleicht man mit equals' : ''}`, line);
+      const x = num(a), y = num(b); switch (op) { case '==': return eq(x, y); case '!=': return !eq(x, y); case '<': return x < y; case '>': return x > y; case '<=': return x <= y; case '>=': return x >= y; case 'is': return a === b; } }
+    const eq = (x, y) => Array.isArray(x) && Array.isArray(y) ? (J ? x === y : x.length === y.length && x.every((v, i) => eq(num(v), num(y[i])))) : x === y;
+    const truth = (v, line) => { if (J) { if (typeof v !== 'boolean') throw new PyErr(`Eine Bedingung muss true oder false liefern, nicht ${jtypeName(v)}`, line); return v; } v = num(v); return !(v === false || v === null || v === 0 || v === '' || (Array.isArray(v) && !v.length)); };
+    function jattr(o, a, line, args) {
+      /* Methoden und Eigenschaften von Text, Feldern und Listen in Java */
+      const nargs = n => { if (args.length !== n) throw new PyErr(`${a}(…) braucht ${n === 0 ? 'keine Werte' : n === 1 ? 'einen Wert' : n + ' Werte'}`, line); };
+      const idx = (i, L) => { i = num(i); if (typeof i !== 'number') throw new PyErr('Ein Index ist eine ganze Zahl', line); if (i < 0 || i >= L) throw new PyErr(`Index ${i} gibt es nicht (Länge ${L})`, line); return i; };
+      if (typeof o === 'string') switch (a) {
+        case 'length': nargs(0); return o.length; case 'charAt': nargs(1); return new JChr(o[idx(args[0], o.length)]);
+        case 'substring': { const s = num(args[0]), e = args.length > 1 ? num(args[1]) : o.length; if (s < 0 || e > o.length || s > e) throw new PyErr(`substring(${s}, ${e}) passt nicht zu einem Text der Länge ${o.length}`, line); return o.slice(s, e); }
+        case 'equals': nargs(1); return o === JSTR(args[0]); case 'equalsIgnoreCase': nargs(1); return typeof args[0] === 'string' && o.toLowerCase() === args[0].toLowerCase();
+        case 'indexOf': nargs(1); return o.indexOf(JSTR(args[0])); case 'contains': nargs(1); return o.includes(JSTR(args[0]));
+        case 'toUpperCase': nargs(0); return o.toUpperCase(); case 'toLowerCase': nargs(0); return o.toLowerCase(); case 'trim': nargs(0); return o.trim();
+        case 'repeat': nargs(1); if (typeof num(args[0]) !== 'number' || num(args[0]) < 0) throw new PyErr('repeat(n) braucht eine ganze Zahl ab 0', line); return o.repeat(num(args[0]));
+        case 'isEmpty': nargs(0); return o.length === 0; case 'startsWith': nargs(1); return o.startsWith(args[0]); case 'compareTo': nargs(1); return o < args[0] ? -1 : o > args[0] ? 1 : 0;
+      }
+      if (Array.isArray(o)) switch (a) {
+        case 'size': nargs(0); return o.length; case 'get': nargs(1); return o[idx(args[0], o.length)];
+        case 'add': if (args.length === 2) { const i = num(args[0]); if (i < 0 || i > o.length) throw new PyErr(`Index ${i} gibt es nicht (Länge ${o.length})`, line); o.splice(i, 0, args[1]); return true; } nargs(1); o.push(args[0]); return true;
+        case 'set': nargs(2); { const i = idx(args[0], o.length), old = o[i]; o[i] = args[1]; return old; }
+        case 'remove': nargs(1); if (typeof args[0] === 'number') return o.splice(idx(args[0], o.length), 1)[0]; { const i = o.findIndex(x => eq(num(x), num(args[0]))); if (i < 0) return false; o.splice(i, 1); return true; }
+        case 'contains': nargs(1); return o.some(x => eq(num(x), num(args[0]))); case 'indexOf': nargs(1); return o.findIndex(x => eq(num(x), num(args[0])));
+        case 'isEmpty': nargs(0); return o.length === 0; case 'clear': nargs(0); o.length = 0; return null;
+      }
+      if (o === null) throw new PyErr(`null hat keine Methode ${a}() – die Variable zeigt auf kein Objekt`, line);
+      throw new PyErr(`${jtypeName(o)} hat keine Methode „${a}“`, line);
+    }
     function ev(e, env, line) {
       switch (e.k) {
-        case 'num': return e.f ? fl(e.v) : e.v; case 'str': return e.v; case 'const': return e.v;
+        case 'num': return e.f ? fl(e.v) : e.v; case 'str': return e.v; case 'const': return e.v; case 'chr': return new JChr(e.v);
         case 'list': return e.it.map(x => ev(x, env, line));
-        case 'name': return lookup(e.v, env, line);
-        case 'not': return !truth(ev(e.e, env, line));
-        case 'neg': { const v = ev(e.e, env, line); return isF(v) ? fl(-v) : -v; }
+        case 'name': if (J && e.v === 'this') { if (!(env.this instanceof PyObj)) throw new PyErr('this gibt es nur in Methoden eines Objekts', line); return env.this; } return lookup(e.v, env, line);
+        case 'not': return !truth(ev(e.e, env, line), line);
+        case 'neg': { const v = ev(e.e, env, line); if (J && typeof num(v) !== 'number') throw new PyErr('Minus geht nur vor Zahlen', line); return isF(v) ? fl(-v) : -num(v); }
+        case 'tern': return truth(ev(e.c, env, line), line) ? ev(e.a, env, line) : ev(e.b, env, line);
+        case 'cast': { const v = ev(e.e, env, line), x = num(v); if (e.t === 'int' || e.t === 'long') { if (typeof x !== 'number') throw new PyErr('(int) wandelt nur Zahlen um; Text mit Integer.parseInt', line); return Math.trunc(x); } if (e.t === 'double' || e.t === 'float') { if (typeof x !== 'number') throw new PyErr('(double) wandelt nur Zahlen um', line); return fl(x); } if (e.t === 'char') return new JChr(String.fromCharCode(x)); return coerce(e.t, v, line); }
+        case 'inst': { const v = ev(e.e, env, line); return v instanceof PyObj && isSub(v.cls, e.c); }
+        case 'new': { if (e.c === 'ArrayList' || e.c === 'LinkedList') { if (e.args.length) throw new PyErr('new ArrayList<>() bekommt keine Werte in der Klammer', line); return []; } const c = lookup(e.c, env, line); if (!(c instanceof PyClass)) { throw new PyErr(`„${e.c}“ ist keine Klasse`, line); } return makeObj(c, e.args.map(x => ev(x, env, line)), line); }
+        case 'newarr': { const n2 = num(ev(e.n, env, line)); if (typeof n2 !== 'number' || n2 < 0) throw new PyErr('Die Länge eines Feldes ist eine ganze Zahl ab 0', line); return Array.from({ length: n2 }, () => defVal(e.t)); }
         case 'bin': {
-          if (e.op === 'and') { const l = ev(e.l, env, line); return truth(l) ? ev(e.r, env, line) : l; }
-          if (e.op === 'or') { const l = ev(e.l, env, line); return truth(l) ? l : ev(e.r, env, line); }
+          if (e.op === 'and') { const l = ev(e.l, env, line); return truth(l, line) ? (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)) : l; }
+          if (e.op === 'or') { const l = ev(e.l, env, line); return truth(l, line) ? l : (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)); }
           const l = ev(e.l, env, line), r = ev(e.r, env, line);
-          return ['==', '!=', '<', '>', '<=', '>=', 'is'].includes(e.op) ? cmp(e.op, l, r) : arith(e.op, l, r, line); }
+          return ['==', '!=', '<', '>', '<=', '>=', 'is'].includes(e.op) ? cmp(e.op, l, r, line) : arith(e.op, l, r, line); }
         case 'attr': {
           if (e.o.k === 'call' && e.o.f.k === 'name' && e.o.f.v === 'super') { const self = env.self, cls = env.__cls__; const f = cls && cls.base && cls.base.find(e.a); if (!f) throw new PyErr(`Die Oberklasse hat keine Methode ${e.a}`, line); return new Bound(self, f.f); }
+          if (e.o.k === 'jsuper') { const cls = env.__cls__; const f = cls && cls.base && cls.base.find(e.a); if (!f) throw new PyErr(`Die Oberklasse hat keine Methode ${e.a}`, line); return new Bound(env.this, f.f); }
           const o = ev(e.o, env, line);
+          if (J) { if (o instanceof PyObj) { if (e.a in o.a) { privCheck(o.cls, e.a, env, line); return o.a[e.a]; } const f = o.cls.find(e.a); if (f) return new Bound(o, f.f); throw new PyErr(`Ein ${o.cls.name}-Objekt hat kein Attribut „${e.a}“`, line); }
+            if (Array.isArray(o) && e.a === 'length') return o.length; if (typeof o === 'string' && e.a === 'length') throw new PyErr('Bei Text heißt es length() mit Klammern', line);
+            return new Builtin(e.a, a => jattr(o, e.a, line, a)); }
           if (o instanceof PyObj) { if (e.a in o.a) return o.a[e.a]; const f = o.cls.find(e.a); if (f) return new Bound(o, f.f); throw new PyErr(`Das ${o.cls.name}-Objekt hat kein Attribut „${e.a}“`, line); }
           if (Array.isArray(o)) { if (e.a === 'append') return new Builtin('append', a => { o.push(a[0]); return null; }); if (e.a === 'pop') return new Builtin('pop', a => { if (!o.length) throw new PyErr('pop() aus leerer Liste', line); return a.length ? o.splice(a[0], 1)[0] : o.pop(); }); if (e.a === 'remove') return new Builtin('remove', a => { const i = o.findIndex(x => eq(num(x), num(a[0]))); if (i < 0) throw new PyErr('remove(): Wert nicht in der Liste', line); o.splice(i, 1); return null; }); }
           if (typeof o === 'string') { if (e.a === 'upper') return new Builtin('upper', () => o.toUpperCase()); if (e.a === 'lower') return new Builtin('lower', () => o.toLowerCase()); }
           throw new PyErr(`${typeName(o)} hat kein Attribut „${e.a}“`, line); }
-        case 'idx': { const o = ev(e.o, env, line), i = num(ev(e.i, env, line)); if (!Array.isArray(o) && typeof o !== 'string') throw new PyErr('Nur Listen und Texte haben einen Index', line); const j = i < 0 ? o.length + i : i; if (j < 0 || j >= o.length) throw new PyErr(`Index ${i} gibt es nicht (Länge ${o.length})`, line); return o[j]; }
+        case 'idx': { const o = ev(e.o, env, line), i = num(ev(e.i, env, line));
+          if (J) { if (!Array.isArray(o)) throw new PyErr(typeof o === 'string' ? 'Bei Text liefert charAt(i) ein Zeichen' : 'Nur Felder haben einen Index [ ]', line); if (i < 0 || i >= o.length) throw new PyErr(`Index ${i} gibt es nicht (Länge ${o.length})`, line); return o[i]; }
+          if (!Array.isArray(o) && typeof o !== 'string') throw new PyErr('Nur Listen und Texte haben einen Index', line); const j = i < 0 ? o.length + i : i; if (j < 0 || j >= o.length) throw new PyErr(`Index ${i} gibt es nicht (Länge ${o.length})`, line); return o[j]; }
         case 'call': {
           if (e.f.k === 'name' && e.f.v === 'super') return { superOf: env };
+          if (J && e.f.k === 'attr' && e.f.o.k !== 'jsuper') { const o = ev(e.f.o, env, line), a = e.args.map(x => ev(x, env, line));
+            if (o instanceof PyObj) { const f = o.cls.find(e.f.a, a.length) || o.cls.find(e.f.a); if (!f) throw new PyErr(e.f.a in o.a ? `${e.f.a} ist ein Attribut, keine Methode` : `Ein ${o.cls.name}-Objekt hat keine Methode „${e.f.a}“`, line); return invoke(f.f, [o, ...a], line); }
+            return jattr(o, e.f.a, line, a); }
+          if (J && e.f.k === 'name' && !(e.f.v in env) && !(e.f.v in G) && !(e.f.v in B) && !(env.this instanceof PyObj && env.this.cls.find(e.f.v)) && !(env.__cls__ && env.__cls__.find(e.f.v))) {
+            const lc = Object.keys(B).concat(Object.keys(G)).find(k => k.toLowerCase() === e.f.v.toLowerCase());
+            throw new PyErr(lc ? `Die Methode „${e.f.v}“ gibt es nicht. Java unterscheidet Groß- und Kleinschreibung: gemeint ist wohl ${lc}()` : `Die Methode „${e.f.v}“ gibt es nicht`, line); }
           const f = ev(e.f, env, line), a = e.args.map(x => ev(x, env, line));
+          if (J && f instanceof PyClass) throw new PyErr(`Ein Objekt entsteht mit new ${f.name}(…)`, line);
           return call(f, a, line); }
       }
     }
+    function makeObj(c, a, line) {
+      const o = new PyObj(c); objs.push(o);
+      if (J) { const chain = []; for (let k = c; k; k = k.base) chain.unshift(k);
+        chain.forEach(k => k.fields.forEach(f => { if (!f.stat) o.a[f.v] = f.e ? coerce(f.t, ev(f.e, { this: o, __cls__: k }, f.line), f.line, f.v) : defVal(f.t); }));
+        const has = c.ov.__init__ && c.ov.__init__.length;
+        if (!has) { if (a.length) throw new PyErr(`Die Klasse ${c.name} hat keinen Konstruktor mit ${a.length} Werten`, line); return o; }
+        const k = c.ov.__init__.find(f => f.node.ps.length - 1 === a.length);
+        if (!k) throw new PyErr(`Die Klasse ${c.name} hat keinen Konstruktor mit ${a.length === 1 ? 'einem Wert' : a.length + ' Werten'}`, line);
+        invoke(k, [o, ...a], line); return o; }
+      const init = c.find('__init__'); if (init) invoke(init.f, [o, ...a], line); else if (a.length) throw new PyErr(`${c.name}() erwartet keine Werte`, line); return o;
+    }
     function call(f, a, line) {
       if (f instanceof Builtin) { try { return f.fn(a, line); } catch (err) { if (err instanceof PyErr && err.pyLine == null) err.pyLine = line; throw err; } }
-      if (f instanceof PyClass) { const o = new PyObj(f); objs.push(o); const init = f.find('__init__'); if (init) invoke(init.f, [o, ...a], line); else if (a.length) throw new PyErr(`${f.name}() erwartet keine Werte`, line); return o; }
-      if (f instanceof Bound) return invoke(f.f, [f.self, ...a], line);
-      if (f instanceof PyFn) return invoke(f, a, line);
+      if (f instanceof PyClass) return makeObj(f, a, line);
+      if (f instanceof Bound) { if (J && f.f.cls) { const nm = f.f.node.name, c = f.f.cls.find(nm, a.length); if (c) return invoke(c.f, [f.self, ...a], line); } return invoke(f.f, [f.self, ...a], line); }
+      if (f instanceof PyFn) { if (J && f.over) { const g = f.over.find(q => q.node.ps.length === a.length); if (g) return invoke(g, a, line); } return invoke(f, a, line); }
       throw new PyErr(`${show(f, true)} lässt sich nicht aufrufen`, line);
     }
     function invoke(fn, a, line) {
-      const ps = fn.node.ps; if (a.length !== ps.length) throw new PyErr(`${fn.node.name}() erwartet ${ps.length - (fn.cls ? 1 : 0)} Werte, bekommt ${a.length - (fn.cls ? 1 : 0)}`, line);
+      const ps = fn.node.ps, self = fn.cls && !(J && fn.node.stat) ? 1 : 0;
+      if (a.length !== ps.length) { const nm = fn.node.ctor ? fn.cls.name : fn.node.name; throw new PyErr(`${nm}(…) erwartet ${ps.length - self} Werte, bekommt ${a.length - self}`, line); }
       if (frames.length > 40) throw new PyErr('Zu viele Aufrufe ineinander', line);
-      const env = {}; ps.forEach((p, i) => env[p] = a[i]); if (fn.cls) env.__cls__ = fn.cls;
-      frames.push({ name: (fn.cls ? fn.cls.name + '.' : '') + fn.node.name, vars: env });
-      try { exec(fn.node.b, env); } catch (r) { if (r instanceof Ret) { frames.pop(); return r.v; } frames.pop(); throw r; }
-      frames.pop(); return null;
+      const env = {}; const ty = {}; TY.set(env, ty);
+      ps.forEach((p, i) => { if (J) { const nm = typeof p === 'string' ? p : p.n; env[nm] = typeof p === 'string' ? a[i] : coerce(p.t, a[i], line, nm); if (typeof p !== 'string') ty[nm] = p.t; } else env[p] = a[i]; });
+      if (fn.cls) env.__cls__ = fn.cls;
+      frames.push({ name: (fn.cls ? fn.cls.name + '.' : '') + (fn.node.ctor ? fn.cls.name : fn.node.name), vars: env });
+      let v = null;
+      try { exec(fn.node.b, env); if (J && fn.node.ret && fn.node.ret !== 'void' && !fn.node.ctor) throw new PyErr(`Die Methode ${fn.node.name} muss mit return einen ${fn.node.ret}-Wert zurückgeben`, fn.node.line); }
+      catch (r) { if (r instanceof Ret) { frames.pop(); v = r.v; if (J) { if (fn.node.ret === 'void' && v !== undefined) throw new PyErr(`Eine void-Methode gibt keinen Wert zurück`, r.line); return v === undefined ? (fn.node.ret === 'void' ? JVOID : null) : coerce(fn.node.ret, v, r.line, 'Rückgabewert'); } return v; } frames.pop(); throw r; }
+      frames.pop(); return J && fn.node.ret === 'void' ? JVOID : null;
     }
     function assign(t, v, env, line) {
-      if (t.k === 'name') env[t.v] = v;
-      else if (t.k === 'attr') { const o = ev(t.o, env, line); if (!(o instanceof PyObj)) throw new PyErr('Nur Objekte haben Attribute', line); o.a[t.a] = v; }
-      else { const o = ev(t.o, env, line), i = num(ev(t.i, env, line)); if (!Array.isArray(o)) throw new PyErr('Nur Listen haben einen Index', line); const j = i < 0 ? o.length + i : i; if (j < 0 || j >= o.length) throw new PyErr(`Index ${i} gibt es nicht (Länge ${o.length})`, line); o[j] = v; }
+      if (t.k === 'name') {
+        if (J) { if (t.v === 'this') throw new PyErr('this lässt sich nicht ändern', line);
+          if (t.v in env) { env[t.v] = coerce(tyOf(env, t.v), v, line, t.v); return; }
+          const self = env.this; if (self instanceof PyObj && t.v in self.a) { self.a[t.v] = coerce(fieldType(self.cls, t.v), v, line, t.v); return; }
+          throw new PyErr(`„${t.v}“ ist nicht deklariert. Vor dem ersten Gebrauch steht der Datentyp, z. B. int ${t.v} = …;`, line); }
+        env[t.v] = v; }
+      else if (t.k === 'attr') { const o = ev(t.o, env, line); if (!(o instanceof PyObj)) throw new PyErr(J ? (o === null ? 'Die Variable zeigt auf kein Objekt (null)' : 'Nur Objekte haben Attribute') : 'Nur Objekte haben Attribute', line);
+        if (J) { const ft = fieldType(o.cls, t.a); if (ft !== undefined) privCheck(o.cls, t.a, env, line); if (ft === undefined) throw new PyErr(`Ein ${o.cls.name}-Objekt hat kein Attribut „${t.a}“. Attribute stehen in der Klasse`, line); o.a[t.a] = coerce(ft, v, line, t.a); return; }
+        o.a[t.a] = v; }
+      else { const o = ev(t.o, env, line), i = num(ev(t.i, env, line)); if (!Array.isArray(o)) throw new PyErr(J ? 'Nur Felder haben einen Index [ ]' : 'Nur Listen haben einen Index', line); const j = i < 0 && !J ? o.length + i : i; if (j < 0 || j >= o.length) throw new PyErr(`Index ${i} gibt es nicht (Länge ${o.length})`, line); o[j] = v; }
     }
+    const privCheck = (c, n, env, line) => { for (let k = c; k; k = k.base) { const f = k.fields.find(q => q.v === n); if (f) { if (f.priv && env.__cls__ !== k) throw new PyErr(`${n} ist private: Von außerhalb der Klasse ${k.name} ist das Attribut nicht erreichbar`, line); return; } } };
+    const fieldType = (c, n) => { for (let k = c; k; k = k.base) { const f = k.fields.find(q => q.v === n); if (f) return f.t; } return undefined; };
+    function declare(env, name, t, v, line, scope) {
+      if (Object.prototype.hasOwnProperty.call(env, name) && (TY.get(env) || {})[name] !== undefined) throw new PyErr(`Die Variable „${name}“ ist schon deklariert; ohne Datentyp davor bekommt sie einen neuen Wert`, line);
+      let m = TY.get(env); if (!m) { m = {}; TY.set(env, m); } m[name] = t; env[name] = v; if (scope) scope.push(name);
+    }
+    function defineClass(s, env) {
+      const base = s.base ? lookup(s.base, env, s.line) : null; if (s.base && !(base instanceof PyClass)) throw new PyErr(`„${s.base}“ ist keine Klasse`, s.line);
+      const c = new PyClass(s.name, base); c.fields = s.fields;
+      s.meth.forEach(m => { const f = new PyFn({ ...m, ps: m.stat ? m.ps : ['this', ...m.ps] }, c); (c.ov[m.name] = c.ov[m.name] || []).push(f); c.m[m.name] = c.m[m.name] || f; });
+      env[s.name] = c; return c;
+    }
+    let SC = null; /* Java: Namen, die im laufenden Block deklariert wurden */
     function exec(list, env) {
+      const outer = SC; if (J) SC = [];
+      try {
       for (const s of list) {
         const line = s.line;
         switch (s.k) {
-          case 'pass': snap(line); break;
+          case 'pass': if (!s.quiet) snap(line); break;
           case 'break': snap(line); throw BRK; case 'cont': snap(line); throw CNT;
           case 'expr': ev(s.e, env, line); snap(line); break;
-          case 'set': { let v = ev(s.e, env, line); if (s.op !== '=') v = arith(s.op[0], ev(s.t, env, line), v, line); assign(s.t, v, env, line); snap(line); break; }
-          case 'ret': { const v = s.e ? ev(s.e, env, line) : null; snap(line, { ret: show(v, true) }); throw new Ret(v); }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln)); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
-          case 'while': for (;;) { const v = truth(ev(s.c, env, line)); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
-          case 'for': { const it = ev(s.it, env, line); if (!Array.isArray(it) && typeof it !== 'string') throw new PyErr('for braucht range(…), eine Liste oder einen Text', line); const L = Array.from(it); let k = 0;
-            for (const v of L) { env[s.v] = v; snap(line, { loop: `${++k} von ${L.length}` }); try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break; }
+          case 'set': { let v = ev(s.e, env, line); if (s.op !== '=') { const old = ev(s.t, env, line); v = arith(s.op[0], old, v, line); if (J && typeof old === 'number' && !isF(old) && isF(v)) v = Math.trunc(+v); } assign(s.t, v, env, line); snap(line); break; }
+          case 'decl': { const v = s.e ? coerce(s.t, s.e.k === 'list' && !s.t.endsWith('[]') && !/^(var|ArrayList)/.test(s.t) ? (() => { throw new PyErr('Werte in { } passen nur zu einem Feld wie int[]', line); })() : ev(s.e, env, line), line, s.v) : undefined; declare(env, s.v, s.t, v, line, SC); snap(line); break; }
+          case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
+          case 'blk': exec(s.b, env); break;
+          case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
+          case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
+          case 'cfor': { const sc = SC; SC = []; let k = 0;
+            try { if (s.init) { if (s.init.k === 'decl') declare(env, s.init.v, s.init.t, s.init.e ? coerce(s.init.t, ev(s.init.e, env, line), line, s.init.v) : undefined, line, SC); else if (s.init.k === 'multi') s.init.b.forEach(d => declare(env, d.v, d.t, coerce(d.t, ev(d.e, env, line), line, d.v), line, SC)); else exec([s.init], env); }
+              for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, v ? { check: v, loop: `${++k}. Durchlauf` } : { check: v }); if (!v) break;
+                try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; }
+                s.upd.forEach(u => { let v2 = ev(u.e, env, line); if (u.op !== '=') { const old = ev(u.t, env, line); v2 = arith(u.op[0], old, v2, line); } assign(u.t, v2, env, line); }); } }
+            finally { SC.forEach(nm => { delete env[nm]; const m = TY.get(env); if (m) delete m[nm]; }); SC = sc; } break; }
+          case 'for': { const it = ev(s.it, env, line);
+            if (J && !Array.isArray(it)) throw new PyErr('for (Typ x : …) braucht ein Feld oder eine Liste', line);
+            if (!Array.isArray(it) && typeof it !== 'string') throw new PyErr('for braucht range(…), eine Liste oder einen Text', line); const L = Array.from(it); let k = 0;
+            if (J && Object.prototype.hasOwnProperty.call(env, s.v) && (TY.get(env) || {})[s.v] !== undefined) throw new PyErr(`Die Variable „${s.v}“ ist schon deklariert`, line);
+            try { for (const v of L) { if (J) { declare(env, s.v, s.vt, coerce(s.vt, v, line, s.v), line); } else env[s.v] = v; snap(line, { loop: `${++k} von ${L.length}` }); try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } finally { if (J) { delete env[s.v]; delete TY.get(env)[s.v]; } } } }
+            finally { if (J) { delete env[s.v]; const m = TY.get(env); if (m) delete m[s.v]; } } break; }
           case 'def': env[s.name] = new PyFn(s, env.__klass__ || null); if (!env.__klass__) snap(line); break;
+          case 'jdef': case 'jclass': break; /* schon vorab bekannt gemacht */
+          case 'supcall': { const cls = env.__cls__, base = cls && cls.base; if (!base) throw new PyErr('super(…) geht nur im Konstruktor einer Unterklasse', line); const a = s.args.map(x => ev(x, env, line)); const k = (base.ov.__init__ || []).find(f => f.node.ps.length - 1 === a.length); if (!k) { if (a.length) throw new PyErr(`Die Oberklasse ${base.name} hat keinen Konstruktor mit ${a.length} Werten`, line); } else invoke(k, [env.this, ...a], line); snap(line); break; }
           case 'class': { const base = s.base ? lookup(s.base, env, line) : null; if (s.base && !(base instanceof PyClass)) throw new PyErr(`„${s.base}“ ist keine Klasse`, line); const c = new PyClass(s.name, base); const cenv = { __klass__: c }; exec(s.b, cenv); for (const [k, v] of Object.entries(cenv)) if (v instanceof PyFn) c.m[k] = v; env[s.name] = c; snap(line); break; }
         }
       }
+      } finally { if (J) { SC.forEach(nm => { delete env[nm]; const m = TY.get(env); if (m) delete m[nm]; }); SC = outer; } }
     }
     let err = null;
-    try { exec(parse(src), G); }
-    catch (x) { if (x instanceof Ret) {} else if (x instanceof PyErr) { err = { msg: x.message, line: x.pyLine }; steps.push(Object.assign({}, steps[steps.length - 1] || { g: {}, objs: [], out: [] }, { line: x.pyLine, err: x.message, out: out.slice() })); } else if (x === BRK || x === CNT) { err = { msg: 'break/continue außerhalb einer Schleife' }; } else throw x; }
-    return { steps, out, err, show };
+    try {
+      if (J) { const prog = jparse(src); TY.set(G, {});
+        prog.filter(s => s.k === 'jclass').forEach(s => defineClass(s, G));
+        prog.filter(s => s.k === 'jdef').forEach(s => { const f = new PyFn(s, null); if (G[s.name] instanceof PyFn) { const g = G[s.name]; g.over = g.over || [g]; g.over.push(f); } else G[s.name] = f; });
+        exec(prog.filter(s => s.k !== 'jclass' && s.k !== 'jdef'), G);
+        let main = G.main instanceof PyFn ? G.main : null;
+        if (!main) for (const c of Object.values(G)) if (c instanceof PyClass && c.m.main && c.m.main.node.stat) { main = c.m.main; break; }
+        if (main) { const ps = main.node.ps; invoke(main, ps.length ? [[]] : [], main.node.line); }
+      }
+      else exec(parse(src), G);
+    }
+    catch (x) { if (x instanceof Ret) {} else if (x instanceof PyErr) { err = { msg: x.message, line: x.pyLine }; steps.push(Object.assign({}, steps[steps.length - 1] || { g: {}, objs: [], out: [] }, { line: x.pyLine, err: x.message, out: out.slice() })); } else if (x === BRK || x === CNT) { err = { msg: J ? 'break/continue steht außerhalb einer Schleife' : 'break/continue außerhalb einer Schleife' }; } else throw x; }
+    const J0 = J; const sh = (v, i) => { const k = J; J = J0; try { return show(v, i); } finally { J = k; } };
+    return { steps, out, err, show: sh, lang: J0 ? 'java' : 'py' };
   }
-  return { run, show, Err: PyErr };
+  const api = { run, lang: (typeof JAVA !== 'undefined' && JAVA) ? 'java' : 'py', show: (v, i) => { const k = J; J = api.lang === 'java'; try { return show(v, i); } finally { J = k; } }, Err: PyErr, typeName: v => (J ? jtypeName : typeName)(v),
+    setLang(l) { api.lang = l; J = l === 'java'; } };
+  return api;
 })();
 
-//{"klasse":9,"titel":"Python-Werkstatt 9 · Schleifen","h1":"Python-<span>Schleifen</span>","lb":"Lernbereich 3 · Python","key":"informatik9-python-3","lead":"Ihr lasst Python zählen, aufsummieren und so lange rechnen, bis ein Ziel erreicht ist: mit for, range und while. Jedes Programm tippt ihr selbst ein, und Python testet es mit weiteren Werten."}
+//{"klasse": 9, "titel": "Python-Werkstatt 9 · Schleifen", "h1": "Python-<span>Schleifen</span>", "lb": "Lernbereich 3 · Python", "key": "informatik9-python-3", "lead": "Ihr lasst Python zählen, aufsummieren und so lange rechnen, bis ein Ziel erreicht ist: mit for, range und while. Jedes Programm tippt ihr selbst ein, und Python testet es mit weiteren Werten.", "titelj": "Java-Werkstatt 9 · Schleifen", "h1j": "Java-<span>Schleifen</span>", "lbj": "Lernbereich 3 · Java", "leadj": "Ihr lasst Java zählen, aufsummieren und so lange rechnen, bis ein Ziel erreicht ist: mit for und while. Jedes Programm tippt ihr selbst ein, und Java testet es mit weiteren Werten."}
 /* ===================== Python-Werkstatt 9, Kurs 3: Schleifen (Entwurf 4.12.2026) ===================== */
-BLOCKS = ['for und range', 'Aufsummieren', 'while'];
-const P = (...l) => l.join('\n');
+BLOCKS = [PJ('for und range', 'for-Schleife'), 'Aufsummieren', 'while'];
+const P = (...l) => pyJ(l.join('\n'));
+const J = (...l) => l.join('\n');
 const show = (src, o = {}) => ctx => pyStage(ctx, src, o);
 const reveal = ctx => ctx.py && ctx.py.reveal();
 const con = (rows, goal) => ctx => { ctx.con = pyConsole(ctx, { rows, goal }); return ctx.con; };
@@ -2957,37 +3456,37 @@ function HERO(host) {
   host.append(el('div', { class: 'sc-cap', text: 'i läuft durch 1, 2, 3, 4, und summe wächst bei jedem Durchlauf.' }));
 }
 const ROAD = [
-  ['I', 'for und range', s => { tx(s, 100, 50, 'range(4)', 'y'); tx(s, 100, 78, '0 1 2 3', 'sm'); }],
+  ['I', PJ('for und range', 'for-Schleife'), s => { tx(s, 100, 50, PJ('range(4)', 'i < 4'), 'y'); tx(s, 100, 78, '0 1 2 3', 'sm'); }],
   ['II', 'Aufsummieren', s => { tx(s, 100, 50, 'summe += i', 'y'); tx(s, 100, 78, '1 + 2 + 3 + 4', 'sm'); }],
-  ['III', 'while', s => { tx(s, 100, 50, 'while k < 50', 'y'); tx(s, 100, 78, '1 2 4 … 64', 'sm'); }]];
+  ['III', 'while', s => { tx(s, 100, 50, PJ('while k < 50', 'while (k < 50)'), 'y'); tx(s, 100, 78, '1 2 4 … 64', 'sm'); }]];
 
 const COURSE = [
   {
-    block: 0, title: 'for und range', sub: 'Zählen lassen',
+    block: 0, title: PJ('for und range', 'for-Schleife'), sub: 'Zählen lassen',
     steps: [
       {
         id: 's1', pts: 1, ein: 1,
         q: 'Welche Zahlen gibt das Programm aus?',
         scene: show(P('for i in range(4):', '    print(i)'), { hidden: 1, lh: 22, fs: 14 }),
         ui: Task.mc({ opts: [{ t: CODE('0 1 2 3'), ok: true }, { t: CODE('1 2 3 4') }, { t: CODE('0 1 2 3 4') }],
-          ok: 'range(4) liefert vier Zahlen und beginnt bei 0. Die 4 selbst ist nicht mehr dabei.' }),
+          ok: PJ('range(4) liefert vier Zahlen und beginnt bei 0. Die 4 selbst ist nicht mehr dabei.', 'i beginnt bei 0 und läuft, solange i < 4 gilt: vier Zahlen. Die 4 selbst ist nicht mehr dabei.') }),
         done: reveal
       },
       {
         id: 's2', pts: 2,
-        q: 'Welche Zahlen liefert range jeweils? Ordnet zu.',
-        ui: Task.match({ pairs: [['range(5)', '0, 1, 2, 3, 4'], ['range(2, 6)', '2, 3, 4, 5'], ['range(0, 10, 3)', '0, 3, 6, 9'], ['range(5, 0, -1)', '5, 4, 3, 2, 1']],
-          ok: 'range(Start, Ende, Schritt): Der Start ist dabei, das Ende nie. Ohne Start beginnt range bei 0, ohne Schritt zählt es um 1 weiter.' })
+        q: PJ('Welche Zahlen liefert range jeweils? Ordnet zu.', 'Welche Werte durchläuft i jeweils? Ordnet zu.'),
+        ui: Task.match({ pairs: PJ([['range(5)', '0, 1, 2, 3, 4'], ['range(2, 6)', '2, 3, 4, 5'], ['range(0, 10, 3)', '0, 3, 6, 9'], ['range(5, 0, -1)', '5, 4, 3, 2, 1']], [['i = 0; i < 5; i++', '0, 1, 2, 3, 4'], ['i = 2; i < 6; i++', '2, 3, 4, 5'], ['i = 0; i < 10; i += 3', '0, 3, 6, 9'], ['i = 5; i > 0; i--', '5, 4, 3, 2, 1']]),
+          ok: PJ('range(Start, Ende, Schritt): Der Start ist dabei, das Ende nie. Ohne Start beginnt range bei 0, ohne Schritt zählt es um 1 weiter.', 'Im Kopf stehen Start, Bedingung und Schritt. Der Startwert ist dabei, und die Schleife läuft, solange die Bedingung gilt. i++ zählt um 1 weiter, i += 3 in Dreierschritten, i-- rückwärts.') })
       },
       {
         id: 's3', pts: 2,
         q: 'Gebt die Dreierreihe bis 15 aus, jede Zahl in einer eigenen Zeile. Verwendet for und range.',
         scene: con(5, ['3', '6', '9', '12', '15']),
-        ui: outCode({ start: '', keys: ['for', 'i', 'in', 'range(', ',', ')', ':', 'print(', '*', '\n'],
-          hint: 'Entweder range mit Schrittweite 3 oder range(1, 6) und dann i * 3 ausgeben.',
-          test: (r, src) => !/\bfor\b/.test(src) ? 'Lasst eine for-Schleife zählen.' : /print\(\s*15\s*\)/.test(src) ? 'Die Zahlen soll die Schleife erzeugen, nicht einzelne print-Befehle.' : outEq(r, ['3', '6', '9', '12', '15']) ? true : 'Vergleicht eure Ausgabe Zeile für Zeile mit dem Ziel.',
+        ui: outCode({ start: '', keys: PJ(['for', 'i', 'in', 'range(', ',', ')', ':', 'print(', '*', '\n'], ['for (int i = ', '; i <= ', '; i += ', ') {', '}', 'System.out.println(', ');', '*', '\n']),
+          hint: PJ('Entweder range mit Schrittweite 3 oder range(1, 6) und dann i * 3 ausgeben.', 'Entweder i in Dreierschritten mit i += 3 oder i von 1 bis 5 und dann i * 3 ausgeben.'),
+          test: (r, src) => !/\bfor\b/.test(src) ? 'Lasst eine for-Schleife zählen.' : /print(ln)?\(\s*15\s*\)/.test(src) ? PJ('Die Zahlen soll die Schleife erzeugen, nicht einzelne print-Befehle.', 'Die Zahlen soll die Schleife erzeugen, nicht einzelne println-Befehle.') : outEq(r, ['3', '6', '9', '12', '15']) ? true : 'Vergleicht eure Ausgabe Zeile für Zeile mit dem Ziel.',
           solution: P('for i in range(3, 16, 3):', '    print(i)'),
-          ok: 'range(3, 16, 3) beginnt bei 3, zählt in Dreierschritten und hört vor 16 auf. Mit range(1, 6) und print(i * 3) geht es genauso.' })
+          ok: PJ('range(3, 16, 3) beginnt bei 3, zählt in Dreierschritten und hört vor 16 auf. Mit range(1, 6) und print(i * 3) geht es genauso.', 'for (int i = 3; i <= 15; i += 3) beginnt bei 3 und zählt in Dreierschritten bis 15. Mit i von 1 bis 5 und System.out.println(i * 3); geht es genauso.') })
       }
     ]
   },
@@ -2999,28 +3498,28 @@ const COURSE = [
         q: 'Welche Zahl gibt das Programm aus?',
         scene: show(P('summe = 0', 'for i in range(1, 5):', '    summe = summe + i', 'print(summe)'), { hidden: 1, lh: 20 }),
         ui: Task.num({ v: 10, sym: 'Ausgabe', nopm: true, ph: '?',
-          diag: v => v === 15 ? 'range(1, 5) endet vor der 5: Es werden nur 1, 2, 3 und 4 addiert.' : v === 4 ? 'summe behält den Wert aus dem vorigen Durchlauf und wächst weiter.' : null,
+          diag: v => v === 15 ? PJ('range(1, 5) endet vor der 5: Es werden nur 1, 2, 3 und 4 addiert.', 'i < 5 endet vor der 5: Es werden nur 1, 2, 3 und 4 addiert.') : v === 4 ? 'summe behält den Wert aus dem vorigen Durchlauf und wächst weiter.' : null,
           ok: 'summe wächst: 0 → 1 → 3 → 6 → 10. Eine Variable, die vor der Schleife bei 0 beginnt und in jedem Durchlauf etwas dazubekommt, heißt Sammelvariable.' }),
         done: reveal
       },
       {
         id: 's5', pts: 2,
         q: 'Hier ist eine Zeile verrutscht. Führt das Programm aus. Warum kommt 4 heraus und nicht 10?',
-        scene: show(P('for i in range(1, 5):', '    summe = 0', '    summe = summe + i', 'print(summe)'), { lh: 20 }),
-        ui: Task.mc({ opts: [{ t: 'summe = 0 steht in der Schleife und setzt die Summe bei jedem Durchlauf wieder auf 0.', ok: true }, { t: 'range(1, 5) liefert nur die Zahl 4.' }, { t: 'print steht nicht in der Schleife und sieht nur den letzten Wert von i.' }],
-          ok: 'Was nur einmal am Anfang passieren soll, gehört vor die Schleife. Eingerückt läuft es in jedem Durchlauf.' })
+        scene: show(PJ(P('for i in range(1, 5):', '    summe = 0', '    summe = summe + i', 'print(summe)'), J('int summe = 0;', 'for (int i = 1; i < 5; i++) {', '    summe = 0;', '    summe = summe + i;', '}', 'System.out.println(summe);')), { lh: 20 }),
+        ui: Task.mc({ opts: [{ t: 'summe = 0 steht in der Schleife und setzt die Summe bei jedem Durchlauf wieder auf 0.', ok: true }, { t: PJ('range(1, 5) liefert nur die Zahl 4.', 'Die Schleife läuft nur für i = 4.') }, { t: PJ('print steht nicht in der Schleife und sieht nur den letzten Wert von i.', 'println steht nicht in der Schleife und sieht nur den letzten Wert von i.') }],
+          ok: PJ('Was nur einmal am Anfang passieren soll, gehört vor die Schleife. Eingerückt läuft es in jedem Durchlauf.', 'Was nur einmal am Anfang passieren soll, gehört vor die Schleife. Zwischen { und } läuft es in jedem Durchlauf.') })
       },
       {
         id: 's6', pts: 3,
         q: 'Berechnet 1 + 2 + … + n mit einer Schleife und gebt das Ergebnis wie im Ziel aus.',
         scene: con(2, ['Summe: 55']),
-        ui: outCode({ start: P('n = 10', ''), keys: ['summe', '=', '+', 'for', 'i', 'in', 'range(', ',', ')', ':', 'print(', '"Summe:"', '\n'],
-          hint: 'summe beginnt vor der Schleife bei 0. range(1, n + 1) läuft bis einschließlich n.',
+        ui: outCode({ start: P('n = 10', ''), keys: PJ(['summe', '=', '+', 'for', 'i', 'in', 'range(', ',', ')', ':', 'print(', '"Summe:"', '\n'], ['int summe', '=', '+', 'for (int i = 1; ', 'i <= n', '; i++) {', '}', ';', 'System.out.println(', '"Summe: "', '+', ');', '\n']),
+          hint: PJ('summe beginnt vor der Schleife bei 0. range(1, n + 1) läuft bis einschließlich n.', 'summe beginnt vor der Schleife bei 0. Mit i <= n läuft die Schleife bis einschließlich n.'),
           test: (r, src) => !/\bfor\b|\bwhile\b/.test(src) ? 'Lasst eine Schleife aufsummieren.' : /55/.test(src) ? 'Die 55 soll die Schleife ausrechnen.' : outEq(r, ['Summe: 55']) ? true : 'Vergleicht eure Ausgabe mit dem Ziel.',
           altTip: ' Läuft eure Schleife wirklich bis einschließlich n?',
           alts: [{ sub: [[/n = 10/, 'n = 4']], out: ['Summe: 10'], name: 'n = 4' }, { sub: [[/n = 10/, 'n = 1']], out: ['Summe: 1'], name: 'n = 1' }],
           solution: P('n = 10', 'summe = 0', 'for i in range(1, n + 1):', '    summe = summe + i', 'print("Summe:", summe)'),
-          ok: 'Python hat euer Programm auch mit n = 4 und n = 1 getestet. Übrigens: 1 + 2 + … + n = n · (n + 1) / 2, das soll schon Gauß als Schüler bemerkt haben.' })
+          ok: PJ('Python hat euer Programm auch mit n = 4 und n = 1 getestet. Übrigens: 1 + 2 + … + n = n · (n + 1) / 2, das soll schon Gauß als Schüler bemerkt haben.', 'Java hat euer Programm auch mit n = 4 und n = 1 getestet. Übrigens: 1 + 2 + … + n = n · (n + 1) / 2, das soll schon Gauß als Schüler bemerkt haben.') })
       }
     ]
   },
@@ -3040,9 +3539,9 @@ const COURSE = [
         id: 's8', pts: 3,
         q: 'Eine Seerose verdoppelt jeden Tag ihre Fläche. Nach wie vielen Tagen bedeckt sie mindestens 100 m², den Wert von ziel? Gebt es wie im Ziel aus.',
         scene: con(2, ['Tage: 6']),
-        ui: outCode({ start: P('flaeche = 3', 'ziel = 100', 'tage = 0', ''), keys: ['while', '<', ':', 'flaeche', '*', '2', 'tage', '+=', '1', 'print(', '"Tage:"', ',', ')', '\n'],
+        ui: outCode({ start: P('flaeche = 3', 'ziel = 100', 'tage = 0', ''), keys: PJ(['while', '<', ':', 'flaeche', '*', '2', 'tage', '+=', '1', 'print(', '"Tage:"', ',', ')', '\n'], ['while (', '<', ') {', '}', 'flaeche', '*', '2', 'tage', '+=', '1', ';', 'System.out.println(', '"Tage: "', '+', ');', '\n']),
           hint: 'Solange flaeche < ziel gilt: Fläche verdoppeln und tage um 1 erhöhen.',
-          test: (r, src) => !/\bwhile\b/.test(src) ? 'Hier weiß man vorher nicht, wie oft: Verwendet while.' : /Tage:"\s*,\s*6/.test(src) ? 'Die 6 soll die Schleife herausfinden.' : outEq(r, ['Tage: 6']) ? true : 'Vergleicht eure Ausgabe mit dem Ziel.',
+          test: (r, src) => !/\bwhile\b/.test(src) ? 'Hier weiß man vorher nicht, wie oft: Verwendet while.' : PJ(/Tage:"\s*,\s*6/, /Tage: "\s*\+\s*6/).test(src) ? 'Die 6 soll die Schleife herausfinden.' : outEq(r, ['Tage: 6']) ? true : 'Vergleicht eure Ausgabe mit dem Ziel.',
           altTip: ' Prüft die Bedingung der Schleife: < oder <=?',
           alts: [{ sub: [[/flaeche = 3/, 'flaeche = 1']], out: ['Tage: 7'], name: 'flaeche = 1' }, { sub: [[/flaeche = 3/, 'flaeche = 100']], out: ['Tage: 0'], name: 'flaeche = 100 (schon am Ziel)' }],
           solution: P('flaeche = 3', 'ziel = 100', 'tage = 0', 'while flaeche < ziel:', '    flaeche = flaeche * 2', '    tage += 1', 'print("Tage:", tage)'),
@@ -3166,8 +3665,8 @@ function showStart() {
     el('div', { class: 'names' }, name),
     el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt, auch im zweiten Versuch; mit „Kann ich schon“ lassen sie sich auslassen. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl. Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.' }), el('div', { class: 'startbtns' }, go, pick, el('a', { class: 'btn ghost', href: 'informatik9.html', style: 'text-decoration:none', title: 'Zur Klassenseite Informatik 9', text: 'Informatik 9' }), el('a', { class: 'btn plain small', href: 'index.html', style: 'text-decoration:none', title: 'Zur Übersicht aller Lernseiten', text: 'Alle Lernseiten' }))));
   const left = el('div', { style: 'display:flex;flex-direction:column;gap:1rem' },
-    el('div', {}, el('div', { class: 'eyebrow', text: "Informatik 9 · Lernbereich 3 · Python · Lernpfad nach LehrplanPLUS" }), el('h1', { html: "Python-<span>Schleifen</span>" }),
-      el('p', { class: 'lead', text: "Ihr lasst Python zählen, aufsummieren und so lange rechnen, bis ein Ziel erreicht ist: mit for, range und while. Jedes Programm tippt ihr selbst ein, und Python testet es mit weiteren Werten." }),
+    el('div', {}, el('div', { class: 'eyebrow', text: (JAVA ? "Informatik 9 · Lernbereich 3 · Java · Lernpfad nach LehrplanPLUS" : "Informatik 9 · Lernbereich 3 · Python · Lernpfad nach LehrplanPLUS") }), el('h1', { html: (JAVA ? "Java-<span>Schleifen</span>" : "Python-<span>Schleifen</span>") }),
+      el('p', { class: 'lead', text: (JAVA ? "Ihr lasst Java zählen, aufsummieren und so lange rechnen, bis ein Ziel erreicht ist: mit for und while. Jedes Programm tippt ihr selbst ein, und Java testet es mit weiteren Werten." : "Ihr lasst Python zählen, aufsummieren und so lange rechnen, bis ein Ziel erreicht ist: mit for, range und while. Jedes Programm tippt ihr selbst ein, und Python testet es mit weiteren Werten.") }),
       el('div', { class: 'facts' }, el('span', { text: `${COURSE.length} Stationen` }), el('span', { text: `${COURSE.reduce((a, c) => a + c.steps.length, 0)} Folien` }), el('span', { text: `${t.m} Punkte` }))), hero);
   right.append(roadmap());
   main.append(el('div', { class: 'start' }, left, right));
@@ -3324,7 +3823,7 @@ function showSum() {
   const nq = OPEN ? 0 : nochListe().length, nochB = nq ? el('button', { class: 'btn small', type: 'button', text: `Noch einmal: ${nq} Aufgabe${nq > 1 ? 'n' : ''}` }) : null;
   if (nochB) nochB.addEventListener('click', () => nochStart('sum'));
   main.append(
-    el('section', { class: 'st-head' }, el('div', { class: 'st-tt' }, el('div', { class: 'eyebrow', text: "Python-Werkstatt 9 · Schleifen · Informatik 9" }), el('h1', { text: 'Auswertung' }))),
+    el('section', { class: 'st-head' }, el('div', { class: 'st-tt' }, el('div', { class: 'eyebrow', text: (JAVA ? "Java-Werkstatt 9 · Schleifen · Informatik 9" : "Python-Werkstatt 9 · Schleifen · Informatik 9") }), el('h1', { text: 'Auswertung' }))),
     el('div', { class: 'sum' },
       el('div', { class: 'card score' }, ring, el('p', { class: 'who', text: S.names[0] || '' }),
         el('p', { class: 'note', text: `${d.toLocaleDateString('de-DE')} · Arbeitszeit ${clock(S.secs)} min · ${Math.round(pct * 100)} %` }), el('p', { text: verdict })),
@@ -3400,6 +3899,7 @@ function start() {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   showStart(); const hs = /^#st=(\d+)$/.exec(location.hash); if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} if (!S.date) S.date = new Date().toISOString(); showStep(hs[1] - 1, 0); }
+  else { let sp = null; try { sp = JSON.parse(sessionStorage.getItem('inf-sprung') || 'null'); sessionStorage.removeItem('inf-sprung'); } catch (e) {} if (sp && COURSE[sp.st] && COURSE[sp.st].steps[sp.sp]) showStep(sp.st, sp.sp); }
 }
 start();
 
