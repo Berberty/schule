@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3583,6 +3593,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3829,6 +3841,22 @@ const COURSE = [
         done: ctx => { const s = ctx.B.ownerSVGElement; const r = sv('rect', { x: 220, y: 6, width: 188, height: 120, rx: 9, fill: 'none', stroke: '#4fd494', 'stroke-width': 3, class: 'prglow' }); s.append(r); }
       },
       {
+        id: 'p1b', pts: 1,
+        q: 'Beispiel: Aus einer vollen Folie wird eine gute. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 160, 'Links eine Folie voller Text, rechts entsteht daraus eine Folie mit einem Satz und einem Bild');
+          const g1 = zg(s); slideA(g1, 10, 18, 180); tx(g1, 100, 146, 'vorher', 'dim sm');
+          const g2 = zg(s); arrow(g2, 196, 74, 222, 74, 'y', 7); box(g2, 230, 18, 180, 111.6, 'tile on', 6); tx(g2, 320, 42, 'Wasser verdunstet', 'y'); tx(g2, 320, 146, 'nachher', 'dim sm');
+          const g3 = zg(s); g3.append(sv('circle', { class: 'fill-y prglow', cx: 278, cy: 84, r: 16 })); box(g3, 316, 108, 80, 12, 'fill-b', 3); [0, 1, 2].forEach(i => arrow(g3, 330 + i * 22, 104, 330 + i * 22, 70, 'w', 6));
+          const g4 = zg(s); g4.append(sv('rect', { x: 226, y: 14, width: 188, height: 120, rx: 9, fill: 'none', stroke: '#4fd494', 'stroke-width': 3 }));
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Diese Folie ist voller Text. Das Publikum liest mit und hört nicht mehr zu.' },
+            { zeige: [g2], t: 'Vom langen Text bleibt ein kurzer Satz, groß geschrieben. Den Rest erzählst du.' },
+            { zeige: [g3], t: 'Ein Bild zeigt, wovon du sprichst: Die Sonne erwärmt das Wasser, es steigt auf.' },
+            { zeige: [g4], t: 'Helle Schrift auf dunklem Grund, groß genug für die letzte Reihe: So kann jeder mitlesen.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Eine gute Folie: <b>wenig Text, große Schrift, starker Kontrast und ein passendes Bild</b>. Den Rest sagst du selbst.' })
+      },
+      {
         id: 'p2', pts: 2,
         q: 'Hilft das der Folie, oder stört es?',
         scene: ctx => { const s = board(ctx, 420, 110, 'Vier Merkmale von Folien: große Schrift, kleine Schrift, ein Symbol, flackernde Effekte');
@@ -3871,6 +3899,25 @@ const COURSE = [
         done: ctx => { ctx.B[1].setAttribute('class', 'fill-y prglow'); }
       },
       {
+        id: 'p4b', pts: 1,
+        q: 'Beispiel: Für jede Aussage die passende Darstellung. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 160, 'Drei Felder: ein Igel als Bild, ein Säulendiagramm zum Waffelverkauf und eine Animation in drei Teilen');
+          [0, 1, 2].forEach(i => box(s, 8 + i * 138, 10, 128, 112, 'tile', 8));
+          const g1 = zg(s); g1.append(sv('ellipse', { cx: 72, cy: 76, rx: 40, ry: 24, fill: '#8a5a32' }), sv('circle', { cx: 112, cy: 82, r: 10, fill: '#d9a26b' }), sv('circle', { cx: 120, cy: 80, r: 2.5, fill: '#0d1630' }));
+          for (let k = 0; k < 9; k++) g1.append(sv('path', { d: `M${40 + k * 8} ${62 - Math.sin(k / 8 * Math.PI) * 10}l4 -12l4 12`, fill: '#5b3a20' })); tx(g1, 72, 140, 'Bild', 'y sm');
+          const g2 = zg(s); [['6a', 34], ['6b', 52]].forEach(([n, v], i) => { g2.append(sv('rect', { class: i ? 'fill-y' : 'fill-b', x: 178 + i * 46, y: 104 - v * 1.5, width: 30, height: v * 1.5, rx: 3 })); tx(g2, 193 + i * 46, 116, n, 'dim sm'); tx(g2, 193 + i * 46, 98 - v * 1.5, String(v), 'sm'); }); tx(g2, 210, 140, 'Diagramm', 'y sm');
+          const A = [0, 1, 2].map(i => { const g = sv('g', { style: 'transition:opacity .4s' }); g.append(sv('circle', { class: ['fill-b', 'fill-y', 'fill-g'][i], cx: 306 + i * 40, cy: 66, r: 13 })); tx(g, 306 + i * 40, 71, String(i + 1), 'ink sm'); if (i) arrow(g, 306 + i * 40 - 26, 66, 306 + i * 40 - 15, 66, 'w', 5); s.append(g); return g; });
+          const g3 = zg(s); tx(g3, 348, 140, 'Animation', 'y sm');
+          const hide = () => A.forEach(g => { g.style.opacity = 0; }); hide();
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Wie sieht ein Igel aus? Dafür passt ein Bild.' },
+            { zeige: [g2], t: 'Hat die 6a oder die 6b am Schulfest mehr Waffeln verkauft? Für einen Vergleich passt ein Diagramm.' },
+            { zeige: [g3], tu: () => { hide(); A.forEach((g, i) => ctx.later(() => { g.style.opacity = 1; }, 300 + i * 800)); }, t: 'Wie läuft ein Wasserkreislauf ab? Für einen Ablauf passt eine Animation: Die Teile erscheinen in der Reihenfolge, in der du sie erklärst.' }],
+            { reset: hide });
+          return s; },
+        ui: Task.zeig({ ok: 'Ein <b>Bild</b> zeigt, wie etwas aussieht, ein <b>Diagramm</b> vergleicht Zahlen, eine <b>Animation</b> zeigt einen Ablauf in der richtigen Reihenfolge.' })
+      },
+      {
         id: 'p5', pts: 2,
         q: 'Du willst zeigen, wie viele Schüler mit dem Rad, dem Bus und zu Fuß kommen. Was gehört auf die Folie?',
         scene: ctx => { const s = board(ctx, 420, 130, 'Links eine Zahlentabelle, rechts ein Säulendiagramm mit denselben Werten'); box(s, 14, 12, 180, 100, 'tile on', 8);
@@ -3908,6 +3955,24 @@ const COURSE = [
           MF.steh(s, 334, 106, 90, { c: MF.KL.hemd[4], top: 'lang', bottom: 'rock', hair: 'lang', hairC: MF.KL.haar[4], skin: MF.KL.haut[3], armL: 'locker', tilt: -5 }); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: 'Lena', ok: true }, { t: 'Wer das Bild aufhängt' }, { t: 'Die Schule, in der es hängt' }], ok: 'Wer ein Werk schafft, ist sein Urheber. Lena entscheidet, wer es zeigen darf.' }),
         done: ctx => { const g = sv('g', { class: 'prpop' }); box(g, 296, 6, 68, 20, 'fill-y', 10); tx(g, 330, 20, 'Lena ©', 'ink sm'); ctx.s.append(g); }
+      },
+      {
+        id: 'p6b', pts: 1,
+        q: 'Beispiel: Ein fremdes Foto richtig verwenden. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 168, 'Ein Bergfoto aus dem Netz, seine Lizenz, die Folie mit kurzer Quelle und die Quellenfolie');
+          const P = (g, x, y, w) => { box(g, x, y, w, w * .62, 'fill-b', 4); poly(g, [[x + w * .1, y + w * .62], [x + w * .45, y + w * .14], [x + w * .8, y + w * .62]], 'fill-w'); g.append(sv('circle', { class: 'fill-y', cx: x + w * .8, cy: y + w * .16, r: w * .06 })); };
+          const g1 = zg(s); P(g1, 12, 12, 110); tx(g1, 67, 96, 'Foto aus dem Netz', 'dim sm');
+          const g2 = zg(s); box(g2, 10, 106, 116, 50, 'tile on', 6); tx(g2, 68, 126, 'freie Lizenz,', 'g sm'); tx(g2, 68, 144, 'Name nennen', 'g sm');
+          const g3 = zg(s); box(g3, 140, 12, 130, 92, 'tile on', 6); P(g3, 160, 20, 90); tx(g3, 205, 94, 'Foto: Anna Berg', 'y sm');
+          const g4 = zg(s); box(g4, 140, 112, 272, 52, 'tile on', 6); tx(g4, 152, 130, 'Quellen: Foto: Anna Berg, „Gipfel“,', 'sm', 'start'); tx(g4, 152, 150, 'bilder.example.org, abgerufen am 7.12.2026', 'sm', 'start');
+          const g5 = zg(s); g5.append(sv('circle', { cx: 112, cy: 22, r: 12, fill: '#ff8a80' })); tx(g5, 112, 27, '?', 'ink');
+          zeigTeile(ctx, [
+            { zeige: [g1, g5], t: 'Du findest im Netz ein Foto von einem Berg. Erst prüfst du: Wer hat es gemacht, und darf ich es zeigen?' },
+            { weg: [g5], zeige: [g2], t: 'Neben dem Foto steht: freie Lizenz, der Name des Urhebers muss genannt werden. Dann darfst du es zeigen.' },
+            { zeige: [g3], t: 'Auf deiner Folie steht direkt unter dem Foto kurz, von wem es stammt.' },
+            { zeige: [g4], t: 'Auf der letzten Folie steht die vollständige Angabe: Urheber, Titel, Internetadresse und Abrufdatum.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Fremde Bilder nur mit Erlaubnis, etwa einer <b>freien Lizenz</b>. Dazu gehört die <b>Quelle</b>: kurz beim Bild, vollständig am Schluss.' })
       },
       {
         id: 'q1', pts: 2,
@@ -3951,6 +4016,22 @@ const COURSE = [
         scene: ctx => { const s = board(ctx, 420, 80, 'Ein Satz mit wörtlicher Rede in Anführungszeichen'); box(s, 20, 14, 380, 50, 'tile on', 8); ctx.t = mtx(s, 210, 45, 'Mia ruft: „Ich komme mit!“', '', 'middle', 16); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: '„Ich komme mit!“', ok: true }, { t: '„Mia ruft“' }, { t: 'den ganzen Satz' }], ok: 'Anführungszeichen zeigen: Diese Wörter stammen genau so von jemand anderem.' }),
         done: ctx => { const t = ctx.t, i = t.textContent.indexOf('„'), x = t.getStartPositionOfChar(i).x, w = t.getSubStringLength(i, t.textContent.length - i); const r = sv('rect', { x: x - 3, y: 26, width: w + 6, height: 28, rx: 5, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.5, class: 'prpop' }); ctx.s.append(r); }
+      },
+      {
+        id: 'q3b', pts: 1,
+        q: 'Beispiel: Ein Satz aus einem Buch kommt auf die Folie. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 160, 'Ein Satz aus einem Tierbuch wird als Zitat mit Quelle auf eine Folie übernommen');
+          const g1 = zg(s); box(g1, 10, 12, 150, 96, 'fill-cu', 6); box(g1, 18, 18, 134, 84, 'fill-w', 3); tx(g1, 85, 40, 'Tiere im Winter', 'ink sm'); tx(g1, 85, 64, 'Igel schlafen im', 'ink sm'); tx(g1, 85, 82, 'Winter bis zu', 'ink sm'); tx(g1, 85, 100, 'fünf Monate.', 'ink sm');
+          const g2 = zg(s); arrow(g2, 166, 60, 188, 60, 'y', 7); box(g2, 194, 12, 216, 110, 'tile on', 6); tx(g2, 302, 48, '„Igel schlafen im Winter', ''); tx(g2, 302, 70, 'bis zu fünf Monate.“', '');
+          const g3 = zg(s); tx(g3, 302, 104, '(T. Kern: Tiere im Winter, S. 12)', 'y sm');
+          const g4 = zg(s); const B = MF.buste(g4, 60, 158, 46, { c: MF.KL.hemd[2], skin: MF.KL.haut[1], hairC: MF.KL.haar[0], hair: '' }); g4.append(sv('circle', { cx: 100, cy: 128, r: 11, fill: '#ffc52e' })); tx(g4, 100, 133, '?', 'ink'); tx(g4, 250, 146, 'Ben ist auf dem Foto: erst fragen', 'sm');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'In einem Tierbuch steht ein Satz, den du genau so verwenden willst.' },
+            { zeige: [g2], t: 'Auf der Folie setzt du ihn in Anführungszeichen. So sieht jeder: Diese Wörter sind nicht von dir.' },
+            { zeige: [g3], t: 'Darunter nennst du die Quelle: Verfasser, Titel, Seite.' },
+            { weg: [g1], zeige: [g4], t: 'Bei Fotos von Menschen gilt: Wer zu sehen ist, wird vorher gefragt.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Ein <b>Zitat</b> steht in Anführungszeichen, mit Quelle. Wer auf einem Foto zu sehen ist, entscheidet selbst, ob es gezeigt wird.' })
       },
       {
         id: 'q4', pts: 2,

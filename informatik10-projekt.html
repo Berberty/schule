@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3250,6 +3260,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3483,6 +3495,23 @@ const COURSE = [
         done: ctx => { const r = sv('rect', { x: 18, y: 16, width: 120, height: 64, rx: 9, fill: 'none', stroke: '#ffc52e', 'stroke-width': 3, class: 'spants' }); ctx.s.append(r); spCheck(ctx.s, 132, 20); }
       },
       {
+        id: 'p0b', pts: 1,
+        q: 'Beispiel: Die Klasse plant eine App für den Pausenverkauf. Tippe dich durch die Phasen.',
+        scene: ctx => { const s = board(ctx, 420, 170, 'Fünf Phasen eines Projekts; zu jeder Phase erscheint, was die Klasse für die Pausenverkauf-App tut');
+          const N = ['Planung', 'Modellierung', 'Implementierung', 'Test', 'Dokumentation'];
+          N.forEach((t, i) => { box(s, 8 + i * 82, 10, 78, 34, 'tile', 6); const e = tx(s, 47 + i * 82, 31, t, 'sm'); if (t.length > 11) e.style.fontSize = '9.5px'; });
+          const H = N.map((_, i) => { const g = zg(s); g.append(sv('rect', { x: 9 + i * 82, y: 11, width: 76, height: 32, rx: 6, fill: '#ffc52e', 'fill-opacity': .25, stroke: '#ffc52e', 'stroke-width': 2.5 })); return g; });
+          const T = (lines) => { const g = zg(s); box(g, 8, 56, 404, 104, 'tile on', 8); lines.forEach((l, i) => tx(g, 24, 84 + i * 24, l, i ? 'sm' : 'y', 'start')); return g; };
+          const D = [T(['Planung: Was soll die App können?', '• vorbestellen, bis 9:30 Uhr', '• Preis anzeigen, Abholnummer vergeben']),
+            T(['Modellierung: Welche Klassen gibt es?', '• SCHUELER 1 – n BESTELLUNG n – m ARTIKEL', '• Attribute und Methoden festlegen']),
+            T(['Implementierung: programmieren', '• jede Gruppe eine Klasse', '• Namen und Methoden wie im Modell']),
+            T(['Test: Stimmt alles?', '• Bestellung um 9:29 Uhr: angenommen', '• Bestellung um 9:31 Uhr: abgelehnt']),
+            T(['Dokumentation: festhalten', '• Anleitung für die Nutzer', '• Kommentare und Modell für spätere Gruppen'])];
+          zeigTeile(ctx, N.map((n, i) => ({ zeige: [H[i], D[i]], weg: i ? [H[i - 1], D[i - 1]] : [], t: ['Zuerst sammelt die Klasse die Anforderungen. Noch wird nichts programmiert.', 'Aus den Anforderungen entsteht ein Klassendiagramm. Es ist der gemeinsame Bauplan.', 'Jetzt wird programmiert. Weil das Modell feststeht, passen die Teile der Gruppen zusammen.', 'Testfälle prüfen, ob die App tut, was geplant war, besonders an den Grenzen.', 'Zum Schluss wird festgehalten, wie man die App benutzt und wie sie gebaut ist.'][i] })));
+          return s; },
+        ui: Task.zeig({ ok: 'Ein Softwareprojekt läuft in Phasen: <b>Planung, Modellierung, Implementierung, Test, Dokumentation</b>.' })
+      },
+      {
         id: 'p1', pts: 2,
         q: 'Bringe die Phasen eines Softwareprojekts in die übliche Reihenfolge.',
         scene: ctx => { const s = (ctx => { const s = board(ctx, 420, 60, 'Fünf leere Felder für die Phasen'); for (let i = 0; i < 5; i++) { box(s, 8 + i * 82, 12, 78, 34, 'tile on', 6); tx(s, 47 + i * 82, 34, String(i + 1), 'y'); } return s; })(ctx); ctx.s = s; return s; },
@@ -3520,6 +3549,23 @@ const COURSE = [
         done: ctx => { const x = 20 + 5 * 31.6, g = sv('g', { class: 'sppop' }); g.append(sv('circle', { cx: x, cy: 34, r: 7, fill: '#ffc52e' })); tx(g, x, 58, '11', 'y sm'); ctx.s.append(g); }
       },
       {
+        id: 'p3b', pts: 1,
+        q: 'Beispiel: Ein Test findet einen Fehler an der Grenze. Tippe dich durch.',
+        scene: ctx => { const p = code(ctx, PJ(['def kanu(alter):', '    if alter > 18:', '        return "allein"', '    return "mit Begleitung"'], ['String kanu(int alter) {', '    if (alter > 18) {', '        return "allein";', '    }', '    return "mit Begleitung";', '}']), { label: PRGL, lh: 19 });
+          const s = tableB(ctx, ['Eingabe', 'erwartet', 'tatsächlich'], [['kanu(17)', 'mit Begl.', ''], ['kanu(18)', 'allein', ''], ['kanu(30)', 'allein', '']], { w: [130, 136, 138], title: 'Regel: Ab 18 Jahren darf man allein ein Kanu leihen.', label: 'Testprotokoll mit drei Testfällen' }), Y = r => 24 + 28 * (r + 1);
+          const C = (r, t, ok) => { const g = zg(s); tx(g, 335, Y(r) + 19, t, ok ? 'g sm' : 'r sm'); return g; };
+          const g0 = zg(s); [0, 1].forEach(r => g0.append(sv('rect', { x: 9.5, y: Y(r) + 1.5, width: 127, height: 25, rx: 3, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.5 })));
+          const a = C(0, 'mit Begl. ✓', 1), b = C(1, 'mit Begl. ✗', 0), c = C(2, 'allein ✓', 1), b2 = C(1, 'allein ✓', 1);
+          zeigTeile(ctx, [
+            { zeige: [g0], t: 'Die Testwerte liegen an der Grenze: 17 knapp darunter, 18 genau darauf. Dazu ein gewöhnlicher Wert, 30.' },
+            { weg: [g0], zeige: [a, b, c], t: 'Das Programm liefert für 18 „mit Begleitung“. Der Test schlägt fehl, obwohl 17 und 30 richtig sind.' },
+            { tu: () => p.mark(1), t: PJ('Ursache: alter > 18 schließt die 18 aus. Richtig ist alter >= 18.', 'Ursache: alter > 18 schließt die 18 aus. Richtig ist alter >= 18.') },
+            { weg: [b], zeige: [b2], tu: () => p.mark(-1), t: 'Nach der Korrektur auf alter >= 18 laufen alle Tests noch einmal: Jetzt stimmt alles.' }],
+            { reset: () => p.mark(-1) });
+          return s; },
+        ui: Task.zeig({ ok: 'Gute <b>Testfälle</b> prüfen die Grenze: einen Wert knapp darunter und einen genau darauf. Erwartet und tatsächlich werden verglichen.' })
+      },
+      {
         id: 'p4', pts: 2,
         q: 'Kinder unter 12 Jahren zahlen 4 €, alle anderen 8 €. Welches Paar von Testwerten prüft die Grenze am besten?',
         scene: ctx => code(ctx, PJ(['def preis(alter):', '    if alter < 12:', '        return 4', '    return 8'], ['int preis(int alter) {', '    if (alter < 12) {', '        return 4;', '    }', '    return 8;', '}']), { hl: [1], label: PRGL }),
@@ -3552,6 +3598,34 @@ const COURSE = [
     block: 1, title: 'Am Beispiel: Zimmerbuchung', sub: 'Vom Text zum getesteten Programm',
     steps: [
       {
+        id: 'p6z', pts: 1, ein: 1,
+        q: 'Im echten Leben: Im Hotel ist Zimmer 12 für Samstag schon belegt. Ein zweiter Gast will es auch für Samstag buchen. Was muss passieren?',
+        scene: ctx => { const s = board(ctx, 420, 110, 'Ein Belegungsplan: Zimmer 12 ist am Samstag belegt, ein zweiter Gast fragt an');
+          table2(s, 70, 14, ['Zimmer', 'Fr', 'Sa', 'So'], [['12', '', 'belegt', '']], { w: [80, 70, 70, 70], width: 290 }); box(s, 222, 43, 66, 26, 'fill-r', 3).setAttribute('fill-opacity', .35);
+          rnode(s, 210, 92, 170, 'Gast 2: Sa, Zimmer 12?', 'y'); return s; },
+        ui: Task.mc({ opts: [{ t: 'Die Buchung wird abgelehnt.', ok: true }, { t: 'Beide Gäste bekommen das Zimmer.' }, { t: 'Der erste Gast verliert seine Buchung.' }],
+          ok: 'Ein Zimmer darf an einem Tag nur einmal vergeben werden. So eine Regel muss ein Buchungsprogramm prüfen, und ihr testet sie.' })
+      },
+      {
+        id: 'p6b', pts: 1,
+        q: 'Beispiel: Vom Anforderungstext zum Modell. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 176, 'Ein Anforderungstext zur Bibliothek; daraus werden Klassen, Attribute und eine Methode');
+          box(s, 10, 8, 400, 56, 'tile on', 8); const t1 = tx(s, 210, 30, 'Ein Leser leiht ein Buch bis zu einem Datum aus.', 'sm'), t2 = tx(s, 210, 52, 'Jedes Buch hat einen Titel.', 'sm');
+          const g1 = zg(s); classCard(g1, 20, 76, 150, 'LESER', [], ['ausleihen(buch, datum)']); classCard(g1, 250, 76, 150, 'BUCH', ['titel'], []);
+          const m1 = zg(s); tx(m1, 210, 172, 'Hauptwörter → Klassen', 'b sm');
+          const m2 = zg(s); tx(m2, 210, 172, 'Eigenschaft → Attribut', 'g sm');
+          const m3 = zg(s); tx(m3, 210, 172, 'Tätigkeit → Methode', 'y sm');
+          const h = (t, ws, c) => { const g = zg(s); ws.forEach(w => spMark(g, t, w, c)); return g; };
+          const hK = h(t1, ['Leser', 'Buch'], '#7fb0ff'), hK2 = zg(s), hA = h(t2, ['Titel'], '#4fd494'), hM = h(t1, ['leiht', 'aus'], '#ffc52e');
+          zeigTeile(ctx, [
+            { zeige: [hK, hK2, m1], t: 'Hauptwörter, zu denen es viele gleichartige Dinge gibt, werden Klassen: Leser und Buch.' },
+            { weg: [m1], zeige: [hA, m2], t: 'Eine Eigenschaft eines Buchs wird ein Attribut: titel.' },
+            { weg: [m2], zeige: [hM, m3], t: 'Die Tätigkeit „ausleihen“ wird eine Methode. Was sie braucht, das Buch und das Datum, wird zum Parameter.' },
+            { weg: [m3], zeige: [g1], t: 'So entsteht das Modell: Klassenkarten mit Attributen und Methoden. Danach wird es programmiert und getestet.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Aus dem Anforderungstext: <b>Hauptwörter → Klassen</b>, <b>Eigenschaften → Attribute</b>, <b>Tätigkeiten → Methoden</b>.' })
+      },
+      {
         id: 'p7', pts: 3,
         q: '„Ein Gast bucht ein Zimmer für ein Datum. Jedes Zimmer hat eine Nummer und einen Preis.“ Was wird was im Modell?',
         scene: ctx => { const s = (ctx => { const s = board(ctx, 420, 90, 'Anforderungstext mit markierten Wörtern'); box(s, 10, 10, 400, 70, 'tile on', 8); tx(s, 210, 38, 'Ein Gast bucht ein Zimmer für ein Datum.', 'sm'); tx(s, 210, 62, 'Jedes Zimmer hat eine Nummer und einen Preis.', 'sm'); return s; })(ctx); ctx.s = s; return s; },
@@ -3564,7 +3638,7 @@ const COURSE = [
           gxLater(ctx, () => [['Klasse', '#ffc52e'], ['Methode', '#4fd494'], ['Attribut', '#7fb0ff']].forEach(([w, c], i) => { const g = sv('g', { class: 'sppop' }); g.append(sv('rect', { x: 70 + i * 100, y: 92, width: 12, height: 12, rx: 3, fill: c })); tx(g, 86 + i * 100, 102, w, 'sm', 'start'); s.append(g); }), 1800); }
       },
       {
-        id: 'p8', pts: 1, ein: 1,
+        id: 'p8', pts: 1,
         q: 'Zwei Personen schreiben die Klassen Gast und Zimmer getrennt. Was müssen sie vorher festlegen?',
         scene: ctx => { const s = (ctx => { const s = board(ctx, 420, 100, 'Zwei Klassen, verbunden über einen Methodenaufruf'); classCard(s, 20, 10, 150, 'Gast', ['name'], []); classCard(s, 250, 10, 150, 'Zimmer', ['nummer'], ['buchen(…)']); arrow(s, 170, 40, 248, 40, 'y'); tx(s, 210, 32, '?', 'y'); return s; })(ctx); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: 'Die Methodenköpfe, über die die Klassen miteinander sprechen', ok: true }, { t: 'Die Namen aller lokalen Variablen' }, { t: 'Nichts, das klärt sich beim Zusammenfügen.' }],

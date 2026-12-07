@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3583,6 +3593,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3820,6 +3832,21 @@ const COURSE = [
         done: ctx => { const g = sv('g', { class: 'dspop' }); box(g, 230, 20, 160, 60, 'fill-r', 4); tx(g, 310, 46, 'Tim Berger, 7b:', 'ink sm'); tx(g, 310, 66, 'mag Pizza', 'ink'); ctx.s.append(g); arrow(ctx.s, 192, 50, 226, 50, 'w', 7); }
       },
       {
+        id: 'd0b', pts: 1,
+        q: 'Beispiel: Wann sind Daten personenbezogen? Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 150, 'Drei Zettel mit Angaben; zusammen führen sie zu einer bestimmten Schülerin');
+          const Z = (g, y, t) => { box(g, 10, y, 220, 32, 'tile on', 6); tx(g, 120, y + 21, t, ''); };
+          const g1 = zg(s); Z(g1, 10, 'mag Pizza'); const g2 = zg(s); Z(g2, 54, 'ist in der Klasse 9b'); const g3 = zg(s); Z(g3, 98, 'sitzt am Fenster, rote Jacke');
+          const g4 = zg(s); arrow(g4, 236, 76, 280, 76, 'y', 7); MF.buste(g4, 340, 124, 70, { c: '#d4574b', skin: MF.KL.haut[1], hairC: MF.KL.haar[3], hair: 'lang' }); tx(g4, 340, 144, 'Lena', 'y');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Allein sagt „mag Pizza“ nichts über einen bestimmten Menschen.' },
+            { zeige: [g2], t: 'Kommt „Klasse 9b“ dazu, bleiben nur noch die Kinder dieser Klasse übrig.' },
+            { zeige: [g3], t: 'Mit „sitzt am Fenster, rote Jacke“ passt es nur noch auf eine Person.' },
+            { zeige: [g4], t: 'Die Angaben lassen sich Lena zuordnen, auch ohne dass ihr Name dasteht. Damit sind sie personenbezogen.' }]);
+          return s; },
+        ui: Task.zeig({ ok: '<b>Personenbezogen</b> sind Daten, die sich einem bestimmten Menschen zuordnen lassen, oft erst in Kombination.' })
+      },
+      {
         id: 'd1', pts: 2,
         q: 'Personenbezogen sind Daten, die sich einem bestimmten Menschen zuordnen lassen. Welche sind es?',
         scene: ctx => { const s = board(ctx, 420, 90, 'Daten mit und ohne Bezug zu einer Person'); ctx.s = s; MF.steh(s, 112, 88, 78, { c: MF.KL.hemd[3], top: 'tshirt', bottom: 'lang', hair: 'lang', skin: MF.KL.haut[2], hairC: MF.KL.haar[1], armR: 'locker' }); [0, 1, 2].forEach(i => line(s, 140, 46, 220, 22 + i * 26, 'y', 2)); [0, 1, 2].forEach(i => box(s, 222, 12 + i * 26, 90, 20, 'tile on', 4)); return s; },
@@ -3853,7 +3880,30 @@ const COURSE = [
     block: 1, title: 'Ein Grundrecht', sub: 'Informationelle Selbstbestimmung',
     steps: [
       {
-        id: 'd3', pts: 1, ein: 1,
+        id: 'd3z', pts: 1, ein: 1,
+        q: 'Im echten Leben: Dein Tagebuch liegt auf dem Tisch. Darf deine Schwester darin lesen?',
+        scene: ctx => { const s = board(ctx, 420, 110, 'Ein Tagebuch mit Schloss auf dem Tisch'); line(s, 60, 92, 360, 92, 'w', 3);
+          box(s, 160, 20, 100, 70, 'fill-r', 6); box(s, 168, 26, 84, 58, 'fill-cu', 4); tx(s, 210, 60, 'Tagebuch', 'ink sm'); box(s, 252, 46, 14, 20, 'fill-y', 3); return s; },
+        ui: Task.mc({ opts: [{ t: 'Nur wenn du es ihr erlaubst.', ok: true }, { t: 'Ja, es liegt ja offen da.' }, { t: 'Ja, Geschwister dürfen alles lesen.' }],
+          ok: 'Was in deinem Tagebuch steht, gehört dir. Du entscheidest, wer es lesen darf. Dasselbe schützt ein Grundrecht für deine Daten.' })
+      },
+      {
+        id: 'd3c', pts: 1,
+        q: 'Beispiel: Wer darf Lenas Daten verwenden? Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 166, 'Drei Anfragen an Lenas Daten: Schule, Sportverein, Werbefirma; eine Schranke öffnet sich nur mit Gesetz oder Einwilligung');
+          const R = (y, wer, grund, ok) => { const g = zg(s); rnode(g, 64, y, 112, wer); box(g, 136, y - 4, 110, 8, ok ? 'fill-g' : 'fill-r', 3); tx(g, 191, y - 10, grund, ok ? 'g sm' : 'r sm'); arrow(g, 250, y, 290, y, ok ? 'g' : 'r', 6); rnode(g, 352, y, 104, ok ? 'erlaubt' : 'verboten', ok ? 'g' : 'r'); return g; };
+          const g1 = R(26, 'Schule', 'Gesetz', 1), g2 = R(70, 'Sportverein', 'Einwilligung', 1), g3 = R(114, 'Werbefirma', 'weder noch', 0);
+          const g4 = zg(s); tx(g4, 210, 158, 'Verboten, außer Gesetz oder Einwilligung erlauben es.', 'y sm');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Die Schule speichert Lenas Adresse. Das erlaubt ein Gesetz, denn die Schule braucht sie.' },
+            { zeige: [g2], t: 'Der Sportverein schickt Lena einen Newsletter. Das darf er, weil Lena eingewilligt hat.' },
+            { zeige: [g3], t: 'Eine Werbefirma will Lenas E-Mail-Adresse kaufen. Es gibt weder ein Gesetz noch eine Einwilligung: verboten.' },
+            { zeige: [g4], t: 'Das ist das Verbotsprinzip mit Erlaubnisvorbehalt. Es setzt das Recht auf informationelle Selbstbestimmung um.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Personenbezogene Daten zu verarbeiten ist <b>verboten</b>, außer ein <b>Gesetz</b> erlaubt es oder die Person <b>willigt ein</b>.' })
+      },
+      {
+        id: 'd3', pts: 1,
         q: 'Was bedeutet das Recht auf informationelle Selbstbestimmung?',
         scene: ctx => { const s = board(ctx, 420, 90, 'Eine Person hält die Hand vor ihre Daten'); ctx.s = s; shield(s, 210, 8, 1.6); return s; },
         ui: Task.mc({ opts: [{ t: 'Jeder bestimmt grundsätzlich selbst, wer welche Daten über ihn erhält und verwendet.', ok: true }, { t: 'Jeder darf alle Daten über andere einsehen.' }, { t: 'Nur der Staat darf Daten speichern.' }],
@@ -3862,7 +3912,7 @@ const COURSE = [
           gxLoop(ctx, s, dt => { t += dt; G.forEach((g, i) => { const a = t * .8 + i * Math.PI / 2; g.setAttribute('transform', `translate(${210 + Math.cos(a) * 120} ${48 + Math.sin(a) * 30})`); g.style.opacity = Math.sin(a) > -.2 ? 1 : .35; }); }); }
       },
       {
-        id: 'd3b', pts: 1, ein: 1,
+        id: 'd3b', pts: 1,
         q: 'Datenschutzgesetze folgen dem Verbotsprinzip mit Erlaubnisvorbehalt. Was heißt das?',
         scene: ctx => { const s = board(ctx, 420, 100, 'Eine Schranke, die sich nur mit Gesetz oder Einwilligung öffnet'); ctx.s = s; box(s, 60, 60, 300, 12, 'fill-r', 4); box(s, 60, 30, 12, 50, 'fill-w', 2); tx(s, 210, 40, 'Gesetz oder Einwilligung?', 'y sm'); return s; },
         ui: Task.mc({ opts: [{ t: 'Personenbezogene Daten zu verarbeiten ist verboten, außer ein Gesetz erlaubt es oder die Person willigt ein.', ok: true }, { t: 'Alles ist erlaubt, bis jemand es verbietet.' }, { t: 'Nur Behörden dürfen Daten verarbeiten.' }],
@@ -3898,6 +3948,22 @@ const COURSE = [
         scene: ctx => { const s = board(ctx, 420, 90, 'Eine Karteikarte mit einer falschen Adresse'); box(s, 120, 14, 180, 62, 'tile on', 6); tx(s, 210, 38, 'Lindenweg 4', ''); tx(s, 210, 62, 'richtig wäre: 14', 'dim sm'); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: 'Den Verein bitten, die Angabe zu berichtigen', ok: true }, { t: 'Nichts, das ist eben so' }, { t: 'Selbst in die Vereinsdaten hineinschreiben' }], ok: 'Du darfst verlangen, dass falsche Angaben über dich berichtigt werden. Das ist eines deiner Rechte.' }),
         done: ctx => { const s = ctx.s, t = [...s.querySelectorAll('text')].find(e => e.textContent === 'Lindenweg 4'); if (t) { t.textContent = 'Lindenweg 14'; t.setAttribute('class', 't g'); t.classList.add('dspop'); } dsCheck(s, 300, 18); }
+      },
+      {
+        id: 'd5b', pts: 1,
+        q: 'Beispiel: Lena schreibt ihrem Sportverein. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 150, 'Lenas Briefe an den Sportverein und der Datensatz, den der Verein über sie gespeichert hat');
+          const L = (g, t1, t2) => { box(g, 10, 20, 196, 70, 'tile on', 6); g.append(sv('path', { class: 'bk y', d: 'M10 24l98 30 98-30', style: 'stroke-width:1.5;fill:none' })); tx(g, 108, 112, t1, 'y sm'); tx(g, 108, 132, t2, 'y sm'); };
+          const g1 = zg(s); L(g1, 'Was habt ihr über', 'mich gespeichert?'); const g2 = zg(s); L(g2, 'Meine Adresse ist falsch:', 'Hauptstr. 8, nicht 3.'); const g3 = zg(s); L(g3, 'Ich bin ausgetreten.', 'Bitte löscht meine Daten.');
+          const gK = zg(s); objCard(gK, 220, 14, 192, 'lena', 'MITGLIED', ['Name = Lena Berg', 'Adresse = Hauptstr. 3', 'Geburtstag = 4. Mai']);
+          const gB = zg(s); box(gB, 224, 72, 184, 22, 'tile on', 3); tx(gB, 232, 88, 'Adresse = Hauptstr. 8', 'y', 'start');
+          const gL = zg(s); gL.append(sv('rect', { x: 218, y: 12, width: 196, height: 118, rx: 8, fill: '#0d1630', opacity: .94 })); tx(gL, 316, 76, 'gelöscht', 'r');
+          zeigTeile(ctx, [
+            { zeige: [g1, gK], t: 'Auskunft: Lena fragt, welche Daten der Verein über sie gespeichert hat. Der Verein muss ihr das mitteilen.' },
+            { weg: [g1], zeige: [g2, gB], t: 'Berichtigung: Die Adresse ist falsch. Lena verlangt, dass sie korrigiert wird.' },
+            { weg: [g2, gB], zeige: [g3, gL], t: 'Löschung: Lena ist ausgetreten. Werden die Daten nicht mehr gebraucht, muss der Verein sie löschen.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Nach der DSGVO habt ihr das Recht auf <b>Auskunft</b>, <b>Berichtigung</b> und <b>Löschung</b> eurer Daten.' })
       },
       {
         id: 'd6', pts: 2,

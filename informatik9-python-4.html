@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3250,6 +3260,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3449,6 +3461,9 @@ const P = (...l) => l.join('\n');
 const J = (...l) => l.join('\n');
 const show = (src, o = {}) => ctx => pyStage(ctx, src, o);
 const reveal = ctx => ctx.py && ctx.py.reveal();
+/* Beispiel zum Durchtippen (07.12.2026) */
+const bsp = (src, sag, o = {}) => ctx => pyStage(ctx, src, Object.assign({ lh: 20, fs: 13.5, sag: sagNach(sag) }, o));
+const Jx = (...l) => l.join('\n');
 const con = (rows, goal) => ctx => { ctx.con = pyConsole(ctx, { rows, goal }); return ctx.con; };
 function HERO(host) {
   const box0 = el('div'); host.append(box0); const ctx = { sceneEl: box0 };
@@ -3471,6 +3486,16 @@ const COURSE = [
         ui: Task.mc({ opts: [{ t: CODE('Hallo Mia') + ', dann ' + CODE('Hallo Ben'), ok: true }, { t: CODE('Hallo name') + ', zweimal' }, { t: PJ('Nichts, weil print in der Funktion steht.', 'Nichts, weil println in der Methode steht.') }],
           ok: PJ('Beim Aufruf gruss("Mia") bekommt der Parameter name den Wert "Mia". Dieselbe Funktion arbeitet bei jedem Aufruf mit einem anderen Wert.', 'Beim Aufruf gruss("Mia") bekommt der Parameter name den Wert "Mia". Dieselbe Methode arbeitet bei jedem Aufruf mit einem anderen Wert.') }),
         done: reveal
+      },
+      {
+        id: 'f1b', pts: 1,
+        q: 'Beispiel: Eine Funktion mit Parameter, zweimal aufgerufen. Tippe dich durch.',
+        scene: bsp(PJ(P('def gruss(name):', '    print("Hallo", name)', 'gruss("Ida")', 'gruss("Ben")'), Jx('void gruss(String name) {', '    System.out.println("Hallo " + name);', '}', 'gruss("Ida");', 'gruss("Ben");')), [
+          ['def gruss', 'def legt die Funktion gruss fest. Ausgeführt wird sie noch nicht.'],
+          ['Hallo', st => `Der Rumpf läuft mit dem eingesetzten Wert für name: Ausgabe ${st.out[st.out.length - 1]}.`],
+          ['gruss("Ida")', 'Der Aufruf gruss("Ida") ist fertig. Für den Parameter name war "Ida" eingesetzt.'],
+          ['gruss("Ben")', 'Derselbe Rumpf, ein anderer Wert: Diesmal war name "Ben".']]),
+        ui: Task.zeig({ ok: 'Eine <b>Funktion</b> wird einmal geschrieben und oft aufgerufen. Der <b>Parameter</b> bekommt bei jedem Aufruf den übergebenen Wert.' })
       },
       {
         id: 'f2', pts: 2,
@@ -3506,6 +3531,16 @@ const COURSE = [
         done: reveal
       },
       {
+        id: 'f4b', pts: 1,
+        q: 'Beispiel: return liefert ein Ergebnis. Tippe dich durch.',
+        scene: bsp(PJ(P('def doppelt(x):', '    return 2 * x', 'a = doppelt(4)', 'print(a + 1)'), Jx('int doppelt(int x) {', '    return 2 * x;', '}', 'int a = doppelt(4);', 'System.out.println(a + 1);')), [
+          ['def doppelt', 'def legt die Funktion doppelt fest.'],
+          ['return', 'x ist 4. return gibt 2 · 4 = 8 an die Stelle des Aufrufs zurück.'],
+          ['a = doppelt', 'a bekommt den Rückgabewert 8.'],
+          ['print', 'Ausgabe: 8 + 1 = 9.']]),
+        ui: Task.zeig({ ok: '<code>return</code> beendet die Funktion und liefert ihren Wert an die Stelle des Aufrufs. Dort kann weitergerechnet werden.' })
+      },
+      {
         id: 'f5', pts: 2,
         q: PJ('Hier steht print statt return. Führt das Programm aus. Warum steht in der zweiten Zeile None?', 'Hier steht println statt return, die Methode ist void. Führt das Programm aus. Warum meldet Java in Zeile 5 einen Fehler?'),
         scene: show(PJ(P('def doppelt(x):', '    print(2 * x)', '', 'a = doppelt(4)', 'print(a)'), J('void doppelt(int x) {', '    System.out.println(2 * x);', '}', '', 'int a = doppelt(4);', 'System.out.println(a);')), { lh: 20 }),
@@ -3537,6 +3572,17 @@ const COURSE = [
           diag: v => v === 5 ? PJ('Das x in der Funktion ist ein eigenes, lokales x. Das x außen bleibt unberührt.', 'Das x in der Methode ist ein eigenes, lokales x. Das x außen bleibt unberührt.') : null,
           ok: PJ('Eine Zuweisung in einer Funktion legt eine lokale Variable an, die nur während des Aufrufs lebt. Das äußere x bleibt 10.', 'int x = 5; in der Methode legt eine lokale Variable an, die nur während des Aufrufs lebt. Das äußere x bleibt 10.') }),
         done: reveal
+      },
+      {
+        id: 'f7b', pts: 1,
+        q: 'Beispiel: Eine Funktion benutzt eine andere. Tippe dich durch.',
+        scene: bsp(PJ(P('def quadrat(x):', '    return x * x', 'def summe2(a, b):', '    return quadrat(a) + quadrat(b)', 'print(summe2(2, 3))'), Jx('int quadrat(int x) {', '    return x * x;', '}', 'int summe2(int a, int b) {', '    return quadrat(a) + quadrat(b);', '}', 'System.out.println(summe2(2, 3));')), [
+          ['def quadrat', 'def legt quadrat fest.'],
+          ['def summe2', 'def legt summe2 fest. Sie wird quadrat benutzen.'],
+          ['x * x', st => `quadrat rechnet und liefert ${st.ret != null ? st.ret : 'das Quadrat'} zurück.`],
+          ['quadrat(a) + quadrat(b)', 'summe2 setzt die beiden Ergebnisse zusammen: 4 + 9 = 13.'],
+          ['print', 'Ausgabe: 13.']], { lh: PJ(20, 17) }),
+        ui: Task.zeig({ ok: 'Fertige Funktionen sind Bausteine: Eine Funktion darf andere aufrufen und mit ihren Rückgabewerten weiterrechnen.' })
       },
       {
         id: 'f8', pts: 3,
