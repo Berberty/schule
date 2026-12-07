@@ -414,14 +414,92 @@ const brk = h => { const A = '<span class="m">'; let out = '', i = 0;
     const inner = h.slice(a + A.length, j - 7), parts = inner.split(' = '), bal = p => (p.match(/<span/g) || []).length === (p.match(/<\/span>/g) || []).length;
     out += h.slice(i, a) + (parts.length > 1 && inner.replace(/<[^>]+>/g, '').length > 18 && parts.every(bal) ? parts.map((p, k) => A + (k ? '= ' : '') + p + '</span>').join(' ') : A + inner + '</span>'); i = j; } };
 
+/* ===================== Informatik: Python oder Java (7.12.2026) =====================
+   Die Wahl gilt für die Sitzung (sessionStorage „inf-sprache“), nichts wird dauerhaft gespeichert.
+   JAVA: true, wenn Java gewählt ist. PJ(python, java) wählt den passenden Text. SPRN: „Python“ oder „Java“.
+   pyJ(src): übersetzt ein kurzes Python-Programm (Roboter, Variablen, if/while/for range, def, print) nach Java.
+   sprachWahl(): Umschalter „Python | Java“; ein Wechsel lädt die Seite neu und kehrt zur selben Folie zurück. */
+const JAVA = (() => { try { return sessionStorage.getItem('inf-sprache') === 'java'; } catch (e) { return false; } })();
+const SPRN = JAVA ? 'Java' : 'Python';
+const PJ = (py, java) => JAVA ? java : py;
+function pyJ(src) {
+  if (!JAVA || src == null) return src;
+  const camel = w => w.replace(/([a-zA-Z0-9])_([a-zA-Z])/g, (_, a, b) => a + b.toUpperCase());
+  /* Ausdruck: Wörter umsetzen, Text in Anführungszeichen unberührt lassen */
+  const ex = e => e.split(/("[^"]*"|'[^']*')/).map((p, i) => i % 2 ? '"' + p.slice(1, -1) + '"' : camel(p)
+    .replace(/\bnot\s+/g, '!').replace(/\band\b/g, '&&').replace(/\bor\b/g, '||')
+    .replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null')
+    .replace(/\blen\(([^()]*)\)/g, '$1.size()').replace(/\bself\./g, 'this.')).join('');
+  const typ = e => /^\s*["']/.test(e) ? 'String' : /^\s*(True|False)\b|^\s*not\b|[<>]=?|==|!=/.test(e) ? 'boolean' : /\d\.\d|\bfloat\(/.test(e) ? 'double' : 'int';
+  const out = [], stack = [], known = new Set(); let blank = 0;
+  const flush = () => { while (blank) { out.push(''); blank--; } };
+  const close = ind => { while (stack.length && stack[stack.length - 1] >= ind) out.push(' '.repeat(stack.pop()) + '}'); };
+  for (const raw of src.split('\n')) {
+    const s = raw.trim(), ind = raw.length - raw.trimStart().length;
+    if (!s) { blank++; continue; }
+    if (/^#/.test(s)) { close(ind); flush(); out.push(' '.repeat(ind) + '//' + s.slice(1)); continue; }
+    let m;
+    if ((m = s.match(/^(elif\s+(.+)|else)\s*:$/))) {
+      while (stack.length && stack[stack.length - 1] > ind) out.push(' '.repeat(stack.pop()) + '}');
+      if (stack.length && stack[stack.length - 1] === ind) stack.pop();
+      flush(); out.push(' '.repeat(ind) + (m[2] ? `} else if (${ex(m[2])}) {` : '} else {')); stack.push(ind); continue;
+    }
+    close(ind); flush();
+    const pad = ' '.repeat(ind); let t;
+    if ((m = s.match(/^for\s+(\w+)\s+in\s+range\((.*)\)\s*:$/))) { const a = m[2].split(',').map(x => ex(x.trim())); const [lo, hi] = a.length > 1 ? a : ['0', a[0]], st = a[2], v = m[1]; t = !st ? `for (int ${v} = ${lo}; ${v} < ${hi}; ${v}++) {` : /^-/.test(st) ? `for (int ${v} = ${lo}; ${v} > ${hi}; ${st === '-1' ? v + '--' : v + ' -= ' + st.slice(1)}) {` : `for (int ${v} = ${lo}; ${v} < ${hi}; ${v} += ${st}) {`; }
+    else if ((m = s.match(/^for\s+(\w+)\s+in\s+(.+):$/))) t = `for (String ${m[1]} : ${ex(m[2])}) {`;
+    else if ((m = s.match(/^while\s+(.+):$/))) t = `while (${ex(m[1])}) {`;
+    else if ((m = s.match(/^if\s+(.+):$/))) t = `if (${ex(m[1])}) {`;
+    else if ((m = s.match(/^def\s+(\w+)\s*\(([^)]*)\)\s*:$/))) t = `void ${camel(m[1])}(${m[2].split(',').map(x => x.trim()).filter(Boolean).map(x => 'int ' + camel(x)).join(', ')}) {`;
+    else if (/^class\b/.test(s)) t = '/* Klasse: in Java eigens angeben */';
+    else if (s === 'pass') t = ';';
+    else if ((m = s.match(/^return\b\s*(.*)$/))) t = `return${m[1] ? ' ' + ex(m[1]) : ''};`;
+    else if ((m = s.match(/^print\((.*)\)$/))) { const parts = []; let d = 0, cur = '', q = null; for (const c of m[1]) { if (q) { cur += c; if (c === q) q = null; continue; } if (c === '"' || c === "'") { q = c; cur += c; continue; } if (c === '(') d++; if (c === ')') d--; if (c === ',' && !d) { parts.push(cur.trim()); cur = ''; continue; } cur += c; } if (cur.trim()) parts.push(cur.trim()); const js = parts.map(ex).map((q, i) => parts.length > 1 && !/^"[^"]*"$/.test(q) && /[-+*\/%]/.test(q.replace(/"[^"]*"/g, '')) && !/^\(.*\)$/.test(q) ? `(${q})` : q); let e2 = ''; js.forEach((q, i) => { if (!i) { e2 = q; return; } if (/"$/.test(e2)) e2 = e2.slice(0, -1) + ' "'; else if (/^"/.test(q)) q = '" ' + q.slice(1); else e2 += ' + " "'; e2 += ' + ' + q; }); t = `System.out.println(${e2});`; }
+    else if ((m = s.match(/^([A-Za-z_]\w*)\s*=\s*(.+)$/)) && !/^=/.test(m[2])) { const v = camel(m[1]); t = (known.has(v) ? '' : typ(m[2]) + ' ') + `${v} = ${ex(m[2])};`; known.add(v); }
+    else t = ex(s.replace(/;\s*$/, '')) + ';';
+    out.push(pad + t);
+    if (t.endsWith('{')) stack.push(ind);
+  }
+  close(0); flush();
+  return out.join('\n');
+}
+/* Umschalter */
+(function () { if (document.getElementById('spr-css')) return; const st = document.createElement('style'); st.id = 'spr-css'; st.textContent = `
+.spr-wahl{display:inline-flex;align-items:center;gap:.15rem;padding:.18rem;border-radius:999px;border:1px solid #3d5190;background:#0f1a3c;margin:.15rem 0 .5rem;font:600 .8rem/1 var(--f-display,sans-serif);letter-spacing:.05em}
+.spr-wahl span{color:#8f9cc0;padding:0 .45rem 0 .35rem;text-transform:uppercase;font-size:.68rem;letter-spacing:.12em}
+.spr-wahl button{border:0;border-radius:999px;padding:.42rem .8rem;background:transparent;color:#d4dcf0;font:inherit;cursor:pointer}
+.spr-wahl button[aria-pressed="true"]{background:#ffc52e;color:#0d1630}
+.spr-wahl button:focus-visible{outline:2px solid #ffc52e;outline-offset:2px}`; document.head.append(st); })();
+function sprachWechsel(k) {
+  if ((k === 'java') === JAVA) return;
+  try { sessionStorage.setItem('inf-sprache', k);
+    if (typeof S !== 'undefined' && S && S.view === 'step') sessionStorage.setItem('inf-sprung', JSON.stringify({ st: S.st, sp: S.sp }));
+    if (typeof save === 'function') save(); } catch (e) {}
+  location.reload();
+}
+/* als HTML-Text (für Seiten, die Inhalte als Text zusammensetzen); Klicks fängt ein Zuhörer am Dokument ab */
+function sprachWahlHTML(label = true) {
+  return `<div class="spr-wahl" role="group" aria-label="Programmiersprache wählen">${label ? '<span>Sprache</span>' : ''}${[['py', 'Python'], ['java', 'Java']].map(([k, n]) => `<button type="button" data-spr="${k}" aria-pressed="${(k === 'java') === JAVA}">${n}</button>`).join('')}</div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-spr]'); if (b) sprachWechsel(b.dataset.spr); });
+function sprachWahl(o = {}) {
+  const w = document.createElement('div'); w.innerHTML = sprachWahlHTML(o.label !== false); return w.firstChild;
+}
+/* Seitentitel und Kopfzeile in Java */
+if (JAVA) { const fix = () => { document.title = document.title.replace(/Python/g, 'Java'); document.querySelectorAll('header span, .brand span, button span').forEach(e => { if (e.children.length === 0 && /Python-Werkstatt/.test(e.textContent)) e.textContent = e.textContent.replace(/Python/g, 'Java'); }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix); else fix(); }
+/* Programmzeilen als Block in einer Antwortkarte: CODEL('for (…) {', '    schritt();', '}') */
+const CODEL = (...l) => l.map(x => `<code style="font-family:${typeof MONO !== 'undefined' ? MONO : 'monospace'};font-size:.8em;white-space:nowrap">${x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/ /g, '&nbsp;')}</code>`).join('<br>');
+
 /* ==========================================================================
    Weiter gedacht · Informatik: gemeinsame Hilfen
    ========================================================================== */
 document.head.insertAdjacentHTML('beforeend', '<style>.cb{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.5;white-space:pre;background:#0d1530;border:1px solid #27335a;border-radius:8px;padding:.5rem .7rem;margin:.5rem 0;overflow-x:auto;color:#eef2fb}.cb .h{background:rgba(255,197,46,.18);display:inline-block;min-width:100%}.tbi{border-collapse:collapse;margin:.5rem 0;font-size:.88rem;max-width:100%}.tbi td,.tbi th{border:1px solid #27335a;padding:.22rem .45rem;text-align:center}.tbi th{color:#9aa7c7;font-weight:600}.tbi caption{color:#9aa7c7;font-size:.8rem;text-align:left;padding-bottom:.15rem}code.ic{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;white-space:nowrap;color:#ffc52e}</style>');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /* Programmtext als Block; Zeilen mit führendem ! werden hervorgehoben */
-const CB = lines => `<div class="cb">${lines.map(l => l.startsWith('!') ? `<span class="h">${esc(l.slice(1))}</span>` : esc(l)).join('\n')}</div>`;
+const CB = lines => (lines.some(l => /\b(for|while|if|def|class|return|print)\b|\b(schritt|links|rechts|aufheben)\(\)|\w+ = |;\s*$|\w+\.\w+\(/.test(l.replace(/^!/, ''))) && !lines.some(l => /^(SELECT|WHERE|AND|https?:)/.test(l)) ? sprachWahlHTML(false) : '') + `<div class="cb">${lines.map(l => l.startsWith('!') ? `<span class="h">${esc(l.slice(1))}</span>` : esc(l)).join('\n')}</div>`;
 /* Code im Fließtext */
+const pyJL = L => pyJ(L.join('\n')).split('\n');
 const IC = s => `<code class="ic">${esc(s)}</code>`;
 /* Tabelle */
 const TBL = (head, rows, cap) => `<table class="tbi">${cap ? `<caption>${cap}</caption>` : ''}<tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
@@ -488,31 +566,31 @@ const B1 = [
 const B2 = [
   { id: '2a', art: 'sach', name: 'Ein Feld durchlaufen', f: () => {
     const w = Array.from({ length: pick([5, 6]) }, () => R(1, 12)), art = pick(['summe', 'max', 'zaehl']), g = pick([5, 6, 8]);
-    const L = art === 'summe' ? ['s = 0', 'for i in range(len(w)):', '    s = s + w[i]'] : art === 'max' ? ['s = w[0]', 'for i in range(1, len(w)):', '    if w[i] > s:', '        s = w[i]'] : ['s = 0', 'for i in range(len(w)):', `    if w[i] > ${g}:`, '        s = s + 1'];
+    const L = JAVA ? (art === 'summe' ? ['int s = 0;', 'for (int i = 0; i < w.length; i++) {', '    s = s + w[i];', '}'] : art === 'max' ? ['int s = w[0];', 'for (int i = 1; i < w.length; i++) {', '    if (w[i] > s) {', '        s = w[i];', '    }', '}'] : ['int s = 0;', 'for (int i = 0; i < w.length; i++) {', `    if (w[i] > ${g}) {`, '        s = s + 1;', '    }', '}']) : art === 'summe' ? ['s = 0', 'for i in range(len(w)):', '    s = s + w[i]'] : art === 'max' ? ['s = w[0]', 'for i in range(1, len(w)):', '    if w[i] > s:', '        s = w[i]'] : ['s = 0', 'for i in range(len(w)):', `    if w[i] > ${g}:`, '        s = s + 1'];
     const ans = art === 'summe' ? w.reduce((a, b) => a + b, 0) : art === 'max' ? Math.max(...w) : w.filter(x => x > g).length;
-    return NUM({ q: `${IC(`w = [${w.join(', ')}]`)} Welchen Wert hat s am Ende?`, pic: CB(L), unit: '', lab: 's =', ans,
+    return NUM({ q: `${IC(PJ(`w = [${w.join(', ')}]`, `int[] w = {${w.join(', ')}};`))} Welchen Wert hat s am Ende?`, pic: CB(L), unit: '', lab: 's =', ans,
       tip: 'Gehe das Feld Element für Element durch und notiere s nach jedem Durchlauf.',
       diag: v => v === ans ? null : art === 'zaehl' && v === w.filter(x => x >= g).length ? `> heißt „echt größer“: ${g} selbst zählt nicht.` : null,
       sol: art === 'summe' ? `${w.join(' + ')} = ${ans}.` : art === 'max' ? `s merkt sich den größten bisher gesehenen Wert: ${ans}.` : `Größer als ${g}: ${w.filter(x => x > g).join(', ') || 'keiner'}. s = ${ans}.` }); } },
   { id: '2b', art: 'fehler', name: 'Der letzte Index', f: () => {
     const n = R(4, 9), nm = pick(NAMEN);
-    return NUM({ q: `Ein Feld w hat ${n} Elemente, also ${IC(`len(w)`)} = ${n}. ${nm} greift auf ${IC(`w[${n}]`)} zu, um das letzte Element zu lesen, und das Programm bricht mit einem Fehler ab. Welcher Index gehört zum letzten Element?`, unit: '', lab: 'Index =', ans: n - 1,
+    return NUM({ q: `Ein Feld w hat ${n} Elemente, also ${IC(PJ(`len(w)`, 'w.length'))} = ${n}. ${nm} greift auf ${IC(`w[${n}]`)} zu, um das letzte Element zu lesen, und das Programm bricht mit einem Fehler ab. Welcher Index gehört zum letzten Element?`, unit: '', lab: 'Index =', ans: n - 1,
       tip: 'Der erste Index ist 0.',
       diag: v => v === n - 1 ? null : v === n ? `Das ist ${nm}s Fehler: Den Index ${n} gibt es nicht.` : null,
-      sol: `Die Indizes laufen von 0 bis ${n - 1}. Allgemein: ${IC('w[len(w) - 1]')}, kurz ${IC('w[-1]')}.` }); } },
+      sol: `Die Indizes laufen von 0 bis ${n - 1}. Allgemein: ` + PJ(`${IC('w[len(w) - 1]')}, kurz ${IC('w[-1]')}.`, `${IC('w[w.length - 1]')}.`) }); } },
   { id: '2c', art: 'knobel', name: 'Zwei Namen, ein Objekt', f: () => {
     const x = pick([20, 40, 50]), y = pick([10, 20, 30]), z = pick([5, 15, 25]), u = pick([60, 70]);
-    const L = [`a = Konto(${x})`, 'b = a', `c = Konto(${u})`, `b.einzahlen(${y})`, `c.einzahlen(${z})`, `a.einzahlen(${z})`];
+    const L = PJ([`a = Konto(${x})`, 'b = a', `c = Konto(${u})`, `b.einzahlen(${y})`, `c.einzahlen(${z})`, `a.einzahlen(${z})`], [`Konto a = new Konto(${x});`, 'Konto b = a;', `Konto c = new Konto(${u});`, `b.einzahlen(${y});`, `c.einzahlen(${z});`, `a.einzahlen(${z});`]);
     const ans = x + y + z;
     return NUM({ q: `Welchen Wert hat ${IC('a.stand')} am Ende?`, pic: CB(L), unit: '', lab: 'Stand =', ans,
-      tip: 'Zähle die Objekte: Wie oft wird Konto(…) aufgerufen?',
+      tip: PJ('Zähle die Objekte: Wie oft wird Konto(…) aufgerufen?', 'Zähle die Objekte: Wie oft steht new Konto(…) da?'),
       diag: v => v === ans ? null : v === x + z ? 'b = a kopiert nicht das Konto, sondern den Verweis. Auch b.einzahlen trifft das Konto von a.' : v === x + y + 2 * z ? 'c ist ein eigenes Objekt.' : null,
       sol: `a und b verweisen auf dasselbe Konto, c auf ein anderes. ${x} + ${y} + ${z} = ${ans}.` }); } },
   { id: '2d', art: 'verb', name: 'Beiträge im Verein', f: () => {
     const m = pick([60, 80]), j = pick([20, 30]), f = pick([100, 120]);
     const objs = Array.from({ length: 4 }, () => pick(['Mitglied', 'Jugend', 'Familie', 'Senior']));
     const wert = { Mitglied: m, Jugend: j, Familie: f, Senior: m }, ans = objs.reduce((a, o) => a + wert[o], 0);
-    return NUM({ q: `Jugend und Familie überschreiben ${IC('beitrag()')}, Senior nicht. Im Feld liegen: ${objs.map(o => `ein ${o}-Objekt`).join(', ')}. Wie hoch ist die Summe aller Beiträge?`, pic: CB(['class Mitglied:', '    def beitrag(self):', '        return ' + m, 'class Jugend(Mitglied):', '    def beitrag(self):', '        return ' + j, 'class Familie(Mitglied):', '    def beitrag(self):', '        return ' + f, 'class Senior(Mitglied):', '    pass']), unit: '€', lab: 'Summe =', ans,
+    return NUM({ q: `Jugend und Familie überschreiben ${IC('beitrag()')}, Senior nicht. Im Feld liegen: ${objs.map(o => `ein ${o}-Objekt`).join(', ')}. Wie hoch ist die Summe aller Beiträge?`, pic: CB(PJ(['class Mitglied:', '    def beitrag(self):', '        return ' + m, 'class Jugend(Mitglied):', '    def beitrag(self):', '        return ' + j, 'class Familie(Mitglied):', '    def beitrag(self):', '        return ' + f, 'class Senior(Mitglied):', '    pass'], ['class Mitglied {', '    int beitrag() { return ' + m + '; }', '}', 'class Jugend extends Mitglied {', '    int beitrag() { return ' + j + '; }', '}', 'class Familie extends Mitglied {', '    int beitrag() { return ' + f + '; }', '}', 'class Senior extends Mitglied {', '}'])), unit: '€', lab: 'Summe =', ans,
       tip: 'Für jedes Objekt gilt die Methode seiner eigenen Klasse, sonst die geerbte.',
       diag: v => v === ans ? null : v === 4 * m ? 'Jugend und Familie haben eigene Fassungen von beitrag().' : null,
       sol: `${objs.map(o => wert[o]).join(' + ')} = ${ans} €. Senior erbt die Fassung von Mitglied.` }); } },
@@ -526,7 +604,7 @@ const B3 = [
       `${g - 1} ist der letzte Wert mit ${p1} €, ${g} der erste mit ${p2} €. Steht im Programm <= statt <, fällt es nur hier auf.`, 'Wo kippt das Ergebnis?'); } },
   { id: '3b', art: 'knobel', name: 'Was liefert das fehlerhafte Programm?', f: () => {
     const g = pick([6, 12, 14]), p1 = pick([3, 4]), p2 = p1 * 2, x = pick([g, g - 1, g + 1]), ist = x <= g ? p1 : p2, soll = x < g ? p1 : p2;
-    return NUM({ q: `Gemeint ist: unter ${g} Jahren ${p1} €, sonst ${p2} €. Im Programm steht aber ${IC(`if alter <= ${g}:`)}. Was liefert ${IC(`preis(${x})`)} tatsächlich?`, pic: CB(['def preis(alter):', `    if alter <= ${g}:`, `        return ${p1}`, `    return ${p2}`]), unit: '€', lab: 'Preis =', ans: ist,
+    return NUM({ q: `Gemeint ist: unter ${g} Jahren ${p1} €, sonst ${p2} €. Im Programm steht aber ${IC(PJ(`if alter <= ${g}:`, `if (alter <= ${g})`))}. Was liefert ${IC(`preis(${x})`)} tatsächlich?`, pic: CB(PJ(['def preis(alter):', `    if alter <= ${g}:`, `        return ${p1}`, `    return ${p2}`], ['int preis(int alter) {', `    if (alter <= ${g}) {`, `        return ${p1};`, '    }', `    return ${p2};`, '}'])), unit: '€', lab: 'Preis =', ans: ist,
       tip: 'Rechne mit dem Programm, wie es dasteht, nicht wie es gemeint ist.',
       diag: v => v === ist ? null : v === soll ? 'Das wäre der gewünschte Preis. Gefragt ist, was das Programm tatsächlich liefert.' : null,
       sol: `${x} <= ${g} ist ${x <= g ? 'wahr' : 'falsch'}, also ${ist} €. ${ist !== soll ? `Gewollt wären ${soll} €: Der Test mit ${x} deckt den Fehler auf.` : 'Hier stimmt das Ergebnis zufällig mit dem gewünschten überein.'}` }); } },
