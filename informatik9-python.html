@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3250,6 +3260,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3451,6 +3463,9 @@ const P = (...l) => pyJ(l.join('\n'));
 const J = (...l) => l.join('\n');
 const show = (src, o = {}) => ctx => pyStage(ctx, src, o);
 const reveal = ctx => ctx.py && ctx.py.reveal();
+/* Beispiel zum Durchtippen (07.12.2026) */
+const bsp = (src, sag, o = {}) => ctx => pyStage(ctx, src, Object.assign({ lh: 20, fs: 13.5, sag: sagNach(sag) }, o));
+const Jx = (...l) => l.join('\n');
 const con = (rows, goal) => ctx => { ctx.con = pyConsole(ctx, { rows, goal }); return ctx.con; };
 function HERO(host) {
   const box0 = el('div'); host.append(box0); const ctx = { sceneEl: box0 };
@@ -3475,6 +3490,15 @@ const COURSE = [
         done: reveal
       },
       {
+        id: 'w1b', pts: 1,
+        q: 'Beispiel: Wie in Klasse 7 beim Roboter läuft ein Programm Zeile für Zeile. Tippe dich durch.',
+        scene: bsp(P('print("Hallo")', 'print(2 * 6)', 'print("2 * 6 =", 2 * 6)'), [
+          ['"Hallo"', 'Text in Anführungszeichen wird genau so ausgegeben: Hallo.'],
+          ['"2 * 6 =', PJ('Erst der Text, dann nach dem Komma die Rechnung: Ausgabe 2 * 6 = 12.', 'Text und Zahl, verbunden mit +: Ausgabe 2 * 6 = 12. Die Klammer sorgt dafür, dass zuerst gerechnet wird.')],
+          ['(2 * 6)', 'Ohne Anführungszeichen wird gerechnet: Ausgabe 12.']], { mem: false }),
+        ui: Task.zeig({ ok: 'Text in Anführungszeichen wird ausgegeben, wie er dasteht. Ohne Anführungszeichen wird gerechnet.' })
+      },
+      {
         id: 'w2', pts: 2,
         q: PJ('Ergänzt eine zweite Zeile, sodass die Ausgabe genau wie im Ziel aussieht. Die 48 soll Python selbst ausrechnen.', 'Ergänzt eine zweite Zeile, sodass die Ausgabe genau wie im Ziel aussieht. Die 48 soll Java selbst ausrechnen.'),
         scene: con(2, ['Servus!', '12 * 4 = 48']),
@@ -3497,6 +3521,16 @@ const COURSE = [
           diag: v => v === 8 ? 'b = a kopiert den Wert, den a in diesem Moment hat. Spätere Änderungen an a erreichen b nicht.' : null,
           ok: 'In Zeile 2 bekommt b den Wert 5. Dass a danach 8 wird, ändert an b nichts. Eine Zuweisung kopiert den Wert, sie verbindet nicht die Namen.' }),
         done: reveal
+      },
+      {
+        id: 'w3b', pts: 1,
+        q: 'Beispiel: Eine Variable bekommt einen neuen Wert. Tippe dich durch und sieh in den Speicher.',
+        scene: bsp(P('a = 5', 'b = a + 2', 'a = 10', 'print(a, b)'), [
+          ['a = 5', PJ('a bekommt den Wert 5.', 'int a = 5; legt die Variable a an und gibt ihr den Wert 5.')],
+          ['b = a + 2', 'Rechts wird mit dem aktuellen Wert von a gerechnet: b = 7.'],
+          ['a = 10', 'a bekommt einen neuen Wert. Die 5 ist weg, b bleibt 7.'],
+          ['print', 'Ausgabe: 10 7.']]),
+        ui: Task.zeig({ ok: 'Eine Variable hält immer nur ihren letzten Wert. Rechnungen benutzen den Wert, den sie gerade hat.' })
       },
       {
         id: 'w4', pts: 2,
@@ -3528,6 +3562,17 @@ const COURSE = [
         ui: Task.match({ pairs: PJ([['7 / 2', '3.5'], ['7 // 2', '3'], ['7 % 2', '1'], ['2 ** 3', '8']], [['7 / 2.0', '3.5'], ['7 / 2', '3'], ['7 % 2', '1'], ['Math.pow(2, 3)', '8.0']]),
           ok: PJ('/ teilt genau, // teilt ganzzahlig ohne Rest, % liefert den Rest, ** ist die Potenz. 7 = 3 · 2 + 1.', 'Zwei int-Werte teilt / ganzzahlig ohne Rest, mit einer Kommazahl wie 2.0 teilt es genau. % liefert den Rest, Math.pow die Potenz als double. 7 = 3 · 2 + 1.') }),
         done: reveal
+      },
+      {
+        id: 'w6b', pts: 1,
+        q: 'Beispiel: Rechnen mit ganzen Zahlen, Kommazahlen und Texten. Tippe dich durch.',
+        scene: bsp(PJ(P('x = 7 // 2', 'y = 7 % 2', 'z = 7 / 2', 't = "7" + "2"', 'print(x, y, z, t)'), Jx('int x = 7 / 2;', 'int y = 7 % 2;', 'double z = 7.0 / 2;', 'String t = "7" + "2";', 'System.out.println(x + " " + y + " " + z + " " + t);')), [
+          ['x =', PJ('// teilt ganzzahlig: 7 // 2 ergibt 3.', '/ teilt zwei int-Werte ganzzahlig: 7 / 2 ergibt 3.')],
+          ['y =', '% liefert den Rest der Division: 7 % 2 ergibt 1.'],
+          ['z =', PJ('/ teilt genau: 3.5. Das Ergebnis ist eine Kommazahl vom Typ float.', 'Mit 7.0 rechnet Java genau: 3.5. Das Ergebnis hat den Typ double.')],
+          ['t =', '"7" und "2" sind Texte. + hängt sie aneinander: "72".'],
+          ['print', 'Ausgabe: 3 1 3.5 72.']], { types: true }),
+        ui: Task.zeig({ ok: 'Der Datentyp entscheidet, wie gerechnet wird: ganzzahlig, mit Komma oder als Text.' })
       },
       {
         id: 'w7', pts: 2,

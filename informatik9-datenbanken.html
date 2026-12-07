@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3583,6 +3593,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3804,6 +3816,10 @@ function dbScan(ctx, s, keep, o = {}) {
     if (o.after) o.after(); }, 300 + BUCH.length * dt);
   return G;
 }
+/* Beispiele: Spalte oder Zeile markieren bzw. abdunkeln, jeweils als eigene Gruppe */
+function dbSpalte(s, c, col) { const g = zg(s); g.append(sv('rect', { x: DBX[c] + 1, y: DBY0 + 1, width: BW[c] - 2, height: DBRH * 6 - 2, rx: 3, fill: 'none', stroke: col || '#ffc52e', 'stroke-width': 2.5 })); return g; }
+function dbDunkel(s, cs) { const g = zg(s); cs.forEach(c => g.append(sv('rect', { x: DBX[c], y: DBY0, width: BW[c], height: DBRH * 6, fill: '#060b1c', opacity: .62 }))); return g; }
+function dbScanB(ctx, s, keep) { if (ctx.scanG) ctx.scanG.remove(); ctx.scanG = dbScan(ctx, s, keep, { dt: 380 }); }
 function dbBottom(s, labs, col) { const vb = s.getAttribute('viewBox').split(' ').map(Number), y = vb[3] + 2; s.setAttribute('viewBox', `0 0 420 ${vb[3] + 24}`); labs.forEach((t, c) => { if (!t) return; const g = sv('g', { class: 'dbpop' }); box(g, DBX[c] + 3, y, BW[c] - 6, 18, 'fill-' + (col ? col(c) : 'y'), 9); tx(g, DBX[c] + BW[c] / 2, y + 13, t, 'ink sm'); s.append(g); g.style.animationDelay = c * .12 + 's'; }); }
 function HERO(host) {
   const box0 = el('div'); host.append(box0); const ctx = { sceneEl: box0 };
@@ -3826,6 +3842,24 @@ const COURSE = [
         scene: ctx => { const s = buchTab(ctx); ctx.s = s; return s; },
         ui: Task.num({ v: 5, sym: 'Bücher', nopm: true, ph: '?', ok: 'Fünf Zeilen, fünf Bücher. Jede Zeile beschreibt ein Buch, jede Spalte eine Eigenschaft.' }),
         done: ctx => dbScan(ctx, ctx.s, [0, 1, 2, 3, 4], { dt: 300 })
+      },
+      {
+        id: 'b0b', pts: 1,
+        q: 'Beispiel: Aus der Klasse BUCH wird eine Tabelle. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 232, 'Klassenkarte BUCH, eine Objektkarte und daraus die Tabelle mit Spalten und einer Zeile');
+          const gK = zg(s); classCard(gK, 8, 8, 128, 'BUCH', ['Nr', 'Titel', 'Autor', 'Jahr'], []);
+          const gO = zg(s); objCard(gO, 150, 8, 262, 'buch7', 'BUCH', ['Nr = 7', 'Titel = Mondlicht', 'Autor = Eva Stern', 'Jahr = 2020']);
+          const gH = zg(s); table2(gH, 8, 178, ['Nr', 'Titel', 'Autor', 'Jahr'], [], { w: [60, 130, 130, 84] });
+          const gR = zg(s); table2(gR, 8, 178, ['', '', '', ''], [['7', 'Mondlicht', 'Eva Stern', '2020']], { w: [60, 130, 130, 84] }); gR.firstChild && [...gR.children].slice(0, 8).forEach(e => e.remove());
+          const gT = zg(s); [['Zahl', 38], ['Text', 133], ['Text', 263], ['Zahl', 370]].forEach(([t, x]) => tx(gT, x, 170, t, 'g sm'));
+          zeigTeile(ctx, [
+            { zeige: [gK], t: 'Wie in Klasse 6: Die Klasse BUCH ist der Bauplan mit den Attributen Nr, Titel, Autor und Jahr.' },
+            { zeige: [gH], t: 'Jedes Attribut wird eine Spalte der Tabelle.' },
+            { zeige: [gO], t: 'Ein bestimmtes Buch ist ein Objekt mit eigenen Attributwerten.' },
+            { zeige: [gR], t: 'Jedes Objekt wird eine Zeile der Tabelle, ein Datensatz. Die Attributwerte stehen in den Feldern.' },
+            { zeige: [gT], t: 'Jede Spalte hat einen Datentyp: Nr und Jahr sind Zahlen, Titel und Autor sind Text.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Klasse → <b>Tabelle</b>, Attribut → <b>Spalte</b>, Objekt → <b>Zeile (Datensatz)</b>, Attributwert → <b>Feld</b>.' })
       },
       {
         id: 'b1', pts: 4,
@@ -3859,6 +3893,22 @@ const COURSE = [
         done: ctx => { const s = ctx.s, q = [...s.querySelectorAll('text')].find(t => t.textContent === '?'); if (q) { q.textContent = 'Theke'; q.classList.add('dbpop'); } const c = sv('circle', { r: 6, fill: '#ffc52e' }); s.append(c); let t = 0; gxLoop(ctx, s, dt => { t = (t + dt * .4) % 1; const x = t < .5 ? 106 + (300 - 106) * t * 2 : 300 - (300 - 106) * (t - .5) * 2; c.setAttribute('cx', x); c.setAttribute('cy', t < .5 ? 44 : 58); c.setAttribute('fill', t < .5 ? '#ffc52e' : '#7fb0ff'); }); }
       },
       {
+        id: 'b2ab', pts: 1,
+        q: 'Beispiel: Wer macht was, wenn du in der Bibliotheks-App suchst? Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 170, 'Nutzer, App, Datenbankmanagementsystem und Datenbank in einer Reihe; darunter ein Tabellenschema');
+          const g1 = zg(s); rnode(g1, 46, 50, 76, 'Du', 'b'); arrow(g1, 86, 50, 110, 50, 'w', 6); rnode(g1, 152, 50, 80, 'App');
+          const g2 = zg(s); arrow(g2, 194, 50, 218, 50, 'y', 6); rnode(g2, 262, 50, 82, 'DBMS', 'y');
+          const g3 = zg(s); arrow(g3, 305, 50, 330, 50, 'y', 6); g3.append(sv('rect', { class: 'fill-b', x: 340, y: 26, width: 68, height: 50 }), sv('ellipse', { class: 'fill-b', cx: 374, cy: 76, rx: 34, ry: 9 }), sv('ellipse', { cx: 374, cy: 26, rx: 34, ry: 9, fill: '#a9cbff' })); tx(g3, 374, 102, 'Datenbank', 'dim sm');
+          const g4 = zg(s); box(g4, 10, 118, 400, 40, 'tile on', 8); const t = mtx(g4, 26, 143, '', 'y', 'start', 13); t.innerHTML = 'BUCH(<tspan text-decoration="underline">Nr</tspan>: Zahl, Titel: Text, Jahr: Zahl)';
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Du suchst in der Bibliotheks-App ein Buch. Die App ist die Anwendung, mit der du arbeitest.' },
+            { zeige: [g2], t: 'Die App fragt das Datenbankmanagementsystem, kurz DBMS. Es ist wie die Mitarbeiterin an der Theke.' },
+            { zeige: [g3], t: 'Nur das DBMS greift auf die Datenbank zu, also auf alle Tabellen zusammen. Es sucht, speichert und regelt, wer was darf.' },
+            { zeige: [g4], t: 'Für jede Tabelle gibt es ein Schema: Name, Attribute und Datentypen. Der Primärschlüssel ist unterstrichen.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Die <b>Datenbank</b> sind die Daten, das <b>DBMS</b> ist das Programm, das sie verwaltet. Das <b>Tabellenschema</b> beschreibt den Aufbau einer Tabelle.' })
+      },
+      {
         id: 'b2b', pts: 3,
         q: 'Ordne die Begriffe zu.',
         scene: ctx => { const s = (ctx => { const s = board(ctx, 420, 120, 'Ein Datenbankmanagementsystem verwaltet die Datenbank, Nutzer stellen Abfragen'); s.append(sv('ellipse', { class: 'fill-b', cx: 320, cy: 34, rx: 60, ry: 14 })); box(s, 260, 34, 120, 56, 'fill-b', 0); s.append(sv('ellipse', { class: 'fill-b', cx: 320, cy: 90, rx: 60, ry: 14 })); s.append(sv('ellipse', { class: 'tile on', cx: 320, cy: 34, rx: 60, ry: 14 })); tx(s, 320, 70, 'Daten', 'ink'); rnode(s, 160, 62, 100, 'Verwaltung', 'y'); pc(s, 44, 56); arrow(s, 74, 60, 106, 62, 'w', 7); arrow(s, 212, 62, 256, 62, 'w', 7); return s; })(ctx); ctx.s = s; return s; },
@@ -3888,6 +3938,23 @@ const COURSE = [
         scene: ctx => { const s = board(ctx, 420, 100, 'Zwei Ausweise, beide mit dem Namen Mia, aber verschiedenen Nummern'); [[60, '17', { c: MF.KL.hemd[2], skin: MF.KL.haut[0], hairC: MF.KL.haar[2], hair: 'lang' }], [240, '23', { c: MF.KL.hemd[4], skin: MF.KL.haut[2], hairC: MF.KL.haar[1], hair: 'bob' }]].forEach(([x, n, o]) => { box(s, x, 16, 140, 70, 'tile on', 8); const cp = sv('clipPath', { id: 'b2zc' + n }); cp.append(sv('rect', { x: x + 6, y: 22, width: 48, height: 58, rx: 4 })); s.append(cp); const G = sv('g', { 'clip-path': `url(#b2zc${n})` }); s.append(G); box(G, x + 6, 22, 48, 58, 'tile', 4); MF.buste(G, x + 30, 82, 50, o); tx(s, x + 96, 42, 'Mia', ''); tx(s, x + 96, 68, 'Nr ' + n, 'dim sm'); }); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: 'an der Schülernummer', ok: true }, { t: 'am Vornamen' }, { t: 'an der Lieblingsfarbe' }], ok: 'Die Nummer vergibt die Schule nur einmal. Ein solcher Wert heißt in einer Datenbank Schlüssel.' }),
         done: ctx => { [[156, 68], [336, 68]].forEach(([x, y], i) => gxLater(ctx, () => { const r = sv('rect', { x: x - 30, y: y - 14, width: 60, height: 20, rx: 6, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.5, class: 'dbpop' }); ctx.s.append(r); }, 200 + i * 300)); }
+      },
+      {
+        id: 'b2zb', pts: 1,
+        q: 'Beispiel: Welches Attribut taugt als Primärschlüssel? Tippe dich durch.',
+        scene: ctx => { const W = [60, 120, 120, 104], X = [8, 68, 188, 308], Y = 24, RH = 28;
+          const s = tableB(ctx, ['Nr', 'Vorname', 'Nachname', 'Klasse'], [['17', 'Mia', 'Kern', '9a'], ['23', 'Mia', 'Roth', '9b'], ['31', 'Leo', 'Kern', '9a']], { w: W, title: 'Tabelle SCHUELER', label: 'Tabelle SCHUELER; nacheinander werden Vorname, Nachname und Nr als Schlüssel geprüft' });
+          s.setAttribute('viewBox', '0 0 420 176');
+          const F = (c, col, rows) => { const g = zg(s); (rows || [-1]).forEach(r => g.append(sv('rect', { x: X[c] + 1.5, y: (r < 0 ? Y : Y + RH * (r + 1)) + 1.5, width: W[c] - 3, height: (r < 0 ? RH * 4 : RH) - 3, rx: 3, fill: r < 0 ? 'none' : col, 'fill-opacity': .22, stroke: col, 'stroke-width': 2.5 }))); return g; };
+          const v = F(1, '#ff8a80', [0, 1]), n = F(2, '#ff8a80', [0, 2]), vn = zg(s); vn.append(sv('rect', { x: X[1] + 1.5, y: Y + 1.5, width: W[1] + W[2] - 3, height: RH * 4 - 3, rx: 3, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.5 }));
+          const k = F(0, '#4fd494'), g5 = zg(s); const t = mtx(g5, 210, 162, '', 'g', 'middle', 13); t.innerHTML = 'SCHUELER(<tspan text-decoration="underline">Nr</tspan>, Vorname, Nachname, Klasse)';
+          zeigTeile(ctx, [
+            { zeige: [v], t: 'Vorname eignet sich nicht: Mia kommt zweimal vor.' },
+            { weg: [v], zeige: [n], t: 'Nachname auch nicht: Kern kommt zweimal vor.' },
+            { weg: [n], zeige: [vn], t: 'Vorname und Nachname zusammen sind hier eindeutig. Kommt aber eine zweite Mia Kern an die Schule, klappt es nicht mehr.' },
+            { weg: [vn], zeige: [k, g5], t: 'Die Nummer vergibt die Schule nur einmal, und sie ändert sich nie. Nr ist der Primärschlüssel; im Schema wird er unterstrichen.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Ein <b>Primärschlüssel</b> bestimmt jeden Datensatz eindeutig, auch wenn später neue Datensätze dazukommen.' })
       },
       {
         id: 'b3', pts: 2,
@@ -3922,6 +3989,20 @@ const COURSE = [
         done: ctx => dbScan(ctx, ctx.s, [0, 1, 2, 3, 4], { cols: [1, 3], dt: 220 })
       },
       {
+        id: 'b5b', pts: 1,
+        q: 'Beispiel: Eine Abfrage wählt Spalten aus. Tippe dich durch.',
+        scene: ctx => { const p = sql(ctx, ['SELECT Titel, Seiten', 'FROM BUCH']), s = buchTab(ctx);
+          const gT = zg(s); gT.append(sv('rect', { x: 9, y: DBY0 + 1, width: 402, height: DBRH * 6 - 2, rx: 3, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.5 }));
+          const c1 = dbSpalte(s, 1), c4 = dbSpalte(s, 4), d = dbDunkel(s, [0, 2, 3]);
+          zeigTeile(ctx, [
+            { zeige: [gT], tu: () => p.mark(1), t: 'FROM BUCH nennt die Tabelle, aus der die Daten kommen.' },
+            { weg: [gT], zeige: [c1, c4], tu: () => p.mark(0), t: 'SELECT Titel, Seiten nennt die Spalten, die im Ergebnis stehen sollen.' },
+            { zeige: [d], tu: () => p.mark(-1), t: 'Die übrigen Spalten fallen weg. Das Ergebnis ist wieder eine Tabelle: 2 Spalten, 5 Zeilen.' }],
+            { reset: () => p.mark(-1) });
+          return s; },
+        ui: Task.zeig({ ok: '<code>SELECT</code> nennt die Spalten, <code>FROM</code> die Tabelle. Das Ergebnis einer Abfrage ist wieder eine Tabelle.' })
+      },
+      {
         id: 'b6', pts: 2,
         q: 'Die Abfrage soll die Autoren aller Bücher liefern. Ergänze sie.',
         scene: ctx => { const s = (ctx => buchTab(ctx, { hl: { c: [2] } }))(ctx); ctx.s = s; return s; },
@@ -3941,6 +4022,19 @@ const COURSE = [
         scene: ctx => { const s = buchTab(ctx, { hl: { c: [3] } }); ctx.s = s; return s; },
         ui: Task.num({ v: 3, sym: 'Bücher', nopm: true, ph: '?', ok: '2021, 2022 und 2023. Eine Abfrage mit WHERE prüft genau so jede Zeile.' }),
         done: ctx => dbScan(ctx, ctx.s, [1, 2, 4])
+      },
+      {
+        id: 'b6zb', pts: 1,
+        q: 'Beispiel: WHERE filtert Zeilen. Tippe dich durch.',
+        scene: ctx => { const p = sql(ctx, ['SELECT Titel FROM BUCH', 'WHERE Jahr < 2020']), s = buchTab(ctx);
+          const cJ = dbSpalte(s, 3), d = dbDunkel(s, [0, 2, 3, 4]);
+          zeigTeile(ctx, [
+            { zeige: [cJ], tu: () => p.mark(1), t: 'WHERE nennt eine Bedingung: Jahr < 2020. Sie wird für jede Zeile geprüft.' },
+            { weg: [cJ], tu: () => dbScanB(ctx, s, [0, 3]), t: 'Zeile für Zeile: 2019 passt, 2021 und 2022 nicht, 2018 passt, 2023 nicht.' },
+            { zeige: [d], tu: () => p.mark(0), t: 'SELECT Titel behält nur die Spalte Titel. Ergebnis: Das Leuchtturmrätsel und Wolkenpost.' }],
+            { reset: () => { p.mark(-1); if (ctx.scanG) { ctx.scanG.remove(); ctx.scanG = null; } } });
+          return s; },
+        ui: Task.zeig({ ok: '<code>WHERE</code> behält nur die Zeilen, für die die Bedingung wahr ist. <code>SELECT</code> wählt danach die Spalten.' })
       },
       {
         id: 'b7', pts: 2,
@@ -3980,6 +4074,19 @@ const COURSE = [
         done: ctx => { const r = sv('rect', { x: 180, y: 14, width: 60, height: 52, rx: 8, fill: 'none', stroke: '#4fd494', 'stroke-width': 3, class: 'dbpop' }); ctx.s.append(r); }
       },
       {
+        id: 'b11y', pts: 1,
+        q: 'Beispiel: Zwei Bedingungen mit AND verknüpfen. Tippe dich durch.',
+        scene: ctx => { const p = sql(ctx, ['SELECT Titel FROM BUCH', 'WHERE Jahr >= 2019 AND Jahr <= 2021']), s = buchTab(ctx);
+          const cJ = dbSpalte(s, 3), d = dbDunkel(s, [0, 2, 3, 4]);
+          zeigTeile(ctx, [
+            { zeige: [cJ], tu: () => p.mark(1), t: '>= heißt „größer oder gleich“, <= heißt „kleiner oder gleich“. Gesucht sind die Jahre von 2019 bis 2021.' },
+            { weg: [cJ], tu: () => dbScanB(ctx, s, [0, 1]), t: 'Mit AND müssen beide Teile wahr sein. 2019 und 2021 passen; 2022 ist zu spät, 2018 zu früh, 2023 zu spät.' },
+            { zeige: [d], tu: () => p.mark(0), t: 'Ergebnis: Das Leuchtturmrätsel und Sternenfahrt. Mit OR würde schon ein wahrer Teil genügen.' }],
+            { reset: () => { p.mark(-1); if (ctx.scanG) { ctx.scanG.remove(); ctx.scanG = null; } } });
+          return s; },
+        ui: Task.zeig({ ok: 'Mit <code>AND</code> müssen beide Bedingungen gelten, mit <code>OR</code> mindestens eine. <code>&lt;&gt;</code> heißt „ungleich“.' })
+      },
+      {
         id: 'b12', pts: 2,
         q: '<> bedeutet „ungleich“. Wie viele Zeilen liefert die Abfrage?',
         scene: ctx => { const s = (ctx => { sql(ctx, ['SELECT Titel FROM BUCH', "WHERE Autor <> 'Mara Lind'"]); return buchTab(ctx); })(ctx); ctx.s = s; return s; },
@@ -4009,6 +4116,21 @@ const COURSE = [
           ok: 'Jede Abfrage liefert wieder eine Tabelle, die Ergebnistabelle. Die Tabelle BUCH selbst bleibt dabei unverändert.' }),
         done: ctx => { const s = ctx.s, e = s.querySelector('ellipse'), g = sv('g', { class: 'dbpop' }); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) box(g, 340 + i * 16, 18 + j * 9 - 30 + 30, 16, 9, j === 0 ? 'fill-y' : 'fill-w', 0); g.setAttribute('transform', 'translate(0 -6)'); s.append(g);
           const env = sv('circle', { r: 6, fill: '#ffc52e' }); s.append(env); let t = 0; gxLoop(ctx, s, dt => { t = (t + dt * .6) % 1; env.setAttribute('cx', 130 + (314 - 130) * t); env.setAttribute('cy', t < .5 ? 31 + (57 - 31) * t * 2 : 57); }); }
+      },
+      {
+        id: 'b10b', pts: 1,
+        q: 'Beispiel: Wie in „Daten fließen“ ist eine Abfrage eine Funktion. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 200, 'Datenfluss: Tabelle BUCH und eine Bedingung gehen in die Abfrage, heraus kommt eine Ergebnistabelle');
+          const g1 = zg(s); rnode(g1, 70, 26, 120, 'BUCH'); rnode(g1, 70, 76, 120, 'Bedingung'); mtx(g1, 10, 108, 'Jahr < 2019 OR Seiten < 200', 'dim', 'start', 12);
+          const g2 = zg(s); arrow(g2, 130, 26, 186, 44, 'w'); arrow(g2, 130, 76, 186, 58, 'w'); g2.append(sv('ellipse', { class: 'fill-y', cx: 234, cy: 51, rx: 48, ry: 24 })); tx(g2, 234, 56, 'Abfrage', 'ink');
+          const g3 = zg(s); arrow(g3, 282, 51, 330, 51, 'w'); rnode(g3, 372, 51, 80, 'Tabelle', 'y'); arrow(g3, 372, 70, 372, 116, 'y', 7);
+          table2(g3, 110, 120, ['Titel', 'Jahr', 'Seiten'], [['Der Kiesel-Code', '2022', '180'], ['Wolkenpost', '2018', '320']], { w: [150, 70, 80], rh: 24 });
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Eingabewerte der Abfrage: die Tabelle BUCH und die Bedingung Jahr < 2019 OR Seiten < 200.' },
+            { zeige: [g2], t: 'Die Abfrage prüft jede Zeile. Mit OR genügt es, wenn ein Teil der Bedingung wahr ist.' },
+            { zeige: [g3], t: 'Der Ausgabewert ist wieder eine Tabelle: Der Kiesel-Code hat unter 200 Seiten, Wolkenpost ist von 2018.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Eine <b>Abfrage</b> ist eine Funktion: Eingabe sind Tabelle und Bedingungen, Ausgabewert ist eine <b>Ergebnistabelle</b>.' })
       },
       {
         id: 'b11', pts: 2,
