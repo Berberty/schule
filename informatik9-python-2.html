@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3250,6 +3260,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3449,6 +3461,9 @@ BLOCKS = ['Vergleichen', 'if, elif, else', 'and, or, not'];
 const P = (...l) => pyJ(l.join('\n'));
 const show = (src, o = {}) => ctx => pyStage(ctx, src, o);
 const reveal = ctx => ctx.py && ctx.py.reveal();
+/* Beispiel zum Durchtippen (07.12.2026) */
+const bsp = (src, sag, o = {}) => ctx => pyStage(ctx, src, Object.assign({ lh: 20, fs: 13.5, sag: sagNach(sag) }, o));
+const Jx = (...l) => l.join('\n');
 const con = (rows, goal) => ctx => { ctx.con = pyConsole(ctx, { rows, goal }); return ctx.con; };
 const val = (re, name, out, rep) => ({ sub: [[re, rep]], out: [out], name });
 function HERO(host) {
@@ -3474,6 +3489,16 @@ const COURSE = [
         done: reveal
       },
       {
+        id: 'e1b', pts: 1,
+        q: 'Beispiel: Vergleiche liefern wahr oder falsch. Tippe dich durch.',
+        scene: bsp(P('a = 4', 'print(a > 3)', 'print(a == 5)', 'print(a != 5)'), [
+          ['a = 4', 'a hat den Wert 4.'],
+          ['a > 3', '4 > 3 ist wahr. Ausgabe: ' + PJ('True', 'true') + '.'],
+          ['a == 5', '== vergleicht: 4 == 5 ist falsch. Ausgabe: ' + PJ('False', 'false') + '.'],
+          ['a != 5', '!= heißt „ungleich“: 4 != 5 ist wahr. Ausgabe: ' + PJ('True', 'true') + '.']]),
+        ui: Task.zeig({ ok: 'Ein Vergleich liefert einen Wahrheitswert. <code>==</code> vergleicht, ein einzelnes <code>=</code> weist zu.' })
+      },
+      {
         id: 'e2', pts: 2,
         q: 'Ein Gleichheitszeichen weist zu, zwei vergleichen. Ordnet zu.',
         ui: Task.classify({ cats: ['Zuweisung', 'Vergleich'],
@@ -3492,6 +3517,16 @@ const COURSE = [
         ui: Task.mc({ opts: [{ t: CODE('Silber'), ok: true }, { t: CODE('Gold') }, { t: CODE('Silber') + ' und ' + CODE('Bronze') }],
           ok: PJ('17 >= 20 ist falsch, 17 >= 15 ist wahr: Python gibt Silber aus und überspringt den Rest. else läuft nur, wenn kein Zweig davor zutrifft.', '17 >= 20 ist falsch, 17 >= 15 ist wahr: Java gibt Silber aus und überspringt den Rest. else läuft nur, wenn kein Zweig davor zutrifft.') }),
         done: reveal
+      },
+      {
+        id: 'e3b', pts: 1,
+        q: 'Beispiel: Der erste passende Zweig gewinnt. Tippe dich durch.',
+        scene: bsp(P('punkte = 14', 'if punkte >= 20:', '    print("Gold")', 'elif punkte >= 10:', '    print("Silber")', 'else:', '    print("Bronze")'), [
+          ['punkte = 14', 'punkte hat den Wert 14.'],
+          ['punkte >= 20', '14 >= 20 ist falsch. Weiter zum nächsten Zweig.'],
+          ['punkte >= 10', '14 >= 10 ist wahr. Dieser Zweig gewinnt.'],
+          ['Silber', 'Ausgabe: Silber. Der else-Zweig wird übersprungen, weil schon ein Zweig gepasst hat.']]),
+        ui: Task.zeig({ ok: PJ('<code>if</code>, <code>elif</code>, <code>else</code>', '<code>if</code>, <code>else if</code>, <code>else</code>') + ': Die Bedingungen werden von oben geprüft. Nur der erste wahre Zweig läuft.' })
       },
       {
         id: 'e4', pts: 2,
@@ -3524,6 +3559,17 @@ const COURSE = [
         ui: Task.mc({ opts: [{ t: CODE(PJ('False', 'false')) + ', ' + CODE(PJ('True', 'true')), ok: true }, { t: CODE(PJ('True', 'true')) + ', ' + CODE(PJ('True', 'true')) }, { t: CODE(PJ('False', 'false')) + ', ' + CODE(PJ('False', 'false')) }],
           ok: PJ('or ist wahr, wenn mindestens ein Teil wahr ist: hier keiner. and ist nur wahr, wenn beide Teile wahr sind: 15 ≥ 12 und 15 < 18.', '|| ist wahr, wenn mindestens ein Teil wahr ist: hier keiner. && ist nur wahr, wenn beide Teile wahr sind: 15 ≥ 12 und 15 < 18.') }),
         done: reveal
+      },
+      {
+        id: 'e6b', pts: 1,
+        q: 'Beispiel: Bedingungen verknüpfen. Tippe dich durch.',
+        scene: bsp(P('alter = 13', 'begleitet = False', 'print(alter >= 12 and alter < 16)', 'print(alter < 12 or begleitet)', 'print(not begleitet)'), [
+          ['alter = 13', 'alter ist 13.'],
+          ['begleitet =', 'begleitet ist ' + PJ('False', 'false') + ': ohne Begleitung.'],
+          [/12 (and|&&)/, PJ('and', '&&') + ': Beide Teile müssen wahr sein. 13 >= 12 und 13 < 16 stimmen: ' + PJ('True', 'true') + '.'],
+          [/(or|\|\|) begleitet/, PJ('or', '||') + ': Ein wahrer Teil genügt. Hier ist keiner wahr: ' + PJ('False', 'false') + '.'],
+          [/(not |!)begleitet/, PJ('not', '!') + ' dreht den Wert um: aus ' + PJ('False', 'false') + ' wird ' + PJ('True', 'true') + '.']]),
+        ui: Task.zeig({ ok: PJ('<code>and</code>: beide wahr. <code>or</code>: mindestens einer wahr. <code>not</code>: umdrehen.', '<code>&&</code>: beide wahr. <code>||</code>: mindestens einer wahr. <code>!</code>: umdrehen.') })
       },
       {
         id: 'e7', pts: 2,

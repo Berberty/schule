@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3250,6 +3260,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3477,6 +3489,9 @@ function tbCellText(s, r, c) { const [x, y, w, h] = tbCellXY(s, r, c), cx = x + 
 function tbSet(s, r, c, v, cls) { const t = tbCellText(s, r, c); if (!t) return; t.textContent = String(v); t.setAttribute('class', 't ' + (cls || 'y sm')); t.classList.add('tbpop'); }
 function tbFrame(s, r1, c1, r2, c2, col) { const [x, y] = tbCellXY(s, r1, c1), [x2, y2, w2, h2] = tbCellXY(s, r2, c2), e = sv('rect', { x: x + 1.5, y: y + 1.5, width: x2 + w2 - x - 3, height: y2 + h2 - y - 3, rx: 3, fill: 'none', stroke: col || '#ffc52e', 'stroke-width': 2.5, class: 'tbants' }); s.append(e); return e; }
 function tbMid(s, r, c) { const [x, y, w, h] = tbCellXY(s, r, c); return [x + w / 2, y + h / 2]; }
+/* Beispiele: Zelle mit neuem Inhalt als eigene Gruppe (für zeigTeile) */
+function tbZelle(s, r, c, t, cls) { const [x, y, w, h] = tbCellXY(s, r, c), g = zg(s); box(g, x + 1, y + 1, w - 2, h - 2, 'tile on', 0); mtx(g, x + w / 2, y + h * .68, t, cls || 'y', 'middle', 12.5); return g; }
+function tbRahmen(s, r1, c1, r2, c2) { const g = zg(s); g.append(tbFrame(s, r1, c1, r2, c2)); return g; }
 function tbFlowTxt(s, t) { return [...s.querySelectorAll('text')].find(e => e.textContent === t); }
 function HERO(host) {
   const s = sv('svg', { viewBox: '0 0 420 160', class: 'board fd', role: 'img', 'aria-label': 'Datenflussdiagramm: Preis und Anzahl fließen in die Funktion produkt, das Ergebnis und ein Gutschein in die Funktion differenz; die Werte wandern als Kärtchen mit' }); host.append(s);
@@ -3509,6 +3524,22 @@ const COURSE = [
         done: ctx => { const s = ctx.s, q = tbFlowTxt(s, '?'), e = s.querySelector('ellipse'); tbTok(ctx, s, 6, [[130, 35], [184, 60]], .1, .9); tbTok(ctx, s, 4, [[130, 85], [184, 60]], .1, .9, () => { tbBump(e); tbTok(ctx, s, 24, [[276, 60], [316, 60]], .3, .7, () => { q.textContent = '24'; q.setAttribute('class', 't y'); q.classList.add('tbpop'); }); }); }
       },
       {
+        id: 't1b', pts: 1,
+        q: 'Beispiel: Die Funktion differenz, Teil für Teil. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 160, 'Datenfluss: 9 und 4 gehen in die Funktion differenz, heraus kommt 5; darunter die Schreibweise differenz(9; 4) = 5');
+          const g1 = zg(s); rnode(g1, 60, 30, 96, '9'); rnode(g1, 60, 84, 96, '4');
+          const g2 = zg(s); arrow(g2, 108, 30, 162, 50, 'w'); arrow(g2, 108, 84, 162, 64, 'w'); g2.append(sv('ellipse', { class: 'fill-y', cx: 212, cy: 57, rx: 50, ry: 24 })); tx(g2, 212, 62, 'differenz', 'ink sm');
+          const g3 = zg(s); arrow(g3, 262, 57, 304, 57, 'w'); rnode(g3, 350, 57, 80, '5', 'y');
+          const g4 = zg(s); mtx(g4, 210, 132, 'differenz(9; 4) = 5', 'y', 'middle', 18); tx(g4, 210, 154, 'Name · Eingabewerte · Funktionswert', 'dim sm');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Zwei Eingabewerte: 9 und 4.' },
+            { zeige: [g2], t: 'Sie gehen in die Funktion differenz. Ihr Name sagt, was sie tut.' },
+            { zeige: [g3], t: 'Heraus kommt genau ein Ausgabewert, der Funktionswert: 9 − 4 = 5.' },
+            { zeige: [g4], t: 'Kurz geschrieben: differenz(9; 4) = 5. In der Klammer stehen die Eingabewerte, getrennt durch ein Semikolon.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Eine <b>Funktion</b> hat einen Namen, Eingabewerte in der Klammer und genau einen <b>Funktionswert</b>.' })
+      },
+      {
         id: 't2', pts: 3,
         q: 'Ordne die Teile der Funktion summe(3; 5) = 8 zu.',
         scene: ctx => { const s = (ctx => { const s = board(ctx, 420, 80, 'Die Funktion summe mit den Eingabewerten 3 und 5 und dem Funktionswert 8'); mtx(s, 210, 48, 'summe(3; 5) = 8', 'y', 'middle', 24); return s; })(ctx); ctx.s = s; return s; },
@@ -3522,7 +3553,7 @@ const COURSE = [
         q: 'Aus 12 und 4 wird 3. Welche Funktion ist das?',
         scene: ctx => { const s = (ctx => { const s = board(ctx, 420, 120, 'Eingaben 12 und 4, Ausgabe 3'); flow(s, ['12', '4'], '?', '3', { y: 18 }); return s; })(ctx); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: CODE('quotient'), ok: true }, { t: CODE('differenz') }, { t: CODE('produkt') }],
-          ok: '12 : 4 = 3. Die Differenz wäre 8, das Produkt 48.' }),
+          ok: 'quotient(12; 4) = 3. Die Differenz wäre 8, das Produkt 48.' }),
         done: ctx => { const s = ctx.s, f = tbFlowTxt(s, '?'), e = s.querySelector('ellipse'); f.textContent = 'quotient'; f.classList.add('tbpop'); tbTok(ctx, s, 12, [[130, 35], [184, 60]], .5, .9); tbTok(ctx, s, 4, [[130, 85], [184, 60]], .5, .9, () => { tbBump(e); tbTok(ctx, s, 3, [[276, 60], [316, 60]], .3, .7); }); }
       }
     ]
@@ -3536,6 +3567,23 @@ const COURSE = [
         scene: ctx => { const s = board(ctx, 420, 110, 'Rechteck 3 cm mal 2 cm'); box(s, 120, 20, 180, 72, 'tile on', 2); tx(s, 210, 14, '3 cm', 'sm'); tx(s, 330, 60, '2 cm', 'sm'); ctx.s = s; return s; },
         ui: Task.num({ v: 10, sym: 'u in cm', nopm: true, ph: '?', ok: '3 + 2 + 3 + 2 = 10 cm. Gleich rechnet ein Datenflussdiagramm genau das.' }),
         done: ctx => tbTok(ctx, ctx.s, '…', [[120, 20], [300, 20], [300, 92], [120, 92], [120, 20]], .1, 2.4, () => { const t = tx(ctx.s, 210, 62, 'u = 10 cm', 'y'); t.classList.add('tbpop'); })
+      },
+      {
+        id: 't3b', pts: 1,
+        q: 'Beispiel: Zwei Funktionen hintereinander. Drei Hefte zu 2 € und 4 € Versand: Was kostet alles? Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 172, 'Datenfluss: Anzahl 3 und Preis 2 in produkt, das Ergebnis 6 und Versand 4 in summe, heraus kommt 10');
+          rnode(s, 56, 30, 92, 'Anzahl 3'); rnode(s, 56, 80, 92, 'Preis 2'); rnode(s, 56, 130, 92, 'Versand 4');
+          arrow(s, 102, 30, 140, 50, 'w'); arrow(s, 102, 80, 140, 62, 'w'); s.append(sv('ellipse', { class: 'fill-y', cx: 182, cy: 56, rx: 42, ry: 21 })); tx(s, 182, 61, 'produkt', 'ink sm');
+          arrow(s, 224, 56, 264, 86, 'w'); arrow(s, 102, 130, 264, 104, 'w'); s.append(sv('ellipse', { class: 'fill-y', cx: 306, cy: 96, rx: 42, ry: 21 })); tx(s, 306, 101, 'summe', 'ink sm');
+          arrow(s, 348, 96, 384, 96, 'w'); const q = tx(s, 400, 102, '?', 'y'); const E = s.querySelectorAll('ellipse');
+          const g1 = zg(s); tx(g1, 244, 64, '6', 'y'); const g3 = zg(s); mtx(g3, 210, 166, 'summe(produkt(3; 2); 4) = 10', 'g', 'middle', 13);
+          zeigTeile(ctx, [
+            { zeige: [g1], tu: () => { tbTok(ctx, s, 3, [[102, 30], [140, 50]], 0, .7); tbTok(ctx, s, 2, [[102, 80], [140, 62]], 0, .7, () => tbBump(E[0])); }, t: 'Zuerst rechnet produkt: 3 · 2 = 6.' },
+            { tu: () => { tbTok(ctx, s, 6, [[224, 56], [264, 86]], 0, .8); tbTok(ctx, s, 4, [[102, 130], [264, 104]], 0, 1, () => { tbBump(E[1]); q.textContent = '10'; }); }, t: 'Der Ausgabewert 6 ist ein Eingabewert der nächsten Funktion. Dazu kommen 4 € Versand: summe(6; 4) = 10.' },
+            { zeige: [g3], t: 'In einer Zeile: summe(produkt(3; 2); 4) = 10. Die innere Funktion wird zuerst berechnet.' }],
+            { reset: () => { q.textContent = '?'; } });
+          return s; },
+        ui: Task.zeig({ ok: 'Im <b>Datenflussdiagramm</b> fließt der Ausgabewert einer Funktion als Eingabewert in die nächste.' })
       },
       {
         id: 't4', pts: 2,
@@ -3602,6 +3650,20 @@ const COURSE = [
         done: ctx => { const s = ctx.s; tbFrame(s, 1, 2, 1, 2, '#7fb0ff'); tbFrame(s, 1, 3, 1, 3, '#4fd494'); const [x, y] = tbMid(s, 1, 2), [x2, y2] = tbMid(s, 1, 3), [x3, y3] = tbMid(s, 1, 4); tbTok(ctx, s, 2, [[x, y], [x3, y3]], .4, .9, null, '#7fb0ff'); tbTok(ctx, s, 6, [[x2, y2], [x3, y3]], .4, .9, () => tbSet(s, 1, 4, 12), '#4fd494'); }
       },
       {
+        id: 't6b', pts: 1,
+        q: 'Beispiel: Eine Formel rechnet in der Tabelle. Tippe dich durch.',
+        scene: ctx => { const s = sheet(ctx, ['A', 'B', 'C', 'D'], [['Artikel', 'Preis', 'Anzahl', 'Betrag'], ['Heft', '2', '3', ''], ['Stift', '1', '4', ''], ['Summe', '', '', '']], { w: [28, 110, 88, 88, 90], label: 'Tabellenblatt mit Preis und Anzahl; in Spalte D entstehen Formeln und ihre Werte' });
+          const r1 = tbRahmen(s, 1, 2, 1, 3), f1 = tbZelle(s, 1, 4, '=B2*C2'), v1 = tbZelle(s, 1, 4, '6'), v2 = tbZelle(s, 2, 4, '4'), f3 = tbZelle(s, 3, 4, '=SUMME(D2:D3)', 'y'), r3 = tbRahmen(s, 1, 4, 2, 4), v3 = tbZelle(s, 3, 4, '10');
+          zeigTeile(ctx, [
+            { zeige: [r1], t: 'Der Preis steht in B2, die Anzahl in C2.' },
+            { zeige: [f1], t: 'In D2 steht die Formel =B2*C2. Sie beginnt mit einem Gleichheitszeichen und nennt Zellen statt Zahlen.' },
+            { weg: [r1, f1], zeige: [v1, v2], t: 'Die Tabellenkalkulation rechnet 2 · 3 = 6 und zeigt in der Zelle das Ergebnis. Für den Stift gibt es 4.' },
+            { zeige: [f3, r3], t: 'In D4 steht =SUMME(D2:D3). D2:D3 ist der Bereich von D2 bis D3.' },
+            { weg: [f3, r3], zeige: [v3], t: 'Die Summe ist 6 + 4 = 10. Ändert sich ein Preis, rechnet die Tabelle alles neu.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Eine <b>Formel</b> beginnt mit <code>=</code> und rechnet mit Zellbezügen wie B2. Ein <b>Bereich</b> wie D2:D3 umfasst alle Zellen dazwischen.' })
+      },
+      {
         id: 't7', pts: 2,
         q: 'In D5 steht =SUMME(D2:D4). Welcher Wert erscheint?',
         scene: ctx => { const s = (ctx => sheet(ctx, ['A', 'B', 'C', 'D'], [['Artikel', 'Preis', 'Anzahl', 'Betrag'], ['Heft', '2', '6', '12'], ['Stift', '3', '5', '15'], ['Mappe', '4', '2', '8'], ['', '', 'gesamt', '?']], { sel: ['4,4'], w: [28, 110, 88, 88, 90] }))(ctx); ctx.s = s; return s; },
@@ -3630,6 +3692,21 @@ const COURSE = [
         ui: Task.mc({ opts: [{ t: CODE('=B3*C3'), ok: true }, { t: CODE('=B2*C2') }, { t: CODE('=C3*D3') }],
           ok: 'Relative Bezüge wandern mit: eine Zeile tiefer, also B3 und C3. Darum genügt es, eine Formel einmal zu schreiben.' }),
         done: ctx => { const s = ctx.s, [x, y] = tbMid(s, 1, 4), [x2, y2] = tbMid(s, 2, 4); tbTok(ctx, s, '=B2*C2', [[x, y], [x2, y2]], .3, 1, () => { tbSet(s, 2, 4, '=B3*C3'); tbFrame(s, 2, 2, 2, 3, '#7fb0ff'); }); }
+      },
+      {
+        id: 't9b', pts: 1,
+        q: 'Beispiel: Formeln kopieren, mit und ohne $. Tippe dich durch.',
+        scene: ctx => { const s = sheet(ctx, ['A', 'B', 'C', 'D', 'E'], [['Ware', 'Preis €', 'in Cent', 'Faktor:', '100'], ['Heft', '2', '', '', ''], ['Mappe', '3,5', '', '', '']], { w: [28, 66, 60, 112, 70, 64], label: 'Preise in Euro werden mit dem Faktor in E1 in Cent umgerechnet' });
+          const a = tbZelle(s, 1, 3, '=B2*E1'), a2 = tbZelle(s, 1, 3, '200', 'y'), b = tbZelle(s, 2, 3, '=B3*E2', 'r'), b2 = tbZelle(s, 2, 3, '0', 'r'), c = tbZelle(s, 1, 3, '=B2*$E$1'), d = tbZelle(s, 2, 3, '=B3*$E$1'), d2 = tbZelle(s, 2, 3, '350', 'y'), rE = tbRahmen(s, 0, 5, 0, 5), rE2 = tbRahmen(s, 1, 5, 1, 5);
+          zeigTeile(ctx, [
+            { zeige: [a, rE], t: 'In C2 steht =B2*E1. In E1 steht der Faktor 100.' },
+            { weg: [a, rE], zeige: [a2, b, rE2], t: 'Die Formel wird nach C3 kopiert. Jeder Bezug wandert eine Zeile mit: aus B2 wird B3, aber auch aus E1 wird E2.' },
+            { weg: [b], zeige: [b2], t: 'E2 ist leer. Das Ergebnis 0 ist falsch.' },
+            { weg: [a2, b2, rE2], zeige: [c, rE], t: 'Das $ hält den Bezug fest: =B2*$E$1. B2 darf wandern, E1 bleibt.' },
+            { zeige: [d], t: 'Kopiert steht in C3 =B3*$E$1: Der relative Bezug B3 ist mitgewandert, der absolute Bezug $E$1 nicht.' },
+            { weg: [d], zeige: [d2], t: 'Jetzt stimmt es: 3,5 · 100 = 350 Cent.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Ein <b>relativer Bezug</b> wie B2 wandert beim Kopieren mit, ein <b>absoluter Bezug</b> wie $E$1 bleibt fest.' })
       },
       {
         id: 't10', pts: 2,
@@ -3661,6 +3738,20 @@ const COURSE = [
         done: ctx => { const s = ctx.s; s.setAttribute('viewBox', '0 0 420 112'); tbFrame(s, 1, 2, 1, 2); const q = tx(s, 210, 104, '42 ≥ 50?  falsch', 'r sm'); q.classList.add('tbpop'); gxLater(ctx, () => tbSet(s, 1, 3, 'nicht bestanden', 'r sm'), 800); }
       },
       {
+        id: 't12b', pts: 1,
+        q: 'Beispiel: WENN entscheidet zwischen zwei Werten. Tippe dich durch.',
+        scene: ctx => { const s = sheet(ctx, ['A', 'B', 'C'], [['Name', 'Alter', 'volljährig?'], ['Mara', '19', ''], ['Finn', '15', '']], { w: [28, 120, 100, 156], title: 'In C2: =WENN(B2>=18;"ja";"nein")', label: 'In C2 und C3 entscheidet WENN, ob jemand volljährig ist' });
+          const r1 = tbRahmen(s, 1, 2, 1, 2), v1 = tbZelle(s, 1, 3, 'ja', 'g'), r2 = tbRahmen(s, 2, 2, 2, 2), v2 = tbZelle(s, 2, 3, 'nein', 'r');
+          const g4 = zg(s); s.setAttribute('viewBox', '0 0 420 160'); mtx(g4, 210, 150, '=WENN(Bedingung; dann; sonst)', 'y', 'middle', 13);
+          zeigTeile(ctx, [
+            { t: 'Die Formel fragt: Ist das Alter in B2 mindestens 18? Dafür steht B2>=18.' },
+            { zeige: [r1, v1], t: 'Für B2 = 19 ist die Bedingung wahr. Die Zelle zeigt den ersten Wert: ja.' },
+            { weg: [r1], zeige: [r2, v2], t: 'Nach unten kopiert prüft C3 die Zelle B3 = 15. Die Bedingung ist falsch, die Zelle zeigt den zweiten Wert: nein.' },
+            { weg: [r2], zeige: [g4], t: 'Aufbau: zuerst die Bedingung, dann der Wert, wenn sie wahr ist, dann der Wert, wenn sie falsch ist. Ein Semikolon trennt die Teile.' }]);
+          return s; },
+        ui: Task.zeig({ ok: '<code>=WENN(Bedingung; dann; sonst)</code>: Ist die Bedingung wahr, erscheint der erste Wert, sonst der zweite.' })
+      },
+      {
         id: 't13', pts: 2,
         q: 'Ab 100 € Einkaufswert gibt es 10 € Rabatt, sonst keinen. Ergänze die Formel für C2.',
         scene: ctx => { const s = (ctx => { const s = sheet(ctx, ['A', 'B', 'C'], [['Kunde', 'Einkauf', 'Rabatt'], ['Nora', '120', '?']], { sel: ['1,3'], w: [28, 120, 120, 136] }); return s; })(ctx); ctx.s = s; return s; },
@@ -3682,6 +3773,19 @@ const COURSE = [
           ok: 'MAX liefert den größten Wert im Bereich, MIN den kleinsten. Hier: 15.' }),
         done: ctx => { const s = ctx.s, V = [12, 7, 15, 9], [x0, y0, w, h] = tbCellXY(s, 1, 2), cur = sv('rect', { x: x0 + 1.5, y: y0 + 1.5, width: w - 3, height: h - 3, rx: 3, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.5 }); cur.style.transition = 'y .35s'; s.append(cur); let best = 0;
           V.forEach((v, i) => gxLater(ctx, () => { cur.setAttribute('y', tbCellXY(s, 1 + i, 2)[1] + 1.5); if (v > best) { best = v; tbSet(s, 5, 2, best); } }, 300 + i * 600)); }
+      },
+      {
+        id: 't14b', pts: 1,
+        q: 'Beispiel: MAX, MIN und ANZAHL werten einen Bereich aus. Tippe dich durch.',
+        scene: ctx => { const s = sheet(ctx, ['A', 'B', 'C'], [['Name', 'Weite in m', 'Auswertung'], ['Ada', '3,8', ''], ['Ben', '4,1', ''], ['Cem', '', ''], ['Dana', '3,5', '']], { w: [28, 110, 110, 156], label: 'Weitsprung: vier Namen, drei Weiten; rechts entstehen die Auswertungen' });
+          const R = tbRahmen(s, 1, 2, 4, 2), m1 = tbZelle(s, 1, 3, '=MAX(B2:B5) → 4,1'), m2 = tbZelle(s, 2, 3, '=MIN(B2:B5) → 3,5'), m3 = tbZelle(s, 3, 3, '=ANZAHL(B2:B5) → 3'), m4 = tbZelle(s, 4, 3, '=C2−C3 → 0,6', 'g');
+          zeigTeile(ctx, [
+            { zeige: [R, m1], t: 'MAX sucht im Bereich B2:B5 den größten Wert: 4,1.' },
+            { zeige: [m2], t: 'MIN sucht den kleinsten Wert: 3,5.' },
+            { zeige: [m3], t: 'ANZAHL zählt die Zellen mit Zahlen. Cem ist nicht gesprungen, seine leere Zelle zählt nicht: 3.' },
+            { weg: [R], zeige: [m4], t: 'Mit den Ergebnissen lässt sich weiterrechnen: Der Abstand zwischen bestem und schwächstem Sprung ist 4,1 − 3,5 = 0,6 m.' }]);
+          return s; },
+        ui: Task.zeig({ ok: '<b>MAX</b>, <b>MIN</b> und <b>ANZAHL</b> sind vordefinierte Funktionen. Eingabe ist ein Bereich, heraus kommt ein Wert.' })
       },
       {
         id: 't15', pts: 2,

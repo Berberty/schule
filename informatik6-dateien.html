@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3250,6 +3260,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3446,6 +3458,9 @@ const PY = (() => {
 /* ===================== Die Stationen: Informatik 6, Dateisystem ===================== */
 BLOCKS = ['Dateien und Ordner', 'Bäume und Pfade'];
 /* Verzeichnisbaum: [Name, Vorgänger-Index, Art o/d, x, y] */
+/* zweiter Baum für die Beispiele */
+const TREE2 = [['Ferien', -1, 'o', 210, 26], ['Fotos', 0, 'o', 90, 86], ['Texte', 0, 'o', 330, 86], ['see.jpg', 1, 'd', 46, 146], ['berg.jpg', 1, 'd', 134, 146], ['reise.txt', 2, 'd', 330, 146], ['karte.png', 0, 'd', 210, 86]];
+function dtFarbe(s, is, an) { is.forEach(i => s.nodes[i].querySelector('path').setAttribute('fill', `url(#${s._dt}${an ? 'y' : s.T[i][2] === 'o' ? 'o' : 'd'})`)); }
 const TREE = [['Schule', -1, 'o', 210, 26], ['Mathe', 0, 'o', 80, 86], ['Deutsch', 0, 'o', 190, 86], ['Kunst', 0, 'o', 290, 86], ['heft.txt', 1, 'd', 40, 146], ['test.pdf', 1, 'd', 118, 146], ['gedicht.txt', 2, 'd', 200, 146], ['plan.png', 0, 'd', 375, 86]];
 /* ---------- Bewegte Bilder für „Ordnung im Rechner“ (4.12.2026): Ordner mit Verlauf und Lasche, Dateien mit Eselsohr und Endungsfarbe ---------- */
 let DT = 0;
@@ -3506,6 +3521,31 @@ const COURSE = [
     block: 0, title: 'Datei und Ordner', sub: 'Zwei Klassen',
     steps: [
       {
+        id: 'r2', pts: 1, ein: 1,
+        q: 'Wie in „Objekte überall“: Auch eine Datei ist ein Objekt, ihre Objektkarte zeigt die Attribute. Was verrät die Endung?',
+        scene: ctx => { const s = board(ctx, 420, 130, 'Eine Datei ausflug.jpg und ihre Objektkarte'); const id = dtDefs(s);
+          const g = sv('g'); g.append(sv('path', { d: 'M22 22h62l14 14v74h-76z', fill: `url(#${id}d)`, filter: `url(#${id}f)` }), sv('path', { d: 'M84 22v14h14', fill: '#aab6d4' }), sv('rect', { x: 30, y: 44, width: 60, height: 46, rx: 3, fill: '#5486e6' }), sv('path', { d: 'M30 90l18-24l12 14l10-10l20 20z', fill: '#2fa968' }), sv('circle', { cx: 78, cy: 56, r: 5, fill: '#ffc52e' })); tx(g, 60, 104, 'ausflug.jpg', 'ink sm'); s.append(g);
+          objCard(s, 140, 10, 240, 'ausflug', 'DATEI', ['Name = ausflug', 'Endung = jpg', 'Größe = 2 MB']); return s; },
+        ui: Task.mc({ opts: [{ t: 'Welche Art von Inhalt die Datei hat, hier ein Foto', ok: true }, { t: 'In welchem Ordner die Datei liegt' }, { t: 'Wie groß die Datei ist' }],
+          ok: 'Die Endung sagt, welches Programm die Datei öffnen kann: jpg steht für ein Foto, also eine Pixelgrafik.' })
+      },
+      {
+        id: 'r2b', pts: 1,
+        q: 'Beispiel: Datei und Ordner. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 160, 'Die Datei brief.txt und der Ordner Deutsch mit ihren Objektkarten; dann wandert die Datei in den Ordner');
+          const f = fileI(s, 70, 40, 'brief.txt'), o = folder(s, 70, 116, 'Deutsch');
+          const g1 = zg(s); objCard(g1, 150, 6, 260, 'brief', 'DATEI', ['Name = brief', 'Endung = txt']);
+          const g2 = zg(s); objCard(g2, 150, 96, 260, 'deutsch', 'ORDNER', ['Name = Deutsch']);
+          const g3 = zg(s); tx(g3, 70, 154, 'enthält brief.txt', 'y sm');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Eine Datei trägt einen Inhalt, hier einen Text. Ihre Attribute sind zum Beispiel Name und Endung.' },
+            { zeige: [g2], t: 'Ein Ordner hat keine Endung. Er ist ein Behälter für Dateien.' },
+            { weg: [g1], zeige: [g3], tu: () => { f.style.transform = 'translate(0px,70px) scale(.5)'; f.style.opacity = .0; }, t: 'Die Datei kommt in den Ordner: Der Ordner Deutsch enthält jetzt brief.txt.' }],
+            { reset: () => { f.style.transform = ''; f.style.opacity = 1; } });
+          return s; },
+        ui: Task.zeig({ ok: 'Im Dateisystem gibt es zwei Klassen: <b>DATEI</b> mit Inhalt und Endung, <b>ORDNER</b> als Behälter für Dateien.' })
+      },
+      {
         id: 'r1', pts: 2,
         q: 'Im Dateisystem gibt es zwei Klassen: DATEI und ORDNER. Was ist was?',
         scene: ctx => { const s = board(ctx, 420, 100, 'Ein Ordner und eine Datei. Tippe den Ordner an, dann öffnet er sich.'); const f = folder(s, 130, 52, 'ORDNER'); fileI(s, 290, 52, 'DATEI');
@@ -3515,15 +3555,6 @@ const COURSE = [
         ui: Task.classify({ cats: ['Datei', 'Ordner'],
           items: [{ t: 'aufsatz.txt', a: 0 }, { t: 'Mathematik', a: 1 }, { t: 'ausflug.jpg', a: 0 }, { t: 'Fotos', a: 1 }],
           ok: 'Dateien tragen Inhalte und meist eine Endung nach dem Punkt. Ordner sortieren Dateien und andere Ordner.' })
-      },
-      {
-        id: 'r2', pts: 1, ein: 1,
-        q: 'Die Objektkarte zeigt die Attribute einer Datei. Was verrät die Endung?',
-        scene: ctx => { const s = board(ctx, 420, 130, 'Eine Datei ausflug.jpg und ihre Objektkarte'); const id = dtDefs(s);
-          const g = sv('g'); g.append(sv('path', { d: 'M22 22h62l14 14v74h-76z', fill: `url(#${id}d)`, filter: `url(#${id}f)` }), sv('path', { d: 'M84 22v14h14', fill: '#aab6d4' }), sv('rect', { x: 30, y: 44, width: 60, height: 46, rx: 3, fill: '#5486e6' }), sv('path', { d: 'M30 90l18-24l12 14l10-10l20 20z', fill: '#2fa968' }), sv('circle', { cx: 78, cy: 56, r: 5, fill: '#ffc52e' })); tx(g, 60, 104, 'ausflug.jpg', 'ink sm'); s.append(g);
-          objCard(s, 140, 10, 240, 'ausflug', 'DATEI', ['Name = ausflug', 'Endung = jpg', 'Größe = 2 MB']); return s; },
-        ui: Task.mc({ opts: [{ t: 'Welche Art von Inhalt die Datei hat, hier ein Foto', ok: true }, { t: 'In welchem Ordner die Datei liegt' }, { t: 'Wie groß die Datei ist' }],
-          ok: 'Die Endung sagt, welches Programm die Datei öffnen kann: jpg steht für ein Foto, also eine Pixelgrafik.' })
       },
       {
         id: 'r3', pts: 3,
@@ -3554,6 +3585,19 @@ const COURSE = [
           [[330, 34, 1], [334, 38, .62], [337, 41, .36]].forEach(([x, y, k], i) => gxLater(ctx, () => { const w = sv('g', { transform: `translate(${x} ${y}) scale(${k})` }); ctx.s.append(w); const f = folder(w, 0, 0, '', i === 2); f.classList.add('dtpop'); }, 200 + i * 450)); }
       },
       {
+        id: 's1b', pts: 1,
+        q: 'Beispiel: Dateien zählen, Ordner für Ordner. Tippe dich durch.',
+        scene: ctx => { const s = drawTree(ctx, { tree: TREE2, label: 'Verzeichnisbaum Ferien mit den Ordnern Fotos und Texte; die Dateien werden der Reihe nach gezählt' }), z = tx(s, 412, 20, '', 'y', 'end');
+          zeigTeile(ctx, [
+            { tu: () => { dtFarbe(s, [3, 4], 1); z.textContent = '2'; }, t: 'Du öffnest den Ordner Fotos: Darin liegen 2 Dateien.' },
+            { tu: () => { dtFarbe(s, [5], 1); z.textContent = '2 + 1'; }, t: 'Im Ordner Texte liegt 1 Datei.' },
+            { tu: () => { dtFarbe(s, [6], 1); z.textContent = '2 + 1 + 1'; }, t: 'Direkt im Ordner Ferien liegt noch karte.png. Sie wird leicht übersehen.' },
+            { tu: () => { z.textContent = '2 + 1 + 1 = 4'; }, t: 'Zusammen 4 Dateien. Jeder Ordner wird geöffnet, auch der oberste.' }],
+            { reset: () => { dtFarbe(s, [3, 4, 5, 6], 0); z.textContent = ''; } });
+          return s; },
+        ui: Task.zeig({ ok: 'Beim Zählen öffnest du <b>jeden Ordner</b> und zählst auch die Dateien, die direkt im obersten Ordner liegen.' })
+      },
+      {
         id: 's2', pts: 2,
         q: 'Wie viele Dateien liegen insgesamt im Ordner Schule und seinen Unterordnern?',
         scene: ctx => { const s = drawTree(ctx); ctx.s = s; return s; },
@@ -3573,6 +3617,22 @@ const COURSE = [
         scene: ctx => { const s = drawTree(ctx, { hl: [0] }); ctx.s = s; return s; },
         ui: Task.num({ v: 3, sym: 'Ordner', nopm: true, ph: '?', ok: 'Mathe, Deutsch und Kunst. Darin liegen wieder Dateien oder weitere Ordner, so wächst der Baum.' }),
         done: ctx => { const s = ctx.s; [1, 2, 3].forEach((i, k) => gxLater(ctx, () => { s.edges[i].setAttribute('class', 'bk y'); s.nodes[i].classList.add('dtpop'); }, 200 + k * 350)); }
+      },
+      {
+        id: 't0b', pts: 1,
+        q: 'Beispiel: Die Fachwörter am Verzeichnisbaum. Tippe dich durch.',
+        scene: ctx => { const s = drawTree(ctx, { tree: TREE2, label: 'Verzeichnisbaum Ferien; nacheinander werden Wurzel, Knoten, Kanten und Blätter markiert' }); s.setAttribute('viewBox', '0 -8 420 180');
+          const pill = (g, x, y, w) => { g.append(sv('rect', { x: x - 30, y: y - 12, width: 60, height: 16, rx: 8, fill: '#ffc52e' })); tx(g, x, y, w, 'ink sm'); };
+          const g1 = zg(s); pill(g1, 300, 22, 'Wurzel'); const g4 = zg(s); pill(g4, 240, 168, 'Blätter');
+          const E = [1, 2, 3, 4, 5, 6], ed = an => E.forEach(i => s.edges[i].setAttribute('class', 'bk ' + (an ? 'y' : 'w')));
+          zeigTeile(ctx, [
+            { zeige: [g1], tu: () => dtFarbe(s, [0], 1), t: 'Ganz oben steht die Wurzel, hier der Ordner Ferien. Der Baum steht auf dem Kopf.' },
+            { tu: () => s.nodes.forEach(n => n.classList.add('dtglow')), t: 'Jeder Ordner und jede Datei ist ein Knoten.' },
+            { tu: () => { s.nodes.forEach(n => n.classList.remove('dtglow')); ed(1); }, t: 'Die Linien heißen Kanten. Sie zeigen, was worin liegt.' },
+            { zeige: [g4], tu: () => { ed(0); dtFarbe(s, [0], 0); dtFarbe(s, [3, 4, 5, 6], 1); }, t: 'Knoten ohne Nachfolger heißen Blätter, hier die vier Dateien. Ein leerer Ordner wäre auch ein Blatt.' }],
+            { reset: () => { dtFarbe(s, [0, 3, 4, 5, 6], 0); ed(0); s.nodes.forEach(n => n.classList.remove('dtglow')); } });
+          return s; },
+        ui: Task.zeig({ ok: '<b>Wurzel</b>: der oberste Ordner. <b>Knoten</b>: jeder Ordner und jede Datei. <b>Kante</b>: Linie zwischen zwei Knoten. <b>Blatt</b>: Knoten ohne Nachfolger.' })
       },
       {
         id: 't1', pts: 3,
@@ -3598,6 +3658,31 @@ const COURSE = [
     block: 1, title: 'Pfade', sub: 'Der Weg zur Datei',
     steps: [
       {
+        id: 'u0', pts: 1, ein: 1,
+        q: 'Im echten Leben: Der Weg zu Raum 104 lautet: Schulhaus, 1. Stock, Raum 104. Womit beginnt der Weg?',
+        scene: ctx => { const s = board(ctx, 420, 140, 'Ein Schulhaus mit zwei Stockwerken; ein Lichtpunkt läuft vom Eingang in den ersten Stock zu Raum 104');
+          box(s, 110, 14, 200, 116, 'tile on', 6); line(s, 110, 72, 310, 72, 'w', 1.5); [0, 1, 2, 3].forEach(i => { box(s, 124 + i * 46, 26, 36, 34, i === 2 ? 'fill-y' : 'tile', 3); box(s, 124 + i * 46, 84, 36, 34, 'tile', 3); });
+          tx(s, 234, 48, '104', 'ink sm'); box(s, 196, 104, 28, 26, 'fill-cu', 3); tx(s, 60, 106, 'Erdgeschoss', 'dim sm'); tx(s, 60, 48, '1. Stock', 'dim sm');
+          const d = sv('circle', { r: 6, fill: '#ffc52e', class: 'dtglow' }); s.append(d); const P = [[210, 136], [210, 120], [300, 100], [300, 66], [234, 66], [234, 50]]; let u = 0;
+          gxLoop(ctx, s, dt => { u = (u + dt * .6) % (P.length + 1); const k = Math.min(P.length - 1, Math.floor(u)), f = Math.min(1, u - k), a = P[k], b = P[Math.min(P.length - 1, k + 1)]; d.setAttribute('cx', a[0] + (b[0] - a[0]) * f); d.setAttribute('cy', a[1] + (b[1] - a[1]) * f); });
+          return s; },
+        ui: Task.mc({ opts: [{ t: 'Mit dem Schulhaus, dem größten Teil', ok: true }, { t: 'Mit Raum 104' }, { t: 'Egal, Hauptsache alle Teile stehen da' }],
+          ok: 'Ein Weg beginnt außen und wird immer genauer. Genauso nennt ein Pfad erst den obersten Ordner, dann die Unterordner, zuletzt die Datei.' })
+      },
+      {
+        id: 'u0b', pts: 1,
+        q: 'Beispiel: Der Pfad zu einer Datei. Tippe dich durch.',
+        scene: ctx => { const s = drawTree(ctx, { tree: TREE2, label: 'Verzeichnisbaum Ferien; der Pfad zu berg.jpg entsteht Teil für Teil' }), p = mtx(s, 300, 168, '', 'y', 'middle', 13);
+          zeigTeile(ctx, [
+            { tu: () => { dtFarbe(s, [0], 1); p.textContent = '/Ferien'; }, t: 'Der Pfad beginnt bei der Wurzel: /Ferien.' },
+            { tu: () => { dtFarbe(s, [1], 1); s.edges[1].setAttribute('class', 'bk y'); p.textContent = '/Ferien/Fotos'; }, t: 'Dann folgt der Ordner, in dem die Datei liegt: Fotos.' },
+            { tu: () => { dtFarbe(s, [4], 1); s.edges[4].setAttribute('class', 'bk y'); p.textContent = '/Ferien/Fotos/berg.jpg'; }, t: 'Zuletzt kommt die Datei selbst: berg.jpg.' },
+            { t: 'Zwischen den Namen steht immer ein Schrägstrich /. Der Pfad ist die Adresse der Datei.' }],
+            { reset: () => { dtFarbe(s, [0, 1, 4], 0); [1, 4].forEach(i => s.edges[i].setAttribute('class', 'bk w')); p.textContent = ''; } });
+          return s; },
+        ui: Task.zeig({ ok: 'Ein <b>Pfad</b> nennt alle Ordner von der Wurzel bis zur Datei, getrennt durch /: <code>/Ferien/Fotos/berg.jpg</code>.' })
+      },
+      {
         id: 'u1', pts: 2,
         q: 'Ein Pfad nennt alle Ordner von der Wurzel bis zur Datei, getrennt durch /. Ergänze den Pfad zu gedicht.txt.',
         scene: ctx => { const s = drawTree(ctx, { path: [0, 2, 6] }); const dot = sv('circle', { r: 5, fill: '#ffc52e', class: 'dtglow' }); s.append(dot); const P = [0, 2, 6].map(i => [s.T[i][3], s.T[i][4]]); let u = 0;
@@ -3607,7 +3692,7 @@ const COURSE = [
           ok: '/Schule/Deutsch/gedicht.txt: Wurzel, Unterordner, Datei. Der Pfad ist die Adresse der Datei.' })
       },
       {
-        id: 'u2', pts: 1, ein: 1,
+        id: 'u2', pts: 1,
         q: 'Welcher Pfad führt zu test.pdf?',
         scene: ctx => { const s = drawTree(ctx, { hl: [5] }); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: CODE('/Schule/Mathe/test.pdf'), ok: true }, { t: CODE('/Mathe/Schule/test.pdf') }, { t: CODE('/Schule/test.pdf') }],

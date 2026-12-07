@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3250,6 +3260,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3444,7 +3456,7 @@ const PY = (() => {
 
 //{"klasse":6,"titel":"Objekte überall","h1":"Objekte <span>überall</span>","lb":"Lernbereich 2.1","key":"informatik6-objekte","lead":"Texte, Bilder, Diagramme und Töne tragen Information. Eine Grafik besteht aus Objekten mit Attributen, und Methoden ändern ihre Werte: So sieht die Informatik auf Dokumente."}
 /* ===================== Die Stationen: Informatik 6, Objekte ===================== */
-BLOCKS = ['Information darstellen', 'Objekte und Klassen', 'Methoden', 'Dokumente und Grafiken'];
+BLOCKS = ['Information darstellen', 'Objekte und Methoden', 'Klassen und Beziehungen', 'Dokumente und Grafiken'];
 function house(s, x, y, k = 1, hl) {
   const c = n => hl === n ? 'fill-y' : n === 'sonne' ? 'fill-y' : n === 'dach' ? 'fill-r' : n === 'tuer' ? 'fill-cu' : 'fill-b';
   s.append(sv('rect', { class: c('wand'), x: x, y: y + 50 * k, width: 110 * k, height: 70 * k, rx: 2 }));
@@ -3529,8 +3541,8 @@ function HERO(host) {
 }
 const ROAD = [
   ['I', 'Information darstellen', s => { tx(s, 46, 50, 'Text', 'sm'); [14, 24, 10].forEach((v, i) => s.append(sv('rect', { class: 'fill-b', x: 96 + i * 22, y: 80 - v * 2, width: 16, height: v * 2, rx: 2 }))); s.append(sv('circle', { class: 'fill-y', cx: 46, cy: 84, r: 14 })); tx(s, 106, 104, 'Diagramm', 'dim sm'); }],
-  ['II', 'Objekte und Klassen', s => { objCard(s, 22, 18, 156, 'kreis1', 'KREIS', ['Radius = 2 cm', 'Füllfarbe = gelb']); }],
-  ['III', 'Methoden', s => { s.append(sv('circle', { class: 'fill-y', cx: 50, cy: 58, r: 22 })); arrow(s, 82, 58, 120, 58, 'w'); s.append(sv('circle', { class: 'fill-r', cx: 150, cy: 58, r: 22 })); tx(s, 100, 104, 'füllfarbeSetzen(rot)', 'dim sm'); }],
+  ['II', 'Objekte und Methoden', s => { s.append(sv('circle', { class: 'fill-y', cx: 50, cy: 58, r: 22 })); arrow(s, 82, 58, 120, 58, 'w'); s.append(sv('circle', { class: 'fill-r', cx: 150, cy: 58, r: 22 })); tx(s, 100, 104, 'füllfarbeSetzen(rot)', 'dim sm'); }],
+  ['III', 'Klassen und Beziehungen', s => { classCard(s, 30, 8, 140, 'KREIS', ['Radius'], ['verschieben()']); }],
   ['IV', 'Dokumente und Grafiken', s => { s.append(sv('circle', { class: 'fill-b', cx: 56, cy: 60, r: 30 })); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const dx = i - 2.5, dy = j - 2.5; if (dx * dx + dy * dy < 8) s.append(sv('rect', { class: 'fill-b', x: 112 + i * 10, y: 30 + j * 10, width: 10, height: 10 })); } tx(s, 56, 108, 'Vektor', 'dim sm'); tx(s, 142, 108, 'Pixel', 'dim sm'); }]];
 
 const COURSE = [
@@ -3540,7 +3552,7 @@ const COURSE = [
     steps: [
       {
         id: 'a1', pts: 1, ein: 1,
-        q: 'Dieselbe Information lässt sich verschieden darstellen. Woran siehst du am schnellsten, an welchem Tag es am wärmsten ist?',
+        q: 'Im echten Leben: Der Wetterbericht zeigt die Temperaturen als Text und als Säulendiagramm. Woran siehst du am schnellsten, an welchem Tag es am wärmsten ist?',
         scene: ctx => {
           const s = board(ctx, 420, 170, 'Temperaturen von Montag bis Donnerstag als Text und als Säulendiagramm. Tippe eine Säule an.');
           box(s, 10, 12, 170, 132, 'tile', 10);
@@ -3557,6 +3569,25 @@ const COURSE = [
         },
         ui: Task.mc({ opts: [{ t: 'Am Säulendiagramm: Die höchste Säule fällt sofort auf.', ok: true }, { t: 'Am Text: Zahlen lassen sich genauer lesen.' }, { t: 'An beiden gleich schnell.' }],
           ok: 'Im Diagramm vergleicht das Auge Längen auf einen Blick. Den genauen Wert, 18 °C am Dienstag, liefert dagegen der Text.' })
+      },
+      {
+        id: 'a1b', pts: 1,
+        q: 'Beispiel: Eine Information, drei Darstellungen. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 170, 'Das Lieblingsobst der 6b als Text, als Tabelle und als Säulendiagramm');
+          tx(s, 210, 18, 'Lieblingsobst der 6b', 'y sm');
+          const g1 = zg(s); box(g1, 8, 30, 128, 116, 'tile', 8); ['9 Kinder mögen', 'Äpfel am liebsten,', '6 Kinder Bananen,', '3 Kinder Birnen.'].forEach((t, i) => tx(g1, 18, 56 + i * 22, t, 'sm', 'start')); tx(g1, 72, 162, 'Text', 'dim sm');
+          const g2 = zg(s); box(g2, 146, 30, 128, 116, 'tile', 8); line(g2, 146, 56, 274, 56, 'w', 1); line(g2, 222, 30, 222, 146, 'w', 1);
+          tx(g2, 184, 48, 'Obst', 'dim sm'); tx(g2, 248, 48, 'Kinder', 'dim sm'); [['Apfel', 9], ['Banane', 6], ['Birne', 3]].forEach(([o, n], i) => { tx(g2, 184, 80 + i * 26, o, 'sm'); tx(g2, 248, 80 + i * 26, String(n), 'sm'); }); tx(g2, 210, 162, 'Tabelle', 'dim sm');
+          const g3 = zg(s); box(g3, 284, 30, 128, 116, 'tile', 8); line(g3, 296, 128, 402, 128, 'w', 1.5);
+          const bars = [9, 6, 3].map((n, i) => { const r = sv('rect', { class: 'fill-b', x: 304 + i * 32, y: 128 - n * 9, width: 22, height: n * 9, rx: 2 }); g3.append(r); tx(g3, 315 + i * 32, 141, ['Apfel', 'Banane', 'Birne'][i].slice(0, 2) + '.', 'dim sm'); return r; }); tx(g3, 348, 162, 'Diagramm', 'dim sm');
+          const g4 = zg(s); g4.append(sv('rect', { x: 300, y: 43, width: 30, height: 87, rx: 4, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.5 }));
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Als Text: ein Satz. Er sagt alles genau, aber du musst ihn ganz lesen.' },
+            { zeige: [g2], t: 'Als Tabelle: dieselben Zahlen in Zeilen und Spalten. Jeden Wert findest du schnell.' },
+            { zeige: [g3], t: 'Als Säulendiagramm: Die Höhe der Säule zeigt die Zahl. Den Vergleich siehst du auf einen Blick.' },
+            { zeige: [g4], t: 'Die Information ist immer dieselbe: Äpfel liegen vorn. Nur die Darstellung ändert sich, und jede hat ihre Stärke.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Dieselbe Information lässt sich als <b>Text, Tabelle, Diagramm, Bild oder Ton</b> darstellen. Du wählst die Form, die zum Zweck passt.' })
       },
       {
         id: 'a2', pts: 2,
@@ -3599,6 +3630,23 @@ const COURSE = [
           ok: 'Vier Objekte: die Wand und die Tür (zwei Rechtecke), das Dach (ein Dreieck) und die Sonne (ein Kreis). Jedes lässt sich für sich anklicken und verändern.' })
       },
       {
+        id: 'b1b', pts: 1,
+        q: 'Beispiel: So entsteht die Objektkarte der Sonne. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 160, 'Das Haus mit der Sonne; daneben entsteht die Objektkarte der Sonne');
+          const h = house6(s, 16, 26, 1);
+          const g1 = zg(s); g1.append(sv('rect', { x: 163, y: 17, width: 46, height: 46, fill: 'none', stroke: '#ffc52e', 'stroke-width': 1.6, 'stroke-dasharray': '5 4' }));
+          const g2 = zg(s); objCard(g2, 230, 20, 180, 'sonne', 'KREIS', ['', '', '']);
+          const g3 = zg(s); g3.append(sv('line', { x1: 186, y1: 40, x2: 204, y2: 40, stroke: '#0d1630', 'stroke-width': 2.5 })); tx(g3, 242, 74, 'Radius = 1 cm', '', 'start');
+          const g4 = zg(s); tx(g4, 242, 98, 'Füllfarbe = gelb', '', 'start'); tx(g4, 242, 122, 'Linienstärke = 0 pt', '', 'start');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Du wählst ein Objekt aus: die Sonne. Ein Rahmen zeigt, dass sie markiert ist.' },
+            { zeige: [g2], t: 'Oben auf der Objektkarte stehen der Name des Objekts und seine Klasse: sonne : KREIS.' },
+            { zeige: [g3], t: 'Darunter stehen die Attribute mit ihren Werten. Der Radius der Sonne ist 1 cm.' },
+            { zeige: [g4], t: 'Füllfarbe = gelb: links das Attribut, rechts der Attributwert. Genauso bei der Linienstärke.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Jedes Objekt hat eine <b>Objektkarte</b>: oben Name und Klasse, darunter jedes Attribut mit seinem Wert.' })
+      },
+      {
         id: 'b2', pts: 2,
         q: 'Ein Attribut nennt eine Eigenschaft, der Attributwert sagt, wie sie ausfällt. Was ist was?',
         scene: ctx => {
@@ -3638,86 +3686,42 @@ const COURSE = [
       }
     ]
   },
-  {
-    block: 1, title: 'Klassen', sub: 'Gleicher Bauplan',
-    steps: [
-      {
-        id: 'c1', pts: 1, ein: 1,
-        q: 'Objekte mit denselben Attributen und Methoden gehören zu einer Klasse. Wie viele Klassen kommen hier vor?',
-        scene: ctx => {
-          const s = board(ctx, 420, 120, 'Drei Kreise in verschiedenen Farben und zwei Rechtecke'); ctx.shapes = [];
-          const K = (c, x, r) => { const e = sv('circle', { class: c + ' o6t', cx: x, cy: 60, r }); s.append(e); ctx.shapes.push([e, 'k']); }, Q = (x, y, w, h, c) => { const e = sv('rect', { class: c + ' o6t', x, y, width: w, height: h, rx: 2 }); s.append(e); ctx.shapes.push([e, 'r']); };
-          K('fill-y', 44, 22); Q(86, 34, 70, 50, 'fill-b'); K('fill-r', 188, 16); Q(222, 44, 70, 30, 'fill-cu'); K('fill-g', 348, 26);
-          ctx.shapes.forEach(([e], i) => { const w = sv('g', { class: 'o6bob' }); w.style.animationDelay = i * .35 + 's'; e.replaceWith(w); w.append(e); });
-          return s;
-        },
-        ui: Task.num({ v: 2, sym: 'Anzahl der Klassen', nopm: true, ph: '?',
-          ok: 'Zwei Klassen: KREIS und RECHTECK. Die drei Kreise unterscheiden sich nur in ihren Attributwerten, nicht im Bauplan.' }),
-        done: ctx => { const s = ctx.sceneEl.querySelector('svg'); if (!s) return;
-          let nk = 0, nr = 0; ctx.shapes.forEach(([e, k]) => { const b = e.getBBox(), cx = k === 'k' ? 52 + 64 * nk++ : 280 + 0 * nr, cy = k === 'k' ? 50 : 30 + 44 * nr++, dx = cx - (b.x + b.width / 2), dy = cy - (b.y + b.height / 2); e.parentNode.classList.remove('o6bob'); e.style.transform = `translate(${dx}px,${dy}px)`; });
-          const lab = sv('g', { class: 'o6t', opacity: 0 }); box(lab, 14, 8, 210, 90, 'tile', 10); box(lab, 236, 8, 176, 90, 'tile', 10); tx(lab, 119, 112, 'KREIS', 'y sm'); tx(lab, 324, 112, 'RECHTECK', 'y sm');
-          s.insertBefore(lab, ctx.shapes[0][0].parentNode); gxLater(ctx, () => lab.setAttribute('opacity', 1), 400); }
-      },
-      {
-        id: 'c2', pts: 1, ein: 1,
-        q: 'Die Klassenkarte ist der Bauplan. Was steht in ihrem untersten Feld?',
-        scene: ctx => {
-          const s = board(ctx, 420, 170, 'Klassenkarte KREIS mit Attributen und Methoden; daneben entstehen Objekte nach diesem Bauplan');
-          classCard(s, 10, 10, 190, 'KREIS', ['Radius', 'Füllfarbe', 'Linienfarbe'], ['verschieben()', 'füllfarbeSetzen()']);
-          const id = o6defs(s), V = [['kreis1', 16, `url(#${id}s)`, 'gelb'], ['kreis2', 24, `url(#${id}g)`, 'grün'], ['kreis3', 12, `url(#${id}d)`, 'rot']], G = []; let n = 0;
-          const make = () => { if (n >= 3) { G.forEach(g => g.remove()); G.length = 0; n = 0; }
-            const [nm, r, f, fa] = V[n], x = 250 + n * 58, g = sv('g', { class: 'o6t' }); g.style.transform = 'translate(-120px,0) scale(.3)'; g.style.opacity = 0;
-            g.append(sv('circle', { cx: x, cy: 70, r, fill: f, filter: `url(#${id}f)` })); tx(g, x, 118, nm, 'y sm'); tx(g, x, 138, `r = ${r / 8} cm`, 'dim sm'); tx(g, x, 156, fa, 'dim sm');
-            s.append(g); G.push(g); requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transform = ''; g.style.opacity = 1; })); n++; };
-          gxBtn(ctx, 'Objekt erzeugen', make);
-          return s;
-        },
-        ui: Task.mc({ opts: [{ t: 'Die Methoden: was ein Objekt der Klasse kann', ok: true }, { t: 'Die Attributwerte eines bestimmten Kreises' }, { t: 'Die Namen aller Kreise im Bild' }],
-          ok: 'Oben der Name der Klasse, in der Mitte die Attribute ohne Werte, unten die Methoden. Werte stehen erst auf der Objektkarte.' })
-      },
-      {
-        id: 'c3', pts: 2,
-        q: 'Klassen schreiben wir groß, Objekte klein mit eigenem Namen. Klasse oder Objekt?',
-        scene: ctx => { const s = board(ctx, 420, 110, 'Klassenkarte und Objektkarte nebeneinander'); classCard(s, 20, 8, 150, 'DREIECK', ['Füllfarbe'], []); objCard(s, 220, 8, 180, 'dach', 'DREIECK', ['Füllfarbe = rot']); return s; },
-        ui: Task.classify({ cats: ['Klasse', 'Objekt'],
-          items: [{ t: 'RECHTECK', a: 0 }, { t: 'tuer', a: 1 }, { t: 'KREIS', a: 0 }, { t: 'sonne', a: 1 }],
-          ok: 'Eine Klasse beschreibt viele gleichartige Objekte. Die Objektkarte nennt beides: dach : DREIECK heißt „das Objekt dach der Klasse DREIECK“.' })
-      }
-    ]
-  },
-  {
-    block: 1, title: 'Objektdiagramme', sub: 'Beziehungen zwischen Objekten',
-    steps: [
-      {
-        id: 'c4', pts: 1, ein: 1,
-        q: 'Ein Objektdiagramm zeigt Objekte und ihre Beziehungen. Was bedeutet der Pfeil?',
-        scene: ctx => { const s = board(ctx, 420, 150, 'Objektdiagramm: folie1 enthält titel und bild1'); objCard(s, 130, 6, 160, 'folie1', 'FOLIE', ['Hintergrund = blau']); objCard(s, 10, 92, 170, 'titel', 'TEXTFELD', []); objCard(s, 240, 92, 170, 'bild1', 'BILD', []); arrow(s, 180, 70, 120, 92, 'y'); arrow(s, 240, 70, 300, 92, 'y'); tx(s, 210, 92, 'enthält', 'dim sm'); return s; },
-        ui: Task.mc({ opts: [{ t: 'Eine Beziehung: folie1 enthält titel und bild1.', ok: true }, { t: 'Eine Methode, die titel verschiebt.' }, { t: 'Ein Attribut von folie1.' }],
-          ok: 'Beziehungen verbinden Objekte. Hier steckt das Textfeld titel und das Bild bild1 in der Folie folie1.' }),
-        done: ctx => { ctx.sceneEl.querySelectorAll('svg line, svg path').forEach(e => { if (/y/.test(e.getAttribute('class') || '')) { e.style.strokeDasharray = '6 5'; e.style.animation = 'o6ants .8s linear infinite'; } }); }
-      },
-      {
-        id: 'c5', pts: 2,
-        q: 'Das Haus wurde zu einer Gruppe zusammengefasst. Wie viele Objekte enthält die Gruppe?',
-        scene: ctx => {
-          const s = board(ctx, 420, 170, 'Objektdiagramm: haus enthält wand, dach und tuer; oben links das Haus als Gruppe');
-          const mini = sv('g', { class: 'o6t' }); s.append(mini); const g = house6(mini, 18, 14, .5); g.sonne.remove(); g.halo.remove();
-          const fr = sv('rect', { x: 10, y: 8, width: 76, height: 70, rx: 4, fill: 'none', stroke: '#ffc52e', 'stroke-dasharray': '5 4', style: 'animation:o6ants 1s linear infinite' }); mini.append(fr); ctx.mini = mini;
-          objCard(s, 130, 4, 160, 'haus', 'GRUPPE', []); [['wand', 'RECHTECK', 10], ['dach', 'DREIECK', 150], ['tuer', 'RECHTECK', 290]].forEach(([n, k, x]) => { objCard(s, x, 112, 124, n, k, []); arrow(s, 210, 40, x + 62, 112, 'y', 8); }); tx(s, 360, 70, 'enthält', 'dim sm');
-          return s;
-        },
-        ui: Task.num({ v: 3, sym: 'Anzahl', nopm: true, ph: '?',
-          ok: 'Die Gruppe haus enthält wand, dach und tuer. Verschiebt man die Gruppe, bewegen sich alle drei Objekte mit.' }),
-        done: ctx => { let k = 0; const go = () => { if (!ctx.mini.isConnected) return; ctx.mini.style.transform = k % 2 ? '' : 'translate(14px,4px)'; k++; gxLater(ctx, go, 1100); }; go(); }
-      }
-    ]
-  },
   /* ================= Methoden ================= */
   {
-    block: 2, title: 'Methoden ändern Werte', sub: 'Punktnotation',
+    block: 1, title: 'Methoden ändern Werte', sub: 'Punktnotation',
     steps: [
       {
-        id: 'd1', pts: 1, ein: 1,
+        id: 'd0', pts: 1, ein: 1,
+        q: 'Im echten Leben: Du drückst auf der Fernbedienung die Taste „lauter“. Was ändert sich am Fernseher?',
+        scene: ctx => { const s = board(ctx, 420, 140, 'Ein Fernseher mit Lautstärkeanzeige und seine Objektkarte; die Taste lauter erhöht den Wert');
+          box(s, 14, 12, 190, 112, 'tile on', 10); box(s, 26, 24, 166, 82, 'fill-b', 6); s.append(sv('rect', { x: 96, y: 124, width: 26, height: 8, fill: '#3a4a75' }));
+          const B = sv('g'); s.append(B); objCard(s, 222, 14, 188, 'fernseher', 'FERNSEHER', ['Sender = 3', '']); const w = tx(s, 234, 92, '', '', 'start'); let v = 10;
+          const draw = () => { B.innerHTML = ''; for (let i = 0; i < 15; i++) B.append(sv('rect', { x: 40 + i * 9, y: 94 - i * 3, width: 6, height: 6 + i * 3, rx: 1, fill: i < v ? '#ffc52e' : '#22305a' })); w.textContent = 'Lautstärke = ' + v; };
+          draw(); gxBtn(ctx, 'lauter', () => { if (v < 15) { v++; draw(); w.setAttribute('class', 't y'); } }); return s; },
+        ui: Task.mc({ opts: [{ t: 'Der Wert der Lautstärke, etwa von 10 auf 11', ok: true }, { t: 'Der Sender' }, { t: 'Nichts, bis du den Fernseher neu einschaltest' }],
+          ok: 'Die Taste ruft eine Methode des Fernsehers auf. Sie ändert den Wert eines Attributs: aus Lautstärke = 10 wird Lautstärke = 11.' })
+      },
+      {
+        id: 'd0b', pts: 1,
+        q: 'Beispiel: Ein Methodenaufruf, Teil für Teil. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 168, 'Das Haus; der Aufruf dach.füllfarbeSetzen(grün) entsteht, dann wird das Dach grün');
+          const h = house6(s, 26, 44, .9), code = mtx(s, 210, 24, '', 'y', 'middle', 15);
+          objCard(s, 236, 52, 176, 'dach', 'DREIECK', ['']); const wert = tx(s, 248, 106, 'Füllfarbe = rot', '', 'start');
+          const g1 = zg(s); g1.append(sv('path', { d: 'M14 93L76 38L138 93Z', fill: 'none', stroke: '#ffc52e', 'stroke-width': 1.6, 'stroke-dasharray': '5 4' }));
+          const g5 = zg(s); mtx(g5, 324, 150, 'dach.füllfarbe = grün', 'g', 'middle', 13);
+          const F = t => h.dach.setAttribute('fill', `url(#${h.id}${t})`);
+          zeigTeile(ctx, [
+            { zeige: [g1], tu: () => { code.textContent = 'dach.'; }, t: 'Vor dem Punkt steht das Objekt, an das sich der Aufruf richtet: dach.' },
+            { tu: () => { code.textContent = 'dach.füllfarbeSetzen'; }, t: 'Hinter dem Punkt steht die Methode. füllfarbeSetzen ändert das Attribut Füllfarbe.' },
+            { tu: () => { code.textContent = 'dach.füllfarbeSetzen(grün)'; }, t: 'In der Klammer steht der neue Wert: grün.' },
+            { weg: [g1], tu: () => { F('g'); wert.textContent = 'Füllfarbe = grün'; wert.setAttribute('class', 't y'); }, t: 'Die Methode wird ausgeführt: Das Dach wird grün, auf der Objektkarte steht jetzt Füllfarbe = grün.' },
+            { zeige: [g5], t: 'Kurz geschrieben: dach.füllfarbe = grün. Auch hier steht vorn das Objekt, nach dem Punkt das Attribut, dann der neue Wert.' }],
+            { reset: () => { code.textContent = ''; F('d'); wert.textContent = 'Füllfarbe = rot'; wert.setAttribute('class', 't'); } });
+          return s; },
+        ui: Task.zeig({ ok: '<b>objekt.methode(wert)</b>: vor dem Punkt das Objekt, dahinter die Methode, in der Klammer der neue Wert.' })
+      },
+      {
+        id: 'd1', pts: 1,
         q: 'Eine Methode ändert Attributwerte. Welche Farbe hat die Sonne nach diesem Aufruf?',
         scene: ctx => {
           const s = board(ctx, 420, 130, 'Die Sonne vor dem Aufruf der Methode füllfarbeSetzen(orange)'); const id = o6defs(s); ctx.o6 = id;
@@ -3756,6 +3760,118 @@ const COURSE = [
       }
     ]
   },
+  {
+    block: 2, title: 'Klassen', sub: 'Gleicher Bauplan',
+    steps: [
+      {
+        id: 'c1', pts: 1, ein: 1,
+        q: 'Objekte mit denselben Attributen und Methoden gehören zu einer Klasse. Wie viele Klassen kommen hier vor?',
+        scene: ctx => {
+          const s = board(ctx, 420, 120, 'Drei Kreise in verschiedenen Farben und zwei Rechtecke'); ctx.shapes = [];
+          const K = (c, x, r) => { const e = sv('circle', { class: c + ' o6t', cx: x, cy: 60, r }); s.append(e); ctx.shapes.push([e, 'k']); }, Q = (x, y, w, h, c) => { const e = sv('rect', { class: c + ' o6t', x, y, width: w, height: h, rx: 2 }); s.append(e); ctx.shapes.push([e, 'r']); };
+          K('fill-y', 44, 22); Q(86, 34, 70, 50, 'fill-b'); K('fill-r', 188, 16); Q(222, 44, 70, 30, 'fill-cu'); K('fill-g', 348, 26);
+          ctx.shapes.forEach(([e], i) => { const w = sv('g', { class: 'o6bob' }); w.style.animationDelay = i * .35 + 's'; e.replaceWith(w); w.append(e); });
+          return s;
+        },
+        ui: Task.num({ v: 2, sym: 'Anzahl der Klassen', nopm: true, ph: '?',
+          ok: 'Zwei Klassen: KREIS und RECHTECK. Die drei Kreise unterscheiden sich nur in ihren Attributwerten, nicht im Bauplan.' }),
+        done: ctx => { const s = ctx.sceneEl.querySelector('svg'); if (!s) return;
+          let nk = 0, nr = 0; ctx.shapes.forEach(([e, k]) => { const b = e.getBBox(), cx = k === 'k' ? 52 + 64 * nk++ : 280 + 0 * nr, cy = k === 'k' ? 50 : 30 + 44 * nr++, dx = cx - (b.x + b.width / 2), dy = cy - (b.y + b.height / 2); e.parentNode.classList.remove('o6bob'); e.style.transform = `translate(${dx}px,${dy}px)`; });
+          const lab = sv('g', { class: 'o6t', opacity: 0 }); box(lab, 14, 8, 210, 90, 'tile', 10); box(lab, 236, 8, 176, 90, 'tile', 10); tx(lab, 119, 112, 'KREIS', 'y sm'); tx(lab, 324, 112, 'RECHTECK', 'y sm');
+          s.insertBefore(lab, ctx.shapes[0][0].parentNode); gxLater(ctx, () => lab.setAttribute('opacity', 1), 400); }
+      },
+      {
+        id: 'c1b', pts: 1,
+        q: 'Beispiel: Drei Objekte, ein Bauplan. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 170, 'Drei verschiedene Kreise und die Klassenkarte KREIS, die zu allen passt'); const id = o6defs(s);
+          [['kreis1', 16, 's', 'gelb', '1 cm'], ['kreis2', 26, 'g', 'grün', '2 cm'], ['kreis3', 20, 'd', 'rot', '1,5 cm']].forEach(([n, r, f, fa], i) => { s.append(sv('circle', { cx: 40 + i * 70, cy: 50, r, fill: `url(#${id}${f})`, filter: `url(#${id}f)` })); tx(s, 40 + i * 70, 96, n, 'y sm'); });
+          const g1 = zg(s); [['1 cm', 'gelb'], ['2 cm', 'grün'], ['1,5 cm', 'rot']].forEach(([r, f], i) => { tx(g1, 40 + i * 70, 118, 'r = ' + r, 'dim sm'); tx(g1, 40 + i * 70, 136, f, 'dim sm'); });
+          const g2 = zg(s); classCard(g2, 230, 12, 180, 'KREIS', ['Radius', 'Füllfarbe'], ['füllfarbeSetzen()']);
+          const g3 = zg(s); g3.append(sv('rect', { x: 234, y: 47, width: 172, height: 44, rx: 5, fill: '#ffc52e', opacity: .25 }));
+          const g4 = zg(s); g4.append(sv('rect', { x: 234, y: 99, width: 172, height: 24, rx: 5, fill: '#ffc52e', opacity: .25 }));
+          const g5 = zg(s); arrow(g5, 226, 60, 202, 60, 'y', 6); tx(g5, 320, 154, 'kreis1 : KREIS', 'y sm');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Drei Kreise. Jeder hat eigene Attributwerte für Radius und Füllfarbe.' },
+            { zeige: [g2], t: 'Alle drei haben dieselben Attribute, nur die Werte sind verschieden. Der gemeinsame Bauplan heißt Klasse: KREIS.' },
+            { zeige: [g3], t: 'In der Mitte der Klassenkarte stehen die Attribute, ohne Werte.' },
+            { weg: [g3], zeige: [g4], t: 'Unten stehen die Methoden, die du in der letzten Station kennengelernt hast. Jeder Kreis kann damit seine Füllfarbe ändern.' },
+            { weg: [g4], zeige: [g5], t: 'Jedes Objekt gehört zu seiner Klasse. Auf der Objektkarte steht das so: kreis1 : KREIS.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Eine <b>Klasse</b> ist der Bauplan: Name, Attribute ohne Werte, Methoden. Die Objekte der Klasse tragen eigene Werte.' })
+      },
+      {
+        id: 'c2', pts: 1,
+        q: 'Die Klassenkarte ist der Bauplan. Was steht in ihrem untersten Feld?',
+        scene: ctx => {
+          const s = board(ctx, 420, 170, 'Klassenkarte KREIS mit Attributen und Methoden; daneben entstehen Objekte nach diesem Bauplan');
+          classCard(s, 10, 10, 190, 'KREIS', ['Radius', 'Füllfarbe', 'Linienfarbe'], ['verschieben()', 'füllfarbeSetzen()']);
+          const id = o6defs(s), V = [['kreis1', 16, `url(#${id}s)`, 'gelb'], ['kreis2', 24, `url(#${id}g)`, 'grün'], ['kreis3', 12, `url(#${id}d)`, 'rot']], G = []; let n = 0;
+          const make = () => { if (n >= 3) { G.forEach(g => g.remove()); G.length = 0; n = 0; }
+            const [nm, r, f, fa] = V[n], x = 250 + n * 58, g = sv('g', { class: 'o6t' }); g.style.transform = 'translate(-120px,0) scale(.3)'; g.style.opacity = 0;
+            g.append(sv('circle', { cx: x, cy: 70, r, fill: f, filter: `url(#${id}f)` })); tx(g, x, 118, nm, 'y sm'); tx(g, x, 138, `r = ${r / 8} cm`, 'dim sm'); tx(g, x, 156, fa, 'dim sm');
+            s.append(g); G.push(g); requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transform = ''; g.style.opacity = 1; })); n++; };
+          gxBtn(ctx, 'Objekt erzeugen', make);
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Die Methoden: was ein Objekt der Klasse kann', ok: true }, { t: 'Die Attributwerte eines bestimmten Kreises' }, { t: 'Die Namen aller Kreise im Bild' }],
+          ok: 'Oben der Name der Klasse, in der Mitte die Attribute ohne Werte, unten die Methoden. Werte stehen erst auf der Objektkarte.' })
+      },
+      {
+        id: 'c3', pts: 2,
+        q: 'Klassen schreiben wir groß, Objekte klein mit eigenem Namen. Klasse oder Objekt?',
+        scene: ctx => { const s = board(ctx, 420, 110, 'Klassenkarte und Objektkarte nebeneinander'); classCard(s, 20, 8, 150, 'DREIECK', ['Füllfarbe'], []); objCard(s, 220, 8, 180, 'dach', 'DREIECK', ['Füllfarbe = rot']); return s; },
+        ui: Task.classify({ cats: ['Klasse', 'Objekt'],
+          items: [{ t: 'RECHTECK', a: 0 }, { t: 'tuer', a: 1 }, { t: 'KREIS', a: 0 }, { t: 'sonne', a: 1 }],
+          ok: 'Eine Klasse beschreibt viele gleichartige Objekte. Die Objektkarte nennt beides: dach : DREIECK heißt „das Objekt dach der Klasse DREIECK“.' })
+      }
+    ]
+  },
+  {
+    block: 2, title: 'Objektdiagramme', sub: 'Beziehungen zwischen Objekten',
+    steps: [
+      {
+        id: 'c4', pts: 1, ein: 1,
+        q: 'Ein Objektdiagramm zeigt Objekte und ihre Beziehungen. Was bedeutet der Pfeil?',
+        scene: ctx => { const s = board(ctx, 420, 150, 'Objektdiagramm: folie1 enthält titel und bild1'); objCard(s, 130, 6, 160, 'folie1', 'FOLIE', ['Hintergrund = blau']); objCard(s, 10, 92, 170, 'titel', 'TEXTFELD', []); objCard(s, 240, 92, 170, 'bild1', 'BILD', []); arrow(s, 180, 70, 120, 92, 'y'); arrow(s, 240, 70, 300, 92, 'y'); tx(s, 210, 92, 'enthält', 'dim sm'); return s; },
+        ui: Task.mc({ opts: [{ t: 'Eine Beziehung: folie1 enthält titel und bild1.', ok: true }, { t: 'Eine Methode, die titel verschiebt.' }, { t: 'Ein Attribut von folie1.' }],
+          ok: 'Beziehungen verbinden Objekte. Hier steckt das Textfeld titel und das Bild bild1 in der Folie folie1.' }),
+        done: ctx => { ctx.sceneEl.querySelectorAll('svg line, svg path').forEach(e => { if (/y/.test(e.getAttribute('class') || '')) { e.style.strokeDasharray = '6 5'; e.style.animation = 'o6ants .8s linear infinite'; } }); }
+      },
+      {
+        id: 'c4b', pts: 1,
+        q: 'Beispiel: Ein Baum wird zur Gruppe. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 170, 'Ein Baum aus Stamm und Krone wird zur Gruppe; daneben entsteht das Objektdiagramm');
+          const tree = sv('g', { class: 'o6t' }); s.append(tree); tree.append(sv('rect', { class: 'fill-cu', x: 60, y: 92, width: 22, height: 54, rx: 2 }), sv('circle', { class: 'fill-g', cx: 71, cy: 72, r: 34 }));
+          const g1 = zg(tree); g1.append(sv('rect', { x: 55, y: 87, width: 32, height: 64, fill: 'none', stroke: '#ffc52e', 'stroke-width': 1.4, 'stroke-dasharray': '4 3' }), sv('rect', { x: 33, y: 34, width: 76, height: 76, fill: 'none', stroke: '#ffc52e', 'stroke-width': 1.4, 'stroke-dasharray': '4 3' }));
+          const g2 = zg(tree); g2.append(sv('rect', { x: 26, y: 28, width: 90, height: 128, rx: 4, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.4, 'stroke-dasharray': '6 4', style: 'animation:o6ants 1s linear infinite' })); tx(g2, 71, 22, 'baum', 'y sm');
+          const g3 = zg(s); objCard(g3, 248, 6, 160, 'baum', 'GRUPPE', []);
+          const g4 = zg(s); objCard(g4, 150, 116, 136, 'stamm', 'RECHTECK', []); objCard(g4, 296, 116, 118, 'krone', 'KREIS', []); arrow(g4, 300, 48, 230, 116, 'y', 7); arrow(g4, 350, 48, 356, 116, 'y', 7); tx(g4, 402, 86, 'enthält', 'dim sm', 'end');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Der Baum besteht aus zwei Objekten: stamm, ein Rechteck, und krone, ein Kreis.' },
+            { weg: [g1], zeige: [g2], t: 'Beide werden markiert und zu einer Gruppe zusammengefasst. Die Gruppe ist selbst ein Objekt: baum.' },
+            { zeige: [g3], t: 'Im Objektdiagramm steht oben die Gruppe: baum : GRUPPE.' },
+            { zeige: [g4], t: 'Pfeile zeigen die Beziehung: baum enthält stamm und krone.' },
+            { tu: () => zgZu(tree, 30, 0), t: 'Verschiebt man die Gruppe, wandern beide Objekte mit.' }],
+            { reset: () => { tree.style.transform = ''; } });
+          return s; },
+        ui: Task.zeig({ ok: 'Eine <b>Gruppe</b> enthält Objekte. Das Objektdiagramm zeigt diese Enthält-Beziehung mit Pfeilen.' })
+      },
+      {
+        id: 'c5', pts: 2,
+        q: 'Das Haus wurde zu einer Gruppe zusammengefasst. Wie viele Objekte enthält die Gruppe?',
+        scene: ctx => {
+          const s = board(ctx, 420, 170, 'Objektdiagramm: haus enthält wand, dach und tuer; oben links das Haus als Gruppe');
+          const mini = sv('g', { class: 'o6t' }); s.append(mini); const g = house6(mini, 18, 14, .5); g.sonne.remove(); g.halo.remove();
+          const fr = sv('rect', { x: 10, y: 8, width: 76, height: 70, rx: 4, fill: 'none', stroke: '#ffc52e', 'stroke-dasharray': '5 4', style: 'animation:o6ants 1s linear infinite' }); mini.append(fr); ctx.mini = mini;
+          objCard(s, 130, 4, 160, 'haus', 'GRUPPE', []); [['wand', 'RECHTECK', 10], ['dach', 'DREIECK', 150], ['tuer', 'RECHTECK', 290]].forEach(([n, k, x]) => { objCard(s, x, 112, 124, n, k, []); arrow(s, 210, 40, x + 62, 112, 'y', 8); }); tx(s, 360, 70, 'enthält', 'dim sm');
+          return s;
+        },
+        ui: Task.num({ v: 3, sym: 'Anzahl', nopm: true, ph: '?',
+          ok: 'Die Gruppe haus enthält wand, dach und tuer. Verschiebt man die Gruppe, bewegen sich alle drei Objekte mit.' }),
+        done: ctx => { let k = 0; const go = () => { if (!ctx.mini.isConnected) return; ctx.mini.style.transform = k % 2 ? '' : 'translate(14px,4px)'; k++; gxLater(ctx, go, 1100); }; go(); }
+      }
+    ]
+  },
   /* ================= Dokumente und Grafiken ================= */
   {
     block: 3, title: 'Textdokumente', sub: 'Zeichen und Absätze',
@@ -3766,6 +3882,21 @@ const COURSE = [
         scene: ctx => { const s = board(ctx, 420, 90, 'Das Wort Haus aus vier Buchstabenkärtchen'); ctx.C = 'Haus'.split('').map((c, i) => { box(s, 118 + i * 48, 20, 40, 46, 'tile on', 6); tx(s, 138 + i * 48, 52, c, 'big'); return 138 + i * 48; }); ctx.s = s; return s; },
         ui: Task.num({ v: 4, sym: 'Zeichen', nopm: true, ph: '?', ok: 'H, a, u, s: vier Zeichen. Jedes Zeichen ist ein Objekt mit eigenen Attributen, etwa Schriftart und Farbe.' }),
         done: ctx => ctx.C.forEach((x, i) => gxLater(ctx, () => { const t = tx(ctx.s, x, 84, String(i + 1), 'y sm'); t.classList.add('o6in'); }, 150 + i * 250))
+      },
+      {
+        id: 'e0b', pts: 1,
+        q: 'Beispiel: Ein Absatz und seine Zeichen. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 160, 'Der Absatz Wir gehen ins Kino. aus 19 Zeichen; dazu die Objektkarten von Absatz und Zeichen');
+          const T = 'Wir gehen ins Kino.'; T.split('').forEach((c, i) => { box(s, 21 + i * 20, 16, 18, 30, 'tile', 4); const t = tx(s, 30 + i * 20, 37, c === ' ' ? '␣' : c, c === ' ' ? 'dim' : c === 'K' ? 'r' : ''); if (c === 'K') t.style.fontWeight = 800; });
+          const g1 = zg(s); g1.append(sv('rect', { x: 16, y: 11, width: 388, height: 40, rx: 6, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2, 'stroke-dasharray': '6 4' })); objCard(g1, 20, 66, 230, 'absatz1', 'ABSATZ', ['Ausrichtung = links', 'Zeilenabstand = 1']);
+          const g2 = zg(s); g2.append(sv('rect', { x: 278, y: 12, width: 26, height: 38, rx: 5, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2 })); arrow(g2, 290, 52, 300, 64, 'y', 6); objCard(g2, 186, 64, 226, 'zeichen15', 'ZEICHEN', ['Farbe = rot', 'Stil = fett', 'Größe = 14 pt']);
+          const g3 = zg(s); T.split('').forEach((c, i) => tx(g3, 30 + i * 20, 64, String(i + 1), 'y sm')); tx(g3, 210, 104, 'ABSATZ enthält 19 Objekte der Klasse ZEICHEN', 'y sm');
+          zeigTeile(ctx, [
+            { zeige: [g1], t: 'Der ganze Satz ist ein Absatz, ein Objekt der Klasse ABSATZ. Ausrichtung und Zeilenabstand gelten für alle seine Zeichen.' },
+            { weg: [g1], zeige: [g2], t: 'Jeder Buchstabe ist ein Objekt der Klasse ZEICHEN. Das K hat eigene Werte: rot, fett, 14 pt.' },
+            { weg: [g2], zeige: [g3], t: 'Der Absatz enthält Zeichen. Auch die Leerzeichen und der Punkt zählen mit: 19 Zeichen.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Ein Textdokument enthält Absätze, ein Absatz enthält Zeichen. Jedes Zeichen ist ein Objekt mit eigenen Attributwerten.' })
       },
       {
         id: 'e1', pts: 2,
@@ -3839,6 +3970,27 @@ const COURSE = [
         },
         ui: Task.mc({ keep: true, opts: [{ t: 'A: Der Rand bleibt glatt.', ok: true }, { t: 'B: Man sieht einzelne Quadrate.' }],
           ok: 'Eine Vektorgrafik speichert Objekte mit Attributen, etwa Mittelpunkt und Radius. Beim Vergrößern wird neu gezeichnet. Eine Pixelgrafik speichert nur Bildpunkte, die beim Vergrößern zu Quadraten werden.' })
+      },
+      {
+        id: 'f1b', pts: 1,
+        q: 'Beispiel: Derselbe Kreis, zweimal gespeichert. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 170, 'Links ein Kreis als Vektorgrafik mit Objektkarte, rechts derselbe Kreis als Raster aus 6 mal 6 Pixeln');
+          const cp = 'o6c' + (++O6), d = sv('defs'); d.innerHTML = `<clipPath id="${cp}"><rect x="216" y="6" width="198" height="158" rx="8"/></clipPath>`; s.append(d);
+          box(s, 8, 6, 200, 158, 'tile', 8); box(s, 216, 6, 198, 158, 'tile', 8);
+          const gC = zg(s), c = sv('circle', { class: 'fill-b', cx: 108, cy: 50, r: 32, style: 'transition:r 1s cubic-bezier(.2,.8,.2,1)' }); gC.append(c);
+          const gK = zg(s); objCard(gK, 20, 92, 176, 'kreis', 'KREIS', ['Radius = 2 cm']);
+          const clip = sv('g', { 'clip-path': `url(#${cp})` }); s.append(clip);
+          const gP = zg(clip), P = sv('g', { style: 'transition:transform 1s cubic-bezier(.2,.8,.2,1);transform-box:fill-box;transform-origin:center' }); gP.append(P);
+          for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const dx = i - 2.5, dy = j - 2.5; P.append(sv('rect', { class: dx * dx + dy * dy < 8 ? 'fill-b' : 'tile', x: 273 + i * 14, y: 22 + j * 14, width: 13, height: 13 })); }
+          const gN = zg(s); for (let i = 0; i < 6; i++) { tx(gN, 280 + i * 14, 116, String(i + 1), 'dim sm'); tx(gN, 262, 33 + i * 14, String(i + 1), 'dim sm'); } tx(gN, 315, 146, '6 · 6 = 36 Pixel', 'y sm');
+          zeigTeile(ctx, [
+            { zeige: [gC, gK], t: 'Als Vektorgrafik speichert der Rechner ein Objekt mit Attributwerten, etwa den Radius. Das sind nur wenige Angaben.' },
+            { zeige: [gP], t: 'Als Pixelgrafik speichert er ein Raster aus Bildpunkten. Jedes Pixel hat genau eine Farbe.' },
+            { zeige: [gN], t: '6 Spalten und 6 Zeilen: 6 · 6 = 36 Pixel, jedes mit eigenem Farbwert.' },
+            { weg: [gK, gN], tu: () => { c.setAttribute('r', 46); P.style.transform = 'scale(1.7)'; }, t: 'Beim Vergrößern zeichnet der Rechner den Kreis neu, sein Rand bleibt glatt. Die Pixel werden nur größer, man sieht Treppen.' }],
+            { reset: () => { c.setAttribute('r', 32); P.style.transform = ''; } });
+          return s; },
+        ui: Task.zeig({ ok: '<b>Vektorgrafik</b>: Objekte mit Attributwerten, bleibt beim Vergrößern scharf. <b>Pixelgrafik</b>: Raster aus Bildpunkten, Anzahl der Pixel = Spalten · Zeilen.' })
       },
       {
         id: 'f2', pts: 2,

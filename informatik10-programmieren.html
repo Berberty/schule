@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3250,6 +3260,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3450,6 +3462,9 @@ const J = (...l) => l.join('\n');
 const NN = PJ('None', 'null');
 const show = (src, o = {}) => ctx => pyStage(ctx, src, o);
 const reveal = ctx => ctx.py && ctx.py.reveal();
+/* Beispiel zum Durchtippen: Zeile für Zeile mit Satz (pyStage, opt.sag) */
+const bsp = (src, sag, o = {}) => ctx => pyStage(ctx, src, Object.assign({ lh: 18, fs: 13, sag: sagNach(sag) }, o));
+const FOR = (fertig, satz) => ['for', st => st.check === false ? fertig : satz(st)];
 function arr(ctx, vals, o = {}) {
   const n = vals.length, u = o.u || 56, x0 = (420 - n * u) / 2, s = board(ctx, 420, 96, o.label || 'Feld mit Index und Element');
   if (o.name) mtx(s, x0 - 10, 52, o.name, 'y', 'end', 15);
@@ -3505,6 +3520,20 @@ const COURSE = [
         done: ctx => ovTrace(ctx, ctx.s, 5, 56, [[0, 'w[0] = 4'], [1, 'w[1] = 7'], [2, 'w[2] = 1', '#ffc52e']])
       },
       {
+        id: 'f1b', pts: 1,
+        q: 'Beispiel: Wie in Klasse 9 läuft das Programm Zeile für Zeile, jetzt mit einem Feld. Tippe dich durch.',
+        scene: bsp(PJ(P('p = [3, 8, 5]', 'print(len(p))', 'p[2] = 6', 's = 0', 'for i in range(len(p)):', '    s = s + p[i]', 'print(s)'),
+          J('int[] p = {3, 8, 5};', 'System.out.println(p.length);', 'p[2] = 6;', 'int s = 0;', 'for (int i = 0; i < p.length; i++) {', '    s = s + p[i];', '}', 'System.out.println(s);')), [
+          [/p = [\[{]/, 'Das Feld p hat drei Elemente. Die Indizes beginnen bei 0: p[0] = 3, p[1] = 8, p[2] = 5.'],
+          [/(len\(p\)\)|p\.length\);)$/, PJ('len(p)', 'p.length') + ' ist die Länge des Felds: 3. Der letzte Index ist also 2.'],
+          ['p[2] = 6', 'An Index 2 steht jetzt 6 statt 5.'],
+          ['s = s + p[i]', st => `s wird um p[${st.g.i}] größer: s = ${st.g.s}.`],
+          ['s = 0', 's startet mit 0.'],
+          FOR('i hat das Ende des Felds erreicht: Die Wiederholung endet.', st => `i = ${st.g.i}: Das Element p[${st.g.i}] kommt dran.`),
+          [/print(ln)?\(s\)/, 'Ausgabe: 3 + 8 + 6 = 17.']], { lh: PJ(19, 16) }),
+        ui: Task.zeig({ ok: 'Ein <b>Feld</b> speichert viele Werte unter einem Namen. <code>p[i]</code> ist das Element mit dem <b>Index</b> i; der erste Index ist 0.' })
+      },
+      {
         id: 'f2', pts: 2,
         q: 'Welchen Wert hat s nach dieser Wiederholung?',
         scene: ctx => { const s = (ctx => { code(ctx, PJ(['s = 0', 'for i in range(len(w)):', '    s = s + w[i]'], ['int s = 0;', 'for (int i = 0; i < w.length; i++) {', '    s = s + w[i];', '}']), { lh: 20, label: PRGL }); return arr(ctx, [4, 7, 1, 9, 5], { name: 'w' }); })(ctx); ctx.s = s; return s; },
@@ -3513,7 +3542,7 @@ const COURSE = [
         done: ctx => ovTrace(ctx, ctx.s, 5, 56, [[0, 's = 4'], [1, 's = 11'], [2, 's = 12'], [3, 's = 21'], [4, 's = 26']])
       },
       {
-        id: 'f3', pts: 1, ein: 1,
+        id: 'f3', pts: 1,
         q: 'Was passiert bei der Anweisung w[5] = 3 ?',
         scene: ctx => { const s = (ctx => arr(ctx, [4, 7, 1, 9, 5], { name: 'w' }))(ctx); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: PJ('Python meldet einen Fehler: Den Index 5 gibt es nicht.', 'Java meldet einen Fehler: Den Index 5 gibt es nicht.'), ok: true }, { t: PJ('Die Liste wird automatisch länger.', 'Das Feld wird automatisch länger.') }, { t: 'Der Wert landet in w[4].' }],
@@ -3539,6 +3568,19 @@ const COURSE = [
         scene: ctx => { const s = arr(ctx, [3, 8, 2], { name: 'z' }); ctx.s = s; return s; },
         ui: Task.num({ v: 8, sym: 'größte Zahl', nopm: true, ph: '?', ok: 'Die 8. Ein Programm findet sie, indem es sich die bisher größte merkt und jede weitere Zahl damit vergleicht.' }),
         done: ctx => ovTrace(ctx, ctx.s, 3, 56, [[0, 'bisher größte: 3'], [1, '8 > 3, also 8'], [2, '2 > 8? nein']], { dt: 800 })
+      },
+      {
+        id: 'f12b', pts: 1,
+        q: 'Beispiel: Zählen beim Durchlaufen. Wie viele Tage waren mindestens 5 Grad warm? Tippe dich durch.',
+        scene: bsp(PJ(P('t = [6, 2, 9, 4]', 'n = 0', 'for i in range(len(t)):', '    if t[i] >= 5:', '        n = n + 1', 'print(n)'),
+          J('int[] t = {6, 2, 9, 4};', 'int n = 0;', 'for (int i = 0; i < t.length; i++) {', '    if (t[i] >= 5) {', '        n = n + 1;', '    }', '}', 'System.out.println(n);')), [
+          [/t = [\[{]/, 'Das Feld t speichert vier Temperaturen.'],
+          ['n = n + 1', st => `Treffer: n wird um 1 größer, n = ${st.g.n}.`],
+          ['n = 0', 'n zählt die Treffer. Zu Beginn ist n = 0.'],
+          FOR('Alle Elemente sind geprüft.', st => `i = ${st.g.i}: Jetzt wird t[${st.g.i}] geprüft.`),
+          ['if', st => st.check ? `t[${st.g.i}] >= 5 ist wahr.` : `t[${st.g.i}] >= 5 ist falsch, n bleibt ${st.g.n}.`],
+          ['print', 'Ausgabe: 2. Zwei Tage waren mindestens 5 Grad warm.']], { lh: PJ(19, 16) }),
+        ui: Task.zeig({ ok: 'Beim <b>Durchlaufen</b> kommt jedes Element einmal dran. Eine Zählvariable merkt sich, wie oft die Bedingung wahr war.' })
       },
       {
         id: 'f13', pts: 2,
@@ -3578,6 +3620,22 @@ const COURSE = [
         done: ctx => { const s = ctx.s; let n = 0; const go = () => { if (!s.isConnected || n++ > 5) return; ovTok(ctx, s, [[150, 76], [236, 52]], .8, '#ffc52e', () => gxLater(ctx, go, 300)); }; go(); }
       },
       {
+        id: 'f5b', pts: 1,
+        q: 'Beispiel: Ein Kunde kennt sein Konto. Tippe dich durch und folge den Pfeilen im Speicher.',
+        scene: bsp(PJ(P('class Konto:', '    def __init__(self, s):', '        self.stand = s', 'class Kunde:', '    def __init__(self, n, k):', '        self.name = n', '        self.konto = k', 'c = Konto(40)', 'ida = Kunde("Ida", c)', 'c.stand = c.stand + 10', 'print(ida.konto.stand)'),
+          J('class Konto {', '    int stand;', '    Konto(int s) {', '        this.stand = s;', '    }', '}', 'class Kunde {', '    String name;', '    Konto konto;', '    Kunde(String n, Konto k) {', '        this.name = n;', '        this.konto = k;', '    }', '}', 'Konto c = new Konto(40);', 'Kunde ida = new Kunde("Ida", c);', 'c.stand = c.stand + 10;', 'System.out.println(ida.konto.stand);')), [
+          ['class Konto', 'Der Bauplan Konto wird bekannt gemacht.'],
+          ['class Kunde', 'Der Bauplan Kunde: Ein Kunde hat einen Namen und ein Konto.'],
+          [/stand = s;?$/, 'Ein Konto-Objekt entsteht mit stand = 40.'],
+          ['c = ', 'c zeigt auf dieses Konto.'],
+          ['name = n', 'Ein Kunde-Objekt entsteht. Sein Name ist Ida.'],
+          ['konto = k', 'Das Attribut konto speichert kein Geld, sondern eine Referenz: einen Pfeil auf das Konto-Objekt.'],
+          ['ida =', 'ida zeigt auf den Kunden. Sein Attribut konto zeigt auf dasselbe Konto wie c.'],
+          ['c.stand', 'Über c wird das Konto geändert: stand = 50.'],
+          ['ida.konto.stand', 'ida.konto.stand folgt erst der Referenz zum Kunden, dann zu seinem Konto. Ausgabe: 50, denn es ist dasselbe Objekt.']], { lh: PJ(15, 12.5), fs: PJ(12.5, 11) }),
+        ui: Task.zeig({ ok: 'Ein Attribut kann eine <b>Referenz</b> auf ein anderes Objekt speichern. So kennt ein Objekt ein anderes.' })
+      },
+      {
         id: 'f6', pts: 2,
         q: 'Welche Zahl gibt das Programm aus?',
         scene: show(PJ(P('class Konto:', '    def __init__(self, s):', '        self.stand = s', '    def einzahlen(self, b):', '        self.stand = self.stand + b', '', 'a = Konto(50)', 'b = a', 'b.einzahlen(20)', 'print(a.stand)'), J('class Konto {', '    int stand;', '    Konto(int s) {', '        this.stand = s;', '    }', '    void einzahlen(int b) {', '        this.stand = this.stand + b;', '    }', '}', '', 'Konto a = new Konto(50);', 'Konto b = a;', 'b.einzahlen(20);', 'System.out.println(a.stand);')), { hidden: 1, lh: PJ(16, 13.5), fs: PJ(12, 11.5) }),
@@ -3606,6 +3664,21 @@ const COURSE = [
         ui: Task.mc({ opts: [{ t: PJ('Verleih erhält ein Feld (eine Liste) mit Referenzen auf Fahrrad-Objekte.', 'Verleih erhält ein Feld mit Referenzen auf Fahrrad-Objekte.'), ok: true }, { t: 'Jedes Fahrrad erhält eine Kopie des Verleihs.' }, { t: 'Man schreibt alle Fahrräder in eine Zeichenkette.' }],
           ok: 'Bei 1:1 genügt ein Attribut mit einer Referenz, bei 1:n braucht es ein Feld von Referenzen.' }),
         done: ctx => { const s = ctx.s; s.setAttribute('viewBox', '0 0 420 130'); [0, 1, 2].forEach(i => gxLater(ctx, () => { const g = sv('g', { class: 'ovpop' }); box(g, 50 + i * 30, 70, 30, 26, 'tile on', 0); g.append(sv('circle', { cx: 65 + i * 30, cy: 83, r: 4, fill: '#ffc52e' })); s.append(g); const l = sv('line', { x1: 65 + i * 30, y1: 86, x2: 290 + i * 30, y2: 112, stroke: '#ffc52e', 'stroke-width': 1.5 }); s.append(l); const b = sv('circle', { cx: 290 + i * 30, cy: 114, r: 8, fill: '#7fb0ff', class: 'ovpop' }); s.append(b); }, 200 + i * 350)); }
+      },
+      {
+        id: 'g1b', pts: 1,
+        q: 'Beispiel: Ein Verleih mit einem Feld für seine Fahrräder. Tippe dich durch.',
+        scene: bsp(PJ(P('class Fahrrad:', '    def __init__(self, n):', '        self.nr = n', 'class Verleih:', '    def __init__(self):', '        self.raeder = [None] * 3', 'v = Verleih()', 'v.raeder[0] = Fahrrad(1)', 'v.raeder[1] = Fahrrad(2)', 'print(v.raeder[1].nr)'),
+          J('class Fahrrad {', '    int nr;', '    Fahrrad(int n) {', '        this.nr = n;', '    }', '}', 'class Verleih {', '    Fahrrad[] raeder;', '    Verleih() {', '        this.raeder = new Fahrrad[3];', '    }', '}', 'Verleih v = new Verleih();', 'v.raeder[0] = new Fahrrad(1);', 'v.raeder[1] = new Fahrrad(2);', 'System.out.println(v.raeder[1].nr);')), [
+          ['class Fahrrad', 'Der Bauplan Fahrrad: jedes Rad mit einer Nummer.'],
+          ['class Verleih', 'Der Bauplan Verleih: Er hat viele Fahrräder, eine 1:n-Beziehung.'],
+          ['raeder = ', 'Der Verleih bekommt ein Feld mit drei Plätzen für Fahrräder. Noch sind alle leer.'],
+          ['v = ', 'v zeigt auf den Verleih.'],
+          ['nr = n', 'Ein neues Fahrrad-Objekt entsteht.'],
+          ['[0] =', 'Platz 0 im Feld verweist jetzt auf Fahrrad 1.'],
+          ['[1] =', 'Platz 1 verweist auf Fahrrad 2. Platz 2 ist noch frei.'],
+          ['print', 'v.raeder[1].nr: vom Verleih über das Feld zum Fahrrad. Ausgabe: 2.']], { lh: PJ(16, 12.5), fs: PJ(12.5, 11) }),
+        ui: Task.zeig({ ok: 'Eine <b>1:n-Beziehung</b> setzt man mit einem Feld von Referenzen um: Der Verleih speichert Verweise auf seine Fahrräder.' })
       },
       {
         id: 'g2', pts: 2,
@@ -3646,6 +3719,22 @@ const COURSE = [
         done: ctx => { const s = ctx.s, x0 = (420 - 3 * 70) / 2; s.setAttribute('viewBox', '0 0 420 130'); arrow(s, x0 + 35, 58, x0 + 35, 104, 'y', 7); const g = sv('g', { class: 'ovpop' }); box(g, x0 - 10, 104, 90, 22, 'fill-b', 6); tx(g, x0 + 35, 119, 'Fahrrad', 'ink sm'); s.append(g); }
       },
       {
+        id: 'g4b', pts: 1,
+        q: 'Beispiel: Zwei Wege zu demselben Fahrrad. Tippe dich durch.',
+        scene: bsp(PJ(P('class Fahrrad:', '    def __init__(self, n):', '        self.nr = n', '        self.km = 0', '    def fahren(self, k):', '        self.km = self.km + k', 'raeder = [None] * 2', 'raeder[0] = Fahrrad(7)', 'f = raeder[0]', 'f.fahren(12)', 'print(raeder[0].km)'),
+          J('class Fahrrad {', '    int nr;', '    int km;', '    Fahrrad(int n) {', '        this.nr = n;', '        this.km = 0;', '    }', '    void fahren(int k) {', '        this.km = this.km + k;', '    }', '}', 'Fahrrad[] raeder = new Fahrrad[2];', 'raeder[0] = new Fahrrad(7);', 'Fahrrad f = raeder[0];', 'f.fahren(12);', 'System.out.println(raeder[0].km);')), [
+          ['class Fahrrad', 'Der Bauplan Fahrrad wird bekannt gemacht.'],
+          ['raeder = ', PJ('Ein Feld mit zwei leeren Plätzen (None). Später sollen dort Fahrräder stehen.', 'Fahrrad[] heißt: Jedes Element verweist auf ein Fahrrad-Objekt. Noch sind beide Plätze leer (null).')],
+          ['nr = n', 'Ein Fahrrad-Objekt entsteht mit nr = 7.'],
+          ['km = 0', 'Sein Kilometerstand beginnt bei 0.'],
+          ['raeder[0] =', 'An Index 0 steht jetzt eine Referenz auf das neue Fahrrad.'],
+          ['f = raeder', 'f ist kein neues Fahrrad, sondern eine zweite Referenz auf dasselbe Objekt.'],
+          ['km + k', 'In fahren: km wird 0 + 12 = 12.'],
+          ['f.fahren', 'Der Aufruf über f ist fertig.'],
+          ['print', 'raeder[0].km: Über das Feld sieht man dieselbe Änderung. Ausgabe: 12.']], { lh: PJ(16, 12.5), fs: PJ(12.5, 11) }),
+        ui: Task.zeig({ ok: 'Eine Klasse ist auch ein <b>Datentyp</b>. Variablen und Feldelemente dieses Typs speichern <b>Referenzen</b>; mehrere können auf dasselbe Objekt zeigen.' })
+      },
+      {
         id: 'g5', pts: 2,
         q: 'Was ist nach diesen Anweisungen mit dem Rad an Index 2?',
         scene: ctx => code(ctx, PJ(['f = raeder[2]', 'f.verleihen()'], ['Fahrrad f = raeder[2];', 'f.verleihen();']), { hl: [0], label: PRGL }),
@@ -3664,6 +3753,22 @@ const COURSE = [
           rnode(s, 70, 36, 110, 'einzahlen()', 'g'); rnode(s, 70, 78, 110, 'abheben()', 'g'); arrow(s, 126, 36, 148, 40, 'w', 6); arrow(s, 126, 78, 148, 72, 'w', 6); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: 'Niemand direkt, nur die Schalter einzahlen und abheben', ok: true }, { t: 'Jeder, der die Kontonummer kennt' }, { t: 'Jeder Kunde, solange er nett fragt' }], ok: 'Der Stand ist geschützt; ändern lässt er sich nur über die festgelegten Wege. Genau das macht Datenkapselung im Programm.' }),
         done: ctx => { const s = ctx.s, c = sv('circle', { r: 6, fill: '#ffc52e' }); s.append(c); let t = 0; gxLoop(ctx, s, dt => { t = (t + dt * .5) % 1; c.setAttribute('cx', 20 + 128 * t); c.setAttribute('cy', 57); }); const l = tx(s, 340, 56, 'nur über Methoden', 'y sm'); l.classList.add('ovpop'); }
+      },
+      {
+        id: 'f7b', pts: 1,
+        q: 'Beispiel: Ein gekapseltes Konto schützt seinen Stand. Tippe dich durch.',
+        scene: bsp(PJ(P('class Konto:', '    def __init__(self, s):', '        self.__stand = s', '    def abheben(self, b):', '        if b <= self.__stand:', '            self.__stand = self.__stand - b', '    def get_stand(self):', '        return self.__stand', 'k = Konto(50)', 'k.abheben(80)', 'k.abheben(20)', 'print(k.get_stand())'),
+          J('class Konto {', '    private int stand;', '    Konto(int s) {', '        this.stand = s;', '    }', '    void abheben(int b) {', '        if (b <= this.stand) {', '            this.stand = this.stand - b;', '        }', '    }', '    int getStand() {', '        return this.stand;', '    }', '}', 'Konto k = new Konto(50);', 'k.abheben(80);', 'k.abheben(20);', 'System.out.println(k.getStand());')), [
+          ['class Konto', 'Der Bauplan Konto. Die zwei Unterstriche vor stand kapseln das Attribut: Von außen kommt man nicht direkt heran.'],
+          [/stand = s;?$/, PJ('Der Konstruktor setzt den gekapselten Stand auf 50.', 'Der Konstruktor setzt den Stand auf 50. Weil stand private ist, darf nur die Klasse selbst ihn ändern.')],
+          ['k = ', 'k zeigt auf ein Konto mit 50 €.'],
+          ['if', st => st.check ? 'Prüfung: 20 <= 50 ist wahr, das Abheben ist erlaubt.' : 'Prüfung: 80 <= 50 ist falsch. Die Methode schützt den Stand, nichts wird abgezogen.'],
+          ['- b', 'Abgezogen: 50 − 20 = 30.'],
+          ['abheben(80)', 'Der Aufruf ist fertig. Der Stand ist unverändert 50.'],
+          ['abheben(20)', 'Der Aufruf ist fertig. Der Stand ist jetzt 30.'],
+          ['return', 'Die get-Methode liest den Stand aus und gibt ihn zurück.'],
+          ['print', PJ('Ausgabe: 30. Von außen geht es nur über Methoden; k.__stand würde einen Fehler melden.', 'Ausgabe: 30. Von außen geht es nur über Methoden; k.stand würde einen Fehler melden.')]], { lh: PJ(15, 12.5), fs: PJ(12.5, 11) }),
+        ui: Task.zeig({ ok: '<b>Datenkapselung</b>: Das Attribut ist von außen nicht erreichbar. Nur Methoden ändern es, und sie prüfen dabei die Regeln.' })
       },
       {
         id: 'f8', pts: 2,
@@ -3690,6 +3795,21 @@ const COURSE = [
         scene: ctx => { const s = board(ctx, 420, 110, 'Zwei Klassen Hund und Katze, beide mit der Methode laut()'); classCard(s, 30, 30, 140, 'Hund', [], ['laut()']); classCard(s, 250, 30, 140, 'Katze', [], ['laut()']); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: 'Jedes Tier antwortet auf seine eigene Art.', ok: true }, { t: 'Beide bellen.' }, { t: 'Keines reagiert, der Befehl ist doppelt.' }], ok: 'Derselbe Aufruf, verschiedene Antworten: Jede Klasse legt fest, was laut() bei ihr bedeutet.' }),
         done: ctx => { const s = ctx.s; [['Wuff!', 100], ['Miau!', 320]].forEach(([w, x], i) => gxLater(ctx, () => { const g = sv('g', { class: 'ovpop' }); box(g, x - 34, 2, 68, 24, 'fill-y', 12); tx(g, x, 19, w, 'ink sm'); s.append(g); }, 200 + i * 500)); }
+      },
+      {
+        id: 'f9b', pts: 1,
+        q: 'Beispiel: Derselbe Aufruf, verschiedene Antworten. Tippe dich durch.',
+        scene: bsp(PJ(P('class Tier:', '    def laut(self):', '        return "..."', 'class Hund(Tier):', '    def laut(self):', '        return "Wuff"', 'class Katze(Tier):', '    def laut(self):', '        return "Miau"', 'tiere = [Hund(), Katze()]', 'for i in range(len(tiere)):', '    print(tiere[i].laut())'),
+          J('class Tier {', '    String laut() {', '        return "...";', '    }', '}', 'class Hund extends Tier {', '    String laut() {', '        return "Wuff";', '    }', '}', 'class Katze extends Tier {', '    String laut() {', '        return "Miau";', '    }', '}', 'Tier[] tiere = {new Hund(), new Katze()};', 'for (int i = 0; i < tiere.length; i++) {', '    System.out.println(tiere[i].laut());', '}')), [
+          ['class Tier', 'Die Oberklasse Tier hat die Methode laut().'],
+          ['class Hund', 'Hund erbt von Tier und überschreibt laut().'],
+          ['class Katze', 'Katze überschreibt laut() ebenfalls.'],
+          ['tiere =', PJ('Im Feld liegen ein Hund- und ein Katze-Objekt. Beide sind Tiere.', 'Das Feld hat den Typ Tier[]. Darin liegen ein Hund- und ein Katze-Objekt; beide sind Tiere.')],
+          FOR('Alle Tiere waren dran.', st => `i = ${st.g.i}: Derselbe Aufruf tiere[${st.g.i}].laut().`),
+          ['Wuff', 'Das Objekt ist ein Hund: Es läuft die Fassung von laut() aus Hund.'],
+          ['Miau', 'Das Objekt ist eine Katze: Es läuft die Fassung aus Katze.'],
+          ['print', st => `Ausgabe: ${st.out[st.out.length - 1]}.`]], { lh: PJ(15, 12), fs: PJ(12.5, 11) }),
+        ui: Task.zeig({ ok: '<b>Polymorphismus</b>: Derselbe Methodenaufruf führt je nach Klasse des Objekts zu verschiedenem Verhalten.' })
       },
       {
         id: 'f10', pts: 2,

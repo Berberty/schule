@@ -2398,12 +2398,22 @@ function pyStage(ctx, src, opt = {}) {
   const play = () => { reset(); playing = true; tick(); };
   const stepB = () => { if (k >= r.steps.length) reset(); playing = false; tick(); };
   if (opt.auto) { later(play, 600); s.result = r; return s; }
+  /* Beispiel zum Durchtippen: opt.sag(st, line) → Satz zur ausgeführten Zeile; am Ende ctx.zeigFertig() */
+  if (opt.sag) {
+    const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
+    const start = () => { reset(); bN.hidden = false; info.textContent = 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.'; if (typeof refit === 'function') refit(); };
+    const nx = () => { if (k >= r.steps.length) return; const st = r.steps[k++]; draw(st, true); info.textContent = opt.sag(st, (lines[st.line] || '').trim()) || 'Diese Zeile ist ausgeführt.';
+      if (k >= r.steps.length) { bN.hidden = true; later(() => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
+    const bN = gxBtn(ctx, 'Nächste Zeile', nx); gxBtn(ctx, 'Von vorn', start); start(); s.result = r; ctx.py = s; return s;
+  }
   const b1 = gxBtn(ctx, opt.label || 'Ausführen', play), b2 = gxBtn(ctx, 'Schritt', stepB);
   if (opt.hidden) { b1.hidden = true; b2.hidden = true; }
   s.reveal = () => { b1.hidden = false; b2.hidden = false; play(); if (typeof refit === 'function') setTimeout(refit, 0); };
   s.result = r; ctx.py = s;
   return s;
 }
+/* Sätze für pyStage-Beispiele: sagNach([[Schlüssel, Satz | st => Satz], …]); Schlüssel = Textstück oder RegExp der Zeile */
+function sagNach(P) { return (st, z) => { for (const [k, t] of P) if (k instanceof RegExp ? k.test(z) : z.includes(k)) return typeof t === 'function' ? t(st, z) : t; return ''; }; }
 /* Programmtext aus einer Lückenaufgabe ausprobieren: src(v) baut den Text aus den Karten */
 function pyTry(ctx, mk, opt = {}) {
   /* opt.list: ganzes Programm mit Lücken zeigen (Lücke = ▢); opt.want: erwartete Ausgabe, steht als Ziel über der Ausgabe */
@@ -3250,6 +3260,8 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3467,6 +3479,9 @@ const ROAD = [
 /* Programm zeigen; vorhersagen = Knöpfe erst nach dem Lösen */
 const show = (src, o = {}) => ctx => pyStage(ctx, src, o);
 const reveal = ctx => ctx.py && ctx.py.reveal();
+/* Beispiel zum Durchtippen: Zeile für Zeile mit Satz (pyStage, opt.sag) */
+const bsp = (src, sag, o = {}) => ctx => pyStage(ctx, src, Object.assign({ lh: 18, fs: 13, sag: sagNach(sag) }, o));
+const KL = ['class Konto', PJ('class Konto: Der Bauplan wird bekannt gemacht. Noch gibt es kein Objekt.', '')];
 
 const COURSE = [
   {
@@ -3479,6 +3494,16 @@ const COURSE = [
         ui: Task.num({ v: 70, sym: 'Ausgabe', nopm: true, ph: '?',
           ok: 'Die zweite Zeile rechnet mit dem alten Wert 50 und speichert 70 unter demselben Namen. ' + PJ('print', 'System.out.println') + ' zeigt diesen Wert.' }),
         done: reveal
+      },
+      {
+        id: 's1b', pts: 1,
+        q: 'Beispiel: Wie in der Werkstatt läuft ein Programm Zeile für Zeile. Tippe dich durch und sieh in den Speicher.',
+        scene: bsp(P('preis = 4', 'anzahl = 3', 'summe = preis * anzahl', 'print(summe)'), [
+          ['preis = 4', PJ('Die Variable preis bekommt den Wert 4. Rechts im Speicher entsteht ein Kästchen mit diesem Namen.', 'int preis = 4; legt eine Variable vom Typ int an und gibt ihr den Wert 4. Rechts im Speicher erscheint sie.')],
+          ['anzahl = 3', 'Eine zweite Variable: anzahl hat den Wert 3.'],
+          ['summe =', 'Rechts vom Gleichheitszeichen wird zuerst gerechnet: 4 · 3 = 12. Das Ergebnis kommt in die Variable summe.'],
+          ['print', PJ('print', 'System.out.println') + ' zeigt den Wert von summe in der Ausgabe: 12.']], { lh: 22, fs: 14 }),
+        ui: Task.zeig({ ok: 'Eine <b>Variable</b> ist ein Name für einen Wert im Speicher. Mit <code>=</code> bekommt sie einen Wert; rechts davon wird zuerst gerechnet.' })
       },
       {
         id: 's2', pts: 2,
@@ -3501,6 +3526,26 @@ const COURSE = [
     block: 0, title: 'Klasse und Objekt', sub: 'Bauplan und Exemplar',
     steps: [
       {
+        id: 'o0', pts: 1, ein: 1,
+        q: 'Im echten Leben: Nach einem Bauplan entstehen zwei Häuser. Haus 1 wird gelb gestrichen. Welche Farbe hat Haus 2 danach?',
+        scene: ctx => { const s = board(ctx, 420, 130, 'Ein Bauplan und zwei gleiche Häuser; ein Knopf streicht Haus 1 gelb');
+          box(s, 12, 18, 110, 90, 'tile on', 6); tx(s, 67, 40, 'Bauplan', 'y sm'); [0, 1, 2].forEach(i => box(s, 26, 54 + i * 14, 82 - i * 16, 5, 'fill-w', 1));
+          const H = [0, 1].map(i => { const x = 170 + i * 130, w = sv('rect', { class: 'fill-b', x, y: 56, width: 90, height: 58, rx: 2, style: 'transition:fill .6s' }); s.append(w); poly(s, [[x - 8, 58], [x + 45, 20], [x + 98, 58]], 'fill-r'); box(s, x + 34, 82, 22, 32, 'fill-cu', 2); tx(s, x + 45, 128, 'Haus ' + (i + 1), 'dim sm'); arrow(s, 124, 62, x - 10, 70 - i * 0, 'w', 6); return w; });
+          gxBtn(ctx, 'Haus 1 streichen', () => { H[0].setAttribute('class', 'fill-y'); }); return s; },
+        ui: Task.mc({ opts: [{ t: 'Seine bisherige Farbe; das Streichen betrifft nur Haus 1.', ok: true }, { t: 'Auch gelb, weil beide denselben Bauplan haben.' }, { t: 'Keine, der Bauplan wird dabei gelöscht.' }],
+          ok: 'Wie in Klasse 6: Ein Bauplan, die Klasse, beschreibt viele Objekte. Jedes Objekt hat aber seine eigenen Attributwerte.' })
+      },
+      {
+        id: 'o0b', pts: 1,
+        q: 'Beispiel: Aus einem Bauplan entstehen zwei Objekte. Tippe dich durch.',
+        scene: bsp(PJ(P(KONTO_S, 'k1 = Konto(30)', 'k2 = Konto(80)', 'print(k2.stand)'), J(KS(), 'Konto k1 = new Konto(30);', 'Konto k2 = new Konto(80);', 'System.out.println(k2.stand);')), [KL,
+          [/stand = s;?$/, PJ('Der Konstruktor __init__ läuft: Im neuen Objekt entsteht das Attribut stand. self ist das Objekt, das gerade gebaut wird.', 'Der Konstruktor läuft: Im neuen Objekt bekommt das Attribut stand seinen Wert. this ist das Objekt, das gerade gebaut wird.')],
+          ['k1 =', 'k1 zeigt jetzt auf ein Konto-Objekt mit stand = 30.'],
+          ['k2 =', 'Ein zweites Objekt aus demselben Bauplan. Es hat seinen eigenen Wert: stand = 80.'],
+          ['print', 'k2.stand: vor dem Punkt das Objekt, dahinter das Attribut. Ausgabe: 80.']], { lh: PJ(20, 17) }),
+        ui: Task.zeig({ ok: 'Die <b>Klasse</b> ist der Bauplan. Jedes <b>Objekt</b> entsteht mit ' + PJ('<code>Konto(…)</code>', '<code>new Konto(…)</code>') + ' und hat eigene Attributwerte.' })
+      },
+      {
         id: 'o1', pts: 3,
         q: 'Führt das Programm aus: Aus dem Bauplan entsteht ein Objekt. Was ist was?',
         scene: show(PJ(P(KONTO_S, 'k1 = Konto(50)'), J(KS(), 'Konto k1 = new Konto(50);')), { lh: PJ(20, 18) }),
@@ -3509,7 +3554,7 @@ const COURSE = [
           ok: PJ('Der Konstruktor __init__ läuft bei jedem Konto(…) von selbst. self ist das Objekt, das gerade entsteht.', 'Der Konstruktor heißt wie die Klasse und läuft bei jedem new Konto(…) von selbst. this ist das Objekt, das gerade entsteht. Die Zeile int stand; legt das Attribut an.') })
       },
       {
-        id: 'o2', pts: 1, ein: 1,
+        id: 'o2', pts: 1,
         q: 'Zwei Objekte aus demselben Bauplan. Welchen Wert hat k2.stand?',
         scene: show(PJ(P(KONTO_S, 'k1 = Konto(50)', 'k2 = Konto(20)'), J(KS(), 'Konto k1 = new Konto(50);', 'Konto k2 = new Konto(20);')), { hidden: 1, lh: PJ(22, 18) }),
         ui: Task.num({ v: 20, sym: 'k2.stand', nopm: true, ph: '?',
@@ -3531,6 +3576,26 @@ const COURSE = [
     block: 1, title: 'Methoden ändern den Zustand', sub: 'Aufruf mit Punkt',
     steps: [
       {
+        id: 'o6', pts: 1, ein: 1,
+        q: 'Zwei Konten mit je 50 €. Was gilt nach k1.einzahlen(10)?',
+        scene: show(PJ(P(KONTO, 'k1 = Konto("Lea", 50)', 'k2 = Konto("Tom", 50)', 'k1.einzahlen(10)'), J(KONTO_J, 'Konto k1 = new Konto("Lea", 50);', 'Konto k2 = new Konto("Tom", 50);', 'k1.einzahlen(10);')), { hidden: 1, lh: PJ(17, 14), fs: PJ(12.5, 11.5) }),
+        ui: Task.mc({ opts: [{ t: 'k1.stand ist 60, k2.stand bleibt 50.', ok: true }, { t: 'Beide haben stand = 60.' }, { t: 'Das hängt davon ab, welches Objekt zuerst erzeugt wurde.' }],
+          ok: 'Die Methode arbeitet mit dem Objekt vor dem Punkt. ' + PJ('self', 'this') + ' ist hier k1, k2 bleibt unberührt.' }),
+        done: reveal
+      },
+      {
+        id: 'o6a', pts: 1,
+        q: 'Beispiel: Eine Methode ändert den Zustand eines Objekts. Tippe dich durch.',
+        scene: bsp(PJ(P(KONTO_S, '    def einzahlen(self, b):', '        self.stand = self.stand + b', 'k1 = Konto(30)', 'k1.einzahlen(15)', 'print(k1.stand)'),
+          J(KS('    void einzahlen(int b) {', '        this.stand = this.stand + b;', '    }'), 'Konto k1 = new Konto(30);', 'k1.einzahlen(15);', 'System.out.println(k1.stand);')), [KL,
+          [/stand = s;?$/, 'Der Konstruktor gibt dem neuen Konto den Startwert stand = 30.'],
+          ['k1 =', 'k1 zeigt auf das neue Konto mit stand = 30.'],
+          ['stand + b', PJ('Jetzt läuft einzahlen. b hat den Wert 15, self ist k1: self.stand wird 30 + 15 = 45.', 'Jetzt läuft einzahlen. b hat den Wert 15, this ist k1: this.stand wird 30 + 15 = 45.')],
+          ['einzahlen(15)', 'Der Aufruf k1.einzahlen(15) ist fertig. Der Zustand von k1 hat sich geändert: stand = 45.'],
+          ['print', 'Ausgabe: 45.']], { lh: PJ(19, 16) }),
+        ui: Task.zeig({ ok: 'Beim Aufruf <code>k1.einzahlen(15)</code> arbeitet die Methode mit dem Objekt vor dem Punkt und ändert seinen <b>Zustand</b>.' })
+      },
+      {
         id: 'o4', pts: 2,
         q: 'Welchen Wert hat k1.stand nach diesen Aufrufen?',
         scene: show(PJ(P(KONTO, 'k1 = Konto("Lea", 50)', 'k1.einzahlen(20)', 'k1.einzahlen(30)'), J(KONTO_J, 'Konto k1 = new Konto("Lea", 50);', 'k1.einzahlen(20);', 'k1.einzahlen(30);')), { hidden: 1, lh: PJ(17, 14), fs: PJ(12.5, 11.5) }),
@@ -3547,14 +3612,6 @@ const COURSE = [
           ok: PJ('Im Rumpf greift ihr über self auf die Attribute des Objekts zu. Ohne self kennt die Methode den Namen stand nicht.', 'Im Rumpf greift ihr mit this.stand auf das Attribut des Objekts zu. s gibt es nur im Konstruktor, b ist der Parameter von einzahlen.') })
       },
       {
-        id: 'o6', pts: 1, ein: 1,
-        q: 'Zwei Konten mit je 50 €. Was gilt nach k1.einzahlen(10)?',
-        scene: show(PJ(P(KONTO, 'k1 = Konto("Lea", 50)', 'k2 = Konto("Tom", 50)', 'k1.einzahlen(10)'), J(KONTO_J, 'Konto k1 = new Konto("Lea", 50);', 'Konto k2 = new Konto("Tom", 50);', 'k1.einzahlen(10);')), { hidden: 1, lh: PJ(17, 14), fs: PJ(12.5, 11.5) }),
-        ui: Task.mc({ opts: [{ t: 'k1.stand ist 60, k2.stand bleibt 50.', ok: true }, { t: 'Beide haben stand = 60.' }, { t: 'Das hängt davon ab, welches Objekt zuerst erzeugt wurde.' }],
-          ok: 'Die Methode arbeitet mit dem Objekt vor dem Punkt. ' + PJ('self', 'this') + ' ist hier k1, k2 bleibt unberührt.' }),
-        done: reveal
-      },
-      {
         id: 'o6b', pts: 2,
         q: 'Eine get-Methode gibt einen Attributwert zurück. Das Programm oben soll 70 ausgeben. Füllt die Lücke und probiert es aus.',
         scene: ctx => { pyTry(ctx, v => PJ(P(KONTO_S, '    def get_stand(self):', `        return ${v[0]}`, 'k = Konto(70)', 'print(k.get_stand())'), J(KS('    int getStand() {', `        return ${v[0]};`, '    }'), 'Konto k = new Konto(70);', 'System.out.println(k.getStand());')), { list: 1, want: 70 }); },
@@ -3568,18 +3625,31 @@ const COURSE = [
     block: 1, title: 'Methoden genauer', sub: 'Parameter, Rückgabe, lokale Variable',
     steps: [
       {
-        id: 'm1', pts: 3,
-        q: 'Ordnet die Begriffe zu.',
-        scene: ctx => code(ctx, PJ(KONTO.split('\n').concat(['k1 = Konto("Lea", 50)', 'k1.einzahlen(20)']), KONTO_J.split('\n').concat(['Konto k1 = new Konto("Lea", 50);', 'k1.einzahlen(20);'])), { lh: PJ(17, 14), fs: PJ(12.5, 11.5), hl: PJ([4, 7], [7, 12]), label: PRGL }),
-        ui: Task.match({ pairs: PJ([['Methodenkopf', 'def einzahlen(self, b):'], ['Methodenrumpf', 'die eingerückten Zeilen darunter'], ['Methodenaufruf', 'k1.einzahlen(20)']], [['Methodenkopf', 'void einzahlen(int b) {'], ['Methodenrumpf', 'die Zeilen zwischen { und }'], ['Methodenaufruf', 'k1.einzahlen(20);']]),
-          ok: PJ('Der Kopf nennt Namen und Parameter, der Rumpf steht eingerückt darunter.', 'Der Kopf nennt Rückgabetyp, Namen und Parameter mit Datentyp, der Rumpf steht in geschweiften Klammern.') + ' Aufgerufen wird mit Objekt, Punkt und Methodenname.' })
-      },
-      {
         id: 'm2', pts: 1, ein: 1,
         q: 'Beim Aufruf k1.einzahlen(20) heißt b Parameter. Wie heißt die 20?',
         scene: ctx => code(ctx, PJ(['def einzahlen(self, b):', '    self.stand = self.stand + b', '', 'k1.einzahlen(20)'], ['void einzahlen(int b) {', '    this.stand = this.stand + b;', '}', '', 'k1.einzahlen(20);']), { lh: 22, fs: 14, hl: PJ([3], [4]), label: PRGL }),
         ui: Task.mc({ opts: [{ t: 'Übergabewert', ok: true }, { t: 'Rückgabewert' }, { t: 'Attributwert' }],
           ok: 'Der Übergabewert 20 wird beim Aufruf in den Parameter b kopiert.' })
+      },
+      {
+        id: 'm2b', pts: 1,
+        q: 'Beispiel: Übergabewert, lokale Variable, Rückgabewert. Tippe dich durch.',
+        scene: bsp(PJ(P(KONTO_S, '    def rest(self, preis):', '        r = self.stand - preis', '        return r', 'k1 = Konto(50)', 'x = k1.rest(20)', 'print(x)'),
+          J(KS('    int rest(int preis) {', '        int r = this.stand - preis;', '        return r;', '    }'), 'Konto k1 = new Konto(50);', 'int x = k1.rest(20);', 'System.out.println(x);')), [KL,
+          [/stand = s;?$/, 'Der Konstruktor gibt dem Konto den Startwert stand = 50.'],
+          ['k1 =', 'k1 zeigt auf ein Konto mit stand = 50.'],
+          ['x = k1.rest', 'Der Rückgabewert 30 landet in x. preis und r gibt es jetzt nicht mehr.'],
+          ['return', 'return gibt den Wert von r, also 30, an die Stelle des Aufrufs zurück.'],
+          ['r = ', 'Die Methode rest läuft. Der Übergabewert 20 steht im Parameter preis. r ist eine lokale Variable: 50 − 20 = 30.'],
+          ['print', 'Ausgabe: 30.']], { lh: PJ(18, 16) }),
+        ui: Task.zeig({ ok: 'Beim Aufruf wird der <b>Übergabewert</b> in den Parameter kopiert. Eine <b>lokale Variable</b> lebt nur während des Aufrufs, <code>return</code> liefert den <b>Rückgabewert</b>.' })
+      },
+      {
+        id: 'm1', pts: 3,
+        q: 'Ordnet die Begriffe zu.',
+        scene: ctx => code(ctx, PJ(KONTO.split('\n').concat(['k1 = Konto("Lea", 50)', 'k1.einzahlen(20)']), KONTO_J.split('\n').concat(['Konto k1 = new Konto("Lea", 50);', 'k1.einzahlen(20);'])), { lh: PJ(17, 14), fs: PJ(12.5, 11.5), hl: PJ([4, 7], [7, 12]), label: PRGL }),
+        ui: Task.match({ pairs: PJ([['Methodenkopf', 'def einzahlen(self, b):'], ['Methodenrumpf', 'die eingerückten Zeilen darunter'], ['Methodenaufruf', 'k1.einzahlen(20)']], [['Methodenkopf', 'void einzahlen(int b) {'], ['Methodenrumpf', 'die Zeilen zwischen { und }'], ['Methodenaufruf', 'k1.einzahlen(20);']]),
+          ok: PJ('Der Kopf nennt Namen und Parameter, der Rumpf steht eingerückt darunter.', 'Der Kopf nennt Rückgabetyp, Namen und Parameter mit Datentyp, der Rumpf steht in geschweiften Klammern.') + ' Aufgerufen wird mit Objekt, Punkt und Methodenname.' })
       },
       {
         id: 'm3', pts: 2,
@@ -3618,6 +3688,22 @@ const COURSE = [
         done: ctx => { const s = ctx.s; for (let i = 5; i < 8; i++) { const c = sv('circle', { cx: 60 + i * 26, cy: 46, r: 11, fill: 'none', stroke: '#ff8a80', 'stroke-width': 2, 'stroke-dasharray': '3 3' }); s.append(c); } tx(s, 160, 84, 'es fehlen 3 €', 'r sm'); }
       },
       {
+        id: 'o6y', pts: 1,
+        q: 'Beispiel: Mit if und else entscheidet das Programm. Tippe dich durch.',
+        scene: bsp(PJ(P(KONTO_S, '    def abheben(self, b):', '        if b <= self.stand:', '            self.stand = self.stand - b', '        else:', '            print("Zu wenig Geld")', 'k1 = Konto(30)', 'k1.abheben(10)', 'k1.abheben(50)', 'print(k1.stand)'),
+          J(KS('    void abheben(int b) {', '        if (b <= this.stand) {', '            this.stand = this.stand - b;', '        } else {', '            System.out.println("Zu wenig Geld");', '        }', '    }'), 'Konto k1 = new Konto(30);', 'k1.abheben(10);', 'k1.abheben(50);', 'System.out.println(k1.stand);')), [KL,
+          [/stand = s;?$/, 'Der Konstruktor setzt stand = 30.'],
+          ['k1 =', 'k1 hat 30 €.'],
+          ['if', st => st.check ? 'Prüfung: 10 <= 30 ist wahr. Es ist genug Geld da, der if-Teil läuft.' : 'Prüfung: 50 <= 20 ist falsch. Der if-Teil wird übersprungen, jetzt kommt der else-Teil.'],
+          ['stand - b', 'Der Betrag wird abgezogen: 30 − 10 = 20.'],
+          ['Zu wenig', 'Ausgabe: Zu wenig Geld. Abgezogen wird nichts.'],
+          ['else', 'Hier beginnt der else-Teil.'],
+          ['abheben(10)', 'Der erste Aufruf ist fertig: stand = 20.'],
+          ['abheben(50)', 'Der zweite Aufruf ist fertig. Der Stand ist immer noch 20.'],
+          ['k1.stand)', 'Ausgabe: 20.']], { lh: PJ(16, 13.5), fs: PJ(12.5, 11.5) }),
+        ui: Task.zeig({ ok: '<code>if</code> prüft eine Bedingung. Ist sie wahr, läuft der if-Teil, sonst der <code>else</code>-Teil.' })
+      },
+      {
         id: 'o7', pts: 2,
         q: 'k1 hat 40 €. Welchen Wert hat k1.stand nach k1.abheben(60)?',
         scene: show(PJ(P(KONTO_S, '    def abheben(self, b):', '        if b <= self.stand:', '            self.stand = self.stand - b', 'k1 = Konto(40)', 'k1.abheben(60)'), J(KS('    void abheben(int b) {', '        if (b <= this.stand) {', '            this.stand = this.stand - b;', '        }', '    }'), 'Konto k1 = new Konto(40);', 'k1.abheben(60);')), { hidden: 1, lh: PJ(22, 16), fs: PJ(14, 12) }),
@@ -3645,6 +3731,18 @@ const COURSE = [
         scene: ctx => { const s = board(ctx, 420, 70, 'Zahlenstrahl von 0 bis 12'); line(s, 20, 34, 400, 34, 'w', 2); for (let z = 0; z <= 12; z++) { const x = 20 + z * 31.6; line(s, x, 29, x, 39, 'w', 1.5); tx(s, x, 58, String(z), z === 10 ? 'r sm' : 'dim sm'); } ctx.s = s; return s; },
         ui: Task.num({ v: 8, sym: 'letzte Zahl', nopm: true, ph: '?', ok: '2, 4, 6, 8. Die 10 ist nicht mehr kleiner als 10, also hört das Zählen dort auf.' }),
         done: ctx => [2, 4, 6, 8].forEach((z, i) => gxLater(ctx, () => { const x = 20 + z * 31.6; ctx.s.append(sv('circle', { cx: x, cy: 34, r: 7, fill: '#ffc52e' })); if (i) ctx.s.append(sv('path', { d: `M${x - 63} 28q31.6 -22 63 0`, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2 })); }, 200 + i * 400))
+      },
+      {
+        id: 'o8y', pts: 1,
+        q: 'Beispiel: Eine while-Wiederholung zählt mit. Tippe dich durch.',
+        scene: bsp(P('summe = 0', 'i = 1', 'while i <= 3:', '    summe = summe + i', '    i = i + 1', 'print(summe)'), [
+          ['summe = summe', st => `summe wächst um i: summe = ${st.g.summe}.`],
+          ['i = i + 1', st => `i wird um 1 größer: i = ${st.g.i}.`],
+          ['summe = 0', 'summe startet mit 0.'],
+          ['i = 1', 'i startet mit 1. i zählt die Durchläufe.'],
+          ['while', st => st.check ? `i = ${st.g.i}: Die Bedingung i <= 3 ist wahr, der Rumpf läuft.` : 'Jetzt ist i = 4. Die Bedingung ist falsch: Die Wiederholung endet.'],
+          ['print', 'Ausgabe: 1 + 2 + 3 = 6.']], { lh: 20, fs: 13.5 }),
+        ui: Task.zeig({ ok: '<code>while</code> prüft vor jedem Durchlauf die Bedingung. Ist sie falsch, geht es nach der Wiederholung weiter.' })
       },
       {
         id: 'o9', pts: 2,
@@ -3675,6 +3773,24 @@ const COURSE = [
         ui: Task.num({ v: 5, sym: 'x', nopm: true, ph: '?', ok: 'Erst 3, dann 3 + 2 = 5. Der Pfeil bedeutet: Der Wert rechts kommt in die Variable links.' })
       },
       {
+        id: 'o10y', pts: 1,
+        q: 'Beispiel: Ein Struktogramm wird abgearbeitet. Tippe dich durch.',
+        scene: ctx => { const s = board(ctx, 420, 140, 'Struktogramm: x ← 1, solange x < 10: x ← x · 3, gib x aus; daneben die Werte von x');
+          strukDraw(s, ['x ← 1', { loop: 'solange x < 10', body: ['x ← x · 3'] }, 'gib x aus'], 10, 8, 250);
+          const R = (y, h, x = 10, w = 250) => { const g = zg(s); g.append(sv('rect', { x: x + 1, y: y + 1, width: w - 2, height: h - 2, fill: 'none', stroke: '#ffc52e', 'stroke-width': 3 })); return g; };
+          const b1 = R(8, 30), b2 = R(38, 30), b3 = R(68, 30, 32, 228), b4 = R(98, 30);
+          tx(s, 340, 22, 'x', 'y'); const V = ['1', '3', '9', '27'].map((v, i) => { const g = zg(s); tx(g, 340, 48 + i * 22, v, i === 3 ? 'y' : ''); return g; });
+          const g5 = zg(s); tx(g5, 340, 136, 'Ausgabe: 27', 'g sm');
+          zeigTeile(ctx, [
+            { zeige: [b1, V[0]], t: 'Der erste Block: x bekommt den Wert 1.' },
+            { weg: [b1], zeige: [b2, b3, V[1]], t: 'Die Schleife prüft: 1 < 10 ist wahr. Der innere Block läuft: x ← 1 · 3 = 3.' },
+            { zeige: [V[2]], t: '3 < 10 ist wahr: x ← 3 · 3 = 9.' },
+            { zeige: [V[3]], t: '9 < 10 ist wahr: x ← 9 · 3 = 27.' },
+            { weg: [b2, b3], zeige: [b4, g5], t: '27 < 10 ist falsch: Die Schleife endet. Der letzte Block gibt 27 aus.' }]);
+          return s; },
+        ui: Task.zeig({ ok: 'Ein <b>Struktogramm</b> wird von oben nach unten abgearbeitet. Ein Schleifenblock wiederholt seinen inneren Teil, solange die Bedingung wahr ist.' })
+      },
+      {
         id: 'o11', pts: 2,
         q: 'Welchen Wert hat z, nachdem dieses Struktogramm abgearbeitet ist?',
         scene: ctx => struk(ctx, ['z ← 1', { loop: 'solange z < 20', body: ['z ← z · 2'] }]),
@@ -3697,6 +3813,35 @@ const COURSE = [
     block: 3, title: 'Ober- und Unterklasse', sub: 'Generalisierung und Spezialisierung',
     steps: [
       {
+        id: 'v0', pts: 1, ein: 1,
+        q: 'Im echten Leben: Fahrrad, Auto und Bus sind Fahrzeuge. Was haben alle drei gemeinsam?',
+        scene: ctx => { const s = board(ctx, 420, 140, 'Fahrrad, Auto und Bus unter dem Oberbegriff Fahrzeug');
+          rnode(s, 210, 22, 120, 'Fahrzeug', 'y'); const W = (x, y, r = 11) => { s.append(sv('circle', { cx: x, cy: y, r, fill: '#1a2342', stroke: '#c5d0ea', 'stroke-width': 3 })); };
+          W(46, 116, 15); W(104, 116, 15); line(s, 46, 116, 74, 92, 'w', 3); line(s, 74, 92, 104, 116, 'w', 3); line(s, 66, 90, 96, 90, 'w', 3);
+          box(s, 160, 88, 100, 26, 'fill-r', 8); box(s, 178, 72, 60, 20, 'fill-r', 6); W(182, 118); W(240, 118);
+          box(s, 296, 70, 116, 44, 'fill-y', 6); [0, 1, 2, 3].forEach(i => box(s, 304 + i * 26, 78, 20, 14, 'fill-b', 2)); W(318, 118); W(390, 118);
+          [76, 210, 354].forEach(x => arrow(s, x, 66, 210 + (x - 210) * .3, 38, 'w', 6)); return s; },
+        ui: Task.mc({ opts: [{ t: 'Sie haben Räder und können fahren.', ok: true }, { t: 'Sie haben alle einen Motor.' }, { t: 'Sie haben alle eine Klingel.' }],
+          ok: 'Das Gemeinsame gehört zum Oberbegriff Fahrzeug. Motor und Klingel sind das Besondere einzelner Fahrzeuge. Genauso ordnet man Klassen.' })
+      },
+      {
+        id: 'v0b', pts: 1,
+        q: 'Beispiel: Fahrrad erbt von Fahrzeug. Tippe dich durch.',
+        scene: bsp(PJ(P('class Fahrzeug:', '    def __init__(self, r):', '        self.raeder = r', '    def fahren(self):', '        print("Es fährt.")', 'class Fahrrad(Fahrzeug):', '    def klingeln(self):', '        print("Ring!")', 'f = Fahrrad(2)', 'f.fahren()', 'f.klingeln()', 'print(f.raeder)'),
+          J('class Fahrzeug {', '    int raeder;', '    Fahrzeug(int r) {', '        this.raeder = r;', '    }', '    void fahren() {', '        System.out.println("Es fährt.");', '    }', '}', 'class Fahrrad extends Fahrzeug {', '    Fahrrad(int r) {', '        super(r);', '    }', '    void klingeln() {', '        System.out.println("Ring!");', '    }', '}', 'Fahrrad f = new Fahrrad(2);', 'f.fahren();', 'f.klingeln();', 'System.out.println(f.raeder);')), [
+          ['class Fahrzeug', 'Die Oberklasse Fahrzeug wird bekannt gemacht.'],
+          ['class Fahrrad', 'Fahrrad(Fahrzeug): Fahrrad erbt alles von Fahrzeug und ergänzt die Methode klingeln.'],
+          ['raeder = r', PJ('Fahrrad hat keinen eigenen Konstruktor. Es läuft der geerbte __init__ von Fahrzeug: raeder = 2.', 'Der Konstruktor von Fahrzeug läuft: raeder = 2.')],
+          ['super(r)', 'super(r) hat den Konstruktor der Oberklasse Fahrzeug aufgerufen.'],
+          ['f =', 'f zeigt auf ein Fahrrad-Objekt. Es hat das geerbte Attribut raeder.'],
+          ['Es fährt', 'fahren steht in Fahrzeug. f darf die Methode trotzdem benutzen: Ausgabe Es fährt.'],
+          ['f.fahren', 'Der Aufruf der geerbten Methode ist fertig.'],
+          ['Ring', 'klingeln steht nur in Fahrrad: Ausgabe Ring!'],
+          ['f.klingeln', 'Der Aufruf der eigenen Methode ist fertig.'],
+          ['f.raeder', 'Ausgabe: 2. Auch das Attribut ist geerbt.']], { lh: PJ(16, 12.5), fs: PJ(12.5, 11) }),
+        ui: Task.zeig({ ok: 'Eine <b>Unterklasse</b> übernimmt Attribute und Methoden der <b>Oberklasse</b> und ergänzt eigene.' })
+      },
+      {
         id: 'v1', pts: 3,
         q: 'Fahrrad und Auto haben Gemeinsames. Es steht in der Oberklasse Fahrzeug. Ordnet die Begriffe zu.',
         scene: ctx => { const s = board(ctx, 420, 190, 'Klassendiagramm: Fahrrad und Auto erben von Fahrzeug'); classCard(s, 120, 6, 180, 'Fahrzeug', ['geschwindigkeit'], ['beschleunigen()']); classCard(s, 14, 116, 160, 'Fahrrad', [], ['klingeln()']); classCard(s, 246, 116, 160, 'Auto', ['tankinhalt'], []); arrow(s, 94, 116, 160, 104, 'w'); arrow(s, 326, 116, 262, 104, 'w'); return s; },
@@ -3704,7 +3849,7 @@ const COURSE = [
           ok: 'Generalisierung sammelt das Gemeinsame oben, Spezialisierung ergänzt unten das Besondere. Der Pfeil zeigt zur Oberklasse.' })
       },
       {
-        id: 'v2', pts: 1, ein: 1,
+        id: 'v2', pts: 1,
         q: PJ('In der Klasse Auto steht nur pass.', 'In der Klasse Auto steht nur ein Konstruktor, der mit super(v) den Konstruktor von Fahrzeug aufruft.') + ' Hat das Objekt a trotzdem das Attribut geschwindigkeit?',
         scene: show(PJ(P('class Fahrzeug:', '    def __init__(self, v):', '        self.geschwindigkeit = v', 'class Auto(Fahrzeug):', '    pass', 'a = Auto(120)'), J('class Fahrzeug {', '    int geschwindigkeit;', '    Fahrzeug(int v) {', '        this.geschwindigkeit = v;', '    }', '}', 'class Auto extends Fahrzeug {', '    Auto(int v) {', '        super(v);', '    }', '}', 'Auto a = new Auto(120);')), { hidden: 1, lh: PJ(18, 14), fs: PJ(13, 12) }),
         ui: Task.mc({ keep: true, opts: [{ t: 'Ja, es erbt das Attribut von Fahrzeug.', ok: true }, { t: 'Nein, in der Klasse Auto steht es nicht.' }],
