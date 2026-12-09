@@ -963,7 +963,7 @@ const SHOWN = '<b>Lösung eingeblendet.</b> ';
 const Task = {};
 
 /* Eine richtige Antwort */
-Task.mc = o => ctx => {
+Task.mcBase = o => ctx => {
   const order = o.keep ? o.opts.map((_, i) => i) : shuffle(o.opts.map((_, i) => i));
   const box = el('div', { class: 'opts' + (o.img ? ' opts-img' : '') }), btns = [], maxTries = o.opts.length <= 2 ? 1 : 2;
   let tries = 0, over = false;
@@ -988,6 +988,33 @@ Task.mc = o => ctx => {
   });
   ctx.onSolve(() => { if (over) return; over = true; btns.find(x => x.op.ok).b.classList.add('is-ok'); end(); ctx.finish(0, T(o.ok), 'info', SHOWN); if (o.after) o.after(ctx, false); });
   ctx.ui.append(box);
+};
+
+/* Aktiver Abruf (9.12.2026): Zahlenauswahl wird zur Eingabe; bei offenen Fragen erst eigene Antwort, dann Auswahl aufdecken */
+Task.mc = o => {
+  const plain = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+  const zahl = s => { const t = plain(s).replace(/\s/g, ''); return /^[−-]?\d+(,\d+)?$/.test(t) ? parseFloat(t.replace('−', '-').replace(',', '.')) : null; };
+  const r = o.opts.find(op => op.ok);
+  if (!o.img && !o.wahl && r && o.opts.length >= 3 && o.opts.every(op => !op.node && zahl(op.t) != null))
+    return Task.num({ v: zahl(r.t), sym: 'Antwort', nopm: zahl(r.t) >= 0, ph: '?', ok: o.ok });
+  const base = Task.mcBase(o);
+  return ctx => {
+    const q = plain(ctx.step && ctx.step.q);
+    const offen = !o.img && !o.wahl && o.opts.length >= 3 && o.opts.every(op => !op.node && !/<br|<code|class=/.test(String(op.t || '')) && plain(op.t).length <= 90)
+      && !/trifft zu|stimmt|gilt\b|richtig|falsch|\bam [a-zäöü]+sten\b|Welche[rsm]? (dieser|davon|der folgenden|Folie|Programm|Schrift|Aussage|Anweisung|Formel|Paar|Pfad|Suchanfrage|Abfrage|Commit|Aufteilung|Seite|Passwort|Testf|Zeile|Variante|Darstellung|Grafik|Antwort)|Welche ist|Was passt|Welches ist|ordne|Ordne|Wer entspricht|Was tust du|Was ist klüger|Was hilft/.test(q);
+    if (!offen) return base(ctx);
+    let box = null, wrap = null, deine = null;
+    const auf = () => { if (!wrap || !wrap.isConnected) return; const t = wrap.querySelector('textarea').value.trim(); wrap.remove(); if (t) { deine.textContent = 'Deine Antwort: ' + t; deine.hidden = false; } box.hidden = false; };
+    const os = ctx.onSolve; ctx.onSolve = fn => os.call(ctx, () => { auf(); fn(); });
+    try { base(ctx); } finally { ctx.onSolve = os; }
+    box = ctx.ui.lastElementChild; box.hidden = true;
+    const ta = el('textarea', { rows: 2, placeholder: 'Deine Antwort in eigenen Worten …', 'aria-label': 'Deine eigene Antwort', style: 'width:100%;box-sizing:border-box;font:inherit;padding:.6em .75em;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);resize:vertical' });
+    const knopf = el('button', { class: 'btn small', type: 'button', text: 'Auswahl aufdecken' });
+    knopf.addEventListener('click', auf);
+    wrap = el('div', { class: 'recall', style: 'display:grid;gap:.55em;margin-bottom:.7em' }, el('div', { style: 'font-size:.93em;color:var(--ink2)', text: 'Erst aus dem Kopf: Schreib deine Antwort auf oder sag sie dir vor. Dann deckst du die Auswahl auf und vergleichst.' }), ta, el('div', null, knopf));
+    deine = el('div', { style: 'margin:0 0 .6em;padding:.5em .75em;border-left:3px solid var(--lamp);color:var(--ink2)' }); deine.hidden = true;
+    ctx.ui.insertBefore(wrap, box); ctx.ui.insertBefore(deine, box);
+  };
 };
 
 /* Jede Zeile einer von mehreren Kategorien zuordnen */
@@ -2516,7 +2543,7 @@ function editor(host, start, keys) {
 Task.code = o => ctx => {
   let tries = 0, over = false;
   const ed = editor(ctx.ui, o.start, o.keys);
-  const msg = el('div', { class: 'ed-msg info', text: o.hint || 'Schreibt das Programm, führt es aus, dann prüfen.' }); ctx.ui.append(msg);
+  const msg = el('div', { class: 'ed-msg info', text: o.hint || 'Schreib das Programm, führe es aus, dann prüfen.' }); ctx.ui.append(msg);
   const say = (t, k) => { msg.textContent = t; msg.className = 'ed-msg ' + k; if (typeof refit === 'function') refit(); };
   const exec = () => { const res = o.run(ed.value, ctx); if (res && res.err) { ed.mark(res.err.line); say(`Zeile ${res.err.line + 1}: ${res.err.msg}`, 'err'); } else { ed.mark(null); if (res && res.say) say(res.say, 'info'); } return res; };
   const runB = el('button', { class: 'btn small ghost', type: 'button', text: 'Ausführen' }), check = el('button', { class: 'btn small ghost', type: 'button', text: 'Prüfen' });
@@ -2633,8 +2660,8 @@ function outCode(o) {
       ctx.con.show(r); return { err: r.err, r }; },
     check: (res, src) => {
       const v = o.test(res.r, src); if (v !== true) return v;
-      for (const a of (o.alts || [])) { let s2 = src; for (const [re, rep] of a.sub) { if (!re.test(s2)) return a.keep || 'Lasst die vorgegebenen Anfangswerte stehen, damit ' + SPRN + ' euer Programm auch mit anderen Werten testen kann.'; s2 = s2.replace(re, rep); }
-        const r2 = PY.run(s2); if (r2.err) return `Mit ${a.name} meldet ${SPRN}: ${r2.err.msg}.`; if (!outEq(r2, a.out)) return `Mit den Werten aus dem Beispiel stimmt es, aber nicht mit ${a.name}. Dort müsste „${a.out.join(' / ')}“ herauskommen.${o.altTip != null ? o.altTip : ' Rechnet mit den Variablen statt mit festen Zahlen.'}`; }
+      for (const a of (o.alts || [])) { let s2 = src; for (const [re, rep] of a.sub) { if (!re.test(s2)) return a.keep || 'Lass die vorgegebenen Anfangswerte stehen, damit ' + SPRN + ' dein Programm auch mit anderen Werten testen kann.'; s2 = s2.replace(re, rep); }
+        const r2 = PY.run(s2); if (r2.err) return `Mit ${a.name} meldet ${SPRN}: ${r2.err.msg}.`; if (!outEq(r2, a.out)) return `Mit den Werten aus dem Beispiel stimmt es, aber nicht mit ${a.name}. Dort müsste „${a.out.join(' / ')}“ herauskommen.${o.altTip != null ? o.altTip : ' Rechne mit den Variablen statt mit festen Zahlen.'}`; }
       return true; }
   }));
 }
@@ -2924,7 +2951,7 @@ const PY = (() => {
         const t = peek(); if (!t) break;
         const op = t.t === 'op' || (t.t === 'kw' && (t.v === 'and' || t.v === 'or' || t.v === 'is')) ? t.v : null;
         if (op == null || BP[op] == null || BP[op] <= min - (op === '**' ? 1 : 0)) break;
-        take(); const r = expr(op === '**' ? BP[op] - 1 : BP[op]); l = { k: 'bin', op, l, r };
+        take(); let op1 = op; if (op === 'is' && peek() && peek().t === 'kw' && peek().v === 'not') { take(); op1 = 'isnot'; } const r = expr(op === '**' ? BP[op] - 1 : BP[op]); l = { k: 'bin', op: op1, l, r };
       }
       return l;
     }
@@ -3269,7 +3296,7 @@ const PY = (() => {
     }
     function cmp(op, a, b, line) {
       if (J && ['<', '>', '<=', '>='].includes(op) && (typeof num(a) !== 'number' || typeof num(b) !== 'number')) throw new PyErr(`„${op}“ vergleicht nur Zahlen${typeof a === 'string' ? '; Texte vergleicht man mit equals' : ''}`, line);
-      const x = num(a), y = num(b); switch (op) { case '==': return eq(x, y); case '!=': return !eq(x, y); case '<': return x < y; case '>': return x > y; case '<=': return x <= y; case '>=': return x >= y; case 'is': return a === b; } }
+      const x = num(a), y = num(b); switch (op) { case '==': return eq(x, y); case '!=': return !eq(x, y); case '<': return x < y; case '>': return x > y; case '<=': return x <= y; case '>=': return x >= y; case 'is': return a === b; case 'isnot': return a !== b; } }
     const eq = (x, y) => Array.isArray(x) && Array.isArray(y) ? (J ? x === y : x.length === y.length && x.every((v, i) => eq(num(v), num(y[i])))) : x === y;
     const truth = (v, line) => { if (J) { if (typeof v !== 'boolean') throw new PyErr(`Eine Bedingung muss true oder false liefern, nicht ${jtypeName(v)}`, line); return v; } v = num(v); return !(v === false || v === null || v === 0 || v === '' || (Array.isArray(v) && !v.length)); };
     function jattr(o, a, line, args) {
@@ -3312,7 +3339,7 @@ const PY = (() => {
           if (e.op === 'and') { const l = ev(e.l, env, line); return truth(l, line) ? (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)) : l; }
           if (e.op === 'or') { const l = ev(e.l, env, line); return truth(l, line) ? l : (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)); }
           const l = ev(e.l, env, line), r = ev(e.r, env, line);
-          return ['==', '!=', '<', '>', '<=', '>=', 'is'].includes(e.op) ? cmp(e.op, l, r, line) : arith(e.op, l, r, line); }
+          return ['==', '!=', '<', '>', '<=', '>=', 'is', 'isnot'].includes(e.op) ? cmp(e.op, l, r, line) : arith(e.op, l, r, line); }
         case 'attr': {
           if (e.o.k === 'call' && e.o.f.k === 'name' && e.o.f.v === 'super') { const self = env.self, cls = env.__cls__; const f = cls && cls.base && cls.base.find(e.a); if (!f) throw new PyErr(`Die Oberklasse hat keine Methode ${e.a}`, line); return new Bound(self, f.f); }
           if (e.o.k === 'jsuper') { const cls = env.__cls__; const f = cls && cls.base && cls.base.find(e.a); if (!f) throw new PyErr(`Die Oberklasse hat keine Methode ${e.a}`, line); return new Bound(env.this, f.f); }
@@ -3454,7 +3481,7 @@ const PY = (() => {
   return api;
 })();
 
-//{"klasse": 9, "titel": "Python-Werkstatt 9 · Ausgabe und Variablen", "h1": "Python-<span>Variablen</span>", "lb": "Lernbereich 3 · Python", "key": "informatik9-python", "lead": "Ihr lasst Python rechnen und ausgeben und seht im Speicher, was jede Variable gerade festhält. Jedes Programm tippt ihr selbst ein und führt es sofort aus.", "titelj": "Java-Werkstatt 9 · Ausgabe und Variablen", "h1j": "Java-<span>Variablen</span>", "lbj": "Lernbereich 3 · Java", "leadj": "Ihr lasst Java rechnen und ausgeben und seht im Speicher, was jede Variable gerade festhält. Jedes Programm tippt ihr selbst ein und führt es sofort aus."}
+//{"klasse": 9, "titel": "Python-Werkstatt 9 · Ausgabe und Variablen", "h1": "Python-<span>Variablen</span>", "lb": "Lernbereich 3 · Python", "key": "informatik9-python", "lead": "Du lässt Python rechnen und ausgeben und siehst im Speicher, was jede Variable gerade festhält. Jedes Programm tippst du selbst ein und führst es sofort aus.", "titelj": "Java-Werkstatt 9 · Ausgabe und Variablen", "h1j": "Java-<span>Variablen</span>", "lbj": "Lernbereich 3 · Java", "leadj": "Du lässt Java rechnen und ausgeben und siehst im Speicher, was jede Variable gerade festhält. Jedes Programm tippst du selbst ein und führst es sofort aus."}
 /* ===================== Python-Werkstatt 9, Kurs 1: Ausgabe und Variablen (Entwurf 4.12.2026) =====================
    Vorhersagen: Ablauf erst nach dem Lösen (pyStage hidden). Eigene Programme: Editor, Ausgabe in der Konsole.
    Prüfen testet Rechenaufgaben zusätzlich mit anderen Anfangswerten, damit niemand das Ergebnis fest hineinschreibt. */
@@ -3500,11 +3527,11 @@ const COURSE = [
       },
       {
         id: 'w2', pts: 2,
-        q: PJ('Ergänzt eine zweite Zeile, sodass die Ausgabe genau wie im Ziel aussieht. Die 48 soll Python selbst ausrechnen.', 'Ergänzt eine zweite Zeile, sodass die Ausgabe genau wie im Ziel aussieht. Die 48 soll Java selbst ausrechnen.'),
+        q: PJ('Ergänze eine zweite Zeile, sodass die Ausgabe genau wie im Ziel aussieht. Die 48 soll Python selbst ausrechnen.', 'Ergänze eine zweite Zeile, sodass die Ausgabe genau wie im Ziel aussieht. Die 48 soll Java selbst ausrechnen.'),
         scene: con(2, ['Servus!', '12 * 4 = 48']),
         ui: outCode({ start: PJ('print("Servus!")\n', 'System.out.println("Servus!");\n'), keys: PJ(['print(', ')', '"', ',', '*', '\n'], ['System.out.println(', ');', '"', '+', '(', ')', '*', '\n']),
           hint: PJ('Vorbild aus Folie 1: print("3 + 4 =", 3 + 4) gibt 3 + 4 = 7 aus.', 'Vorbild aus Folie 1: System.out.println("3 + 4 = " + (3 + 4)); gibt 3 + 4 = 7 aus.'),
-          test: (r, src) => /48"/.test(src) ? PJ('Die 48 steht in eurem Text. Lasst Python sie ausrechnen: 12 * 4 ohne Anführungszeichen.', 'Die 48 steht in eurem Text. Lasst Java sie ausrechnen: 12 * 4 ohne Anführungszeichen.') : outEq(r, ['Servus!', '12 * 4 = 48']) || outEq(r, ['Servus!', '12 · 4 = 48']) ? true : 'Vergleicht eure Ausgabe Zeile für Zeile mit dem Ziel.',
+          test: (r, src) => /48"/.test(src) ? PJ('Die 48 steht in deinem Text. Lass Python sie ausrechnen: 12 * 4 ohne Anführungszeichen.', 'Die 48 steht in deinem Text. Lass Java sie ausrechnen: 12 * 4 ohne Anführungszeichen.') : outEq(r, ['Servus!', '12 * 4 = 48']) || outEq(r, ['Servus!', '12 · 4 = 48']) ? true : 'Vergleiche deine Ausgabe Zeile für Zeile mit dem Ziel.',
           solution: P('print("Servus!")', 'print("12 * 4 =", 12 * 4)'),
           ok: PJ('Im Text steht 12 * 4 = nur als Zeichen. Ohne Anführungszeichen rechnet Python 12 * 4 aus und hängt das Ergebnis mit einem Leerzeichen an.', 'Im Text steht 12 * 4 = nur als Zeichen. Ohne Anführungszeichen rechnet Java (12 * 4) aus, und + hängt das Ergebnis an den Text.') })
       }
@@ -3534,21 +3561,21 @@ const COURSE = [
       },
       {
         id: 'w4', pts: 2,
-        q: 'Dieses Programm soll die Werte von a und b tauschen. Führt es aus. Warum kommt zweimal 7 heraus?',
+        q: 'Dieses Programm soll die Werte von a und b tauschen. Führe es aus. Warum kommt zweimal 7 heraus?',
         scene: show(P('a = 3', 'b = 7', 'a = b', 'b = a', 'print(a, b)'), { lh: 20 }),
         ui: Task.mc({ opts: [{ t: 'In Zeile 3 wird die 3 überschrieben, bevor sie irgendwo aufbewahrt ist.', ok: true }, { t: PJ('Python kann zwei Variablen grundsätzlich nicht tauschen.', 'Java kann zwei Variablen grundsätzlich nicht tauschen.') }, { t: PJ('print gibt immer den größeren Wert zweimal aus.', 'println gibt immer den größeren Wert zweimal aus.') }],
           ok: 'Nach Zeile 3 sind beide 7. Zeile 4 kopiert diese 7 zurück. Die 3 ist verloren, weil sie vorher niemand gesichert hat.' })
       },
       {
         id: 'w5', pts: 3,
-        q: 'Füllt die leere Zeile so, dass das Programm wirklich tauscht und wie im Ziel 7 3 ausgibt. Ihr dürft dafür mehrere Zeilen und eine weitere Variable verwenden.',
+        q: 'Fülle die leere Zeile so, dass das Programm wirklich tauscht und wie im Ziel 7 3 ausgibt. Du darfst dafür mehrere Zeilen und eine weitere Variable verwenden.',
         scene: con(2, ['7 3']),
         ui: outCode({ start: P('a = 3', 'b = 7', '', 'print(a, b)'), keys: PJ(['h', '=', 'a', 'b', '\n'], ['int', 'h', '=', 'a', 'b', ';', '\n']),
-          hint: 'Bewahrt einen der beiden Werte in einer dritten Variable auf, bevor ihr ihn überschreibt.',
-          test: (r, src) => /print(ln)?\(\s*7/.test(src) ? PJ('Python soll die Werte der Variablen ausgeben, nicht feste Zahlen.', 'Java soll die Werte der Variablen ausgeben, nicht feste Zahlen.') : outEq(r, ['7 3']) ? true : 'Vergleicht eure Ausgabe mit dem Ziel: erst 7, dann 3.',
+          hint: 'Bewahrt einen der beiden Werte in einer dritten Variable auf, bevor du ihn überschreibst.',
+          test: (r, src) => /print(ln)?\(\s*7/.test(src) ? PJ('Python soll die Werte der Variablen ausgeben, nicht feste Zahlen.', 'Java soll die Werte der Variablen ausgeben, nicht feste Zahlen.') : outEq(r, ['7 3']) ? true : 'Vergleiche deine Ausgabe mit dem Ziel: erst 7, dann 3.',
           alts: [{ sub: [[/a = 3/, 'a = 11'], [/b = 7/, 'b = 2']], out: ['2 11'], name: 'a = 11 und b = 2' }],
           solution: P('a = 3', 'b = 7', 'h = a', 'a = b', 'b = h', 'print(a, b)'),
-          ok: PJ('Die Hilfsvariable hält die alte 3 fest. Dann darf a überschrieben werden, und b holt sich die 3 aus h. Python testet euer Programm auch mit a = 11 und b = 2.', 'Die Hilfsvariable hält die alte 3 fest. Dann darf a überschrieben werden, und b holt sich die 3 aus h. Java testet euer Programm auch mit a = 11 und b = 2.') })
+          ok: PJ('Die Hilfsvariable hält die alte 3 fest. Dann darf a überschrieben werden, und b holt sich die 3 aus h. Python testet dein Programm auch mit a = 11 und b = 2.', 'Die Hilfsvariable hält die alte 3 fest. Dann darf a überschrieben werden, und b holt sich die 3 aus h. Java testet dein Programm auch mit a = 11 und b = 2.') })
       }
     ]
   },
@@ -3584,14 +3611,14 @@ const COURSE = [
       },
       {
         id: 'w8', pts: 3,
-        q: 'Ein Heft kostet 12 €, gekauft werden 3. Berechnet den Betrag in einer Variablen gesamt und gebt ihn wie im Ziel aus.',
+        q: 'Ein Heft kostet 12 €, gekauft werden 3. Berechne den Betrag in einer Variablen gesamt und gib ihn wie im Ziel aus.',
         scene: con(2, ['Gesamt: 36 €']),
         ui: outCode({ start: P('preis = 12', 'menge = 3', ''), keys: PJ(['gesamt', '=', '*', 'print(', '"Gesamt:"', ',', '"€"', ')', '\n'], ['int', 'gesamt', '=', '*', ';', 'System.out.println(', '"Gesamt: "', '+', '" €"', ');', '\n']),
-          hint: PJ('Erst rechnen und speichern, dann ausgeben. Text und Zahl trennt ihr in print mit Kommas.', 'Erst rechnen und speichern, dann ausgeben. Text und Zahl verbindet ihr in println mit +.'),
-          test: (r, src) => !/gesamt\s*=/.test(src) ? 'Speichert das Ergebnis in einer Variablen mit dem Namen gesamt.' : /36/.test(src) ? PJ('Die 36 soll Python aus preis und menge ausrechnen.', 'Die 36 soll Java aus preis und menge ausrechnen.') : outEq(r, ['Gesamt: 36 €']) ? true : PJ('Vergleicht eure Ausgabe mit dem Ziel. Text und Zahl trennt ihr in print mit Kommas.', 'Vergleicht eure Ausgabe mit dem Ziel. Text und Zahl verbindet ihr in println mit +.'),
+          hint: PJ('Erst rechnen und speichern, dann ausgeben. Text und Zahl trennst du in print mit Kommas.', 'Erst rechnen und speichern, dann ausgeben. Text und Zahl verbindest du in println mit +.'),
+          test: (r, src) => !/gesamt\s*=/.test(src) ? 'Speichert das Ergebnis in einer Variablen mit dem Namen gesamt.' : /36/.test(src) ? PJ('Die 36 soll Python aus preis und menge ausrechnen.', 'Die 36 soll Java aus preis und menge ausrechnen.') : outEq(r, ['Gesamt: 36 €']) ? true : PJ('Vergleiche deine Ausgabe mit dem Ziel. Text und Zahl trennst du in print mit Kommas.', 'Vergleiche deine Ausgabe mit dem Ziel. Text und Zahl verbindest du in println mit +.'),
           alts: [{ sub: [[/preis = 12/, 'preis = 5'], [/menge = 3/, 'menge = 4']], out: ['Gesamt: 20 €'], name: 'preis = 5 und menge = 4' }],
           solution: P('preis = 12', 'menge = 3', 'gesamt = preis * menge', 'print("Gesamt:", gesamt, "€")'),
-          ok: PJ('Weil ihr mit den Variablen rechnet, stimmt das Programm für jeden Preis und jede Menge. Python hat es auch mit 5 € und 4 Heften getestet: Gesamt: 20 €.', 'Weil ihr mit den Variablen rechnet, stimmt das Programm für jeden Preis und jede Menge. Java hat es auch mit 5 € und 4 Heften getestet: Gesamt: 20 €.') })
+          ok: PJ('Weil du mit den Variablen rechnest, stimmt das Programm für jeden Preis und jede Menge. Python hat es auch mit 5 € und 4 Heften getestet: Gesamt: 20 €.', 'Weil du mit den Variablen rechnest, stimmt das Programm für jeden Preis und jede Menge. Java hat es auch mit 5 € und 4 Heften getestet: Gesamt: 20 €.') })
       }
     ]
   }
@@ -3712,7 +3739,7 @@ function showStart() {
     el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt, auch im zweiten Versuch; mit „Kann ich schon“ lassen sie sich auslassen. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl. Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.' }), el('div', { class: 'startbtns' }, go, pick, el('a', { class: 'btn ghost', href: 'informatik9.html', style: 'text-decoration:none', title: 'Zur Klassenseite Informatik 9', text: 'Informatik 9' }), el('a', { class: 'btn plain small', href: 'index.html', style: 'text-decoration:none', title: 'Zur Übersicht aller Lernseiten', text: 'Alle Lernseiten' }))));
   const left = el('div', { style: 'display:flex;flex-direction:column;gap:1rem' },
     el('div', {}, el('div', { class: 'eyebrow', text: (JAVA ? "Informatik 9 · Lernbereich 3 · Java · Lernpfad nach LehrplanPLUS" : "Informatik 9 · Lernbereich 3 · Python · Lernpfad nach LehrplanPLUS") }), el('h1', { html: (JAVA ? "Java-<span>Variablen</span>" : "Python-<span>Variablen</span>") }),
-      el('p', { class: 'lead', text: (JAVA ? "Ihr lasst Java rechnen und ausgeben und seht im Speicher, was jede Variable gerade festhält. Jedes Programm tippt ihr selbst ein und führt es sofort aus." : "Ihr lasst Python rechnen und ausgeben und seht im Speicher, was jede Variable gerade festhält. Jedes Programm tippt ihr selbst ein und führt es sofort aus.") }),
+      el('p', { class: 'lead', text: (JAVA ? "Du lässt Java rechnen und ausgeben und siehst im Speicher, was jede Variable gerade festhält. Jedes Programm tippst du selbst ein und führst es sofort aus." : "Du lässt Python rechnen und ausgeben und siehst im Speicher, was jede Variable gerade festhält. Jedes Programm tippst du selbst ein und führst es sofort aus.") }),
       el('div', { class: 'facts' }, el('span', { text: `${COURSE.length} Stationen` }), el('span', { text: `${COURSE.reduce((a, c) => a + c.steps.length, 0)} Folien` }), el('span', { text: `${t.m} Punkte` }))), hero);
   right.append(roadmap());
   main.append(el('div', { class: 'start' }, left, right));
