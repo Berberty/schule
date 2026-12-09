@@ -987,7 +987,7 @@ const SHOWN = '<b>Lösung eingeblendet.</b> ';
 const Task = {};
 
 /* Eine richtige Antwort */
-Task.mc = o => ctx => {
+Task.mcBase = o => ctx => {
   const order = o.keep ? o.opts.map((_, i) => i) : shuffle(o.opts.map((_, i) => i));
   const box = el('div', { class: 'opts' + (o.img ? ' opts-img' : '') }), btns = [], maxTries = o.opts.length <= 2 ? 1 : 2;
   let tries = 0, over = false;
@@ -1012,6 +1012,33 @@ Task.mc = o => ctx => {
   });
   ctx.onSolve(() => { if (over) return; over = true; btns.find(x => x.op.ok).b.classList.add('is-ok'); end(); ctx.finish(0, T(o.ok), 'info', SHOWN); if (o.after) o.after(ctx, false); });
   ctx.ui.append(box);
+};
+
+/* Aktiver Abruf (9.12.2026): Zahlenauswahl wird zur Eingabe; bei offenen Fragen erst eigene Antwort, dann Auswahl aufdecken */
+Task.mc = o => {
+  const plain = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+  const zahl = s => { const t = plain(s).replace(/\s/g, ''); return /^[−-]?\d+(,\d+)?$/.test(t) ? parseFloat(t.replace('−', '-').replace(',', '.')) : null; };
+  const r = o.opts.find(op => op.ok);
+  if (!o.img && !o.wahl && r && o.opts.length >= 3 && o.opts.every(op => !op.node && zahl(op.t) != null))
+    return Task.num({ v: zahl(r.t), sym: 'Antwort', nopm: zahl(r.t) >= 0, ph: '?', ok: o.ok });
+  const base = Task.mcBase(o);
+  return ctx => {
+    const q = plain(ctx.step && ctx.step.q);
+    const offen = !o.img && !o.wahl && o.opts.length >= 3 && o.opts.every(op => !op.node && !/<br|<code|class=/.test(String(op.t || '')) && plain(op.t).length <= 90)
+      && !/trifft zu|stimmt|gilt\b|richtig|falsch|\bam [a-zäöü]+sten\b|Welche[rsm]? (dieser|davon|der folgenden|Folie|Programm|Schrift|Aussage|Anweisung|Formel|Paar|Pfad|Suchanfrage|Abfrage|Commit|Aufteilung|Seite|Passwort|Testf|Zeile|Variante|Darstellung|Grafik|Antwort)|Welche ist|Was passt|Welches ist|ordne|Ordne|Wer entspricht|Was tust du|Was ist klüger|Was hilft/.test(q);
+    if (!offen) return base(ctx);
+    let box = null, wrap = null, deine = null;
+    const auf = () => { if (!wrap || !wrap.isConnected) return; const t = wrap.querySelector('textarea').value.trim(); wrap.remove(); if (t) { deine.textContent = 'Deine Antwort: ' + t; deine.hidden = false; } box.hidden = false; };
+    const os = ctx.onSolve; ctx.onSolve = fn => os.call(ctx, () => { auf(); fn(); });
+    try { base(ctx); } finally { ctx.onSolve = os; }
+    box = ctx.ui.lastElementChild; box.hidden = true;
+    const ta = el('textarea', { rows: 2, placeholder: 'Deine Antwort in eigenen Worten …', 'aria-label': 'Deine eigene Antwort', style: 'width:100%;box-sizing:border-box;font:inherit;padding:.6em .75em;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);resize:vertical' });
+    const knopf = el('button', { class: 'btn small', type: 'button', text: 'Auswahl aufdecken' });
+    knopf.addEventListener('click', auf);
+    wrap = el('div', { class: 'recall', style: 'display:grid;gap:.55em;margin-bottom:.7em' }, el('div', { style: 'font-size:.93em;color:var(--ink2)', text: 'Erst aus dem Kopf: Schreib deine Antwort auf oder sag sie dir vor. Dann deckst du die Auswahl auf und vergleichst.' }), ta, el('div', null, knopf));
+    deine = el('div', { style: 'margin:0 0 .6em;padding:.5em .75em;border-left:3px solid var(--lamp);color:var(--ink2)' }); deine.hidden = true;
+    ctx.ui.insertBefore(wrap, box); ctx.ui.insertBefore(deine, box);
+  };
 };
 
 /* Jede Zeile einer von mehreren Kategorien zuordnen */
