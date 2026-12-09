@@ -2908,12 +2908,26 @@ const PY = (() => {
       if (c === ' ' || c === '\t') { i++; continue; }
       if (c === '#') break;
       if (/[0-9]/.test(c)) { let j = i; while (j < s.length && /[0-9_.]/.test(s[j])) j++; const t = s.slice(i, j).replace(/_/g, ''); T.push({ t: 'num', v: t.includes('.') ? parseFloat(t) : parseInt(t, 10), f: t.includes('.') }); i = j; continue; }
+      if ((c === 'f' || c === 'F') && (s[i + 1] === '"' || s[i + 1] === "'")) { const q = s[i + 1]; let j = i + 2, lit = ''; const parts = [];
+        while (j < s.length && s[j] !== q) {
+          if (s[j] === '{' && s[j + 1] === '{') { lit += '{'; j += 2; continue; }
+          if (s[j] === '}' && s[j + 1] === '}') { lit += '}'; j += 2; continue; }
+          if (s[j] === '\\' && j + 1 < s.length) { j++; lit += s[j] === 'n' ? '\n' : s[j]; j++; continue; }
+          if (s[j] === '{') { let k = j + 1, d = 0; while (k < s.length && !(s[k] === '}' && d === 0)) { if (s[k] === '(' || s[k] === '[') d++; else if (s[k] === ')' || s[k] === ']') d--; else if (d === 0 && (s[k] === ':' || s[k] === '!')) throw new PyErr('Formatangaben wie {x:.2f} kennt dieser Editor nicht. Runde vorher mit round(x, 2).', line); k++; }
+            if (k >= s.length) throw new PyErr('Im f-String fehlt eine schließende }', line); const inner = s.slice(j + 1, k).trim(); if (!inner) throw new PyErr('In den Klammern {} des f-Strings fehlt ein Ausdruck', line);
+            parts.push(lit, lex(inner, line)); lit = ''; j = k + 1; continue; }
+          lit += s[j]; j++; }
+        if (j >= s.length) throw new PyErr('Text ohne schließendes Anführungszeichen', line);
+        T.push({ t: 'op', v: '(' });
+        if (!parts.length) T.push({ t: 'str', v: lit });
+        else { parts.forEach((x, q2) => { if (q2 % 2 === 0) { if (q2) T.push({ t: 'op', v: '+' }); T.push({ t: 'str', v: x }); } else T.push({ t: 'op', v: '+' }, { t: 'id', v: 'str' }, { t: 'op', v: '(' }, ...x, { t: 'op', v: ')' }); }); T.push({ t: 'op', v: '+' }, { t: 'str', v: lit }); }
+        T.push({ t: 'op', v: ')' }); i = j + 1; continue; }
       if (/[A-Za-zÄÖÜäöüß_]/.test(c)) { let j = i; while (j < s.length && /[A-Za-z0-9ÄÖÜäöüß_]/.test(s[j])) j++; const w = s.slice(i, j); T.push({ t: KW.has(w) ? 'kw' : 'id', v: w }); i = j; continue; }
       if (c === '"' || c === "'") { let j = i + 1, o = ''; while (j < s.length && s[j] !== c) { if (s[j] === '\\' && j + 1 < s.length) { j++; o += s[j] === 'n' ? '\n' : s[j]; } else o += s[j]; j++; } if (j >= s.length) throw new PyErr('Text ohne schließendes Anführungszeichen', line); T.push({ t: 'str', v: o }); i = j + 1; continue; }
       const two = s.slice(i, i + 2);
       if (['==', '!=', '<=', '>=', '+=', '-=', '*=', '//', '**'].includes(two)) { T.push({ t: 'op', v: two }); i += 2; continue; }
       if ('+-*/%<>=()[],.:'.includes(c)) { T.push({ t: 'op', v: c }); i++; continue; }
-      throw new PyErr(`Unbekanntes Zeichen „${c}“`, line);
+      throw new PyErr(c === '{' || c === '}' ? 'Geschweifte Klammern (Dictionaries, Mengen) kennt dieser Editor nicht.' : `Unbekanntes Zeichen „${c}“`, line);
     }
     return T;
   }
@@ -2936,7 +2950,7 @@ const PY = (() => {
       else if (t.t === 'kw' && t.v === 'not') n = { k: 'not', e: expr(3) };
       else if (t.t === 'op' && t.v === '-') n = { k: 'neg', e: expr(7) };
       else if (t.t === 'op' && t.v === '(') { n = expr(0); need('op', ')'); }
-      else if (t.t === 'op' && t.v === '[') { const it = []; if (!is('op', ']')) for (;;) { it.push(expr(0)); if (is('op', ',')) { take(); continue; } break; } need('op', ']'); n = { k: 'list', it }; }
+      else if (t.t === 'op' && t.v === '[') { const it = []; if (!is('op', ']')) for (;;) { it.push(expr(0)); if (is('kw', 'for')) throw new PyErr('Eine Liste mit for in den eckigen Klammern kennt dieser Editor nicht. Bau sie mit einer Schleife und append.', line); if (is('op', ',')) { take(); continue; } break; } need('op', ']'); n = { k: 'list', it }; }
       else if (t.t === 'id') n = { k: 'name', v: t.v };
       else throw new PyErr(`Unerwartet: „${t.v}“`, line);
       for (;;) {
@@ -2990,6 +3004,13 @@ const PY = (() => {
       if (s === 'continue') return { k: 'cont', line: ln };
       if (/^return\b/.test(s)) { const r = s.slice(6).trim(); return { k: 'ret', line: ln, e: r ? parseExpr(lex(r, ln), ln) : null }; }
       const T = lex(s, ln); const ai = T.findIndex(t => t.t === 'op' && ['=', '+=', '-=', '*='].includes(t.v));
+      { let d = 0, cm = -1; for (let q = 0; q < (ai > 0 ? ai : 0); q++) { const t = T[q]; if (t.t === 'op' && (t.v === '(' || t.v === '[')) d++; else if (t.t === 'op' && (t.v === ')' || t.v === ']')) d--; else if (d === 0 && t.t === 'op' && t.v === ',') { cm = q; break; } }
+        if (cm >= 0) { if (T[ai].v !== '=') throw new PyErr('Mehrere Namen auf einmal gehen nur mit =', ln);
+          const split = A => { const out = [[]]; let dd = 0; for (const t of A) { if (t.t === 'op' && (t.v === '(' || t.v === '[')) dd++; else if (t.t === 'op' && (t.v === ')' || t.v === ']')) dd--; if (dd === 0 && t.t === 'op' && t.v === ',') out.push([]); else out[out.length - 1].push(t); } return out.filter(x => x.length); };
+          const ts = split(T.slice(0, ai)).map(x => parseExpr(x, ln)), es = split(T.slice(ai + 1)).map(x => parseExpr(x, ln));
+          if (ts.some(t => !['name', 'attr', 'idx'].includes(t.k))) throw new PyErr('Links vom = müssen Namen stehen', ln);
+          if (ts.length !== es.length) throw new PyErr(`Links stehen ${ts.length} Namen, rechts ${es.length} Werte`, ln);
+          return { k: 'pmulti', line: ln, ts, es }; } }
       if (ai > 0) { const tgt = parseExpr(T.slice(0, ai), ln); if (!['name', 'attr', 'idx'].includes(tgt.k)) throw new PyErr('Links vom = muss ein Name stehen', ln); return { k: 'set', line: ln, t: tgt, op: T[ai].v, e: parseExpr(T.slice(ai + 1), ln) }; }
       if (/:$/.test(s)) throw new PyErr('Unbekannte Anweisung', ln);
       return { k: 'expr', line: ln, e: parseExpr(T, ln) };
@@ -3260,7 +3281,7 @@ const PY = (() => {
         const c = env.__cls__; if (c) { const f = c.find(name); if (f) return f.f; } }
       if (name in G) return G[name]; if (name in B) return B[name];
       if (J) { if (/^[A-Z]/.test(name)) throw new PyErr(`Die Klasse „${name}“ gibt es nicht`, line); throw new PyErr(`„${name}“ ist nicht deklariert. Vor dem ersten Gebrauch steht der Datentyp, z. B. int ${name} = 0;`, line); }
-      throw new PyErr(`Den Namen „${name}“ gibt es nicht`, line); };
+      throw new PyErr(name === 'input' ? 'input() gibt es in diesem Editor nicht. Schreib den Wert direkt ins Programm, zum Beispiel x = 5.' : `Den Namen „${name}“ gibt es nicht`, line); };
     /* Java: passt der Wert zum Datentyp? Liefert den (umgewandelten) Wert */
     function coerce(t, v, line, what) {
       if (v === JVOID) throw new PyErr('Eine void-Methode liefert keinen Wert, den man speichern oder weitergeben kann', line);
@@ -3440,6 +3461,7 @@ const PY = (() => {
           case 'jabstract': throw new PyErr(`${s.name}() ist abstrakt: Erst eine Unterklasse legt fest, was die Methode tut`, line);
           case 'break': snap(line); throw BRK; case 'cont': snap(line); throw CNT;
           case 'expr': ev(s.e, env, line); snap(line); break;
+          case 'pmulti': { const vs = s.es.map(e => ev(e, env, line)); s.ts.forEach((t, q) => assign(t, vs[q], env, line)); snap(line); break; }
           case 'set': { let v = ev(s.e, env, line); if (s.op !== '=') { const old = ev(s.t, env, line); v = arith(s.op[0], old, v, line); if (J && typeof old === 'number' && !isF(old) && isF(v)) v = Math.trunc(+v); } assign(s.t, v, env, line); snap(line); break; }
           case 'decl': { const v = s.e ? coerce(s.t, s.e.k === 'list' && !s.t.endsWith('[]') && !/^(var|ArrayList)/.test(s.t) ? (() => { throw new PyErr('Werte in { } passen nur zu einem Feld wie int[]', line); })() : ev(s.e, env, line), line, s.v) : undefined; declare(env, s.v, s.t, v, line, SC); snap(line); break; }
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
