@@ -963,7 +963,7 @@ const SHOWN = '<b>Lösung eingeblendet.</b> ';
 const Task = {};
 
 /* Eine richtige Antwort */
-Task.mc = o => ctx => {
+Task.mcBase = o => ctx => {
   const order = o.keep ? o.opts.map((_, i) => i) : shuffle(o.opts.map((_, i) => i));
   const box = el('div', { class: 'opts' + (o.img ? ' opts-img' : '') }), btns = [], maxTries = o.opts.length <= 2 ? 1 : 2;
   let tries = 0, over = false;
@@ -988,6 +988,33 @@ Task.mc = o => ctx => {
   });
   ctx.onSolve(() => { if (over) return; over = true; btns.find(x => x.op.ok).b.classList.add('is-ok'); end(); ctx.finish(0, T(o.ok), 'info', SHOWN); if (o.after) o.after(ctx, false); });
   ctx.ui.append(box);
+};
+
+/* Aktiver Abruf (9.12.2026): Zahlenauswahl wird zur Eingabe; bei offenen Fragen erst eigene Antwort, dann Auswahl aufdecken */
+Task.mc = o => {
+  const plain = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+  const zahl = s => { const t = plain(s).replace(/\s/g, ''); return /^[−-]?\d+(,\d+)?$/.test(t) ? parseFloat(t.replace('−', '-').replace(',', '.')) : null; };
+  const r = o.opts.find(op => op.ok);
+  if (!o.img && !o.wahl && r && o.opts.length >= 3 && o.opts.every(op => !op.node && zahl(op.t) != null))
+    return Task.num({ v: zahl(r.t), sym: 'Antwort', nopm: zahl(r.t) >= 0, ph: '?', ok: o.ok });
+  const base = Task.mcBase(o);
+  return ctx => {
+    const q = plain(ctx.step && ctx.step.q);
+    const offen = !o.img && !o.wahl && o.opts.length >= 3 && o.opts.every(op => !op.node && !/<br|<code|class=/.test(String(op.t || '')) && plain(op.t).length <= 90)
+      && !/trifft zu|stimmt|gilt\b|richtig|falsch|\bam [a-zäöü]+sten\b|Welche[rsm]? (dieser|davon|der folgenden|Folie|Programm|Schrift|Aussage|Anweisung|Formel|Paar|Pfad|Suchanfrage|Abfrage|Commit|Aufteilung|Seite|Passwort|Testf|Zeile|Variante|Darstellung|Grafik|Antwort)|Welche ist|Was passt|Welches ist|ordne|Ordne|Wer entspricht|Was tust du|Was ist klüger|Was hilft/.test(q);
+    if (!offen) return base(ctx);
+    let box = null, wrap = null, deine = null;
+    const auf = () => { if (!wrap || !wrap.isConnected) return; const t = wrap.querySelector('textarea').value.trim(); wrap.remove(); if (t) { deine.textContent = 'Deine Antwort: ' + t; deine.hidden = false; } box.hidden = false; };
+    const os = ctx.onSolve; ctx.onSolve = fn => os.call(ctx, () => { auf(); fn(); });
+    try { base(ctx); } finally { ctx.onSolve = os; }
+    box = ctx.ui.lastElementChild; box.hidden = true;
+    const ta = el('textarea', { rows: 2, placeholder: 'Deine Antwort in eigenen Worten …', 'aria-label': 'Deine eigene Antwort', style: 'width:100%;box-sizing:border-box;font:inherit;padding:.6em .75em;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);resize:vertical' });
+    const knopf = el('button', { class: 'btn small', type: 'button', text: 'Auswahl aufdecken' });
+    knopf.addEventListener('click', auf);
+    wrap = el('div', { class: 'recall', style: 'display:grid;gap:.55em;margin-bottom:.7em' }, el('div', { style: 'font-size:.93em;color:var(--ink2)', text: 'Erst aus dem Kopf: Schreib deine Antwort auf oder sag sie dir vor. Dann deckst du die Auswahl auf und vergleichst.' }), ta, el('div', null, knopf));
+    deine = el('div', { style: 'margin:0 0 .6em;padding:.5em .75em;border-left:3px solid var(--lamp);color:var(--ink2)' }); deine.hidden = true;
+    ctx.ui.insertBefore(wrap, box); ctx.ui.insertBefore(deine, box);
+  };
 };
 
 /* Jede Zeile einer von mehreren Kategorien zuordnen */
@@ -2516,7 +2543,7 @@ function editor(host, start, keys) {
 Task.code = o => ctx => {
   let tries = 0, over = false;
   const ed = editor(ctx.ui, o.start, o.keys);
-  const msg = el('div', { class: 'ed-msg info', text: o.hint || 'Schreibt das Programm, führt es aus, dann prüfen.' }); ctx.ui.append(msg);
+  const msg = el('div', { class: 'ed-msg info', text: o.hint || 'Schreib das Programm, führe es aus, dann prüfen.' }); ctx.ui.append(msg);
   const say = (t, k) => { msg.textContent = t; msg.className = 'ed-msg ' + k; if (typeof refit === 'function') refit(); };
   const exec = () => { const res = o.run(ed.value, ctx); if (res && res.err) { ed.mark(res.err.line); say(`Zeile ${res.err.line + 1}: ${res.err.msg}`, 'err'); } else { ed.mark(null); if (res && res.say) say(res.say, 'info'); } return res; };
   const runB = el('button', { class: 'btn small ghost', type: 'button', text: 'Ausführen' }), check = el('button', { class: 'btn small ghost', type: 'button', text: 'Prüfen' });
@@ -2633,8 +2660,8 @@ function outCode(o) {
       ctx.con.show(r); return { err: r.err, r }; },
     check: (res, src) => {
       const v = o.test(res.r, src); if (v !== true) return v;
-      for (const a of (o.alts || [])) { let s2 = src; for (const [re, rep] of a.sub) { if (!re.test(s2)) return a.keep || 'Lasst die vorgegebenen Anfangswerte stehen, damit ' + SPRN + ' euer Programm auch mit anderen Werten testen kann.'; s2 = s2.replace(re, rep); }
-        const r2 = PY.run(s2); if (r2.err) return `Mit ${a.name} meldet ${SPRN}: ${r2.err.msg}.`; if (!outEq(r2, a.out)) return `Mit den Werten aus dem Beispiel stimmt es, aber nicht mit ${a.name}. Dort müsste „${a.out.join(' / ')}“ herauskommen.${o.altTip != null ? o.altTip : ' Rechnet mit den Variablen statt mit festen Zahlen.'}`; }
+      for (const a of (o.alts || [])) { let s2 = src; for (const [re, rep] of a.sub) { if (!re.test(s2)) return a.keep || 'Lass die vorgegebenen Anfangswerte stehen, damit ' + SPRN + ' dein Programm auch mit anderen Werten testen kann.'; s2 = s2.replace(re, rep); }
+        const r2 = PY.run(s2); if (r2.err) return `Mit ${a.name} meldet ${SPRN}: ${r2.err.msg}.`; if (!outEq(r2, a.out)) return `Mit den Werten aus dem Beispiel stimmt es, aber nicht mit ${a.name}. Dort müsste „${a.out.join(' / ')}“ herauskommen.${o.altTip != null ? o.altTip : ' Rechne mit den Variablen statt mit festen Zahlen.'}`; }
       return true; }
   }));
 }
@@ -2924,7 +2951,7 @@ const PY = (() => {
         const t = peek(); if (!t) break;
         const op = t.t === 'op' || (t.t === 'kw' && (t.v === 'and' || t.v === 'or' || t.v === 'is')) ? t.v : null;
         if (op == null || BP[op] == null || BP[op] <= min - (op === '**' ? 1 : 0)) break;
-        take(); const r = expr(op === '**' ? BP[op] - 1 : BP[op]); l = { k: 'bin', op, l, r };
+        take(); let op1 = op; if (op === 'is' && peek() && peek().t === 'kw' && peek().v === 'not') { take(); op1 = 'isnot'; } const r = expr(op === '**' ? BP[op] - 1 : BP[op]); l = { k: 'bin', op: op1, l, r };
       }
       return l;
     }
@@ -3269,7 +3296,7 @@ const PY = (() => {
     }
     function cmp(op, a, b, line) {
       if (J && ['<', '>', '<=', '>='].includes(op) && (typeof num(a) !== 'number' || typeof num(b) !== 'number')) throw new PyErr(`„${op}“ vergleicht nur Zahlen${typeof a === 'string' ? '; Texte vergleicht man mit equals' : ''}`, line);
-      const x = num(a), y = num(b); switch (op) { case '==': return eq(x, y); case '!=': return !eq(x, y); case '<': return x < y; case '>': return x > y; case '<=': return x <= y; case '>=': return x >= y; case 'is': return a === b; } }
+      const x = num(a), y = num(b); switch (op) { case '==': return eq(x, y); case '!=': return !eq(x, y); case '<': return x < y; case '>': return x > y; case '<=': return x <= y; case '>=': return x >= y; case 'is': return a === b; case 'isnot': return a !== b; } }
     const eq = (x, y) => Array.isArray(x) && Array.isArray(y) ? (J ? x === y : x.length === y.length && x.every((v, i) => eq(num(v), num(y[i])))) : x === y;
     const truth = (v, line) => { if (J) { if (typeof v !== 'boolean') throw new PyErr(`Eine Bedingung muss true oder false liefern, nicht ${jtypeName(v)}`, line); return v; } v = num(v); return !(v === false || v === null || v === 0 || v === '' || (Array.isArray(v) && !v.length)); };
     function jattr(o, a, line, args) {
@@ -3312,7 +3339,7 @@ const PY = (() => {
           if (e.op === 'and') { const l = ev(e.l, env, line); return truth(l, line) ? (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)) : l; }
           if (e.op === 'or') { const l = ev(e.l, env, line); return truth(l, line) ? l : (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)); }
           const l = ev(e.l, env, line), r = ev(e.r, env, line);
-          return ['==', '!=', '<', '>', '<=', '>=', 'is'].includes(e.op) ? cmp(e.op, l, r, line) : arith(e.op, l, r, line); }
+          return ['==', '!=', '<', '>', '<=', '>=', 'is', 'isnot'].includes(e.op) ? cmp(e.op, l, r, line) : arith(e.op, l, r, line); }
         case 'attr': {
           if (e.o.k === 'call' && e.o.f.k === 'name' && e.o.f.v === 'super') { const self = env.self, cls = env.__cls__; const f = cls && cls.base && cls.base.find(e.a); if (!f) throw new PyErr(`Die Oberklasse hat keine Methode ${e.a}`, line); return new Bound(self, f.f); }
           if (e.o.k === 'jsuper') { const cls = env.__cls__; const f = cls && cls.base && cls.base.find(e.a); if (!f) throw new PyErr(`Die Oberklasse hat keine Methode ${e.a}`, line); return new Bound(env.this, f.f); }
@@ -3454,7 +3481,7 @@ const PY = (() => {
   return api;
 })();
 
-//{"klasse": 7, "titel": "Python-Werkstatt", "h1": "Python-<span>Werkstatt</span>", "lb": "Lernbereich 2.3 · Python", "key": "informatik7-python", "lead": "Ihr steuert den Lagerroboter mit echtem Python. Erst mit Befehlen, dann mit Wiederholungen und Bedingungen. Jedes Programm könnt ihr selbst eintippen und sofort ausprobieren.", "lbj": "Lernbereich 2.3 · Java", "titelj": "Java-Werkstatt", "h1j": "Java-<span>Werkstatt</span>", "leadj": "Ihr steuert den Lagerroboter mit echtem Java. Erst mit Befehlen, dann mit Wiederholungen und Bedingungen. Jedes Programm könnt ihr selbst eintippen und sofort ausprobieren."}
+//{"klasse": 7, "titel": "Python-Werkstatt", "h1": "Python-<span>Werkstatt</span>", "lb": "Lernbereich 2.3 · Python", "key": "informatik7-python", "lead": "Du steuerst den Lagerroboter mit echtem Python. Erst mit Befehlen, dann mit Wiederholungen und Bedingungen. Jedes Programm kannst du selbst eintippen und sofort ausprobieren.", "lbj": "Lernbereich 2.3 · Java", "titelj": "Java-Werkstatt", "h1j": "Java-<span>Werkstatt</span>", "leadj": "Du steuerst den Lagerroboter mit echtem Java. Erst mit Befehlen, dann mit Wiederholungen und Bedingungen. Jedes Programm kannst du selbst eintippen und sofort ausprobieren."}
 /* ===================== Python-Werkstatt 7: Der Roboter versteht Python (Entwurf 3.12.2026) =====================
    Befehle: schritt(), links(), rechts(), aufheben(); Fragen: vor_wand(), auf_paket().
    Die Programme laufen im Python-Kern (py.js); der Roboter fährt sie ab. */
@@ -3499,7 +3526,7 @@ const COURSE = [
       },
       {
         id: 'a2', pts: 2,
-        q: 'Legt die Befehle in die richtige Reihenfolge und probiert euer Programm aus.',
+        q: 'Lege die Befehle in die richtige Reihenfolge und probiere dein Programm aus.',
         scene: ctx => { const g = robotGrid(ctx, { cols: 5, rows: 3, u: 38, start: [0, 2, 0], goal: [2, 0] }); ctx.grid = g; pyRobotTry(ctx, v => v.join('\n')); return g; },
         ui: Task.order({ col: true, nocap: true, end: '', words: PJ(['schritt()', 'schritt()', 'links()', 'schritt()', 'schritt()'], ['schritt();', 'schritt();', 'links();', 'schritt();', 'schritt();']), accept: PJ(['schritt() schritt() links() schritt() schritt()'], ['schritt(); schritt(); links(); schritt(); schritt();']),
           ok: PJ('Jede Zeile ist ein Befehl. Die Klammern sagen Python: Diesen Befehl jetzt ausführen.', 'Jede Zeile ist ein Befehl. Die Klammern sagen Java: Diesen Befehl jetzt ausführen. Das Semikolon schließt die Anweisung ab.') }),
@@ -3507,16 +3534,16 @@ const COURSE = [
       },
       {
         id: 'a3', pts: 2,
-        q: 'Jetzt tippt ihr selbst: Bringt den Roboter ins Ziel. Die Knöpfe unter dem Editor helfen beim Schreiben.',
+        q: 'Jetzt tippst du selbst: Bringe den Roboter ins Ziel. Die Knöpfe unter dem Editor helfen beim Schreiben.',
         scene: ctx => { const g = robotGrid(ctx, { cols: 6, rows: 3, u: 38, start: [0, 0, 0], goal: [3, 2] }); ctx.grid = g; return g; },
-        ui: robotCode({ start: '', keys: KEYS, hint: 'Ausführen kostet nichts. Probiert so oft ihr wollt, dann prüfen.',
+        ui: robotCode({ start: '', keys: KEYS, hint: 'Ausführen kostet nichts. Probiere, so oft du willst, dann prüfen.',
           test: r => r.goal ? true : 'Der Roboter steht noch nicht im Ziel.',
           solution: P('schritt()', 'schritt()', 'schritt()', 'rechts()', 'schritt()', 'schritt()'),
           ok: 'Drei Schritte, eine Rechtsdrehung, zwei Schritte. Es gibt auch andere Wege ins Ziel, jeder richtige zählt.' })
       },
       {
         id: 'a4', pts: 2,
-        q: `Führt das Programm aus. Warum hält ${SPRN} in Zeile 2 an?`,
+        q: `Führe das Programm aus. Warum hält ${SPRN} in Zeile 2 an?`,
         scene: ctx => pyRobotShow(ctx, P('schritt()', 'Schritt()', 'schritt()'), { cols: 5, rows: 1, start: [0, 0, 0] }),
         ui: Task.mc({ opts: [{ t: SPRN + ' unterscheidet Groß- und Kleinschreibung. Schritt gibt es nicht.', ok: true }, { t: 'Der Roboter darf nur einen Schritt auf einmal machen.' }, { t: 'Vor dem Wort fehlt ein Leerzeichen.' }],
           ok: 'Für ' + SPRN + ' sind schritt und Schritt zwei verschiedene Namen. Die Fehlermeldung nennt die Zeile, das hilft beim Suchen.' })
@@ -3554,10 +3581,10 @@ const COURSE = [
       },
       {
         id: 'b3', pts: 2,
-        q: 'Schreibt mit for ein Programm, das ein Quadrat mit zwei Feldern Seitenlänge fährt.',
+        q: 'Schreib mit for ein Programm, das ein Quadrat mit zwei Feldern Seitenlänge fährt.',
         scene: ctx => { const g = robotGrid(ctx, { cols: 4, rows: 4, u: 34, start: [0, 3, 0], path: [[0, 3], [2, 3], [2, 1], [0, 1], [0, 3]] }); ctx.grid = g; return g; },
         ui: robotCode({ start: PJ('for i in range(4):\n    ', 'for (int i = 0; i < 4; i++) {\n    '), keys: KEYS_FOR,
-          test: (r, src) => !/\bfor\b/.test(src) ? 'Nutzt for, statt jeden Befehl einzeln zu schreiben.' : r.end.steps !== 8 ? `Der Roboter macht ${r.end.steps} Schritte, für das Quadrat braucht er 8.` : (r.end.x !== 0 || r.end.y !== 3) ? 'Er kommt nicht wieder am Start an.' : true,
+          test: (r, src) => !/\bfor\b/.test(src) ? 'Nutze for, statt jeden Befehl einzeln zu schreiben.' : r.end.steps !== 8 ? `Der Roboter macht ${r.end.steps} Schritte, für das Quadrat braucht er 8.` : (r.end.x !== 0 || r.end.y !== 3) ? 'Er kommt nicht wieder am Start an.' : true,
           solution: P('for i in range(4):', '    schritt()', '    schritt()', '    links()'),
           ok: 'Vier gleiche Seiten, also viermal dasselbe: zwei Schritte und eine Drehung. Ein kurzes Programm für einen langen Weg.' })
       }
@@ -3591,7 +3618,7 @@ const COURSE = [
       },
       {
         id: 'c2', pts: 2,
-        q: 'Der Roboter soll bis direkt vor die Wand fahren, in jedem Raum, egal wie lang. Schreibt das Programm.',
+        q: 'Der Roboter soll bis direkt vor die Wand fahren, in jedem Raum, egal wie lang. Schreib das Programm.',
         scene: ctx => { const g = robotGrid(ctx, { cols: 7, rows: 1, u: 38, start: [0, 0, 0], walls: [[5, 0]] }); ctx.grid = g; return g; },
         ui: robotCode({ start: '', keys: KEYS_IF, hint: 'Beim Prüfen fährt der Roboter auch in zwei anderen Räumen.',
           worlds: [[{ cols: 10, rows: 1, start: [0, 0, 0], walls: [[9, 0]] }, 'einem langen Raum mit 8 freien Feldern'], [{ cols: 4, rows: 1, start: [0, 0, 0], walls: [[2, 0]] }, 'einem kurzen Raum mit 1 freien Feld']],
@@ -3601,7 +3628,7 @@ const COURSE = [
       },
       {
         id: 'c3', pts: 2,
-        q: 'Auf manchen Feldern stehen Pakete. Schreibt ein Programm, das bis zur Wand fährt und alle Pakete auflädt.',
+        q: 'Auf manchen Feldern stehen Pakete. Schreib ein Programm, das bis zur Wand fährt und alle Pakete auflädt.',
         scene: ctx => { const g = robotGrid(ctx, { cols: 8, rows: 1, u: 40, start: [0, 0, 0], walls: [[7, 0]], marks: [[1, 0], [4, 0], [6, 0]], bag: 1 }); ctx.grid = g; return g; },
         ui: robotCode({ start: PJ('while not vor_wand():\n    ', 'while (!vorWand()) {\n    '), keys: KEYS_IF, hint: 'Beim Prüfen stehen die Pakete auch einmal anders.',
           worlds: [[{ cols: 6, rows: 1, start: [0, 0, 0], walls: [[5, 0]], marks: [[0, 0], [2, 0], [3, 0]] }, 'einem Raum, in dem schon auf dem Startfeld ein Paket steht']],
@@ -3728,7 +3755,7 @@ function showStart() {
     el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt, auch im zweiten Versuch; mit „Kann ich schon“ lassen sie sich auslassen. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl. Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.' }), el('div', { class: 'startbtns' }, go, pick, el('a', { class: 'btn ghost', href: 'informatik7.html', style: 'text-decoration:none', title: 'Zur Klassenseite Informatik 7', text: 'Informatik 7' }), el('a', { class: 'btn plain small', href: 'index.html', style: 'text-decoration:none', title: 'Zur Übersicht aller Lernseiten', text: 'Alle Lernseiten' }))));
   const left = el('div', { style: 'display:flex;flex-direction:column;gap:1rem' },
     el('div', {}, el('div', { class: 'eyebrow', text: (JAVA ? "Informatik 7 · Lernbereich 2.3 · Java · Lernpfad nach LehrplanPLUS" : "Informatik 7 · Lernbereich 2.3 · Python · Lernpfad nach LehrplanPLUS") }), el('h1', { html: (JAVA ? "Java-<span>Werkstatt</span>" : "Python-<span>Werkstatt</span>") }),
-      el('p', { class: 'lead', text: (JAVA ? "Ihr steuert den Lagerroboter mit echtem Java. Erst mit Befehlen, dann mit Wiederholungen und Bedingungen. Jedes Programm könnt ihr selbst eintippen und sofort ausprobieren." : "Ihr steuert den Lagerroboter mit echtem Python. Erst mit Befehlen, dann mit Wiederholungen und Bedingungen. Jedes Programm könnt ihr selbst eintippen und sofort ausprobieren.") }),
+      el('p', { class: 'lead', text: (JAVA ? "Du steuerst den Lagerroboter mit echtem Java. Erst mit Befehlen, dann mit Wiederholungen und Bedingungen. Jedes Programm kannst du selbst eintippen und sofort ausprobieren." : "Du steuerst den Lagerroboter mit echtem Python. Erst mit Befehlen, dann mit Wiederholungen und Bedingungen. Jedes Programm kannst du selbst eintippen und sofort ausprobieren.") }),
       el('div', { class: 'facts' }, el('span', { text: `${COURSE.length} Stationen` }), el('span', { text: `${COURSE.reduce((a, c) => a + c.steps.length, 0)} Folien` }), el('span', { text: `${t.m} Punkte` }))), hero);
   right.append(roadmap());
   main.append(el('div', { class: 'start' }, left, right));

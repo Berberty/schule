@@ -963,7 +963,7 @@ const SHOWN = '<b>Lösung eingeblendet.</b> ';
 const Task = {};
 
 /* Eine richtige Antwort */
-Task.mc = o => ctx => {
+Task.mcBase = o => ctx => {
   const order = o.keep ? o.opts.map((_, i) => i) : shuffle(o.opts.map((_, i) => i));
   const box = el('div', { class: 'opts' + (o.img ? ' opts-img' : '') }), btns = [], maxTries = o.opts.length <= 2 ? 1 : 2;
   let tries = 0, over = false;
@@ -988,6 +988,33 @@ Task.mc = o => ctx => {
   });
   ctx.onSolve(() => { if (over) return; over = true; btns.find(x => x.op.ok).b.classList.add('is-ok'); end(); ctx.finish(0, T(o.ok), 'info', SHOWN); if (o.after) o.after(ctx, false); });
   ctx.ui.append(box);
+};
+
+/* Aktiver Abruf (9.12.2026): Zahlenauswahl wird zur Eingabe; bei offenen Fragen erst eigene Antwort, dann Auswahl aufdecken */
+Task.mc = o => {
+  const plain = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+  const zahl = s => { const t = plain(s).replace(/\s/g, ''); return /^[−-]?\d+(,\d+)?$/.test(t) ? parseFloat(t.replace('−', '-').replace(',', '.')) : null; };
+  const r = o.opts.find(op => op.ok);
+  if (!o.img && !o.wahl && r && o.opts.length >= 3 && o.opts.every(op => !op.node && zahl(op.t) != null))
+    return Task.num({ v: zahl(r.t), sym: 'Antwort', nopm: zahl(r.t) >= 0, ph: '?', ok: o.ok });
+  const base = Task.mcBase(o);
+  return ctx => {
+    const q = plain(ctx.step && ctx.step.q);
+    const offen = !o.img && !o.wahl && o.opts.length >= 3 && o.opts.every(op => !op.node && !/<br|<code|class=/.test(String(op.t || '')) && plain(op.t).length <= 90)
+      && !/trifft zu|stimmt|gilt\b|richtig|falsch|\bam [a-zäöü]+sten\b|Welche[rsm]? (dieser|davon|der folgenden|Folie|Programm|Schrift|Aussage|Anweisung|Formel|Paar|Pfad|Suchanfrage|Abfrage|Commit|Aufteilung|Seite|Passwort|Testf|Zeile|Variante|Darstellung|Grafik|Antwort)|Welche ist|Was passt|Welches ist|ordne|Ordne|Wer entspricht|Was tust du|Was ist klüger|Was hilft/.test(q);
+    if (!offen) return base(ctx);
+    let box = null, wrap = null, deine = null;
+    const auf = () => { if (!wrap || !wrap.isConnected) return; const t = wrap.querySelector('textarea').value.trim(); wrap.remove(); if (t) { deine.textContent = 'Deine Antwort: ' + t; deine.hidden = false; } box.hidden = false; };
+    const os = ctx.onSolve; ctx.onSolve = fn => os.call(ctx, () => { auf(); fn(); });
+    try { base(ctx); } finally { ctx.onSolve = os; }
+    box = ctx.ui.lastElementChild; box.hidden = true;
+    const ta = el('textarea', { rows: 2, placeholder: 'Deine Antwort in eigenen Worten …', 'aria-label': 'Deine eigene Antwort', style: 'width:100%;box-sizing:border-box;font:inherit;padding:.6em .75em;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);resize:vertical' });
+    const knopf = el('button', { class: 'btn small', type: 'button', text: 'Auswahl aufdecken' });
+    knopf.addEventListener('click', auf);
+    wrap = el('div', { class: 'recall', style: 'display:grid;gap:.55em;margin-bottom:.7em' }, el('div', { style: 'font-size:.93em;color:var(--ink2)', text: 'Erst aus dem Kopf: Schreib deine Antwort auf oder sag sie dir vor. Dann deckst du die Auswahl auf und vergleichst.' }), ta, el('div', null, knopf));
+    deine = el('div', { style: 'margin:0 0 .6em;padding:.5em .75em;border-left:3px solid var(--lamp);color:var(--ink2)' }); deine.hidden = true;
+    ctx.ui.insertBefore(wrap, box); ctx.ui.insertBefore(deine, box);
+  };
 };
 
 /* Jede Zeile einer von mehreren Kategorien zuordnen */
@@ -2516,7 +2543,7 @@ function editor(host, start, keys) {
 Task.code = o => ctx => {
   let tries = 0, over = false;
   const ed = editor(ctx.ui, o.start, o.keys);
-  const msg = el('div', { class: 'ed-msg info', text: o.hint || 'Schreibt das Programm, führt es aus, dann prüfen.' }); ctx.ui.append(msg);
+  const msg = el('div', { class: 'ed-msg info', text: o.hint || 'Schreib das Programm, führe es aus, dann prüfen.' }); ctx.ui.append(msg);
   const say = (t, k) => { msg.textContent = t; msg.className = 'ed-msg ' + k; if (typeof refit === 'function') refit(); };
   const exec = () => { const res = o.run(ed.value, ctx); if (res && res.err) { ed.mark(res.err.line); say(`Zeile ${res.err.line + 1}: ${res.err.msg}`, 'err'); } else { ed.mark(null); if (res && res.say) say(res.say, 'info'); } return res; };
   const runB = el('button', { class: 'btn small ghost', type: 'button', text: 'Ausführen' }), check = el('button', { class: 'btn small ghost', type: 'button', text: 'Prüfen' });
@@ -2633,8 +2660,8 @@ function outCode(o) {
       ctx.con.show(r); return { err: r.err, r }; },
     check: (res, src) => {
       const v = o.test(res.r, src); if (v !== true) return v;
-      for (const a of (o.alts || [])) { let s2 = src; for (const [re, rep] of a.sub) { if (!re.test(s2)) return a.keep || 'Lasst die vorgegebenen Anfangswerte stehen, damit ' + SPRN + ' euer Programm auch mit anderen Werten testen kann.'; s2 = s2.replace(re, rep); }
-        const r2 = PY.run(s2); if (r2.err) return `Mit ${a.name} meldet ${SPRN}: ${r2.err.msg}.`; if (!outEq(r2, a.out)) return `Mit den Werten aus dem Beispiel stimmt es, aber nicht mit ${a.name}. Dort müsste „${a.out.join(' / ')}“ herauskommen.${o.altTip != null ? o.altTip : ' Rechnet mit den Variablen statt mit festen Zahlen.'}`; }
+      for (const a of (o.alts || [])) { let s2 = src; for (const [re, rep] of a.sub) { if (!re.test(s2)) return a.keep || 'Lass die vorgegebenen Anfangswerte stehen, damit ' + SPRN + ' dein Programm auch mit anderen Werten testen kann.'; s2 = s2.replace(re, rep); }
+        const r2 = PY.run(s2); if (r2.err) return `Mit ${a.name} meldet ${SPRN}: ${r2.err.msg}.`; if (!outEq(r2, a.out)) return `Mit den Werten aus dem Beispiel stimmt es, aber nicht mit ${a.name}. Dort müsste „${a.out.join(' / ')}“ herauskommen.${o.altTip != null ? o.altTip : ' Rechne mit den Variablen statt mit festen Zahlen.'}`; }
       return true; }
   }));
 }
@@ -2924,7 +2951,7 @@ const PY = (() => {
         const t = peek(); if (!t) break;
         const op = t.t === 'op' || (t.t === 'kw' && (t.v === 'and' || t.v === 'or' || t.v === 'is')) ? t.v : null;
         if (op == null || BP[op] == null || BP[op] <= min - (op === '**' ? 1 : 0)) break;
-        take(); const r = expr(op === '**' ? BP[op] - 1 : BP[op]); l = { k: 'bin', op, l, r };
+        take(); let op1 = op; if (op === 'is' && peek() && peek().t === 'kw' && peek().v === 'not') { take(); op1 = 'isnot'; } const r = expr(op === '**' ? BP[op] - 1 : BP[op]); l = { k: 'bin', op: op1, l, r };
       }
       return l;
     }
@@ -3269,7 +3296,7 @@ const PY = (() => {
     }
     function cmp(op, a, b, line) {
       if (J && ['<', '>', '<=', '>='].includes(op) && (typeof num(a) !== 'number' || typeof num(b) !== 'number')) throw new PyErr(`„${op}“ vergleicht nur Zahlen${typeof a === 'string' ? '; Texte vergleicht man mit equals' : ''}`, line);
-      const x = num(a), y = num(b); switch (op) { case '==': return eq(x, y); case '!=': return !eq(x, y); case '<': return x < y; case '>': return x > y; case '<=': return x <= y; case '>=': return x >= y; case 'is': return a === b; } }
+      const x = num(a), y = num(b); switch (op) { case '==': return eq(x, y); case '!=': return !eq(x, y); case '<': return x < y; case '>': return x > y; case '<=': return x <= y; case '>=': return x >= y; case 'is': return a === b; case 'isnot': return a !== b; } }
     const eq = (x, y) => Array.isArray(x) && Array.isArray(y) ? (J ? x === y : x.length === y.length && x.every((v, i) => eq(num(v), num(y[i])))) : x === y;
     const truth = (v, line) => { if (J) { if (typeof v !== 'boolean') throw new PyErr(`Eine Bedingung muss true oder false liefern, nicht ${jtypeName(v)}`, line); return v; } v = num(v); return !(v === false || v === null || v === 0 || v === '' || (Array.isArray(v) && !v.length)); };
     function jattr(o, a, line, args) {
@@ -3312,7 +3339,7 @@ const PY = (() => {
           if (e.op === 'and') { const l = ev(e.l, env, line); return truth(l, line) ? (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)) : l; }
           if (e.op === 'or') { const l = ev(e.l, env, line); return truth(l, line) ? l : (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)); }
           const l = ev(e.l, env, line), r = ev(e.r, env, line);
-          return ['==', '!=', '<', '>', '<=', '>=', 'is'].includes(e.op) ? cmp(e.op, l, r, line) : arith(e.op, l, r, line); }
+          return ['==', '!=', '<', '>', '<=', '>=', 'is', 'isnot'].includes(e.op) ? cmp(e.op, l, r, line) : arith(e.op, l, r, line); }
         case 'attr': {
           if (e.o.k === 'call' && e.o.f.k === 'name' && e.o.f.v === 'super') { const self = env.self, cls = env.__cls__; const f = cls && cls.base && cls.base.find(e.a); if (!f) throw new PyErr(`Die Oberklasse hat keine Methode ${e.a}`, line); return new Bound(self, f.f); }
           if (e.o.k === 'jsuper') { const cls = env.__cls__; const f = cls && cls.base && cls.base.find(e.a); if (!f) throw new PyErr(`Die Oberklasse hat keine Methode ${e.a}`, line); return new Bound(env.this, f.f); }
@@ -3454,7 +3481,7 @@ const PY = (() => {
   return api;
 })();
 
-//{"klasse": 9, "titel": "Python-Werkstatt 9 · Entscheidungen", "h1": "Python-<span>Entscheidungen</span>", "lb": "Lernbereich 3 · Python", "key": "informatik9-python-2", "lead": "Ihr lasst Python vergleichen und entscheiden: mit if, elif und else, mit and, or und not. Jedes Programm tippt ihr selbst ein, und Python testet es mit weiteren Werten.", "titelj": "Java-Werkstatt 9 · Entscheidungen", "h1j": "Java-<span>Entscheidungen</span>", "lbj": "Lernbereich 3 · Java", "leadj": "Ihr lasst Java vergleichen und entscheiden: mit if, elif und else, mit and, or und not. Jedes Programm tippt ihr selbst ein, und Java testet es mit weiteren Werten."}
+//{"klasse": 9, "titel": "Python-Werkstatt 9 · Entscheidungen", "h1": "Python-<span>Entscheidungen</span>", "lb": "Lernbereich 3 · Python", "key": "informatik9-python-2", "lead": "Du lässt Python vergleichen und entscheiden: mit if, elif und else, mit and, or und not. Jedes Programm tippst du selbst ein, und Python testet es mit weiteren Werten.", "titelj": "Java-Werkstatt 9 · Entscheidungen", "h1j": "Java-<span>Entscheidungen</span>", "lbj": "Lernbereich 3 · Java", "leadj": "Du lässt Java vergleichen und entscheiden: mit if, elif und else, mit and, or und not. Jedes Programm tippst du selbst ein, und Java testet es mit weiteren Werten."}
 /* ===================== Python-Werkstatt 9, Kurs 2: Entscheidungen (Entwurf 4.12.2026) =====================
    Vorhersagen: Ablauf erst nach dem Lösen. Eigene Programme: Editor, Konsole mit Ziel, Prüfen mit weiteren Werten (Grenzfälle). */
 BLOCKS = ['Vergleichen', 'if, elif, else', 'and, or, not'];
@@ -3500,7 +3527,7 @@ const COURSE = [
       },
       {
         id: 'e2', pts: 2,
-        q: 'Ein Gleichheitszeichen weist zu, zwei vergleichen. Ordnet zu.',
+        q: 'Ein Gleichheitszeichen weist zu, zwei vergleichen. Ordne zu.',
         ui: Task.classify({ cats: ['Zuweisung', 'Vergleich'],
           items: [{ t: 'a = 4', a: 0 }, { t: 'a == 4', a: 1 }, { t: 'b = a', a: 0 }, { t: 'a != b', a: 1 }, { t: 'a >= 10', a: 1 }, { t: 'a = a + 1', a: 0 }],
           ok: PJ('a = 4 legt einen Wert im Speicher ab und gibt nichts zurück. a == 4 ändert nichts und liefert True oder False.', 'a = 4 legt einen Wert im Speicher ab und gibt nichts zurück. a == 4 ändert nichts und liefert true oder false.') })
@@ -3530,22 +3557,22 @@ const COURSE = [
       },
       {
         id: 'e4', pts: 2,
-        q: 'Mit 25 Punkten sollte es Gold geben. Führt das Programm aus. Warum kommt Silber heraus?',
+        q: 'Mit 25 Punkten sollte es Gold geben. Führe das Programm aus. Warum kommt Silber heraus?',
         scene: show(P('punkte = 25', 'if punkte >= 15:', '    print("Silber")', 'elif punkte >= 20:', '    print("Gold")'), { mem: false, lh: 20 }),
         ui: Task.mc({ opts: [{ t: PJ('Schon die erste Bedingung trifft zu. Danach prüft Python die übrigen Zweige gar nicht mehr.', 'Schon die erste Bedingung trifft zu. Danach prüft Java die übrigen Zweige gar nicht mehr.'), ok: true }, { t: PJ('elif wird nur ausgeführt, wenn die Zahl genau 20 ist.', 'else if wird nur ausgeführt, wenn die Zahl genau 20 ist.') }, { t: PJ('Python gibt bei zwei zutreffenden Bedingungen immer die kleinere Stufe aus.', 'Java gibt bei zwei zutreffenden Bedingungen immer die kleinere Stufe aus.') }],
           ok: 'Die Reihenfolge entscheidet. Die strengste Bedingung gehört nach oben: erst >= 20, dann >= 15.' })
       },
       {
         id: 'e5', pts: 3,
-        q: 'Kinder unter 6 Jahren zahlen 0 €, bis einschließlich 17 Jahre 4 €, alle anderen 8 €. Gebt den Eintritt wie im Ziel aus.',
+        q: 'Kinder unter 6 Jahren zahlen 0 €, bis einschließlich 17 Jahre 4 €, alle anderen 8 €. Gib den Eintritt wie im Ziel aus.',
         scene: con(2, ['Eintritt: 4 €']),
         ui: outCode({ start: P('alter = 12', ''), keys: PJ(['if', 'elif', 'else:', '<', '<=', ':', 'print(', '"Eintritt:"', ',', '"€"', ')', '\n'], ['if (', '} else if (', '} else {', ') {', '}', '<', '<=', 'System.out.println(', '"Eintritt: "', '+', '" €"', ');', '\n']),
-          altTip: ' Achtet auf die Grenze: < oder <=?',
-          hint: 'Ordnet die Zweige so, dass der erste passende der richtige ist: erst unter 6, dann bis 17, sonst der Rest.',
-          test: (r, src) => !/\bif\b/.test(src) ? PJ('Python soll entscheiden: Verwendet if.', 'Java soll entscheiden: Verwendet if.') : outEq(r, ['Eintritt: 4 €']) ? true : PJ('Vergleicht eure Ausgabe mit dem Ziel. Text und Zahl trennt ihr in print mit Kommas.', 'Vergleicht eure Ausgabe mit dem Ziel. Text und Zahl verbindet ihr in println mit +.'),
+          altTip: ' Achte auf die Grenze: < oder <=?',
+          hint: 'Ordne die Zweige so, dass der erste passende der richtige ist: erst unter 6, dann bis 17, sonst der Rest.',
+          test: (r, src) => !/\bif\b/.test(src) ? PJ('Python soll entscheiden: Verwende if.', 'Java soll entscheiden: Verwende if.') : outEq(r, ['Eintritt: 4 €']) ? true : PJ('Vergleiche deine Ausgabe mit dem Ziel. Text und Zahl trennst du in print mit Kommas.', 'Vergleiche deine Ausgabe mit dem Ziel. Text und Zahl verbindest du in println mit +.'),
           alts: [val(/alter = 12/, 'alter = 5', 'Eintritt: 0 €', 'alter = 5'), val(/alter = 12/, 'alter = 6', 'Eintritt: 4 €', 'alter = 6'), val(/alter = 12/, 'alter = 17', 'Eintritt: 4 €', 'alter = 17'), val(/alter = 12/, 'alter = 18', 'Eintritt: 8 €', 'alter = 18')],
           solution: P('alter = 12', 'if alter < 6:', '    print("Eintritt:", 0, "€")', 'elif alter <= 17:', '    print("Eintritt:", 4, "€")', 'else:', '    print("Eintritt:", 8, "€")'),
-          ok: PJ('Python hat euer Programm auch mit 5, 6, 17 und 18 Jahren getestet. Gerade an den Grenzen entscheidet sich, ob < oder <= richtig ist.', 'Java hat euer Programm auch mit 5, 6, 17 und 18 Jahren getestet. Gerade an den Grenzen entscheidet sich, ob < oder <= richtig ist.') })
+          ok: PJ('Python hat dein Programm auch mit 5, 6, 17 und 18 Jahren getestet. Gerade an den Grenzen entscheidet sich, ob < oder <= richtig ist.', 'Java hat dein Programm auch mit 5, 6, 17 und 18 Jahren getestet. Gerade an den Grenzen entscheidet sich, ob < oder <= richtig ist.') })
       }
     ]
   },
@@ -3580,12 +3607,12 @@ const COURSE = [
       },
       {
         id: 'e8', pts: 3,
-        q: 'Ein Film ist ab 12. Mit 6 bis 11 Jahren darf man in Begleitung hinein. Gebt Einlass oder Kein Einlass aus wie im Ziel.',
+        q: 'Ein Film ist ab 12. Mit 6 bis 11 Jahren darf man in Begleitung hinein. Gib Einlass oder Kein Einlass aus wie im Ziel.',
         scene: con(2, ['Einlass']),
         ui: outCode({ start: P('alter = 9', 'begleitet = True', ''), keys: PJ(['if', 'else:', 'and', 'or', '>=', ':', 'print(', '"Einlass"', '"Kein Einlass"', ')', '\n'], ['if (', ') {', '} else {', '}', '&&', '||', '>=', 'System.out.println(', '"Einlass"', '"Kein Einlass"', ');', '\n']),
-          altTip: ' Geht eure Bedingung für diesen Fall in Gedanken durch.',
+          altTip: ' Geh deine Bedingung für diesen Fall in Gedanken durch.',
           hint: 'Einlass gibt es, wenn alter >= 12 gilt oder wenn begleitet und alter >= 6 beide gelten.',
-          test: (r, src) => !PJ(/\b(and|or)\b/, /&&|\|\|/).test(src) ? PJ('Verknüpft die Bedingungen mit and oder or.', 'Verknüpft die Bedingungen mit && oder ||.') : outEq(r, ['Einlass']) ? true : 'Vergleicht eure Ausgabe mit dem Ziel.',
+          test: (r, src) => !PJ(/\b(and|or)\b/, /&&|\|\|/).test(src) ? PJ('Verknüpft die Bedingungen mit and oder or.', 'Verknüpft die Bedingungen mit && oder ||.') : outEq(r, ['Einlass']) ? true : 'Vergleiche deine Ausgabe mit dem Ziel.',
           alts: [
             { sub: [[/alter = 9/, 'alter = 9'], [PJ(/begleitet = True/, /begleitet = true/), PJ('begleitet = False', 'begleitet = false')]], out: ['Kein Einlass'], name: '9 Jahren ohne Begleitung' },
             { sub: [[/alter = 9/, 'alter = 13'], [PJ(/begleitet = True/, /begleitet = true/), PJ('begleitet = False', 'begleitet = false')]], out: ['Einlass'], name: '13 Jahren ohne Begleitung' },
@@ -3713,7 +3740,7 @@ function showStart() {
     el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt, auch im zweiten Versuch; mit „Kann ich schon“ lassen sie sich auslassen. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl. Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.' }), el('div', { class: 'startbtns' }, go, pick, el('a', { class: 'btn ghost', href: 'informatik9.html', style: 'text-decoration:none', title: 'Zur Klassenseite Informatik 9', text: 'Informatik 9' }), el('a', { class: 'btn plain small', href: 'index.html', style: 'text-decoration:none', title: 'Zur Übersicht aller Lernseiten', text: 'Alle Lernseiten' }))));
   const left = el('div', { style: 'display:flex;flex-direction:column;gap:1rem' },
     el('div', {}, el('div', { class: 'eyebrow', text: (JAVA ? "Informatik 9 · Lernbereich 3 · Java · Lernpfad nach LehrplanPLUS" : "Informatik 9 · Lernbereich 3 · Python · Lernpfad nach LehrplanPLUS") }), el('h1', { html: (JAVA ? "Java-<span>Entscheidungen</span>" : "Python-<span>Entscheidungen</span>") }),
-      el('p', { class: 'lead', text: (JAVA ? "Ihr lasst Java vergleichen und entscheiden: mit if, elif und else, mit and, or und not. Jedes Programm tippt ihr selbst ein, und Java testet es mit weiteren Werten." : "Ihr lasst Python vergleichen und entscheiden: mit if, elif und else, mit and, or und not. Jedes Programm tippt ihr selbst ein, und Python testet es mit weiteren Werten.") }),
+      el('p', { class: 'lead', text: (JAVA ? "Du lässt Java vergleichen und entscheiden: mit if, elif und else, mit and, or und not. Jedes Programm tippst du selbst ein, und Java testet es mit weiteren Werten." : "Du lässt Python vergleichen und entscheiden: mit if, elif und else, mit and, or und not. Jedes Programm tippst du selbst ein, und Python testet es mit weiteren Werten.") }),
       el('div', { class: 'facts' }, el('span', { text: `${COURSE.length} Stationen` }), el('span', { text: `${COURSE.reduce((a, c) => a + c.steps.length, 0)} Folien` }), el('span', { text: `${t.m} Punkte` }))), hero);
   right.append(roadmap());
   main.append(el('div', { class: 'start' }, left, right));
