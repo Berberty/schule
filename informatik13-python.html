@@ -2501,12 +2501,15 @@ function pyRobot(src, w) {
 .ed .gut{position:absolute;left:0;top:0;bottom:0;width:2.2rem;background:#111c42;color:#6f7fa8;font:500 .8rem/1.55 var(--f-mono,monospace);line-height:calc(var(--edfs,.95rem) * 1.55);padding:.55rem 0;text-align:center;white-space:pre;pointer-events:none}
 .ed pre,.ed textarea{margin:0;padding:.55rem .7rem .55rem 2.75rem;font:500 var(--edfs,.95rem)/1.55 var(--f-mono,monospace);white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;overflow:hidden;tab-size:4;border:0;min-height:6.5rem}
 .ed pre{position:absolute;inset:0;color:#d4dcf0;pointer-events:none}
+.ed .ed-mess{visibility:hidden}
+.ed pre,.ed textarea,.ed .gut{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ed textarea{position:relative;display:block;width:100%;box-sizing:border-box;background:transparent;color:transparent;caret-color:#ffc52e;resize:none;outline:none;overflow-x:hidden}
 .ed textarea::selection{background:rgba(255,197,46,.3);color:transparent}
 .ed .kw{color:#c9a2ff;font-weight:700}.ed .fn{color:#8fb8ff}.ed .nu{color:#ffb27a}.ed .st{color:#7fe0a8}.ed .co{color:#6f7fa8}
 .ed .errl{background:rgba(255,138,128,.22);display:inline-block;width:100%}
-.keys.ed-kb{position:fixed;z-index:80;flex-wrap:wrap;max-height:5.9rem;overflow-y:auto;margin:0;padding:.4rem .5rem;box-sizing:border-box;background:#0b1430;border-top:1px solid #3d5190;box-shadow:0 -4px 14px rgba(0,0,0,.45)}
-.keys.ed-kb button{flex:0 0 auto}
+.keys.ed-kb{position:fixed;z-index:80;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0;padding:.35rem .5rem;box-sizing:border-box;background:#0b1430;border-top:1px solid #3d5190;box-shadow:0 -4px 14px rgba(0,0,0,.45)}
+.keys.ed-kb button{flex:0 0 auto;padding:.5rem .55rem}
+.keys.ed-kb::-webkit-scrollbar{display:none}
 .keys.ed-kb .k-ind{order:-1}
 .keys{display:flex;flex-wrap:wrap;gap:.35rem;margin:.1rem 0 .55rem}
 .keys button{font:600 .82rem/1 var(--f-mono,monospace);padding:.5rem .6rem;border-radius:8px;border:1px solid #3d5190;background:#17224a;color:#d4dcf0;cursor:pointer}
@@ -2550,13 +2553,24 @@ function editor(host, start, keys) {
   const box = el('div', { class: 'ed' }), gut = el('div', { class: 'gut' }), pre = el('pre'), ta = el('textarea');
   ta.setAttribute('spellcheck', 'false'); ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocorrect', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', PRGL);
   ta.value = start || ''; let errLine = -1;
+  let cprAkt = 0, reihenAkt = [];
+  const mess = el('pre', { class: 'ed-mess', 'aria-hidden': 'true' }); box.append(mess); ta.addEventListener('scroll', () => { if (ta.scrollTop) ta.scrollTop = 0; });
+  /* Zeile mit dem Cursor zwischen Kopfleiste und Tastenleiste halten, solange die Handytastatur offen ist */
+  function zeigeCursor() { const vv = window.visualViewport; if (!vv || !box.dataset.kb) return;
+    const cs = getComputedStyle(ta), lh = parseFloat(cs.lineHeight) || 20, vor = ta.value.slice(0, ta.selectionStart).split('\n'); let reihe = 0;
+    vor.forEach((z, i) => { const r = reihenAkt[i] || 1; reihe += i < vor.length - 1 ? r : Math.min(r - 1, cprAkt ? Math.floor(z.length / cprAkt) : 0); });
+    const y = ta.getBoundingClientRect().top + parseFloat(cs.paddingTop) + reihe * lh, kopf = document.querySelector('header.top'), kb = kopf ? kopf.getBoundingClientRect().bottom : 0;
+    const oben = Math.max(vv.offsetTop, kb) + 8, unten = vv.offsetTop + vv.height - (+box.dataset.kbh || 50) - 8;
+    if (y + lh > unten) window.scrollBy(0, y + lh - unten); else if (y < oben) window.scrollBy(0, y - oben); }
   const sync = () => { const Z = ta.value.split('\n'), n = Z.length; let cpr = 0;
     const cs = getComputedStyle(ta), frei = ta.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     if (frei > 60) { const basis = parseFloat(getComputedStyle(document.documentElement).fontSize) * .95, cw = edCW(cs.fontFamily), lang = Math.max(...Z.map(z => z.length));
       const fs = lang * cw * basis > frei ? Math.max(12, frei / (lang * cw)) : basis; box.style.setProperty('--edfs', fs.toFixed(2) + 'px'); cpr = Math.max(8, Math.floor(frei / (cw * fs) + .001)); }
-    const g = []; Z.forEach((z, i) => { g.push(String(i + 1)); const r = cpr ? Math.max(1, Math.ceil(z.length / cpr)) : 1; for (let k = 1; k < r; k++) g.push('·'); });
+    const lh = parseFloat(cs.lineHeight) || 22; mess.innerHTML = Z.map(z => '<div>' + (z.replace(/&/g, '&amp;').replace(/</g, '&lt;') || '\u200b') + '</div>').join('');
+    const R = [...mess.children].map(d => frei > 60 ? Math.max(1, Math.round(d.getBoundingClientRect().height / lh)) : 1);
+    const g = []; Z.forEach((z, i) => { g.push(String(i + 1)); for (let k = 1; k < R[i]; k++) g.push('·'); });
     for (let i = n; g.length < 4; i++) g.push(String(i + 1));
-    ta.rows = g.length; gut.textContent = g.join('\n'); pre.innerHTML = edHL(ta.value, errLine); if (typeof refit === 'function') refit(); };
+    cprAkt = cpr; reihenAkt = R; ta.rows = g.length; ta.scrollTop = 0; gut.textContent = g.join('\n'); pre.innerHTML = edHL(ta.value, errLine); if (typeof refit === 'function') refit(); if (box.dataset.kb) requestAnimationFrame(zeigeCursor); };
   const ins = (t, nd) => { const a = ta.selectionStart, b = ta.selectionEnd; let txt = t;
     if (t === '\n') { const lineStart = ta.value.lastIndexOf('\n', a - 1) + 1, cur = ta.value.slice(lineStart, a), ind = cur.match(/^ */)[0].length + ((JAVA ? /\{\s*$/ : /:\s*$/).test(cur) ? 4 : 0); txt = '\n' + ' '.repeat(ind); }
     else if (JAVA && t === '}' && !nd) { const lineStart = ta.value.lastIndexOf('\n', a - 1) + 1, cur = ta.value.slice(lineStart, a); if (/^ {4,}$/.test(cur)) { ta.value = ta.value.slice(0, a - 4) + ta.value.slice(a); ta.selectionStart = ta.selectionEnd = a - 4; return ins(t, 1); } }
@@ -2579,8 +2593,10 @@ function editor(host, start, keys) {
     /* Ist die Handytastatur offen, steht die Tastenleiste direkt über ihr */
     const vv = window.visualViewport; if (vv) { const lage = () => { if (!box.isConnected) { vv.removeEventListener('resize', lage); vv.removeEventListener('scroll', lage); return; }
         const an = document.activeElement === ta && !ta.readOnly && vv.height < window.innerHeight - 120; row.classList.toggle('ed-kb', an);
-        if (an) { row.style.left = vv.offsetLeft + 'px'; row.style.width = vv.width + 'px'; row.style.top = (vv.offsetTop + vv.height - row.offsetHeight) + 'px'; } else row.style.left = row.style.width = row.style.top = ''; };
-      vv.addEventListener('resize', lage); vv.addEventListener('scroll', lage); ta.addEventListener('focus', () => { lage(); setTimeout(lage, 350); }); ta.addEventListener('blur', () => setTimeout(lage, 60)); } }
+        box.dataset.kb = an ? '1' : '';
+        let platz = document.getElementById('ed-platz'); if (an && !platz) { platz = document.createElement('div'); platz.id = 'ed-platz'; platz.setAttribute('aria-hidden', 'true'); document.body.append(platz); } if (platz) platz.style.height = an ? window.innerHeight + 'px' : '0';
+        if (an) { row.style.left = vv.offsetLeft + 'px'; row.style.width = vv.width + 'px'; row.style.top = (vv.offsetTop + vv.height - row.offsetHeight) + 'px'; box.dataset.kbh = row.offsetHeight; zeigeCursor(); } else row.style.left = row.style.width = row.style.top = ''; };
+      vv.addEventListener('resize', lage); vv.addEventListener('scroll', lage); ta.addEventListener('focus', () => { lage(); setTimeout(lage, 350); }); ta.addEventListener('blur', () => setTimeout(lage, 60)); ta.addEventListener('click', () => setTimeout(zeigeCursor, 30)); ta.addEventListener('keyup', zeigeCursor); } }
   sync(); requestAnimationFrame(sync);
   return { get value() { return ta.value; }, set value(v) { ta.value = v; errLine = -1; sync(); }, mark(l) { errLine = l == null ? -1 : l; sync(); }, lock() { ta.readOnly = true; }, el: ta };
 }
