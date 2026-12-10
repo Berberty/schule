@@ -2177,25 +2177,38 @@ function gxLineSpans(t, l, fs) {
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
 }
 function code(ctx, lines, o = {}) {
-  const lh = o.lh || 22, fs = o.fs || 14, top = 8, h = o.h || lines.length * lh + 16 + top;
-  const BW = o.wide ? 420 : Math.min(420, Math.max(280, Math.round(70 + Math.max(...lines.map(l => l.length)) * fs * .62 + (o.badge === false ? 0 : 80))));
+  const lh = o.lh || 22, fs = o.fs || 14, top = 8, cw = fs * .62, bad = o.badge === false ? 0 : 80;
+  const lang = Math.max(...lines.map(l => l.length)), BW = o.wide || 70 + lang * cw + bad > 420 ? 420 : Math.min(420, Math.max(280, Math.round(70 + lang * cw + bad)));
+  /* zu lange Zeilen in Reihen teilen: an Wortgrenzen, Folgereihen 4 Zeichen tiefer eingerückt */
+  const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
+  lines.forEach((l, i) => { start.push(R.length);
+    if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
+    T.forEach(t => { while (t.length) {
+      if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
+      else if (/^\s+$/.test(t)) { raus(); t = ''; }
+      else if (cur.trim().length) raus();
+      else { const k = cpr - cur.length; cur += t.slice(0, k); t = t.slice(k); raus(); } } });
+    if (cur.trim().length) raus(); anz.push(n); });
+  const h = Math.max(o.h || 0, R.length * lh + 16 + top);
   const s = board(ctx, BW, h, o.label || 'Programmtext');
   if (o.label === PRGL && ctx.sceneEl && !ctx.sceneEl.querySelector('.spr-wahl')) ctx.sceneEl.prepend(sprachWahl());
   s.append(sv('rect', { x: 6, y: 4, width: BW - 12, height: h - 8, rx: 10, fill: '#0a1230', stroke: GX.room, 'stroke-width': 1.2 }));
   s.append(sv('rect', { x: 6, y: 4, width: 30, height: h - 8, rx: 10, fill: '#111c42' }), sv('rect', { x: 26, y: 4, width: 10, height: h - 8, fill: '#111c42' }));
   const bar = sv('rect', { x: 38, y: top + 4, width: BW - 48, height: lh - 2, rx: 4, fill: GX.led, opacity: 0 }); s.append(bar);
-  if (o.hl) o.hl.forEach(i => s.append(sv('rect', { x: 38, y: top + 4 + i * lh, width: BW - 48, height: lh - 2, rx: 4, fill: GX.led, opacity: .14 })));
+  if (o.hl) o.hl.forEach(i => { if (start[i] != null) s.append(sv('rect', { x: 38, y: top + 4 + start[i] * lh, width: BW - 48, height: anz[i] * lh - 2, rx: 4, fill: GX.led, opacity: .14 })); });
   const caret = sv('path', { d: 'M0 -5L7 0L0 5Z', fill: GX.led, opacity: 0 }); s.append(caret);
-  lines.forEach((l, i) => {
-    const y = top + 4 + i * lh + lh * .72;
-    const n = sv('text', { x: 21, y, 'text-anchor': 'middle', style: `font-family:${MONO};font-size:${fs - 3}px`, fill: GX.com }); n.textContent = i + 1; s.append(n);
-    const ind = (l.match(/^ */) || [''])[0].length; for (let k = 2; k <= ind; k += 2) s.append(sv('line', { x1: 48 + (k - 2) * fs * .3, y1: y - lh * .72, x2: 48 + (k - 2) * fs * .3, y2: y + lh * .28, stroke: '#24315f', 'stroke-width': 1 }));
+  R.forEach(([i, l, k], r) => {
+    const y = top + 4 + r * lh + lh * .72;
+    const n = sv('text', { x: 21, y, 'text-anchor': 'middle', style: `font-family:${MONO};font-size:${fs - 3}px`, fill: GX.com }); n.textContent = k ? '·' : i + 1; s.append(n);
+    const ind = (l.match(/^ */) || [''])[0].length; for (let q = 2; q <= (k ? (lines[i].match(/^ */) || [''])[0].length : ind); q += 2) s.append(sv('line', { x1: 48 + (q - 2) * fs * .3, y1: y - lh * .72, x2: 48 + (q - 2) * fs * .3, y2: y + lh * .28, stroke: '#24315f', 'stroke-width': 1 }));
     const t = sv('text', { x: 46, y, style: `font-family:${MONO};font-size:${fs}px;font-weight:500` }); gxLineSpans(t, l, fs); s.append(t);
   });
   const badge = sv('g', { opacity: 0 }), bR = sv('rect', { height: lh - 6, rx: (lh - 6) / 2 }), bT = sv('text', { 'text-anchor': 'middle', style: 'font:700 11px var(--f-display,sans-serif);letter-spacing:.05em' }); badge.append(bR, bT); s.append(badge);
   s.mark = (i, b, kind) => {
-    if (i == null || i < 0) { bar.setAttribute('opacity', 0); caret.setAttribute('opacity', 0); badge.setAttribute('opacity', 0); return; }
-    const y = top + 4 + i * lh; bar.setAttribute('y', y); bar.setAttribute('opacity', .22); caret.setAttribute('transform', `translate(38 ${y + lh / 2 - 1})`); caret.setAttribute('opacity', 1);
+    if (i == null || i < 0 || start[i] == null) { bar.setAttribute('opacity', 0); caret.setAttribute('opacity', 0); badge.setAttribute('opacity', 0); return; }
+    const y = top + 4 + start[i] * lh; bar.setAttribute('y', y); bar.setAttribute('height', anz[i] * lh - 2); bar.setAttribute('opacity', .22); caret.setAttribute('transform', `translate(38 ${y + lh / 2 - 1})`); caret.setAttribute('opacity', 1);
     if (b) { const w = b.length * 7 + 16; bR.setAttribute('x', BW - 16 - w); bR.setAttribute('y', y + 2); bR.setAttribute('width', w); bR.setAttribute('fill', kind === 'no' ? '#ff8a80' : kind === 'ok' ? GX.goal : GX.room);
       bT.setAttribute('x', BW - 16 - w / 2); bT.setAttribute('y', y + lh * .62); bT.setAttribute('fill', kind ? GX.ink : GX.txt); bT.textContent = b; badge.setAttribute('opacity', 1); }
     else badge.setAttribute('opacity', 0);
