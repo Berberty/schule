@@ -2554,6 +2554,8 @@ function editor(host, start, keys) {
   ta.setAttribute('spellcheck', 'false'); ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocorrect', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', PRGL);
   ta.value = start || ''; let errLine = -1;
   let cprAkt = 0, reihenAkt = [];
+  const grob = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; if (grob) ta.setAttribute('inputmode', 'none');
+  const verlauf = [], merk = () => { verlauf.push([ta.value, ta.selectionStart]); if (verlauf.length > 80) verlauf.shift(); };
   const mess = el('pre', { class: 'ed-mess', 'aria-hidden': 'true' }); box.append(mess); ta.addEventListener('scroll', () => { if (ta.scrollTop) ta.scrollTop = 0; });
   /* Zeile mit dem Cursor zwischen Kopfleiste und Tastenleiste halten, solange die Handytastatur offen ist */
   function zeigeCursor() { const vv = window.visualViewport; if (!vv || !box.dataset.kb) return;
@@ -2571,7 +2573,7 @@ function editor(host, start, keys) {
     const g = []; Z.forEach((z, i) => { g.push(String(i + 1)); for (let k = 1; k < R[i]; k++) g.push('·'); });
     for (let i = n; g.length < 4; i++) g.push(String(i + 1));
     cprAkt = cpr; reihenAkt = R; ta.rows = g.length; ta.scrollTop = 0; gut.textContent = g.join('\n'); pre.innerHTML = edHL(ta.value, errLine); if (typeof refit === 'function') refit(); if (box.dataset.kb) requestAnimationFrame(zeigeCursor); };
-  const ins = (t, nd) => { const a = ta.selectionStart, b = ta.selectionEnd; let txt = t;
+  const ins = (t, nd) => { if (ta.readOnly) return; if (!nd) merk(); const a = ta.selectionStart, b = ta.selectionEnd; let txt = t;
     if (t === '\n') { const lineStart = ta.value.lastIndexOf('\n', a - 1) + 1, cur = ta.value.slice(lineStart, a), ind = cur.match(/^ */)[0].length + ((JAVA ? /\{\s*$/ : /:\s*$/).test(cur) ? 4 : 0); txt = '\n' + ' '.repeat(ind); }
     else if (JAVA && t === '}' && !nd) { const lineStart = ta.value.lastIndexOf('\n', a - 1) + 1, cur = ta.value.slice(lineStart, a); if (/^ {4,}$/.test(cur)) { ta.value = ta.value.slice(0, a - 4) + ta.value.slice(a); ta.selectionStart = ta.selectionEnd = a - 4; return ins(t, 1); } }
     ta.value = ta.value.slice(0, a) + txt + ta.value.slice(b); ta.selectionStart = ta.selectionEnd = a + txt.length; errLine = -1; sync(); ta.focus({ preventScroll: true }); };
@@ -2582,14 +2584,21 @@ function editor(host, start, keys) {
       if (ind) { ta.value = v.slice(0, a) + ' '.repeat(ind) + v.slice(a); ta.selectionStart = ta.selectionEnd = a + ind; } }
     else if (JAVA && e.inputType === 'insertText' && e.data === '}') { const ls = v.lastIndexOf('\n', a - 2) + 1; if (/^ {4,}\}$/.test(v.slice(ls, a))) { ta.value = v.slice(0, ls) + v.slice(ls + 4); ta.selectionStart = ta.selectionEnd = a - 4; } }
     sync(); });
-  const zeile = f => { const a = ta.selectionStart, ls = ta.value.lastIndexOf('\n', a - 1) + 1, d = f(ls); ta.selectionStart = ta.selectionEnd = Math.max(ls, a + d); errLine = -1; sync(); ta.focus({ preventScroll: true }); };
+  const zeile = f => { if (ta.readOnly) return; merk(); const a = ta.selectionStart, ls = ta.value.lastIndexOf('\n', a - 1) + 1, d = f(ls); ta.selectionStart = ta.selectionEnd = Math.max(ls, a + d); errLine = -1; sync(); ta.focus({ preventScroll: true }); };
+  const loesch = () => { if (ta.readOnly) return; merk(); const a = ta.selectionStart, b = ta.selectionEnd;
+    if (a !== b) { ta.value = ta.value.slice(0, a) + ta.value.slice(b); ta.selectionStart = ta.selectionEnd = a; }
+    else if (a > 0) { const ls = ta.value.lastIndexOf('\n', a - 1) + 1, n = a - ls >= 4 && /^ +$/.test(ta.value.slice(ls, a)) ? 4 : 1; ta.value = ta.value.slice(0, a - n) + ta.value.slice(a); ta.selectionStart = ta.selectionEnd = a - n; }
+    errLine = -1; sync(); ta.focus({ preventScroll: true }); };
+  const zurueck = () => { if (ta.readOnly) return; const v = verlauf.pop(); if (!v) return; ta.value = v[0]; ta.selectionStart = ta.selectionEnd = v[1]; errLine = -1; sync(); ta.focus({ preventScroll: true }); };
   const ein = () => zeile(ls => { ta.value = ta.value.slice(0, ls) + '    ' + ta.value.slice(ls); return 4; });
   const aus = () => zeile(ls => { const m = ta.value.slice(ls).match(/^ {1,4}/); if (!m) return 0; ta.value = ta.value.slice(0, ls) + ta.value.slice(ls + m[0].length); return -m[0].length; });
   const rs = () => { if (!box.isConnected) { window.removeEventListener('resize', rs); return; } sync(); }; window.addEventListener('resize', rs);
   ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ins('    '); } else if (e.key === 'Enter') { e.preventDefault(); ins('\n'); } });
   box.append(gut, pre, ta); host.append(box);
   if (keys && keys.length) { const row = el('div', { class: 'keys' }); keys.filter(k => k !== '    ').forEach(k => { const lab = k === '\n' ? 'Neue Zeile ↵' : k; const b = el('button', { type: 'button', text: lab }); if (/^Neue/.test(lab)) b.classList.add('k-ind'); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => ins(k)); row.append(b); });
-    [['Einrücken ⇥', ein], ['Ausrücken ⇤', aus]].forEach(([lab, f]) => { const b = el('button', { type: 'button', text: lab }); b.classList.add('k-ind'); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', f); row.append(b); }); host.append(row);
+    [['Einrücken ⇥', ein], ['Ausrücken ⇤', aus], ['⌫', loesch], ['Rückgängig ↶', zurueck]].forEach(([lab, f]) => { const b = el('button', { type: 'button', text: lab, 'aria-label': lab === '⌫' ? 'Zeichen löschen' : lab }); b.classList.add('k-ind'); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', f); row.append(b); });
+    if (grob) { const tb = el('button', { type: 'button', text: 'Tastatur ⌨' }); tb.classList.add('k-ind'); tb.addEventListener('mousedown', e => e.preventDefault());
+      tb.addEventListener('click', () => { const zu = ta.getAttribute('inputmode') === 'none'; if (zu) ta.removeAttribute('inputmode'); else ta.setAttribute('inputmode', 'none'); tb.textContent = zu ? 'Tastatur zu' : 'Tastatur ⌨'; ta.blur(); setTimeout(() => ta.focus({ preventScroll: true }), 40); }); row.append(tb); } host.append(row);
     /* Ist die Handytastatur offen, steht die Tastenleiste direkt über ihr */
     const vv = window.visualViewport; if (vv) { const lage = () => { if (!box.isConnected) { vv.removeEventListener('resize', lage); vv.removeEventListener('scroll', lage); return; }
         const an = document.activeElement === ta && !ta.readOnly && vv.height < window.innerHeight - 120; row.classList.toggle('ed-kb', an);
