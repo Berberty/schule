@@ -2381,6 +2381,8 @@ function pyVal(v, objs) {
   const ty = JAVA ? (typeof v === 'boolean' ? 'boolean' : v === null ? 'null' : typeof v === 'number' ? 'int' : 'String') : typeof v === 'boolean' ? 'bool' : v === null ? 'None' : typeof v === 'number' ? 'int' : 'str';
   return { t: typeof v === 'string' ? `"${v}"` : PY.show(v), ty };
 }
+/* Wert neben dem Namen kürzen, bis beide in die Karte passen (gemessen, falls die Schrift breiter ist als geschätzt) */
+function pyPasst(n, t, voll, platz) { try { if (!t.getComputedTextLength()) return; let k = t.textContent.length; while (k > 2 && n.getComputedTextLength() + t.getComputedTextLength() + 10 > platz) { k--; t.textContent = voll.slice(0, k - 1) + '…'; } } catch (e) {} }
 function pyStage(ctx, src, opt = {}) {
   const lines = src.split('\n'), r = PY.run(src);
   const panel = code(ctx, lines, { lh: opt.lh || 18, fs: opt.fs || 13, label: PRGL });
@@ -2416,12 +2418,13 @@ function pyStage(ctx, src, opt = {}) {
       Object.entries(st.g).forEach(([k, v], i) => { const y = 28 + i * (30 + (opt.types ? 12 : 0)); const pv = pyVal(v, st.objs);
         const ch = anim && prev && JSON.stringify(prev.g[k]) !== JSON.stringify(v);
         const g = sv('g'); if (anim && prev && !(k in prev.g)) g.setAttribute('class', 'py-new');
-        g.append(sv('rect', { x: 10, y, width: 126, height: 24, rx: 6, fill: ch ? PYC.flash : PYC.var, class: ch ? 'py-fade' : '' }));
+        const vW = objsAll ? 126 : W - 20, vCw = 12 * .62, vMax = Math.max(3, Math.floor((vW - 26 - k.length * vCw) / vCw));
+        g.append(sv('rect', { x: 10, y, width: vW, height: 24, rx: 6, fill: ch ? PYC.flash : PYC.var, class: ch ? 'py-fade' : '' }));
         const n = sv('text', { x: 18, y: y + 16, style: `font:600 12px ${MONO}`, fill: ch ? GX.ink : PYC.txt }); n.textContent = k; g.append(n);
         if (pv.ref) { const p = pos[pv.ref]; g.append(sv('circle', { cx: 122, cy: y + 12, r: 4, fill: PYC.arrow }));
           if (p) { const tx = p[0] - 2, ty = p[1] + 11; g.append(sv('path', { d: `M126 ${y + 12}C${(126 + tx) / 2} ${y + 12} ${(126 + tx) / 2} ${ty} ${tx} ${ty}`, fill: 'none', stroke: PYC.arrow, 'stroke-width': 1.8 }), sv('path', { d: `M${tx} ${ty}l-7 -4v8z`, fill: PYC.arrow })); } }
-        else { const t = sv('text', { x: 130, y: y + 16, 'text-anchor': 'end', style: `font:700 12px ${MONO}`, fill: ch ? GX.ink : PYC.val }); const mx = Math.max(3, Math.min(11, Math.floor((112 - k.length * 7.4) / 7.4))); t.textContent = pv.t.length > mx ? pv.t.slice(0, mx - 1) + '…' : pv.t; g.append(t);
-          if (opt.types) { const ty = sv('text', { x: 130, y: y + 36, 'text-anchor': 'end', style: `font:700 11px var(--f-display,sans-serif);letter-spacing:.1em`, fill: '#8fb8ff' }); ty.textContent = pv.ty; g.append(ty); } }
+        else { const t = sv('text', { x: vW + 4, y: y + 16, 'text-anchor': 'end', style: `font:700 12px ${MONO}`, fill: ch ? GX.ink : PYC.val }); t.textContent = pv.t.length > vMax ? pv.t.slice(0, vMax - 1) + '…' : pv.t; g.append(t); G.append(g); pyPasst(n, t, pv.t, vW - 22);
+          if (opt.types) { const ty = sv('text', { x: vW + 4, y: y + 36, 'text-anchor': 'end', style: `font:700 11px var(--f-display,sans-serif);letter-spacing:.1em`, fill: '#8fb8ff' }); ty.textContent = pv.ty; g.append(ty); } }
         G.append(g); });
     }
     frameT.textContent = st.loc ? `in ${st.fn}: ` + Object.entries(st.loc).filter(([k]) => k !== 'self' && k !== 'this').map(([k, v]) => `${k} = ${pyVal(v, st.objs).t}`).join(', ') : '';
