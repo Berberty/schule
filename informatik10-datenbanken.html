@@ -2498,13 +2498,16 @@ function pyRobot(src, w) {
 /* ---------- Editor zum Eintippen, mit Farben und Zeilennummern ---------- */
 (function () { if (document.getElementById('gx-ed')) return; const st = document.createElement('style'); st.id = 'gx-ed'; st.textContent = `
 .ed{position:relative;border:1px solid #3d5190;border-radius:12px;background:#0a1230;overflow:hidden;margin:.2rem 0 .5rem}
-.ed .gut{position:absolute;left:0;top:0;bottom:0;width:2.2rem;background:#111c42;color:#6f7fa8;font:500 .8rem/1.55 var(--f-mono,monospace);line-height:calc(.95rem * 1.55);padding:.55rem 0;text-align:center;white-space:pre;pointer-events:none}
-.ed pre,.ed textarea{margin:0;padding:.55rem .7rem .55rem 2.75rem;font:500 .95rem/1.55 var(--f-mono,monospace);white-space:pre;overflow:hidden;tab-size:4;border:0;min-height:6.5rem}
+.ed .gut{position:absolute;left:0;top:0;bottom:0;width:2.2rem;background:#111c42;color:#6f7fa8;font:500 .8rem/1.55 var(--f-mono,monospace);line-height:calc(var(--edfs,.95rem) * 1.55);padding:.55rem 0;text-align:center;white-space:pre;pointer-events:none}
+.ed pre,.ed textarea{margin:0;padding:.55rem .7rem .55rem 2.75rem;font:500 var(--edfs,.95rem)/1.55 var(--f-mono,monospace);white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;overflow:hidden;tab-size:4;border:0;min-height:6.5rem}
 .ed pre{position:absolute;inset:0;color:#d4dcf0;pointer-events:none}
-.ed textarea{position:relative;display:block;width:100%;box-sizing:border-box;background:transparent;color:transparent;caret-color:#ffc52e;resize:none;outline:none;overflow-x:auto}
+.ed textarea{position:relative;display:block;width:100%;box-sizing:border-box;background:transparent;color:transparent;caret-color:#ffc52e;resize:none;outline:none;overflow-x:hidden}
 .ed textarea::selection{background:rgba(255,197,46,.3);color:transparent}
 .ed .kw{color:#c9a2ff;font-weight:700}.ed .fn{color:#8fb8ff}.ed .nu{color:#ffb27a}.ed .st{color:#7fe0a8}.ed .co{color:#6f7fa8}
 .ed .errl{background:rgba(255,138,128,.22);display:inline-block;width:100%}
+.keys.ed-kb{position:fixed;z-index:80;flex-wrap:wrap;max-height:5.9rem;overflow-y:auto;margin:0;padding:.4rem .5rem;box-sizing:border-box;background:#0b1430;border-top:1px solid #3d5190;box-shadow:0 -4px 14px rgba(0,0,0,.45)}
+.keys.ed-kb button{flex:0 0 auto}
+.keys.ed-kb .k-ind{order:-1}
 .keys{display:flex;flex-wrap:wrap;gap:.35rem;margin:.1rem 0 .55rem}
 .keys button{font:600 .82rem/1 var(--f-mono,monospace);padding:.5rem .6rem;border-radius:8px;border:1px solid #3d5190;background:#17224a;color:#d4dcf0;cursor:pointer}
 .keys button.k-ind{font-family:var(--f-display,sans-serif);letter-spacing:.04em}
@@ -2520,20 +2523,65 @@ function edHL(src, errLine) {
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
   }).join('\n') + '\n';
 }
+/* Editor-Hilfen (10.12.2026): Zeichenbreite, fehlende Tasten ergänzen, Ausgabe mit dem Ziel vergleichen */
+const ED_CW = {};
+function edCW(fam) { if (ED_CW[fam]) return ED_CW[fam]; const c = document.createElement('canvas').getContext('2d'); c.font = '100px ' + fam; return (ED_CW[fam] = c.measureText('MMMMMMMMMM').width / 1000); }
+function edTasten(keys, start, sol) {
+  if (!keys || !keys.length || !sol) return keys;
+  const rest = {}; String(start || '').split('\n').forEach(z => { const t = z.trim(); if (t) rest[t] = (rest[t] || 0) + 1; });
+  const K = keys.map(k => k.trim()).filter(Boolean).sort((a, b) => b.length - a.length), fehlt = [];
+  sol.split('\n').forEach(z => { let s = z.trim(); if (!s) return; if (rest[s]) { rest[s]--; return; } let i = 0;
+    while (i < s.length) { if (s[i] === ' ') { i++; continue; } const k = K.find(q => s.startsWith(q, i)); if (k) { i += k.length; continue; }
+      const t = (s.slice(i).match(/^([A-Za-z_]\w*|\d+(\.\d+)?|"[^"]*"|'[^']*'|.)/) || [s[i]])[0]; if (!fehlt.includes(t)) fehlt.push(t); i += t.length; } });
+  if (!fehlt.length) return keys;
+  const out = keys.slice(), nl = out.indexOf('\n'); out.splice(nl < 0 ? out.length : nl, 0, ...fehlt); return out;
+}
+function edVergleich(v, r, ctx) {
+  if (typeof v !== 'string' || !/Vergleiche deine Ausgabe/.test(v) || !ctx || !ctx.con || !ctx.con.goal || !r) return v;
+  const g = ctx.con.goal.map(String), o = (r.out || []).map(String), q = t => '„' + t + '“'; let d;
+  if (!o.length) d = 'Dein Programm gibt noch nichts aus.';
+  else if (o.length > g.length) d = `Dein Programm gibt ${o.length} Zeilen aus, im Ziel ${g.length === 1 ? 'steht nur eine' : 'stehen ' + g.length}. Steht die Ausgabe vielleicht innerhalb der Schleife?`;
+  else if (o.length < g.length) d = `Dein Programm gibt ${o.length === 1 ? 'eine Zeile' : o.length + ' Zeilen'} aus, im Ziel stehen ${g.length}.`;
+  else { const i = o.findIndex((t, k) => t.trim() !== g[k].trim()); if (i < 0) return v; const a = o[i].trim(), b = g[i].trim();
+    d = (g.length > 1 ? `Zeile ${i + 1}: ` : '') + `Du gibst ${q(a)} aus, im Ziel steht ${q(b)}.` + (a.replace(/\s/g, '') === b.replace(/\s/g, '') ? ' Der Unterschied liegt bei den Leerzeichen.' : ''); }
+  return v + ' ' + d;
+}
 function editor(host, start, keys) {
   const box = el('div', { class: 'ed' }), gut = el('div', { class: 'gut' }), pre = el('pre'), ta = el('textarea');
   ta.setAttribute('spellcheck', 'false'); ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocorrect', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('aria-label', PRGL);
   ta.value = start || ''; let errLine = -1;
-  const sync = () => { const n = ta.value.split('\n').length; ta.rows = Math.max(4, n); gut.textContent = Array.from({ length: Math.max(4, n) }, (_, i) => i + 1).join('\n'); pre.innerHTML = edHL(ta.value, errLine); if (typeof refit === 'function') refit(); };
+  const sync = () => { const Z = ta.value.split('\n'), n = Z.length; let cpr = 0;
+    const cs = getComputedStyle(ta), frei = ta.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (frei > 60) { const basis = parseFloat(getComputedStyle(document.documentElement).fontSize) * .95, cw = edCW(cs.fontFamily), lang = Math.max(...Z.map(z => z.length));
+      const fs = lang * cw * basis > frei ? Math.max(12, frei / (lang * cw)) : basis; box.style.setProperty('--edfs', fs.toFixed(2) + 'px'); cpr = Math.max(8, Math.floor(frei / (cw * fs) + .001)); }
+    const g = []; Z.forEach((z, i) => { g.push(String(i + 1)); const r = cpr ? Math.max(1, Math.ceil(z.length / cpr)) : 1; for (let k = 1; k < r; k++) g.push('·'); });
+    for (let i = n; g.length < 4; i++) g.push(String(i + 1));
+    ta.rows = g.length; gut.textContent = g.join('\n'); pre.innerHTML = edHL(ta.value, errLine); if (typeof refit === 'function') refit(); };
   const ins = (t, nd) => { const a = ta.selectionStart, b = ta.selectionEnd; let txt = t;
     if (t === '\n') { const lineStart = ta.value.lastIndexOf('\n', a - 1) + 1, cur = ta.value.slice(lineStart, a), ind = cur.match(/^ */)[0].length + ((JAVA ? /\{\s*$/ : /:\s*$/).test(cur) ? 4 : 0); txt = '\n' + ' '.repeat(ind); }
     else if (JAVA && t === '}' && !nd) { const lineStart = ta.value.lastIndexOf('\n', a - 1) + 1, cur = ta.value.slice(lineStart, a); if (/^ {4,}$/.test(cur)) { ta.value = ta.value.slice(0, a - 4) + ta.value.slice(a); ta.selectionStart = ta.selectionEnd = a - 4; return ins(t, 1); } }
     ta.value = ta.value.slice(0, a) + txt + ta.value.slice(b); ta.selectionStart = ta.selectionEnd = a + txt.length; errLine = -1; sync(); ta.focus({ preventScroll: true }); };
-  ta.addEventListener('input', () => { errLine = -1; sync(); });
+  ta.addEventListener('input', e => { errLine = -1;
+    /* Handytastatur: Zeilenumbruch und } kommen ohne keydown an, deshalb hier einrücken bzw. ausrücken */
+    const a = ta.selectionStart, v = ta.value;
+    if ((e.inputType === 'insertLineBreak' || (e.inputType === 'insertText' && e.data == null)) && v[a - 1] === '\n') { const ls = v.lastIndexOf('\n', a - 2) + 1, cur = v.slice(ls, a - 1), ind = cur.match(/^ */)[0].length + ((JAVA ? /\{\s*$/ : /:\s*$/).test(cur) ? 4 : 0);
+      if (ind) { ta.value = v.slice(0, a) + ' '.repeat(ind) + v.slice(a); ta.selectionStart = ta.selectionEnd = a + ind; } }
+    else if (JAVA && e.inputType === 'insertText' && e.data === '}') { const ls = v.lastIndexOf('\n', a - 2) + 1; if (/^ {4,}\}$/.test(v.slice(ls, a))) { ta.value = v.slice(0, ls) + v.slice(ls + 4); ta.selectionStart = ta.selectionEnd = a - 4; } }
+    sync(); });
+  const zeile = f => { const a = ta.selectionStart, ls = ta.value.lastIndexOf('\n', a - 1) + 1, d = f(ls); ta.selectionStart = ta.selectionEnd = Math.max(ls, a + d); errLine = -1; sync(); ta.focus({ preventScroll: true }); };
+  const ein = () => zeile(ls => { ta.value = ta.value.slice(0, ls) + '    ' + ta.value.slice(ls); return 4; });
+  const aus = () => zeile(ls => { const m = ta.value.slice(ls).match(/^ {1,4}/); if (!m) return 0; ta.value = ta.value.slice(0, ls) + ta.value.slice(ls + m[0].length); return -m[0].length; });
+  const rs = () => { if (!box.isConnected) { window.removeEventListener('resize', rs); return; } sync(); }; window.addEventListener('resize', rs);
   ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ins('    '); } else if (e.key === 'Enter') { e.preventDefault(); ins('\n'); } });
   box.append(gut, pre, ta); host.append(box);
-  if (keys && keys.length) { const row = el('div', { class: 'keys' }); keys.forEach(k => { const lab = k === '    ' ? 'Einrücken ⇥' : k === '\n' ? 'Neue Zeile ↵' : k; const b = el('button', { type: 'button', text: lab }); if (/^(Einrücken|Neue)/.test(lab)) b.classList.add('k-ind'); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => ins(k)); row.append(b); }); host.append(row); }
-  sync();
+  if (keys && keys.length) { const row = el('div', { class: 'keys' }); keys.filter(k => k !== '    ').forEach(k => { const lab = k === '\n' ? 'Neue Zeile ↵' : k; const b = el('button', { type: 'button', text: lab }); if (/^Neue/.test(lab)) b.classList.add('k-ind'); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => ins(k)); row.append(b); });
+    [['Einrücken ⇥', ein], ['Ausrücken ⇤', aus]].forEach(([lab, f]) => { const b = el('button', { type: 'button', text: lab }); b.classList.add('k-ind'); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', f); row.append(b); }); host.append(row);
+    /* Ist die Handytastatur offen, steht die Tastenleiste direkt über ihr */
+    const vv = window.visualViewport; if (vv) { const lage = () => { if (!box.isConnected) { vv.removeEventListener('resize', lage); vv.removeEventListener('scroll', lage); return; }
+        const an = document.activeElement === ta && !ta.readOnly && vv.height < window.innerHeight - 120; row.classList.toggle('ed-kb', an);
+        if (an) { row.style.left = vv.offsetLeft + 'px'; row.style.width = vv.width + 'px'; row.style.top = (vv.offsetTop + vv.height - row.offsetHeight) + 'px'; } else row.style.left = row.style.width = row.style.top = ''; };
+      vv.addEventListener('resize', lage); vv.addEventListener('scroll', lage); ta.addEventListener('focus', () => { lage(); setTimeout(lage, 350); }); ta.addEventListener('blur', () => setTimeout(lage, 60)); } }
+  sync(); requestAnimationFrame(sync);
   return { get value() { return ta.value; }, set value(v) { ta.value = v; errLine = -1; sync(); }, mark(l) { errLine = l == null ? -1 : l; sync(); }, lock() { ta.readOnly = true; }, el: ta };
 }
 
@@ -2542,7 +2590,7 @@ function editor(host, start, keys) {
    „Ausführen“ ist frei und kostet nichts; „Prüfen“ wertet (zweiter Versuch halbe Punkte). */
 Task.code = o => ctx => {
   let tries = 0, over = false;
-  const ed = editor(ctx.ui, o.start, o.keys);
+  const ed = editor(ctx.ui, o.start, edTasten(o.keys, o.start, o.solution));
   const msg = el('div', { class: 'ed-msg info', text: o.hint || 'Schreib das Programm, führe es aus, dann prüfen.' }); ctx.ui.append(msg);
   const say = (t, k) => { msg.textContent = t; msg.className = 'ed-msg ' + k; if (typeof refit === 'function') refit(); };
   const exec = () => { const res = o.run(ed.value, ctx); if (res && res.err) { ed.mark(res.err.line); say(`Zeile ${res.err.line + 1}: ${res.err.msg}`, 'err'); } else { ed.mark(null); if (res && res.say) say(res.say, 'info'); } return res; };
@@ -2647,7 +2695,7 @@ function pyConsole(ctx, o = {}) {
         const e = sv('text', { x: x + 7, y: H - 11, style: `font:600 11.5px ${MONO}`, fill: PYC.val }); e.textContent = t; memG.append(e); x += w + 6; }); }
   };
   if (goal) s.append(sv('line', { x1: GX0 - 8, y1: 30, x2: GX0 - 8, y2: 34 + rows * 21 + 4, stroke: '#1f2a52' }));
-  s.show = show; s.clear = () => show({ out: [] });
+  s.show = show; s.goal = goal; s.clear = () => show({ out: [] });
   return s;
 }
 /* Editor-Aufgabe mit Ausgabe: run zeigt die Ausgabe in der Konsole (ctx.con).
@@ -2658,8 +2706,8 @@ function outCode(o) {
     run: (src, ctx) => { const r = PY.run(src);
       if (!JAVA && r.err && /Erwartet „\)“/.test(r.err.msg) && /print\(.*("\s+\w|\w\s+")/.test(src.split('\n')[r.err.line] || '')) r.err = Object.assign({}, r.err, { msg: r.err.msg + '. Fehlt ein Komma zwischen den Teilen in print?' });
       ctx.con.show(r); return { err: r.err, r }; },
-    check: (res, src) => {
-      const v = o.test(res.r, src); if (v !== true) return v;
+    check: (res, src, ctx) => {
+      const v = o.test(res.r, src); if (v !== true) return edVergleich(v, res.r, ctx);
       for (const a of (o.alts || [])) { let s2 = src; for (const [re, rep] of a.sub) { if (!re.test(s2)) return a.keep || 'Lass die vorgegebenen Anfangswerte stehen, damit ' + SPRN + ' dein Programm auch mit anderen Werten testen kann.'; s2 = s2.replace(re, rep); }
         const r2 = PY.run(s2); if (r2.err) return `Mit ${a.name} meldet ${SPRN}: ${r2.err.msg}.`; if (!outEq(r2, a.out)) return `Mit den Werten aus dem Beispiel stimmt es, aber nicht mit ${a.name}. Dort müsste „${a.out.join(' / ')}“ herauskommen.${o.altTip != null ? o.altTip : ' Rechne mit den Variablen statt mit festen Zahlen.'}`; }
       return true; }
