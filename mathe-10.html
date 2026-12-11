@@ -2673,5 +2673,45 @@ function setz() { if (document.querySelector('.sat-k')) return; let los = docume
   los.insertAdjacentElement(wo, a); }
 new MutationObserver(setz).observe(document.body, { childList: true, subtree: true }); setz();
 })();</script>
+<style id="wz-stil">.wz{display:inline-block;position:relative;border-top:.065em solid currentColor;padding:.07em .1em 0 .07em;margin:0 .05em 0 .58em;line-height:1.02;white-space:nowrap}.wz::before{content:"";position:absolute;right:100%;top:-.065em;bottom:.03em;width:.56em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 100' preserveAspectRatio='none'%3E%3Cpath d='M2 62L17 51L31 82L54 0H62V7H59.5L33 100H27L12 64L5 69Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 100' preserveAspectRatio='none'%3E%3Cpath d='M2 62L17 51L31 82L54 0H62V7H59.5L33 100H27L12 64L5 69Z'/%3E%3C/svg%3E") center/100% 100% no-repeat}.wzh,.wzk{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style>
+<script id="wz-fix">(function () {
+  /* Wurzeln mit Wurzelstrich: macht aus „√25“, „√a“, „√(9 + 16)“ und „√((−5)²)“ ein Wurzelzeichen mit Strich über dem Radikanden.
+     Arbeitet nur auf Text im HTML (nicht in Zeichnungen, Eingabefeldern oder Skripten); der Textinhalt bleibt wortgleich, gespeichert wird nichts. */
+  const AUS = /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|TITLE)$/, EINF = /^(\d+(?:,\d+)?|[A-Za-zα-ωπ])/, SVG = 'http://www.w3.org/2000/svg';
+  const drin = n => { for (let e = n.parentNode; e && e.nodeType === 1; e = e.parentNode) { if (AUS.test(e.nodeName) || e.namespaceURI === SVG || e.isContentEditable || (e.classList && (e.classList.contains('wzh') || e.classList.contains('wzk')))) return true; } return false; };
+  const el = (kl, t) => { const s = document.createElement('span'); s.className = kl; if (t) s.textContent = t; return s; };
+  function einer(tn) {
+    const t = tn.nodeValue, k = t.indexOf('√'), p = tn.parentNode; if (k < 0 || !p) return false;
+    const rest = t.slice(k + 1);
+    if (!rest) { const nx = tn.nextSibling; if (nx && nx.nodeType === 1 && nx.namespaceURI !== SVG && nx.classList.contains('ov')) { nx.classList.remove('ov'); nx.classList.add('wz'); tn.nodeValue = t.slice(0, k); p.insertBefore(el('wzh', '√'), nx); return true; } return false; }
+    if (rest[0] === '(') {
+      /* Ende der Klammer suchen, auch über hochgestellte Teile hinweg */
+      let d = 1, n = tn, i = k + 2, ende = null;
+      while (n && !ende) { if (n.nodeType === 3) { const s = n.nodeValue; for (; i < s.length; i++) { if (s[i] === '(') d++; else if (s[i] === ')' && --d === 0) { ende = [n, i]; break; } } } if (!ende) { n = n.nextSibling; i = 0; } }
+      if (!ende) return false;
+      const r = document.createRange(); r.setStart(tn, k + 2); r.setEnd(ende[0], ende[1]);
+      const sp = el('wz'); sp.appendChild(r.extractContents());
+      const nach = ende[0] === tn ? tn.splitText(k + 2) : ende[0]; nach.nodeValue = nach.nodeValue.slice(1);
+      tn.nodeValue = t.slice(0, k); const hinter = tn.nextSibling;
+      p.insertBefore(el('wzh', '√'), hinter); p.insertBefore(el('wzk', '('), hinter); p.insertBefore(sp, hinter); p.insertBefore(el('wzk', ')'), hinter); return true;
+    }
+    const m = EINF.exec(rest); if (!m) return false;
+    const hinten = tn.splitText(k), rad = hinten.splitText(1); rad.splitText(m[1].length);
+    const sp = el('wz'); p.insertBefore(sp, rad); sp.appendChild(rad); p.replaceChild(el('wzh', '√'), hinten); return true;
+  }
+  function lauf(wurzel) {
+    if (!wurzel || (wurzel.nodeType === 1 && (AUS.test(wurzel.nodeName) || wurzel.namespaceURI === SVG))) return;
+    if (wurzel.nodeType === 3) wurzel = wurzel.parentNode; if (!wurzel) return;
+    for (let runde = 0; runde < 8; runde++) {
+      const w = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT), L = []; while (w.nextNode()) { const n = w.currentNode; if (n.nodeValue.indexOf('√') >= 0 && !drin(n)) L.push(n); }
+      let neu = false; L.forEach(tn => { if (tn.parentNode && einer(tn)) neu = true; }); if (!neu) break;
+    }
+  }
+  let dran = false; const warte = new Set(), OPT = { childList: true, subtree: true, characterData: true };
+  const los = () => { dran = false; const a = [...warte]; warte.clear(); beob.disconnect(); a.forEach(n => { if (n && n.isConnected) lauf(n); }); beob.observe(document.body, OPT); };
+  const beob = new MutationObserver(ms => { ms.forEach(m => { if (m.type === 'characterData') warte.add(m.target.parentNode); else m.addedNodes.forEach(n => warte.add(n.nodeType === 3 ? n.parentNode : n)); }); if (!dran && warte.size) { dran = true; requestAnimationFrame(los); } });
+  const start = () => { lauf(document.body); beob.observe(document.body, OPT); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();</script>
 </body>
 </html>
