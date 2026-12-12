@@ -2786,6 +2786,63 @@ start();
   const start = () => { lauf(document.body); beob.observe(document.body, OPT); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();</script>
+<style id="sat-stil">.sat-l{position:sticky;top:0;z-index:2000;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.35rem .7rem;background:#1b2650;border-bottom:2px solid #ffc52e;color:#eef2fb;font:600 .82rem/1.2 "Barlow",system-ui,sans-serif}
+.sat-l b{font:700 .9rem/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#ffc52e}
+.sat-l .sat-n{flex:1 1 12rem;min-width:0;color:#c3cde6}
+.sat-l a{display:inline-flex;align-items:center;min-height:1.9rem;padding:.15rem .7rem;border-radius:1rem;text-decoration:none;color:#eef2fb;border:1.3px solid #3a4a7a;white-space:nowrap}
+.sat-l a.sat-w{background:#ffc52e;color:#0a1126;border-color:#ffc52e;font-weight:700}
+.sat-l.jagd{border-bottom-color:#5fd17a}.sat-l.jagd b{color:#5fd17a}.sat-l.jagd a.sat-w{background:#5fd17a;border-color:#5fd17a}
+@media print{.sat-l{display:none}}</style>
+<script id="sat-leiste">(function(){
+
+const SAT_D = {"m12":{"f":"m","k":"12","fach":"Mathematik","klassenseite":"mathe-12.html","kompass":"grundwissen-mathe.html","kkey":"grundwissen-mathe-v1","kkap":"kompass-kap","vertiefung":"vertiefung-mathe-12.html","vbn":["e-Funktion, Produkt- und Kettenregel","Quotientenregel, Wurzel, Logarithmus","Zufallsgrößen, Binomialverteilung, Test","Vektoren im Raum"],"kap":[{"t":"e-Funktion, Ketten-, Produktregel","acc":"#ff8a4c","seite":"mathe-12.html","lp":"mathe-12-wachstum-zufall-raum-v1","vb":1,"st":[[1,"Stammfunktion und e-Funktion",1],[2,"Produkt- und Kettenregel",2]]},{"t":"Quotientenregel, Log","acc":"#5aa2ff","seite":"mathe-12.html","lp":"mathe-12-wachstum-zufall-raum-v1","vb":2,"st":[[3,"Quotientenregel",3],[4,"Umkehrfunktion, Wurzel, Logarithmus",4]]},{"t":"Zufallsgrößen, Binomial","acc":"#a58bff","seite":"mathe-12.html","lp":"mathe-12-wachstum-zufall-raum-v1","vb":3,"st":[[5,"Zufallsgrößen",5],[6,"Binomialverteilung",6],[7,"Signifikanztest",7]]},{"t":"Vektoren im Raum","acc":"#ff6f9f","seite":"mathe-12.html","lp":"mathe-12-wachstum-zufall-raum-v1","vb":4,"st":[[8,"Punkte und Vektoren",8],[9,"Skalarprodukt und Vektorprodukt",9]]}],"stadt":true,"osa":true,"vw":["10-1","10-1","10-2","10-4"]}};
+function satParam(q) {
+  const p = new URLSearchParams(q), f = p.get('f') || 'm', k = p.get('k') || p.get('sat'), d = SAT_D[f + k];
+  if (!d) return null;
+  const t = (p.get('t') || '').split(',').map(Number).filter(n => d.kap.some(c => c.st.some(s => s[0] === n)));
+  return { f, k, d, t, v: p.get('v') === '1', w: (p.get('w') === '1' || !!d.osa) && !!d.vertiefung, i: +(p.get('i') || 0) };
+}
+function satKap(d, n) { return d.kap.findIndex(c => c.st.some(s => s[0] === n)); }
+function satPlan(P) {
+  const d = P.d, ks = [...new Set(P.t.map(n => satKap(d, n)))].sort((a, b) => a - b), out = [];
+  if (P.v) ks.forEach(c => out.push({ typ: 'v', c, name: 'Vorwissen: ' + d.kap[c].t, hash: '#kap=' + P.k + '-' + (c + 1), seite: d.kompass }));
+  P.t.slice().sort((a, b) => a - b).forEach(n => { const c = satKap(d, n), s = d.kap[c].st.find(x => x[0] === n);
+    out.push({ typ: 's', c, n, name: (d.kap[c].eng === 's' ? d.kap[c].t + ': ' : 'Station ' + s[2] + ': ') + s[1], hash: (d.kap[c].hf || '#st=') + s[2], seite: d.kap[c].seite }); });
+  if (!d.osa) ks.forEach(c => out.push({ typ: 'a', c, name: 'Schulaufgabe vorbereiten: ' + d.kap[c].t, hash: '#sa=' + P.k + '-' + (c + 1), seite: d.kompass }));
+  if (P.w) { const vb = []; ks.forEach(c => { const b = d.kap[c].vb; if (!vb.includes(b)) { vb.push(b); out.push({ typ: 'w', c, name: 'Vertiefen: ' + d.vbn[b - 1], hash: '#lb' + b, seite: d.vertiefung }); } }); }
+  return out;
+}
+function satQ(P, i) { return (P.f !== 'm' ? 'f=' + P.f + '&' : '') + 'k=' + P.k + '&t=' + P.t.join(',') + (P.v ? '&v=1' : '') + (P.w ? '&w=1' : '') + (i != null ? '&i=' + i : ''); }
+function satZiel(P, plan, i) { return i >= plan.length ? 'schulaufgabentrainer.html?' + satQ(P, plan.length) + '#fertig' : plan[i].seite + '?sat=' + P.k + '&' + satQ(P, i).replace('k=' + P.k + '&', '') + plan[i].hash; }
+
+const Q = new URLSearchParams(location.search), P = satParam(location.search); if (!P || !Q.has('sat')) return;
+/* Schnitzeljagd in der Mathe-Stadt: &j=1 in der Adresse (oder die Stadt als vorige Seite) – dann führt die Leiste in die Stadt zurück */
+let ref = ''; try { ref = document.referrer; } catch (e) {}
+const jagd = P.f === 'm' && P.d.stadt && (Q.get('j') === '1' || /mathe-stadt\.html/.test(ref));
+if (jagd) P.w = false;
+const plan = satPlan(P), i = Math.min(P.i, plan.length - 1), s = plan[i];
+const stadt = n => 'mathe-stadt.html?k=' + P.k + '&t=' + P.t.join(',') + (P.v ? '&v=1' : '') + '&i=' + n;
+const bar = document.createElement('div'); bar.className = 'sat-l' + (jagd ? ' jagd' : '');
+bar.innerHTML = jagd
+  ? '<b>Schnitzeljagd</b><span class="sat-n">Schritt ' + (i + 1) + ' von ' + plan.length + ': ' + s.name + '</span>'
+    + '<a href="' + stadt(i) + '">Stadtplan</a><a class="sat-w" href="' + stadt(i + 1) + '">Zurück in die Stadt →</a>'
+  : '<b>Schulaufgabentrainer</b><span class="sat-n">Schritt ' + (i + 1) + ' von ' + plan.length + ': ' + s.name + '</span>'
+  + '<a href="schulaufgabentrainer.html?' + satQ(P, i) + '#plan">Plan</a><a class="sat-w" href="' + satZiel(P, plan, i + 1) + '">' + (i + 1 < plan.length ? 'Nächster Schritt →' : 'Fertig →') + '</a>';
+document.body.insertBefore(bar, document.body.firstChild);
+})();</script>
+<style id="sat-knopf-stil">.sat-k{display:flex;align-items:center;gap:.65rem;min-height:3rem;margin:.6rem 0 0;padding:.45rem .95rem .85rem .65rem;border:1.5px solid #c9a24a;border-radius:.3rem;color:#f3e2b0;text-decoration:none;max-width:27rem;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M0 22H24M3 22V3H21V16H9V9H15' fill='none' stroke='%23c9a24a' stroke-width='2.4'/%3E%3C/svg%3E") left .6rem bottom .25rem/7px 7px repeat-x,linear-gradient(120deg,rgba(201,162,74,.18),rgba(201,162,74,.04) 70%);box-shadow:inset 0 0 0 3px rgba(10,17,38,.6),inset 0 0 0 4px rgba(201,162,74,.45);font:400 1.02rem/1 Georgia,"Times New Roman",serif;letter-spacing:.13em;text-transform:uppercase}
+.sat-k svg{flex:none;width:2.1rem;height:2.1rem}
+.sat-k span{flex:1;display:flex;flex-direction:column;gap:.25rem;min-width:0}
+.sat-k small{font:italic .84rem/1.2 Georgia,"Times New Roman",serif;letter-spacing:0;text-transform:none;color:#d9b77a}
+.sat-k::after{content:"→";color:#c9a24a;font-weight:700;font-family:system-ui,sans-serif}.sat-k:hover{background-color:rgba(201,162,74,.12)}</style>
+<script id="sat-knopf">(function(){
+const Q = 'k=12';
+function setz() { if (document.querySelector('.sat-k')) return; let los = document.querySelector('.ks-kopf .los, .ks-kopf a.ks-los, .ks-kopf .ks-go'), wo = 'afterend';
+  if (!los) { los = document.querySelector('main > section.kopf'); } if (!los) return;
+  const a = document.createElement('a'); a.className = 'sat-k'; a.href = 'schulaufgabentrainer.html?' + Q; a.innerHTML = '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M12.4 23.4C7.5 21 5.6 15 6.8 8.4M15.6 23.4C20.5 21 22.4 15 21.2 8.4" fill="none" stroke="#c9a24a" stroke-width="1.2" stroke-linecap="round"/><g fill="#c9a24a"><ellipse cx="9.9" cy="22.2" rx="1.3" ry="3" transform="rotate(-22 9.9 22.2)"/><ellipse cx="5.9" cy="20.1" rx="1.3" ry="3" transform="rotate(-54 5.9 20.1)"/><ellipse cx="7.4" cy="15.9" rx="1.3" ry="3" transform="rotate(16 7.4 15.9)"/><ellipse cx="4.9" cy="11.8" rx="1.3" ry="3" transform="rotate(-19 4.9 11.8)"/><ellipse cx="8.6" cy="8.8" rx="1.3" ry="3" transform="rotate(51 8.6 8.8)"/><ellipse cx="9.0" cy="5.0" rx="1.3" ry="3" transform="rotate(21 9.0 5.0)"/><ellipse cx="18.1" cy="22.2" rx="1.3" ry="3" transform="rotate(22 18.1 22.2)"/><ellipse cx="22.1" cy="20.1" rx="1.3" ry="3" transform="rotate(54 22.1 20.1)"/><ellipse cx="20.6" cy="15.9" rx="1.3" ry="3" transform="rotate(-16 20.6 15.9)"/><ellipse cx="23.1" cy="11.8" rx="1.3" ry="3" transform="rotate(19 23.1 11.8)"/><ellipse cx="19.4" cy="8.8" rx="1.3" ry="3" transform="rotate(-51 19.4 8.8)"/><ellipse cx="19.0" cy="5.0" rx="1.3" ry="3" transform="rotate(-21 19.0 5.0)"/></g><path d="M11.6 23.4L14 25.4L16.4 23.4" fill="none" stroke="#f3e2b0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Schulaufgabentrainer<small>Themen wählen, gezielt üben, Zertifikat holen</small></span>';
+  los.insertAdjacentElement(wo, a); }
+new MutationObserver(setz).observe(document.body, { childList: true, subtree: true }); setz();
+})();</script>
 <style id="auf-stil">
 .auf-l{position:sticky;top:0;z-index:2000;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.35rem .7rem;background:#1b2650;border-bottom:2px solid #5fd17a;color:#eef2fb;font:600 .82rem/1.2 "Barlow",system-ui,sans-serif}
 .auf-l b{font:700 .9rem/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#5fd17a}
@@ -2801,6 +2858,10 @@ start();
 .auf-l a,.auf-l button{display:inline-flex;align-items:center;min-height:1.9rem;padding:.15rem .7rem;border-radius:1rem;text-decoration:none;color:#eef2fb;border:1.3px solid #3a4a7a;background:none;font:inherit;white-space:nowrap;cursor:pointer}
 .auf-l a.auf-w{background:#5fd17a;color:#0a1126;border-color:#5fd17a;font-weight:700}.auf-l button.auf-x{background:#ffc52e;color:#0a1126;border-color:#ffc52e;font-weight:700}
 .auf-l [hidden]{display:none}
+body.auf-modus header.top,body.auf-modus .st-head .eyebrow,body.auf-modus #st-rest{display:none!important}
+.auf-k{font:700 .95rem/1.25 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#5fd17a;margin:0 0 .15rem}
+.auf-ende{display:grid;gap:.7rem;justify-items:center;text-align:center}.auf-ende .bau{width:min(24rem,88vw);height:auto;border-radius:8px;box-shadow:0 6px 22px rgba(0,0,0,.45)}
+.auf-ende .nav{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center}
 @media print{.auf-l{display:none}}
 </style>
 <script id="auf-leiste">/* Auftrag aus der Mathe-Stadt, Runde 3 bzw. in 11–13 auch Runde 2 (Quelle: auf_daten.py, eingesetzt von lp_patch.py). Gespeichert wird nichts. */
@@ -2939,72 +3000,31 @@ const N = bar.querySelector('.auf-n'), P = bar.querySelector('.auf-p'), W = bar.
 P.addEventListener('click', e => { if (e.target.closest('.bau')) { gross = !gross; const b = P.querySelector('.bau'); if (b) b.classList.toggle('gross', gross); } });
 /* Runde 2: nur die erste Hälfte der Station (die leichteren Aufgaben), Runde 3: die ganze Station */
 const teil = () => { const st = COURSE[n].steps, z = RD === 2 ? Math.ceil(st.length / 2) : st.length; let p = 0, m = 0, k = 0; st.slice(0, z).forEach(x => { const r = S.res[x.id]; if (!(r && r.skip && x.ein)) m += x.pts; if (r) { p += r.p; k++; } }); return { p, m, all: k === z, z }; };
+const stufe = (s, need) => 6 * (RD - 1) + (s.p <= 0 ? 0 : s.p >= need ? 4 + Math.min(2, Math.floor(2 * (s.p - need) / Math.max(1, s.m - need) + 1e-9)) : Math.max(1, Math.floor(4 * s.p / need + 1e-9)));
 const zeig = () => { let s; try { s = teil(); } catch (e) { return; } const need = Math.ceil(s.m * 2 / 3), sig = s.p + '|' + s.m + '|' + s.all; if (sig === alt) return; alt = sig;
   /* Bild: 4 Schritte bis zur Hürde, 2 weitere bis zur vollen Punktzahl; schon der erste Punkt zeigt etwas */
-  const bn = 6 * (RD - 1) + (s.p <= 0 ? 0 : s.p >= need ? 4 + Math.min(2, Math.floor(2 * (s.p - need) / Math.max(1, s.m - need) + 1e-9)) : Math.max(1, Math.floor(4 * s.p / need + 1e-9)));
+  const bn = stufe(s, need);
   P.innerHTML = bauBild(a[1], bn, vorn != null && bn > vorn ? vorn : null).replace('class="bau"', 'class="bau' + (gross ? ' gross' : '') + '"') + '<span class="auf-b"><i style="width:' + Math.min(100, s.m ? 100 * s.p / s.m : 0).toFixed(0) + '%"></i><u style="left:' + (s.m ? 100 * need / s.m : 67).toFixed(0) + '%"></u></span>' + s.p + ' von ' + s.m + ' Punkten · nötig ' + need;
   N.textContent = s.p >= need ? a[2] + ': ' + GESCH[a[1]][1][RD - 1] : nameR; N.title = s.p >= need ? '' : GESCH[a[1]][0][RD - 1];
   vorn = bn; W.hidden = s.p < need; X.hidden = !(s.all && s.p < need); bar.classList.toggle('ok', s.p >= need); };
 X.addEventListener('click', () => { try { const q = [], z = teil().z; COURSE[n].steps.forEach((st, pi) => { if (pi >= z) return; const r = S.res[st.id]; if (r && st.pts > 0 && r.p < st.pts && !(st.ein && r.skip)) q.push([n, pi]); });
   if (q.length) { S.wdh = { q, k: 0, von: 'auf', b: null, d: {}, ok: 0, st: S.st, sp: S.sp }; save(); showStep(q[0][0], q[0][1]); } } catch (e) {} });
 zeig(); setInterval(zeig, 700);
-})();</script>
-<style id="sat-stil">.sat-l{position:sticky;top:0;z-index:2000;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.35rem .7rem;background:#1b2650;border-bottom:2px solid #ffc52e;color:#eef2fb;font:600 .82rem/1.2 "Barlow",system-ui,sans-serif}
-.sat-l b{font:700 .9rem/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#ffc52e}
-.sat-l .sat-n{flex:1 1 12rem;min-width:0;color:#c3cde6}
-.sat-l a{display:inline-flex;align-items:center;min-height:1.9rem;padding:.15rem .7rem;border-radius:1rem;text-decoration:none;color:#eef2fb;border:1.3px solid #3a4a7a;white-space:nowrap}
-.sat-l a.sat-w{background:#ffc52e;color:#0a1126;border-color:#ffc52e;font-weight:700}
-.sat-l.jagd{border-bottom-color:#5fd17a}.sat-l.jagd b{color:#5fd17a}.sat-l.jagd a.sat-w{background:#5fd17a;border-color:#5fd17a}
-@media print{.sat-l{display:none}}</style>
-<script id="sat-leiste">(function(){
-
-const SAT_D = {"m12":{"f":"m","k":"12","fach":"Mathematik","klassenseite":"mathe-12.html","kompass":"grundwissen-mathe.html","kkey":"grundwissen-mathe-v1","kkap":"kompass-kap","vertiefung":"vertiefung-mathe-12.html","vbn":["e-Funktion, Produkt- und Kettenregel","Quotientenregel, Wurzel, Logarithmus","Zufallsgrößen, Binomialverteilung, Test","Vektoren im Raum"],"kap":[{"t":"e-Funktion, Ketten-, Produktregel","acc":"#ff8a4c","seite":"mathe-12.html","lp":"mathe-12-wachstum-zufall-raum-v1","vb":1,"st":[[1,"Stammfunktion und e-Funktion",1],[2,"Produkt- und Kettenregel",2]]},{"t":"Quotientenregel, Log","acc":"#5aa2ff","seite":"mathe-12.html","lp":"mathe-12-wachstum-zufall-raum-v1","vb":2,"st":[[3,"Quotientenregel",3],[4,"Umkehrfunktion, Wurzel, Logarithmus",4]]},{"t":"Zufallsgrößen, Binomial","acc":"#a58bff","seite":"mathe-12.html","lp":"mathe-12-wachstum-zufall-raum-v1","vb":3,"st":[[5,"Zufallsgrößen",5],[6,"Binomialverteilung",6],[7,"Signifikanztest",7]]},{"t":"Vektoren im Raum","acc":"#ff6f9f","seite":"mathe-12.html","lp":"mathe-12-wachstum-zufall-raum-v1","vb":4,"st":[[8,"Punkte und Vektoren",8],[9,"Skalarprodukt und Vektorprodukt",9]]}],"stadt":true,"osa":true,"vw":["10-1","10-1","10-2","10-4"]}};
-function satParam(q) {
-  const p = new URLSearchParams(q), f = p.get('f') || 'm', k = p.get('k') || p.get('sat'), d = SAT_D[f + k];
-  if (!d) return null;
-  const t = (p.get('t') || '').split(',').map(Number).filter(n => d.kap.some(c => c.st.some(s => s[0] === n)));
-  return { f, k, d, t, v: p.get('v') === '1', w: (p.get('w') === '1' || !!d.osa) && !!d.vertiefung, i: +(p.get('i') || 0) };
-}
-function satKap(d, n) { return d.kap.findIndex(c => c.st.some(s => s[0] === n)); }
-function satPlan(P) {
-  const d = P.d, ks = [...new Set(P.t.map(n => satKap(d, n)))].sort((a, b) => a - b), out = [];
-  if (P.v) ks.forEach(c => out.push({ typ: 'v', c, name: 'Vorwissen: ' + d.kap[c].t, hash: '#kap=' + P.k + '-' + (c + 1), seite: d.kompass }));
-  P.t.slice().sort((a, b) => a - b).forEach(n => { const c = satKap(d, n), s = d.kap[c].st.find(x => x[0] === n);
-    out.push({ typ: 's', c, n, name: (d.kap[c].eng === 's' ? d.kap[c].t + ': ' : 'Station ' + s[2] + ': ') + s[1], hash: (d.kap[c].hf || '#st=') + s[2], seite: d.kap[c].seite }); });
-  if (!d.osa) ks.forEach(c => out.push({ typ: 'a', c, name: 'Schulaufgabe vorbereiten: ' + d.kap[c].t, hash: '#sa=' + P.k + '-' + (c + 1), seite: d.kompass }));
-  if (P.w) { const vb = []; ks.forEach(c => { const b = d.kap[c].vb; if (!vb.includes(b)) { vb.push(b); out.push({ typ: 'w', c, name: 'Vertiefen: ' + d.vbn[b - 1], hash: '#lb' + b, seite: d.vertiefung }); } }); }
-  return out;
-}
-function satQ(P, i) { return (P.f !== 'm' ? 'f=' + P.f + '&' : '') + 'k=' + P.k + '&t=' + P.t.join(',') + (P.v ? '&v=1' : '') + (P.w ? '&w=1' : '') + (i != null ? '&i=' + i : ''); }
-function satZiel(P, plan, i) { return i >= plan.length ? 'schulaufgabentrainer.html?' + satQ(P, plan.length) + '#fertig' : plan[i].seite + '?sat=' + P.k + '&' + satQ(P, i).replace('k=' + P.k + '&', '') + plan[i].hash; }
-
-const Q = new URLSearchParams(location.search), P = satParam(location.search); if (!P || !Q.has('sat')) return;
-/* Schnitzeljagd in der Mathe-Stadt: &j=1 in der Adresse (oder die Stadt als vorige Seite) – dann führt die Leiste in die Stadt zurück */
-let ref = ''; try { ref = document.referrer; } catch (e) {}
-const jagd = P.f === 'm' && P.d.stadt && (Q.get('j') === '1' || /mathe-stadt\.html/.test(ref));
-if (jagd) P.w = false;
-const plan = satPlan(P), i = Math.min(P.i, plan.length - 1), s = plan[i];
-const stadt = n => 'mathe-stadt.html?k=' + P.k + '&t=' + P.t.join(',') + (P.v ? '&v=1' : '') + '&i=' + n;
-const bar = document.createElement('div'); bar.className = 'sat-l' + (jagd ? ' jagd' : '');
-bar.innerHTML = jagd
-  ? '<b>Schnitzeljagd</b><span class="sat-n">Schritt ' + (i + 1) + ' von ' + plan.length + ': ' + s.name + '</span>'
-    + '<a href="' + stadt(i) + '">Stadtplan</a><a class="sat-w" href="' + stadt(i + 1) + '">Zurück in die Stadt →</a>'
-  : '<b>Schulaufgabentrainer</b><span class="sat-n">Schritt ' + (i + 1) + ' von ' + plan.length + ': ' + s.name + '</span>'
-  + '<a href="schulaufgabentrainer.html?' + satQ(P, i) + '#plan">Plan</a><a class="sat-w" href="' + satZiel(P, plan, i + 1) + '">' + (i + 1 < plan.length ? 'Nächster Schritt →' : 'Fertig →') + '</a>';
-document.body.insertBefore(bar, document.body.firstChild);
-})();</script>
-<style id="sat-knopf-stil">.sat-k{display:flex;align-items:center;gap:.65rem;min-height:3rem;margin:.6rem 0 0;padding:.45rem .95rem .85rem .65rem;border:1.5px solid #c9a24a;border-radius:.3rem;color:#f3e2b0;text-decoration:none;max-width:27rem;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M0 22H24M3 22V3H21V16H9V9H15' fill='none' stroke='%23c9a24a' stroke-width='2.4'/%3E%3C/svg%3E") left .6rem bottom .25rem/7px 7px repeat-x,linear-gradient(120deg,rgba(201,162,74,.18),rgba(201,162,74,.04) 70%);box-shadow:inset 0 0 0 3px rgba(10,17,38,.6),inset 0 0 0 4px rgba(201,162,74,.45);font:400 1.02rem/1 Georgia,"Times New Roman",serif;letter-spacing:.13em;text-transform:uppercase}
-.sat-k svg{flex:none;width:2.1rem;height:2.1rem}
-.sat-k span{flex:1;display:flex;flex-direction:column;gap:.25rem;min-width:0}
-.sat-k small{font:italic .84rem/1.2 Georgia,"Times New Roman",serif;letter-spacing:0;text-transform:none;color:#d9b77a}
-.sat-k::after{content:"→";color:#c9a24a;font-weight:700;font-family:system-ui,sans-serif}.sat-k:hover{background-color:rgba(201,162,74,.12)}</style>
-<script id="sat-knopf">(function(){
-const Q = 'k=12';
-function setz() { if (document.querySelector('.sat-k')) return; let los = document.querySelector('.ks-kopf .los, .ks-kopf a.ks-los, .ks-kopf .ks-go'), wo = 'afterend';
-  if (!los) { los = document.querySelector('main > section.kopf'); } if (!los) return;
-  const a = document.createElement('a'); a.className = 'sat-k'; a.href = 'schulaufgabentrainer.html?' + Q; a.innerHTML = '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M12.4 23.4C7.5 21 5.6 15 6.8 8.4M15.6 23.4C20.5 21 22.4 15 21.2 8.4" fill="none" stroke="#c9a24a" stroke-width="1.2" stroke-linecap="round"/><g fill="#c9a24a"><ellipse cx="9.9" cy="22.2" rx="1.3" ry="3" transform="rotate(-22 9.9 22.2)"/><ellipse cx="5.9" cy="20.1" rx="1.3" ry="3" transform="rotate(-54 5.9 20.1)"/><ellipse cx="7.4" cy="15.9" rx="1.3" ry="3" transform="rotate(16 7.4 15.9)"/><ellipse cx="4.9" cy="11.8" rx="1.3" ry="3" transform="rotate(-19 4.9 11.8)"/><ellipse cx="8.6" cy="8.8" rx="1.3" ry="3" transform="rotate(51 8.6 8.8)"/><ellipse cx="9.0" cy="5.0" rx="1.3" ry="3" transform="rotate(21 9.0 5.0)"/><ellipse cx="18.1" cy="22.2" rx="1.3" ry="3" transform="rotate(22 18.1 22.2)"/><ellipse cx="22.1" cy="20.1" rx="1.3" ry="3" transform="rotate(54 22.1 20.1)"/><ellipse cx="20.6" cy="15.9" rx="1.3" ry="3" transform="rotate(-16 20.6 15.9)"/><ellipse cx="23.1" cy="11.8" rx="1.3" ry="3" transform="rotate(19 23.1 11.8)"/><ellipse cx="19.4" cy="8.8" rx="1.3" ry="3" transform="rotate(-51 19.4 8.8)"/><ellipse cx="19.0" cy="5.0" rx="1.3" ry="3" transform="rotate(-21 19.0 5.0)"/></g><path d="M11.6 23.4L14 25.4L16.4 23.4" fill="none" stroke="#f3e2b0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Schulaufgabentrainer<small>Themen wählen, gezielt üben, Zertifikat holen</small></span>';
-  los.insertAdjacentElement(wo, a); }
-new MutationObserver(setz).observe(document.body, { childList: true, subtree: true }); setz();
+/* Auftragsmodus: kein Kursrahmen (Stationsleiste, Ziel, Pause), stattdessen der Bauauftrag; wer die Station verlässt, sieht die Abschlusskarte des Auftrags */
+document.body.classList.add('auf-modus');
+const kopf = () => { const h = document.querySelector('.st-head .st-tt'); if (!h || h.querySelector('.auf-k')) return; let z = COURSE[n].steps.length; try { z = teil().z; } catch (e) {}
+  const d = document.createElement('div'); d.className = 'auf-k'; d.textContent = 'Bauauftrag · ' + a[0] + ' · ' + STU[a[1]][RD - 1] + ' · ' + z + ' Aufgaben'; h.insertBefore(d, h.firstChild); };
+new MutationObserver(kopf).observe(document.getElementById('main') || document.body, { childList: true, subtree: true }); kopf();
+const ende = () => { let s; try { s = teil(); } catch (e) { return; } const need = Math.ceil(s.m * 2 / 3), ok = s.p >= need; try { teardown(); } catch (e) {}
+  S.view = 'auf'; const main = document.getElementById('main'); main.innerHTML = ''; window.scrollTo(0, 0);
+  const sec = document.createElement('section'); sec.className = 'card ks-pause auf-ende';
+  sec.innerHTML = '<div class="eyebrow">Auftrag · ' + a[2] + ' · Runde ' + RD + ' von 3</div><h1>' + (ok ? GESCH[a[1]][1][RD - 1] : 'Der Auftrag ist noch nicht erledigt') + '</h1>' + bauBild(a[1], stufe(s, need), null)
+    + '<p class="ks-pp">' + s.p + ' von ' + s.m + ' Punkten, nötig sind ' + need + '.' + (ok ? '' : ' Mit „Noch einmal“ holst du dir die fehlenden Punkte.') + '</p><div class="nav">'
+    + (ok ? '<button type="button" class="btn" data-z="' + stadt(i + 1) + '">Zurück in die Stadt →</button>' : '<button type="button" class="btn plain" data-z="' + stadt(i) + '">Stadtplan</button><button type="button" class="btn" id="auf-nochmal">Noch einmal</button>') + '</div>';
+  main.append(sec); sec.addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) location.href = z.dataset.z; else if (e.target.closest('#auf-nochmal')) X.click(); }); };
+const _start = showStart, _pause = showPause, _sum = showSum, _step = showStep;
+showStart = function () { return ende(); }; showPause = function () { return ende(); }; showSum = function () { return ende(); };
+showStep = function (si, pi) { if (!S.wdh && (si > n || (si === n && RD === 2 && pi >= (() => { try { return teil().z; } catch (e) { return 1e9; } })()))) return ende(); return _step.apply(this, arguments); };
 })();</script>
 </body>
 </html>
