@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2149,6 +2149,40 @@ function geh(g, t, w = 7) {
   const ph = (t % 1 + 1) % 1, fuss = q => q < 0.5 ? w * (1 - 4 * q) : w * (-1 + 4 * (q - 0.5)), hub = q => q < 0.5 ? 0 : 2.6 * Math.sin((q - 0.5) * 2 * Math.PI);
   const qB = (ph + 0.5) % 1, aF = fuss(ph), aB = fuss(qB);
   return g.pose({ hip: [0, -50.2 + 0.7 * Math.abs(Math.cos(ph * 2 * Math.PI))], ankleF: aF, ankleB: aB, liftF: hub(ph), liftB: hub(qB), wristF: [2 - aF * 0.8, -49], wristB: [1 - aB * 0.8, -49] });
+}
+/* Ötzi: Mantel aus hellen und dunklen Fellstreifen bis zum Knie, Beinlinge und Schuhe aus Leder, Fellmütze (nach den Funden im Südtiroler Archäologiemuseum) */
+function oetzi() {
+  const sk = '#c8905a', g = antik('#8a6a48', { lang: 1, rock: '#8a6a48', guertel: '#4a3420', borte: '#6a5038', bart: '#2e2016', hairC: '#2e2016', skin: sk, erw: 1, schuh: '#5a3a20' }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = sv('g', {}); [-6, -2, 2, 6].forEach((x, i) => st.append(sv('path', { d: `M${x - 1.6} -79V-36.4H${x + 1.6}V-79Z`, fill: i % 2 ? '#c8a878' : '#5a4230', opacity: 0.55 })));
+  G.insertBefore(st, [...G.children].find(e => e.tagName === 'path' && (e.getAttribute('d') || '').startsWith('M-10.3 -54.6')) || null);
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head) { head.append(sv('path', { d: 'M-6.8 -92.4C-7.4 -100.4 -3.8 -104 0 -104C3.8 -104 7.4 -100.4 6.8 -92.4C2.4 -94 -2.4 -94 -6.8 -92.4Z', fill: '#5a3a22' }), sv('path', { d: 'M-5 -96l-.6 -1.4M-2.4 -99l-.4 -1.6M.6 -100.4l.2 -1.6M3.4 -98.8l.6 -1.4M5.4 -95.6l.8 -1.2', stroke: '#7a5636', 'stroke-width': .5, 'stroke-linecap': 'round' }), sv('path', { d: 'M-6.8 -92.4C-2.4 -94 2.4 -94 6.8 -92.4L6.6 -91.4C2.4 -92.8 -2.4 -92.8 -6.6 -91.4Z', fill: '#3a2414' })); }
+  /* Beinlinge aus Ziegenleder über den nackten Beinen, von unter dem Mantel bis zum Schuh */
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
+    sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
+  g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
+  return g;
 }
 
 BLOCKS = ['König und Reich', 'Leben und Kultur im Mittelalter', 'Neue Horizonte', 'Wirtschaft und Handel gestern und heute', 'Das konfessionelle Zeitalter', 'Absolutismus und Barock', 'Bauwerke als Ausdruck politischen Denkens'];
@@ -2199,10 +2233,11 @@ const ALLCOURSE = [
   {
     block: 1, title: 'Auf dem Land: Stände und Grundherrschaft', sub: 'G7 2',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Das <b>Mittelalter</b> dauerte etwa von 500 bis 1500. Gearbeitet wurde ohne Maschinen, fast alles entstand von Hand und mit Tieren.',
         q: 'Im Mittelalter lebten die meisten Menschen auf dem Land und von dem, was die Felder hergaben. Stell dir zehn Menschen aus dieser Zeit vor. Wie viele von ihnen waren Bauern?',
         how: 'Sortiere die hundert Punkte.',
         scene: ctx => {
+          ctx.hint('Zähle die grünen Reihen im Bild.');
           const s = board(ctx, 420, 190, 'Hundert Punkte für hundert Menschen ordnen sich zu drei Gruppen: eine sehr große Gruppe Bauern, eine kleine Gruppe Stadtbewohner, eine sehr kleine Gruppe Adlige und Geistliche');
           bg(s, 420, 190); const R = RND(5), D = [];
           for (let i = 0; i < 100; i++) { const c = sv('circle', { r: 4.2, fill: '#9aa6c4' }); s.append(c); let x1, y1; if (i < 90) { x1 = 24 + (i % 15) * 17; y1 = 34 + Math.floor(i / 15) * 17; } else if (i < 98) { x1 = 310 + ((i - 90) % 4) * 17; y1 = 34 + Math.floor((i - 90) / 4) * 17; } else { x1 = 396; y1 = 34 + (i - 98) * 17; } D.push([c, 30 + R() * 360, 24 + R() * 120, x1, y1, i < 90 ? '#5fd17a' : i < 98 ? '#ffc52e' : '#a58bff']); }
@@ -2214,10 +2249,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'etwa neun von zehn', ok: 1 }, { t: 'etwa fünf von zehn', fb: 'Zähle die grünen Reihen: Es sind weit mehr als die Hälfte.' }, { t: 'etwa einer von zehn', fb: 'So ist es heute nicht einmal mehr. Damals war es umgekehrt.' }],
           ok: 'Rund neun von zehn Menschen lebten von der Landwirtschaft. Deshalb spricht man von einer Agrargesellschaft. Heute arbeiten in Deutschland weniger als zwei von hundert Beschäftigten in der Landwirtschaft.' })
       },
-      { id: 'a1', pts: 2,
+      { id: 'a1', pts: 2, infoT: 'Neu', info: 'Ein <b>Stand</b> ist eine Gruppe, in die man hineingeboren wird. <b>Klerus</b> ist ein anderes Wort für die Geistlichen.',
         q: 'Gelehrte des Mittelalters beschrieben die Gesellschaft als Ordnung aus drei Ständen. Jeder Stand hatte eine Aufgabe für alle. Welche?',
         how: 'Tippe auf die drei Zeichen.',
         scene: ctx => {
+          ctx.hint('Überlege, was ein Priester, ein Ritter und ein Bauer jeden Tag tun.');
           const s = board(ctx, 420, 180, 'Drei Felder mit Zeichen: ein Bischofsstab, ein Schild mit Schwert, eine Ähre');
           bg(s, 420, 180);
           const T = [['Die Betenden: Bischöfe, Priester, Mönche und Nonnen.', '#a58bff', g => krummstab(g, 4, -4, 0.5)], ['Die Kämpfenden: der Adel, vom König bis zum einfachen Ritter.', '#5aa2ff', g => { schild(g, -8, 2, '#eef2fb', 0.9); schwert(g, 16, 6, 0.8); }], ['Die Arbeitenden: die Bauern, die große Mehrheit.', '#5fd17a', g => { aehre(g, -8, 26, 44); aehre(g, 8, 26, 40); }]];
@@ -2231,10 +2267,11 @@ const ALLCOURSE = [
           pairs: [['Geistliche (Klerus)', 'beten und für das Seelenheil aller sorgen'], ['Adel', 'kämpfen und die anderen schützen'], ['Bauern', 'arbeiten und alle ernähren']],
           ok: 'In seinen Stand wurde man hineingeboren, und das galt als von Gott gewollt. Aufsteigen konnte man kaum, am ehesten noch in der Kirche. Die Bürger der Städte kamen in diesem Bild noch gar nicht vor.' })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: 'Ein <b>Grundherr</b> besitzt Land, das andere bebauen. <b>Frondienst</b> ist Arbeit, die Bauern ohne Lohn für den Herrn leisten.',
         q: 'Den meisten Bauern gehörte das Land nicht, das sie bebauten. Es gehörte einem Grundherrn: einem Adligen, einem Bischof oder einem Kloster. Wer leistete was?',
         how: 'Tippe auf die Teile des Dorfes.',
         scene: ctx => {
+          ctx.hint('Frage bei jeder Leistung: Wer gibt, wer muss liefern?');
           const s = board(ctx, 420, 220, 'Plan eines Dorfes von oben: in der Mitte der Herrenhof mit großem Feld, ringsum sechs kleine Bauernhöfe mit schmalen Äckern, am Bach eine Mühle, am Rand Wald und Weide');
           bg(s, 420, 220, '#3c4a30');
           const T = {}, add = (n, cap, f) => { const g = sv('g', { style: 'cursor:pointer' }); f(g); s.append(g); T[n] = g; tap(g, () => { Object.values(T).forEach(q => q.setAttribute('opacity', 0.55)); g.setAttribute('opacity', 1); ctx.cap(cap); }, n); };
@@ -2249,10 +2286,11 @@ const ALLCOURSE = [
           items: [{ t: 'überlässt Land zur Bewirtschaftung', a: 0 }, { t: 'liefert einen Teil der Ernte ab', a: 1 }, { t: 'verspricht Schutz und hält Gericht', a: 0 }, { t: 'arbeitet an festen Tagen auf dem Herrenland (Frondienst)', a: 1 }, { t: 'darf den Hof nicht ohne Erlaubnis verlassen', a: 1 }],
           ok: 'Diese Ordnung heißt Grundherrschaft: Herrschaft über das Land und über die Menschen, die darauf leben. Unfreie Bauern nannte man Hörige. Ihre Lage war je nach Gegend und Herr sehr verschieden.' })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: 'Der <b>Zehnt</b> ist eine Abgabe an die Kirche. <b>Saatgut</b> sind die Körner, die man im nächsten Jahr aussät.',
         q: 'Eine Bauernfamilie erntet 30 Säcke Getreide. Ein Zehntel geht als Zehnt an die Kirche, 6 Säcke erhält der Grundherr, 9 Säcke legt sie als Saatgut für das nächste Jahr zurück. Wie viele Säcke bleiben zum Essen?',
         how: 'Verteile die Ernte.',
         scene: ctx => {
+          ctx.hint('Ziehe der Reihe nach ab: Zehnt, Anteil des Grundherrn, Saatgut.');
           const s = board(ctx, 420, 220, 'Dreißig Getreidesäcke in drei Reihen; nacheinander werden die Anteile für Kirche, Grundherrn und Saatgut eingefärbt');
           bg(s, 420, 220); fachMarke(s, 6, 6, 'Mathematik 6 · Brüche');
           const S = []; for (let i = 0; i < 30; i++) { const x = 28 + (i % 10) * 37, y = 42 + Math.floor(i / 10) * 44, p = sv('path', { d: `M${x} ${y + 34}C${x - 5} ${y + 16} ${x - 1} ${y + 8} ${x + 8} ${y + 6}L${x + 5} ${y}H${x + 21}L${x + 18} ${y + 6}C${x + 27} ${y + 8} ${x + 31} ${y + 16} ${x + 26} ${y + 34}Z`, fill: '#d8c8a0', stroke: '#6a5a3a', 'stroke-width': 1.2, style: 'transition:fill .4s' }); s.append(p); S.push(p); }
@@ -2265,10 +2303,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Rest', post: 'Säcke', v: 12, tol: 0, nopm: true, diag: v => v === 15 ? 'Der Zehnt fehlt noch: ein Zehntel von 30 Säcken.' : v === 18 ? 'Hier sind 12 Säcke abgezogen. Gefragt ist, was übrig bleibt.' : null,
           ok: `Zehnt: ${F('30', '10')} ${Z('= 3')} Säcke. Rest: ${Z('30 − 3 − 6 − 9 = 12')} Säcke (Faustwerte). Fiel die Ernte schlecht aus, blieb fast nichts. Hunger war eine ständige Gefahr.` })
       },
-      { id: 'a4', pts: 2,
+      { id: 'a4', pts: 2, infoT: 'Neu', info: '<b>Brach</b> liegt ein Acker, auf dem ein Jahr lang nichts wächst, damit sich der Boden erholt. Die <b>Flur</b> sind alle Felder eines Dorfes.',
         q: 'Lange ließ man jedes Jahr die Hälfte der Äcker ruhen. Dann teilten die Bauern die Flur in drei große Felder und wechselten jedes Jahr. Worin lag der Vorteil?',
         how: 'Lass die Jahre vergehen.',
         scene: ctx => {
+          ctx.hint('Vergleiche: Wie viel lag früher brach, wie viel jetzt?');
           const s = board(ctx, 420, 190, 'Drei Felder nebeneinander: eines mit Wintergetreide, eines mit Sommergetreide, eines liegt brach; mit jedem Jahr rücken die Nutzungen ein Feld weiter');
           bg(s, 420, 190, '#3c4a30');
           const N = ['Wintergetreide', 'Sommergetreide', 'Brache'], C = ['#d0b048', '#e0cc70', '#6a8a4a'], Fd = [0, 1, 2].map(i => { const x = 20 + i * 132, r = sv('rect', { x, y: 30, width: 116, height: 110, rx: 4, fill: C[i], stroke: '#2a3420', 'stroke-width': 2, style: 'transition:fill .5s' }); s.append(r); const g = sv('g', {}); for (let j = 0; j < 7; j++) g.append(sv('path', { d: `M${x + 12 + j * 15} 38V132`, stroke: '#8a7030', 'stroke-width': 1.2 })); s.append(g); const t = tx(s, x + 58, 162, '', 'sm'); return [r, g, t]; });
@@ -2279,10 +2318,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Nur noch ein Drittel statt der Hälfte der Äcker lag brach. Auf derselben Fläche wuchs mehr Getreide, und der Boden konnte sich trotzdem erholen.', ok: 1 }, { t: 'Die Bauern mussten nur noch jedes dritte Jahr arbeiten.', fb: 'Zwei der drei Felder werden jedes Jahr bestellt. Arbeit gab es eher mehr.' }, { t: 'Auf jedem Feld wuchs nun jedes Jahr dasselbe.', fb: 'Beobachte ein einzelnes Feld: Seine Nutzung wechselt von Jahr zu Jahr.' }],
           ok: `Genutzt wurden nun ${F('2', '3')} statt ${F('1', '2')} der Fläche. Diese Dreifelderwirtschaft, dazu der Räderpflug und bessere Geschirre für Zugtiere, brachten mehr Nahrung. Zwischen 1000 und 1300 wuchs die Bevölkerung stark.` })
       },
-      { id: 'a5', pts: 2,
+      { id: 'a5', pts: 2, infoT: 'Neu', info: 'Die <b>Ständeordnung</b> legt fest, welchen Platz jemand in der Gesellschaft hat.',
         q: 'Vergleiche die Ständeordnung des Mittelalters mit dem Leben heute. Was gilt für welche Zeit?',
         how: 'Wechsle zwischen damals und heute.',
         scene: ctx => {
+          ctx.hint('Was bestimmt heute, welchen Beruf jemand ergreift?');
           const s = board(ctx, 420, 170, 'Drei Felder für Bauern, Adel und Geistliche; damals trennen feste Wände die Felder und ein Punkt bleibt in seinem Feld, heute fehlen die Wände und der Punkt wandert frei');
           bg(s, 420, 170);
           [['Bauern', '#5fd17a'], ['Adel', '#5aa2ff'], ['Geistliche', '#a58bff']].forEach(([n, c], i) => { s.append(sv('rect', { x: 30 + i * 120, y: 40, width: 120, height: 80, fill: c, 'fill-opacity': 0.16 })); tx(s, 90 + i * 120, 144, n, 'sm'); });
@@ -2302,10 +2342,11 @@ const ALLCOURSE = [
   {
     block: 1, title: 'Das Kloster: beten, arbeiten, bewahren', sub: 'G7 2',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Mönch</b> lebt mit anderen in einem Kloster nach festen Regeln. <b>Latein</b> war die Sprache der Kirche und der Gelehrten.',
         q: 'Um 529 gründete Benedikt von Nursia in Italien das Kloster Montecassino und schrieb eine Regel für das Leben der Mönche. Ihr Kern wird oft in drei lateinischen Wörtern zusammengefasst: „ora et labora“. Was heißt das?',
         how: 'Tippe auf die beiden Hälften.',
         scene: ctx => {
+          ctx.hint('Denk an das Wort Labor: Was tut man dort?');
           const s = board(ctx, 420, 190, 'Oben schwingt eine Glocke; links ein aufgeschlagenes Buch mit Kerze, rechts ein Spaten und Ähren');
           bg(s, 420, 190); fachMarke(s, 6, 6, 'Latein');
           const gl = sv('g', { style: 'transform-box:fill-box;transform-origin:center top' }); gl.append(sv('path', { d: 'M210 14V24', stroke: '#c8a878', 'stroke-width': 3 }), sv('path', { d: 'M196 54C196 34 202 26 210 24C218 26 224 34 224 54L228 60H192Z', fill: '#ffc52e', stroke: '#8a6a1c', 'stroke-width': 1.5 }), sv('circle', { cx: 210, cy: 64, r: 4, fill: '#8a6a1c' })); s.append(gl);
@@ -2320,10 +2361,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'bete und arbeite', ok: 1 }, { t: 'lies und schreibe', fb: 'Gelesen und geschrieben wurde im Kloster viel. Die Wörter bedeuten aber etwas anderes.' }, { t: 'schweige und faste', fb: 'Schweigen und Fasten gehörten dazu, stehen hier aber nicht.' }],
           ok: 'Gebet und Arbeit im festen Wechsel: Das war neu. Mönche und Nonnen versprachen Armut, Ehelosigkeit und Gehorsam gegenüber dem Abt oder der Äbtissin. Nach Benedikt heißen sie Benediktiner.' })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: 'Beim <b>Stundengebet</b> beten die Mönche zu festen Zeiten gemeinsam.',
         q: 'Die Mönche versammelten sich siebenmal am Tag und einmal in der Nacht zum Gebet. Wie viele Gebetszeiten kamen in einer Woche zusammen?',
         how: 'Drehe den Zeiger durch einen Tag im Kloster.',
         scene: ctx => {
+          ctx.hint('Zähle die Gebetszeiten eines Tages und nimm sie mal sieben.');
           const s = board(ctx, 420, 210, 'Eine Scheibe mit 24 Stunden und acht goldenen Marken für die Gebetszeiten; ein Zeiger zeigt die gewählte Stunde, daneben steht, was die Mönche gerade tun');
           bg(s, 420, 210);
           const cx = 112, cy = 104, G = { 2: 'Vigil: das Nachtgebet', 5: 'Laudes: das Morgenlob', 6: 'Prim: Gebet zum Arbeitsbeginn', 9: 'Terz: Gebet', 12: 'Sext: Gebet am Mittag', 15: 'Non: Gebet', 18: 'Vesper: das Abendlob', 20: 'Komplet: Gebet vor dem Schlaf' };
@@ -2341,10 +2383,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Anzahl', post: 'Gebetszeiten', v: 56, tol: 0, nopm: true, diag: v => v === 49 ? 'Das Nachtgebet fehlt: sieben am Tag und eines in der Nacht.' : v === 8 ? 'Das ist ein Tag. Gefragt ist die ganze Woche.' : null,
           ok: `${Z('(7 + 1) · 7 = 56')}. Die Glocke teilte den Tag in feste Abschnitte. Ein Leben nach dem Stundenplan: Das begann im Kloster.` })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: 'Ein <b>Spital</b> war ein Haus für Kranke, Alte und Arme.',
         q: 'Ein großes Kloster war fast eine kleine Stadt hinter Mauern. Welche Aufgabe gehört zu welchem Ort?',
         how: 'Tippe auf die Gebäude im Plan.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Gebäude im Plan und lies, was dort geschah.');
           const s = board(ctx, 420, 220, 'Plan einer Klosteranlage: Kirche, Kreuzgang, Schreibstube, Schule, Spital, Kräutergarten, Gästehaus, Werkstätten und Felder');
           bg(s, 420, 220, '#2a3424'); s.append(sv('rect', { x: 46, y: 10, width: 366, height: 178, rx: 6, fill: '#3a4434', stroke: '#b0a8a0', 'stroke-width': 3 }));
           const B = [['Kirche', 110, 18, 196, 40, '#a58bff', 'Kirche: der Mittelpunkt. Hier treffen sich die Mönche zu den Gebetszeiten.'], ['Kreuzgang', 160, 64, 100, 78, '#9aa6c4', 'Kreuzgang: überdachter Gang um einen Innenhof. Er verbindet alle wichtigen Räume.'], ['Schreibstube', 266, 64, 96, 36, '#ffc52e', 'Schreibstube und Bibliothek: Hier werden Bücher abgeschrieben, ausgemalt und aufbewahrt.'], ['Schule', 312, 18, 92, 40, '#5aa2ff', 'Klosterschule: für künftige Mönche, später auch für Söhne des Adels. Unterrichtssprache ist Latein.'], ['Spital', 266, 106, 96, 36, '#ff6f9f', 'Spital: Kranke, Alte und Arme werden gepflegt.'], ['Kräutergarten', 266, 148, 138, 32, '#5fd17a', 'Kräutergarten: Salbei, Minze, Fenchel. Mönche und Nonnen sammeln und überliefern Heilwissen.'], ['Gästehaus', 56, 64, 98, 36, '#ff8a4c', 'Gästehaus: Reisende und Pilger finden Essen und ein Bett.'], ['Werkstätten', 56, 106, 98, 36, '#c8a060', 'Werkstätten: Schmiede, Bäckerei, Brauerei, Mühle. Das Kloster versorgt sich selbst.'], ['Ställe', 56, 148, 98, 32, '#c8a060', 'Ställe und Scheunen: Viele Klöster sind große Grundherren mit eigenen Dörfern.']];
@@ -2356,10 +2399,11 @@ const ALLCOURSE = [
           pairs: [['Schreibstube', 'Bücher von Hand abschreiben'], ['Spital und Kräutergarten', 'Kranke pflegen, Heilwissen sammeln'], ['Klosterschule', 'Lesen, Schreiben und Latein lehren'], ['Gästehaus', 'Reisende und Pilger aufnehmen'], ['Werkstätten und Ställe', 'sich selbst versorgen, Land bewirtschaften']],
           ok: 'Klöster waren Orte des Glaubens und zugleich Schule, Krankenhaus, Herberge und Musterbetrieb. Nonnenklöster boten Frauen die seltene Möglichkeit, zu lernen und zu leiten.' })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: '<b>Pergament</b> ist bearbeitete Tierhaut, auf der man schrieb.',
         q: 'Bücher wurden mit der Feder auf Pergament abgeschrieben, Zeile für Zeile. Ein Mönch schafft 4 Seiten am Tag (Faustwert). Wie viele Arbeitstage braucht er für ein Buch mit 200 Seiten?',
         how: 'Lass einige Tage vergehen.',
         scene: ctx => {
+          ctx.hint('Teile die Seiten des Buches durch die Seiten pro Tag.');
           const s = board(ctx, 420, 200, 'Eine Pergamentseite füllt sich Zeile für Zeile mit Schrift; daneben wächst ein Stapel fertiger Seiten');
           bg(s, 420, 200); fachMarke(s, 6, 6, 'Antike Wurzeln');
           s.append(sv('rect', { x: 40, y: 30, width: 130, height: 160, fill: '#efe2c0', stroke: '#b89a5a' }), sv('rect', { x: 50, y: 40, width: 22, height: 22, fill: '#c0304a' })); tx(s, 61, 57, 'A', 'sm').setAttribute('style', 'font:700 16px var(--f-display);fill:#ffe9a8');
@@ -2375,10 +2419,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Dauer', post: 'Tage', v: 50, tol: 0, nopm: true, diag: v => v === 800 ? 'Hier wurde malgenommen. Die 200 Seiten verteilen sich auf Tage mit je 4 Seiten.' : null,
           ok: `${F('200', '4')} ${Z('= 50')} Arbeitstage für ein einziges Buch. So überdauerten auch Werke der Antike: Fast alles, was wir von Vergil, Cicero oder Caesar lesen können, kennen wir aus Abschriften mittelalterlicher Klöster.` })
       },
-      { id: 'b4', pts: 2,
+      { id: 'b4', pts: 2, infoT: 'Neu', info: '<b>Prägend</b> heißt: Es bestimmt eine Zeit und hinterlässt Spuren.',
         q: 'Auch zwischen Donau und Alpen entstanden seit dem 8. Jahrhundert viele Klöster. Warum nennt man die Klöster „prägend“ für das Mittelalter?',
         how: 'Tippe auf die Klöster in der Karte.',
         scene: ctx => {
+          ctx.hint('Denk an alles, was ein Kloster leistete, nicht nur an das Gebet.');
           const s = board(ctx, 420, 250, 'Karte von Bayern mit sechs Klöstern zwischen Donau und Alpen, darunter Frauenchiemsee');
           bayernKarte(ctx, s, { orte: [], limes: false });
           const lab = tx(s, 12, 22, 'Tippe auf ein Kloster', 'y sm', 'start'), K = [['Benediktbeuern', 11.41, 47.71, 'um 740 gegründet, eines der ältesten Klöster Oberbayerns'], ['Tegernsee', 11.76, 47.71, '8. Jahrhundert, berühmt für Schreibstube und Buchmalerei'], ['Frauenchiemsee', 12.43, 47.87, 'um 780 von Herzog Tassilo III. gestiftet, ein Kloster für Nonnen auf der Insel'], ['Weltenburg', 11.82, 48.9, 'an der Donau, gilt als ältestes Kloster Bayerns'], ['St. Emmeram', 12.09, 49.01, 'in Regensburg, ein Zentrum der Gelehrsamkeit'], ['Niederaltaich', 13.03, 48.77, 'um 740 gegründet, seine Mönche rodeten den Bayerischen Wald']];
@@ -2394,10 +2439,11 @@ const ALLCOURSE = [
   {
     block: 1, title: 'Ritter, Burgen und höfische Kultur', sub: 'G7 2',
     steps: [
-      { id: 'c1e', pts: 1, ein: 1,
+      { id: 'c1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Der <b>Palas</b> war das Wohngebäude der Burg.',
         q: 'Eine Burg war Wohnsitz, Verwaltungsmittelpunkt und Machtzeichen eines Adligen. Wozu diente ihr höchster Turm, der Bergfried?',
         how: 'Tippe auf die Teile der Burg.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Teile der Burg. Wozu dient ein besonders hoher, fester Turm?');
           const s = board(ctx, 420, 220, 'Eine Burg auf einem Hügel: Ringmauer mit Zinnen, Torhaus mit Zugbrücke, Wohnbau, Kapelle und ein hoher Turm mit wehender Fahne');
           bg(s, 420, 220, '#1a2444'); s.append(sv('path', { d: 'M0 220V196C100 168 320 168 420 196V220Z', fill: '#34442c' }));
           const G = burg(s), C = { bergfried: 'Bergfried: Wachturm und letzte Zuflucht. Der Eingang liegt hoch über dem Boden.', palas: 'Palas: das Wohngebäude mit dem großen Saal. Nur hier gibt es einen Kamin.', kapelle: 'Burgkapelle: Zu jeder größeren Burg gehört ein Raum für den Gottesdienst.', mauer: 'Ringmauer mit Wehrgang und Zinnen, hinter denen die Verteidiger Deckung finden.', tor: 'Torhaus mit Zugbrücke: die schwächste Stelle, deshalb besonders gesichert.' };
@@ -2408,10 +2454,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'als Wachturm und letzte Zuflucht bei einem Angriff', ok: 1 }, { t: 'als Wohnung der Burgherrenfamilie', fb: 'Gewohnt wurde im Palas. Der Turm war eng, dunkel und kalt.' }, { t: 'als Getreidespeicher für die Bauern des Dorfes', fb: 'Vorräte lagerten in der Burg, aber dafür baute man keinen so hohen Turm.' }],
           ok: 'Das Leben auf einer Burg war weniger prächtig, als Filme es zeigen: zugig, im Winter kalt, und die meisten Burgen waren klein. Von hier aus übte der Herr seine Grundherrschaft aus.' })
       },
-      { id: 'c1', pts: 2,
+      { id: 'c1', pts: 2, infoT: 'Neu', info: '<b>Page</b> und <b>Knappe</b> waren die Stufen der Ausbildung zum Ritter.',
         q: 'Der Sohn eines Ritters kam mit etwa 7 Jahren als Page an einen fremden Hof. Mit 14 wurde er Knappe, mit 21 empfing er das Schwert. Wie viele Jahre dauerte dieser Weg?',
         how: 'Schiebe den Regler durch die Lehrjahre.',
         scene: ctx => {
+          ctx.hint('Rechne das Alter am Ende minus das Alter am Anfang.');
           const s = board(ctx, 420, 190, 'Drei Stufen einer Treppe: Page, Knappe, Ritter; die Stufe des gewählten Alters leuchtet auf');
           bg(s, 420, 190);
           const St = [['Page', 60, 150, '#5aa2ff'], ['Knappe', 180, 118, '#a58bff'], ['Ritter', 300, 86, '#ffc52e']].map(([n, x, y, c]) => { const r = sv('rect', { x, y, width: 104, height: 180 - y, fill: c, 'fill-opacity': 0.2, stroke: c, 'stroke-width': 2, style: 'transition:fill-opacity .3s' }); s.append(r); tx(s, x + 52, 174, n, 'sm'); return r; });
@@ -2428,10 +2475,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Dauer', post: 'Jahre', v: 14, tol: 0, nopm: true, diag: v => v === 28 ? 'Hier wurde addiert. Gefragt ist der Abstand zwischen 7 und 21.' : v === 7 ? 'Das ist eine der beiden Stufen. Es sind zwei: Page und Knappe.' : null,
           ok: `${Z('21 − 7 = 14')} Jahre (Richtwerte). Töchter adliger Familien lernten an einem Hof oder im Kloster, oft auch Lesen, Musik und Heilkunde. Als Burgherrin leiteten sie Haushalt und Hof, wenn der Burgherr unterwegs war.` })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: '<b>Mittelhochdeutsch</b> ist die deutsche Sprache um 1200. <b>Tugenden</b> sind gute Eigenschaften.',
         q: 'Um 1200, zur Zeit der Staufer, entstand an den Höfen ein Ideal: Ein Ritter sollte mehr können als kämpfen. Die Dichter nannten seine Tugenden in ihrer Sprache, dem Mittelhochdeutschen. Was bedeutet welches Wort?',
         how: 'Tippe auf die Wimpel.',
         scene: ctx => {
+          ctx.hint('Viele Wörter klingen fast wie heute: triuwe wie Treue, êre wie Ehre.');
           const s = board(ctx, 420, 180, 'Fünf Wimpel an Lanzen, jeder mit einem mittelhochdeutschen Wort');
           bg(s, 420, 180); fachMarke(s, 6, 6, 'Deutsch 7 · Mittelalter');
           const W = [['mâze', 'Nicht prahlen, nicht maßlos essen und trinken, den Zorn zügeln.'], ['triuwe', 'Zum gegebenen Wort stehen, dem Herrn und den Freunden beistehen.'], ['êre', 'So handeln, dass andere gut von einem sprechen.'], ['milte', 'Gäste, Sänger und Bedürftige großzügig beschenken.'], ['hövescheit', 'Wissen, wie man sich bei Hof benimmt, spricht und kleidet.']], C = ['#ff8a4c', '#5aa2ff', '#a58bff', '#ff6f9f', '#5fd17a'];
@@ -2443,10 +2491,11 @@ const ALLCOURSE = [
           pairs: [['mâze', 'Maß halten, sich beherrschen'], ['triuwe', 'Treue, Verlässlichkeit'], ['êre', 'Ansehen, guter Ruf'], ['milte', 'Freigebigkeit'], ['hövescheit', 'feines Benehmen, wie es bei Hof üblich ist']],
           ok: 'Aus „hövesch“ wurde unser Wort „höflich“: sich benehmen wie bei Hofe. Die Zeit um 1200 gilt als kulturelle Blüte unter den Staufern. Dieses Datum gehört zum Grundwissen.' })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: '<b>Minne</b> ist das mittelhochdeutsche Wort für Liebe und Verehrung. Ein <b>Epos</b> ist eine lange Heldenerzählung in Versen.',
         q: 'An den Höfen trugen Dichter Lieder und lange Erzählungen vor. Um 1200 entstanden Werke, die bis heute gelesen werden. Was gehört zusammen?',
         how: 'Tippe auf Harfe und Buch.',
         scene: ctx => {
+          ctx.hint('Ein Eintrag ist ein Dichter, einer eine Liedart, die übrigen sind Erzählungen.');
           const s = board(ctx, 420, 190, 'Eine Harfe, von der Klangwellen ausgehen, und ein aufgeschlagenes Buch mit farbiger Anfangsfläche');
           bg(s, 420, 190);
           const H = sv('g', {}); H.append(sv('rect', { x: 60, y: 30, width: 110, height: 150, fill: 'transparent' }), sv('path', { d: 'M84 160V52C84 34 150 30 156 58L150 62C140 46 96 50 96 66V160Z', fill: '#c89a4a', stroke: '#6a4a1c', 'stroke-width': 1.5 }), sv('path', { d: 'M84 160H100L152 62', fill: 'none', stroke: '#c89a4a', 'stroke-width': 6, 'stroke-linejoin': 'round' })); const Sa = []; for (let i = 0; i < 6; i++) { const l = sv('path', { stroke: '#ffe9a8', 'stroke-width': 1.2, fill: 'none' }); H.append(l); Sa.push([l, 102 + i * 8, 64 - i * 1.5, 152 - i * 15]); } s.append(H);
@@ -2461,10 +2510,11 @@ const ALLCOURSE = [
           pairs: [['Minnesang', 'Lieder über die Verehrung einer adligen Dame'], ['Walther von der Vogelweide', 'berühmtester Liederdichter um 1200'], ['Parzival', 'Ritterroman Wolframs von Eschenbach über die Suche nach dem Gral'], ['Nibelungenlied', 'Heldenepos, um 1200 im Raum Passau aufgeschrieben']],
           ok: 'Die Nibelungen kennst du aus der Zeit der großen Wanderungen: Alte Sagen wurden jetzt in die Welt der Ritter und Höfe versetzt. Wolfram stammte aus Franken, sein Heimatort heißt heute Wolframs-Eschenbach.' })
       },
-      { id: 'c4', pts: 2,
+      { id: 'c4', pts: 2, infoT: 'Neu', info: 'Eine <b>Redewendung</b> ist ein fester Ausdruck mit übertragener Bedeutung. Mit der <b>Lanze</b> kämpften Ritter zu Pferd, die <b>Sporen</b> trugen sie an den Stiefeln.',
         q: 'Die Welt der Ritter steckt bis heute in unserer Sprache. Was bedeutet welche Redewendung?',
         how: 'Tippe auf Schild, Lanze und Sporn.',
         scene: ctx => {
+          ctx.hint('Stell dir die Ritterszene bildlich vor und übertrage sie auf heute.');
           const s = board(ctx, 420, 180, 'Ein Schild mit Wappenzeichen, eine Lanze und ein Sporn mit Sternrad');
           bg(s, 420, 180);
           const A = sv('g', {}); A.append(sv('rect', { x: 40, y: 30, width: 100, height: 120, fill: 'transparent' })); schild(A, 90, 86, '#5aa2ff', 2.2); A.append(sv('path', { d: starPath(90, 84, 16, 7, 5), fill: '#ffc52e' }));
@@ -2480,10 +2530,11 @@ const ALLCOURSE = [
           pairs: [['etwas im Schilde führen', 'heimlich etwas vorhaben'], ['für jemanden eine Lanze brechen', 'für jemanden eintreten'], ['sich die Sporen verdienen', 'sich zum ersten Mal bewähren'], ['fest im Sattel sitzen', 'eine sichere Stellung haben'], ['jemanden in die Schranken weisen', 'jemandem seine Grenzen zeigen']],
           ok: 'Die Schranken waren die Holzbarrieren um den Turnierplatz. Auch „ritterlich“ sagen wir noch, wenn jemand fair und hilfsbereit handelt.' })
       },
-      { id: 'c5', pts: 2,
+      { id: 'c5', pts: 2, infoT: 'Neu', info: 'Eine <b>Chronik</b> berichtet Ereignisse in ihrer zeitlichen Folge. Eine <b>Fehde</b> war ein privater Krieg zwischen Adligen.',
         q: 'Ein Ritterroman schildert die Ritter als edle Beschützer der Schwachen. Chroniken derselben Zeit berichten von Fehden, bei denen Ritter Dörfer ihrer Gegner niederbrannten. Was folgt daraus?',
         how: 'Vergleiche die beiden Quellen.',
         scene: ctx => {
+          ctx.hint('Welche Quelle will ein Vorbild zeigen, welche berichtet, was geschah?');
           const s = board(ctx, 420, 190, 'Zwei Bilder: links ein strahlender Schild unter der Sonne, rechts ein Dorf, über dem Flammen stehen');
           bg(s, 420, 190);
           const A = sv('g', { style: 'transition:opacity .4s' }), B = sv('g', { style: 'transition:opacity .4s', opacity: 0.25 });
@@ -2496,10 +2547,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die Dichtung zeigt ein Ideal, wie Ritter sein sollten. Wie sie lebten, erfährt man erst, wenn man mehrere Quellen vergleicht.', ok: 1 }, { t: 'Der Roman beweist, dass alle Ritter edel waren.', fb: 'Ein Roman ist erfunden. Er zeigt, was man bewunderte, nicht, was geschah.' }, { t: 'Die Chroniken müssen gefälscht sein, denn sie widersprechen dem Roman.', fb: 'Beide können ihre Zeit zutreffend spiegeln: der eine das Wunschbild, die anderen den Alltag.' }],
           ok: 'Gerade weil der Alltag oft rau war, hielt man den Rittern ein Ideal vor Augen. Auch die Chronik hat einen Standpunkt. Wer schreibt, für wen und wozu: Diese Fragen gehören zu jeder Quelle.' })
       },
-      { id: 'c6', pts: 2,
+      { id: 'c6', pts: 2, infoT: 'Neu', info: 'Eine <b>Rekonstruktion</b> stellt etwas Verlorenes so dar, wie es gewesen sein könnte.',
         q: 'Von vielen Burgen stehen nur noch Mauerreste. Am Bildschirm lässt sich zeigen, wie sie einmal ausgesehen haben könnten. Was ist an einer solchen digitalen Rekonstruktion belegt, was ergänzt?',
         how: 'Blende die Rekonstruktion ein.',
         scene: ctx => {
+          ctx.hint('Was findet man im Boden, und was muss man sich dazudenken?');
           const s = board(ctx, 420, 220, 'Eine Burgruine mit niedrigen Mauerstümpfen; mit dem Regler erscheint darüber halb durchsichtig die vollständige Burg mit Dächern und Fahne');
           bg(s, 420, 220, '#1a2444'); s.append(sv('path', { d: 'M0 220V196C100 168 320 168 420 196V220Z', fill: '#34442c' }));
           const G = burg(s), all = Object.values(G); all.forEach(g => g.setAttribute('opacity', 0));
@@ -2517,10 +2569,11 @@ const ALLCOURSE = [
   {
     block: 1, title: 'Romanik und Gotik', sub: 'G7 2',
     steps: [
-      { id: 'd1e', pts: 1, ein: 1,
+      { id: 'd1e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>Romanik</b> und <b>Gotik</b> sind Baustile des Mittelalters. Ein <b>Portal</b> ist ein großes, geschmücktes Eingangstor.',
         q: 'Zwei Kirchenportale aus dem Mittelalter. An der Form des Bogens erkennst du den Baustil. Welcher Bogen gehört zur Romanik?',
         how: 'Vergleiche die beiden Bögen.',
         scene: ctx => {
+          ctx.hint('Die Römer bauten ihre Bögen rund.');
           const s = board(ctx, 420, 200, 'Zwei gemauerte Portale: links ein halbrunder Bogen, rechts ein Bogen, der oben spitz zuläuft');
           bg(s, 420, 200, '#1a2444'); fachMarke(s, 6, 6, 'Antike Wurzeln'); s.append(sv('rect', { x: 0, y: 180, width: 420, height: 20, fill: '#34442c' }));
           const A = sv('path', { d: bogenD(60, 180, 110, 70, 0), fill: '#0e1230', stroke: '#c8b898', 'stroke-width': 14, 'stroke-linejoin': 'round' }), B = sv('path', { d: bogenD(250, 180, 110, 50, 1), fill: '#0e1230', stroke: '#c8b898', 'stroke-width': 14, 'stroke-linejoin': 'round' }); s.append(A, B);
@@ -2531,10 +2584,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'A, der Rundbogen', ok: 1 }, { t: 'B, der Spitzbogen', fb: 'Der Spitzbogen ist das Kennzeichen des jüngeren Stils, der Gotik.' }],
           ok: 'Den Rundbogen kennst du von den Aquädukten der Römer. Von ihnen hat die Romanik (etwa 1000 bis 1250) ihren Namen. Der Spitzbogen gehört zur Gotik: Sie kam um 1140 in Frankreich auf und erreichte Deutschland im 13. Jahrhundert.' })
       },
-      { id: 'd1', pts: 2,
+      { id: 'd1', pts: 2, infoT: 'Neu', info: 'Ein <b>Baustil</b> ist die typische Art zu bauen in einer bestimmten Zeit.',
         q: 'Schiebe den Regler und beobachte, wie sich der Kirchenbau vom 11. zum 14. Jahrhundert verändert. Ordne die Merkmale zu.',
         how: 'Verwandle die romanische Kirche in eine gotische.',
         scene: ctx => {
+          ctx.hint('Schiebe den Regler langsam und vergleiche Mauern, Fenster und Bögen.');
           const s = board(ctx, 420, 230, 'Eine Kirche in Seitenansicht: Mit dem Regler wird sie höher, die Fenster werden groß, spitz und farbig, außen erscheinen Stützpfeiler, der Turm bekommt einen spitzen Helm');
           bg(s, 420, 230, '#1a2444'); s.append(sv('rect', { x: 0, y: 210, width: 420, height: 20, fill: '#34442c' }));
           const st = { stroke: '#4a4450', 'stroke-width': 1.5 }, SP = sv('g', {}); [[88, 110], [282, 300]].forEach(([a, b]) => SP.append(sv('path', { d: `M${a} 210V124L${b} 96V210Z`, fill: '#9a92a0', ...st }), sv('path', { d: `M${a - 2} 124L${(a + b) / 2 - 5} 104L${a + 12} 124Z`, fill: '#5a6a8a' })));
@@ -2552,10 +2606,11 @@ const ALLCOURSE = [
           items: [{ t: 'dicke Mauern, kleine Fenster', a: 0 }, { t: 'Spitzbögen', a: 1 }, { t: 'große, farbige Glasfenster', a: 1 }, { t: 'Rundbögen', a: 0 }, { t: 'Strebepfeiler stützen die Wände von außen', a: 1 }, { t: 'wirkt fest und schwer wie eine Burg', a: 0 }, { t: 'strebt in die Höhe, der Raum ist voller Licht', a: 1 }],
           ok: 'Der Kunstgriff der Gotik: Pfeiler und Rippen tragen das Gewölbe, die Wände dazwischen können aus Glas sein. Romanisch ist zum Beispiel der Dom zu Speyer, gotisch der Regensburger Dom.' })
       },
-      { id: 'd2', pts: 2,
+      { id: 'd2', pts: 2, infoT: 'Neu', info: 'Eine <b>Kathedrale</b> ist die Hauptkirche eines Bischofs, auch <b>Dom</b> genannt.',
         q: 'An einer gotischen Kathedrale bauten viele Generationen. Der Grundstein des Kölner Doms wurde 1248 gelegt, vollendet wurde der Dom 1880. Wie viele Jahre liegen dazwischen?',
         how: 'Fahre durch die Bauzeit.',
         scene: ctx => {
+          ctx.hint('Rechne das spätere Jahr minus das frühere.');
           const s = board(ctx, 420, 230, 'Eine Kathedrale wächst: erst der Chor, dann langsam das Langhaus und ein Turmstumpf mit Kran, lange Zeit geschieht nichts, zuletzt wachsen zwei hohe Türme');
           bg(s, 420, 230, '#1a2444'); s.append(sv('rect', { x: 0, y: 212, width: 420, height: 18, fill: '#34442c' }));
           const st = { fill: '#b0a8a0', stroke: '#4a4450', 'stroke-width': 1.5 }, chor = sv('path', st), lang = sv('path', st), t1 = sv('path', st), t2 = sv('path', st), sp = sv('g', {}), kran = sv('path', { fill: 'none', stroke: '#c89a4a', 'stroke-width': 3, 'stroke-linecap': 'round' });
@@ -2579,10 +2634,11 @@ const ALLCOURSE = [
   {
     block: 1, title: 'Die Stadt: Markt, Mauer, Bürger', sub: 'G7 2',
     steps: [
-      { id: 'e1e', pts: 1, ein: 1,
+      { id: 'e1e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>Unfrei</b> war, wer einem Herrn gehörte und ohne dessen Erlaubnis nicht wegziehen durfte.',
         q: '„Stadtluft macht frei“, sagte man im Mittelalter. Was war damit gemeint?',
         how: 'Lass die Zeit vergehen.',
         scene: ctx => {
+          ctx.hint('Was konnte ein Unfreier in der Stadt gewinnen?');
           const s = board(ctx, 420, 190, 'Ein Stadttor in einer Mauer; darüber zählt ein Zähler die Tage, zwei Kettenglieder hängen zusammen und lösen sich am Ende');
           bg(s, 420, 190, '#1a2444'); s.append(sv('rect', { x: 0, y: 120, width: 420, height: 50, fill: '#8a8290', stroke: '#4a4450' }), sv('rect', { x: 0, y: 170, width: 420, height: 20, fill: '#34442c' })); zinnen(s, 0, 120, 420);
           s.append(sv('rect', { x: 178, y: 84, width: 64, height: 86, fill: '#7a7280', stroke: '#4a4450', 'stroke-width': 1.5 }), sv('path', { d: bogenD(194, 170, 32, 30), fill: '#ffd75e', 'fill-opacity': 0.5 })); zinnen(s, 178, 84, 64, '#7a7280');
@@ -2593,10 +2649,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Wer als Unfreier in eine Stadt zog und dort ein Jahr und einen Tag lebte, ohne dass sein Herr ihn zurückholte, war frei.', ok: 1 }, { t: 'In der Stadt war die Luft sauberer als auf dem Land.', fb: 'Im Gegenteil: enge Gassen, Abfall und Vieh auf der Straße.' }, { t: 'In der Stadt musste niemand Abgaben zahlen.', fb: 'Auch Stadtbewohner zahlten Steuern und Zölle.' }],
           ok: 'Das lockte viele vom Land in die Städte. Zwischen 1100 und 1300 entstanden im Reich Hunderte neuer Städte. Frei hieß aber nicht gleichberechtigt: Mitbestimmen durfte nur, wer das Bürgerrecht besaß.' })
       },
-      { id: 'e1', pts: 2,
+      { id: 'e1', pts: 2, infoT: 'Neu', info: 'Ein <b>Zoll</b> ist eine Abgabe auf Waren, die über eine Grenze oder eine Brücke gebracht werden.',
         q: 'Städte entstanden oft dort, wo ein Handelsweg einen Fluss überquerte. Herzog Heinrich der Löwe ließ 1158 die Salzstraße über eine neue Brücke bei der Siedlung „Munichen“ führen. Warum lohnte sich das für ihn?',
         how: 'Verlege die Brücke.',
         scene: ctx => {
+          ctx.hint('Wer eine Brücke besitzt, kann von jedem Händler etwas verlangen.');
           const s = board(ctx, 420, 210, 'Schema: Ein Fluss fließt von oben nach unten, die Salzstraße kommt von rechts und überquert ihn auf der oberen Brücke; nach dem Verlegen führt sie über die untere Brücke, dort wird Zoll gezahlt');
           bg(s, 420, 210, '#3c4a30'); s.append(sv('path', { d: 'M250 0C230 60 270 130 250 210', fill: 'none', stroke: '#3a78d8', 'stroke-width': 16, 'stroke-linecap': 'round' })); tx(s, 276, 204, 'Isar', 'b sm', 'start');
           const alt = sv('path', { d: 'M420 104L310 58H180L0 96', fill: 'none', stroke: '#e8d8a8', 'stroke-width': 4, 'stroke-dasharray': '7 5', 'stroke-linejoin': 'round' }), neu = sv('path', { d: 'M420 104L320 152H180L0 96', fill: 'none', stroke: '#e8d8a8', 'stroke-width': 4, 'stroke-dasharray': '7 5', 'stroke-linejoin': 'round', opacity: 0.15 }); s.append(alt, neu);
@@ -2611,10 +2668,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Wer Brücke und Markt besaß, nahm Zoll und Marktgebühren ein.', ok: 1 }, { t: 'Salz durfte nur in seiner Stadt gegessen werden.', fb: 'Das Salz wurde weiterverkauft, bis nach Schwaben und in die Schweiz.' }, { t: 'Die Fuhrleute mussten an der Brücke Soldaten werden.', fb: 'Es ging um Einnahmen, nicht um Soldaten.' }],
           ok: 'Kaiser Friedrich Barbarossa schlichtete den Streit 1158 in Augsburg und ließ den neuen Markt bestehen. Dieses Jahr gilt als Geburtsjahr Münchens. Salz war kostbar: Mit ihm machte man Fleisch und Fisch haltbar.' })
       },
-      { id: 'e2', pts: 2,
+      { id: 'e2', pts: 2, infoT: 'Neu', info: 'Die <b>Altstadt</b> ist der älteste Teil einer Stadt.',
         q: 'Der Plan zeigt die Altstadt einer Stadt von heute. Vieles darin verrät, wie die Stadt im Mittelalter angelegt war. Was weist worauf hin?',
         how: 'Tippe auf die Teile des Plans.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Teile des Plans. Wo stand früher die Mauer?');
           const s = board(ctx, 420, 230, 'Stadtplan: ein ovaler Kern, umgeben von einem grünen Ring mit Straße; in der Mitte ein großer Platz, daneben eine Kirche; Gassen mit Namen, ein Bach am Rand');
           bg(s, 420, 230, '#26304a'); fachMarke(s, 6, 6, 'Geographie 5 · Städte');
           const T = [], add = (n, cap, f) => { const g = sv('g', {}); f(g); s.append(g); T.push(g); tap(g, () => { T.forEach(q => q.setAttribute('opacity', 0.45)); g.setAttribute('opacity', 1); ctx.cap(cap); }, n); };
@@ -2631,10 +2689,11 @@ const ALLCOURSE = [
           pairs: [['Ringstraße und Grünanlage rund um den Kern', 'früherer Verlauf von Mauer und Graben'], ['großer Platz in der Mitte', 'Markt, Zentrum von Handel und Stadtleben'], ['Gerbergasse am Bach', 'Handwerker eines Berufs wohnten beieinander'], ['Straßenname „Am Obertor“', 'hier stand ein Stadttor'], ['Judengasse', 'Wohnviertel der jüdischen Gemeinde']],
           ok: 'Sieh dir den Plan einer Altstadt in deiner Nähe an, etwa Wasserburg, Landshut oder Nördlingen: Mauerring, Markt und Gassennamen sind oft bis heute zu erkennen.' })
       },
-      { id: 'e3', pts: 2,
+      { id: 'e3', pts: 2, infoT: 'Neu', info: '<b>Patrizier</b> waren reiche Kaufmannsfamilien, die den Rat stellten. <b>Tagelöhner</b> arbeiteten ohne feste Stelle für einen Tageslohn.',
         q: 'Auch in der Stadt waren nicht alle gleich. Ordne die Gruppen nach Ansehen und Einfluss, von oben nach unten.',
         how: 'Tippe auf die Schichten.',
         scene: ctx => {
+          ctx.hint('Wer hatte Geld und Ämter, wer fast nichts?');
           const s = board(ctx, 420, 200, 'Vier Schichten übereinander, von oben schmal nach unten breit');
           bg(s, 420, 200);
           const L = [['#ffc52e', 'Patrizier: wenige reiche Familien, meist Fernhändler. Lange stellen sie allein den Rat und die Bürgermeister.'], ['#5aa2ff', 'Handwerksmeister und Krämer: Bürger mit eigenem Haus und Betrieb. Ihre Zünfte erkämpfen sich vielerorts Sitze im Rat.'], ['#a58bff', 'Gesellen, Lehrlinge, Knechte, Mägde, Tagelöhner: die Mehrheit. Sie wohnen in der Stadt, haben aber kein Bürgerrecht.'], ['#9aa6c4', 'Bettler und Menschen mit verachteten Berufen, etwa Henker oder Abdecker: geduldet, aber gemieden.']];
@@ -2652,10 +2711,11 @@ const ALLCOURSE = [
           chips: [C('p', 'Patrizier (reiche Fernhändler)'), C('h', 'Handwerksmeister und Krämer'), C('g', 'Gesellen, Mägde, Tagelöhner'), C('r', 'Bettler und Verachtete')], want: ['p', 'h', 'g', 'r'],
           ok: 'Bürger im vollen Sinn war nur, wer Haus oder Grund in der Stadt besaß und den Bürgereid geschworen hatte. Frauen arbeiteten in Werkstatt und Handel mit, im Rat saßen sie nicht. Die jüdische Gemeinde stand unter eigenem Recht.' })
       },
-      { id: 'e4', pts: 2,
+      { id: 'e4', pts: 2, infoT: 'Neu', info: 'Die <b>Brotschau</b> prüfte auf dem Markt, ob die Brote das richtige Gewicht hatten.',
         q: 'Auf dem Markt prüft die Brotschau das Gewicht der Brote. Ein Bäcker hat zu leichte Brote gebacken. Welche Gemeinschaft wachte in einem Handwerk über Güte, Preise und Ausbildung?',
         how: 'Lege das Brot auf die Waage.',
         scene: ctx => {
+          ctx.hint('Gesucht ist die Gemeinschaft aller Handwerker eines Berufs in einer Stadt.');
           const s = board(ctx, 420, 200, 'Eine Balkenwaage: links ein Gewichtsstein, rechts ein Brotlaib; beim Wiegen sinkt die Seite mit dem Gewicht');
           bg(s, 420, 200); s.append(sv('path', { d: 'M210 52V176M170 178H250', stroke: '#c8a878', 'stroke-width': 6, 'stroke-linecap': 'round' }));
           const bm = sv('g', { style: 'transform-origin:210px 56px;transition:transform 1.2s' }); bm.append(sv('path', { d: 'M110 56H310', stroke: '#c8a878', 'stroke-width': 5, 'stroke-linecap': 'round' }), sv('path', { d: 'M118 56L96 120M118 56L140 120M302 56L280 120M302 56L324 120', stroke: '#9aa6c4', 'stroke-width': 1.5 }), sv('path', { d: 'M90 120H146A28 12 0 0 1 90 120ZM274 120H330A28 12 0 0 1 274 120Z', fill: '#c8d0dc', stroke: '#5a6a8a' }), sv('rect', { x: 104, y: 98, width: 28, height: 22, rx: 3, fill: '#6a7080', stroke: '#2a3040' }));
@@ -2666,10 +2726,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'die Zunft', ok: 1 }, { t: 'das Kloster', fb: 'Klöster hatten eigene Werkstätten, über das Handwerk der Stadt wachten sie nicht.' }, { t: 'der Lehnsherr', fb: 'Das Lehnswesen ordnete das Verhältnis von Adligen. In der Stadt regelten die Bürger ihre Dinge selbst.' }],
           ok: 'Jedes Handwerk hatte seine Zunft. Sie bestimmte, wer Meister werden durfte, wie gearbeitet wurde und was die Ware kostete. Sie half Kranken und Witwen. Wettbewerb war nicht erwünscht. Lehrling, Geselle, Meister: Diese Stufen kennt das Handwerk bis heute.' })
       },
-      { id: 'e5', pts: 2,
+      { id: 'e5', pts: 2, infoT: 'Neu', info: 'Ein <b>Landesherr</b> ist ein Fürst, der über ein Gebiet herrscht, etwa der Herzog von Bayern.',
         q: 'Eine Stadt hatte ihr eigenes Recht, das Stadtrecht: Markt, Mauer, Gericht und einen Rat mit Bürgermeister. Reichsstädte unterstanden nur dem König. Andere Städte gehörten einem Landesherrn. Tippe auf die Karte und ordne zu.',
         how: 'Tippe auf die Städte.',
         scene: ctx => {
+          ctx.hint('München und Landshut waren Städte der bayerischen Herzöge.');
           const s = board(ctx, 420, 250, 'Karte von Bayern mit acht Städten; beim Antippen färbt sich die Stadt golden für Reichsstadt oder blau für eine Stadt des Herzogs');
           bayernKarte(ctx, s, { orte: [], limes: false });
           const O = [['Nürnberg', 11.08, 49.45, 1, 9, 4, 'start', 'Reichsstadt seit 1219'], ['Rothenburg', 10.18, 49.38, 1, 0, 18, 'middle', 'Reichsstadt seit 1274'], ['Nördlingen', 10.49, 48.85, 1, -9, 4, 'end', 'Reichsstadt seit 1215'], ['Augsburg', 10.9, 48.37, 1, -9, 4, 'end', 'Reichsstadt seit 1276'], ['Regensburg', 12.1, 49.02, 1, 9, 4, 'start', 'Reichsstadt seit 1245'], ['Ingolstadt', 11.42, 48.76, 0, 0, 18, 'middle', 'Stadt der Herzöge von Bayern'], ['München', 11.58, 48.14, 0, 9, 4, 'start', 'Stadt der Herzöge von Bayern'], ['Landshut', 12.15, 48.54, 0, 9, 4, 'start', 'Stadt der Herzöge von Bayern']];
@@ -2681,10 +2742,11 @@ const ALLCOURSE = [
           items: [{ t: 'Nürnberg', a: 0 }, { t: 'München', a: 1 }, { t: 'Augsburg', a: 0 }, { t: 'Landshut', a: 1 }, { t: 'Regensburg', a: 0 }, { t: 'Rothenburg ob der Tauber', a: 0 }, { t: 'Ingolstadt', a: 1 }],
           ok: 'Reichsstädte regierten sich selbst, schlossen Bündnisse und waren stolz auf ihre Freiheit. München, Landshut und Ingolstadt gehörten den Herzögen von Bayern, den Wittelsbachern. Auch sie hatten Rat und Stadtrecht, aber der Herzog hatte das letzte Wort.' })
       },
-      { id: 'e6', pts: 2,
+      { id: 'e6', pts: 2, infoT: 'Neu', info: 'Eine <b>Gemeinde</b> ist eine Gemeinschaft von Gläubigen an einem Ort.',
         q: 'In vielen Städten lebte eine jüdische Gemeinde, in Regensburg, Speyer, Worms oder Mainz schon seit dem frühen Mittelalter. Was gehört zusammen?',
         how: 'Tippe auf die drei Orte der Gemeinde.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Gebäude und lies, wozu sie dienten.');
           const s = board(ctx, 420, 190, 'Drei Felder: ein Gebäude mit rundem Fenster und siebenarmigem Leuchter, eine Treppe, die zu einem Wasserbecken hinabführt, ein aufgeschlagenes Buch');
           bg(s, 420, 190);
           const T = [['Synagoge: Hier betet, lernt und berät die Gemeinde. Sie ist Mittelpunkt des Viertels.', '#ffc52e', g => { g.append(sv('path', { d: 'M-34 36V-14L0 -40L34 -14V36Z', fill: '#b0a8a0', stroke: '#4a4450', 'stroke-width': 1.5 }), sv('path', { d: bogenD(-7, 36, 14, 10), fill: '#3a2412' })); menora(g, 0, 4, 0.4); }], ['Mikwe: das Bad für die rituelle Reinigung. Es muss von fließendem Wasser oder Grundwasser gespeist sein, darum liegt es oft tief unter der Erde.', '#5aa2ff', g => { g.append(sv('path', { d: 'M-36 -30H-20V-16H-4V-2H12V12H36V36H-36Z', fill: '#8a8290', stroke: '#4a4450', 'stroke-width': 1.5 })); const w = sv('path', { fill: '#3a78d8', opacity: 0.8 }); g.append(w); loop(ctx, t => w.setAttribute('d', `M12 ${(16 + Math.sin(t * 2)).toFixed(1)}Q24 ${(13 + Math.sin(t * 2 + 1)).toFixed(1)} 36 ${(16 + Math.sin(t * 2 + 2)).toFixed(1)}V36H12Z`)); }], ['Lehrhaus: Jungen lernen hier früh Lesen und Schreiben, auf Hebräisch. Gelehrte legen die heiligen Schriften aus.', '#5fd17a', g => g.append(sv('path', { d: 'M-36 26C-22 16 -10 16 0 26C10 16 22 16 36 26V-16C22 -26 10 -26 0 -16C-10 -26 -22 -26 -36 -16Z', fill: '#efe2c0', stroke: '#6b5434', 'stroke-width': 1.5 }), sv('path', { d: 'M0 -16V26M-28 -8H-8M-28 2H-8M8 -8H28M8 2H28', stroke: '#6b5434', 'stroke-width': 1.3 }))]];
@@ -2695,10 +2757,11 @@ const ALLCOURSE = [
           pairs: [['Synagoge', 'Haus für Gebet, Lehre und Versammlung'], ['Mikwe', 'Bad für die rituelle Reinigung'], ['Schutzbrief', 'Der Herrscher verspricht Schutz und verlangt dafür Abgaben'], ['Ghetto', 'abgetrenntes Viertel, in dem Juden wohnen mussten']],
           ok: 'Die Gemeinden von Speyer, Worms und Mainz waren für ihre Gelehrten berühmt und zählen heute zum Welterbe der UNESCO. Lange wohnten Juden und Christen Tür an Tür. Abgeschlossene Viertel wurden erst im späten Mittelalter erzwungen. Das Wort „Ghetto“ stammt aus Venedig (1516).' })
       },
-      { id: 'e7', pts: 2,
+      { id: 'e7', pts: 2, infoT: 'Neu', info: '<b>Zinsen</b> zahlt man zusätzlich für geliehenes Geld. Ein <b>Erwerbszweig</b> ist die Art, wie man seinen Lebensunterhalt verdient.',
         q: 'Zünfte nahmen nur Christen auf, Landbesitz war Juden meist verwehrt. Christen wiederum verbot die Kirche, Geld gegen Zinsen zu verleihen. Was folgte daraus für die jüdische Bevölkerung?',
         how: 'Tippe auf die Türen.',
         scene: ctx => {
+          ctx.hint('Welche Berufe blieben übrig, wenn Zunft und Landbesitz verschlossen waren?');
           const s = board(ctx, 420, 190, 'Fünf Türen nebeneinander: Zunfthandwerk und Landbesitz sind mit einem Balken versperrt, Handel, Geldverleih und Heilkunde stehen offen');
           bg(s, 420, 190);
           const D = [['Zunft', 0, 'Verschlossen: Die Zünfte sind zugleich christliche Bruderschaften.'], ['Acker', 0, 'Verschlossen: Land zu besitzen und zu bebauen ist Juden vielerorts verboten.'], ['Handel', 1, 'Offen: Jüdische Kaufleute handeln über weite Strecken, auch mit Waren aus dem Orient.'], ['Geldverleih', 1, 'Offen: Könige, Bischöfe und Bürger brauchen Kredit. Der Zins ist hoch, weil viele Schulden nie zurückgezahlt werden.'], ['Heilkunde', 1, 'Offen: Jüdische Ärzte sind gefragt, selbst an Fürstenhöfen.']];
@@ -2714,10 +2777,11 @@ const ALLCOURSE = [
   {
     block: 1, title: 'Bedrohung und Bilanz', sub: 'G7 2',
     steps: [
-      { id: 'f1e', pts: 1, ein: 1,
+      { id: 'f1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Die <b>Pest</b> ist eine ansteckende Krankheit. Flöhe von Ratten übertrugen sie, später steckten sich Menschen auch gegenseitig an.',
         q: 'Zwischen 1347 und 1351 zog die Pest durch Europa. Etwa jeder Dritte starb. Eine Stadt hat 12 000 Einwohner. Mit wie vielen Toten muss man nach diesem Faustwert rechnen?',
         how: 'Lass die Seuche durch die Stadt ziehen.',
         scene: ctx => {
+          ctx.hint('Ein Drittel heißt: durch drei teilen.');
           const s = board(ctx, 420, 180, 'Dreißig Punkte in drei Reihen; jeder dritte verblasst');
           bg(s, 420, 180); fachMarke(s, 6, 6, 'Mathematik 6 · Brüche');
           const D = []; for (let i = 0; i < 30; i++) { const c = sv('circle', { cx: 40 + (i % 10) * 37, cy: 62 + Math.floor(i / 10) * 36, r: 10, fill: '#7fb0ff', stroke: '#0a1126', style: 'transition:opacity 1s,fill 1s' }); s.append(c); D.push(c); }
@@ -2729,10 +2793,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Tote', post: 'Menschen', v: 4000, tol: 0, nopm: true, diag: v => v === 36000 ? 'Hier wurde malgenommen. Gesucht ist ein Drittel von 12 000.' : v === 8000 ? 'Das sind die Überlebenden. Gefragt sind die Toten.' : null,
           ok: `${F('12 000', '3')} ${Z('= 4000')}. Später nannte man die Seuche den „Schwarzen Tod“. Europa brauchte mehr als hundert Jahre, bis wieder so viele Menschen lebten wie zuvor.` })
       },
-      { id: 'f1', pts: 2,
+      { id: 'f1', pts: 2, infoT: 'Neu', info: 'Eine <b>Seuche</b> ist eine Krankheit, die sich schnell über viele Menschen ausbreitet.',
         q: 'Verfolge den Weg der Seuche durch Europa. Was verrät die Karte über ihre Ausbreitung?',
         how: 'Schiebe den Regler von Jahr zu Jahr.',
         scene: ctx => {
+          ctx.hint('Wo tauchte die Pest zuerst auf: an der Küste oder im Landesinneren?');
           const s = board(ctx, 420, 220, 'Karte Europas: Von der Krim führt eine Schiffsroute nach Sizilien und Oberitalien; mit jedem Jahr leuchten weiter nördlich gelegene Städte rot auf');
           const P = europaKarte(s, { fluesse: ['rhein', 'donau'] }); fachMarke(s, 6, 194, 'Biologie · Erreger');
           s.append(sv('path', { d: [[35.4, 45], [31, 42.6], [29, 41], [26, 39.6], [23, 36], [15.6, 38.2], [12, 40.4], [8.9, 44.4]].map((p, i) => { const [x, y] = P(p[0], p[1]); return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); }).join(''), fill: 'none', stroke: '#fff', 'stroke-width': 1.5, 'stroke-dasharray': '4 3', opacity: 0.8 }));
@@ -2745,10 +2810,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Sie kam mit Handelsschiffen über das Meer und folgte dann den Handelswegen ins Binnenland.', ok: 1 }, { t: 'Sie brach überall in Europa im selben Jahr aus.', fb: 'Schau auf die Jahreszahlen: Von Sizilien bis zur Ostsee vergehen drei Jahre.' }, { t: 'Sie wanderte von Norden nach Süden.', fb: 'Die ersten roten Punkte liegen im Süden, an den Küsten des Mittelmeers.' }],
           ok: 'Der Handel, der die Städte reich machte, trug auch die Seuche weiter. Ihr Erreger ist ein Bakterium, übertragen vor allem durch Flöhe. Das wusste damals niemand: Entdeckt wurde es erst 1894.' })
       },
-      { id: 'f2', pts: 2,
+      { id: 'f2', pts: 2, infoT: 'Neu', info: '<b>Quarantäne</b> kommt vom italienischen quaranta, vierzig.',
         q: 'Niemand kannte die Ursache der Pest. Die Menschen versuchten vieles. Was half wirklich, was nicht?',
         how: 'Lass ein Schiff im Hafen eintreffen.',
         scene: ctx => {
+          ctx.hint('Was hält Kranke und Gesunde voneinander fern?');
           const s = board(ctx, 420, 190, 'Ein Hafen: Ein Segelschiff liegt vor der Kaimauer vor Anker, ein Zähler läuft bis vierzig Tage, erst dann legt das Schiff an');
           bg(s, 420, 190, '#1a2444'); s.append(sv('rect', { x: 0, y: 120, width: 420, height: 70, fill: '#14306a' }), sv('rect', { x: 0, y: 104, width: 110, height: 86, fill: '#8a8290', stroke: '#4a4450' })); haus(s, 14, 104, 30, 26); haus(s, 54, 104, 34, 34, '#d8c8a8');
           const W = sv('path', { fill: 'none', stroke: '#5a86d6', 'stroke-width': 1.5 }); s.append(W);
@@ -2762,10 +2828,11 @@ const ALLCOURSE = [
           items: [{ t: 'ankommende Schiffe vierzig Tage vor dem Hafen warten lassen', a: 0 }, { t: 'Kranke von Gesunden trennen', a: 0 }, { t: 'in Bußzügen von Stadt zu Stadt ziehen und sich selbst geißeln', a: 1 }, { t: 'duftende Kräuter gegen „verdorbene Luft“ verbrennen', a: 1 }, { t: 'zur Ader lassen', a: 1 }],
           ok: 'Aus dem italienischen „quaranta giorni“, vierzig Tage, wurde unser Wort Quarantäne. Abstand half, lange bevor man Erreger kannte. Die Züge der Geißler trugen die Seuche eher noch weiter.' })
       },
-      { id: 'f3', pts: 2,
+      { id: 'f3', pts: 2, infoT: 'Neu', info: 'Ein <b>Vorwurf</b> ist eine Beschuldigung. Ein <b>Pogrom</b> ist ein gewaltsamer Angriff einer Menge auf eine Minderheit.',
         q: 'In vielen Städten wurden 1348 und 1349 die Juden beschuldigt, die Brunnen vergiftet zu haben. Tausende wurden ermordet, ganze Gemeinden ausgelöscht. Wie ist dieser Vorwurf zu beurteilen?',
         how: 'Stelle das Gerücht den Tatsachen gegenüber.',
         scene: ctx => {
+          ctx.hint('Konnte damals jemand wissen, woher die Pest kam?');
           const s = board(ctx, 420, 190, 'Ein gemauerter Brunnen mit Dach; von ihm gehen Kreise aus wie ein Gerücht, das sich verbreitet');
           bg(s, 420, 190, '#1a2444'); s.append(sv('rect', { x: 0, y: 160, width: 420, height: 30, fill: '#34442c' }));
           const R = [0, 1, 2].map(() => { const c = sv('circle', { cx: 210, cy: 120, fill: 'none', stroke: '#ff8a4c', 'stroke-width': 2 }); s.append(c); return c; });
@@ -2778,10 +2845,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Er war falsch. Man suchte Schuldige für ein Unglück, das niemand verstand, und manche nutzten das, um Schulden und Konkurrenten loszuwerden.', ok: 1 }, { t: 'Er war berechtigt, denn anders ließ sich die Seuche nicht erklären.', fb: 'Dass man etwas nicht erklären kann, macht niemanden schuldig. Prüfe die Tatsachen im Bild.' }, { t: 'Er war ein Gerücht ohne ernste Folgen.', fb: 'Die Folgen waren Mord und Vertreibung in Hunderten von Gemeinden.' }],
           ok: 'Wer für ein Unglück verantwortlich gemacht wird, ohne schuld zu sein, heißt Sündenbock. Dieses Muster gibt es bis heute. Wer es kennt, kann ihm widersprechen.' })
       },
-      { id: 'f4', pts: 2,
+      { id: 'f4', pts: 2, infoT: 'Neu', info: 'Alle Begriffe dieser Folie sind dir in den Kästen „Neu“ und in den Lösungen schon begegnet.',
         q: 'Die sechs Grundbegriffe dieses Lernbereichs: Was gehört zusammen?',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Lies jede Erklärung und suche ihr Schlüsselwort.');
           const s = board(ctx, 420, 170, 'Zeitleiste von 1000 bis 1400 mit vier Marken, die nacheinander aufleuchten');
           const X = zeitstrahl(s, { a: 1000, b: 1400, x0: 20, x1: 392, y: 110, ticks: [1000, 1100, 1200, 1300, 1400], cg: false });
           const E = [[1000, 'Romanik, Burgen, neue Dörfer'], [1158, '1158: München entsteht'], [1200, 'um 1200: Blüte der Stauferzeit'], [1248, '1248: Grundstein des Kölner Doms'], [1347, '1347: Die Pest erreicht Europa']];
@@ -2795,10 +2863,11 @@ const ALLCOURSE = [
           pairs: [['Stände', 'Gruppen, in die man hineingeboren wird: Geistliche, Adel, Bauern'], ['Grundherrschaft', 'Der Herr überlässt Land und Schutz, die Bauern leisten Abgaben und Dienste'], ['Kloster', 'Gemeinschaft von Mönchen oder Nonnen, die nach einer Regel lebt'], ['Stadtrecht', 'eigenes Recht einer Stadt: Markt, Mauer, Gericht, Rat'], ['Bürger', 'Einwohner einer Stadt mit vollem Bürgerrecht'], ['Ghetto', 'abgetrenntes Viertel, in dem Juden wohnen mussten']],
           ok: 'Dazu das Datum: um 1200, kulturelle Blüte zur Zeit der Staufer. Dorf, Kloster, Burg und Stadt: In diesen vier Welten spielte sich das Leben des Mittelalters ab. Viele ihrer Spuren kannst du noch heute besuchen.' })
       },
-      { id: 'f5', pts: 2,
+      { id: 'f5', pts: 2, infoT: 'Neu', info: 'Die <b>Renaissance</b> (französisch für Wiedergeburt) ist die Zeit nach dem Mittelalter, in der man die Antike neu entdeckte. Ein <b>Urteil</b> ist eine begründete Bewertung.',
         q: 'Oft ist vom „finsteren Mittelalter“ die Rede. Den Ausdruck prägten Gelehrte der Renaissance, die ihre eigene Zeit als Wiedergeburt der Antike feierten. Prüfe das Urteil. Welche Einschätzung ist am besten begründet?',
         how: 'Zünde die sechs Laternen an.',
         scene: ctx => {
+          ctx.hint('Denk an alles, was in diesem Lernbereich vorkam, Schlechtes wie Gutes.');
           const s = board(ctx, 420, 220, 'Sechs dunkle Laternen in zwei Reihen; jede angetippte Laterne leuchtet auf, und der Hintergrund wird heller');
           const hg = sv('rect', { x: 0, y: 0, width: 420, height: 220, fill: '#070a1a', style: 'transition:fill .6s' }); s.append(hg); let n = 0;
           const L = [['Universität', 'Universitäten: Bologna, Paris, Oxford, 1348 Prag, 1386 Heidelberg. Lehrer und Schüler schließen sich zusammen und verwalten sich selbst. Eine Erfindung des Mittelalters.'], ['Brille', 'Die Brille: um 1285 in Italien erfunden. Wer viel las und schrieb, konnte es nun auch im Alter.'], ['Räderuhr', 'Die mechanische Uhr: um 1300. Bald schlug an Kirchen und Rathäusern für alle die Stunde.'], ['Kathedrale', 'Die Kathedralen: Bis heute zählen sie zu den kühnsten Bauwerken, die Menschen je errichtet haben.'], ['Stadtrecht', 'Städte mit Rat, Bürgermeister und eigenem Recht: Hier übten Bürger, ihre Angelegenheiten selbst zu regeln.'], ['Erdkugel', 'Der Reichsapfel des Kaisers ist eine Kugel: Er steht für die Erde. Dass sie rund ist, wussten die Gelehrten aus den Schriften der Griechen.']];
@@ -3165,6 +3234,8 @@ function start() {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   showStart();
+  const hs = /^#st=(\d+)$/.exec(location.hash);
+  if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 start();
 
