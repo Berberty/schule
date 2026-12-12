@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2149,6 +2149,40 @@ function geh(g, t, w = 7) {
   const ph = (t % 1 + 1) % 1, fuss = q => q < 0.5 ? w * (1 - 4 * q) : w * (-1 + 4 * (q - 0.5)), hub = q => q < 0.5 ? 0 : 2.6 * Math.sin((q - 0.5) * 2 * Math.PI);
   const qB = (ph + 0.5) % 1, aF = fuss(ph), aB = fuss(qB);
   return g.pose({ hip: [0, -50.2 + 0.7 * Math.abs(Math.cos(ph * 2 * Math.PI))], ankleF: aF, ankleB: aB, liftF: hub(ph), liftB: hub(qB), wristF: [2 - aF * 0.8, -49], wristB: [1 - aB * 0.8, -49] });
+}
+/* Ötzi: Mantel aus hellen und dunklen Fellstreifen bis zum Knie, Beinlinge und Schuhe aus Leder, Fellmütze (nach den Funden im Südtiroler Archäologiemuseum) */
+function oetzi() {
+  const sk = '#c8905a', g = antik('#8a6a48', { lang: 1, rock: '#8a6a48', guertel: '#4a3420', borte: '#6a5038', bart: '#2e2016', hairC: '#2e2016', skin: sk, erw: 1, schuh: '#5a3a20' }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = sv('g', {}); [-6, -2, 2, 6].forEach((x, i) => st.append(sv('path', { d: `M${x - 1.6} -79V-36.4H${x + 1.6}V-79Z`, fill: i % 2 ? '#c8a878' : '#5a4230', opacity: 0.55 })));
+  G.insertBefore(st, [...G.children].find(e => e.tagName === 'path' && (e.getAttribute('d') || '').startsWith('M-10.3 -54.6')) || null);
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head) { head.append(sv('path', { d: 'M-6.8 -92.4C-7.4 -100.4 -3.8 -104 0 -104C3.8 -104 7.4 -100.4 6.8 -92.4C2.4 -94 -2.4 -94 -6.8 -92.4Z', fill: '#5a3a22' }), sv('path', { d: 'M-5 -96l-.6 -1.4M-2.4 -99l-.4 -1.6M.6 -100.4l.2 -1.6M3.4 -98.8l.6 -1.4M5.4 -95.6l.8 -1.2', stroke: '#7a5636', 'stroke-width': .5, 'stroke-linecap': 'round' }), sv('path', { d: 'M-6.8 -92.4C-2.4 -94 2.4 -94 6.8 -92.4L6.6 -91.4C2.4 -92.8 -2.4 -92.8 -6.6 -91.4Z', fill: '#3a2414' })); }
+  /* Beinlinge aus Ziegenleder über den nackten Beinen, von unter dem Mantel bis zum Schuh */
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
+    sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
+  g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
+  return g;
 }
 
 BLOCKS = ['Der Mensch und seine Geschichte', 'Ägypten', 'Die griechische Antike', 'Menschen machen Geschichte', 'Das Imperium Romanum', 'Von der Antike zum Mittelalter', 'Leben in der Familie'];
@@ -2175,10 +2209,11 @@ const ALLCOURSE = [
   {
     block: 2, title: 'Land der Berge und Meere', sub: 'G6 3',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Eine <b>Bucht</b> ist ein Teil des Meeres, der ins Land hineinreicht.',
         q: 'Was prägt die Landschaft Griechenlands?',
         how: 'Tippe auf Berge, Küsten und Inseln.',
         scene: ctx => {
+          ctx.hint('Schau auf die Karte: Was siehst du überall?');
           const s = board(ctx, 420, 290, 'Karte Griechenlands und der Ägäis: Gebirge, viele Buchten und Hunderte Inseln');
           const m = griechenlandKarte(ctx, s, { orte: ['Athen', 'Sparta'] });
           tap(m.B, () => ctx.cap('Gebirge bedecken den größten Teil des Landes. Fruchtbare Ebenen sind klein.'), 'Gebirge');
@@ -2188,10 +2223,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Gebirge, viele Buchten und Inseln, überall ist das Meer nah', ok: 1 }, { t: 'weite, flache Ebenen mit großen Flüssen', fb: 'Das passt zu Ägypten oder Mesopotamien. Schau auf die Gebirge.' }, { t: 'dichter Wald und Sumpf', fb: 'Griechenland ist trocken und bergig.' }],
           ok: 'Das Meer verbindet, die Berge trennen. Beides hat die Geschichte der Griechen geprägt.' })
       },
-      { id: 'a1', pts: 2,
+      { id: 'a1', pts: 2, infoT: 'Neu', info: 'Ein <b>Stadtstaat</b> ist eine Stadt mit ihrem Umland, die sich selbst regiert.',
         q: 'In Griechenland entstand kein großes Reich, sondern Hunderte kleine Stadtstaaten. Wie erklärt die Karte das?',
         how: 'Lass die Täler aufleuchten.',
         scene: ctx => {
+          ctx.hint('Was trennte die Ebenen voneinander?');
           const s = board(ctx, 420, 290, 'Karte Griechenlands; einzelne Ebenen zwischen den Gebirgen leuchten nacheinander auf, jede mit einer eigenen Stadt');
           const m = griechenlandKarte(ctx, s, { orte: ['Athen', 'Sparta', 'Korinth', 'Theben', 'Olympia'], links: ['Korinth', 'Olympia'] });
           const E = ['Athen', 'Sparta', 'Korinth', 'Theben', 'Olympia'].map((n, i) => { const [x, y] = GP(...GR.orte[n]), c = sv('circle', { cx: x, cy: y, r: 0, fill: ['#ff8a4c', '#5aa2ff', '#a58bff', '#ff6f9f', '#5fd17a'][i], opacity: 0.35 }); s.insertBefore(c, m.B); return c; });
@@ -2201,10 +2237,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Gebirge trennten die kleinen Ebenen voneinander. Jede Ebene bildete einen eigenen Stadtstaat, eine Polis.', ok: 1 }, { t: 'Die Griechen verstanden einander nicht, weil sie verschiedene Sprachen sprachen.', fb: 'Alle Griechen sprachen Griechisch. Achte auf die Berge.' }, { t: 'Ein König hatte das Land unter seinen Söhnen aufgeteilt.', fb: 'Es gab keinen gemeinsamen König. Achte auf die Berge.' }],
           ok: '„Polis“ heißt Stadt und Staat zugleich. Davon kommt unser Wort „Politik“: die Angelegenheiten der Polis.' })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: 'Eine <b>Polis</b> (Mehrzahl: Poleis) ist ein griechischer Stadtstaat.',
         q: 'Was gehörte zu einer Polis? Ordne zu.',
         how: 'Tippe auf die Teile der Stadt.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Teile der Stadt und lies, wozu sie dienten.');
           const s = board(ctx, 420, 220, 'Eine griechische Polis: Burgberg mit Tempel, darunter Marktplatz mit Säulenhalle, Häuser, Stadtmauer, außen Felder und Ölbäume');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 220, fill: linDef(s, gid('h'), '#1a2a5c', '#3a4a80') }), sv('path', { d: 'M0 150H420V220H0Z', fill: '#6a7a4a' }));
           const fe = sv('g', {}); for (let i = 0; i < 5; i++) fe.append(sv('path', { d: `M${10 + i * 14} 220L${40 + i * 14} 160`, stroke: '#8a9a5a', 'stroke-width': 5 })); olivenbaum(fe, 370, 186, 0.6); olivenbaum(fe, 400, 200, 0.5); s.append(fe);
@@ -2223,10 +2260,11 @@ const ALLCOURSE = [
           pairs: [['Akropolis', 'Burgberg mit Tempeln'], ['Agora', 'Marktplatz und Versammlungsort'], ['Stadtmauer', 'Schutz vor Feinden'], ['Umland', 'Felder, die die Stadt ernähren']],
           ok: 'Die meisten Poleis hatten nur wenige Tausend Bürger. Athen und Sparta gehörten zu den größten.' })
       },
-      { id: 'a3e', pts: 1, ein: 1,
+      { id: 'a3e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Hektar</b> ist eine Fläche von 100 mal 100 Metern.',
         q: 'Ein Bauernhof hat 20 Hektar Land. Er wird unter 4 Söhne gleich aufgeteilt. Wie viel bekommt jeder?',
         how: 'Teile das Feld auf.',
         scene: ctx => {
+          ctx.hint('Teile das Land durch die Zahl der Söhne.');
           const s = board(ctx, 420, 190, 'Ein Feld wird in vier gleiche Teile zerlegt');
           fachMarke(s, 6, 6, 'Mathematik 5 · Dividieren');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
@@ -2241,10 +2279,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'je Sohn', post: 'Hektar', v: 5, tol: 0, nopm: true, diag: v => v === 80 ? 'Hier wurde malgenommen. Das Land wird geteilt.' : v === 16 ? 'Hier wurde abgezogen. 20 Hektar werden auf 4 Söhne verteilt.' : null,
           ok: `${F('20 ha', '4')} ${Z('= 5 ha')}. Ein Hektar ist ein Quadrat mit 100 m Seitenlänge.` })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: '<b>Auswandern</b> heißt: die Heimat verlassen und in einem anderen Land leben.',
         q: 'Ab etwa 750 v. Chr. verließen viele Griechen ihre Heimat und gründeten neue Städte an fernen Küsten. Welche Gründe gab es damals, welche gibt es auch heute für Auswanderung?',
         how: 'Schiebe die Zeit von damals bis heute.',
         scene: ctx => {
+          ctx.hint('Welche Gründe kennst du auch von heute?');
           const s = board(ctx, 420, 180, 'Links ein griechisches Ruderschiff auf dem Meer, rechts eine heutige Reisetasche am Bahnsteig; dazwischen dieselben Gründe');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }));
           const old = sv('g', {}); old.append(sv('rect', { x: 0, y: 110, width: 420, height: 70, fill: '#1d3a7a' })); s.append(old); const sh = triere(old, 210, 130, 0.9);
@@ -2259,10 +2298,11 @@ const ALLCOURSE = [
           items: [{ t: 'zu wenig Land oder Arbeit', a: 1 }, { t: 'Hoffnung auf ein besseres Leben', a: 1 }, { t: 'Streit oder Krieg in der Heimat', a: 1 }, { t: 'vorher das Orakel von Delphi befragen', a: 0 }, { t: 'auf Ruderschiffen übers Meer', a: 0 }],
           ok: 'Wanderung, lateinisch Migration, gab es zu allen Zeiten. Die Gründe ähneln sich oft über Jahrtausende.' })
       },
-      { id: 'a4', pts: 2,
+      { id: 'a4', pts: 2, infoT: 'Neu', info: 'Eine <b>Gründung</b> ist eine neu angelegte Stadt.',
         q: 'Viele Städte am Mittelmeer und am Schwarzen Meer sind griechische Gründungen. Wie heißen sie heute?',
         how: 'Fahre durch die Jahrhunderte.',
         scene: ctx => {
+          ctx.hint('Sprich die alten Namen laut aus und höre auf den Klang.');
           const s = board(ctx, 420, 220, 'Karte des Mittelmeers: Rund um die Küsten entstehen nach und nach griechische Städte');
           const P = europaKarte(s, { fluesse: ['nil', 'donau', 'rhein'] });
           const [gx, gy] = P(22.5, 38.5); s.append(sv('circle', { cx: gx, cy: gy, r: 16, fill: glowDef(s, '#ffc52e', gid('g')) })); tx(s, gx, gy - 14, 'Griechenland', 'y sm');
@@ -2276,10 +2316,11 @@ const ALLCOURSE = [
           pairs: [['Massalia', 'Marseille'], ['Neapolis', 'Neapel'], ['Byzantion', 'Istanbul'], ['Nikaia', 'Nizza']],
           ok: 'Neapolis heißt „neue Stadt“. Die Griechen saßen, wie einer ihrer Denker sagte, um das Mittelmeer „wie Frösche um einen Teich“.' })
       },
-      { id: 'a5', pts: 2,
+      { id: 'a5', pts: 2, infoT: 'Neu', info: 'Das <b>Orakel von Delphi</b> war ein Heiligtum, in dem man die Götter um Rat fragte.',
         q: 'Die Griechen lebten in vielen Poleis verstreut. Was verband sie trotzdem?',
         how: 'Tippe auf Olympia und Delphi.',
         scene: ctx => {
+          ctx.hint('Einen gemeinsamen Staat gab es nicht. Was hatten alle trotzdem gemeinsam?');
           const s = board(ctx, 420, 290, 'Karte Griechenlands; von vielen Städten führen Linien zu den Heiligtümern Olympia und Delphi');
           const m = griechenlandKarte(ctx, s, { orte: ['Athen', 'Sparta', 'Korinth', 'Theben', 'Milet', 'Olympia', 'Delphi'], links: ['Olympia', 'Korinth'] });
           const H = ['Olympia', 'Delphi'].map(n => GP(...GR.orte[n])), L = [];
@@ -2297,10 +2338,11 @@ const ALLCOURSE = [
   {
     block: 2, title: 'Götter, Mythen und Helden', sub: 'G6 3',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Die alten <b>Griechen</b> lebten vor über 2500 Jahren rund um das Mittelmeer.',
         q: 'Die Griechen erzählten sich Mythen. Was ist ein Mythos?',
         how: 'Tippe auf die Wolken über dem Berg.',
         scene: ctx => {
+          ctx.hint('Mythen erzählen von Göttern und Helden. Wozu erzählte man sie?');
           const s = board(ctx, 420, 200, 'Der Berg Olymp mit Schnee, darüber Wolken; beim Antippen zuckt ein Blitz');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: linDef(s, gid('h'), '#16285a', '#3a4a80') }));
           s.append(sv('path', { d: 'M40 200L170 60L220 100L260 50L380 200Z', fill: '#5a6a7a', stroke: '#9aa7c7', 'stroke-width': 1.5 }), sv('path', { d: 'M150 82L170 60L190 82L178 78L170 86ZM246 66L260 50L276 70L264 66Z', fill: '#eef2fb' }));
@@ -2315,10 +2357,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'eine alte Erzählung von Göttern und Helden, mit der Menschen sich die Welt erklärten', ok: 1 }, { t: 'ein Bericht über ein Ereignis, das genau so geschehen ist', fb: 'Mythen erzählen nicht, was nachweisbar geschah. Sie deuten die Welt.' }, { t: 'eine Erfindung aus unserer Zeit', fb: 'Die Mythen der Griechen sind fast 3000 Jahre alt.' }],
           ok: 'Mythen sind keine Geschichtsquellen im strengen Sinn. Sie zeigen aber, wie Menschen dachten und was ihnen wichtig war.' })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: 'Der <b>Olymp</b> ist der höchste Berg Griechenlands. Dort wohnten nach dem Glauben der Griechen die Götter.',
         q: 'Die Götter auf dem Olymp hatten Zeichen. Wer ist wer?',
         how: 'Tippe auf die Zeichen.',
         scene: ctx => {
+          ctx.hint('Zeus war der Gott des Himmels, Poseidon der Gott des Meeres.');
           const s = board(ctx, 420, 190, 'Fünf Zeichen der Götter: Blitzbündel, Dreizack, Eule, Leier und Flügelschuh');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           [6, 89, 172, 255, 338].forEach(x => s.append(sv('rect', { x, y: 10, width: 76, height: 140, rx: 8, fill: '#101a3a', stroke: '#2c3c6e' })));
@@ -2337,10 +2380,11 @@ const ALLCOURSE = [
           pairs: [['Zeus', 'Blitzbündel'], ['Poseidon', 'Dreizack'], ['Athene', 'Eule'], ['Apollon', 'Leier'], ['Hermes', 'Flügelschuh']],
           ok: 'Auch die Germanen kannten einen Gott des Donners: Thor. Nach ihm heißt unser Donnerstag.' })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: 'Ein <b>Schutzgott</b> sollte eine Stadt beschützen.',
         q: 'Nach einem Mythos stritten Athene und Poseidon darum, wer Schutzgott Athens werden sollte. Jeder machte der Stadt ein Geschenk. Warum wählten die Athener Athene?',
         how: 'Lass beide Götter ihr Geschenk machen.',
         scene: ctx => {
+          ctx.hint('Welches Geschenk konnten die Athener im Alltag besser gebrauchen?');
           const s = board(ctx, 420, 200, 'Der Burgberg von Athen: Auf der einen Seite sprudelt eine Salzwasserquelle aus dem Fels, auf der anderen wächst ein Ölbaum');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: linDef(s, gid('h'), '#1a2a5c', '#4a5a90') }), sv('path', { d: 'M20 200C40 120 100 100 210 98C320 100 380 120 400 200Z', fill: '#8a7a64', stroke: '#5a4a3a', 'stroke-width': 2 }));
           const spr = []; for (let i = 0; i < 12; i++) { const d = sv('circle', { r: 2.4, fill: '#7fb0ff', opacity: 0 }); s.append(d); spr.push(d); }
@@ -2354,10 +2398,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Der Ölbaum war nützlicher: Er gab Oliven zum Essen, Öl für Lampen und Haut und Holz.', ok: 1 }, { t: 'Poseidon kam zu spät zum Wettstreit.', fb: 'Davon erzählt der Mythos nichts. Vergleiche die beiden Geschenke.' }, { t: 'Salzwasser war damals besonders wertvoll.', fb: 'Salzwasser kann man weder trinken noch damit Felder bewässern.' }],
           ok: 'Der Mythos erklärt den Namen der Stadt und zeigt, wie wichtig der Ölbaum für die Griechen war. Ein Ölbaum wächst bis heute auf der Akropolis.' })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: 'Eine <b>Sage</b> ist eine alte Erzählung, die einen wahren Kern haben kann. Bei einer <b>List</b> überlistet man den Gegner mit einem Trick.',
         q: 'Die Sage erzählt vom Krieg um Troja, der Stadt in Kleinasien. Zehn Jahre lang belagerten die Griechen sie vergeblich. Wie kam der Sieg der Sage nach zustande?',
         how: 'Rolle das Pferd vor die Stadt.',
         scene: ctx => {
+          ctx.hint('Erinnere dich an das berühmte Pferd.');
           const s = board(ctx, 420, 200, 'Die Mauern Trojas; ein großes Holzpferd auf Rädern wird vor das Tor gerollt, nachts öffnet sich eine Klappe');
           const skyR = sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#2a3a70' }); s.append(skyR);
           s.append(sv('path', { d: 'M260 180V60h20v-10h14v10h20v-10h14v10h20v-10h14v10h18V180Z', fill: '#a8946a', stroke: '#6a5a3a', 'stroke-width': 1.5 }), sv('rect', { x: 0, y: 180, width: 420, height: 20, fill: '#8a7a54' }));
@@ -2377,10 +2422,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'durch eine List: In einem hölzernen Pferd versteckten sich Krieger, die nachts das Tor öffneten.', ok: 1 }, { t: 'durch einen Tunnel unter der Mauer', fb: 'Die Sage erzählt von einer anderen List. Schau auf das Bild.' }, { t: 'Die Trojaner ergaben sich freiwillig.', fb: 'Nach zehn Jahren Krieg gaben sie nicht einfach auf.' }],
           ok: 'Die List wird dem klugen Odysseus zugeschrieben. Bis heute nennt man ein getarntes Schadprogramm im Computer einen „Trojaner“.' })
       },
-      { id: 'b4', pts: 2,
+      { id: 'b4', pts: 2, infoT: 'Neu', info: '<b>Homer</b> war ein griechischer Dichter. Die <b>Odyssee</b> erzählt die Irrfahrt des Odysseus.',
         q: 'Nach Trojas Fall irrt Odysseus zehn Jahre über das Meer, so erzählt es der Dichter Homer. Bringe einige Stationen seiner Irrfahrt in die richtige Reihenfolge.',
         how: 'Folge seinem Schiff.',
         scene: ctx => {
+          ctx.hint('Was erlebte Odysseus zuerst, was zuletzt?');
           const s = board(ctx, 420, 220, 'Karte des Mittelmeers mit der sagenhaften Irrfahrt des Odysseus von Troja nach Ithaka; ein Schiff folgt der Route');
           const P = europaKarte(s, { fluesse: [] });
           const R = [[26.24, 39.96, 'Troja'], [23, 37], [15, 37.6, 'Kyklop'], [12.6, 41.2, 'Kirke'], [14.2, 40.6, 'Sirenen'], [15.6, 38.25, 'Skylla'], [12, 36.2], [18, 36.8], [20.7, 38.4, 'Ithaka']].map(p => [P(p[0], p[1]), p[2]]);
@@ -2398,10 +2444,11 @@ const ALLCOURSE = [
           chips: [C('k', 'der einäugige Riese Polyphem'), C('c', 'die Zauberin Kirke'), C('s', 'die Sirenen mit ihrem Gesang'), C('y', 'Skylla und Charybdis'), C('i', 'Heimkehr nach Ithaka')], want: ['k', 'c', 's', 'y', 'i'],
           ok: 'Bis heute heißt eine lange Irrfahrt „Odyssee“. Der irische Dichter James Joyce verlegte sie 1922 in seinem Roman „Ulysses“ in einen einzigen Tag in Dublin: Die alten Geschichten kehren im Alltag wieder.' })
       },
-      { id: 'b5', pts: 2,
+      { id: 'b5', pts: 2, infoT: 'Neu', info: 'Eine <b>Nymphe</b> ist in den Mythen ein weibliches Naturwesen. Die <b>Musen</b> waren Göttinnen der Künste.',
         q: 'Viele Wörter unserer Sprache stammen aus den Mythen. Woher kommen sie?',
         how: 'Rufe in die Berge.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Wörter und lies, woher sie stammen.');
           const s = board(ctx, 420, 190, 'Ein Tal zwischen Felswänden; ein Ruf hallt als immer schwächeres Echo zurück');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: linDef(s, gid('h'), '#1a2a5c', '#3a4a80') }), sv('path', { d: 'M0 190V40L60 70L90 30L140 190Z M420 190V50L360 80L330 26L280 190Z', fill: '#5a6a7a', stroke: '#9aa7c7' }), sv('path', { d: 'M0 190Q210 160 420 190Z', fill: '#3a4a3a' }));
           const W = [];
@@ -2417,10 +2464,11 @@ const ALLCOURSE = [
   {
     block: 2, title: 'Olympische Spiele und Theater', sub: 'G6 3',
     steps: [
-      { id: 'c1e', pts: 1, ein: 1,
+      { id: 'c1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Die <b>Olympischen Spiele</b> waren Wettkämpfe in Olympia zu Ehren des Zeus.',
         q: 'Die Olympischen Spiele fanden alle 4 Jahre statt. Wie oft wurden sie in 100 Jahren gefeiert?',
         how: 'Lass die Jahre laufen.',
         scene: ctx => {
+          ctx.hint('Wie oft passen 4 Jahre in 100 Jahre?');
           const s = board(ctx, 420, 170, 'Ein Zeitband über hundert Jahre; alle vier Jahre leuchtet ein Kranz aus Ölzweigen auf');
           fachMarke(s, 6, 6, 'Mathematik 5 · Dividieren');
           s.append(sv('path', { d: 'M20 110H400', stroke: '#9aa7c7', 'stroke-width': 2 })); tx(s, 20, 132, '0', 'dim sm'); tx(s, 400, 132, '100 Jahre', 'dim sm', 'end');
@@ -2434,10 +2482,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Anzahl', post: 'Spiele', v: 25, tol: 0, nopm: true, diag: v => v === 400 ? 'Hier wurde malgenommen. Wie oft passen 4 Jahre in 100 Jahre?' : null,
           ok: `${F('100', '4')} ${Z('= 25')}. Die Spiele begannen der Überlieferung nach 776 v. Chr. und wurden über 1000 Jahre lang gefeiert.` })
       },
-      { id: 'c1', pts: 2,
+      { id: 'c1', pts: 2, infoT: 'Neu', info: 'Der <b>Olivenzweig</b> war der Siegerpreis der alten Spiele.',
         q: 'Olympia damals und heute: Was gilt für wann?',
         how: 'Starte den Lauf im Stadion.',
         scene: ctx => {
+          ctx.hint('Was gab es nur damals, was gibt es nur heute?');
           const s = board(ctx, 420, 180, 'Das Stadion von Olympia von oben: eine lange gerade Laufbahn zwischen Erdwällen; Läufer als Lichtpunkte');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#3a4a3a' }), sv('rect', { x: 20, y: 50, width: 380, height: 80, fill: '#c8a870', stroke: '#8a6a44', 'stroke-width': 2 }), sv('path', { d: 'M20 50Q210 10 400 50M20 130Q210 170 400 130', fill: 'none', stroke: '#6a7a4a', 'stroke-width': 18 }));
           s.append(sv('path', { d: 'M34 54V126M386 54V126', stroke: '#eef2fb', 'stroke-width': 3 })); tx(s, 210, 92, 'ein Stadion: rund 192 m', 'ink sm');
@@ -2450,10 +2499,11 @@ const ALLCOURSE = [
           items: [{ t: 'Spiele zu Ehren des Gottes Zeus', a: 0 }, { t: 'Siegerpreis: ein Kranz aus Ölzweigen', a: 0 }, { t: 'Frauen nehmen als Sportlerinnen teil', a: 1 }, { t: 'Sportler aus aller Welt', a: 1 }, { t: 'Wettlauf und Ringen', a: 2 }, { t: 'alle vier Jahre', a: 2 }],
           ok: 'Im antiken Olympia durften nur freie griechische Männer antreten. 1896 wurden die Spiele in Athen neu begründet.' })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: 'Ein <b>Chor</b> ist eine Gruppe, die gemeinsam spricht oder singt.',
         q: 'Theater ist eine Erfindung der Griechen. Ordne die Teile des Theaters zu.',
         how: 'Tippe in die Mitte des Runds und hör, wie weit der Klang reicht.',
         scene: ctx => {
+          ctx.hint('Denk an heutige Wörter: Orchester, Szene, Theater.');
           const s = board(ctx, 420, 220, 'Ein griechisches Theater von oben: halbrunde Sitzreihen am Hang, unten der runde Platz für den Chor, dahinter das Bühnenhaus');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 220, fill: '#3a4a3a' }));
           const TH = sv('g', {}); for (let i = 0; i < 9; i++) TH.append(sv('path', { d: `M${210 - 60 - i * 15} 150A${60 + i * 15} ${60 + i * 15} 0 0 1 ${210 + 60 + i * 15} 150`, fill: 'none', stroke: i % 2 ? '#c8b890' : '#d8c8a0', 'stroke-width': 12 })); for (let k = 0; k < 7; k++) { const a = Math.PI + k * Math.PI / 6; TH.append(sv('path', { d: `M${(210 + 55 * Math.cos(a)).toFixed(1)} ${(150 + 55 * Math.sin(a)).toFixed(1)}L${(210 + 186 * Math.cos(a)).toFixed(1)} ${(150 + 186 * Math.sin(a)).toFixed(1)}`, stroke: '#8a7a5a', 'stroke-width': 2 })); } s.append(TH);
@@ -2472,10 +2522,11 @@ const ALLCOURSE = [
           pairs: [['Orchestra', 'runder Platz für den Chor'], ['Skene', 'Bühnenhaus, daher „Szene“'], ['Theatron', 'Zuschauerraum, „Ort zum Schauen“'], ['Maske', 'zeigt die Rolle, auch Frauenrollen spielten Männer']],
           ok: 'Tragödie und Komödie, Chor und Szene: Diese Wörter und das Theater selbst haben wir von den Griechen geerbt. Gespielt wurde zu Ehren des Gottes Dionysos.' })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: 'Eine <b>Vase</b> ist ein Gefäß, oft mit Bildern bemalt.',
         q: 'Bemalte Vasen sind wichtige gegenständliche Quellen. Was können sie uns verraten?',
         how: 'Drehe die Vase.',
         scene: ctx => {
+          ctx.hint('Zeigt ein Bild immer alles genau, oder so, wie der Maler es wollte?');
           const s = board(ctx, 420, 210, 'Eine bemalte Amphore dreht sich; nacheinander erscheinen Bilder: ein Schiff, ein Ölbaum mit Körben, eine Eule');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 210, fill: '#16213f' }), sv('ellipse', { cx: 210, cy: 196, rx: 60, ry: 8, fill: '#0a1126' }));
           const v = amphore(s, 210, 172, 2.2);
@@ -2498,10 +2549,11 @@ const ALLCOURSE = [
   {
     block: 2, title: 'Denken und Forschen', sub: 'G6 3',
     steps: [
-      { id: 'g1e', pts: 1, ein: 1,
+      { id: 'g1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Eine <b>Sonnenfinsternis</b> entsteht, wenn der Mond vor die Sonne zieht. <b>Thales von Milet</b> war ein griechischer Gelehrter.',
         q: 'Eine Sonnenfinsternis galt lange als Zeichen zorniger Götter. Der Überlieferung nach sagte Thales von Milet die Finsternis des Jahres 585 v. Chr. voraus. Was war neu an diesem Denken?',
         how: 'Schiebe den Mond vor die Sonne.',
         scene: ctx => {
+          ctx.hint('Erklärte Thales sie mit Göttern oder mit der Natur?');
           const s = board(ctx, 420, 180, 'Der Mond schiebt sich vor die Sonne; der Himmel wird dunkel, Sterne erscheinen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#3a5a9a' }));
           const dark = sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#060a1c', opacity: 0 }); s.append(dark);
@@ -2515,10 +2567,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Naturerscheinungen haben natürliche Ursachen. Man kann sie beobachten, berechnen und erklären.', ok: 1 }, { t: 'Thales konnte die Sonne anhalten.', fb: 'Er erklärte und berechnete, er zauberte nicht.' }, { t: 'Er verbot den Glauben an die Götter.', fb: 'Verboten hat er nichts. Er suchte nur nach anderen Erklärungen.' }],
           ok: 'Vom Mythos zum Logos, sagt man: von der Erzählung zur begründeten Erklärung. So beginnt in Griechenland die Wissenschaft.' })
       },
-      { id: 'g2', pts: 2,
+      { id: 'g2', pts: 2, infoT: 'Neu', info: 'Der <b>Umfang</b> ist die Länge einmal um etwas herum.',
         q: 'Um 240 v. Chr. bestimmte Eratosthenes in Alexandria den Umfang der Erde. Mittags warf ein Stab in Syene keinen Schatten, in Alexandria schon. Der Unterschied entsprach einem Fünfzigstel des Vollkreises. Die Orte liegen rund 800 km auseinander (Faustwert). Wie groß ist der Erdumfang?',
         how: 'Miss die Schatten.',
         scene: ctx => {
+          ctx.hint('800 km sind ein Fünfzigstel. Rechne mal 50.');
           const s = board(ctx, 420, 200, 'Ein Stück der gekrümmten Erde mit zwei Stäben; parallele Sonnenstrahlen fallen ein, nur ein Stab wirft einen Schatten');
           fachMarke(s, 6, 6, 'Mathematik 6 · Brüche');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }));
@@ -2536,10 +2589,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Umfang', post: 'km', v: 40000, tol: 0, nopm: true, diag: v => v === 16 ? 'Hier wurde geteilt. 800 km sind erst ein Fünfzigstel des ganzen Kreises.' : v === 850 ? 'Hier wurde addiert. Das Stück passt 50-mal in den ganzen Kreis.' : v === 4000 || v === 400000 ? 'Prüfe die Nullen: 50 · 800.' : null,
           ok: `${Z('50 · 800 km = 40 000 km')}. Fast genau der heutige Wert, gemessen mit einem Stab, einem Schatten und klugem Denken.` })
       },
-      { id: 'g3', pts: 2,
+      { id: 'g3', pts: 2, infoT: 'Neu', info: '<b>Sokrates</b> war ein Philosoph in Athen. Ein <b>Philosoph</b> denkt über Grundfragen nach.',
         q: 'Sokrates stellte den Menschen auf dem Marktplatz von Athen unbequeme Fragen. 399 v. Chr. verurteilte ihn ein Volksgericht zum Tod. Was wollte er mit seinen Fragen erreichen?',
         how: 'Lass Sokrates fragen.',
         scene: ctx => {
+          ctx.hint('Wer viele Fragen gestellt bekommt, muss selbst nachdenken.');
           const s = board(ctx, 420, 190, 'Der Marktplatz von Athen mit einer Säulenhalle; Fragezeichen steigen auf und werden größer');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: linDef(s, gid('h'), '#1a2a5c', '#4a5a90') }), sv('rect', { x: 0, y: 150, width: 420, height: 40, fill: '#c8b890' }));
           tempel(s, 300, 150, 160, 80, { n: 7 });
@@ -2555,10 +2609,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die Menschen sollten selbst nachdenken und prüfen, was sie zu wissen glaubten.', ok: 1 }, { t: 'Er wollte zeigen, dass er alles besser wusste.', fb: 'Sokrates sagte von sich, er wisse, dass er nichts wisse.' }, { t: 'Er wollte König von Athen werden.', fb: 'Macht suchte er nicht. Er suchte die Wahrheit.' }],
           ok: 'Philosophie heißt „Liebe zur Weisheit“. Sein Schüler Platon schrieb die Gespräche auf, dessen Schüler Aristoteles wurde der Lehrer Alexanders des Großen.' })
       },
-      { id: 'g4', pts: 2,
+      { id: 'g4', pts: 2, infoT: 'Neu', info: 'Ein <b>Satz</b> ist in der Mathematik eine bewiesene Regel.',
         q: 'Griechische Forscher legten Grundlagen, auf denen wir bis heute aufbauen. Wer steht wofür?',
         how: 'Verlängere den Hebel des Archimedes.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Forscher und lies, wofür sie stehen.');
           const s = board(ctx, 420, 190, 'Ein Hebel auf einem Stein als Drehpunkt hebt einen schweren Block; je länger der Hebelarm, desto kürzer der Kraftpfeil');
           fachMarke(s, 6, 6, 'Physik · Hebel');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 0, y: 160, width: 420, height: 30, fill: '#3a4a3a' }), sv('path', { d: 'M110 160l14 -26 14 26Z', fill: '#8a8a90', stroke: '#5a5a62' }));
@@ -2579,10 +2634,11 @@ const ALLCOURSE = [
   {
     block: 2, title: 'Athen auf dem Weg zur Demokratie', sub: 'G6 3',
     steps: [
-      { id: 'd1e', pts: 1, ein: 1,
+      { id: 'd1e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>Adlig</b> sind Familien, die durch Geburt, Besitz und Ämter Vorrechte haben.',
         q: 'Lange herrschten in Athen wenige reiche, adlige Familien. Wie heißt diese Herrschaftsform?',
         how: 'Tippe auf die Sitze im Rat.',
         scene: ctx => {
+          ctx.hint('Aristos heißt der Beste, kratos heißt Herrschaft.');
           const s = board(ctx, 420, 180, 'Viele Punkte stehen für die Bewohner; nur wenige Sitze im Rat sind golden besetzt');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }));
           const R = RND(3); for (let i = 0; i < 120; i++) s.append(sv('circle', { cx: (20 + (i % 20) * 19.5).toFixed(1), cy: (110 + Math.floor(i / 20) * 11 + R() * 3).toFixed(1), r: 3.4, fill: '#5b6788' }));
@@ -2594,10 +2650,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Aristokratie, „Herrschaft der Besten“', ok: 1 }, { t: 'Demokratie, „Herrschaft des Volkes“', fb: 'Hier herrschen nur wenige, nicht das Volk.' }, { t: 'Monarchie, „Herrschaft eines Einzelnen“', fb: 'Es herrscht nicht einer, sondern eine kleine Gruppe.' }],
           ok: 'Die Adligen hielten sich selbst für die „Besten“ (griechisch aristoi). Die Bauern gerieten immer tiefer in ihre Abhängigkeit.' })
       },
-      { id: 'd1', pts: 2,
+      { id: 'd1', pts: 2, infoT: 'Neu', info: 'Bei der <b>Schuldsklaverei</b> wurde ein Bürger zum Sklaven, wenn er seine Schulden nicht bezahlen konnte.',
         q: 'Um 594 v. Chr. erhielt Solon den Auftrag, den Streit zwischen Reichen und Armen zu schlichten. Was änderte er?',
         how: 'Hebe die Schuldsteine von den Feldern.',
         scene: ctx => {
+          ctx.hint('Was half den Armen, und wer durfte nun mitreden?');
           const s = board(ctx, 420, 190, 'Felder mit Grenzsteinen, die anzeigen, dass der Bauer verschuldet ist; beim Antippen werden die Steine entfernt');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#6a7a4a' }));
           for (let i = 0; i < 4; i++) s.append(sv('rect', { x: 10 + i * 102, y: 20, width: 96, height: 150, fill: ['#8a9a5a', '#7a8a4a', '#94a462', '#869656'][i], stroke: '#4a5a2a' }));
@@ -2609,10 +2666,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Er hob die Schuldsklaverei auf und teilte die Bürger nach ihrem Vermögen ein. Auch ärmere Bürger durften in der Volksversammlung mitreden.', ok: 1 }, { t: 'Er schaffte den Adel ab und verteilte das ganze Land neu.', fb: 'So weit ging Solon nicht. Die Reichen behielten ihren Besitz und die wichtigsten Ämter.' }, { t: 'Er machte sich selbst zum König.', fb: 'Genau das tat Solon nicht. Er gab sein Amt wieder ab.' }],
           ok: 'Solons Gesetze waren ein erster Schritt. Nach ihm entschied nicht mehr die Herkunft allein, sondern das Vermögen über die Rechte eines Bürgers.' })
       },
-      { id: 'd2', pts: 2,
+      { id: 'd2', pts: 2, infoT: 'Neu', info: 'Das <b>Perserreich</b> war ein riesiges Reich in Asien.',
         q: 'Um 500 v. Chr. drohte Gefahr von außen: das riesige Perserreich. Bringe die Ereignisse der Perserkriege in die richtige Reihenfolge.',
         how: 'Fahre durch die Jahre.',
         scene: ctx => {
+          ctx.hint('Erst Marathon, dann Salamis. Was kam davor, was danach?');
           const s = board(ctx, 420, 290, 'Karte Griechenlands und Kleinasiens; Pfeile zeigen die Angriffe der Perser, Marken zeigen Marathon und Salamis');
           const m = griechenlandKarte(ctx, s, { orte: ['Athen', 'Marathon', 'Salamis', 'Milet', 'Thermopylen', 'Sparta'], links: ['Salamis', 'Thermopylen'] });
           const arr = (pts, col) => { const p = sv('path', { d: gpath(pts, false), fill: 'none', stroke: col, 'stroke-width': 4, 'stroke-linecap': 'round', opacity: 0 }); s.append(p); return p; };
@@ -2628,10 +2686,11 @@ const ALLCOURSE = [
           chips: [C('a', 'Aufstand der Griechen in Kleinasien'), C('m', 'Sieg bei Marathon (490 v. Chr.)'), C('f', 'Athen baut eine Flotte'), C('s', 'Seesieg bei Salamis (480 v. Chr.)')], want: ['a', 'm', 'f', 's'],
           ok: 'Nach einer späteren Sage lief ein Bote die rund 40 km von Marathon nach Athen, um den Sieg zu melden. Daran erinnert der Marathonlauf.' })
       },
-      { id: 'd3e', pts: 1, ein: 1,
+      { id: 'd3e', pts: 1, ein: 1, infoT: 'Neu', info: 'Eine <b>Triere</b> war ein griechisches Kriegsschiff mit drei Reihen von Ruderern übereinander.',
         q: 'Ein Kriegsschiff, eine Triere, brauchte 170 Ruderer. Athen hatte bei Salamis rund 200 Schiffe. Wie viele Ruderer waren das?',
         how: 'Sieh dir die Ruder an.',
         scene: ctx => {
+          ctx.hint('Rechne Schiffe mal Ruderer pro Schiff.');
           const s = board(ctx, 420, 180, 'Eine Triere mit drei Reihen Rudern übereinander gleitet durchs Wasser');
           fachMarke(s, 6, 6, 'Mathematik 5 · Multiplizieren');
           s.append(sv('rect', { x: 0, y: 120, width: 420, height: 60, fill: '#1d3a7a' }));
@@ -2645,10 +2704,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Ruderer', v: 34000, tol: 0, nopm: true, diag: v => v === 370 ? 'Hier wurde addiert. Jedes der 200 Schiffe braucht 170 Ruderer.' : v === 3400 || v === 340000 ? 'Prüfe die Nullen: 170 · 200.' : null,
           ok: `${Z('170 · 200 = 34 000')}. Eine riesige Zahl: fast so viele, wie Athen Bürger hatte.` })
       },
-      { id: 'd3', pts: 2,
+      { id: 'd3', pts: 2, infoT: 'Neu', info: 'Eine <b>Rüstung</b> schützt den Krieger im Kampf; sie war teuer.',
         q: 'Die Ruderer waren meist ärmere Bürger, die sich keine teure Rüstung leisten konnten. Warum stärkte der Sieg bei Salamis die Demokratie?',
         how: 'Lass die Flotte siegen und schau auf die Waage der Macht.',
         scene: ctx => {
+          ctx.hint('Wer hatte Athen bei Salamis gerettet?');
           const s = board(ctx, 420, 190, 'Links Schiffe auf dem Meer, rechts eine Waage: auf der einen Schale die Adligen, auf der anderen die einfachen Bürger');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 0, y: 120, width: 200, height: 70, fill: '#1d3a7a' }));
           const tr = triere(s, 100, 130, 0.9);
@@ -2669,10 +2729,11 @@ const ALLCOURSE = [
   {
     block: 2, title: 'Demokratie in Athen', sub: 'G6 3',
     steps: [
-      { id: 'e1e', pts: 1, ein: 1,
+      { id: 'e1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Viele Wörter der Politik stammen aus dem Griechischen.',
         q: 'Das Wort Demokratie stammt aus dem Griechischen. Was bedeutet es?',
         how: 'Lass abstimmen.',
         scene: ctx => {
+          ctx.hint('Demos heißt Volk, kratos heißt Herrschaft.');
           const s = board(ctx, 420, 180, 'Kleine Stimmsteine fallen in zwei Krüge; einer füllt sich stärker');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }));
           const kr = [130, 290].map(x => { s.append(sv('path', { d: `M${x - 30} 170C${x - 38} 140 ${x - 34} 110 ${x - 16} 100H${x + 16}C${x + 34} 110 ${x + 38} 140 ${x + 30} 170Z`, fill: '#a8683a', stroke: '#5a3418', 'stroke-width': 1.5 })); return x; });
@@ -2684,10 +2745,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Herrschaft des Volkes', ok: 1 }, { t: 'Herrschaft der Besten', fb: 'Das ist Aristokratie.' }, { t: 'Herrschaft eines Einzelnen', fb: 'Das ist Monarchie.' }],
           ok: 'Demokratie, Aristokratie, Monarchie: Alle drei Wörter kommen aus dem Griechischen.' })
       },
-      { id: 'e1', pts: 2,
+      { id: 'e1', pts: 2, infoT: 'Neu', info: 'Eine <b>Verfassung</b> legt fest, wer im Staat welche Rechte und Aufgaben hat.',
         q: 'Das Schaubild zeigt die Verfassung Athens zur Zeit des Perikles, um 450 v. Chr. Welche Aufgabe hatte wer?',
         how: 'Tippe auf die Kästen des Schaubilds.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Teile des Schaubilds.');
           const s = board(ctx, 420, 240, 'Schaubild der attischen Demokratie: Die Bürger bilden die Volksversammlung; aus ihnen werden der Rat der 500 und die Geschworenen gelost und die Strategen gewählt');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 240, fill: '#16213f' }));
           const box = (x, y, w, h, t1, t2, col) => { const g = sv('g', {}), r = sv('rect', { x, y, width: w, height: h, rx: 8, fill: '#101a3a', stroke: col, 'stroke-width': 2 }); g.append(r); tx(g, x + w / 2, y + 20, t1, 'sm').setAttribute('style', 'font-weight:700'); tx(g, x + w / 2, y + 36, t2, 'dim sm'); s.append(g); g.r = r; return g; };
@@ -2708,10 +2770,11 @@ const ALLCOURSE = [
           pairs: [['Volksversammlung', 'beschließt Gesetze, Krieg und Frieden'], ['Rat der 500', 'bereitet die Volksversammlung vor'], ['Volksgericht', 'spricht Recht mit Hunderten Geschworenen'], ['Strategen', 'führen Heer und Flotte']],
           ok: 'In Athen entschieden die Bürger selbst, nicht gewählte Abgeordnete. Man nennt das direkte Demokratie.' })
       },
-      { id: 'e2e', pts: 1, ein: 1,
+      { id: 'e2e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Bezirk</b> ist ein Teil eines Landes oder einer Stadt.',
         q: 'Die Bürger Athens waren in 10 Bezirke eingeteilt. Jeder Bezirk loste 50 Männer für den Rat aus. Wie viele Mitglieder hatte der Rat?',
         how: 'Fülle den Rat Bezirk für Bezirk.',
         scene: ctx => {
+          ctx.hint('Rechne Bezirke mal Männer pro Bezirk.');
           const s = board(ctx, 420, 180, 'Zehn Säulen aus je fünfzig Punkten füllen sich nacheinander in zehn Farben');
           fachMarke(s, 6, 6, 'Mathematik 5 · Multiplizieren');
           const D = []; for (let b = 0; b < 10; b++) for (let i = 0; i < 50; i++) { const c = sv('circle', { cx: 20 + b * 26 + (i % 5) * 4.6, cy: 160 - Math.floor(i / 5) * 11, r: 1.9, fill: ['#ff8a4c', '#5aa2ff', '#a58bff', '#ff6f9f', '#5fd17a'][b % 5], opacity: 0.12 }); s.append(c); D.push([c, b]); }
@@ -2724,10 +2787,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Rat', post: 'Mitglieder', v: 500, tol: 0, nopm: true, diag: v => v === 60 ? 'Hier wurde addiert. 10 Bezirke mit je 50 Männern.' : null,
           ok: `${Z('10 · 50 = 500')}. Daher der Name „Rat der 500“.` })
       },
-      { id: 'e2', pts: 2,
+      { id: 'e2', pts: 2, infoT: 'Neu', info: '<b>Auslosen</b> heißt: durch Zufall bestimmen.',
         q: 'Viele Ämter wurden in Athen nicht gewählt, sondern ausgelost, mit einer Losmaschine aus Stein. Warum?',
         how: 'Lass die Maschine losen.',
         scene: ctx => {
+          ctx.hint('Wer hat beim Losen die gleiche Chance?');
           const s = board(ctx, 420, 210, 'Eine Losmaschine: eine Steinplatte mit Reihen von Schlitzen für Namenstäfelchen und eine Röhre, aus der schwarze und weiße Kugeln fallen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 210, fill: '#16213f' }));
           s.append(sv('path', { d: 'M90 200V30L210 16L330 30V200Z', fill: '#a8a090', stroke: '#5a5040', 'stroke-width': 2 }));
@@ -2740,10 +2804,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Jeder Bürger sollte die gleiche Chance haben. Reiche und Redegewandte konnten Ämter so weder kaufen noch erschmeicheln.', ok: 1 }, { t: 'Niemand wollte ein Amt haben.', fb: 'Ämter waren begehrt. Seit Perikles gab es dafür sogar Tagegeld.' }, { t: 'Die Athener konnten nicht zählen.', fb: 'Abgestimmt wurde oft, gezählt auch. Das Los hatte einen anderen Sinn.' }],
           ok: 'Perikles führte ein Tagegeld ein. So konnten auch arme Bürger ein Amt ausüben, ohne ihren Lohn zu verlieren.' })
       },
-      { id: 'e3', pts: 2,
+      { id: 'e3', pts: 2, infoT: 'Neu', info: 'Ein <b>Bürger</b> war in Athen ein Mann mit athenischen Eltern und vollen Rechten.',
         q: 'Wer durfte in Athen mitbestimmen? Ordne zu.',
         how: 'Schiebe den Regler: Wer gehört zur Volksversammlung?',
         scene: ctx => {
+          ctx.hint('Nur ein Teil der Bewohner durfte mitreden.');
           const s = board(ctx, 420, 190, 'Zwanzig Menschen stehen für die Bewohner Athens, jede Figur für einen Anteil; nach und nach treten Gruppen zurück, bis nur die Bürger übrig sind');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 0, y: 150, width: 420, height: 40, fill: '#2a3858' }));
           const G = ['Bürger', 'Frauen der Bürgerfamilien', 'Kinder', 'Fremde (Metöken)', 'Sklaven'], C = ['#ffc52e', '#ff6f9f', '#5fd17a', '#5aa2ff', '#9aa6c4'];
@@ -2768,10 +2833,11 @@ const ALLCOURSE = [
           items: [{ t: 'erwachsener Mann mit athenischen Eltern', a: 0 }, { t: 'Frau eines Bürgers', a: 1 }, { t: 'Sklave', a: 1 }, { t: 'Händler aus einer anderen Polis, der in Athen lebt', a: 1 }, { t: 'armer Bauer mit Bürgerrecht', a: 0 }],
           ok: 'Arm oder reich spielte für Bürger keine Rolle mehr. Frauen, Fremde und Sklaven blieben aber ausgeschlossen.' })
       },
-      { id: 'e4', pts: 2,
+      { id: 'e4', pts: 2, infoT: 'Neu', info: '<b>Verbannen</b> heißt: jemanden für eine Zeit aus der Stadt schicken.',
         q: 'Einmal im Jahr konnten die Bürger einen Mann, der zu mächtig schien, aus der Stadt verbannen. Wie lief dieses „Scherbengericht“ ab?',
         how: 'Tippe auf die Scherben.',
         scene: ctx => {
+          ctx.hint('Worauf schrieben die Bürger den Namen?');
           const s = board(ctx, 420, 190, 'Tonscherben mit eingeritzten Namen werden auf einen Haufen gelegt und gezählt');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const names = ['KALLIAS', 'MEGAKLES', 'KALLIAS', 'HIPPON', 'KALLIAS', 'MEGAKLES', 'KALLIAS', 'KALLIAS'], cnt = {};
@@ -2783,10 +2849,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Jeder Bürger ritzte einen Namen in eine Tonscherbe. Wer die meisten Stimmen bekam, musste für zehn Jahre fort, behielt aber sein Vermögen.', ok: 1 }, { t: 'Ein Richter entschied allein, wer gehen musste.', fb: 'Gerade nicht: Die Bürger entschieden selbst.' }, { t: 'Der Verbannte wurde hingerichtet.', fb: 'Er musste nur für eine Zeit fort und durfte danach zurückkehren.' }],
           ok: 'Die Scherbe hieß griechisch „ostrakon“. Das Verfahren sollte verhindern, dass ein Einzelner zu viel Macht bekam und sich zum Alleinherrscher machte.' })
       },
-      { id: 'e5', pts: 2,
+      { id: 'e5', pts: 2, infoT: 'Neu', info: 'Heute <b>wählen</b> wir Abgeordnete, die für uns Gesetze beschließen.',
         q: 'Vergleiche: Was gilt für Athen, was für unsere Demokratie heute, was für beide?',
         how: 'Wechsle zwischen Athen und heute.',
         scene: ctx => {
+          ctx.hint('Stimmen alle selbst ab, oder wählen sie Vertreter?');
           const s = board(ctx, 420, 190, 'Links ein Hügel mit Rednerbühne und vielen Stimmsteinen, rechts ein Parlamentsgebäude mit Kuppel und Wahlzetteln');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const A = sv('g', { style: 'transition:opacity .5s' }), H = sv('g', { style: 'transition:opacity .5s', opacity: 0.25 });
@@ -2801,10 +2868,11 @@ const ALLCOURSE = [
           items: [{ t: 'Alle Bürger stimmen selbst über Gesetze ab.', a: 0 }, { t: 'Ämter werden ausgelost.', a: 0 }, { t: 'Frauen dürfen wählen.', a: 1 }, { t: 'Gewählte Abgeordnete beschließen die Gesetze.', a: 1 }, { t: 'Die Mehrheit entscheidet.', a: 2 }, { t: 'Mächtige können zur Verantwortung gezogen werden.', a: 2 }],
           ok: 'Athens Demokratie war unvollständig, aber sie war die erste. Der Gedanke, dass das Volk über sich selbst bestimmt, ist ihr großes Erbe.' })
       },
-      { id: 'e6', pts: 2,
+      { id: 'e6', pts: 2, infoT: 'Neu', info: 'Viele deutsche Wörter stammen aus dem Griechischen.',
         q: 'Das 5. Jahrhundert v. Chr. gilt als Blütezeit Athens. Bis heute sprechen wir Griechisch, ohne es zu merken. Woher kommen diese Wörter?',
         how: 'Baue den Tempel auf der Akropolis.',
         scene: ctx => {
+          ctx.hint('Lies die griechischen Wurzeln und suche das passende Wort.');
           const s = board(ctx, 420, 200, 'Auf dem Felsen der Akropolis wächst Säule um Säule ein Tempel empor');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: linDef(s, gid('h'), '#16285a', '#c8784a') }), sv('path', { d: 'M40 200C70 140 120 128 210 126C300 128 350 140 380 200Z', fill: '#7a6a54', stroke: '#4a3a2a', 'stroke-width': 2 }));
           const T = tempel(s, 210, 128, 200, 100, { n: 8 }), parts = [...T.children];
@@ -3171,6 +3239,8 @@ function start() {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   showStart();
+  const hs = /^#st=(\d+)$/.exec(location.hash);
+  if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 start();
 

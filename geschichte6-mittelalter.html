@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2149,6 +2149,40 @@ function geh(g, t, w = 7) {
   const ph = (t % 1 + 1) % 1, fuss = q => q < 0.5 ? w * (1 - 4 * q) : w * (-1 + 4 * (q - 0.5)), hub = q => q < 0.5 ? 0 : 2.6 * Math.sin((q - 0.5) * 2 * Math.PI);
   const qB = (ph + 0.5) % 1, aF = fuss(ph), aB = fuss(qB);
   return g.pose({ hip: [0, -50.2 + 0.7 * Math.abs(Math.cos(ph * 2 * Math.PI))], ankleF: aF, ankleB: aB, liftF: hub(ph), liftB: hub(qB), wristF: [2 - aF * 0.8, -49], wristB: [1 - aB * 0.8, -49] });
+}
+/* Ötzi: Mantel aus hellen und dunklen Fellstreifen bis zum Knie, Beinlinge und Schuhe aus Leder, Fellmütze (nach den Funden im Südtiroler Archäologiemuseum) */
+function oetzi() {
+  const sk = '#c8905a', g = antik('#8a6a48', { lang: 1, rock: '#8a6a48', guertel: '#4a3420', borte: '#6a5038', bart: '#2e2016', hairC: '#2e2016', skin: sk, erw: 1, schuh: '#5a3a20' }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = sv('g', {}); [-6, -2, 2, 6].forEach((x, i) => st.append(sv('path', { d: `M${x - 1.6} -79V-36.4H${x + 1.6}V-79Z`, fill: i % 2 ? '#c8a878' : '#5a4230', opacity: 0.55 })));
+  G.insertBefore(st, [...G.children].find(e => e.tagName === 'path' && (e.getAttribute('d') || '').startsWith('M-10.3 -54.6')) || null);
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head) { head.append(sv('path', { d: 'M-6.8 -92.4C-7.4 -100.4 -3.8 -104 0 -104C3.8 -104 7.4 -100.4 6.8 -92.4C2.4 -94 -2.4 -94 -6.8 -92.4Z', fill: '#5a3a22' }), sv('path', { d: 'M-5 -96l-.6 -1.4M-2.4 -99l-.4 -1.6M.6 -100.4l.2 -1.6M3.4 -98.8l.6 -1.4M5.4 -95.6l.8 -1.2', stroke: '#7a5636', 'stroke-width': .5, 'stroke-linecap': 'round' }), sv('path', { d: 'M-6.8 -92.4C-2.4 -94 2.4 -94 6.8 -92.4L6.6 -91.4C2.4 -92.8 -2.4 -92.8 -6.6 -91.4Z', fill: '#3a2414' })); }
+  /* Beinlinge aus Ziegenleder über den nackten Beinen, von unter dem Mantel bis zum Schuh */
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
+    sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
+  g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
+  return g;
 }
 
 BLOCKS = ['Der Mensch und seine Geschichte', 'Ägypten', 'Die griechische Antike', 'Menschen machen Geschichte', 'Das Imperium Romanum', 'Von der Antike zum Mittelalter', 'Leben in der Familie'];
@@ -2183,10 +2217,11 @@ const ALLCOURSE = [
   {
     block: 5, title: 'Das Ende des Weströmischen Reichs', sub: 'G6 6',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Die <b>Hunnen</b> waren ein Reitervolk aus Asien. <b>Germanen</b> nannten die Römer die Völker nördlich von Rhein und Donau.',
         q: 'Um 375 n. Chr. drangen die Hunnen, ein Reitervolk aus Asien, nach Westen vor. Was folgte daraus?',
         how: 'Lass die Hunnen kommen.',
         scene: ctx => {
+          ctx.hint('Wer von Osten bedrängt wird, wohin weicht er aus?');
           const s = board(ctx, 420, 220, 'Karte Europas; ein Pfeil der Hunnen aus dem Osten drückt auf germanische Gruppen, die über Donau und Rhein ins Römische Reich ziehen');
           const P = europaKarte(s, { fluesse: ['donau', 'rhein'] });
           const H = pfeilK(s, P, [[60, 48], [48, 47], [36, 47], [30, 47]], '#ff6f9f'); H.setAttribute('opacity', 0);
@@ -2197,10 +2232,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Viele germanische Gruppen zogen nach Westen und Süden und drängten ins Römische Reich.', ok: 1 }, { t: 'Die Germanen besiegten die Hunnen sofort und blieben, wo sie waren.', fb: 'Die Hunnen waren gefürchtete Reiter. Viele wichen ihnen aus.' }, { t: 'Rom eroberte daraufhin ganz Germanien.', fb: 'Rom war längst zu schwach für neue Eroberungen.' }],
           ok: 'So begann eine lange Zeit der Wanderungen, die man „Völkerwanderung“ nennt.' })
       },
-      { id: 'a1', pts: 2,
+      { id: 'a1', pts: 2, infoT: 'Neu', info: '<b>Gallien</b> ist das heutige Frankreich, <b>Britannien</b> das heutige England.',
         q: 'Wohin zogen die Gruppen? Ordne zu.',
         how: 'Fahre durch die Zeit.',
         scene: ctx => {
+          ctx.hint('Folge den farbigen Pfeilen auf der Karte bis zu ihrem Ziel.');
           const s = board(ctx, 420, 220, 'Karte mit den Wanderwegen germanischer Gruppen zwischen 375 und 568: Westgoten nach Spanien, Vandalen nach Nordafrika, Franken nach Gallien, Angeln und Sachsen nach Britannien, Langobarden nach Italien');
           const P = europaKarte(s, { fluesse: ['donau', 'rhein'] });
           const W = [[400, '#ff8a4c', [[28, 46], [22, 42], [15, 41], [8, 44], [2, 43.5], [-4, 40]], 'Westgoten', [-3, 40.5]], [429, '#ff6f9f', [[16, 53], [10, 49], [2, 46], [-4, 39], [-5, 36.2], [6, 36.5], [10, 36.6]], 'Vandalen', [8, 35]], [450, '#5aa2ff', [[8, 52.5], [4, 50.5], [2, 48.5]], 'Franken', [2, 49.6]], [450, '#5fd17a', [[9, 55], [4, 54], [0.5, 52.5]], 'Angeln und Sachsen', [2, 54.8]], [568, '#a58bff', [[19, 47.5], [15, 46.5], [11, 45.3]], 'Langobarden', [11, 44.5]]];
@@ -2213,10 +2249,11 @@ const ALLCOURSE = [
           pairs: [['Westgoten', 'Spanien'], ['Vandalen', 'Nordafrika'], ['Franken', 'Gallien'], ['Angeln und Sachsen', 'Britannien'], ['Langobarden', 'Italien']],
           ok: 'Viele Namen leben fort: England ist das Land der Angeln, Andalusien erinnert vielleicht an die Vandalen, die Lombardei an die Langobarden, Frankreich an die Franken.' })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: '<b>Westrom</b> war der westliche Teil des Römischen Reiches mit Rom, <b>Ostrom</b> der östliche mit Konstantinopel.',
         q: 'Das Römische Reich zerbrach nicht an einem Tag. Bringe die Ereignisse in die richtige Reihenfolge.',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Ordne nach den Jahreszahlen auf der Karte und in den Zeilen.');
           const s = board(ctx, 420, 190, 'Zeitleiste von 350 bis 500; eine Linie teilt das Reich in West und Ost, der Westen verblasst');
           const X = zeitstrahl(s, { a: 350, b: 500, x0: 20, x1: 392, y: 150, ticks: [350, 400, 450, 500], cg: false });
           const W = sv('rect', { x: 40, y: 20, width: 160, height: 90, rx: 10, fill: '#c0304a', opacity: 0.6 }), O = sv('rect', { x: 220, y: 20, width: 160, height: 90, rx: 10, fill: '#a58bff', opacity: 0.6 }), line = sv('path', { d: 'M210 14V116', stroke: '#ffc52e', 'stroke-width': 3, 'stroke-dasharray': '5 4', opacity: 0 }); s.append(W, O, line);
@@ -2230,10 +2267,11 @@ const ALLCOURSE = [
           chips: [C('h', 'Die Hunnen kommen'), C('t', 'Teilung in West- und Ostrom'), C('p', 'Westgoten plündern Rom'), C('e', 'Der letzte weströmische Kaiser wird abgesetzt')], want: ['h', 't', 'p', 'e'],
           ok: 'Das Jahr 476 gilt oft als Ende der Antike im Westen. Doch der Wandel dauerte viel länger, und Ostrom bestand noch fast 1000 Jahre.' })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: '<b>Anführungszeichen</b> zeigen oft, dass ein Wort nicht ganz genau passt.',
         q: 'Historiker setzen das Wort „Völkerwanderung“ oft in Anführungszeichen. Warum?',
         how: 'Beobachte, wer da unterwegs ist.',
         scene: ctx => {
+          ctx.hint('Zogen wirklich ganze Völker auf einmal?');
           const s = board(ctx, 420, 190, 'Bunte Punkte verschiedener Gruppen bewegen sich langsam von links nach rechts, mischen sich und lassen sich teils nieder');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 260, y: 10, width: 150, height: 170, rx: 10, fill: '#2a2040', stroke: '#c0304a', 'stroke-dasharray': '6 4' })); tx(s, 335, 30, 'Römisches Reich', 'r sm');
           const R = RND(7), D = []; for (let i = 0; i < 46; i++) { const c = sv('circle', { r: 4, fill: ['#ff8a4c', '#5aa2ff', '#5fd17a', '#ffc52e', '#a58bff'][i % 5] }); s.append(c); D.push([c, R() * 220, 30 + R() * 140, 0.3 + R() * 0.7, R() < 0.5]); }
@@ -2243,10 +2281,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Es zogen nicht ganze Völker geschlossen umher, sondern gemischte Gruppen über viele Jahrzehnte. Viele wollten im Reich leben, nicht es zerstören.', ok: 1 }, { t: 'Weil es die Wanderungen gar nicht gab.', fb: 'Die Wanderungen gab es. Das Wort beschreibt sie aber zu einfach.' }, { t: 'Weil nur Römer wanderten.', fb: 'Gewandert sind vor allem germanische Gruppen.' }],
           ok: 'Viele Germanen dienten als Soldaten im römischen Heer, bevor sie eigene Reiche gründeten. Wanderung, Begegnung und Vermischung gehören zur Geschichte Europas.' })
       },
-      { id: 'a4', pts: 2,
+      { id: 'a4', pts: 2, infoT: 'Neu', info: 'Ein <b>historischer Kern</b> ist das, was an einer Sage wirklich geschehen ist.',
         q: 'Das Nibelungenlied, um 1200 aufgeschrieben, erzählt vom Untergang der Burgunder am Hof des Hunnenkönigs Etzel und von einem Goldschatz im Rhein. Was steckt historisch dahinter?',
         how: 'Versenke den Schatz im Rhein.',
         scene: ctx => {
+          ctx.hint('Gab es die Burgunder und den Hunnenkönig wirklich?');
           const s = board(ctx, 420, 200, 'Der Rhein bei Worms; eine Truhe voller Gold versinkt in der Strömung und funkelt im dunklen Wasser');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: linDef(s, gid('h'), '#1a2a5c', '#4a5a80') }), sv('path', { d: 'M0 90C100 80 300 100 420 86V200H0Z', fill: '#1d3a7a' }));
           const st = sv('g', {}); st.append(sv('path', { d: 'M290 90V62h8v-6h8v6h8v-6h8v6h8v-6h8v6h8v-6h8v6h8V90Z', fill: '#7a6a5a', stroke: '#4a3a2a' }), sv('path', { d: 'M314 62V34l8 -10 8 10V62', fill: '#8a7a6a', stroke: '#4a3a2a' }), sv('path', { d: 'M318 90v-12a4 4 0 0 1 8 0v12', fill: '#2a2236' })); s.append(st); tx(s, 322, 16, 'Worms', 'sm');
@@ -2264,10 +2303,11 @@ const ALLCOURSE = [
   {
     block: 5, title: 'Byzanz und die Welt des Islam', sub: 'G6 6',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>Byzanz</b> ist der alte Name von Konstantinopel, dem heutigen Istanbul.',
         q: 'Welches Reich bestand nach 476 weiter?',
         how: 'Tippe auf die große Kuppel.',
         scene: ctx => {
+          ctx.hint('Welcher Teil des Reiches überstand das Jahr 476?');
           const s = board(ctx, 420, 200, 'Eine Kirche mit gewaltiger Kuppel über dem Meer bei Konstantinopel; durch die Fenster am Kuppelrand fällt Licht');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: linDef(s, gid('h'), '#1a2a5c', '#c87a4a') }), sv('rect', { x: 0, y: 160, width: 420, height: 40, fill: '#1d3a7a' }));
           const k = kuppelbau(s, 210, 160, 1.6), gl = sv('circle', { cx: 210, cy: 100, r: 0, fill: glowDef(s, '#ffd75e', gid('g')) }); s.insertBefore(gl, k);
@@ -2277,10 +2317,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'das Oströmische Reich, Byzanz, mit der Hauptstadt Konstantinopel', ok: 1 }, { t: 'das Weströmische Reich mit der Hauptstadt Rom', fb: 'Westrom endete 476. Der Osten bestand weiter.' }, { t: 'das Reich der Hunnen', fb: 'Das Hunnenreich zerfiel schon nach Attilas Tod 453.' }],
           ok: 'Byzanz bewahrte römisches Recht und griechische Bildung bis 1453. Dann eroberten die Osmanen Konstantinopel, das heutige Istanbul.' })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: 'Die <b>islamische Zeitrechnung</b> beginnt mit dem Jahr 622, als Mohammed nach Medina auswanderte.',
         q: 'Um 610 begann Mohammed in Mekka, eine neue Religion zu verkünden: den Islam. 622 wanderte er nach Medina aus. Damit beginnt die islamische Zeitrechnung. Wie viele Jahre liegen zwischen 622 und der Kaiserkrönung Karls des Großen im Jahr 800?',
         how: 'Miss auf dem Zeitstrahl.',
         scene: ctx => {
+          ctx.hint('Beide Jahre liegen nach Christus. Rechne das spätere minus das frühere.');
           const s = board(ctx, 420, 170, 'Zeitstrahl von 600 bis 820 nach Christus mit den Marken 622 und 800');
           fachMarke(s, 6, 6, 'Mathematik 5 · Rechnen');
           const X = zeitstrahl(s, { a: 600, b: 820, x0: 20, x1: 392, y: 116, ticks: [600, 650, 700, 750, 800], cg: false });
@@ -2294,10 +2335,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Abstand', post: 'Jahre', v: 178, tol: 0, nopm: true, diag: v => v === 1422 ? 'Hier wurde addiert. Beide Jahre liegen nach Christus: spätes Jahr minus frühes Jahr.' : null,
           ok: `${Z('800 − 622 = 178')}. In diesen knapp 180 Jahren breitete sich der Islam über ein riesiges Gebiet aus.` })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: 'Ein <b>Kalif</b> war ein Nachfolger Mohammeds als Herrscher der Muslime.',
         q: 'Nach Mohammeds Tod 632 eroberten seine Nachfolger, die Kalifen, in wenigen Jahrzehnten ein riesiges Reich. Wie weit reichte es um 750?',
         how: 'Fahre durch die Jahrzehnte.',
         scene: ctx => {
+          ctx.hint('Schau auf die Karte: Wie weit reicht die Farbe des Reiches?');
           const s = board(ctx, 420, 220, 'Karte: Von Arabien aus breitet sich das Reich der Kalifen über Syrien, Persien, Ägypten und Nordafrika bis nach Spanien aus');
           const P = europaKarte(s, { fluesse: ['nil', 'euphrat', 'tigris'] }); const M = sv('g', { mask: landMaske(s) }); s.append(M);
           const G = ISLX.map(([y, polys]) => { const g = flaeche(s, M, polys, '#5fd17a', 0); return [g, y]; });
@@ -2310,10 +2352,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'von Spanien im Westen bis an den Indus in Indien im Osten', ok: 1 }, { t: 'nur über die Arabische Halbinsel', fb: 'Schau auf die Karte: Die grüne Fläche reicht viel weiter.' }, { t: 'über ganz Europa bis nach Skandinavien', fb: 'Im Frankenreich und in Byzanz kam die Ausbreitung zum Stehen.' }],
           ok: 'Arabisch wurde Sprache von Verwaltung und Wissenschaft. Christen und Juden durften meist bei ihrem Glauben bleiben, zahlten aber eine besondere Steuer.' })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: 'Eine <b>Kultur</b> ist die Lebensweise einer Gemeinschaft: Sprache, Glaube, Kunst.',
         q: 'Um 800 war die Welt rund um das Mittelmeer dreigeteilt. Ordne die Merkmale zu.',
         how: 'Tippe auf die drei Gebiete.',
         scene: ctx => {
+          ctx.hint('Welche Sprache und welcher Herrscher gehören zu welchem Gebiet?');
           const s = board(ctx, 420, 220, 'Karte um 800: das Frankenreich und das lateinische Europa in Blau, das Byzantinische Reich in Violett, die islamische Welt in Grün');
           const P = europaKarte(s, { fluesse: [] }); const M = sv('g', { mask: landMaske(s) }); s.append(M);
           const A = flaeche(s, M, F768.concat(F814, [KARTE.gb, [[-9, 43.7], [-4, 43.4], [-5, 42.5], [-8.5, 42]]]), '#5aa2ff'), B = flaeche(s, M, BYZ, '#a58bff'), I = flaeche(s, M, ISL, '#5fd17a');
@@ -2325,10 +2368,11 @@ const ALLCOURSE = [
           pairs: [['lateinisch-christliches Europa', 'Papst in Rom, Latein'], ['Byzantinisches Reich', 'Kaiser in Konstantinopel, Griechisch'], ['islamische Welt', 'Kalifen, Koran, Arabisch']],
           ok: 'Aus dem einen römischen Mittelmeer wurden drei Welten, die sich bekämpften, aber auch voneinander lernten.' })
       },
-      { id: 'b4', pts: 2,
+      { id: 'b4', pts: 2, infoT: 'Neu', info: '<b>Übersetzen</b> heißt: einen Text in eine andere Sprache übertragen.',
         q: 'Viele Schriften griechischer Gelehrter waren im Westen fast vergessen. Wie kam dieses Wissen später nach Europa zurück?',
         how: 'Verfolge den Weg des Buches.',
         scene: ctx => {
+          ctx.hint('Über welche Sprache kam das griechische Wissen zurück?');
           const s = board(ctx, 420, 220, 'Karte: Ein Buch wandert von Athen nach Bagdad, dort wird es ins Arabische übersetzt, dann nach Toledo in Spanien und von dort ins übrige Europa');
           const P = europaKarte(s, { fluesse: ['euphrat', 'tigris'] });
           const R = [[23.73, 37.98, 'Athen'], [44.4, 33.3, 'Bagdad'], [-4.02, 39.86, 'Toledo'], [2.35, 48.86, 'Paris']].map(([a, b, n]) => { const [x, y] = P(a, b); s.append(sv('circle', { cx: x, cy: y, r: 4, fill: '#ffc52e' })); tx(s, x, y - 8, n, 'sm'); return [x, y]; });
@@ -2346,10 +2390,11 @@ const ALLCOURSE = [
   {
     block: 5, title: 'Das Reich der Franken', sub: 'G6 6',
     steps: [
-      { id: 'c1e', pts: 1, ein: 1,
+      { id: 'c1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Die <b>Franken</b> waren ein germanisches Volk in Gallien. <b>Katholisch</b> war die Kirche, die den Papst in Rom anerkannte.',
         q: 'Um 500 ließ sich der Frankenkönig Chlodwig taufen, als katholischer Christ. Warum war das klug?',
         how: 'Lass das Wasser fließen.',
         scene: ctx => {
+          ctx.hint('Welchen Glauben hatten die Menschen, die Chlodwig beherrschte?');
           const s = board(ctx, 420, 190, 'Ein steinernes Taufbecken; Wasser fließt hinein, darüber schwebt eine Krone');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('path', { d: 'M150 170h120l-10 -50h-100Z', fill: '#a8a090', stroke: '#6a6050', 'stroke-width': 2 }), sv('ellipse', { cx: 210, cy: 120, rx: 52, ry: 10, fill: '#2f66c4' }));
           const cr = sv('g', {}); cr.append(sv('path', { d: 'M-20 0l-4 -18 10 8 14 -14 14 14 10 -8 -4 18Z', fill: '#ffc52e', stroke: '#8a6a1c' })); cr.setAttribute('transform', 'translate(210 50)'); s.append(cr);
@@ -2364,10 +2409,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'So gewann er die Unterstützung der Kirche und der römischen Bevölkerung in Gallien, die längst katholisch war.', ok: 1 }, { t: 'Er wollte damit Kaiser in Konstantinopel werden.', fb: 'Dieses Amt stand ihm nicht offen.' }, { t: 'Die Taufe war bei allen Germanen Pflicht.', fb: 'Viele Germanen waren anders oder gar nicht getauft. Chlodwigs Wahl war bewusst.' }],
           ok: 'Chlodwig einte die Franken und schuf das größte Reich im Westen. Um 500 begann so die Reichsbildung der Franken.' })
       },
-      { id: 'c1', pts: 2,
+      { id: 'c1', pts: 2, infoT: 'Neu', info: 'Eine <b>Überlieferung</b> ist hier eine Tradition, die von früher weitergegeben wurde.',
         q: 'Im Frankenreich verbanden sich drei Überlieferungen. Ordne zu.',
         how: 'Tippe auf die drei Zeichen.',
         scene: ctx => {
+          ctx.hint('Kommt es von den Germanen, aus der Kirche oder von den Römern?');
           const s = board(ctx, 420, 180, 'Drei Zeichen fließen zusammen: ein germanischer Schild, ein Kreuz und ein römischer Meilenstein');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }));
           const sh = sv('g', {}); sh.append(sv('circle', { cx: 80, cy: 80, r: 34, fill: '#6a4422', stroke: '#c8a060', 'stroke-width': 3 }), sv('circle', { cx: 80, cy: 80, r: 8, fill: '#c8a060' })); s.append(sh);
@@ -2382,10 +2428,11 @@ const ALLCOURSE = [
           items: [{ t: 'Gefolgschaft und Treue zum König', a: 0 }, { t: 'Taufe und Bischöfe', a: 1 }, { t: 'Latein als Schriftsprache', a: 2 }, { t: 'Klöster', a: 1 }, { t: 'Städte und Straßen', a: 2 }, { t: 'Volksversammlungen der Krieger', a: 0 }],
           ok: 'Aus dieser Mischung entstand das, was wir Mittelalter nennen.' })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: 'Die Germanen setzten für römische Götter ihre eigenen ein: <b>Donar</b> (Thor) für Jupiter, <b>Wodan</b> für Merkur, <b>Freya</b> für Venus.',
         q: 'Unsere Wochentage zeigen die Mischung bis heute. Die Germanen übersetzten die römischen Namen. Ordne zu.',
         how: 'Drehe die Woche.',
         scene: ctx => {
+          ctx.hint('Sprich die Wochentage langsam: Donners-Tag, Frei-Tag.');
           const s = board(ctx, 420, 200, 'Ein Rad mit sieben Feldern für die Wochentage, mit Sonne, Mond, Blitz und Stern');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }));
           const W = sv('g', {}), N = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], L = ['dies Solis', 'dies Lunae', 'dies Martis', 'dies Mercurii', 'dies Iovis', 'dies Veneris', 'dies Saturni'];
@@ -2401,10 +2448,11 @@ const ALLCOURSE = [
           pairs: [['Sonntag', 'dies Solis: Tag der Sonne'], ['Montag', 'dies Lunae: Tag des Mondes'], ['Donnerstag', 'dies Iovis: Tag Jupiters, bei den Germanen Donar'], ['Freitag', 'dies Veneris: Tag der Venus, bei den Germanen Frija']],
           ok: 'Den Donnergott Jupiter ersetzten die Germanen durch ihren Donar, im Norden Thor genannt. Der Samstag kommt vom jüdischen Sabbat, der Mittwoch ist einfach die Mitte der Woche.' })
       },
-      { id: 'c3e', pts: 1, ein: 1,
+      { id: 'c3e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>Regieren</b> heißt herrschen.',
         q: 'Karl der Große regierte von 768 bis 814. Wie viele Jahre waren das?',
         how: 'Lass die Jahre ablaufen.',
         scene: ctx => {
+          ctx.hint('Rechne das spätere Jahr minus das frühere.');
           const s = board(ctx, 420, 160, 'Zeitstrahl von 760 bis 820 mit einem Band für Karls Regierungszeit');
           fachMarke(s, 6, 6, 'Mathematik 5 · Rechnen');
           const X = zeitstrahl(s, { a: 760, b: 820, x0: 20, x1: 392, y: 110, ticks: [760, 770, 780, 790, 800, 810, 820], cg: false });
@@ -2417,10 +2465,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Dauer', post: 'Jahre', v: 46, tol: 0, nopm: true, diag: v => v === 1582 ? 'Hier wurde addiert. Spätes Jahr minus frühes Jahr.' : null,
           ok: `${Z('814 − 768 = 46')}. In dieser Zeit verdoppelte er sein Reich nahezu.` })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: 'Eine <b>Pfalz</b> war ein Königshof, in dem der König auf seinen Reisen wohnte.',
         q: 'Karl hatte keine feste Hauptstadt. Er zog mit seinem Hof von Pfalz zu Pfalz. Warum?',
         how: 'Lass den Hof reisen und das Reich wachsen.',
         scene: ctx => {
+          ctx.hint('Wie konnte ein König ohne Straßen, Post und Behörden herrschen?');
           const s = board(ctx, 420, 220, 'Karte des Frankenreichs: Es wächst von 768 bis 814; ein Licht wandert von Pfalz zu Pfalz, von Aachen über Ingelheim und Frankfurt bis Regensburg');
           const P = europaKarte(s, { fluesse: ['rhein', 'donau'] }); const M = sv('g', { mask: landMaske(s) }); s.append(M);
           const A = flaeche(s, M, F768, '#5aa2ff', 0.55), B = flaeche(s, M, F814, '#5aa2ff', 0);
@@ -2433,10 +2482,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Ohne gute Straßen und Behörden musste der König vor Ort Recht sprechen, die Großen an sich binden und sich vom Ertrag der Königsgüter versorgen lassen.', ok: 1 }, { t: 'Er reiste gern als Tourist.', fb: 'Die Reisen waren Regierungsarbeit, keine Ausflüge.' }, { t: 'Er wurde aus jeder Stadt vertrieben.', fb: 'Karl war der mächtigste Herrscher im Westen.' }],
           ok: 'Am liebsten weilte er in Aachen, wegen der warmen Quellen. Dort ließ er eine prächtige Pfalzkapelle mit achteckiger Kuppel bauen. Auch Regensburg war eine seiner Pfalzen.' })
       },
-      { id: 'c4', pts: 2,
+      { id: 'c4', pts: 2, infoT: 'Neu', info: 'Der <b>Papst</b> ist das Oberhaupt der katholischen Kirche in Rom.',
         q: 'Am Weihnachtstag des Jahres 800 krönte Papst Leo III. Karl in Rom zum Kaiser. Warum war das für beide wichtig?',
         how: 'Lass die Krone sinken.',
         scene: ctx => {
+          ctx.hint('Was bekam Karl, und was bekam der Papst?');
           const s = board(ctx, 420, 200, 'Das Innere einer alten Kirche in Rom bei Kerzenlicht; eine Krone senkt sich auf ein rotes Kissen vor dem Altar');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#1a1428' }));
           for (let i = 0; i < 6; i++) s.append(sv('path', { d: `M${40 + i * 68} 200V50a20 20 0 0 1 40 0V200`, fill: 'none', stroke: '#6a5a4a', 'stroke-width': 6 }));
@@ -2454,10 +2504,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Karl knüpfte an die römischen Kaiser an und wurde Schutzherr der Kirche. Der Papst gewann einen mächtigen Beschützer.', ok: 1 }, { t: 'Karl wurde dadurch auch Herrscher über Byzanz.', fb: 'In Konstantinopel gab es weiter einen eigenen Kaiser, der Karl zunächst nicht anerkannte.' }, { t: 'Der Papst wurde dadurch zum König der Franken.', fb: 'König der Franken blieb Karl.' }],
           ok: 'Seit 800 gab es im Westen wieder einen Kaiser. Das Kaisertum blieb über 1000 Jahre ein Teil europäischer Geschichte.' })
       },
-      { id: 'c5', pts: 2,
+      { id: 'c5', pts: 2, infoT: 'Neu', info: '<b>Augustus</b> war der erste römische Kaiser.',
         q: 'Antikes und mittelalterliches Kaisertum: Was ist gleich geblieben, was hat sich gewandelt?',
         how: 'Vergleiche die beiden Kaiser.',
         scene: ctx => {
+          ctx.hint('Was haben beide gemeinsam, was nur einer?');
           const s = board(ctx, 420, 190, 'Links ein Lorbeerkranz für Augustus, rechts eine Krone mit Kreuz für Karl; dazwischen ein Pfeil der Zeit');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const lk = sv('g', { transform: 'translate(100 90)' }); for (let i = 0; i < 9; i++) { const a = Math.PI * (0.2 + i * 0.075); lk.append(sv('ellipse', { cx: (-40 * Math.cos(a)).toFixed(1), cy: (-30 * Math.sin(a) + 20).toFixed(1), rx: 5, ry: 11, fill: '#7a9a6a' }), sv('ellipse', { cx: (40 * Math.cos(a)).toFixed(1), cy: (-30 * Math.sin(a) + 20).toFixed(1), rx: 5, ry: 11, fill: '#7a9a6a' })); } s.append(lk);
@@ -2471,10 +2522,11 @@ const ALLCOURSE = [
           items: [{ t: 'Herrscher über viele Völker', a: 2 }, { t: 'Titel „Kaiser“ und „Augustus“', a: 2 }, { t: 'vom Papst in Rom gekrönt', a: 1 }, { t: 'Schutzherr der Kirche', a: 1 }, { t: 'nach dem Tod als Gott verehrt', a: 0 }, { t: 'regierte von der Stadt Rom aus', a: 0 }],
           ok: 'Kontinuität und Wandel: Name und Anspruch blieben, aber aus dem göttlichen Kaiser wurde ein christlicher Herrscher von Gottes Gnaden.' })
       },
-      { id: 'c6', pts: 2,
+      { id: 'c6', pts: 2, infoT: 'Neu', info: 'Eine <b>Klosterschule</b> unterrichtete Jungen im Lesen, Schreiben und Latein.',
         q: 'Karl förderte Klosterschulen und eine neue, gut lesbare Schrift. Unsere Kleinbuchstaben gehen auf sie zurück. Warum war ihm das wichtig?',
         how: 'Schreibe die Zeile neu.',
         scene: ctx => {
+          ctx.hint('Wozu braucht ein großes Reich gut lesbare Schriften?');
           const s = board(ctx, 420, 180, 'Ein Pergamentblatt: oben eine schwer lesbare, verschnörkelte Schrift, unten entsteht Buchstabe für Buchstabe eine klare Schrift mit Kleinbuchstaben');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }), sv('rect', { x: 30, y: 16, width: 360, height: 150, fill: '#efe2c0', stroke: '#b89a5a' }));
           let d = ''; const r = RND(5); for (let i = 0; i < 40; i++) d += `M${(50 + i * 8).toFixed(0)} 56c${(r() * 6).toFixed(1)} -14 ${(r() * 8).toFixed(1)} 10 ${(4 + r() * 4).toFixed(1)} ${(r() * 6 - 3).toFixed(1)}`; s.append(sv('path', { d, stroke: '#5a3a1a', 'stroke-width': 1.6, fill: 'none' }));
@@ -2490,10 +2542,11 @@ const ALLCOURSE = [
   {
     block: 5, title: 'Eine neue Epoche', sub: 'G6 6',
     steps: [
-      { id: 'd1', pts: 2,
+      { id: 'd1', pts: 2, infoT: 'Neu', info: 'Die <b>Antike</b> ist die Zeit der Griechen und Römer, das <b>Mittelalter</b> folgt danach.',
         q: 'Wann endete die Antike, wann begann das Mittelalter? Welche Antwort ist am besten begründet?',
         how: 'Schiebe den Regler über die Zeit des Übergangs.',
         scene: ctx => {
+          ctx.hint('Endet eine Epoche an einem Tag?');
           const s = board(ctx, 420, 180, 'Ein Band, das von Rot für die Antike in Blau für das Mittelalter übergeht; darüber Marken für 375, 476, 622 und 800');
           const X = zeitstrahl(s, { a: 300, b: 900, x0: 20, x1: 392, y: 120, ticks: [300, 400, 500, 600, 700, 800, 900], cg: false });
           const gr = linDef(s, gid('g'), '#c0304a', '#5aa2ff', false); s.append(sv('rect', { x: X(300), y: 80, width: X(900) - X(300), height: 18, rx: 6, fill: gr }));
@@ -2506,10 +2559,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Es gibt keinen einzelnen Tag. Man markiert die Grenze mit mehreren Ereignissen, etwa 476, der Ausbreitung des Islam und 800. Der Übergang dauerte Jahrhunderte.', ok: 1 }, { t: 'Genau am 1. Januar 500.', fb: 'So ordentlich verläuft Geschichte nicht.' }, { t: 'Die Menschen wussten damals schon, dass sie im Mittelalter lebten.', fb: 'Den Begriff Mittelalter erfand man erst Jahrhunderte später.' }],
           ok: 'Neben dem Wandel gab es viel Kontinuität: Latein, das Christentum, Städte und Straßen der Römer blieben.' })
       },
-      { id: 'd1b', pts: 2,
+      { id: 'd1b', pts: 2, infoT: 'Neu', info: '<b>Flucht</b> heißt: die Heimat verlassen müssen, weil Gefahr droht.',
         q: 'Auch heute verlassen Menschen ihre Heimat. Was ist ähnlich wie damals, was ist anders?',
         how: 'Schalte zwischen damals und heute.',
         scene: ctx => {
+          ctx.hint('Was ist damals wie heute, was gab es nur damals?');
           const s = board(ctx, 420, 180, 'Links Menschen zu Fuß und mit Ochsenkarren, rechts Menschen mit Koffern vor einem Flugzeug und einem Boot');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }), sv('rect', { x: 0, y: 140, width: 420, height: 40, fill: '#2a3550' }));
           const A = sv('g', {}), B = sv('g', { opacity: 0 });
@@ -2527,10 +2581,11 @@ const ALLCOURSE = [
           items: [{ t: 'Menschen fliehen vor Krieg, Hunger oder Not.', a: 2 }, { t: 'Neue und Alteingesessene müssen miteinander auskommen.', a: 2 }, { t: 'Ganze bewaffnete Gruppen gründen eigene Reiche.', a: 0 }, { t: 'Asylrecht und Menschenrechte regeln die Aufnahme.', a: 1 }, { t: 'Man reist mit Bahn, Bus oder Flugzeug.', a: 1 }],
           ok: 'Wanderung gehört zur Menschheitsgeschichte. Die Umstände und die Regeln aber haben sich stark gewandelt.' })
       },
-      { id: 'd2', pts: 2,
+      { id: 'd2', pts: 2, infoT: 'Neu', info: 'Zu jedem Ereignis steht die Jahreszahl auf einer der früheren Folien.',
         q: 'Zum Schluss: Ordne die Ereignisse zeitlich.',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Suche zu jedem Ereignis sein Jahr und ordne von früh nach spät.');
           const s = board(ctx, 420, 170, 'Zeitleiste von 300 bis 900 mit leeren Marken');
           const X = zeitstrahl(s, { a: 300, b: 900, x0: 20, x1: 392, y: 110, ticks: [300, 400, 500, 600, 700, 800, 900], cg: false });
           const M = [375, 476, 500, 622, 800].map(y => { const c = sv('circle', { cx: X(y), cy: 110, r: 6, fill: '#2c3c6e', stroke: '#ffc52e', 'stroke-width': 2 }); s.append(c); return [c, y]; });
@@ -2900,6 +2955,8 @@ function start() {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   showStart();
+  const hs = /^#st=(\d+)$/.exec(location.hash);
+  if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 start();
 

@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2149,6 +2149,40 @@ function geh(g, t, w = 7) {
   const ph = (t % 1 + 1) % 1, fuss = q => q < 0.5 ? w * (1 - 4 * q) : w * (-1 + 4 * (q - 0.5)), hub = q => q < 0.5 ? 0 : 2.6 * Math.sin((q - 0.5) * 2 * Math.PI);
   const qB = (ph + 0.5) % 1, aF = fuss(ph), aB = fuss(qB);
   return g.pose({ hip: [0, -50.2 + 0.7 * Math.abs(Math.cos(ph * 2 * Math.PI))], ankleF: aF, ankleB: aB, liftF: hub(ph), liftB: hub(qB), wristF: [2 - aF * 0.8, -49], wristB: [1 - aB * 0.8, -49] });
+}
+/* Ötzi: Mantel aus hellen und dunklen Fellstreifen bis zum Knie, Beinlinge und Schuhe aus Leder, Fellmütze (nach den Funden im Südtiroler Archäologiemuseum) */
+function oetzi() {
+  const sk = '#c8905a', g = antik('#8a6a48', { lang: 1, rock: '#8a6a48', guertel: '#4a3420', borte: '#6a5038', bart: '#2e2016', hairC: '#2e2016', skin: sk, erw: 1, schuh: '#5a3a20' }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = sv('g', {}); [-6, -2, 2, 6].forEach((x, i) => st.append(sv('path', { d: `M${x - 1.6} -79V-36.4H${x + 1.6}V-79Z`, fill: i % 2 ? '#c8a878' : '#5a4230', opacity: 0.55 })));
+  G.insertBefore(st, [...G.children].find(e => e.tagName === 'path' && (e.getAttribute('d') || '').startsWith('M-10.3 -54.6')) || null);
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head) { head.append(sv('path', { d: 'M-6.8 -92.4C-7.4 -100.4 -3.8 -104 0 -104C3.8 -104 7.4 -100.4 6.8 -92.4C2.4 -94 -2.4 -94 -6.8 -92.4Z', fill: '#5a3a22' }), sv('path', { d: 'M-5 -96l-.6 -1.4M-2.4 -99l-.4 -1.6M.6 -100.4l.2 -1.6M3.4 -98.8l.6 -1.4M5.4 -95.6l.8 -1.2', stroke: '#7a5636', 'stroke-width': .5, 'stroke-linecap': 'round' }), sv('path', { d: 'M-6.8 -92.4C-2.4 -94 2.4 -94 6.8 -92.4L6.6 -91.4C2.4 -92.8 -2.4 -92.8 -6.6 -91.4Z', fill: '#3a2414' })); }
+  /* Beinlinge aus Ziegenleder über den nackten Beinen, von unter dem Mantel bis zum Schuh */
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
+    sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
+  g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
+  return g;
 }
 
 BLOCKS = ['Der Mensch und seine Geschichte', 'Ägypten', 'Die griechische Antike', 'Menschen machen Geschichte', 'Das Imperium Romanum', 'Von der Antike zum Mittelalter', 'Leben in der Familie'];
@@ -2180,10 +2214,11 @@ const ALLCOURSE = [
   {
     block: 6, title: 'Das Haus in Athen', sub: 'G6 7',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Haushalt</b> sind alle Menschen, die zusammen in einem Haus leben und wirtschaften.',
         q: 'In Athen hieß die Hausgemeinschaft „Oikos“. Dazu gehörten Eltern, Kinder, Sklaven und der ganze Besitz. Wer bestimmte darüber?',
         how: 'Tippe auf die Räume des Hauses.',
         scene: ctx => {
+          ctx.hint('Wer vertrat das Haus nach außen?');
           const s = board(ctx, 420, 200, 'Grundriss eines Athener Hauses um einen Innenhof: vorn der Raum der Männer, hinten die Räume der Frauen, dazu Vorratsraum und Hof mit Altar');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }));
           const R = [[30, 20, 130, 70, 'Andron', '#5aa2ff', 'Andron, der Raum der Männer: Hier empfängt der Hausherr seine Gäste zum Gastmahl.'], [260, 20, 130, 70, 'Frauenräume', '#ff6f9f', 'Hier spinnen und weben die Frauen, hier wachsen die kleinen Kinder auf.'], [30, 110, 130, 70, 'Vorräte', '#5fd17a', 'Öl, Wein und Getreide: Den Vorrat verwaltet die Hausfrau.'], [260, 110, 130, 70, 'Werkstatt', '#a58bff', 'Viele Häuser haben eine Werkstatt oder einen Laden zur Straße.'], [170, 60, 80, 80, 'Hof', '#ffc52e', 'Im Hof steht der Altar. Der Hausherr bringt hier die Opfer dar.']];
@@ -2194,10 +2229,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'der Hausherr, griechisch „Kyrios“: Er vertrat das Haus nach außen und entschied über alle, die dazugehörten', ok: 1 }, { t: 'alle Erwachsenen im Haus gemeinsam durch Abstimmung', fb: 'Abgestimmt wurde in der Volksversammlung, nicht im Haus.' }, { t: 'die Volksversammlung', fb: 'Die Polis mischte sich in das Haus kaum ein. Dort entschied einer.' }],
           ok: 'Von „Oikos“ und „nomos“ (Regel) kommt unser Wort Ökonomie: die Kunst, ein Haus gut zu führen.' })
       },
-      { id: 'a1', pts: 2,
+      { id: 'a1', pts: 2, infoT: 'Neu', info: 'Die <b>Volksversammlung</b> war in Athen die Versammlung der Bürger, die abstimmten.',
         q: 'Männer und Frauen hatten in Athen getrennte Aufgaben. Ordne zu.',
         how: 'Wechsle zwischen Marktplatz und Haus.',
         scene: ctx => {
+          ctx.hint('Wer war draußen in der Stadt, wer im Haus?');
           const s = board(ctx, 420, 190, 'Zwei Bilder zum Umschalten: der Marktplatz mit Säulenhalle und Rednerbühne; das Innere des Hauses mit Webstuhl, Vorratskrügen und Herd');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const A = sv('g', { style: 'transition:opacity .5s' }), H = sv('g', { style: 'transition:opacity .5s', opacity: 0 });
@@ -2216,10 +2252,11 @@ const ALLCOURSE = [
           items: [{ t: 'in der Volksversammlung abstimmen', a: 0 }, { t: 'Wolle spinnen und Stoffe weben', a: 1 }, { t: 'als Soldat oder Ruderer kämpfen', a: 0 }, { t: 'Vorräte verwalten und die Arbeit im Haus leiten', a: 1 }, { t: 'Verträge schließen und vor Gericht auftreten', a: 0 }, { t: 'die kleinen Kinder aufziehen', a: 1 }],
           ok: 'Das gilt vor allem für wohlhabende Bürgerfamilien. Arme Frauen arbeiteten auch außer Haus, etwa als Marktfrauen oder Ammen.' })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: 'Ein <b>Bräutigam</b> ist ein Mann, der heiratet.',
         q: 'Mädchen wurden in Athen meist mit etwa 15 Jahren verheiratet, der Bräutigam war oft um die 30. Den Ehemann wählte der Vater aus. Wie groß war der Altersunterschied?',
         how: 'Vergleiche die beiden Lebenswege.',
         scene: ctx => {
+          ctx.hint('Rechne das ältere Alter minus das jüngere.');
           const s = board(ctx, 420, 180, 'Zwei Lebensbänder von 0 bis 30 Jahren: das Mädchen lernt im Haus und heiratet mit 15, der Junge geht zur Schule, zum Sport, zum Kriegsdienst und heiratet mit 30');
           fachMarke(s, 6, 6, 'Mathematik 5 · Rechnen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }));
@@ -2234,10 +2271,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Unterschied', post: 'Jahre', v: 15, tol: 0, nopm: true, diag: v => v === 45 ? 'Hier wurde addiert. Gefragt ist der Unterschied.' : null,
           ok: `${Z('30 − 15 = 15')}. Eine Schule besuchten nur die Jungen. Die Altersangaben sind Faustwerte.` })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: 'Ein <b>Freier</b> ist ein Mann, der um eine Frau wirbt. Ein <b>Webstück</b> ist ein Stoff, der am Webstuhl entsteht.',
         q: 'In der Odyssee wartet Penelope zwanzig Jahre auf ihren Mann Odysseus. Aufdringliche Freier hält sie mit einer List hin: Sie werde erst heiraten, wenn ihr Webstück fertig sei. Was verrät der Mythos über das Frauenbild der Griechen?',
         how: 'Lass Tag und Nacht wechseln.',
         scene: ctx => {
+          ctx.hint('Welche Eigenschaften zeigt Penelope?');
           const s = board(ctx, 420, 200, 'Ein Webstuhl: Am Tag wächst das Gewebe, in der Nacht wird es bei Lampenlicht wieder aufgetrennt');
           const bg = sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#3a4a80' }); s.append(bg, sv('rect', { x: 0, y: 170, width: 420, height: 30, fill: '#3a2e24' }));
           const w = webstuhl(s, 210, 170, 0.2), mond = sv('circle', { cx: 350, cy: 40, r: 14, fill: '#eef2fb', opacity: 0 }), sonne = sv('circle', { cx: 350, cy: 40, r: 16, fill: '#ffd75e' }), lampe = sv('circle', { cx: 120, cy: 120, r: 0, fill: glowDef(s, '#ffb03a', gid('l')) }); s.append(mond, sonne, lampe);
@@ -2253,10 +2291,11 @@ const ALLCOURSE = [
   {
     block: 6, title: 'Die römische familia', sub: 'G6 7',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Der <b>pater familias</b> war der Vater und Hausherr einer römischen Familie.',
         q: 'Unser Wort „Familie“ kommt vom lateinischen „familia“. Wer gehörte in Rom dazu?',
         how: 'Tippe auf die Ringe.',
         scene: ctx => {
+          ctx.hint('Gehörten in Rom nur Eltern und Kinder dazu?');
           const s = board(ctx, 420, 200, 'Ringe um einen Mittelpunkt: innen der Hausvater, dann Ehefrau und Kinder, auch erwachsene Söhne mit ihren Familien, außen die Sklaven');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }));
           const R = [[92, '#9aa6c4', 'Sklavinnen und Sklaven', 'Auch die Sklaven gehören zur familia. „Famulus“ heißt Diener.'], [68, '#5fd17a', 'erwachsene Söhne, ihre Frauen und Kinder', 'Auch ein erwachsener, verheirateter Sohn bleibt unter der Gewalt des Vaters, solange dieser lebt.'], [44, '#ff6f9f', 'Ehefrau und Kinder', 'Ehefrau, Söhne und Töchter.'], [20, '#ffc52e', 'pater familias', 'Der Hausvater, das Oberhaupt.']];
@@ -2271,10 +2310,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'alle, die unter der Gewalt des Hausvaters standen: Ehefrau, Kinder, auch erwachsene Söhne mit ihren Familien, und die Sklaven', ok: 1 }, { t: 'nur Vater, Mutter und Kinder', fb: 'So verstehen wir Familie oft heute. In Rom war der Kreis viel größer.' }, { t: 'alle Bewohner einer Straße', fb: 'Es geht um ein Haus und seinen Herrn.' }],
           ok: 'Die römische familia war eine Hausgemeinschaft unter einem Oberhaupt, dem pater familias.' })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: '<b>Gewalt</b> heißt hier: Macht und Bestimmungsrecht über andere.',
         q: 'Der pater familias hatte die „patria potestas“, die väterliche Gewalt. Was stimmt?',
         how: 'Entzünde das Licht am Hausaltar.',
         scene: ctx => {
+          ctx.hint('Prüfe jede Aussage: Wie viel Macht hatte der Vater?');
           const s = board(ctx, 420, 190, 'Das Atrium eines römischen Hauses mit Wasserbecken und einem kleinen Hausaltar, auf dem eine Flamme brennt; an der Wand hängen Ahnenmasken');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#2a2236' }), sv('rect', { x: 0, y: 150, width: 420, height: 40, fill: '#8a6a54' }), sv('rect', { x: 150, y: 156, width: 120, height: 22, fill: '#2f66c4', stroke: '#c8b890', 'stroke-width': 3 }));
           s.append(sv('path', { d: 'M40 150V70L70 50L100 70V150Z', fill: '#e8dcc0', stroke: '#8a7a5a', 'stroke-width': 2 }), sv('rect', { x: 52, y: 110, width: 36, height: 8, fill: '#8a7a5a' }));
@@ -2289,10 +2329,11 @@ const ALLCOURSE = [
           items: [{ t: 'Er entschied über die Heirat seiner Kinder.', a: 0 }, { t: 'Rechtlich gehörte ihm der ganze Besitz der familia.', a: 0 }, { t: 'Er leitete den Hauskult für Laren und Ahnen.', a: 0 }, { t: 'Mit 18 Jahren waren die Söhne von ihm unabhängig.', a: 1 }, { t: 'Seine Frau durfte an seiner Stelle wählen gehen.', a: 1 }],
           ok: 'Die Gewalt des Vaters endete erst mit seinem Tod. Im Alltag aber berieten viele Väter wichtige Fragen mit der Familie, und Sitte und Ansehen setzten ihnen Grenzen.' })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: 'Eine <b>matrona</b> war eine verheiratete, angesehene Frau in Rom.',
         q: 'Vergleiche das Leben einer wohlhabenden Athenerin mit dem einer römischen Hausfrau, der „matrona“.',
         how: 'Wechsle zwischen Athen und Rom.',
         scene: ctx => {
+          ctx.hint('Wer durfte mitfeiern, wer lebte zurückgezogen?');
           const s = board(ctx, 420, 190, 'Zwei Häuser: in Athen bleibt die Tür zu den Frauenräumen geschlossen; in Rom steht sie offen, im Speisezimmer liegen Kissen für Gäste und die Hausfrau');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 0, y: 160, width: 420, height: 30, fill: '#3a2e24' }));
           s.append(sv('rect', { x: 130, y: 40, width: 160, height: 120, fill: '#e8dcc0', stroke: '#8a7a5a', 'stroke-width': 2 }), sv('path', { d: 'M120 42L210 12L300 42Z', fill: '#b8502a' }));
@@ -2306,10 +2347,11 @@ const ALLCOURSE = [
           items: [{ t: 'nimmt mit den Gästen am Gastmahl teil', a: 1 }, { t: 'lebt meist zurückgezogen in den Frauenräumen', a: 0 }, { t: 'kann eigenes Vermögen erben und besitzen', a: 1 }, { t: 'leitet den Haushalt und die Arbeit der Sklaven', a: 2 }, { t: 'darf nicht wählen und kein Amt übernehmen', a: 2 }],
           ok: 'Römerinnen hatten mehr Freiheit und Ansehen als Athenerinnen. Politische Rechte hatten sie hier wie dort nicht.' })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: 'Ein <b>Amulett</b> sollte vor Unglück schützen. Die <b>Toga</b> war das Gewand des römischen Bürgers.',
         q: 'Zeichen und Bräuche begleiteten das Leben in der römischen familia. Was gehört zusammen?',
         how: 'Tippe auf die Gegenstände.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Gegenstände und lies, wozu sie dienten.');
           const s = board(ctx, 420, 190, 'Ein rundes Amulett an einem Band, eine weiße Toga, eine kleine Figur eines Schutzgeistes und eine Schreibtafel aus Wachs');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const bu = sv('g', { style: 'transform-box:fill-box;transform-origin:center top' }); bu.append(sv('path', { d: 'M60 20V80', stroke: '#8a5a2c', 'stroke-width': 2 }), sv('circle', { cx: 60, cy: 96, r: 18, fill: '#ffc52e', stroke: '#8a6a1c', 'stroke-width': 2 })); s.append(bu);
@@ -2332,10 +2374,11 @@ const ALLCOURSE = [
   {
     block: 6, title: 'Familie damals und heute', sub: 'G6 7',
     steps: [
-      { id: 'c1', pts: 2,
+      { id: 'c1', pts: 2, infoT: 'Neu', info: '<b>Gleichberechtigung</b> heißt: Frauen und Männer haben die gleichen Rechte.',
         q: 'Was galt in der Antike, was gilt heute, was damals wie heute?',
         how: 'Schiebe den Regler durch die Zeit.',
         scene: ctx => {
+          ctx.hint('Gibt es das heute noch?');
           const s = board(ctx, 420, 190, 'Ein Haus verwandelt sich vom antiken Hofhaus in ein heutiges Wohnhaus; in beiden brennt Licht');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 0, y: 160, width: 420, height: 30, fill: '#3a4a3a' }));
           const A = sv('g', {}), H = sv('g', { opacity: 0 });
@@ -2349,10 +2392,11 @@ const ALLCOURSE = [
           items: [{ t: 'Der Vater wählt den Ehepartner der Kinder aus.', a: 0 }, { t: 'Sklaven gehören zur Hausgemeinschaft.', a: 0 }, { t: 'Frauen und Männer haben vor dem Gesetz gleiche Rechte.', a: 1 }, { t: 'Es gibt viele Formen von Familie.', a: 1 }, { t: 'Die Familie sorgt für Kinder und für alte Angehörige.', a: 2 }, { t: 'Kinder lernen vieles zuerst von ihren Eltern.', a: 2 }],
           ok: 'Die Aufgabe der Familie, füreinander zu sorgen, ist geblieben. Wer bestimmt und wer welche Rechte hat, hat sich grundlegend geändert.' })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: 'Das <b>Wahlrecht</b> erlaubt, bei Wahlen abzustimmen.',
         q: 'Ordne zeitlich: der lange Weg zur Gleichberechtigung.',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Ordne nach den Jahreszahlen.');
           const s = board(ctx, 420, 170, 'Zeitleiste von 500 vor Christus bis heute mit vier Marken');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 170, fill: '#16213f' }), sv('path', { d: 'M20 110H400', stroke: '#9aa7c7', 'stroke-width': 2.5 }), sv('path', { d: 'M406 110l-9 -5v10Z', fill: '#9aa7c7' }));
           const E = [[60, '5. Jh. v. Chr.', 'Athen: Demokratie, aber nur für Männer'], [150, '1. Jh. n. Chr.', 'Rom: Die matrona ist geachtet, wählen darf sie nicht'], [330, '1918', 'Deutschland: Frauen dürfen wählen und gewählt werden'], [372, '1949', 'Grundgesetz: „Männer und Frauen sind gleichberechtigt.“']];
@@ -2367,10 +2411,11 @@ const ALLCOURSE = [
           chips: [C('a', 'Athen: Nur Männer stimmen ab'), C('r', 'Rom: geachtete matrona ohne Wahlrecht'), C('w', 'Frauenwahlrecht in Deutschland'), C('g', 'Gleichberechtigung im Grundgesetz')], want: ['a', 'r', 'w', 'g'],
           ok: 'Von der attischen Demokratie bis zum Frauenwahlrecht vergingen fast 2400 Jahre. Rechte, die uns selbstverständlich scheinen, sind jung.' })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: 'Ein <b>Wert</b> ist etwas, das uns wichtig und richtig erscheint, etwa Gerechtigkeit.',
         q: 'Wie lässt sich die Stellung der Frau in Athen und Rom fair beurteilen?',
         how: 'Miss mit zwei Maßstäben.',
         scene: ctx => {
+          ctx.hint('Ein faires Urteil sieht die Zeit damals und unsere Werte heute.');
           const s = board(ctx, 420, 180, 'Zwei Maßstäbe liegen an demselben Haus an: einer mit der Aufschrift damals, einer mit der Aufschrift heute');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }), sv('rect', { x: 150, y: 70, width: 120, height: 80, fill: '#e8dcc0', stroke: '#8a7a5a', 'stroke-width': 2 }), sv('path', { d: 'M140 72L210 40L280 72Z', fill: '#b8502a' }));
           const m1 = sv('g', { opacity: 0.25, style: 'transition:opacity .4s' }), m2 = sv('g', { opacity: 0.25, style: 'transition:opacity .4s' });
@@ -2738,6 +2783,8 @@ function start() {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   showStart();
+  const hs = /^#st=(\d+)$/.exec(location.hash);
+  if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 start();
 
