@@ -825,6 +825,40 @@ x-n{display:block;padding:.05em .12em 0}
 th x-b,.mt x-b{font-size:.88em}
 sup x-b,sub x-b{font-size:.85em;margin:0 .05em}
 </style>
+<style id="erk-stil">/* Ausprobieren mit Schieberegler (12.12.2026) */
+.erk{border:2px dashed var(--acc,var(--el));border-radius:0.75rem;background:var(--acc2,var(--el-soft));padding:0.625rem 0.875rem;color:var(--ink)}
+.erk>summary{cursor:pointer;list-style:none;font-weight:700;font-size:.8rem;line-height:1.4;letter-spacing:.14em;text-transform:uppercase;color:var(--acc,var(--el))}
+.erk>summary::-webkit-details-marker{display:none}
+.erk:not([open])>summary::after{content:' · Regler aufklappen';letter-spacing:.04em;text-transform:none;font-weight:600}
+.erk>*+*{margin-top:0.5rem}
+.erk .erk-t{margin:0.375rem 0 0}
+.erk .erk-o{margin:0.375rem 0 0;font-weight:600;line-height:1.7}
+.erk .erk-sl{display:grid;grid-template-columns:1fr auto;gap:0 .75rem;align-items:center;margin-top:.375rem}
+.erk .erk-sl input{grid-column:1/-1;width:100%;height:2rem;accent-color:var(--acc,var(--el));margin:0}
+.erk .erk-l{font-weight:600}
+.erk .erk-pick{display:flex;gap:.375rem;flex-wrap:wrap}
+.erk .erk-pick button{font:inherit;font-weight:600;font-size:.9rem;border:1.5px solid currentColor;border-radius:.5rem;background:transparent;color:inherit;padding:.25rem .75rem;cursor:pointer}
+.erk .erk-pick button[aria-pressed="true"]{background:var(--acc,var(--el));border-color:var(--acc,var(--el));color:#fff}
+.erk .erk-svg{display:block;width:100%;max-width:340px;height:auto;margin:.375rem auto 0;color:var(--ink)}
+.erk .erk-b{display:block}
+</style>
+<style id="erk-handy">/* Ausprobieren auf dem Handy kompakt (12.12.2026) */
+@media (max-width:760px){
+.erk[open]>summary,.erk details[open]>summary{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.erk .erk-t::before{content:'Ausprobieren: ';font-weight:700;letter-spacing:.04em;color:var(--acc,var(--el,#2f5fd0))}
+.erk{padding:.4rem .6rem!important;font-size:.9rem}
+.erk .erk-t{font-size:.9rem;line-height:1.35;margin-top:0!important}
+.erk>*+*{margin-top:.3rem}
+.erk input[type=range]{height:1.5rem!important;margin:0}
+.erk .erk-o,.erk .out{font-size:.9rem!important;line-height:1.45!important;margin-top:.25rem}
+.erk svg{max-height:100px;width:100%}
+.erk .erk-sl{grid-template-columns:auto minmax(0,1fr) auto;gap:0 .5rem;margin-top:.2rem}
+.erk .erk-sl input{grid-column:auto;order:2}
+.erk .erk-sl .erk-v{order:3;font-size:.85rem}
+.erk .erk-l{font-size:.85rem}
+.erk .erk-pick button{font-size:.8rem;padding:.15rem .55rem}
+}
+</style>
 </head>
 <body><div class="npm-zeile npm-start"><a class="npm-l" href="impressum.html">Impressum</a><a class="npm-l" href="datenschutz.html">Datenschutz</a></div>
 <header class="top">
@@ -1920,7 +1954,76 @@ function rolesEl(si) {
 }
 
 /* ---------- Eine Aufgabe anzeigen ---------- */
+/* ---------- Ausprobieren: Regler vor der ersten Aufgabe jeder Station (12.12.2026) ----------
+   Ohne Punkte. Geht nach der Lösung zu und bei einer falschen Antwort wieder auf. */
+const EXB = (z, n) => `<x-b><x-z>${z}</x-z><x-n>${n}</x-n></x-b>`;
+const EXN = ' ';
+const exF = x => { const s = fmtNum(Math.round(x * 100) / 100); return Math.abs(x) >= 10000 ? s.replace(/^-?\d+/, m => m.replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f')) : s; };
+function exBox(ctx, x) {
+  const d = el('details', { class: 'erk', open: '' }, el('summary', { text: 'Ausprobieren' }), el('p', { class: 'erk-t', html: T(x.t) }));
+  try { x.b(d, ctx); } catch (e) { console.error(e); }
+  ctx.ui.append(d);
+  const note = ctx.note, fin = ctx.finish;
+  ctx.note = (k, h) => { if (k === 'no' && !ctx.over) { d.open = true; h += ' Probiere es oben mit dem Regler aus.'; } note(k, h); };
+  ctx.finish = (...a) => { fin(...a); d.open = false; };
+  if (ctx.locked) d.open = false;
+}
+function exSl(d, label, vals, start, fmt, on) {
+  const rng = el('input', { type: 'range', min: 0, max: vals.length - 1, step: 1, value: Math.max(0, vals.indexOf(start)), 'aria-label': label.replace(/<[^>]+>/g, '') });
+  const out = el('b', { class: 'erk-v' }); out.innerHTML = fmt(vals[+rng.value]);
+  const upd = () => { const v = vals[+rng.value]; out.innerHTML = fmt(v); on(v); };
+  rng.addEventListener('input', upd);
+  exPut(d, el('label', { class: 'erk-sl' }, el('span', { class: 'erk-l', html: label }), out, rng));
+  return { upd, get: () => vals[+rng.value] };
+}
+function exPick(d, opts, on, sel = 0) {
+  const row = el('div', { class: 'erk-pick', role: 'group' });
+  const bs = opts.map((t, i) => { const b = el('button', { type: 'button', 'aria-pressed': String(i === sel), html: t }); b.addEventListener('click', () => { bs.forEach((x, j) => x.setAttribute('aria-pressed', String(j === i))); on(i); }); return b; });
+  bs.forEach(b => row.append(b)); exPut(d, row); return row;
+}
+/* Bedienelemente stehen über Bild und Ergebnis */
+const exPut = (d, e) => { const ref = [...d.children].find(c => c.classList.contains('erk-svg') || c.classList.contains('erk-o')); if (ref) d.insertBefore(e, ref); else d.append(e); };
+const exRange = (a, b, s) => { const r = []; for (let v = a; v <= b + 1e-9; v += s) r.push(Math.round(v * 1000) / 1000); return r; };
+const exOut = d => { const p = el('p', { class: 'erk-o' }); d.append(p); return p; };
+const exSvg = (d, w, h, lab) => { const s = sv('svg', { viewBox: `0 0 ${w} ${h}`, class: 'erk-svg', role: 'img', 'aria-label': lab }); d.append(s); return s; };
+/* waagrechter Kraft- oder Geschwindigkeitspfeil */
+const exArr = (x, y, dx, c, lab, ly = -10) => { if (Math.abs(dx) < 2) return ''; const s = Math.sign(dx), x2 = x + dx;
+  return `<path d="M${x} ${y}H${x2 - s * 9}" style="stroke:${c};stroke-width:4;fill:none"/><path d="M${x2} ${y}l${-s * 12} -7v14z" style="fill:${c}"/>` + (lab ? `<text x="${x + dx / 2}" y="${y + ly}" text-anchor="middle" style="fill:${c};font-size:12px;font-weight:700">${lab}</text>` : ''); };
+const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf6' };
+let exDone = false;
+function exAttach() { if (exDone) return; exDone = true;
+  COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
+const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+const EX = {
+  s3a: { t: '{Wähle|Wählt} die Batterie. Im Höhenmodell ist die Spannung der Höhenunterschied.', b: d => {
+    const s = exSvg(d, 300, 110, 'Höhenmodell: Batterie hebt die Ladungen, an der Lampe fallen sie wieder'), o = exOut(d);
+    exSl(d, 'Spannung der Batterie', [1.5, 3, 4.5, 6, 9], 4.5, v => exF(v) + EXN + 'V', U => { const h = U * 9.5, y0 = 100;
+      s.innerHTML = `<path d="M20 ${y0}H70V${y0 - h}H230V${y0}H280" style="fill:none;stroke:currentColor;stroke-width:2"/>` + `<path d="M70 ${y0 - 4}V${y0 - h + 10}" style="stroke:${EXC.b};stroke-width:4"/><path d="M70 ${y0 - h + 2}l-7 12h14z" style="fill:${EXC.b}"/>`
+        + `<text x="80" y="${y0 - h / 2}" style="fill:${EXC.b};font-size:12px;font-weight:700">Batterie: +${exF(U)} V</text><path d="M230 ${y0 - h + 4}V${y0 - 10}" style="stroke:${EXC.y};stroke-width:4"/><path d="M230 ${y0 - 2}l-7 -12h14z" style="fill:${EXC.y}"/><text x="222" y="${y0 - h / 2}" text-anchor="end" style="fill:${EXC.y};font-size:12px;font-weight:700">Lampe: −${exF(U)} V</text>`;
+      o.innerHTML = `Die Batterie hebt jede Ladung um ${exF(U)}${EXN}V an; an der Lampe fällt sie wieder um ${exF(U)}${EXN}V ab.`; }).upd(); } },
+  s4a: { t: 'Zwei Widerstände in Reihe an 12' + EXN + 'V. <i>R</i><sub>2</sub> = 3' + EXN + 'Ω bleibt; {stelle|stellt} <i>R</i><sub>1</sub> ein.', b: d => {
+    const s = exSvg(d, 300, 60, 'Balken für die beiden Teilspannungen'), o = exOut(d);
+    exSl(d, '<i>R</i><sub>1</sub>', [1, 2, 3, 5, 9], 3, v => v + EXN + 'Ω', R => { const U1 = 12 * R / (R + 3), U2 = 12 - U1;
+      s.innerHTML = exBar(6, U1 * 15, EXC.b, '<tspan>U₁</tspan>', exF(U1) + ' V') + exBar(34, U2 * 15, EXC.y, 'U₂', exF(U2) + ' V');
+      o.innerHTML = `${exF(U1)}${EXN}V + ${exF(U2)}${EXN}V = 12${EXN}V. Der größere Widerstand bekommt die größere Teilspannung.`; }).upd(); } },
+  s5a: { t: '{Stelle|Stellt} Spannung und Stromstärke ein.', b: d => {
+    const s = exSvg(d, 300, 32, 'Balken für die Leistung'), o = exOut(d); let U = 3, I = 1;
+    const show = () => { const P = U * I; s.innerHTML = exBar(8, P * 2.9, EXC.y, 'Leistung', exF(P) + ' W'); o.innerHTML = `<i>P</i> = <i>U</i> · <i>I</i> = ${exF(U)}${EXN}V · ${exF(I)}${EXN}A = ${exF(P)}${EXN}W`; };
+    exSl(d, 'Spannung <i>U</i>', [1.5, 3, 12, 24], U, v => exF(v) + EXN + 'V', v => { U = v; show(); });
+    exSl(d, 'Stromstärke <i>I</i>', [0.25, 0.5, 1, 2], I, v => exF(v) + EXN + 'A', v => { I = v; show(); });
+    show(); } },
+  s6a: { t: 'Ein Gerät nimmt 100' + EXN + 'W auf. {Stelle|Stellt} ein, wie viel davon genutzt wird.', b: d => {
+    const s = exSvg(d, 300, 60, 'Balken für genutzte Leistung und Wärme'), o = exOut(d);
+    exSl(d, 'genutzt', [5, 10, 25, 40, 90], 25, v => v + EXN + 'W', P => {
+      s.innerHTML = exBar(6, P * 1.5, EXC.g, 'genutzt', P + ' W') + exBar(34, (100 - P) * 1.5, EXC.r, 'Wärme, ungenutzt', (100 - P) + ' W');
+      o.innerHTML = `Wirkungsgrad η = ${EXB(P + EXN + 'W', '100' + EXN + 'W')} = ${P}${EXN}%. Die Energie geht nicht verloren, sie wird zu Wärme.`; }).upd(); } },
+  s7a: { t: 'Wo zählt das Stromstärke-Messgerät alle Ladungen? {Probiere|Probiert} beide Anschlüsse.', b: d => {
+    const o = exOut(d), T2 = ['Jede Ladung, die durch die Lampe fließt, fließt auch durch das Messgerät: Es zählt alle. Die Lampe leuchtet wie vorher.',
+      'Das Messgerät hat kaum Widerstand. Fast alle Ladungen nehmen den Weg durch das Messgerät statt durch die Lampe: Die Lampe geht fast aus, und gezählt wird etwas anderes.'];
+    exPick(d, ['in der Leitung (in Reihe)', 'neben der Lampe (parallel)'], i => { o.textContent = T2[i]; }); o.textContent = T2[0]; } },
+};
 function showStep(si, pi) {
+  exAttach();
   teardown();
   const st = COURSE[si], step = st.steps[pi];
   if (TEACHER) { delete S.res[step.id]; window.__lastO = null; }
