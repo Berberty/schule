@@ -1921,16 +1921,27 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
+const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   b3a: { t: 'Ein Wagen startet bei 6' + EXN + 'm. {Stelle|Stellt} seine Geschwindigkeit ein und {sieh|seht} den Graphen der ersten 4' + EXN + 's an.', b: d => {
-    const s = exSvg(d, 300, 150, 'Zeit-Ort-Diagramm und Fahrbahn'), o = exOut(d), X = t => 30 + t * 60, Y = x => 110 - x * 8;
+    const s = exSvg(d, 300, 150, 'Zeit-Ort-Diagramm und Fahrbahn mit Wagen'), o = exOut(d), X = t => 34 + t * 62, Y = x => 108 - x * 7.6;
+    const car = (x, c, op) => `<g style="opacity:${op}"><rect x="${x - 12}" y="128" width="24" height="10" rx="3" style="fill:${c}"/><circle cx="${x - 6}" cy="140" r="3" style="fill:currentColor"/><circle cx="${x + 6}" cy="140" r="3" style="fill:currentColor"/></g>`;
     exSl(d, 'Geschwindigkeit', [-1.5, -1, -0.5, 0, 0.5, 1, 1.5], 1, v => (v < 0 ? '−' + exF(-v) : exF(v)) + EXN + 'm/s', v => { const e = 6 + 4 * v;
-      let g = `<path d="M30 10V110H280" style="fill:none;stroke:currentColor"/><text x="34" y="14" style="fill:currentColor;font-size:11px">x in m</text><text x="280" y="106" text-anchor="end" style="fill:currentColor;font-size:11px">t in s</text>`;
-      [0, 6, 12].forEach(x => g += `<text x="25" y="${Y(x) + 4}" text-anchor="end" style="fill:currentColor;font-size:10px">${x}</text>`);
-      [1, 2, 3, 4].forEach(t => g += `<path d="M${X(t)} 110v4" style="stroke:currentColor"/><text x="${X(t)}" y="124" text-anchor="middle" style="fill:currentColor;font-size:10px">${t}</text>`);
-      g += `<path d="M${X(0)} ${Y(6)}L${X(4)} ${Y(e)}" style="stroke:${EXC.b};stroke-width:3"/>`;
-      g += `<path d="M30 140H270" style="stroke:currentColor;opacity:.4"/><rect x="${30 + 6 * 20 - 7}" y="133" width="14" height="8" style="fill:currentColor;opacity:.3"/><rect x="${30 + e * 20 - 7}" y="133" width="14" height="8" style="fill:${EXC.b}"/>`;
+      let g = '';
+      for (let t = 1; t <= 4; t++) g += `<path d="M${X(t)} 14V108" style="stroke:currentColor;opacity:.12"/>` + exT(X(t), 120, t, 'text-anchor:middle;font-size:10px');
+      [0, 3, 6, 9, 12].forEach(x => g += `<path d="M34 ${Y(x)}H282" style="stroke:currentColor;opacity:.12"/>` + exT(28, Y(x) + 4, x, 'text-anchor:end;font-size:10px'));
+      g += `<path d="M34 10V108H286" style="fill:none;stroke:currentColor;stroke-width:1.5"/>` + exT(38, 12, 'x in m', 'font-size:10px') + exT(286, 104, 't in s', 'text-anchor:end;font-size:10px');
+      g += `<path d="M${X(0)} ${Y(6)}L${X(4)} ${Y(e)}" style="stroke:${EXC.b};stroke-width:3.5;stroke-linecap:round"/><circle cx="${X(4)}" cy="${Y(e)}" r="5" style="fill:${EXC.b}"/>`;
+      g += `<path d="M34 144H282" style="stroke:currentColor;opacity:.4"/>` + car(34 + 6 * 20.7, EXG, 0.5) + car(34 + e * 20.7, EXC.b, 1);
       s.innerHTML = g; o.innerHTML = `Ort nach 4${EXN}s: ${exF(e)}${EXN}m. Unten: grau der Start, blau der Wagen nach 4${EXN}s.`; }).upd(); } },
 };
 function showStep(si, pi) {

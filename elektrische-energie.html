@@ -2041,34 +2041,61 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
+const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   s3a: { t: '{Wähle|Wählt} die Batterie. Im Höhenmodell ist die Spannung der Höhenunterschied.', b: d => {
-    const s = exSvg(d, 300, 110, 'Höhenmodell: Batterie hebt die Ladungen, an der Lampe fallen sie wieder'), o = exOut(d);
-    exSl(d, 'Spannung der Batterie', [1.5, 3, 4.5, 6, 9], 4.5, v => exF(v) + EXN + 'V', U => { const h = U * 9.5, y0 = 100;
-      s.innerHTML = `<path d="M20 ${y0}H70V${y0 - h}H230V${y0}H280" style="fill:none;stroke:currentColor;stroke-width:2"/>` + `<path d="M70 ${y0 - 4}V${y0 - h + 10}" style="stroke:${EXC.b};stroke-width:4"/><path d="M70 ${y0 - h + 2}l-7 12h14z" style="fill:${EXC.b}"/>`
-        + `<text x="80" y="${y0 - h / 2}" style="fill:${EXC.b};font-size:12px;font-weight:700">Batterie: +${exF(U)} V</text><path d="M230 ${y0 - h + 4}V${y0 - 10}" style="stroke:${EXC.y};stroke-width:4"/><path d="M230 ${y0 - 2}l-7 -12h14z" style="fill:${EXC.y}"/><text x="222" y="${y0 - h / 2}" text-anchor="end" style="fill:${EXC.y};font-size:12px;font-weight:700">Lampe: −${exF(U)} V</text>`;
-      o.innerHTML = `Die Batterie hebt jede Ladung um ${exF(U)}${EXN}V an; an der Lampe fällt sie wieder um ${exF(U)}${EXN}V ab.`; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Höhenmodell: Batterie hebt die Ladungen, an der Lampe fallen sie wieder'), o = exOut(d);
+    exSl(d, 'Spannung der Batterie', [1.5, 3, 4.5, 6, 9], 4.5, v => exF(v) + EXN + 'V', U => { const h = U * 9.5, y0 = 108, yt = y0 - h;
+      let g = `<path d="M50 ${y0}H250M50 ${yt}H250" style="stroke:currentColor;stroke-width:3;opacity:.7"/><rect x="38" y="${yt}" width="24" height="${h}" rx="3" style="fill:${EXC.b};opacity:.85"/>` + exA(50, y0 - 6, 50, yt + 8, '#fff', 3);
+      g += `<path d="M250 ${yt}V${y0}" style="stroke:${EXC.y};stroke-width:3;stroke-dasharray:4 4"/><circle cx="250" cy="${(yt + y0) / 2}" r="${10 + U}" style="fill:${EXC.y};opacity:.25"/><circle cx="250" cy="${(yt + y0) / 2}" r="9" style="fill:${EXC.y}"/>`;
+      for (let k = 0; k < 5; k++) g += exQ(80 + k * 34, yt, 5, EXC.b, '') + exQ(80 + k * 34, y0, 5, EXC.b, '');
+      g += exT(68, yt + h / 2 + 4, '+' + exF(U) + ' V', `fill:${EXC.b};font-weight:700;font-size:11px`) + exT(238, (yt + y0) / 2 + 4, '−' + exF(U) + ' V', `text-anchor:end;fill:${EXC.y};font-weight:700;font-size:11px`) + exT(50, 120, 'Batterie', 'text-anchor:middle;font-size:9px;opacity:.7') + exT(250, 120, 'Lampe', 'text-anchor:middle;font-size:9px;opacity:.7');
+      s.innerHTML = g; o.innerHTML = `Die Batterie hebt jede Ladung um ${exF(U)}${EXN}V an; an der Lampe fällt sie wieder um ${exF(U)}${EXN}V ab.`; }).upd(); } },
   s4a: { t: 'Zwei Widerstände in Reihe an 12' + EXN + 'V. <i>R</i><sub>2</sub> = 3' + EXN + 'Ω bleibt; {stelle|stellt} <i>R</i><sub>1</sub> ein.', b: d => {
-    const s = exSvg(d, 300, 60, 'Balken für die beiden Teilspannungen'), o = exOut(d);
-    exSl(d, '<i>R</i><sub>1</sub>', [1, 2, 3, 5, 9], 3, v => v + EXN + 'Ω', R => { const U1 = 12 * R / (R + 3), U2 = 12 - U1;
-      s.innerHTML = exBar(6, U1 * 15, EXC.b, '<tspan>U₁</tspan>', exF(U1) + ' V') + exBar(34, U2 * 15, EXC.y, 'U₂', exF(U2) + ' V');
-      o.innerHTML = `${exF(U1)}${EXN}V + ${exF(U2)}${EXN}V = 12${EXN}V. Der größere Widerstand bekommt die größere Teilspannung.`; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Reihenschaltung und Aufteilung der Spannung'), o = exOut(d);
+    exSl(d, '<i>R</i><sub>1</sub>', [1, 2, 3, 5, 9], 3, v => v + EXN + 'Ω', R => { const U1 = 12 * R / (R + 3), U2 = 12 - U1, w1 = 14 + R * 6, w2 = 14 + 18;
+      let g = `<path d="M30 28V14H${150 - w1 - 10}M${150 - 10} 14H${170}M${170 + w2} 14H270V58H30V40" style="fill:none;stroke:currentColor;stroke-width:2.5"/>`;
+      g += `<rect x="${150 - w1 - 10}" y="6" width="${w1}" height="16" rx="3" style="fill:${EXC.b}"/><rect x="170" y="6" width="${w2}" height="16" rx="3" style="fill:${EXC.y}"/>` + exT(150 - 10 - w1 / 2, 36, R + ' Ω', 'text-anchor:middle;font-size:11px') + exT(170 + w2 / 2, 36, '3 Ω', 'text-anchor:middle;font-size:11px');
+      g += `<path d="M18 28H42M24 40H36" style="stroke:currentColor;stroke-width:3"/>` + exT(48, 38, '12 V', 'font-size:11px;font-weight:700');
+      const W = 240, a = U1 / 12 * W; g += `<rect x="30" y="84" width="${a}" height="22" style="fill:${EXC.b}"/><rect x="${30 + a}" y="84" width="${W - a}" height="22" style="fill:${EXC.y}"/>`;
+      g += exT(30 + a / 2, 99, exF(U1) + ' V', 'text-anchor:middle;fill:#fff;font-weight:700;font-size:11px') + exT(30 + a + (W - a) / 2, 99, exF(U2) + ' V', 'text-anchor:middle;fill:#222;font-weight:700;font-size:11px');
+      s.innerHTML = g; o.innerHTML = `${exF(U1)}${EXN}V + ${exF(U2)}${EXN}V = 12${EXN}V. Der größere Widerstand bekommt die größere Teilspannung.`; }).upd(); } },
   s5a: { t: '{Stelle|Stellt} Spannung und Stromstärke ein.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die Leistung'), o = exOut(d); let U = 3, I = 1;
-    const show = () => { const P = U * I; s.innerHTML = exBar(8, P * 2.9, EXC.y, 'Leistung', exF(P) + ' W'); o.innerHTML = `<i>P</i> = <i>U</i> · <i>I</i> = ${exF(U)}${EXN}V · ${exF(I)}${EXN}A = ${exF(P)}${EXN}W`; };
+    const s = exSvg(d, 300, 120, 'Lampe und Leistung als Fläche'), o = exOut(d); let U = 3, I = 1;
+    const show = () => { const P = U * I, r = 8 + Math.sqrt(P) * 5; let g = `<circle cx="70" cy="56" r="${r + 10}" style="fill:${EXC.y};opacity:.12"/><circle cx="70" cy="56" r="${r}" style="fill:${EXC.y};opacity:.3"/><circle cx="70" cy="56" r="12" style="fill:${EXC.y}"/><rect x="63" y="68" width="14" height="12" rx="2" style="fill:${EXG}"/>`;
+      const X = u => 160 + u * 5, Y = i => 108 - i * 44; g += `<path d="M160 12V108H290" style="fill:none;stroke:currentColor;stroke-width:1.5"/>` + exT(290, 120, 'U in V', 'text-anchor:end;font-size:10px') + exT(164, 12, 'I in A', 'font-size:10px');
+      g += `<rect x="160" y="${Y(I)}" width="${X(U) - 160}" height="${108 - Y(I)}" style="fill:${EXC.y};opacity:.8"/>` + exT(160 + (X(U) - 160) / 2, (Y(I) + 108) / 2 + 4, (X(U) - 160 > 30 && 108 - Y(I) > 14) ? exF(P) + ' W' : '', 'text-anchor:middle;fill:#222;font-weight:700;font-size:11px');
+      s.innerHTML = g; o.innerHTML = `<i>P</i> = <i>U</i> · <i>I</i> = ${exF(U)}${EXN}V · ${exF(I)}${EXN}A = ${exF(P)}${EXN}W`; };
     exSl(d, 'Spannung <i>U</i>', [1.5, 3, 12, 24], U, v => exF(v) + EXN + 'V', v => { U = v; show(); });
     exSl(d, 'Stromstärke <i>I</i>', [0.25, 0.5, 1, 2], I, v => exF(v) + EXN + 'A', v => { I = v; show(); });
     show(); } },
   s6a: { t: 'Ein Gerät nimmt 100' + EXN + 'W auf. {Stelle|Stellt} ein, wie viel davon genutzt wird.', b: d => {
-    const s = exSvg(d, 300, 60, 'Balken für genutzte Leistung und Wärme'), o = exOut(d);
-    exSl(d, 'genutzt', [5, 10, 25, 40, 90], 25, v => v + EXN + 'W', P => {
-      s.innerHTML = exBar(6, P * 1.5, EXC.g, 'genutzt', P + ' W') + exBar(34, (100 - P) * 1.5, EXC.r, 'Wärme, ungenutzt', (100 - P) + ' W');
-      o.innerHTML = `Wirkungsgrad η = ${EXB(P + EXN + 'W', '100' + EXN + 'W')} = ${P}${EXN}%. Die Energie geht nicht verloren, sie wird zu Wärme.`; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Energieflussbild'), o = exOut(d);
+    exSl(d, 'genutzt', [5, 10, 25, 40, 90], 25, v => v + EXN + 'W', P => { const k = 0.7, a = P * k, b = (100 - P) * k, y0 = 18;
+      let g = `<rect x="10" y="${y0}" width="100" height="70" style="fill:${EXC.b};opacity:.8"/>` + exT(60, y0 + 39, '100 W', 'text-anchor:middle;fill:#fff;font-weight:700');
+      g += `<path d="M110 ${y0}H280V${y0 + a}H110Z" style="fill:${EXC.g};opacity:.85"/>`;
+      g += `<path d="M110 ${y0 + a}C170 ${y0 + a} 170 ${y0 + a + 26} 220 ${y0 + a + 26}V${y0 + a + 26 + b}C170 ${y0 + a + 26 + b} 170 ${y0 + 70} 110 ${y0 + 70}Z" style="fill:${EXC.r};opacity:.8"/>`;
+      g += (a >= 14 ? exT(276, y0 + a / 2 + 4, 'genutzt ' + P + ' W', 'text-anchor:end;fill:#fff;font-weight:700;font-size:11px') : exT(280, y0 - 4, 'genutzt ' + P + ' W', `text-anchor:end;fill:${EXC.g};font-weight:700;font-size:11px`)) + exT(226, y0 + a + 26 + b / 2 + 4, 'Wärme ' + (100 - P) + ' W', `fill:${EXC.r};font-weight:700;font-size:11px`);
+      s.innerHTML = g; o.innerHTML = `Wirkungsgrad η = ${EXB(P + EXN + 'W', '100' + EXN + 'W')} = ${P}${EXN}%. Die Energie geht nicht verloren, sie wird zu Wärme.`; }).upd(); } },
   s7a: { t: 'Wo zählt das Stromstärke-Messgerät alle Ladungen? {Probiere|Probiert} beide Anschlüsse.', b: d => {
-    const o = exOut(d), T2 = ['Jede Ladung, die durch die Lampe fließt, fließt auch durch das Messgerät: Es zählt alle. Die Lampe leuchtet wie vorher.',
+    const s = exSvg(d, 300, 120, 'Stromkreis mit Lampe und Messgerät'), o = exOut(d), T2 = ['Jede Ladung, die durch die Lampe fließt, fließt auch durch das Messgerät: Es zählt alle. Die Lampe leuchtet wie vorher.',
       'Das Messgerät hat kaum Widerstand. Fast alle Ladungen nehmen den Weg durch das Messgerät statt durch die Lampe: Die Lampe geht fast aus, und gezählt wird etwas anderes.'];
-    exPick(d, ['in der Leitung (in Reihe)', 'neben der Lampe (parallel)'], i => { o.textContent = T2[i]; }); o.textContent = T2[0]; } },
+    const meter = (x, y) => `<circle cx="${x}" cy="${y}" r="13" style="fill:#16213f;stroke:currentColor;stroke-width:2.5"/>` + exT(x, y + 5, 'A', 'text-anchor:middle;font-weight:700;font-size:13px');
+    const lamp = (x, y, on) => (on ? `<circle cx="${x}" cy="${y}" r="22" style="fill:${EXC.y};opacity:.25"/>` : '') + `<circle cx="${x}" cy="${y}" r="12" style="fill:${on ? EXC.y : '#3a4258'};stroke:currentColor;stroke-width:2"/><path d="M${x - 8} ${y - 8}l16 16M${x + 8} ${y - 8}l-16 16" style="stroke:currentColor;stroke-width:1.5"/>`;
+    const draw = i => { let g = `<path d="M30 60V20H270V100H30V60" style="fill:none;stroke:currentColor;stroke-width:2.5"/><path d="M22 54H38M25 64H35" style="stroke:currentColor;stroke-width:3"/>`;
+      if (!i) g += meter(150, 20) + lamp(270, 60, 1);
+      else g += lamp(270, 60, 0) + `<path d="M270 34H214V86H270" style="fill:none;stroke:${EXC.r};stroke-width:2.5"/>` + meter(214, 60);
+      s.innerHTML = g; o.textContent = T2[i]; };
+    exPick(d, ['in der Leitung (in Reihe)', 'neben der Lampe (parallel)'], draw); draw(0); } },
 };
 function showStep(si, pi) {
   exAttach();
