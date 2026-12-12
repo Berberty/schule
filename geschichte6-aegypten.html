@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2149,6 +2149,40 @@ function geh(g, t, w = 7) {
   const ph = (t % 1 + 1) % 1, fuss = q => q < 0.5 ? w * (1 - 4 * q) : w * (-1 + 4 * (q - 0.5)), hub = q => q < 0.5 ? 0 : 2.6 * Math.sin((q - 0.5) * 2 * Math.PI);
   const qB = (ph + 0.5) % 1, aF = fuss(ph), aB = fuss(qB);
   return g.pose({ hip: [0, -50.2 + 0.7 * Math.abs(Math.cos(ph * 2 * Math.PI))], ankleF: aF, ankleB: aB, liftF: hub(ph), liftB: hub(qB), wristF: [2 - aF * 0.8, -49], wristB: [1 - aB * 0.8, -49] });
+}
+/* Ötzi: Mantel aus hellen und dunklen Fellstreifen bis zum Knie, Beinlinge und Schuhe aus Leder, Fellmütze (nach den Funden im Südtiroler Archäologiemuseum) */
+function oetzi() {
+  const sk = '#c8905a', g = antik('#8a6a48', { lang: 1, rock: '#8a6a48', guertel: '#4a3420', borte: '#6a5038', bart: '#2e2016', hairC: '#2e2016', skin: sk, erw: 1, schuh: '#5a3a20' }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = sv('g', {}); [-6, -2, 2, 6].forEach((x, i) => st.append(sv('path', { d: `M${x - 1.6} -79V-36.4H${x + 1.6}V-79Z`, fill: i % 2 ? '#c8a878' : '#5a4230', opacity: 0.55 })));
+  G.insertBefore(st, [...G.children].find(e => e.tagName === 'path' && (e.getAttribute('d') || '').startsWith('M-10.3 -54.6')) || null);
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head) { head.append(sv('path', { d: 'M-6.8 -92.4C-7.4 -100.4 -3.8 -104 0 -104C3.8 -104 7.4 -100.4 6.8 -92.4C2.4 -94 -2.4 -94 -6.8 -92.4Z', fill: '#5a3a22' }), sv('path', { d: 'M-5 -96l-.6 -1.4M-2.4 -99l-.4 -1.6M.6 -100.4l.2 -1.6M3.4 -98.8l.6 -1.4M5.4 -95.6l.8 -1.2', stroke: '#7a5636', 'stroke-width': .5, 'stroke-linecap': 'round' }), sv('path', { d: 'M-6.8 -92.4C-2.4 -94 2.4 -94 6.8 -92.4L6.6 -91.4C2.4 -92.8 -2.4 -92.8 -6.6 -91.4Z', fill: '#3a2414' })); }
+  /* Beinlinge aus Ziegenleder über den nackten Beinen, von unter dem Mantel bis zum Schuh */
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
+    sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
+  g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
+  return g;
 }
 
 BLOCKS = ['Der Mensch und seine Geschichte', 'Ägypten', 'Die griechische Antike', 'Menschen machen Geschichte', 'Das Imperium Romanum', 'Von der Antike zum Mittelalter', 'Leben in der Familie'];
@@ -2176,10 +2210,11 @@ const ALLCOURSE = [
   {
     block: 1, title: 'Ein Geschenk des Nils', sub: 'G6 2',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Der <b>Nil</b> ist ein großer Fluss, der von Süden nach Norden durch Ägypten fließt. Eine <b>Wüste</b> ist ein Gebiet, in dem es fast nie regnet.',
         q: 'Ägypten besteht fast ganz aus Wüste. Wo lebten die Menschen?',
         how: 'Tippe auf das grüne Land und auf die Wüste.',
         scene: ctx => {
+          ctx.hint('Wo gibt es in der Wüste Wasser?');
           const s = board(ctx, 420, 240, 'Karte Ägyptens: gelbbraune Wüste, mittendurch der Nil mit einem schmalen grünen Streifen, im Norden das grüne Delta');
           const m = aegyptenKarte(ctx, s, { orte: ['Memphis', 'Theben'] }); nordpfeil(s, 30, 40);
           const w = sv('rect', { x: 0, y: 40, width: 220, height: 200, fill: 'transparent' }); s.insertBefore(w, m.fl);
@@ -2190,10 +2225,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'am Nil, im schmalen Streifen fruchtbaren Landes', ok: 1 }, { t: 'gleichmäßig verteilt über das ganze Land', fb: 'In der Wüste gibt es kaum Wasser. Dort lässt sich nicht leben.' }, { t: 'an der Küste des Roten Meeres', fb: 'Dort ist es trocken und heiß. Das Leben spielte sich am Fluss ab.' }],
           ok: 'Fast alle Ägypter lebten auf einem Streifen von wenigen Kilometern Breite links und rechts des Nils und im Delta.' })
       },
-      { id: 'a1', pts: 2,
+      { id: 'a1', pts: 2, infoT: 'Neu', info: 'Eine <b>Geschichtskarte</b> zeigt ein Gebiet zu einer bestimmten Zeit.',
         q: 'Eine Geschichtskarte liest man mit festen Fragen. Welche Frage beantwortet welcher Teil der Karte?',
         how: 'Tippe auf die Teile der Karte.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Teile der Karte und lies, wozu sie dienen.');
           const s = board(ctx, 420, 240, 'Geschichtskarte Ägyptens mit Titel, Legende, Maßstab und Nordpfeil');
           const m = aegyptenKarte(ctx, s, { orte: ['Memphis', 'Theben', 'Assuan'], namen: false });
           const T = sv('g', {}); T.append(sv('rect', { x: 8, y: 8, width: 176, height: 26, rx: 5, fill: '#0e1530', stroke: '#3a4a80' })); tx(T, 96, 26, 'Ägypten um 2500 v. Chr.', 'y sm'); s.append(T);
@@ -2212,10 +2248,11 @@ const ALLCOURSE = [
           pairs: [['Titel', 'Was zeigt die Karte, zu welcher Zeit?'], ['Legende', 'Was bedeuten Farben und Zeichen?'], ['Maßstab', 'Wie groß sind die Entfernungen?'], ['Nordpfeil', 'Wo ist Norden?']],
           ok: 'Mit diesen vier Fragen erschließt man jede Geschichtskarte. Eine Frage kommt noch dazu: Was fällt auf?' })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: 'Der <b>Maßstab</b> zeigt, welche Strecke in Wirklichkeit einem Abschnitt auf der Karte entspricht.',
         q: 'Ein Abschnitt des Maßstabs steht für 125 km. Wie weit ist Theben ungefähr von Memphis entfernt (Luftlinie)?',
         how: 'Lege den Maßstab an.',
         scene: ctx => {
+          ctx.hint('Zähle die Abschnitte zwischen den Städten und rechne mal 125.');
           const s = board(ctx, 420, 240, 'Karte Ägyptens; zwischen Memphis und Theben werden Maßstabs-Abschnitte zu je 125 Kilometern angelegt');
           aegyptenKarte(ctx, s, { orte: ['Memphis', 'Theben'] }); fachMarke(s, 6, 6, 'Geographie 5 · Maßstab');
           s.append(sv('rect', { x: 300, y: 206, width: 112, height: 28, rx: 5, fill: '#0e1530', stroke: '#3a4a80' }), sv('path', { d: 'M310 224h27', stroke: '#ffc52e', 'stroke-width': 4 })); tx(s, 378, 228, '= 125 km', 'sm');
@@ -2229,10 +2266,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Entfernung', post: 'km', v: 500, tol: 0, nopm: true, diag: v => v === 129 ? 'Hier wurde addiert. Vier Abschnitte zu je 125 km.' : v === 125 ? 'Das ist nur ein Abschnitt.' : null,
           ok: `${Z('4 · 125 km = 500 km')}. Auf dem Nil ist der Weg länger, weil der Fluss Bögen macht.` })
       },
-      { id: 'a3e', pts: 1, ein: 1,
+      { id: 'a3e', pts: 1, ein: 1, infoT: 'Neu', info: 'Jedes Jahr trat der Nil über seine Ufer und <b>überschwemmte</b> die Felder.',
         q: 'Die Ägypter nannten ihr Land „Kemet“, das schwarze Land. Warum?',
         how: 'Fahre mit dem Regler durch das Jahr.',
         scene: ctx => {
+          ctx.hint('Was blieb auf den Feldern zurück, wenn das Wasser abfloss?');
           const s = board(ctx, 420, 200, 'Querschnitt durch das Niltal: Im Sommer steigt der Fluss über die Felder, beim Rückgang bleibt schwarzer Schlamm liegen');
           const set = niltal(ctx, s), MO = ['Juli', 'August', 'September', 'Oktober', 'November', 'Dezember', 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni'];
           slider(ctx, { label: 'Monat', min: 0, max: 11, step: 1, value: 0, fmt: v => MO[v], on: v => { set(v); ctx.cap(v === 3 || v === 4 ? 'Das Wasser geht zurück. Eine dunkle Schicht bleibt auf den Feldern.' : ''); } }); set(0);
@@ -2241,10 +2279,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Nach der Überschwemmung blieb fruchtbarer schwarzer Schlamm auf den Feldern zurück.', ok: 1 }, { t: 'Die Menschen bemalten ihre Häuser schwarz.', fb: 'Achte auf die Felder, nachdem das Wasser zurückgeht.' }, { t: 'Nachts war es im Land sehr dunkel.', fb: 'Das galt überall. Kemet meint den Boden.' }],
           ok: 'Der Schlamm düngte die Felder jedes Jahr neu. Die Wüste hieß dagegen „Deschret“, das rote Land.' })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: 'Eine <b>Jahreszeit</b> ist ein Abschnitt des Jahres mit eigenem Wetter und eigener Arbeit.',
         q: 'Das ägyptische Jahr hatte drei Jahreszeiten. Ordne zu.',
         how: 'Tippe auf die Jahreszeiten.',
         scene: ctx => {
+          ctx.hint('Erst Wasser, dann Saat, dann Ernte.');
           const s = board(ctx, 420, 200, 'Querschnitt durch das Niltal in drei Jahreszeiten: Überschwemmung, Aussaat und Wachstum, Ernte');
           const set = niltal(ctx, s);
           sbtn(ctx, 'Achet', () => { set(2); ctx.cap('Achet, ab Juli: Das Wasser steigt.'); });
@@ -2257,10 +2296,11 @@ const ALLCOURSE = [
           pairs: [['Achet', 'Überschwemmung: Die Felder stehen unter Wasser.'], ['Peret', 'Aussaat: Das Wasser geht zurück, die Saat keimt.'], ['Schemu', 'Ernte: Das Getreide ist reif, der Boden trocknet.']],
           ok: 'Der Nil bestimmte den Takt des ganzen Jahres. Während der Überschwemmung hatten die Bauern Zeit für andere Arbeiten, etwa auf den Baustellen des Pharaos.' })
       },
-      { id: 'a4', pts: 2,
+      { id: 'a4', pts: 2, infoT: 'Neu', info: 'Ein <b>Kanal</b> ist ein gegrabener Wasserlauf. Ein <b>Hebel</b> ist eine Stange, mit der man Lasten leichter hebt.',
         q: 'Auch höher gelegene Felder brauchten Wasser. Wie kam es dorthin?',
         how: 'Schöpfe Wasser mit dem Schaduf.',
         scene: ctx => {
+          ctx.hint('Strom gab es nicht. Womit hob man Wasser an?');
           const s = board(ctx, 420, 200, 'Ein Schaduf: ein Hebelbalken mit Eimer auf der einen und Gegengewicht auf der anderen Seite hebt Wasser aus dem Fluss in einen Kanal');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: linDef(s, gid('t'), '#2a3a70', '#4a5a90') }));
           s.append(sv('path', { d: 'M0 140H130V200H0Z', fill: '#3a6ad0' }), sv('path', { d: 'M130 110H420V200H130Z', fill: '#8a6a44' }), sv('path', { d: 'M250 110H330V126H250Z', fill: '#2a2218' }));
@@ -2283,10 +2323,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'mit Schöpfgeräten wie dem Schaduf, einem Hebel mit Gegengewicht, und über Kanäle', ok: 1 }, { t: 'mit elektrischen Pumpen', fb: 'Elektrischen Strom gab es erst rund 4500 Jahre später.' }, { t: 'Man wartete einfach auf Regen.', fb: 'In Ägypten regnet es fast nie. Alles Wasser kommt aus dem Nil.' }],
           ok: 'Das Gegengewicht nimmt einen großen Teil der Last ab. Kanäle und Dämme mussten gemeinsam gebaut und gepflegt werden: eine Aufgabe für einen gut geordneten Staat.' })
       },
-      { id: 'a5', pts: 2,
+      { id: 'a5', pts: 2, infoT: 'Neu', info: '<b>Herodot</b> war ein griechischer Geschichtsschreiber.',
         q: 'Um 450 v. Chr. bereiste der Grieche Herodot Ägypten. Er schrieb, Ägypten sei „ein Geschenk des Flusses“. Was meinte er damit?',
         how: 'Lass das griechische Schiff ankommen.',
         scene: ctx => {
+          ctx.hint('Was wäre Ägypten ohne den Nil?');
           const s = board(ctx, 420, 200, 'Ein griechisches Schiff mit Augen am Bug segelt auf das grüne Nildelta zu; eine Schriftrolle öffnet sich');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#14306a' }));
           s.append(sv('path', { d: 'M150 200L260 110L370 200Z', fill: '#3f7a3a' }), sv('path', { d: 'M260 110V200M260 110L200 200M260 110L320 200', stroke: '#5a9cff', 'stroke-width': 2.4 }), sv('path', { d: 'M0 200V170L150 200Z M420 200V170L370 200Z', fill: '#7a6640' }));
@@ -2308,10 +2349,11 @@ const ALLCOURSE = [
   {
     block: 1, title: 'Pharao und Gesellschaft', sub: 'G6 2',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>König</b> ist der Herrscher eines Landes.',
         q: 'Den König Ägyptens nennen wir Pharao. Das Wort bedeutete ursprünglich …',
         how: 'Tippe auf das Gebäude.',
         scene: ctx => {
+          ctx.hint('Das Wort meinte zuerst einen Ort, an dem der König lebte.');
           const s = board(ctx, 420, 190, 'Ein großer Palast mit Säulen, Fahnenmasten und einem Tor');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: linDef(s, gid('t'), '#1a2a5c', '#3a4a80') }), sv('rect', { x: 0, y: 168, width: 420, height: 22, fill: '#a88a5a' }));
           const pal = sv('g', {}); pal.append(sv('path', { d: 'M70 168V70L100 60H320L350 70V168Z', fill: '#d8c08a', stroke: '#8a6a3a', 'stroke-width': 2 }), sv('path', { d: 'M70 70H350', stroke: '#2a5aa0', 'stroke-width': 6 }), sv('path', { d: 'M70 80H350', stroke: '#c0304a', 'stroke-width': 3 }));
@@ -2327,10 +2369,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: '„großes Haus“, also den Palast', ok: 1 }, { t: '„Sohn der Sonne“', fb: 'Diesen Titel trug der König auch, aber das Wort Pharao meint etwas anderes.' }, { t: '„Krieger“', fb: 'Achte auf das Bild: ein Gebäude.' }],
           ok: 'Wie bei uns „das Weiße Haus“ für den Präsidenten der USA steht, stand das „große Haus“ für den König selbst.' })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: 'Eine <b>Gesellschaft</b> sind alle Menschen, die in einem Land zusammenleben.',
         q: 'Die Gesellschaft Ägyptens war wie eine Pyramide aufgebaut. Ordne von oben nach unten.',
         how: 'Tippe auf die Schichten der Pyramide.',
         scene: ctx => {
+          ctx.hint('Ganz oben steht einer, ganz unten die meisten.');
           const s = board(ctx, 420, 210, 'Eine Pyramide aus vier Schichten mit Zeichen: Krone, Schreibpalette, Werkzeug, Hacke mit Ähre');
           const L = [[0, '#ffc52e', 'Pharao: Herr über Land und Menschen, einer allein.'], [1, '#a58bff', 'Priester und Beamte: wenige, gebildet und mächtig.'], [2, '#5aa2ff', 'Handwerker, Händler, Soldaten.'], [3, '#5fd17a', 'Bauern: die allermeisten Menschen.']];
           const G = L.map(([i, c, n]) => { const y0 = 20 + i * 45, y1 = y0 + 43, hw0 = 30 + i * 45, hw1 = 30 + (i + 1) * 45; const g = sv('g', {}), p = sv('path', { d: `M${210 - hw0} ${y0}H${210 + hw0}L${210 + hw1} ${y1}H${210 - hw1}Z`, fill: c, 'fill-opacity': 0.25, stroke: c, 'stroke-width': 2 }); g.append(p); s.append(g); return [g, p, n]; });
@@ -2353,10 +2396,11 @@ const ALLCOURSE = [
           chips: [C('p', 'Pharao'), C('b', 'Priester und Beamte'), C('h', 'Handwerker und Händler'), C('a', 'Bauern')], want: ['p', 'b', 'h', 'a'],
           ok: 'Je weiter unten, desto mehr Menschen, aber desto weniger Macht. Fast alle arbeiteten auf den Feldern.' })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: 'Eine <b>Herrschaftsform</b> beschreibt, wer in einem Land bestimmt.',
         q: 'Ägypten war eine Monarchie. Was kennzeichnet diese Herrschaftsform?',
         how: 'Lass die Zeit vergehen und beobachte die Krone.',
         scene: ctx => {
+          ctx.hint('Monos heißt allein, archein heißt herrschen.');
           const s = board(ctx, 420, 180, 'Vier Throne nebeneinander; eine Krone wandert von Thron zu Thron weiter');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }), sv('path', { d: 'M0 150H420', stroke: '#3a4a80', 'stroke-width': 2 }));
           const X = [60, 160, 260, 360]; X.forEach((x, i) => { s.append(sv('path', { d: `M${x - 22} 150V110H${x + 18}V86q6 0 6 6V150`, fill: '#8a5a2c', stroke: '#c8a060', 'stroke-width': 2 }), sv('path', { d: `M${x - 22} 118H${x + 24}`, stroke: '#2a5aa0', 'stroke-width': 4 })); tx(s, x, 172, ['Großvater', 'Vater', 'Sohn', 'Enkel'][i], 'dim sm'); });
@@ -2368,10 +2412,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Ein Einzelner herrscht, meist auf Lebenszeit, und die Herrschaft wird in der Familie vererbt.', ok: 1 }, { t: 'Das Volk wählt alle vier Jahre einen neuen Herrscher.', fb: 'Das wäre eine Demokratie. Sie entsteht später in Athen.' }, { t: 'Mehrere gleichberechtigte Herrscher teilen sich die Macht.', fb: 'Achte auf die Krone: Sie trägt immer nur einer.' }],
           ok: 'Monarchie kommt aus dem Griechischen: „Herrschaft eines Einzelnen“. Familien von Königen, die nacheinander herrschen, nennt man Dynastien.' })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: 'Ober- und <b>Unterägypten</b> waren einmal zwei Reiche: der Süden und das Gebiet am Delta im Norden.',
         q: 'Die Zeichen des Pharaos verraten seine Aufgaben. Ordne zu.',
         how: 'Vereine die beiden Kronen.',
         scene: ctx => {
+          ctx.hint('Tippe auf jedes Zeichen und überlege, welche Aufgabe es zeigt.');
           const s = board(ctx, 420, 200, 'Die weiße Krone Oberägyptens und die rote Krone Unterägyptens vereinen sich zur Doppelkrone; daneben Krummstab und Geißel');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }));
           const W = sv('g', {}), Rk = sv('g', {}); weisseKrone(W, 0, 0, 1.4); roteKrone(Rk, 0, 0, 1.4); s.append(W, Rk);
@@ -2390,10 +2435,11 @@ const ALLCOURSE = [
           pairs: [['Doppelkrone', 'Herrscher über Ober- und Unterägypten'], ['Krummstab', 'Hirte, der sein Volk führt und schützt'], ['Opfer im Tempel', 'oberster Priester, Mittler zu den Göttern'], ['Streitwagen', 'oberster Heerführer']],
           ok: 'Der Pharao galt als Sohn des Sonnengottes. Er sollte die Weltordnung, die Maat, bewahren.' })
       },
-      { id: 'b4e', pts: 1, ein: 1,
+      { id: 'b4e', pts: 1, ein: 1, infoT: 'Neu', info: 'Eine <b>Abgabe</b> muss man an den Herrscher liefern, zum Beispiel einen Teil der Ernte.',
         q: 'Ein Bauer erntet 50 Sack Getreide. Angenommen, ein Fünftel muss er als Abgabe an den Pharao liefern. Wie viele Säcke sind das?',
         how: 'Lass den Schreiber die Abgabe einsammeln.',
         scene: ctx => {
+          ctx.hint('Ein Fünftel heißt: durch 5 teilen.');
           const s = board(ctx, 420, 190, 'Fünfzig Getreidesäcke in fünf Reihen; jeder fünfte Sack wandert in den Speicher des Pharaos');
           fachMarke(s, 6, 6, 'Mathematik 6 · Brüche');
           s.append(sv('path', { d: 'M300 170V90Q350 60 400 90V170Z', fill: '#2a2550', stroke: '#c8a060', 'stroke-width': 2 })); tx(s, 350, 186, 'Speicher des Pharaos', 'dim sm');
@@ -2406,10 +2452,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Abgabe', post: 'Sack', v: 10, tol: 0, nopm: true, diag: v => v === 5 ? 'Ein Fünftel heißt: von je fünf Säcken einer. Wie oft passt 5 in 50?' : v === 45 ? 'Das bleibt dem Bauern. Gefragt ist die Abgabe.' : null,
           ok: `${F('1', '5')} von 50 Sack ${Z('= 50 / 5 = 10')} Sack. Aus den Speichern versorgte der Staat Beamte, Arbeiter und alle in Hungerjahren.` })
       },
-      { id: 'b4', pts: 2,
+      { id: 'b4', pts: 2, infoT: 'Neu', info: 'Ein <b>Schreiber</b> konnte lesen und schreiben und arbeitete für den Pharao.',
         q: 'Schreiber gehörten zu den angesehensten Menschen Ägyptens. Warum?',
         how: 'Sieh dem Schreiber über die Schulter.',
         scene: ctx => {
+          ctx.hint('Was braucht ein großer Staat, um seine Vorräte zu zählen?');
           const s = board(ctx, 420, 190, 'Ein Papyrusblatt, auf dem eine Binse Zeile um Zeile Hieroglyphen und Zahlen schreibt; daneben die Schreibpalette');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 30, y: 20, width: 260, height: 150, fill: '#e8d8a8', stroke: '#b89a5a' }));
           for (let i = 0; i < 12; i++) s.append(sv('path', { d: `M30 ${26 + i * 12}H290`, stroke: '#cbb888', 'stroke-width': 1 }));
@@ -2431,10 +2478,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Sie zählten Ernten und Abgaben und schrieben Befehle auf. Ohne sie konnte der Staat nicht funktionieren, und nur wenige konnten schreiben.', ok: 1 }, { t: 'Sie waren die stärksten Arbeiter auf den Baustellen.', fb: 'Schreiber arbeiteten mit Binse und Papyrus, nicht mit Steinen.' }, { t: 'Sie waren alle Söhne des Pharaos.', fb: 'Schreiber kamen aus verschiedenen Familien. Sie lernten viele Jahre in einer Schule.' }],
           ok: 'Rote Tinte für Überschriften und Zahlen, schwarze für den Text: Diese Gewohnheit kennt ihr aus euren eigenen Heften.' })
       },
-      { id: 'b5', pts: 2,
+      { id: 'b5', pts: 2, infoT: 'Neu', info: '<b>Mitsprache</b> heißt: bei Entscheidungen mitreden dürfen.',
         q: 'Wie lässt sich die Herrschaft des Pharaos aus heutiger Sicht beurteilen?',
         how: 'Vergleiche damals und heute.',
         scene: ctx => {
+          ctx.hint('Was gab der Pharao seinem Volk, und was fehlte?');
           const s = board(ctx, 420, 190, 'Links ein Thron mit Doppelkrone, rechts eine Wahlurne, in die viele Stimmzettel fallen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('path', { d: 'M210 10V180', stroke: '#3a4a80', 'stroke-width': 2, 'stroke-dasharray': '4 6' }));
           s.append(sv('path', { d: 'M70 160V110H130V70q10 0 10 10V160', fill: '#8a5a2c', stroke: '#c8a060', 'stroke-width': 2 })); const c = sv('g', {}); roteKrone(c, 96, 96, 0.8); weisseKrone(c, 108, 98, 0.7); s.append(c);
@@ -2452,10 +2500,11 @@ const ALLCOURSE = [
   {
     block: 1, title: 'Pyramiden', sub: 'G6 2',
     steps: [
-      { id: 'c1e', pts: 1, ein: 1,
+      { id: 'c1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Durchschnitt</b> verteilt eine Menge gleichmäßig.',
         q: 'Die größte Pyramide in Gizeh besteht aus rund 2 000 000 Steinblöcken. Gebaut wurde rund 20 Jahre. Wie viele Blöcke wurden durchschnittlich pro Jahr verbaut?',
         how: 'Baue die Pyramide Jahr für Jahr.',
         scene: ctx => {
+          ctx.hint('Teile die Zahl der Blöcke durch die Zahl der Jahre.');
           const s = board(ctx, 420, 200, 'Eine Pyramide wächst Lage für Lage, gesteuert über die Baujahre');
           fachMarke(s, 6, 6, 'Mathematik 5 · Dividieren');
           s.append(sv('rect', { x: 0, y: 170, width: 420, height: 30, fill: '#a88a5a' }));
@@ -2471,10 +2520,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'pro Jahr', post: 'Blöcke', v: 100000, tol: 0, nopm: true, diag: v => v === 40000000 ? 'Hier wurde malgenommen. Die 2 000 000 Blöcke verteilen sich auf 20 Jahre.' : v === 10000 || v === 1000000 ? 'Prüfe die Nullen: 2 000 000 / 20.' : null,
           ok: `${Z('2 000 000 / 20 = 100 000')}. Das sind fast 300 Blöcke an jedem Tag, jeder schwerer als ein Auto.` })
       },
-      { id: 'c1', pts: 2,
+      { id: 'c1', pts: 2, infoT: 'Neu', info: 'Eine <b>Pyramide</b> ist ein Bau mit quadratischem Grund und vier dreieckigen Seiten, die oben in einer Spitze zusammenlaufen.',
         q: 'Die Pyramide war das Grab des Pharaos. Was verrät sie uns? Ordne zu.',
         how: 'Tippe auf die Kammern und Gänge.',
         scene: ctx => {
+          ctx.hint('Geht es um Menschen, um Götter oder um Bautechnik?');
           const s = board(ctx, 420, 210, 'Schnitt durch eine Pyramide mit Grabkammer, Gängen und Schächten; außen Rampen und Arbeitersiedlung');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 210, fill: linDef(s, gid('t'), '#1a2a5c', '#3a4a80') }), sv('rect', { x: 0, y: 186, width: 420, height: 24, fill: '#a88a5a' }));
           s.append(sv('path', { d: 'M60 186L210 30L360 186Z', fill: '#cfa95e', stroke: '#8a6a2c', 'stroke-width': 2 }));
@@ -2493,10 +2543,11 @@ const ALLCOURSE = [
           items: [{ t: 'Tausende Arbeiter wurden versorgt und eingeteilt.', a: 0 }, { t: 'Grabbeigaben für das Leben nach dem Tod', a: 1 }, { t: 'genaue Ausrichtung nach den Himmelsrichtungen', a: 2 }, { t: 'Der Pharao konnte über alle Kräfte des Landes verfügen.', a: 0 }, { t: 'Der Pharao sollte nach dem Tod zu den Göttern aufsteigen.', a: 1 }, { t: 'Rampen, Schlitten und Hebel', a: 2 }],
           ok: 'Ein Bauwerk ist eine gegenständliche Quelle: Es erzählt von Macht, Glauben und Können seiner Erbauer.' })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: 'Eine <b>Statue</b> ist eine Figur aus Stein, Holz oder Metall. Ein <b>Schlitten</b> gleitet auf Kufen.',
         q: 'Auf einem Wandbild gießt ein Arbeiter Wasser vor einen Schlitten mit einer riesigen Statue. Warum?',
         how: 'Gieße Wasser auf den Sand und beobachte den Zugpfeil.',
         scene: ctx => {
+          ctx.hint('Was geschieht mit Sand, wenn er nass wird?');
           const s = board(ctx, 420, 190, 'Ein Holzschlitten mit einem Steinblock auf Sand; je feuchter der Sand, desto kürzer der Pfeil für die nötige Zugkraft');
           fachMarke(s, 6, 6, 'Physik · Reibung');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 0, y: 140, width: 420, height: 50, fill: '#c8a870' }));
@@ -2517,10 +2568,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Feuchter Sand ist fester. Der Schlitten gräbt sich nicht ein und gleitet leichter.', ok: 1 }, { t: 'um die Statue zu kühlen', fb: 'Stein verträgt die Sonne gut. Achte auf den Zugpfeil.' }, { t: 'als Opfer für die Götter des Flusses', fb: 'Das Bild zeigt eine praktische Arbeit. Achte auf den Zugpfeil.' }],
           ok: 'Forscher haben das nachgemessen: Mit der richtigen Menge Wasser braucht man etwa halb so viel Kraft. Die Ägypter wussten es aus Erfahrung.' })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: 'Die <b>Frauenkirche</b> ist die große Kirche in München mit den zwei Türmen.',
         q: 'Die Cheops-Pyramide war ursprünglich rund 150 m hoch, die Türme der Münchner Frauenkirche sind rund 100 m hoch. Wie viel höher war die Pyramide?',
         how: 'Stelle die Bauwerke nebeneinander.',
         scene: ctx => {
+          ctx.hint('Wie viel höher: größere Zahl minus kleinere.');
           const s = board(ctx, 420, 210, 'Größenvergleich: die Cheops-Pyramide neben den beiden Türmen der Münchner Frauenkirche, dazu eine Höhenskala');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 210, fill: '#16213f' }), sv('path', { d: 'M46 190H410', stroke: '#9aa7c7', 'stroke-width': 2 }));
           for (let h = 0; h <= 150; h += 50) { const y = 190 - h * 1.1; s.append(sv('path', { d: `M46 ${y}h8`, stroke: '#9aa7c7', 'stroke-width': 1.5 }), sv('path', { d: `M54 ${y}H410`, stroke: '#27335a', 'stroke-width': 1, 'stroke-dasharray': '3 5' })); tx(s, 42, y + 4, h + ' m', 'dim sm', 'end'); }
@@ -2535,10 +2587,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Unterschied', post: 'm', v: 50, tol: 0, nopm: true, diag: v => v === 250 ? 'Hier wurde addiert. Wie viel höher: Differenz.' : null,
           ok: `${Z('150 m − 100 m = 50 m')}. Fast 4000 Jahre lang war die Cheops-Pyramide das höchste Bauwerk der Welt.` })
       },
-      { id: 'c4', pts: 2,
+      { id: 'c4', pts: 2, infoT: 'Neu', info: 'Ein <b>Obelisk</b> ist eine hohe, spitze Steinsäule aus einem einzigen Stück.',
         q: 'Mitten in Rom stehen bis heute Obelisken aus Ägypten, über 3000 Jahre alt. Wie kamen sie dorthin?',
         how: 'Verfolge die Reise auf der Karte.',
         scene: ctx => {
+          ctx.hint('Wer eroberte Ägypten und brachte Schätze in seine Hauptstadt?');
           const s = board(ctx, 420, 220, 'Karte des Mittelmeers: Ein Schiff mit einem Obelisken fährt von Alexandria nach Rom');
           const P = europaKarte(s, { fluesse: ['nil', 'donau', 'rhein'] });
           const [ax, ay] = P(29.9, 31.2), [rx, ry] = P(12.5, 41.9), [ox, oy] = P(12.3, 41.75);
@@ -2557,10 +2610,11 @@ const ALLCOURSE = [
   {
     block: 1, title: 'Götter, Tod und Jenseits', sub: 'G6 2',
     steps: [
-      { id: 'd1e', pts: 1, ein: 1,
+      { id: 'd1e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>Poly</b> heißt viel, <b>mono</b> heißt eins, <b>theos</b> heißt Gott.',
         q: 'Die Ägypter verehrten viele Götter. Wie nennt man einen solchen Glauben?',
         how: 'Öffne die Tempeltür.',
         scene: ctx => {
+          ctx.hint('Viele Götter oder ein Gott?');
           const s = board(ctx, 420, 190, 'Ein Tempeltor öffnet sich; dahinter erscheinen die Zeichen vieler Götter: Sonnenscheibe, Falke, Ibis, Schakal');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           s.append(sv('path', { d: 'M40 180V40L130 30V180Z M380 180V40L290 30V180Z', fill: '#d8c08a', stroke: '#8a6a3a', 'stroke-width': 2 }));
@@ -2573,10 +2627,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Polytheismus, Glaube an viele Götter', ok: 1 }, { t: 'Monotheismus, Glaube an einen einzigen Gott', fb: 'Den Glauben an einen einzigen Gott vertreten später Judentum, Christentum und Islam.' }, { t: 'Atheismus, Glaube an keinen Gott', fb: 'Die Ägypter waren sehr fromm. Hinter der Tür sind viele Zeichen.' }],
           ok: '„Poly“ heißt griechisch „viel“, „theos“ heißt „Gott“. Auch die Griechen, Römer und Germanen verehrten viele Götter.' })
       },
-      { id: 'd1', pts: 2,
+      { id: 'd1', pts: 2, infoT: 'Neu', info: 'Ein <b>Gott</b> wurde verehrt, weil man glaubte, er habe Macht über einen Teil der Welt.',
         q: 'Viele Götter wurden mit Tieren dargestellt. Wer war wofür zuständig?',
         how: 'Tippe auf die Zeichen der Götter.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Götter und lies, wofür sie standen.');
           const s = board(ctx, 420, 190, 'Sonnenscheibe, Falke, Schakal und Ibis als Zeichen ägyptischer Götter');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           [10, 112, 214, 316].forEach(x => s.append(sv('rect', { x, y: 10, width: 94, height: 150, rx: 8, fill: '#101a3a', stroke: '#2c3c6e' })));
@@ -2592,10 +2647,11 @@ const ALLCOURSE = [
           pairs: [['Re', 'Sonnengott'], ['Horus', 'Schutzgott des Pharaos'], ['Anubis', 'Gott der Einbalsamierung und der Toten'], ['Thot', 'Gott der Schrift'], ['Osiris', 'Herrscher im Reich der Toten']],
           ok: 'Jeder Gott hatte seine Tempel, Priester und Feste. Die Götterwelt ordnete das Leben, vom Sonnenaufgang bis zum Tod.' })
       },
-      { id: 'd2', pts: 2,
+      { id: 'd2', pts: 2, infoT: 'Neu', info: 'Ein <b>Mythos</b> ist eine alte Erzählung von Göttern und Helden, die die Welt erklären will.',
         q: 'Wie zieht die Sonne über den Himmel? Viele Völker erzählten davon Mythen. Wer erzählte was?',
         how: 'Schau den Himmel mit den Augen dreier Völker an.',
         scene: ctx => {
+          ctx.hint('Jedes Volk erzählte vom Weg der Sonne auf seine Weise.');
           const s = board(ctx, 420, 200, 'Die Sonne zieht im Bogen über den Himmel, getragen von einer Barke, einem Wagen mit Pferden oder einem Wagen, den ein Wolf verfolgt');
           const sky = sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: linDef(s, gid('t'), '#1a3a7a', '#4a6aa0') }); s.append(sky);
           s.append(sv('path', { d: 'M0 170Q210 150 420 170V200H0Z', fill: '#2a3a2a' }), sv('path', { d: 'M30 170Q210 -40 390 170', fill: 'none', stroke: '#ffd75e', 'stroke-width': 1, 'stroke-dasharray': '3 6', opacity: 0.6 }));
@@ -2617,10 +2673,11 @@ const ALLCOURSE = [
           pairs: [['Ägypter', 'Der Sonnengott Re fährt in einer Barke, nachts durch die Unterwelt.'], ['Griechen', 'Helios lenkt einen Wagen mit Feuerpferden.'], ['Germanen im Norden', 'Sol fährt im Wagen, gejagt von einem Wolf.']],
           ok: 'Drei Völker, eine Frage. Ein Rest davon steckt in unserem Kalender: Der Sonntag ist der „Tag der Sonne“, lateinisch dies Solis.' })
       },
-      { id: 'd3', pts: 2,
+      { id: 'd3', pts: 2, infoT: 'Neu', info: 'Eine <b>Mumie</b> ist ein Toter, dessen Körper durch Trocknen und Einwickeln erhalten blieb.',
         q: 'Für das Leben nach dem Tod sollte der Körper erhalten bleiben. In welcher Reihenfolge wurde ein Toter mumifiziert?',
         how: 'Gehe die Arbeitsschritte durch.',
         scene: ctx => {
+          ctx.hint('Was muss zuerst geschehen, was zuletzt?');
           const s = board(ctx, 420, 200, 'Die Werkstatt der Einbalsamierer: Krüge für die Organe, ein Gefäß mit Natronsalz, Leinenbinden und ein bemalter Sarg');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }), sv('rect', { x: 0, y: 160, width: 420, height: 40, fill: '#3a2e24' }));
           const G = [0, 1, 2, 3].map(() => sv('g', { opacity: 0.18, style: 'transition:opacity .5s' }));
@@ -2638,10 +2695,11 @@ const ALLCOURSE = [
           chips: [C('o', 'Organe entnehmen'), C('n', 'mit Natronsalz trocknen'), C('l', 'in Leinenbinden wickeln'), C('s', 'im Sarg ins Grab legen')], want: ['o', 'n', 'l', 's'],
           ok: 'Das Herz blieb im Körper, denn es wurde im Jenseits noch gebraucht. Wofür, siehst du auf der nächsten Folie.' })
       },
-      { id: 'd4', pts: 2,
+      { id: 'd4', pts: 2, infoT: 'Neu', info: '<b>Maat</b> war die Göttin der Wahrheit und Gerechtigkeit.',
         q: 'Nach ägyptischem Glauben musste jeder Tote vor ein Gericht. Was wurde dort gewogen?',
         how: 'Lege gute und schlechte Taten auf das Herz.',
         scene: ctx => {
+          ctx.hint('War das Herz leicht wie eine Feder, galt der Tote als gerecht.');
           const s = board(ctx, 420, 200, 'Eine Waage im Totengericht: links ein Herz, rechts eine Feder; der Ibis Thot schreibt das Ergebnis auf');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#1a1430' }));
           s.append(sv('path', { d: 'M160 40V176M130 180h60', stroke: '#c8a060', 'stroke-width': 5, 'stroke-linecap': 'round' }));
@@ -2663,10 +2721,11 @@ const ALLCOURSE = [
   {
     block: 1, title: 'Schrift, Kalender, Wissen', sub: 'G6 2',
     steps: [
-      { id: 'e1e', pts: 1, ein: 1,
+      { id: 'e1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Kalender</b> teilt das Jahr in Monate und Tage ein.',
         q: 'Der ägyptische Kalender hatte 12 Monate zu je 30 Tagen. Dazu kamen 5 Festtage. Wie viele Tage hatte das Jahr?',
         how: 'Füge Monat für Monat an.',
         scene: ctx => {
+          ctx.hint('Rechne 12 mal 30 und zähle die Festtage dazu.');
           const s = board(ctx, 420, 226, 'Ein Kalenderkreis: zwölf Bögen zu je dreißig Punkten füllen sich, dazu fünf goldene Festtage; am Himmel der helle Stern Sirius');
           fachMarke(s, 6, 6, 'Mathematik 5 · Rechnen');
           const cx = 150, cy = 112, D = [];
@@ -2683,10 +2742,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Jahr', post: 'Tage', v: 365, tol: 0, nopm: true, diag: v => v === 360 ? 'Die 5 Festtage fehlen noch.' : v === 47 ? 'Hier wurde addiert statt malgenommen: 12 Monate zu je 30 Tagen.' : null,
           ok: `${Z('12 · 30 + 5 = 365')}. Ein erstaunlich genauer Kalender, über 4000 Jahre alt.` })
       },
-      { id: 'e1', pts: 2,
+      { id: 'e1', pts: 2, infoT: 'Neu', info: '<b>Julius Caesar</b> war ein römischer Feldherr und Politiker.',
         q: 'Unser Jahr hat bis heute 365 Tage. Wie kam der ägyptische Kalender zu uns?',
         how: 'Verfolge den Weg auf der Karte.',
         scene: ctx => {
+          ctx.hint('Wie kamen Dinge aus Ägypten zu uns nach Europa?');
           const s = board(ctx, 420, 220, 'Karte: Pfeile führen von Alexandria in Ägypten nach Rom und von dort weiter bis nach Bayern');
           const P = europaKarte(s, { fluesse: ['nil', 'donau', 'rhein'] });
           const pts = [[29.9, 31.2, 'Alexandria'], [12.5, 41.9, 'Rom'], [11.6, 48.4, 'Bayern']].map(([a, b, n]) => { const [x, y] = P(a, b); s.append(sv('circle', { cx: x, cy: y, r: 4.5, fill: '#ffc52e', stroke: '#0d1630' })); tx(s, x + 8, y + 4, n, 'sm', 'start'); return [x, y]; });
@@ -2698,10 +2758,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Julius Caesar ließ den römischen Kalender nach ägyptischem Vorbild ordnen. Mit den Römern kam er nach Europa.', ok: 1 }, { t: 'Er wurde erst vor hundert Jahren in Europa erfunden.', fb: 'Unser Kalender ist über 2000 Jahre alt und hat noch ältere Wurzeln.' }, { t: 'Die Germanen brachten ihn aus Ägypten mit.', fb: 'Die Germanen hatten mit Ägypten kaum Kontakt. Der Weg führte über Rom.' }],
           ok: 'Der Monat Juli trägt bis heute den Namen Julius Caesars. Ägypten, Rom und wir: ein Erbe über 2000 Jahre hinweg.' })
       },
-      { id: 'e2', pts: 2,
+      { id: 'e2', pts: 2, infoT: 'Neu', info: '<b>Hieroglyphen</b> sind die Bildzeichen der ägyptischen Schrift.',
         q: '„Hieroglyphen“ ist griechisch und bedeutet „heilige Einritzungen“. Was stimmt über diese Schrift?',
         how: 'Tippe auf die Zeichen.',
         scene: ctx => {
+          ctx.hint('Kann ein Bild auch für einen Laut stehen?');
           const s = board(ctx, 420, 180, 'Sechs Hieroglyphen: Eule, Wasserlinie, Mund, Brotlaib, Fuß und Sonnenscheibe');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#d8c08a' }), sv('rect', { x: 6, y: 6, width: 408, height: 168, fill: 'none', stroke: '#8a6a3a', 'stroke-width': 2 }));
           const ink = '#1a2a5a', Z6 = [
@@ -2717,10 +2778,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Manche Zeichen stehen für Laute, andere für ganze Wörter.', ok: 1 }, { t: 'Jedes Zeichen ist ein Bild für genau das, was es zeigt.', fb: 'Tippe die Eule an: Sie bedeutet meistens gar keine Eule.' }, { t: 'Es gab nur 26 Zeichen, wie in unserem Alphabet.', fb: 'Es gab Hunderte Zeichen. Nur ein Teil davon stand für einzelne Laute.' }],
           ok: 'Die Schreiber kannten Hunderte Zeichen. Wer sie beherrschte, hatte Zugang zu Wissen und Macht.' })
       },
-      { id: 'e3', pts: 2,
+      { id: 'e3', pts: 2, infoT: 'Neu', info: '<b>Entschlüsseln</b> heißt: herausfinden, was eine unbekannte Schrift bedeutet.',
         q: 'Über 1400 Jahre lang konnte niemand die Hieroglyphen lesen. 1822 entschlüsselte Jean-François Champollion sie. Was half ihm dabei?',
         how: 'Tippe auf die drei Teile des Steins und vergleiche dann die Namen.',
         scene: ctx => {
+          ctx.hint('Was hilft, wenn man einen Text in einer bekannten Sprache daneben hat?');
           const s = board(ctx, 420, 210, 'Ein dunkler Stein mit drei Schriftfeldern: oben Hieroglyphen mit einem eingerahmten Namen, in der Mitte eine Schreibschrift, unten griechische Buchstaben');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 210, fill: '#16213f' }));
           s.append(sv('path', { d: 'M110 10L300 6L320 60L316 204H96L92 50Z', fill: '#3a3a44', stroke: '#6a6a78', 'stroke-width': 2 }));
@@ -2734,10 +2796,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'ein Stein mit demselben Text in Hieroglyphen, ägyptischer Alltagsschrift und Griechisch', ok: 1 }, { t: 'ein ägyptisches Wörterbuch', fb: 'Ein solches Wörterbuch gab es nicht. Er brauchte einen Text, den er schon lesen konnte.' }, { t: 'die Erzählungen der Menschen, die damals in Ägypten lebten', fb: 'Niemand konnte die Zeichen mehr lesen. Das Wissen war über 1400 Jahre verloren.' }],
           ok: 'Griechisch konnte man lesen. So öffnete die Sprache der Griechen die Tür zur ägyptischen Kultur. Den Stein fand man 1799 bei der Stadt Rosette.' })
       },
-      { id: 'e4', pts: 2,
+      { id: 'e4', pts: 2, infoT: 'Neu', info: '<b>Papyrus</b> ist eine Schilfpflanze am Nil. Aus ihrem Mark machten die Ägypter Schreibblätter.',
         q: 'Die Ägypter schrieben auf Papyrus. Wie wurde ein Blatt hergestellt?',
         how: 'Stelle ein Blatt her.',
         scene: ctx => {
+          ctx.hint('Erst schneiden, dann legen, dann pressen, dann trocknen.');
           const s = board(ctx, 420, 190, 'Papyrus entsteht: Stängel werden in Streifen geschnitten, kreuzweise gelegt, gepresst und geglättet');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const st = sv('g', {}); for (let i = 0; i < 4; i++) { st.append(sv('path', { d: `M${30 + i * 12} 170V60`, stroke: '#5fa050', 'stroke-width': 5 })); for (let k = 0; k < 8; k++) st.append(sv('path', { d: `M${30 + i * 12} 60l${(k - 3.5) * 4} -16`, stroke: '#7fc070', 'stroke-width': 1.2 })); } s.append(st);
@@ -2759,10 +2822,11 @@ const ALLCOURSE = [
           chips: [C('s', 'Stängel in Streifen schneiden'), C('k', 'Streifen kreuzweise legen'), C('p', 'pressen und trocknen'), C('g', 'mit einem Stein glätten')], want: ['s', 'k', 'p', 'g'],
           ok: 'Von „Papyrus“ kommt unser Wort „Papier“. Und weil die Griechen Papyrus über die Hafenstadt Byblos bezogen, hieß ein Buch bei ihnen „biblion“: daher stammt das Wort „Bibel“.' })
       },
-      { id: 'e5', pts: 2,
+      { id: 'e5', pts: 2, infoT: 'Neu', info: 'Eine <b>Kultur</b> ist die Lebensweise einer Gemeinschaft: wie sie arbeitet, glaubt, baut und zusammenlebt.',
         q: 'Ägypten gilt als Hochkultur. Was ist typisch für eine Hochkultur, was für die Altsteinzeit?',
         how: 'Tippe auf die Zeichen der Hochkultur.',
         scene: ctx => {
+          ctx.hint('Was gab es in Ägypten, was in der Altsteinzeit noch nicht?');
           const s = board(ctx, 420, 190, 'Fünf Zeichen einer Hochkultur leuchten nacheinander auf: Schrift, Krone, Pyramide, Kalender, Werkzeug');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const C5 = [], N = ['Schrift', 'Staat mit Herrscher und Beamten', 'große Bauwerke', 'Wissen: Kalender, Rechnen, Vermessen', 'Arbeitsteilung und Handwerk'];
@@ -2777,10 +2841,11 @@ const ALLCOURSE = [
           items: [{ t: 'Schrift', a: 0 }, { t: 'Umherziehen mit den Herden', a: 1 }, { t: 'König und Beamte', a: 0 }, { t: 'Kalender und Vermessung', a: 0 }, { t: 'Leben in Zelten', a: 1 }, { t: 'Städte und Tempel', a: 0 }],
           ok: 'Die Griechen lernten von Ägypten. Herodot schrieb, die Geometrie, die „Erdvermessung“, sei dort entstanden, weil nach jeder Flut die Felder neu vermessen werden mussten.' })
       },
-      { id: 'e6', pts: 2,
+      { id: 'e6', pts: 2, infoT: 'Neu', info: 'Eine <b>Provinz</b> war ein Gebiet, das von Rom aus regiert wurde.',
         q: 'Um 3000 v. Chr. entstand das Reich der Pharaonen. 30 v. Chr. wurde Ägypten römische Provinz. Wie lange bestand das Reich der Pharaonen ungefähr?',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Rechne 3000 minus 30.');
           const s = board(ctx, 420, 170, 'Zeitstrahl von 3500 vor Christus bis Christi Geburt mit Reichseinigung, Pyramidenbau, Herodots Reise und dem Ende als römische Provinz');
           const X = zeitstrahl(s, { a: -3200, b: 0, x0: 20, x1: 392, y: 110, ticks: [-3000, -2000, -1000, 0], lab: false, cg: false });
           [[-3000, '3000'], [-2000, '2000'], [-1000, '1000'], [0, 'Christi Geburt']].forEach(([v, n]) => tx(s, X(v), 132, n, v ? 'dim sm' : 'y sm', v ? 'middle' : 'end'));
@@ -3148,6 +3213,8 @@ function start() {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   showStart();
+  const hs = /^#st=(\d+)$/.exec(location.hash);
+  if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 start();
 
