@@ -2916,24 +2916,41 @@ const exUI = (d, o) => {   /* kleines U-I-Diagramm wie in den Übungsblättern: 
     return g + `<text x="${W - 6}" y="${y0 + 26}" text-anchor="end" style="fill:currentColor;font-size:10px">I in A</text><text x="${x0 + 5}" y="14" style="fill:currentColor;font-size:10px">U in V</text>`; };
   return { s, X: i => x0 + i * sx, Y: u => y0 - u * sy, axes, o };
 };
+const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
+const exK = x => exF(x).replace(/^-/, '−');
+const exBar8 = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   b1a: { t: '{Stelle|Stellt} am Netzgerät verschiedene Spannungen ein und {beobachte|beobachtet} den Strommesser. Der Widerstand hat 10' + EXN + 'Ω.', b: (d, ctx) => {
     const o = exOut(d), sup = ctx.scene && ctx.scene.part ? ctx.scene.part('sup') : null;
     exSl(d, 'Spannung <i>U</i>', [0, 5, 10, 15, 20, 25, 30], 5, v => v + EXN + 'V', U => { if (sup) sup.setU(U);
       o.innerHTML = `<i>I</i> = ${EXB('<i>U</i>', '<i>R</i>')} = ${EXB(U + EXN + 'V', '10' + EXN + 'Ω')} = ${exF(U / 10)}${EXN}A`; }).upd(); } },
   b2a: { t: '{Wähle|Wählt} die gesuchte Größe und {stelle|stellt} die beiden anderen ein.', b: d => {
-    const box = el('div', { class: 'erk-b' }), o = el('p', { class: 'erk-o' });
+    const box = el('div', { class: 'erk-b' }), o = el('p', { class: 'erk-o' }), s = sv('svg', { viewBox: '0 0 300 110', class: 'erk-svg', role: 'img', 'aria-label': 'Stromkreis mit Widerstand, Strom- und Spannungsmesser' });
+    const pic = (U, I, R, k) => { const c = j => j === k ? EXC.y : 'currentColor', fw = j => j === k ? 700 : 400;
+      let g = `<path d="M40 40V18H110M146 18H260V92H40V58" style="fill:none;stroke:currentColor;stroke-width:2.5"/><path d="M28 40H52M33 58H47" style="stroke:currentColor;stroke-width:3"/>`;
+      g += `<circle cx="128" cy="18" r="14" style="fill:#16213f;stroke:currentColor;stroke-width:2.5"/>` + exT(128, 23, 'A', 'text-anchor:middle;font-weight:700;font-size:13px') + exT(128, 46, exF(I) + ' A', `text-anchor:middle;font-size:11px;fill:${c(0)};font-weight:${fw(0)}`);
+      g += `<rect x="236" y="38" width="48" height="20" rx="3" style="fill:${EXW}"/><path d="M260 18V38M260 58V92" style="stroke:currentColor;stroke-width:2.5"/>` + exT(260, 52, exF(R) + ' Ω', `text-anchor:middle;fill:#fff;font-size:11px;font-weight:700`);
+      g += `<path d="M260 28H200V48M200 76V86H260" style="fill:none;stroke:currentColor;stroke-width:1.5;opacity:.7"/><circle cx="200" cy="62" r="14" style="fill:#16213f;stroke:currentColor;stroke-width:2"/>` + exT(200, 67, 'V', 'text-anchor:middle;font-weight:700;font-size:13px') + exT(180, 66, exF(U) + ' V', `text-anchor:end;font-size:11px;fill:${c(2)};font-weight:${fw(2)}`);
+      if (k === 1) g += exT(260, 32, 'gesucht', `text-anchor:middle;font-size:10px;fill:${EXC.y};font-weight:700`);
+      s.innerHTML = g; };
     const mk = k => { box.innerHTML = ''; let U = 12, R = 4, I = 2;
       const show = () => {
-        if (k === 0) o.innerHTML = `<i>I</i> = ${EXB('<i>U</i>', '<i>R</i>')} = ${EXB(U + EXN + 'V', R + EXN + 'Ω')} = <b>${exF(U / R)}${EXN}A</b>`;
-        if (k === 1) o.innerHTML = `<i>R</i> = ${EXB('<i>U</i>', '<i>I</i>')} = ${EXB(U + EXN + 'V', exF(I) + EXN + 'A')} = <b>${exF(U / I)}${EXN}Ω</b>`;
-        if (k === 2) o.innerHTML = `<i>U</i> = <i>R</i> · <i>I</i> = ${R}${EXN}Ω · ${exF(I)}${EXN}A = <b>${exF(R * I)}${EXN}V</b>`; };
+        if (k === 0) { o.innerHTML = `<i>I</i> = ${EXB('<i>U</i>', '<i>R</i>')} = ${EXB(U + EXN + 'V', R + EXN + 'Ω')} = <b>${exF(U / R)}${EXN}A</b>`; pic(U, U / R, R, 0); }
+        if (k === 1) { o.innerHTML = `<i>R</i> = ${EXB('<i>U</i>', '<i>I</i>')} = ${EXB(U + EXN + 'V', exF(I) + EXN + 'A')} = <b>${exF(U / I)}${EXN}Ω</b>`; pic(U, I, U / I, 1); }
+        if (k === 2) { o.innerHTML = `<i>U</i> = <i>R</i> · <i>I</i> = ${R}${EXN}Ω · ${exF(I)}${EXN}A = <b>${exF(R * I)}${EXN}V</b>`; pic(R * I, I, R, 2); } };
       if (k !== 2) exSl(box, 'Spannung <i>U</i>', exRange(2, 24, 2), U, v => v + EXN + 'V', v => { U = v; show(); });
       if (k !== 0) exSl(box, 'Stromstärke <i>I</i>', exRange(0.5, 6, 0.5), I, v => exF(v) + EXN + 'A', v => { I = v; show(); });
       if (k !== 1) exSl(box, 'Widerstand <i>R</i>', exRange(1, 12, 1), R, v => v + EXN + 'Ω', v => { R = v; show(); });
       show(); };
     exPick(d, ['<i>I</i> gesucht', '<i>R</i> gesucht', '<i>U</i> gesucht'], mk);
-    d.append(box, o); mk(0); } },
+    d.append(box, s, o); mk(0); } },
   b3a: { t: '{Stelle|Stellt} die Stromstärke ein. Der Messpunkt wandert im Diagramm mit, die Punkte von vorher bleiben stehen.', b: d => {
     const D = exUI(d, { imax: 5, umax: 10, du: 2 }), o = exOut(d), seen = new Set();
     exSl(d, 'Stromstärke <i>I</i>', exRange(0, 5, 0.5), 1.5, v => exF(v) + EXN + 'A', I => { const U = 2 * I; seen.add(I);

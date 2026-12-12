@@ -2037,6 +2037,16 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
+const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
+const exK = x => exF(x).replace(/^-/, '−');
+const exBar8 = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   f1a: { t: 'Der Puck gleitet mit 4' + EXN + 'm/s nach rechts. {Stelle|Stellt} ein, wie stark die Kraft ihn anschiebt (plus) oder bremst (minus).', b: d => {
     const s = exSvg(d, 300, 110, 'Pfeile für die Geschwindigkeit vorher, die Änderung und nachher'), o = exOut(d), k = 28, x0 = 40;
@@ -2044,17 +2054,21 @@ const EX = {
       s.innerHTML = exArr(x0, 30, 4 * k, EXC.y, 'vorher 4 m/s') + exArr(x0 + 4 * k, 52, dv * k, EXC.b, 'Δv', 18) + exArr(x0, 92, (4 + dv) * k, currentText(), 'nachher ' + (4 + dv) + ' m/s', -8);
       o.innerHTML = `<i>v</i> nachher = 4${EXN}m/s ${dv < 0 ? '−' : '+'} ${Math.abs(dv)}${EXN}m/s = ${4 + dv}${EXN}m/s` + (4 + dv === 0 ? ': Der Puck steht.' : ''); }).upd(); } },
   f2a: { t: '{Stelle|Stellt} Kraft und Dauer ein. Der Wagen hat 1' + EXN + 'kg und startet aus dem Stand.', b: d => {
-    const s = exSvg(d, 300, 50, 'Geschwindigkeit nach dem Anschieben als Balken'), o = exOut(d); let F = 1, t = 1;
-    const show = () => { const dv = F * t; s.innerHTML = `<rect x="4" y="14" width="${dv * 22}" height="20" style="fill:${EXC.b}"/><text x="${dv * 22 + 10}" y="29" style="fill:currentColor;font-size:12px">${dv} m/s</text>`;
-      o.innerHTML = `Kraft ${F}${EXN}N, ${t}${EXN}s lang: Der Wagen wird ${dv}${EXN}m/s schnell.`; };
+    const s = exSvg(d, 300, 110, 'Wagen, Schubkraft, Dauer und Geschwindigkeit danach'), o = exOut(d); let F = 1, t = 1;
+    const show = () => { const dv = F * t; let g = `<rect x="0" y="66" width="300" height="5" style="fill:${EXG};opacity:.4"/><rect x="60" y="40" width="44" height="18" rx="4" style="fill:${EXC.y}"/><circle cx="70" cy="62" r="4.5" style="fill:currentColor"/><circle cx="94" cy="62" r="4.5" style="fill:currentColor"/>`;
+      g += exA(60 - 8 - F * 10, 49, 58, 49, EXC.r, 3 + F) + exT(60 - 8 - F * 5, 36, 'F = ' + F + ' N', `text-anchor:middle;fill:${EXC.r};font-weight:700;font-size:11px`);
+      for (let i = 0; i < 3; i++) g += `<rect x="${20 + i * 30}" y="84" width="26" height="12" rx="2" style="fill:${i < t ? EXC.v : 'none'};stroke:${EXC.v}"/>`; g += exT(116, 94, t + ' s lang', 'font-size:11px');
+      g += exA(110, 49, 110 + dv * 14, 49, EXC.b, 4) + exT(114 + dv * 14, 53, dv + ' m/s', `fill:${EXC.b};font-weight:700;font-size:11px`);
+      s.innerHTML = g; o.innerHTML = `Kraft ${F}${EXN}N, ${t}${EXN}s lang: Der Wagen wird ${dv}${EXN}m/s schnell.`; };
     exSl(d, 'Kraft <i>F</i>', [1, 2, 3, 4], F, v => v + EXN + 'N', v => { F = v; show(); });
     exSl(d, 'Dauer Δ<i>t</i>', [1, 2, 3], t, v => v + EXN + 's', v => { t = v; show(); });
     show(); } },
   f3a: { t: 'Kraft 2' + EXN + 'N, Dauer 2' + EXN + 's. {Wähle|Wählt} die Masse des Wagens.', b: d => {
-    const s = exSvg(d, 300, 50, 'Geschwindigkeitsänderung als Balken'), o = exOut(d);
-    exSl(d, 'Masse <i>m</i>', [1, 2, 4, 8], 4, v => v + EXN + 'kg', m => { const dv = 4 / m;
-      s.innerHTML = `<rect x="4" y="14" width="${dv * 55}" height="20" style="fill:${EXC.b}"/><text x="${dv * 55 + 10}" y="29" style="fill:currentColor;font-size:12px">${exF(dv)} m/s</text>`;
-      o.innerHTML = `Δ<i>v</i> = ${EXB('<i>F</i> · Δ<i>t</i>', '<i>m</i>')} = ${EXB('2' + EXN + 'N · 2' + EXN + 's', m + EXN + 'kg')} = ${exF(dv)}${EXN}${EXB('m', 's')}`; }).upd(); } },
+    const s = exSvg(d, 300, 90, 'Wagen mit Ladung und Geschwindigkeitsänderung'), o = exOut(d);
+    exSl(d, 'Masse <i>m</i>', [1, 2, 4, 8], 4, v => v + EXN + 'kg', m => { const dv = 4 / m, w = 40 + m * 6; let g = `<rect x="0" y="66" width="300" height="5" style="fill:${EXG};opacity:.4"/><rect x="30" y="40" width="${w}" height="18" rx="4" style="fill:${EXC.y}"/><circle cx="40" cy="62" r="4.5" style="fill:currentColor"/><circle cx="${20 + w}" cy="62" r="4.5" style="fill:currentColor"/>`;
+      for (let i = 0; i < m; i++) g += `<rect x="${34 + (i % 4) * 11}" y="${30 - Math.floor(i / 4) * 10}" width="10" height="9" style="fill:${EXG}"/>`;
+      g += exA(36 + w, 49, 36 + w + dv * 40, 49, EXC.b, 4) + exT(42 + w + dv * 40, 53, 'Δv = ' + exF(dv) + ' m/s', `fill:${EXC.b};font-weight:700;font-size:11px`) + exT(30 + w / 2, 84, m + ' kg', 'text-anchor:middle;font-size:11px');
+      s.innerHTML = g; o.innerHTML = `Δ<i>v</i> = ${EXB('<i>F</i> · Δ<i>t</i>', '<i>m</i>')} = ${EXB('2' + EXN + 'N · 2' + EXN + 's', m + EXN + 'kg')} = ${exF(dv)}${EXN}${EXB('m', 's')}`; }).upd(); } },
   f4a: { t: '{Stelle|Stellt} ein, um wie viel die Geschwindigkeit in jeder Sekunde zunimmt. Die Türme zeigen die Geschwindigkeit nach 1, 2, 3 und 4 Sekunden.', b: d => {
     const s = exSvg(d, 300, 130, 'Kästchentürme für die Geschwindigkeit'), o = exOut(d);
     exSl(d, 'Zunahme je Sekunde', [1, 2, 3], 1, v => v + EXN + 'm/s', a => { let g = '';
@@ -2063,10 +2077,13 @@ const EX = {
       s.innerHTML = g;
       o.innerHTML = `In jeder Sekunde kommen ${a}${EXN}m/s dazu.`; }).upd(); } },
   f5a: { t: 'Eine Person mit 70' + EXN + 'kg wird von 10' + EXN + 'm/s auf 0 abgebremst. {Stelle|Stellt} die Bremszeit ein.', b: d => {
-    const o = exOut(d), s = exSvg(d, 300, 40, 'Kraft als Balken');
-    exSl(d, 'Bremszeit Δ<i>t</i>', [0.01, 0.02, 0.05, 0.1, 0.2, 0.5], 0.05, v => exF(v) + EXN + 's', t => { const F = 700 / t;
-      s.innerHTML = `<rect x="4" y="10" width="${(Math.log10(F / 1000) + 0.2) * 120}" height="18" style="fill:${EXC.r}"/>`;
-      o.innerHTML = `<i>F</i> = ${EXB('<i>m</i> · Δ<i>v</i>', 'Δ<i>t</i>')} = ${EXB('70' + EXN + 'kg · 10' + EXN + 'm/s', exF(t) + EXN + 's')} = ${exF(F)}${EXN}N`; }).upd(); } }
+    const o = exOut(d), s = exSvg(d, 300, 110, 'Aufprall auf eine harte oder weiche Polsterung mit Kraftpfeil');
+    exSl(d, 'Bremszeit Δ<i>t</i>', [0.01, 0.02, 0.05, 0.1, 0.2, 0.5], 0.05, v => exF(v) + EXN + 's', t => { const F = 700 / t, cw = 4 + Math.log10(t / 0.01) * 38, x = 266 - cw;
+      let g = `<rect x="266" y="10" width="20" height="88" style="fill:${EXG}"/><rect x="${x}" y="22" width="${cw}" height="70" rx="${Math.min(cw / 2, 10)}" style="fill:${EXC.y};opacity:.75"/>`;
+      g += `<circle cx="${x - 12}" cy="40" r="8" style="fill:${EXC.b}"/><path d="M${x - 14} 48V74M${x - 14} 74l-6 18M${x - 14} 74l4 18M${x - 14} 56l10 -6" style="stroke:${EXC.b};stroke-width:4;stroke-linecap:round"/>`;
+      const L = Math.min(Math.max((Math.log10(F / 1000) + 0.2) * 70, 14), x - 40); g += exA(x - 26, 64, x - 26 - L, 64, EXC.r, 3 + Math.log10(F / 1000) * 3) + exT(x - 26 - L / 2, 56, exF(F) + ' N', `text-anchor:middle;fill:${EXC.r};font-weight:700;font-size:11px`);
+      g += exT(x + cw / 2, 106, t <= 0.02 ? 'hart' : t >= 0.2 ? 'weich' : 'Polster', 'text-anchor:middle;font-size:10px;opacity:.8');
+      s.innerHTML = g; o.innerHTML = `<i>F</i> = ${EXB('<i>m</i> · Δ<i>v</i>', 'Δ<i>t</i>')} = ${EXB('70' + EXN + 'kg · 10' + EXN + 'm/s', exF(t) + EXN + 's')} = ${exF(F)}${EXN}N`; }).upd(); } },
 };
 function currentText() { return 'currentColor'; }
 function showStep(si, pi) {
