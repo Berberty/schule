@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2162,6 +2162,26 @@ function oetzi() {
   [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
     sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
   g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
   return g;
 }
 
@@ -2194,10 +2214,11 @@ const ALLCOURSE = [
   {
     block: 0, title: 'Gestern, heute, morgen', sub: 'G6 1',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Das <b>Alter</b> eines Menschen ist die Zahl der Jahre seit seiner Geburt.',
         q: 'Lena ist im Jahr 2015 geboren. Wie alt wird sie im Jahr 2026?',
         how: 'Schiebe den Regler: Das gelbe Band zeigt ihre Lebenszeit.',
         scene: ctx => {
+          ctx.hint('Rechne das spätere Jahr minus das Geburtsjahr.');
           const s = board(ctx, 420, 180, 'Zeitstrahl von 2010 bis 2030; ein gelbes Band wächst vom Geburtsjahr 2015 bis zum gewählten Jahr');
           fachMarke(s, 6, 6, 'Mathematik 5 · Zahlenstrahl');
           const X = zeitstrahl(s, { a: 2010, b: 2030, x0: 24, x1: 392, y: 126, ticks: [2010, 2015, 2020, 2025, 2030] });
@@ -2215,10 +2236,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Alter', post: 'Jahre', v: 11, tol: 0, nopm: true, diag: v => v === 4041 ? 'Hier wurde addiert. Wie viele Jahre liegen zwischen 2015 und 2026?' : v === 10 || v === 12 ? 'Fast. Zähle die Jahre von 2015 bis 2026 noch einmal.' : null,
           ok: `${Z('2026 − 2015 = 11')}. Eine Zeitspanne berechnet man mit „spätes Jahr minus frühes Jahr“.` })
       },
-      { id: 'a1', pts: 2,
+      { id: 'a1', pts: 2, infoT: 'Neu', info: 'Die <b>Vergangenheit</b> ist vorbei, die <b>Gegenwart</b> ist jetzt, die <b>Zukunft</b> kommt noch.',
         q: 'Vergangenheit, Gegenwart oder Zukunft? Ordne zu, von heute aus gesehen.',
         how: 'Tippe auf die drei Abschnitte des Wegs.',
         scene: ctx => {
+          ctx.hint('Frage bei jedem Ereignis: Ist es schon geschehen, geschieht es gerade, oder kommt es noch?');
           const s = board(ctx, 420, 170, 'Ein Weg: links verblassende Fußspuren, in der Mitte eine helle Laterne, rechts Nebel mit Fragezeichen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 170, fill: '#0c1430' }));
           s.append(sv('path', { d: 'M0 120Q210 96 420 120V170H0Z', fill: '#1b2a52' }), sv('path', { d: 'M0 132Q210 112 420 132', stroke: '#c8a060', 'stroke-width': 14, fill: 'none', opacity: 0.35 }));
@@ -2236,10 +2258,11 @@ const ALLCOURSE = [
           items: [{ t: 'dein erster Schultag', a: 0 }, { t: 'der Bau der Pyramiden', a: 0 }, { t: 'diese Geschichtsstunde', a: 1 }, { t: 'dein 18. Geburtstag', a: 2 }, { t: 'das Jahr 2100', a: 2 }, { t: 'die Erfindung des Buchdrucks', a: 0 }],
           ok: 'Die Gegenwart ist schmal: Was eben noch Gegenwart war, wird sofort Vergangenheit.' })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: '<b>Geschichte</b> ist alles, was Menschen in der Vergangenheit erlebt und getan haben, und das Nachdenken darüber.',
         q: 'Warum beschäftigen sich Menschen mit der Vergangenheit?',
         how: 'Schiebe den Regler und beobachte den Baum.',
         scene: ctx => {
+          ctx.hint('Was nützt es dir heute, die Vergangenheit zu kennen?');
           const s = board(ctx, 420, 210, 'Ein Baum: Die Wurzeln stehen für die Vergangenheit, der Stamm für die Gegenwart, die Krone für die Zukunft');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 130, fill: '#101c40' }), sv('rect', { x: 0, y: 130, width: 420, height: 80, fill: '#2a1e18' }));
           const roots = [], R = RND(9); for (let i = 0; i < 9; i++) { const a = -0.2 + i * 0.42 + R() * 0.2, L = 50 + R() * 26, x2 = 170 + Math.cos(a) * L * 1.2, y2 = 132 + Math.sin(a) * L * 0.9 + 18; const p = sv('path', { d: `M170 132Q${(170 + (x2 - 170) * 0.4).toFixed(0)} ${(150).toFixed(0)} ${x2.toFixed(0)} ${y2.toFixed(0)}`, stroke: '#8a5a2c', 'stroke-width': 4 - i % 3, fill: 'none', 'stroke-linecap': 'round' }); s.append(p); roots.push(p); }
@@ -2254,10 +2277,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Wer weiß, woher etwas kommt, versteht die Gegenwart besser und kann klüger für die Zukunft planen.', ok: 1 }, { t: 'Weil man die Vergangenheit noch ändern kann.', fb: 'Geschehenes lässt sich nicht ändern. Man kann aber daraus lernen.' }, { t: 'Weil früher alles besser war.', fb: 'Manches war besser, vieles schlechter. Geschichte prüft genau, statt zu verklären.' }],
           ok: 'Geschichte gibt Orientierung: Vergangenheit, Gegenwart und Zukunft hängen zusammen wie Wurzeln, Stamm und Krone.' })
       },
-      { id: 'a3e', pts: 1, ein: 1,
+      { id: 'a3e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>v. Chr.</b> heißt vor Christi Geburt, <b>n. Chr.</b> heißt nach Christi Geburt.',
         q: 'Unsere Zeitrechnung zählt von Christi Geburt aus. Welches Jahr folgt direkt auf das Jahr 1 v. Chr.?',
         how: 'Schiebe den Regler von Jahr zu Jahr.',
         scene: ctx => {
+          ctx.hint('Stell dir einen Zeitstrahl vor: Wo liegt das Jahr direkt nach 1 v. Chr.?');
           const s = board(ctx, 420, 150, 'Sechs Jahreskacheln: 3, 2 und 1 vor Christus, dann eine goldene Linie für Christi Geburt, dann die Jahre danach');
           const N = ['3 v. Chr.', '2 v. Chr.', '1 v. Chr.', '?', '2 n. Chr.', '3 n. Chr.'], K = [];
           N.forEach((n, i) => { const x = 14 + i * 66 + (i > 2 ? 4 : 0), r = sv('rect', { x, y: 50, width: 58, height: 44, rx: 8, fill: '#16213f', stroke: '#3a4a80', 'stroke-width': 1.6 }); s.append(r); const t = tx(s, x + 29, 77, n, i === 3 ? 'y' : 'sm'); K.push([r, t]); });
@@ -2272,10 +2296,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: '1 n. Chr.', ok: 1 }, { t: '0', fb: 'Ein Jahr 0 gibt es in unserer Zeitrechnung nicht.' }, { t: '2 v. Chr.', fb: 'Vor Christus wird rückwärts gezählt: 2 v. Chr. liegt vor 1 v. Chr.' }],
           ok: 'Auf 1 v. Chr. folgt gleich 1 n. Chr. Ein Jahr 0 gibt es nicht.' })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: 'Auf dem <b>Zeitstrahl</b> liegen frühere Jahre links, spätere rechts. Vor Christus zählt man rückwärts: 500 v. Chr. ist früher als 100 v. Chr.',
         q: 'Ordne die Jahre von früh nach spät.',
         how: 'Tippe auf den Zeitstrahl: Welches Jahr liegt dort?',
         scene: ctx => {
+          ctx.hint('Erst alle Jahre vor Christus, die größte Zahl zuerst, dann die Jahre nach Christus.');
           const s = board(ctx, 420, 150, 'Zeitstrahl von 3000 vor Christus bis 2000 nach Christus; ein Antippen zeigt das Jahr an dieser Stelle');
           const a = -3000, b = 2000, X = zeitstrahl(s, { a, b, x0: 20, x1: 396, y: 84, ticks: [-3000, -2000, -1000, 0, 1000, 2000], lab: false });
           [[-3000, '3000'], [-2000, '2000'], [-1000, '1000'], [1000, '1000'], [2000, '2000']].forEach(([v, n]) => tx(s, X(v), 106, n, 'dim sm'));
@@ -2291,10 +2316,11 @@ const ALLCOURSE = [
           chips: [C('a', '2500 v. Chr.'), C('b', '800 v. Chr.'), C('c', '100 v. Chr.'), C('d', '800 n. Chr.'), C('e', '1500 n. Chr.')], want: ['a', 'b', 'c', 'd', 'e'],
           ok: 'Vor Christus zählen die Jahre rückwärts, nach Christus vorwärts. Darum ist 2500 v. Chr. früher als 800 v. Chr.' })
       },
-      { id: 'a4e', pts: 1, ein: 1,
+      { id: 'a4e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Jahrhundert</b> sind hundert Jahre.',
         q: 'Die Jahre 1901 bis 2000 bilden das 20. Jahrhundert. In welchem Jahrhundert leben wir heute?',
         how: 'Schiebe den Regler durch die Jahre.',
         scene: ctx => {
+          ctx.hint('Die Jahre 2001 bis 2100 bilden welches Jahrhundert?');
           const s = board(ctx, 420, 160, 'Vier Blöcke zu je hundert Jahren: 1701 bis 1800, 1801 bis 1900, 1901 bis 2000, 2001 bis 2100');
           const B = [[1701, '18.'], [1801, '19.'], [1901, '20.'], [2001, '?']], R = [];
           B.forEach(([a, n], i) => { const x = 16 + i * 98, r = sv('rect', { x, y: 50, width: 92, height: 40, rx: 8, fill: '#16213f', stroke: '#3a4a80', 'stroke-width': 1.6 }); s.append(r); const t = tx(s, x + 46, 76, n + ' Jh.', i === 3 ? 'y' : ''); tx(s, x + 46, 110, `${a}–${a + 99}`, 'dim sm'); R.push([r, t]); });
@@ -2308,10 +2334,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Antwort', post: '. Jahrhundert', v: 21, tol: 0, nopm: true, diag: v => v === 20 ? 'Das 20. Jahrhundert endete mit dem Jahr 2000.' : null,
           ok: 'Die Jahre 2001 bis 2100 bilden das 21. Jahrhundert.' })
       },
-      { id: 'a4', pts: 2,
+      { id: 'a4', pts: 2, infoT: 'Neu', info: 'Ein <b>Jahrhundert</b> sind hundert Jahre. Das 1. Jahrhundert umfasst die Jahre 1 bis 100.',
         q: 'Im Jahr 1492 erreichten Schiffe aus Europa Amerika. In welchem Jahrhundert war das?',
         how: 'Tippe auf das Schiff.',
         scene: ctx => {
+          ctx.hint('Die Jahre 1401 bis 1500 bilden das 15. Jahrhundert.');
           const s = board(ctx, 420, 180, 'Ein Segelschiff mit drei Masten fährt über den Ozean nach Westen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: linDef(s, gid('h'), '#0e1a3e', '#1d3a6e') }));
           const waves = []; for (let r = 0; r < 4; r++) { const p = sv('path', { fill: 'none', stroke: '#5a86d6', 'stroke-width': 1.6, opacity: 0.35 + r * 0.12 }); s.append(p); waves.push(p); }
@@ -2328,10 +2355,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Antwort', post: '. Jahrhundert', v: 15, tol: 0, nopm: true, diag: v => v === 14 ? '1492 beginnt mit 14. Aber die Jahre 1401 bis 1500 bilden das 15. Jahrhundert.' : null,
           ok: 'Die Jahre 1401 bis 1500 bilden das 15. Jahrhundert. Merkregel: die ersten beiden Ziffern plus 1, außer bei vollen Hunderten wie 1500.' })
       },
-      { id: 'a5', pts: 2,
+      { id: 'a5', pts: 2, infoT: 'Neu', info: 'Bei Jahren <b>vor Christus</b> ist die größere Zahl das frühere Jahr.',
         q: 'In Ägypten entstand um 3000 v. Chr. eine Hochkultur. Athen erlebte seine Blütezeit um 500 v. Chr. Wie viele Jahre liegen dazwischen?',
         how: 'Miss den Abstand auf dem Zeitstrahl.',
         scene: ctx => {
+          ctx.hint('Beide Jahre liegen vor Christus. Rechne die größere minus die kleinere Zahl.');
           const s = board(ctx, 420, 180, 'Zeitstrahl vor Christus mit einer Pyramide bei 3000 vor Christus und einem Säulentempel bei 500 vor Christus');
           const X = zeitstrahl(s, { a: -3500, b: 0, x0: 20, x1: 392, y: 120, ticks: [-3000, -2000, -1000, 0], lab: false, cg: false });
           [[-3000, '3000'], [-2000, '2000'], [-1000, '1000'], [0, 'Christi Geburt']].forEach(([v, n]) => tx(s, X(v), 142, n, v ? 'dim sm' : 'y sm', v ? 'middle' : 'end')); tx(s, 20, 30, 'vor Christus', 'b sm', 'start');
@@ -2352,10 +2380,11 @@ const ALLCOURSE = [
   {
     block: 0, title: 'Quellen: Spuren der Vergangenheit', sub: 'G6 1',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Eine <b>Quelle</b> ist alles, woraus wir etwas über die Vergangenheit erfahren.',
         q: 'Woher wissen wir, wie Menschen vor hundert Jahren gelebt haben?',
         how: 'Öffne die alte Truhe vom Dachboden.',
         scene: ctx => {
+          ctx.hint('Was haben die Menschen von damals hinterlassen?');
           const s = board(ctx, 420, 200, 'Eine Holztruhe auf dem Dachboden; beim Öffnen steigen ein Brief, ein Foto, eine Münze und ein Holzpferd heraus');
           s.append(sv('path', { d: 'M0 0H420V200H0Z', fill: '#121a36' }), sv('path', { d: 'M0 60L210 0L420 60', stroke: '#5a3a24', 'stroke-width': 8, fill: 'none' }), sv('rect', { x: 0, y: 170, width: 420, height: 30, fill: '#3a2618' }));
           const beam = sv('path', { d: 'M260 0L330 0L250 170L150 170Z', fill: '#ffe9a0', opacity: 0.06 }); s.append(beam);
@@ -2373,10 +2402,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'aus dem, was sie hinterlassen haben: Briefe, Fotos, Gegenstände und Erzählungen', ok: 1 }, { t: 'Das kann man sich nur ausdenken.', fb: 'Wir müssen nicht raten: Es gibt Spuren aus der Zeit selbst.' }, { t: 'aus Kinofilmen', fb: 'Ein Film ist später gemacht. Woher wissen die Filmleute, wie es war?' }],
           ok: 'Solche Spuren nennt man Quellen. Aus ihnen erfahren wir etwas über die Vergangenheit.' })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: '<b>Schriftlich</b>: geschrieben. <b>Mündlich</b>: erzählt. <b>Bildlich</b>: gemalt oder fotografiert. <b>Gegenständlich</b>: ein Ding, das man anfassen kann.',
         q: 'Es gibt vier Arten von Quellen. Ordne zu.',
         how: 'Tippe auf die Fächer der Vitrine.',
         scene: ctx => {
+          ctx.hint('Frage: Liest man es, hört man es, sieht man es, oder fasst man es an?');
           const s = board(ctx, 420, 180, 'Eine Museumsvitrine mit vier Fächern: ein beschriebenes Blatt, Schallwellen einer Erzählung, ein gerahmtes Bild und ein Tonkrug');
           s.append(sv('rect', { x: 10, y: 10, width: 400, height: 150, rx: 8, fill: '#1a2550', stroke: '#c8a060', 'stroke-width': 2 }));
           const F = [], N = ['schriftlich', 'mündlich', 'bildlich', 'gegenständlich'], CAP = ['Schriftliche Quellen: alles Geschriebene, etwa Briefe, Urkunden, Tagebücher.', 'Mündliche Quellen: Erzählungen und Lieder, weitergegeben von Mensch zu Mensch.', 'Bildliche Quellen: Gemälde, Fotos, Höhlenbilder.', 'Gegenständliche Quellen: Dinge wie Werkzeug, Schmuck, Gebäude.'];
@@ -2394,10 +2424,11 @@ const ALLCOURSE = [
           items: [{ t: 'Tagebuch eines Mädchens', a: 0 }, { t: 'Opa erzählt vom Kriegsende', a: 1 }, { t: 'Höhlenmalerei', a: 2 }, { t: 'Faustkeil aus Stein', a: 3 }, { t: 'Urkunde eines Königs', a: 0 }, { t: 'altes Familienfoto', a: 2 }, { t: 'römische Münze', a: 3 }, { t: 'ein Lied, das seit Jahrhunderten gesungen wird', a: 1 }],
           ok: 'Für die Steinzeit gibt es keine schriftlichen Quellen. Dort helfen nur Gegenstände und Bilder.' })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: 'Eine <b>Darstellung</b> wird später geschrieben, etwa von Historikern.',
         q: 'Quelle oder Darstellung? Eine Quelle stammt aus der Zeit selbst. Eine Darstellung entsteht später und erzählt über die Zeit.',
         how: 'Tippe auf den Brief und auf das Buch.',
         scene: ctx => {
+          ctx.hint('Stammt es aus der Zeit selbst oder von später?');
           const s = board(ctx, 420, 190, 'Zeitstrahl von 1700 bis 2100; ein Brief mit Siegel gehört zum Jahr 1800, ein Geschichtsbuch zum Jahr 2026');
           const X = zeitstrahl(s, { a: 1700, b: 2100, x0: 20, x1: 392, y: 150, ticks: [1700, 1800, 1900, 2000, 2100], cg: false });
           s.append(sv('circle', { cx: X(1800), cy: 150, r: 6, fill: '#ff6f9f' })); tx(s, X(1800) + 10, 140, 'Ereignis', 'r sm', 'start');
@@ -2412,10 +2443,11 @@ const ALLCOURSE = [
           items: [{ t: 'Tagebuch eines Soldaten von 1916', a: 0 }, { t: 'Text im Geschichtsbuch von heute', a: 1 }, { t: 'Spielfilm über die Römer', a: 1 }, { t: 'römische Münze', a: 0 }, { t: 'heutige Zeichnung eines Steinzeitdorfs', a: 1 }, { t: 'Speer aus der Altsteinzeit', a: 0 }],
           ok: 'Darstellungen stützen sich auf Quellen. Gute Darstellungen sagen, woher ihr Wissen stammt.' })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: 'Die <b>Nachwelt</b> sind die Menschen, die später leben.',
         q: 'Überrest oder Überlieferung? Ein Überrest blieb zufällig erhalten. Eine Überlieferung wurde mit Absicht für die Nachwelt geschaffen.',
         how: 'Tippe auf die beiden Bilder.',
         scene: ctx => {
+          ctx.hint('Hat es jemand absichtlich für später gemacht?');
           const s = board(ctx, 420, 190, 'Links eine Tonscherbe und eine verlorene Münze in der Erde, rechts ein Gedenkstein, in den Buchstaben gemeißelt werden');
           s.append(sv('rect', { x: 10, y: 10, width: 195, height: 150, rx: 10, fill: '#2a1e18' }), sv('rect', { x: 215, y: 10, width: 195, height: 150, rx: 10, fill: '#101a3a' }));
           erdprofil(s, 18, 60, 179, [[30, '#5a4030'], [40, '#4a3424'], [26, '#3a2a1e']]);
@@ -2435,10 +2467,11 @@ const ALLCOURSE = [
           items: [{ t: 'Abfallgrube eines Dorfes', a: 0 }, { t: 'Inschrift auf einem Denkmal', a: 1 }, { t: 'verlorene Münze', a: 0 }, { t: 'Chronik eines Mönchs über seinen König', a: 1 }, { t: 'Werkzeug in einer verlassenen Hütte', a: 0 }, { t: 'Grabstein mit Lobspruch auf den Toten', a: 1 }],
           ok: 'Bei Überlieferungen fragt man genau nach: Wer wollte hier was über sich erzählen?' })
       },
-      { id: 'b4e', pts: 1, ein: 1,
+      { id: 'b4e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>Erdschichten</b> lagern sich im Lauf der Zeit übereinander ab.',
         q: 'Im Boden liegen Erdschichten übereinander. Welche Schicht ist in der Regel die älteste?',
         how: 'Lass die Zeit vergehen: Schicht für Schicht lagert sich ab.',
         scene: ctx => {
+          ctx.hint('Welche Schicht lag zuerst da?');
           const s = board(ctx, 420, 200, 'Ein Erdprofil: Mit der Zeit lagert sich eine Schicht über der anderen ab');
           s.append(sv('rect', { x: 100, y: 20, width: 220, height: 170, fill: '#0e1530', stroke: '#2c3c6e', 'stroke-width': 1.5 }));
           const C = ['#6a4a34', '#8a6a44', '#5a4030', '#7a5a3a', '#4a3424'], G = [];
@@ -2451,10 +2484,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'die unterste', ok: 1 }, { t: 'die oberste', fb: 'Die oberste Schicht hat sich zuletzt abgelagert.' }, { t: 'die dickste', fb: 'Die Dicke sagt nichts über das Alter.' }],
           ok: 'Was tiefer liegt, ist meist älter. Darauf baut die Archäologie auf.' })
       },
-      { id: 'b4', pts: 2,
+      { id: 'b4', pts: 2, infoT: 'Neu', info: 'Ein <b>Fund</b> ist ein Gegenstand, den man bei einer Grabung entdeckt.',
         q: 'Bei einer Grabung kommen Funde zum Vorschein. Ordne sie vom ältesten zum jüngsten.',
         how: 'Grabe mit dem Regler in die Tiefe.',
         scene: ctx => {
+          ctx.hint('Je tiefer ein Fund liegt, desto älter ist er meist.');
           const s = board(ctx, 420, 210, 'Ein Erdprofil mit fünf Schichten; in jeder liegt ein Fund: Kronkorken, Hufeisen, römische Münze, Tonscherbe, Faustkeil');
           const Y = erdprofil(s, 60, 20, 300, [[36, '#6a5a3a'], [36, '#7a5a3a'], [36, '#5a4030'], [36, '#6a4a30'], [40, '#4a3424']]);
           const f = [];
@@ -2476,10 +2510,11 @@ const ALLCOURSE = [
           chips: [C('f', 'Faustkeil'), C('t', 'Scherbe eines Tontopfs'), C('m', 'römische Münze'), C('h', 'Hufeisen'), C('k', 'Kronkorken')], want: ['f', 't', 'm', 'h', 'k'],
           ok: 'Je tiefer, desto älter: vom Faustkeil der Altsteinzeit bis zum Kronkorken von gestern.' })
       },
-      { id: 'b5', pts: 2,
+      { id: 'b5', pts: 2, infoT: 'Neu', info: '<b>Archäologen</b> erforschen die Vergangenheit, indem sie im Boden nach Spuren suchen.',
         q: 'Wie arbeiten Archäologinnen und Archäologen? Ordne zu.',
         how: 'Tippe auf die Felder und lege den Fund frei.',
         scene: ctx => {
+          ctx.hint('Tippe auf die Werkzeuge und überlege, was man damit tut.');
           const s = board(ctx, 420, 200, 'Ein Grabungsfeld mit Messraster; unter der Erde liegt ein Gefäß, das Feld für Feld freigelegt wird');
           s.append(sv('rect', { x: 50, y: 20, width: 320, height: 150, fill: '#4a3424' }));
           topf(s, 210, 150, 2.4); s.append(sv('path', { d: 'M120 140l20 -4M290 120l14 6', stroke: '#a8683a', 'stroke-width': 4, 'stroke-linecap': 'round' }));
@@ -2504,10 +2539,11 @@ const ALLCOURSE = [
   {
     block: 0, title: 'Jäger und Sammler der Altsteinzeit', sub: 'G6 1',
     steps: [
-      { id: 'c1e', pts: 1, ein: 1,
+      { id: 'c1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Die <b>Altsteinzeit</b> ist die lange Zeit, in der die Menschen Werkzeuge aus Stein benutzten und noch keine Felder hatten.',
         q: 'Wie kamen die Menschen der Altsteinzeit an ihre Nahrung?',
         how: 'Tippe auf die Herde und auf den Strauch.',
         scene: ctx => {
+          ctx.hint('Felder gab es noch nicht. Woher kam dann das Essen?');
           const s = board(ctx, 420, 200, 'Eine Landschaft der Eiszeit: Rentiere ziehen vorbei, ein Mammut steht in der Ferne, an einem Strauch hängen Beeren');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: linDef(s, gid('e'), '#3a5a8a', '#a8b8d0') }));
           s.append(sv('path', { d: 'M0 100L60 70L110 90L180 50L250 86L320 60L420 96V200H0Z', fill: '#dfe6f0', opacity: 0.85 }), sv('path', { d: 'M180 50L196 62L172 64Z', fill: '#fff' }));
@@ -2528,10 +2564,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Sie jagten Tiere, fingen Fische und sammelten Pflanzen.', ok: 1 }, { t: 'Sie bauten Getreide auf Feldern an.', fb: 'Das kam erst viel später, in der Jungsteinzeit.' }, { t: 'Sie kauften sie bei Händlern.', fb: 'Geld und Märkte gab es noch nicht.' }],
           ok: 'Darum nennt man sie Jäger und Sammler.' })
       },
-      { id: 'c1', pts: 2,
+      { id: 'c1', pts: 2, infoT: 'Neu', info: 'Auf der <b>Uhr</b> unseres Gedankenexperiments ist Mitternacht die Gegenwart.',
         q: 'Stell dir die rund 2,4 Millionen Jahre der Menschheitsgeschichte als einen einzigen Tag vor: 1 Stunde entspricht 100 000 Jahren. Feuer nutzen Menschen seit etwa 400 000 Jahren. Um wie viel Uhr wäre das?',
         how: 'Schiebe den Regler: Der Zeiger läuft durch den Tag.',
         scene: ctx => {
+          ctx.hint('400 000 Jahre sind 4 Stunden. Wie spät ist es 4 Stunden vor Mitternacht?');
           const s = board(ctx, 420, 210, 'Eine Uhr mit 24 Stunden; um 0 Uhr die ersten Steinwerkzeuge, kurz vor Mitternacht der Ackerbau');
           fachMarke(s, 236, 184, 'Mathematik 5 · Größen');
           const cx = 120, cy = 108, R = 72; s.append(sv('circle', { cx, cy, r: R + 8, fill: '#16213f', stroke: '#3a4a80', 'stroke-width': 2 }));
@@ -2550,10 +2587,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Uhrzeit', post: 'Uhr', v: 20, tol: 0, nopm: true, diag: v => v === 4 ? '400 000 Jahre sind 4 Stunden vor Mitternacht. Wie spät ist es dann?' : null,
           ok: `${Z('24 − 4 = 20')}. Fast der ganze Tag gehört der Altsteinzeit. Ackerbau gibt es erst seit den letzten Minuten vor Mitternacht.` })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: 'Die <b>Eiszeit</b> war eine sehr kalte Zeit, in der Gletscher große Teile Europas bedeckten.',
         q: 'Das Feuer veränderte das Leben der Menschen. Was brachte es ihnen?',
         how: 'Schlage den Feuerstein, bis es brennt.',
         scene: ctx => {
+          ctx.hint('Was gibt ein Feuer? Wärme, Licht und noch mehr.');
           const s = board(ctx, 420, 200, 'Nacht in der Eiszeit: Mit Feuerstein und Schwefelkies entstehen Funken, ein Feuer entzündet sich, leuchtende Augen im Dunkeln weichen zurück');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#070b1c' })); sky(ctx, s, 30, 0, 0, 420, 90, 4);
           s.append(sv('path', { d: 'M0 150Q210 136 420 150V200H0Z', fill: '#141a2c' }));
@@ -2572,10 +2610,11 @@ const ALLCOURSE = [
           pairs: [['Wärme', 'Überleben in der eiskalten Eiszeit'], ['Licht', 'Arbeiten und Malen in dunklen Höhlen'], ['Schutz', 'Raubtiere halten Abstand.'], ['Kochen und Braten', 'Fleisch wird leichter verdaulich.']],
           ok: 'Am Feuer kam die Gruppe zusammen. Es machte die Nacht sicherer und die Nahrung bekömmlicher.' })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: 'Ein <b>Faustkeil</b> ist ein Stein, der so bearbeitet wurde, dass er eine scharfe Kante hat.',
         q: 'Werkzeuge aus Stein, Holz und Knochen: Wozu dienten sie?',
         how: 'Tippe auf die Werkzeuge.',
         scene: ctx => {
+          ctx.hint('Tippe auf jedes Werkzeug und überlege, wozu man es braucht.');
           const s = board(ctx, 420, 190, 'Vier Werkzeuge auf einem Fell: Faustkeil, Speerschleuder mit Speer, Nadel aus Knochen mit Faden, Harpune');
           s.append(sv('path', { d: 'M20 20Q210 0 400 22L408 170Q210 190 12 168Z', fill: '#6a4a32', stroke: '#3a2618', 'stroke-width': 2 }));
           const R = RND(2); for (let i = 0; i < 60; i++) s.append(sv('path', { d: `M${(30 + R() * 360).toFixed(0)} ${(30 + R() * 130).toFixed(0)}l${(R() * 6 - 3).toFixed(1)} 5`, stroke: '#4a3020', 'stroke-width': 1.2, opacity: 0.6 }));
@@ -2596,10 +2635,11 @@ const ALLCOURSE = [
           pairs: [['Faustkeil', 'Fleisch zerlegen, Felle schaben'], ['Speerschleuder', 'Speere weiter und kräftiger werfen'], ['Nadel aus Knochen', 'Kleidung aus Fellen nähen'], ['Harpune', 'Fische fangen']],
           ok: 'Mit besseren Werkzeugen konnten die Menschen auch in kalten Gegenden überleben.' })
       },
-      { id: 'c4', pts: 2,
+      { id: 'c4', pts: 2, infoT: 'Neu', info: '<b>Herden</b> sind große Gruppen von Tieren, die gemeinsam weiterziehen.',
         q: 'Die Menschen der Altsteinzeit blieben nicht an einem Ort. Warum zogen sie umher?',
         how: 'Fahre mit dem Regler durch das Jahr.',
         scene: ctx => {
+          ctx.hint('Wovon lebten die Menschen, und blieb das an einem Ort?');
           const s = board(ctx, 420, 200, 'Landschaft von oben: Eine Rentierherde zieht im Lauf des Jahres zwischen Sommerweide im Norden und Winterweide im Süden, das Zeltlager folgt');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#4a5a3a' }));
           s.append(sv('path', { d: 'M0 0H420V60Q300 74 210 58T0 64Z', fill: '#8a9a6a' }), sv('path', { d: 'M40 0C80 60 60 120 120 200', stroke: '#5a86d6', 'stroke-width': 6, fill: 'none' }));
@@ -2616,10 +2656,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Sie folgten den Tierherden und den Pflanzen, die zu verschiedenen Zeiten reiften.', ok: 1 }, { t: 'Sie wollten fremde Länder kennenlernen.', fb: 'Es ging ums Überleben, nicht ums Reisen.' }, { t: 'Häuser waren verboten.', fb: 'Verbote gab es nicht. Feste Häuser lohnten sich nicht, wenn die Nahrung weiterzog.' }],
           ok: 'Wer umherzieht, lebt in Zelten, unter Felsdächern und in Höhleneingängen. Man nennt das nomadisch.' })
       },
-      { id: 'c5', pts: 2,
+      { id: 'c5', pts: 2, infoT: 'Neu', info: '<b>Höhlenmalereien</b> sind Bilder, die Menschen vor sehr langer Zeit an Höhlenwände malten.',
         q: 'In Höhlen haben Menschen vor über 30 000 Jahren Tiere gemalt. Was können wir aus solchen Bildern erfahren?',
         how: 'Leuchte mit der Fackel die Höhlenwand ab.',
         scene: ctx => {
+          ctx.hint('Was sieht man auf den Bildern?');
           const s = board(ctx, 420, 200, 'Eine dunkle Höhlenwand; der Schein einer Fackel macht gemalte Mammuts, Rentiere und Punkte sichtbar');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: linDef(s, gid('w'), '#4a3a32', '#2a201c') }));
           const R = RND(6); for (let i = 0; i < 30; i++) s.append(sv('path', { d: `M${(R() * 420).toFixed(0)} ${(R() * 200).toFixed(0)}q${(R() * 30 - 15).toFixed(0)} ${(R() * 8).toFixed(0)} ${(R() * 40).toFixed(0)} 0`, stroke: '#5a4a40', 'stroke-width': 1.2, fill: 'none' }));
@@ -2642,10 +2683,11 @@ const ALLCOURSE = [
   {
     block: 0, title: 'Bauern der Jungsteinzeit', sub: 'G6 1',
     steps: [
-      { id: 'd1e', pts: 1, ein: 1,
+      { id: 'd1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Eine <b>Ähre</b> ist der Teil des Getreides, in dem die Körner sitzen.',
         q: 'Aus einem Korn wächst eine Ähre mit etwa 30 Körnern. Eine Bäuerin sät 10 Körner. Wie viele Körner kann sie ernten?',
         how: 'Säe und lass die Monate vergehen.',
         scene: ctx => {
+          ctx.hint('Jedes Korn bringt 30 neue. Rechne mal.');
           const s = board(ctx, 420, 190, 'Ein Acker: Zehn Körner werden gesät, im Lauf der Monate wachsen Halme mit Ähren');
           fachMarke(s, 6, 6, 'Mathematik 5 · Multiplizieren');
           s.append(sv('rect', { x: 0, y: 140, width: 420, height: 50, fill: '#4a3424' }), sv('path', { d: 'M0 140H420', stroke: '#6a4a30', 'stroke-width': 3 }));
@@ -2666,10 +2708,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Ernte', post: 'Körner', v: 300, tol: 0, nopm: true, diag: v => v === 40 ? 'Hier wurde addiert. Jedes der 10 Körner bringt 30 neue.' : null,
           ok: `${Z('10 · 30 = 300')}. Ein Teil der Ernte wird gegessen, ein Teil aufgehoben: als Saatgut für das nächste Jahr.` })
       },
-      { id: 'd1', pts: 2,
+      { id: 'd1', pts: 2, infoT: 'Neu', info: 'Die <b>Jungsteinzeit</b> begann, als Menschen Felder anlegten und Tiere hielten.',
         q: 'Altsteinzeit oder Jungsteinzeit? Ordne zu.',
         how: 'Wechsle zwischen den beiden Zeiten.',
         scene: ctx => {
+          ctx.hint('Umherziehen oder sesshaft: Was passt zu welcher Zeit?');
           const s = board(ctx, 420, 190, 'Zwei Bilder zum Umschalten: ein Zeltlager mit Feuer und Rentieren; ein Dorf mit Langhaus, Feld und Tontöpfen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16264a' }), sv('path', { d: 'M0 140Q210 126 420 140V190H0Z', fill: '#4a5a3a' }));
           const A = sv('g', { style: 'transition:opacity .6s' }), J = sv('g', { style: 'transition:opacity .6s', opacity: 0 });
@@ -2685,10 +2728,11 @@ const ALLCOURSE = [
           items: [{ t: 'Jagen und Sammeln', a: 0 }, { t: 'Ackerbau und Viehzucht', a: 1 }, { t: 'Zelte und Höhleneingänge', a: 0 }, { t: 'feste Häuser im Dorf', a: 1 }, { t: 'Vorräte in Tongefäßen', a: 1 }, { t: 'Umherziehen mit den Herden', a: 0 }, { t: 'Stoffe weben', a: 1 }, { t: 'Höhlenmalerei', a: 0 }],
           ok: 'Der Übergang zu Ackerbau und Viehzucht war eine der größten Veränderungen der Menschheitsgeschichte.' })
       },
-      { id: 'd2', pts: 2,
+      { id: 'd2', pts: 2, infoT: 'Neu', info: 'Ein <b>Langhaus</b> war ein großes Holzhaus, in dem mehrere Familien wohnten.',
         q: 'Die Bauern bauten große Langhäuser. In welcher Reihenfolge entsteht ein solches Haus?',
         how: 'Baue das Haus.',
         scene: ctx => {
+          ctx.hint('Was braucht man zuerst, was zuletzt?');
           const s = board(ctx, 420, 200, 'Ein Langhaus entsteht: Pfosten, geflochtene Wände, Lehm, ein Dach aus Schilf, zuletzt steigt Rauch auf');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16264a' }), sv('path', { d: 'M0 166H420V200H0Z', fill: '#4a5a3a' }));
           const G = [0, 1, 2, 3].map(() => { const g = sv('g', { opacity: 0, style: 'transition:opacity .6s' }); return g; });
@@ -2708,10 +2752,11 @@ const ALLCOURSE = [
           chips: [C('p', 'Pfosten setzen'), C('f', 'Wände aus Ruten flechten'), C('l', 'Wände mit Lehm verschmieren'), C('d', 'Dach mit Schilf decken')], want: ['p', 'f', 'l', 'd'],
           ok: 'Solche Häuser waren oft über 30 Meter lang. Menschen, Vorräte und manchmal das Vieh fanden darin Platz.' })
       },
-      { id: 'd3e', pts: 1, ein: 1,
+      { id: 'd3e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>Vorräte</b> sind Nahrung, die man für später aufbewahrt.',
         q: 'Die Ernte muss bis zum nächsten Sommer reichen. Worin bewahrten die Bauern ihre Vorräte auf?',
         how: 'Forme das Gefäß Ring für Ring.',
         scene: ctx => {
+          ctx.hint('Kühlschränke gab es nicht. Worin kann man Körner trocken lagern?');
           const s = board(ctx, 420, 180, 'Ein Tongefäß entsteht aus übereinandergelegten Tonwülsten, bekommt ein Bandmuster und wird im Feuer gebrannt');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }), sv('rect', { x: 120, y: 150, width: 180, height: 10, rx: 4, fill: '#6a4a30' }));
           const W = 'M-26 0C-30 -10 -32 -20 -30 -30'; const rings = []; for (let i = 0; i < 6; i++) { const w = [22, 28, 31, 32, 30, 26][i], r = sv('rect', { x: 210 - w, y: 140 - i * 12, width: 2 * w, height: 11, rx: 5.5, fill: '#b8784a', stroke: '#6a4020', 'stroke-width': 1, opacity: 0 }); s.append(r); rings.push(r); }
@@ -2724,10 +2769,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'in Gefäßen aus gebranntem Ton und in Vorratsgruben', ok: 1 }, { t: 'in Kühlschränken', fb: 'Strom gab es erst Jahrtausende später.' }, { t: 'gar nicht: Sie aßen alles sofort.', fb: 'Dann hätten sie im Winter gehungert und kein Saatgut gehabt.' }],
           ok: 'Nach ihren Bandmustern heißen die ersten Bauern bei uns „Bandkeramiker“.' })
       },
-      { id: 'd3', pts: 2,
+      { id: 'd3', pts: 2, infoT: 'Neu', info: 'Ein <b>Überschuss</b> ist mehr, als man selbst braucht.',
         q: 'Gute Ernten brachten oft mehr, als eine Familie selbst brauchte. Was folgte daraus?',
         how: 'Lass die Jahre vergehen und beobachte den Speicher.',
         scene: ctx => {
+          ctx.hint('Wenn nicht mehr alle auf dem Feld arbeiten müssen: Was tun die anderen?');
           const s = board(ctx, 420, 190, 'Ein Vorratsspeicher füllt sich Jahr für Jahr; nach und nach erscheinen Töpferei, Steinbeil und Webstuhl');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           s.append(sv('path', { d: 'M40 170V80Q90 50 140 80V170Z', fill: 'none', stroke: '#a8845a', 'stroke-width': 3 }));
@@ -2744,10 +2790,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Manche konnten sich anderen Arbeiten widmen, etwa dem Töpfern, Weben oder Werkzeugmachen.', ok: 1 }, { t: 'Alle hörten auf zu arbeiten.', fb: 'Die Felder mussten weiter bestellt werden. Aber nicht mehr alle mussten aufs Feld.' }, { t: 'Die Menschen zogen wieder als Jäger umher.', fb: 'Mit Vorräten und Häusern lohnte es sich zu bleiben.' }],
           ok: 'So entstand Arbeitsteilung. Vorräte bedeuteten aber auch Besitz, und Besitz musste man verteidigen.' })
       },
-      { id: 'd4e', pts: 1, ein: 1,
+      { id: 'd4e', pts: 1, ein: 1, infoT: 'Neu', info: 'Der <b>Fruchtbare Halbmond</b> ist ein Gebiet in Vorderasien mit gutem Boden, das wie eine Mondsichel geformt ist.',
         q: 'Wo begannen Menschen zuerst mit Ackerbau und Viehzucht?',
         how: 'Fahre mit dem Regler durch die Jahrtausende.',
         scene: ctx => {
+          ctx.hint('Wo wuchs wildes Getreide zuerst?');
           const s = board(ctx, 420, 220, 'Karte von Europa und Vorderasien; im Lauf der Jahrtausende breiten sich Bauerndörfer vom Fruchtbaren Halbmond entlang der Donau bis nach Bayern aus');
           const P = europaKarte(s);
           const H = sv('path', { d: kpath([[35.4, 31.4], [36.2, 34], [37, 36.6], [40, 37.3], [43, 37.2], [45.5, 35.5], [47.6, 32], [47, 30.6], [45.2, 32.6], [43, 34.6], [40.6, 35.6], [38.4, 35], [36.8, 33], [36, 31.4]]), fill: '#5fd17a', opacity: 0.3, stroke: '#5fd17a', 'stroke-width': 1.2 }); s.append(H);
@@ -2763,10 +2810,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'in Vorderasien, im Gebiet des „Fruchtbaren Halbmonds“', ok: 1 }, { t: 'in Bayern', fb: 'Bis zu uns kam der Ackerbau erst Jahrtausende später.' }, { t: 'überall auf der Welt gleichzeitig', fb: 'Schau auf die Karte: Die Dörfer breiten sich von einem Gebiet aus.' }],
           ok: 'Dort wuchsen wilde Getreidearten, und es lebten Tiere, die sich zähmen ließen: Schafe, Ziegen, Rinder.' })
       },
-      { id: 'd4', pts: 2,
+      { id: 'd4', pts: 2, infoT: 'Neu', info: 'Bei Jahren <b>vor Christus</b> ist die größere Zahl das frühere Jahr.',
         q: 'Im Fruchtbaren Halbmond begann der Ackerbau um 10 000 v. Chr. In Bayern gab es die ersten Bauern um 5500 v. Chr. Wie viele Jahre brauchte die neue Lebensweise bis zu uns?',
         how: 'Lass die Jahrhunderte vergehen.',
         scene: ctx => {
+          ctx.hint('Rechne die größere minus die kleinere Zahl.');
           const s = board(ctx, 420, 170, 'Zeitstrahl vor Christus mit den Marken 10 000 vor Christus, Fruchtbarer Halbmond, und 5500 vor Christus, Bayern');
           const X = zeitstrahl(s, { a: -11000, b: -4000, x0: 20, x1: 392, y: 110, ticks: [-11000, -10000, -9000, -8000, -7000, -6000, -5000, -4000], lab: false, cg: false });
           [[-10000, '10 000'], [-8000, '8000'], [-6000, '6000'], [-4000, '4000']].forEach(([v, n]) => tx(s, X(v), 132, n, 'dim sm')); tx(s, 392, 150, 'v. Chr.', 'dim sm', 'end');
@@ -2781,10 +2829,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Dauer', post: 'Jahre', v: 4500, tol: 0, nopm: true, diag: v => v === 15500 ? 'Hier wurde addiert. Beide Jahre liegen vor Christus: große Zahl minus kleine Zahl.' : null,
           ok: `${Z('10 000 − 5500 = 4500')}. Die neue Lebensweise verbreitete sich langsam, über rund 180 Generationen.` })
       },
-      { id: 'd5', pts: 2,
+      { id: 'd5', pts: 2, infoT: 'Neu', info: '<b>Kupfer</b> ist ein Metall, das man aus Gestein gewinnen und formen kann.',
         q: 'Im Eis der Alpen fand man einen Mann, der um 3300 v. Chr. lebte, mit seiner ganzen Ausrüstung. Die Klinge seines Beils ist aus Kupfer. Was zeigt das?',
         how: 'Tippe auf die Fundstücke.',
         scene: ctx => {
+          ctx.hint('Woraus war die Klinge, und was war daran neu?');
           const s = board(ctx, 420, 200, 'Links der Mann aus dem Eis in Fellmantel, Beinlingen und Fellmütze, rechts seine Ausrüstung: Beil mit Kupferklinge, Bogen, Köcher mit Pfeilen, Dolch aus Feuerstein, Gefäß aus Birkenrinde mit Glut, Schuh aus Leder und Heu');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#dfe6f0' }), sv('rect', { x: 10, y: 10, width: 400, height: 180, rx: 8, fill: '#16213f' }));
           const GR = sv('g', { transform: 'translate(104 22) scale(.75)' }); s.append(GR);
@@ -2809,10 +2858,11 @@ const ALLCOURSE = [
   {
     block: 0, title: 'Was hat sich verändert?', sub: 'G6 1',
     steps: [
-      { id: 'e1', pts: 2,
+      { id: 'e1', pts: 2, infoT: 'Neu', info: 'Ein <b>Urteil</b> ist eine begründete Bewertung. <b>Ausgewogen</b> ist es, wenn es Vorteile und Nachteile nennt.',
         q: 'War das Leben als Bauer besser als das Leben als Jäger und Sammler? Wie lautet ein ausgewogenes Urteil?',
         how: 'Lege die Kärtchen auf die Waage.',
         scene: ctx => {
+          ctx.hint('Ein gutes Urteil nennt beide Seiten.');
           const s = board(ctx, 420, 210, 'Eine Waage: links Vorteile, rechts Nachteile des Lebens als Bauer; Kärtchen werden aufgelegt');
           s.append(sv('path', { d: 'M210 50V186M170 186h80', stroke: '#c8a060', 'stroke-width': 5, 'stroke-linecap': 'round' }), sv('circle', { cx: 210, cy: 50, r: 6, fill: '#c8a060' }));
           const beam = sv('path', { d: 'M100 50H320', stroke: '#c8a060', 'stroke-width': 5, 'stroke-linecap': 'round' }); s.append(beam);
@@ -2831,10 +2881,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Das neue Leben brachte Vorteile wie Vorräte und feste Häuser, aber auch Nachteile wie harte Arbeit und Hunger nach Missernten.', ok: 1 }, { t: 'Das Leben als Bauer war in jeder Hinsicht besser.', fb: 'Leg die Nachteile auf die Waage: Es gab auch Schattenseiten.' }, { t: 'Die Bauern waren dümmer als die Jäger.', fb: 'Die Menschen beider Zeiten waren gleich klug. Sie lebten nur anders.' }],
           ok: 'Ein gutes Urteil wägt ab und begründet. Trotz der Nachteile setzte sich die bäuerliche Lebensweise durch, weil sie viel mehr Menschen ernähren konnte.' })
       },
-      { id: 'e2', pts: 2,
+      { id: 'e2', pts: 2, infoT: 'Neu', info: 'Alle Begriffe dieser Folie sind dir in den Kästen „Neu“ schon begegnet.',
         q: 'Die wichtigsten Begriffe: Was gehört zusammen?',
         how: 'Tippe auf die Karten, um sie umzudrehen.',
         scene: ctx => {
+          ctx.hint('Lies jede Erklärung und suche ihr Schlüsselwort.');
           const s = board(ctx, 420, 170, 'Vier Karten mit Zeichen: Schriftrolle, Faustkeil, Ähre, Pinsel; beim Antippen drehen sie sich um');
           const ICON = [g => { g.append(sv('rect', { x: -18, y: -22, width: 36, height: 44, fill: '#efe2c0', stroke: '#b89a5a' })); for (let i = 0; i < 4; i++) g.append(sv('path', { d: `M-12 ${-12 + i * 8}h24`, stroke: '#6b5434', 'stroke-width': 1.5 })); },
             g => faustkeil(g, 0, 0, 0.8), g => { aehre(g, -6, 24, 44); aehre(g, 6, 24, 40); }, g => { g.append(sv('path', { d: 'M-16 18L10 -10', stroke: '#c8a060', 'stroke-width': 5, 'stroke-linecap': 'round' }), sv('path', { d: 'M8 -8l10 -10 4 4 -10 10Z', fill: '#efe2c0' })); }];
@@ -2849,10 +2900,11 @@ const ALLCOURSE = [
           pairs: [['Quelle', 'alles, woraus wir etwas über die Vergangenheit erfahren'], ['Altsteinzeit', 'Jäger und Sammler, umherziehend'], ['Jungsteinzeit', 'Ackerbau, Viehzucht, Dörfer'], ['Archäologie', 'erforscht Funde aus dem Boden']],
           ok: 'Mit diesen Begriffen lässt sich die älteste Geschichte der Menschen beschreiben.' })
       },
-      { id: 'e3', pts: 2,
+      { id: 'e3', pts: 2, infoT: 'Neu', info: 'Zu jedem Ereignis steht die Zeit auf einer der früheren Folien.',
         q: 'Zum Schluss: Bringe die Ereignisse in die richtige zeitliche Reihenfolge.',
         how: 'Zoome in die Zeitleiste hinein.',
         scene: ctx => {
+          ctx.hint('Was kam zuerst: Feuer, Ackerbau oder Metall?');
           const s = board(ctx, 420, 170, 'Zeitleiste, die man heranzoomen kann: von über zwei Millionen Jahren bis heute');
           const E = [[2400000, 'Steinwerkzeuge'], [400000, 'Feuer'], [40000, 'Höhlenbilder'], [12000, 'Ackerbau Vorderasien'], [7500, 'Ackerbau Bayern'], [5300, 'Mann aus dem Eis']];
           s.append(sv('path', { d: 'M20 110H404', stroke: '#9aa7c7', 'stroke-width': 2.5 }), sv('path', { d: 'M410 110l-9 -5v10Z', fill: '#9aa7c7' })); tx(s, 404, 132, 'heute', 'dim sm', 'end');
