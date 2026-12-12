@@ -1883,18 +1883,33 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
+const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   w4a: { t: '{Stelle|Stellt} die Temperatur des Bodens ein.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die abgestrahlte Infrarotleistung'), o = exOut(d);
-    exSl(d, 'Bodentemperatur', [-20, 0, 15, 30], 15, v => (v < 0 ? '−' + -v : v) + EXN + '°C', c => { const T = c + 273, P = 5.67e-8 * T ** 4;
-      s.innerHTML = exBar(8, P / 3.4, EXC.r, 'Infrarot je m²', Math.round(P) + ' W');
-      o.innerHTML = 'Auch der kalte Boden strahlt: unsichtbares Infrarot. Je wärmer, desto mehr.'; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Boden mit Infrarotstrahlung'), o = exOut(d);
+    exSl(d, 'Bodentemperatur', [-20, 0, 15, 30], 15, v => (v < 0 ? '−' + -v : v) + EXN + '°C', c => { const T = c + 273, P = 5.67e-8 * T ** 4, f = (c + 20) / 50, col = `rgb(${Math.round(60 + 170 * f)},${Math.round(110 - 40 * f)},${Math.round(200 - 150 * f)})`, L = 24 + (P - 200) / 300 * 60;
+      let g = `<rect x="0" y="96" width="300" height="24" style="fill:${col}"/>`;
+      for (let i = 0; i < 6; i++) { const x = 30 + i * 46; let p = `M${x} 94`; for (let u = 1; u <= L; u += 2) p += `L${(x + Math.sin(u / 3.2) * 4).toFixed(1)} ${94 - u}`; g += `<path d="${p}" style="fill:none;stroke:${EXC.r};stroke-width:2"/>` + exA(x, 94 - L + 4, x, 94 - L - 6, EXC.r, 2); }
+      g += exT(296, 14, Math.round(P) + ' W je m²', `text-anchor:end;fill:${EXC.r};font-weight:700`);
+      s.innerHTML = g; o.innerHTML = 'Auch der kalte Boden strahlt: unsichtbares Infrarot. Je wärmer, desto mehr.'; }).upd(); } },
   w5a: { t: '{Wähle|Wählt} ein Jahr. Angegeben ist der Kohlendioxid-Gehalt der Luft in ppm: Teilchen je Million Luftteilchen.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für den Kohlendioxid-Gehalt'), o = exOut(d), C = { 1750: 280, 1850: 285, 1900: 296, 1950: 311, 1980: 339, 2000: 370, 2020: 413 };
-    exSl(d, 'Jahr', [1750, 1850, 1900, 1950, 1980, 2000, 2020], 1750, v => String(v), j => {
-      s.innerHTML = exBar(8, (C[j] - 250) * 0.85, EXC.v, 'CO₂', C[j] + ' ppm');
-      o.innerHTML = j === 1750 ? 'Vor der Industrialisierung: rund 280 ppm.' : `${j}: rund ${C[j]}${EXN}ppm, ${Math.round(100 * (C[j] / 280 - 1))}${EXN}% mehr als 1750.`; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Kohlendioxid-Gehalt über den Jahren'), o = exOut(d), J = [1750, 1850, 1900, 1950, 1980, 2000, 2020], C = { 1750: 280, 1850: 285, 1900: 296, 1950: 311, 1980: 339, 2000: 370, 2020: 413 }, X = j => 40 + (j - 1750) * 0.92, Y = c => 104 - (c - 260) * 0.55;
+    exSl(d, 'Jahr', J, 1750, v => String(v), j => { let g = `<path d="M40 10V104H292" style="fill:none;stroke:currentColor;stroke-width:1.5"/>`;
+      [300, 350, 400].forEach(c => g += `<path d="M40 ${Y(c)}H292" style="stroke:currentColor;opacity:.15"/>` + exT(36, Y(c) + 4, c, 'text-anchor:end;font-size:10px'));
+      [1750, 1850, 1950, 2020].forEach(y => g += exT(X(y), 117, y, 'text-anchor:middle;font-size:10px'));
+      const P = J.filter(y => y <= j); g += `<path d="${P.map((y, i) => (i ? 'L' : 'M') + X(y).toFixed(1) + ' ' + Y(C[y]).toFixed(1)).join('')}" style="fill:none;stroke:${EXC.v};stroke-width:2.5"/>`;
+      P.forEach(y => g += `<circle cx="${X(y).toFixed(1)}" cy="${Y(C[y]).toFixed(1)}" r="${y === j ? 5.5 : 3.5}" style="fill:${EXC.v}"/>`);
+      g += exT(X(j) - 8, Y(C[j]) - 9, C[j] + ' ppm', `text-anchor:end;fill:${EXC.v};font-weight:700;font-size:11px`);
+      s.innerHTML = g; o.innerHTML = j === 1750 ? 'Vor der Industrialisierung: rund 280 ppm.' : `${j}: rund ${C[j]}${EXN}ppm, ${Math.round(100 * (C[j] / 280 - 1))}${EXN}% mehr als 1750.`; }).upd(); } },
 };
 function showStep(si, pi) {
   exAttach();

@@ -1937,25 +1937,40 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
+const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   k1a: { t: '{Baue|Baut} einen Kern aus Protonen und Neutronen.', b: d => {
-    const s = exSvg(d, 300, 80, 'Kern aus roten Protonen und grauen Neutronen'), o = exOut(d); let Z = 1, N = 0;
-    const show = () => { const n = Z + N, k = []; for (let i = 0; i < n; i++) k.push(i % 2 === 0 ? (Math.floor(i / 2) < Z ? 'p' : 'n') : (Math.floor(i / 2) < N ? 'n' : 'p'));
-      let g = ''; k.forEach((t, i) => { const a = i * 2.4, r = 9.5 * Math.sqrt(i); g += `<circle cx="${150 + r * Math.cos(a)}" cy="${40 + r * Math.sin(a)}" r="8" style="fill:${t === 'p' ? (typeof KC !== 'undefined' ? KC.p : EXC.r) : (typeof KC !== 'undefined' ? KC.n : '#9aa3ad')};stroke:currentColor"/>`; });
+    const s = exSvg(d, 300, 110, 'Kern aus roten Protonen und grauen Neutronen'), o = exOut(d); let Z = 1, N = 0;
+    const CP = typeof KC !== 'undefined' ? KC.p : EXC.r, CN = typeof KC !== 'undefined' ? KC.n : EXG, H = [[0, 0]];
+    for (let r = 1; H.length < 14; r++) for (let k = 0; k < 6; k++) for (let j = 0; j < r; j++) { const a = k * Math.PI / 3, b = (k + 2) * Math.PI / 3; H.push([r * Math.cos(a) + j * Math.cos(b), r * Math.sin(a) + j * Math.sin(b)]); }
+    const show = () => { const n = Z + N, k = []; let zp = Z, nn = N; for (let i = 0; i < n; i++) { if ((i % 2 === 0 && zp) || !nn) { k.push('p'); zp--; } else { k.push('n'); nn--; } }
+      let g = k.map((t, i) => `<circle cx="${(110 + H[i][0] * 15).toFixed(1)}" cy="${(52 + H[i][1] * 15).toFixed(1)}" r="8" style="fill:${t === 'p' ? CP : CN};stroke:rgba(0,0,0,.35);stroke-width:1"/>`).join('');
+      g += `<circle cx="210" cy="38" r="6" style="fill:${CP}"/>` + exT(222, 42, 'Proton', 'font-size:11px') + `<circle cx="210" cy="62" r="6" style="fill:${CN}"/>` + exT(222, 66, 'Neutron', 'font-size:11px');
       s.innerHTML = g; o.innerHTML = `${Z} Proton${Z > 1 ? 'en' : ''} + ${N} Neutron${N === 1 ? '' : 'en'} = ${n} Kernbausteine.`; };
     exSl(d, 'Protonen', [1, 2, 3, 4, 5, 6], Z, v => String(v), v => { Z = v; show(); });
     exSl(d, 'Neutronen', [0, 1, 2, 3, 4, 5, 6], N, v => String(v), v => { N = v; show(); });
     show(); } },
   k6a: { t: 'Eine genaue Waage für andere Kerne. Massen in u (atomare Masseneinheit): Proton 1,0073, Neutron 1,0087. {Wähle|Wählt} einen Kern.', b: d => {
-    const s = exSvg(d, 300, 110, 'Balkenwaage: links die Bausteine einzeln, rechts der Kern'), o = exOut(d);
-    const K = [['Deuterium', 1, 1, 2.0159, 2.0136], ['Tritium', 1, 2, 3.0246, 3.0155], ['Lithium-6', 3, 3, 6.0478, 6.0135]];
-    const f4 = x => x.toFixed(4).replace('.', ',');
-    const draw = i => { const [nm, z, n, a, b] = K[i], t = 4 + (a - b) * 150, dy = 95 * Math.sin(t * Math.PI / 180);
-      s.innerHTML = `<path d="M150 100V40M130 100h40" style="stroke:currentColor;stroke-width:3"/><path d="M55 ${40 + dy}L245 ${40 - dy}" style="stroke:currentColor;stroke-width:4"/>`
-        + `<text x="55" y="${62 + dy}" text-anchor="middle" style="fill:currentColor;font-size:12px">einzeln</text><text x="55" y="${78 + dy}" text-anchor="middle" style="fill:currentColor;font-size:12px;font-weight:700">${f4(a)} u</text>`
-        + `<text x="245" y="${62 - dy}" text-anchor="middle" style="fill:currentColor;font-size:12px">als Kern</text><text x="245" y="${78 - dy}" text-anchor="middle" style="fill:currentColor;font-size:12px;font-weight:700">${f4(b)} u</text>`;
-      o.innerHTML = `${nm}: ${z} Proton${z > 1 ? 'en' : ''} und ${n} Neutron${n > 1 ? 'en' : ''}. Einzeln ${f4(a)}${EXN}u, als Kern ${f4(b)}${EXN}u.`; };
+    const s = exSvg(d, 300, 130, 'Balkenwaage: links die Bausteine einzeln, rechts der Kern'), o = exOut(d);
+    const CP = typeof KC !== 'undefined' ? KC.p : EXC.r, CN = typeof KC !== 'undefined' ? KC.n : EXG;
+    const K = [['Deuterium', 1, 1, 2.0159, 2.0136], ['Tritium', 1, 2, 3.0246, 3.0155], ['Lithium-6', 3, 3, 6.0478, 6.0135]], f4 = x => x.toFixed(4).replace('.', ',');
+    const draw = i => { const [nm, z, n, a, b] = K[i], th = (4 + (a - b) * 150) * Math.PI / 180, lx = 150 - 100 * Math.cos(th), ly = 34 + 100 * Math.sin(th), rx = 150 + 100 * Math.cos(th), ry = 34 - 100 * Math.sin(th);
+      let g = `<path d="M150 34V120M124 120H176" style="stroke:currentColor;stroke-width:4"/><path d="M${lx} ${ly}L${rx} ${ry}" style="stroke:currentColor;stroke-width:4;stroke-linecap:round"/><path d="M144 28l6 -8 6 8z" style="fill:currentColor"/>`;
+      const pan = (x, y) => `<path d="M${x} ${y}L${x - 26} ${y + 34}M${x} ${y}L${x + 26} ${y + 34}" style="stroke:currentColor;opacity:.6"/><path d="M${x - 30} ${y + 34}H${x + 30}Q${x} ${y + 46} ${x - 30} ${y + 34}Z" style="fill:${EXG};opacity:.7"/>`;
+      g += pan(lx, ly) + pan(rx, ry);
+      const parts = Array(z).fill(CP).concat(Array(n).fill(CN)); parts.forEach((c, j) => g += `<circle cx="${lx - (parts.length - 1) * 7 + j * 14}" cy="${ly + 27}" r="6" style="fill:${c}"/>`);
+      parts.forEach((c, j) => { const w = j * 2 * Math.PI / parts.length, r = parts.length > 1 ? 6 : 0; g += `<circle cx="${(rx + r * Math.cos(w)).toFixed(1)}" cy="${(ry + 24 + r * Math.sin(w)).toFixed(1)}" r="6" style="fill:${c}"/>`; });
+      g += exT(lx, ly + 60, f4(a) + ' u', 'text-anchor:middle;font-weight:700;font-size:11px') + exT(rx, ry + 60, f4(b) + ' u', 'text-anchor:middle;font-weight:700;font-size:11px') + exT(lx, ly - 6, 'einzeln', 'text-anchor:middle;font-size:10px;opacity:.75') + exT(rx, ry - 6, 'als Kern', 'text-anchor:middle;font-size:10px;opacity:.75');
+      s.innerHTML = g; o.innerHTML = `${nm}: ${z} Proton${z > 1 ? 'en' : ''} und ${n} Neutron${n > 1 ? 'en' : ''}. Einzeln ${f4(a)}${EXN}u, als Kern ${f4(b)}${EXN}u.`; };
     exPick(d, K.map(k => k[0]), draw); draw(0); } },
 };
 function showStep(si, pi) {
