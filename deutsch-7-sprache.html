@@ -1822,6 +1822,9 @@ function cycleHero(host, items, cap, label) {
   if (REDUCED) return;
   const o = { t: 0, tick(dt) { this.t += dt; if (this.t > 2.8) { this.t = 0; k = (k + 1) % items.length; g.remove(); g = cycleBoard(s, items[k]); } } }; cur.objs.push(o); TICK.add(o);
 }
+/* Kachel als verschiebbare Gruppe */
+function kachel(s, t, c, o = {}) { const w = o.w || t.length * 8.4 + 22, g = sv('g'); g.append(sv('rect', { class: c === 'n' ? 'tile' : 'fill-' + c, x: 0, y: 0, width: w, height: 40, rx: 8 })); g.append(sv('text', { class: 't ' + (c === 'n' ? '' : 'ink'), x: w / 2, y: 25, 'text-anchor': 'middle', text: t })); s.append(g); g.w = w; g.zu = (x, y, a = 1) => { g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); g.setAttribute('opacity', a.toFixed(2)); }; return g; }
+const zw = (t, a, b) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))));
 
 
 let GRN = 0;
@@ -3231,11 +3234,53 @@ function orakel(ctx) {
   return s;
 }
 
+/* ===== Einführungen (12.12.2026, „Selbst erarbeiten“) ===== */
+/* Drei Modi: wirklich, berichtet, gewünscht */
+const MODI = [['Die Sonne scheint.', 'Indikativ', 'b', 'sonne'], ['Sie sagt, die Sonne scheine.', 'Konjunktiv I', 'g', 'blase'], ['Schiene doch die Sonne!', 'Konjunktiv II', 'y', 'wolke']];
+function modiBild(ctx) {
+  const s = board(ctx, 420, 184, 'Drei Sätze: Die Sonne scheint. Sie sagt, die Sonne scheine. Schiene doch die Sonne!');
+  const R = MODI.map(([t, n, c, z], i) => {
+    const g = sv('g'), y = 14 + i * 56;
+    if (z === 'sonne') { g.append(sv('circle', { class: 'fill-y', cx: 30, cy: y + 20, r: 11 })); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.append(sv('line', { class: 'bk y', x1: (30 + Math.cos(a) * 14).toFixed(1), y1: (y + 20 + Math.sin(a) * 14).toFixed(1), x2: (30 + Math.cos(a) * 19).toFixed(1), y2: (y + 20 + Math.sin(a) * 19).toFixed(1), 'stroke-width': 2 })); } }
+    if (z === 'blase') g.append(sv('path', { class: 'fill-g', d: `M12 ${y + 6}h36a6 6 0 0 1 6 6v14a6 6 0 0 1 -6 6h-22l-8 8v-8h-6a6 6 0 0 1 -6 -6v-14a6 6 0 0 1 6 -6z` }));
+    if (z === 'wolke') { [[22, 22, 9], [34, 16, 11], [44, 24, 8]].forEach(([x, dy, r]) => g.append(sv('circle', { class: 'fill-y', cx: x, cy: y + dy, r }))); g.append(sv('circle', { class: 'fill-y', cx: 14, cy: y + 38, r: 3 })); }
+    const T = kachel(g, t, 'n', { w: 250 }); T.zu(62, y); const L = tx(g, 322, y + 25, '', c + ' sm', 'start'); s.append(g); return [g, L];
+  });
+  tickOn(ctx, t => {
+    const z = RUHIG ? 5 : t % 9;
+    R.forEach(([g, L], i) => { const e = zw(z, .3 + i * 1.4, .9 + i * 1.4) * (1 - zw(z, 8.2, 9)); g.setAttribute('transform', `translate(${(-30 * (1 - e)).toFixed(1)} 0)`); g.setAttribute('opacity', e.toFixed(2)); });
+  });
+  ctx.zeige = () => R.forEach(([, L], i) => { L.textContent = MODI[i][1]; });
+  return s;
+}
+/* Infinitivgruppe: „um Hilfe zu holen“ schiebt sich an den Satz */
+function infGruppe(ctx) {
+  const s = board(ctx, 420, 118, 'Sie ging los. Dann: Sie ging los, um Hilfe zu holen.');
+  const A = kachel(s, 'Sie ging los', 'n'), K = tx(s, 0, 48, ',', 'y big', 'start'), U = kachel(s, 'um', 'g'), H = kachel(s, 'Hilfe', 'n'), Z = kachel(s, 'zu holen.', 'y');
+  const lab = tx(s, 0, 98, '', 'y sm'), y = 26, gap = 8;
+  tickOn(ctx, t => {
+    const z = RUHIG ? 4 : t % 8, e = zw(z, .8, 2) * (1 - zw(z, 7.2, 8)), tot = A.w + (U.w + H.w + Z.w + gap * 3 + 6) * e, x0 = 210 - tot / 2;
+    A.zu(x0, y); let x = x0 + A.w + 6; K.setAttribute('x', (x - 4).toFixed(1)); K.setAttribute('opacity', e.toFixed(2)); x += gap;
+    [U, H, Z].forEach((g, i) => { g.zu(x + 40 * (1 - e), y, e); x += g.w + gap; });
+    lab.setAttribute('x', (x - gap - Z.w / 2).toFixed(1)); lab.textContent = ctx.fertig ? 'zu + Infinitiv' : '';
+  });
+  return s;
+}
+
 const COURSE = [
   /* ================= Verb und Modus ================= */
   {
     block: 0, title: 'Drei Modi', sub: 'Indikativ, Konjunktiv I und II',
     steps: [
+      {
+        id: 'a0', pts: 1, ein: 1,
+        q: 'Drei Sätze über die Sonne. Welcher drückt nur einen Wunsch aus?',
+        scene: modiBild,
+        ui: Task.mc({
+          opts: [{ t: 'Schiene doch die Sonne!', ok: 1 }, { t: 'Die Sonne scheint.', fb: 'Das ist eine Tatsache.' }, { t: 'Sie sagt, die Sonne scheine.', fb: 'Hier gibt jemand wieder, was ein anderer gesagt hat.' }],
+          ok: 'Dasselbe Verb, drei Formen: wirklich (scheint), wiedergegeben (scheine), gewünscht oder nur gedacht (schiene). Diese Aussageweisen heißen Modi: Indikativ, Konjunktiv I, Konjunktiv II.' }),
+        done: ctx => ctx.zeige && ctx.zeige()
+      },
       {
         id: 'a1', pts: 2,
         q: 'Wirklich, berichtet oder nur gedacht? Bestimme den Modus.',
@@ -3365,6 +3410,15 @@ const COURSE = [
   {
     block: 2, title: 'Kommas mit Köpfchen', sub: 'Infinitivgruppe, Apposition, Zusatz',
     steps: [
+      {
+        id: 'f0', pts: 1, ein: 1,
+        q: 'Was ist an „um Hilfe zu holen“ besonders?',
+        scene: infGruppe,
+        ui: Task.mc({
+          opts: [{ t: 'Das Verb steht in der Grundform mit „zu“.', ok: 1 }, { t: 'Es hat ein eigenes Subjekt.', fb: 'Wer holt Hilfe? Das steht nicht in der Wortgruppe, sondern davor: „Sie“.' }, { t: 'Es ist wörtliche Rede.', fb: 'Es fehlen die Anführungszeichen. Hier spricht niemand.' }],
+          ok: 'Die Grundform eines Verbs heißt Infinitiv (holen). Eine Wortgruppe mit „zu“ + Infinitiv heißt Infinitivgruppe. Beginnt sie mit „um“, „ohne“ oder „statt“, steht ein Komma davor.' }),
+        done: ctx => { ctx.fertig = 1; }
+      },
       {
         id: 'f1', pts: 2,
         q: 'Setze die Kommas vor den Infinitivgruppen.',
