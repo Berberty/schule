@@ -449,6 +449,16 @@ x-n{display:block;padding:.05em .12em 0}
 th x-b,.mt x-b{font-size:.88em}
 sup x-b,sub x-b{font-size:.85em;margin:0 .05em}
 </style>
+<style id="erk-stil">/* Ausprobieren mit Schieberegler (12.12.2026) */
+.erk{border:2px dashed var(--el);border-radius:0.75rem;background:var(--el-soft);padding:0.625rem 0.875rem}
+.erk>summary{cursor:pointer;list-style:none;font-weight:700;font-size:.8rem;line-height:1.4;letter-spacing:.14em;text-transform:uppercase;color:var(--el)}
+.erk>summary::-webkit-details-marker{display:none}
+.erk:not([open])>summary::after{content:' · Regler aufklappen';letter-spacing:.04em;text-transform:none;font-weight:600}
+.erk>*+*{margin-top:0.5rem}
+.erk .erk-t{margin:0.375rem 0 0}
+.erk .erk-o{margin:0;font-weight:600}
+.erk .erk-row{display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap}
+</style>
 </head>
 <body><div class="npm-zeile npm-start"><a class="npm-l" href="impressum.html">Impressum</a><a class="npm-l" href="datenschutz.html">Datenschutz</a></div>
 <header class="top">
@@ -1733,6 +1743,24 @@ const TWO = {
 };
 
 /* ===================== Die Stationen ===================== */
+/* ---------- Ausprobieren: Regler vor der ersten Aufgabe (12.12.2026) ----------
+   Ohne Punkte. Geht nach der Lösung zu und bei einer falschen Antwort wieder auf. */
+function explore(ctx, text, build) {
+  const d = el('details', { class: 'erk', open: '' }, el('summary', { text: 'Ausprobieren' }), el('p', { class: 'erk-t', html: T(text) }));
+  build(d); ctx.ui.append(d);
+  const note = ctx.note, fin = ctx.finish;
+  ctx.note = (k, h) => { if (k === 'no' && !ctx.over) { d.open = true; h += ' Probiere es oben mit dem Regler aus.'; } note(k, h); };
+  ctx.finish = (...a) => { fin(...a); d.open = false; };
+  if (ctx.locked) d.open = false;
+  return d;
+}
+function slider(id, label, min, max, step, val, fmt, on) {
+  const out = el('span'), rng = el('input', { type: 'range', id, min, max, step, value: val });
+  const upd = () => { out.textContent = fmt(+rng.value); on(+rng.value); };
+  rng.addEventListener('input', upd);
+  const c = el('div', { class: 'ctrl' }, el('label', { for: id }, el('span', { text: label }), out), rng);
+  c.upd = upd; return c;
+}
 const COURSE = [
   {
     title: 'Licht an!', sub: 'Der geschlossene Stromkreis', min: 3,
@@ -1793,7 +1821,16 @@ const COURSE = [
         id: 's2a', pts: 2,
         q: 'Zwei Zählfenster zählen vorbeiströmende Elektronen: A auf dem Weg zum Lämpchen, B auf dem Rückweg zur Batterie. Wo kommen in 5 Sekunden mehr Elektronen vorbei?',
         scene: ctx => loopLab(ctx, { gates: true, show: false, n0: 20 }),
-        ui: Task.mc({
+        ui: ctx => { const lab = ctx.scene, bat = lab.part('bat'); let busy = false;
+          explore(ctx, '{Stelle|Stellt} die Spannung der Batterie ein und {lass|lasst} 5 Sekunden lang zählen. {Vergleiche|Vergleicht} A und B.', d => {
+            const out = el('p', { class: 'erk-o', text: 'Noch nicht gezählt.' });
+            const go = el('button', { class: 'btn small ghost', type: 'button', text: '5 Sekunden zählen' });
+            const s = slider('erk-u-' + ctx.step.id, 'Spannung der Batterie', 1.5, 4.5, 1.5, 4.5, v => de(v, 1) + NB + 'V', v => bat.setU(v));
+            go.addEventListener('click', () => { if (busy) return; busy = true; go.disabled = true; out.textContent = 'Die Zählung läuft …';
+              lab.gates.forEach(g => { g.show = true; lab._gateText(g); });
+              lab.startCount(5, () => { busy = false; go.disabled = false; out.textContent = `Bei ${de(bat.U, 1)}${NB}V: A zählt ${lab.gates[0].count}, B zählt ${lab.gates[1].count}.`; }); });
+            d.append(s, el('div', { class: 'erk-row' }, go), out); s.upd(); });
+          Task.mc({
           keep: true,
           opts: [
             { t: 'Bei A. Das Lämpchen verbraucht einen Teil der Elektronen.', fb: 'Im Lämpchen geht kein Elektron verloren.' },
@@ -1805,7 +1842,7 @@ const COURSE = [
             ctx.cap('Die Zählung läuft 5 Sekunden lang …');
             lab.startCount(5, () => ctx.cap(`Ergebnis nach 5 Sekunden: A zählt ${lab.gates[0].count}, B zählt ${lab.gates[1].count}.`));
           }
-        })
+        })(ctx); }
       },
       {
         id: 's2b', pts: 2,
@@ -2060,15 +2097,22 @@ const COURSE = [
           ctx.cap('Vergrößert: das Innere des Bauteils. Die Elektronen stoßen mit den Atomrümpfen zusammen.');
           return lab;
         },
-        ui: Task.mc({
+        ui: ctx => { const lab = ctx.scene, c = lab.part('c'), sup = lab.part('sup'), am = lab.part('am');
+          explore(ctx, '{Stelle|Stellt} Spannung und Widerstand ein und {beobachte|beobachtet} das Stromstärke-Messgerät.', d => {
+            const out = el('p', { class: 'erk-o' });
+            const show = () => { const I = sup.U / c.R; out.innerHTML = `<i>I</i> = <x-b><x-z><i>U</i></x-z><x-n><i>R</i></x-n></x-b> = <x-b><x-z>${de(sup.U, 1)}${NB}V</x-z><x-n>${c.R}${NB}Ω</x-n></x-b> = ${de(Math.round(I * 100) / 100, 2)}${NB}A`; };
+            const su = slider('erk-u-' + ctx.step.id, 'Spannung U', 0, 12, 1, 6, v => de(v, 1) + NB + 'V', v => { sup.setU(v); show(); });
+            const sr = slider('erk-r-' + ctx.step.id, 'Widerstand R', 10, 80, 10, 20, v => v + NB + 'Ω', v => { c.setR(v); show(); });
+            d.append(su, sr, out); su.upd(); sr.upd(); });
+          Task.mc({
           opts: [
             { t: `Die Hälfte: 0,15${NB}A.`, ok: 1 },
             { t: `Das Doppelte: 0,60${NB}A.`, fb: 'Ein größerer Widerstand hemmt den Elektronenstrom stärker.' },
             { t: `Unverändert 0,30${NB}A. Die Quelle liefert immer denselben Strom.`, fb: 'Die Quelle legt die Spannung fest. Wie viel Strom fließt, hängt vom Stromkreis ab.' },
             { t: `0${NB}A. So viel Widerstand lässt keinen Strom mehr durch.`, fb: 'Auch ein großer Widerstand lässt Strom durch, nur weniger.' }],
           ok: 'Im Bauteil stoßen die Elektronen ständig mit den Atomrümpfen zusammen. Das hemmt den Strom. Doppelter Widerstand bei gleicher Spannung bedeutet halbe Stromstärke.',
-          after: ctx => ctx.later(() => { const lab = ctx.scene; lab.part('c').setR(40); lab.lat.rebuild({ cols: 6, rows: 3, ionR: 8.5, nE: 9 }); ctx.cap(`Neues Bauteil mit 40${NB}Ω: mehr Hindernisse, halbe Stromstärke.`); }, 600)
-        })
+          after: ctx => ctx.later(() => { const lab = ctx.scene; lab.part('sup').setU(6); lab.part('c').setR(40); lab.lat.rebuild({ cols: 6, rows: 3, ionR: 8.5, nE: 9 }); ctx.cap(`Neues Bauteil mit 40${NB}Ω: mehr Hindernisse, halbe Stromstärke.`); }, 600)
+        })(ctx); }
       },
       {
         id: 's6c', pts: 2,
@@ -2106,7 +2150,7 @@ const COURSE = [
         id: 's6f', pts: 2,
         q: `Gemessen wurden <i>U</i> = 4,5${NB}V und <i>I</i> = 0,13${NB}A. Der Taschenrechner zeigt für <x-b><x-z><i>U</i></x-z><x-n><i>I</i></x-n></x-b> die Zahl unten. Welche Angabe für den Widerstand ist sinnvoll?`,
         ui: ctx => {
-          ctx.ui.append(el('div', { class: 'calc' }, el('small', { text: '4,5 : 0,13 =' }), el('div', { class: 'cd', text: '34,61538462' })));
+          ctx.ui.append(el('div', { class: 'calc' }, el('small', { text: '4,5 ÷ 0,13 =' }), el('div', { class: 'cd', text: '34,61538462' })));
           Task.mc({
             keep: true,
             opts: [
