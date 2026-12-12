@@ -2024,9 +2024,16 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
-const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
 const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
 const exK = x => exF(x).replace(/^-/, '−');
+const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   s1_1: { t: 'Verändere den Radius eines Kreises. Rechne mit π ≈ 3.', b: d => {
     const s = exSvg(d, 300, 110, 'Kreis mit Radius'), o = exOut(d);
@@ -2034,69 +2041,97 @@ const EX = {
       s.innerHTML = `<circle cx="150" cy="55" r="${R}" style="fill:none;stroke:${EXC.b};stroke-width:3"/><path d="M150 55h${R}" style="stroke:currentColor;stroke-width:2"/><circle cx="150" cy="55" r="3" style="fill:currentColor"/>` + exT(150 + R / 2, 50, '<tspan font-style="italic">r</tspan>', 'text-anchor:middle');
       o.innerHTML = `<i>U</i> = 2π · <i>r</i> ≈ 2 · 3 · ${r}${EXN}m = ${6 * r}${EXN}m`; }).upd(); } },
   s2_1: { t: 'Eine Scheibe dreht sich in 3 s einmal herum. Setze einen Punkt verschieden weit von der Achse.', b: d => {
-    const s = exSvg(d, 300, 110, 'Drehscheibe mit Punkt'), o = exOut(d);
-    exSl(d, 'Abstand von der Achse', [0.5, 1, 1.5, 2], 1, v => exF(v) + EXN + 'm', r => {
-      s.innerHTML = `<circle cx="150" cy="55" r="50" style="fill:none;stroke:currentColor;opacity:.5"/><circle cx="150" cy="55" r="${r * 25}" style="fill:none;stroke:${EXC.b};stroke-dasharray:4 3"/><circle cx="150" cy="55" r="3" style="fill:currentColor"/><circle cx="${150 + r * 25}" cy="55" r="6" style="fill:${EXC.r}"/>`;
-      o.innerHTML = `Eine Runde dauert immer 3${EXN}s. Bahngeschwindigkeit <i>v</i> = ${EXB('2π · <i>r</i>', '<i>T</i>')} ≈ ${EXB('6 · ' + exF(r) + EXN + 'm', '3' + EXN + 's')} = ${exF(2 * r)}${EXN}m/s.`; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Drehscheibe mit Punkt und Geschwindigkeitspfeil'), o = exOut(d);
+    exSl(d, 'Abstand von der Achse', [0.5, 1, 1.5, 2], 1, v => exF(v) + EXN + 'm', r => { const R = r * 25, v = 2 * r; let g = `<circle cx="110" cy="62" r="54" style="fill:${EXG};opacity:.22;stroke:currentColor;stroke-width:2"/>`;
+      for (let i = 0; i < 8; i++) { const w = i * Math.PI / 4; g += `<path d="M110 62L${110 + 54 * Math.cos(w)} ${62 + 54 * Math.sin(w)}" style="stroke:currentColor;opacity:.12"/>`; }
+      g += `<circle cx="110" cy="62" r="${R}" style="fill:none;stroke:${EXC.b};stroke-dasharray:4 3"/><path d="M110 62H${110 + R}" style="stroke:currentColor;stroke-width:1.5"/><circle cx="110" cy="62" r="3.5" style="fill:currentColor"/>`;
+      g += exA(110 + R, 62, 110 + R, 62 - v * 11, EXC.b, 3.5) + exQ(110 + R, 62, 6, EXC.r, '') + exT(118 + R, 60 - v * 11, '<tspan font-style="italic">v</tspan> = ' + exF(v) + ' m/s', `fill:${EXC.b};font-weight:700;font-size:11px`);
+      g += exT(234, 104, 'T = 3 s', 'text-anchor:middle;font-weight:700');
+      s.innerHTML = g; o.innerHTML = `Eine Runde dauert immer 3${EXN}s. Bahngeschwindigkeit <i>v</i> = ${EXB('2π · <i>r</i>', '<i>T</i>')} ≈ ${EXB('6 · ' + exF(r) + EXN + 'm', '3' + EXN + 's')} = ${exF(v)}${EXN}m/s.`; }).upd(); } },
   s3_1: { t: 'Ein Auto (800 kg) fährt durch eine Kurve mit r = 40 m. Verändere seine Geschwindigkeit.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die Zentripetalkraft'), o = exOut(d);
-    exSl(d, 'Geschwindigkeit <i>v</i>', [5, 10, 15, 20], 5, v => v + EXN + 'm/s', v => { const F = 20 * v * v;
-      s.innerHTML = exBar(8, F / 50, EXC.r, 'Zentripetalkraft', F + ' N');
-      o.innerHTML = `<i>F</i><sub>Z</sub> = ${EXB('<i>m</i> · <i>v</i>²', '<i>r</i>')} = ${EXB('800' + EXN + 'kg · (' + v + EXN + 'm/s)²', '40' + EXN + 'm')} = ${F}${EXN}N`; }).upd(); } },
+    const s = exSvg(d, 300, 130, 'Kurve mit Auto, Geschwindigkeit und Zentripetalkraft'), o = exOut(d), cx = 40, cy = 136, R = 108;
+    exSl(d, 'Geschwindigkeit <i>v</i>', [5, 10, 15, 20], 5, v => v + EXN + 'm/s', v => { const F = 20 * v * v, a = 50 * Math.PI / 180, px = cx + R * Math.cos(a), py = cy - R * Math.sin(a);
+      let g = `<path d="M${cx + R} ${cy}A${R} ${R} 0 0 0 ${cx} ${cy - R}" style="fill:none;stroke:${EXG};stroke-width:22;opacity:.5"/><path d="M${cx + R} ${cy}A${R} ${R} 0 0 0 ${cx} ${cy - R}" style="fill:none;stroke:#fff;stroke-width:1.5;stroke-dasharray:8 7;opacity:.6"/><circle cx="${cx}" cy="${cy}" r="3" style="fill:currentColor"/>`;
+      g += exA(px, py, px - Math.sin(a) * v * 3.2, py - Math.cos(a) * v * 3.2, EXC.b, 3.5) + exA(px, py, px - Math.cos(a) * (10 + F / 8000 * 58), py + Math.sin(a) * (10 + F / 8000 * 58), EXC.r, 4);
+      g += `<rect x="${px - 10}" y="${py - 6}" width="20" height="12" rx="4" transform="rotate(${-90 + 50} ${px} ${py})" style="fill:${EXC.y}"/>` + exT(px + 16, py + 22, '<tspan font-style="italic">F</tspan><tspan font-size="8" dy="3">Z</tspan>', `fill:${EXC.r};font-weight:700`) + exT(196, 30, F + ' N', `fill:${EXC.r};font-weight:700;font-size:15px`) + exT(196, 48, 'Zentripetalkraft', 'font-size:10px;opacity:.75');
+      s.innerHTML = g; o.innerHTML = `<i>F</i><sub>Z</sub> = ${EXB('<i>m</i> · <i>v</i>²', '<i>r</i>')} = ${EXB('800' + EXN + 'kg · (' + v + EXN + 'm/s)²', '40' + EXN + 'm')} = ${F}${EXN}N`; }).upd(); } },
   s4_1: { t: 'Eine Schnur hält höchstens 50 N. Ein Stein (0,5 kg) kreist an ihr auf einem Kreis mit r = 0,5 m. Verändere die Geschwindigkeit.', b: d => {
-    const s = exSvg(d, 300, 40, 'Balken für die nötige Kraft mit Reißgrenze'), o = exOut(d);
-    exSl(d, 'Geschwindigkeit <i>v</i>', [2, 4, 6, 7, 8], 4, v => v + EXN + 'm/s', v => { const F = v * v;
-      s.innerHTML = exBar(12, F * 3, F > 50 ? EXC.r : EXC.b, 'nötige Kraft', F + ' N') + `<path d="M154 4V36" style="stroke:${EXC.r};stroke-width:2;stroke-dasharray:4 3"/>`;
-      o.innerHTML = `<i>F</i><sub>Z</sub> = ${EXB('0,5' + EXN + 'kg · (' + v + EXN + 'm/s)²', '0,5' + EXN + 'm')} = ${F}${EXN}N. ` + (F > 50 ? '<b>Mehr als 50 N: Die Schnur reißt.</b>' : 'Die Schnur hält. Rote Linie: 50 N.'); }).upd(); } },
+    const s = exSvg(d, 300, 130, 'Stein an der Schnur mit Kraftanzeige'), o = exOut(d);
+    exSl(d, 'Geschwindigkeit <i>v</i>', [2, 4, 6, 7, 8], 4, v => v + EXN + 'm/s', v => { const F = v * v, br = F > 50, cx = 90, cy = 66, R = 48;
+      let g = `<circle cx="${cx}" cy="${cy}" r="${R}" style="fill:none;stroke:currentColor;stroke-dasharray:3 5;opacity:.45"/><circle cx="${cx}" cy="${cy}" r="4" style="fill:currentColor"/>`;
+      if (!br) g += `<path d="M${cx} ${cy}H${cx + R}" style="stroke:${EXW};stroke-width:2.5"/>` + exA(cx + R - 8, cy, cx + R - 8 - (8 + F * 0.55), cy, EXC.r, 3.5) + exA(cx + R, cy, cx + R, cy - v * 7, EXC.b, 3.5) + exQ(cx + R, cy, 8, EXG, '');
+      else g += `<path d="M${cx} ${cy}H${cx + 22}M${cx + 30} ${cy + 3}L${cx + 40} ${cy + 1}" style="stroke:${EXW};stroke-width:2.5"/><path d="M${cx + R} ${cy}V${cy - 52}" style="stroke:${EXC.b};stroke-dasharray:4 4"/>` + exQ(cx + R, cy - 54, 8, EXG, '');
+      const bx = 230, sc = 1.3; g += `<rect x="${bx}" y="${110 - 64 * sc}" width="26" height="${64 * sc}" rx="3" style="fill:none;stroke:currentColor;opacity:.5"/><rect x="${bx}" y="${110 - F * sc}" width="26" height="${F * sc}" rx="3" style="fill:${br ? EXC.r : EXC.b}"/><path d="M${bx - 6} ${110 - 50 * sc}H${bx + 32}" style="stroke:${EXC.r};stroke-width:2"/>` + exT(bx + 36, 114 - 50 * sc, '50 N', `fill:${EXC.r};font-size:10px;font-weight:700`) + exT(bx + 13, 124, F + ' N', 'text-anchor:middle;font-size:11px;font-weight:700');
+      s.innerHTML = g; o.innerHTML = `<i>F</i><sub>Z</sub> = ${EXB('0,5' + EXN + 'kg · (' + v + EXN + 'm/s)²', '0,5' + EXN + 'm')} = ${F}${EXN}N. ` + (br ? '<b>Mehr als 50 N: Die Schnur reißt, der Stein fliegt geradeaus weg.</b>' : 'Die Schnur hält.'); }).upd(); } },
   s5_1: { t: 'Ein Zahnrad dreht sich zweimal pro Sekunde. Wie schnell läuft die Kette an seinem Rand? Verändere den Radius. Rechne mit π ≈ 3.', b: d => {
-    const s = exSvg(d, 300, 100, 'Zahnrad mit Kette'), o = exOut(d);
-    exSl(d, 'Radius', [6, 8, 12], 6, v => v + EXN + 'cm', r => { const R = r * 3.5;
-      s.innerHTML = `<circle cx="90" cy="50" r="${R}" style="fill:none;stroke:currentColor;stroke-width:5;stroke-dasharray:3 3"/><path d="M90 ${50 - R}H280M90 ${50 + R}H280" style="stroke:${EXC.y};stroke-width:2"/><path d="M90 50h${R}" style="stroke:currentColor"/>`;
-      o.innerHTML = `Bei jeder Umdrehung läuft ein Umfang Kette ab: <i>v</i> = 2π · <i>r</i> · <i>f</i> ≈ 2 · 3 · ${r}${EXN}cm · 2 pro Sekunde = ${12 * r}${EXN}cm/s.`; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Zahnrad mit Kette'), o = exOut(d);
+    exSl(d, 'Radius', [6, 8, 12], 6, v => v + EXN + 'cm', r => { const R = r * 3, n = Math.round(2 * Math.PI * R / 9); let g = '';
+      for (let i = 0; i < n; i++) { const w = i * 2 * Math.PI / n; g += `<rect x="-3" y="${-R - 4}" width="6" height="8" rx="1" transform="translate(80 64) rotate(${w * 180 / Math.PI})" style="fill:${EXG}"/>`; }
+      g += `<circle cx="80" cy="64" r="${R}" style="fill:${EXG}"/><circle cx="80" cy="64" r="${R * 0.35}" style="fill:#16213f"/><path d="M80 64h${R}" style="stroke:#16213f;stroke-width:2"/>`;
+      g += `<path d="M80 ${64 - R - 4}H284M80 ${64 + R + 4}H284" style="stroke:${EXC.y};stroke-width:3;stroke-dasharray:6 3"/>` + exA(150, 64 - R - 14, 150 + r * 7, 64 - R - 14, EXC.y, 3) + exT(150 + r * 7 + 6, 64 - R - 10, 12 * r + ' cm/s', `fill:${EXC.y};font-weight:700;font-size:11px`);
+      s.innerHTML = g; o.innerHTML = `Bei jeder Umdrehung läuft ein Umfang Kette ab: <i>v</i> = 2π · <i>r</i> · <i>f</i> ≈ 2 · 3 · ${r}${EXN}cm · 2 pro Sekunde = ${12 * r}${EXN}cm/s.`; }).upd(); } },
   s6_1: { t: 'Wie viele Umdrehungen schafft eine Trommel in einer Sekunde? Stelle die Drehzahl ein.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die Frequenz'), o = exOut(d);
-    exSl(d, 'Umdrehungen pro Minute', [60, 120, 300, 900, 1200], 120, v => String(v), n => { const f = n / 60;
-      s.innerHTML = exBar(8, f * 9, EXC.v, 'Frequenz', f + ' Hz');
-      o.innerHTML = `<i>f</i> = ${EXB(n + ' Umdrehungen', '60' + EXN + 's')} = ${f} pro Sekunde = ${f}${EXN}Hz`; }).upd(); } },
+    const s = exSvg(d, 300, 110, 'Trommel und Umdrehungen in einer Sekunde'), o = exOut(d);
+    exSl(d, 'Umdrehungen pro Minute', [60, 120, 300, 900, 1200], 120, v => String(v), n => { const f = n / 60; let g = `<circle cx="50" cy="55" r="40" style="fill:${EXG};opacity:.3;stroke:currentColor;stroke-width:3"/><circle cx="50" cy="55" r="8" style="fill:currentColor;opacity:.6"/>`;
+      for (let i = 0; i < 12; i++) { const w = i * Math.PI / 6; g += `<circle cx="${50 + 28 * Math.cos(w)}" cy="${55 + 28 * Math.sin(w)}" r="2.5" style="fill:currentColor;opacity:.5"/>`; }
+      g += `<path d="M50 15A40 40 0 0 1 90 55" style="fill:none;stroke:${EXC.v};stroke-width:4"/>` + exA(88, 48, 90, 58, EXC.v, 3);
+      for (let i = 0; i < f; i++) { const x = 118 + (i % 10) * 17, y = 26 + Math.floor(i / 10) * 26; g += `<circle cx="${x}" cy="${y}" r="7" style="fill:none;stroke:${EXC.v};stroke-width:2.5"/>` + exA(x + 5, y - 5, x + 7, y + 1, EXC.v, 1.5); }
+      g += exT(118, 100, 'in 1 Sekunde: ' + f + (f === 1 ? ' Umdrehung' : ' Umdrehungen'), 'font-size:11px;font-weight:700');
+      s.innerHTML = g; o.innerHTML = `<i>f</i> = ${EXB(n + ' Umdrehungen', '60' + EXN + 's')} = ${f} pro Sekunde = ${f}${EXN}Hz`; }).upd(); } },
   s10_1: { t: 'Am höchsten Punkt eines großen Loopings (r = 40 m) hängt der Wagen kopfüber. Verändere die Geschwindigkeit dort und vergleiche mit g = 10 m/s².', b: d => {
-    const s = exSvg(d, 300, 60, 'Balken: nötige Zentripetalbeschleunigung und Fallbeschleunigung'), o = exOut(d);
+    const s = exSvg(d, 300, 130, 'Looping mit Wagen und zwei Pfeilen'), o = exOut(d);
     exSl(d, 'Geschwindigkeit <i>v</i>', [10, 15, 20, 25], 15, v => v + EXN + 'm/s', v => { const a = v * v / 40;
-      s.innerHTML = exBar(6, a * 9, EXC.b, 'nötig: <tspan font-style="italic">v</tspan>²/<tspan font-style="italic">r</tspan>', exF(a) + ' m/s²') + exBar(34, 90, EXC.g, 'Fallbeschleunigung', '10 m/s²');
-      o.innerHTML = a < 10 ? 'Die Erde zieht stärker nach unten, als für die Kreisbahn nötig ist: Der Wagen fiele aus der Bahn.' : a === 10 ? 'Beide gleich groß: Die Gewichtskraft allein hält den Wagen auf der Kreisbahn.' : 'Die Gewichtskraft reicht nicht: Die Schiene muss zusätzlich nach unten drücken.'; }).upd(); } },
+      let g = `<path d="M10 124H60A52 52 0 1 1 112 124H160" style="fill:none;stroke:${EXG};stroke-width:6;opacity:.7"/><rect x="74" y="14" width="24" height="12" rx="3" style="fill:${EXC.y}"/><circle cx="79" cy="12" r="3" style="fill:currentColor"/><circle cx="93" cy="12" r="3" style="fill:currentColor"/>`;
+      g += exA(196, 22, 196, 22 + a * 5.5, EXC.b, 5) + exA(250, 22, 250, 22 + 55, EXC.g, 5) + exT(196, 14, 'nötig', `text-anchor:middle;fill:${EXC.b};font-size:10px;font-weight:700`) + exT(250, 14, 'g', `text-anchor:middle;fill:${EXC.g};font-size:11px;font-weight:700;font-style:italic`);
+      g += exT(196, 30 + a * 5.5 + 12, exF(a) + ' m/s²', `text-anchor:middle;fill:${EXC.b};font-size:10px;font-weight:700`) + exT(250, 30 + 55 + 12, '10 m/s²', `text-anchor:middle;fill:${EXC.g};font-size:10px;font-weight:700`);
+      s.innerHTML = g; o.innerHTML = (a < 10 ? 'Die Erde zieht stärker nach unten, als für die Kreisbahn nötig ist: Der Wagen fiele aus der Bahn.' : a === 10 ? 'Beide gleich groß: Die Gewichtskraft allein hält den Wagen auf der Kreisbahn.' : 'Die Gewichtskraft reicht nicht: Die Schiene muss zusätzlich nach unten drücken.') + ` Nötig: <i>v</i>²/<i>r</i> = ${exF(a)}${EXN}m/s².`; }).upd(); } },
   s15_1: { t: 'Zwei Kugeln ziehen sich gegenseitig an. Verändere die Masse einer Kugel und ihren Abstand. Angegeben ist die Kraft im Vergleich zum Anfang.', b: d => {
-    const s = exSvg(d, 300, 70, 'Zwei Kugeln und Balken für die Kraft'), o = exOut(d); let m = 1, r = 1;
-    const show = () => { const z = m, n = r * r, g = (a, b) => b ? g(b, a % b) : a, k = g(z, n);
-      s.innerHTML = `<circle cx="40" cy="18" r="${8 + 3 * m}" style="fill:${EXC.b}"/><circle cx="${40 + 45 * r}" cy="18" r="11" style="fill:${EXC.v}"/>` + exBar(46, 40 * z / n, EXC.r, 'Kraft', null);
-      o.innerHTML = `Masse ×${m}, Abstand ×${r}: Kraft ×${n / k === 1 ? z / k : EXB(z / k, n / k)}`; };
+    const s = exSvg(d, 300, 100, 'Zwei Kugeln mit Kraftpfeilen'), o = exOut(d); let m = 1, r = 1;
+    const show = () => { const z = m, n = r * r, gg = (a, b) => b ? gg(b, a % b) : a, k = gg(z, n), L = 6 + 44 * z / n, x1 = 50, x2 = 50 + 70 * r, R1 = 9 + 4 * m;
+      let g = `<path d="M${x1} 44H${x2}" style="stroke:currentColor;stroke-dasharray:3 4;opacity:.4"/>` + exT((x1 + x2) / 2, 74, 'Abstand ×' + r, 'text-anchor:middle;font-size:10px;opacity:.75');
+      g += exA(x1 + R1 + 2, 44, x1 + R1 + 2 + L, 44, EXC.r, 3.5) + exA(x2 - 13, 44, x2 - 13 - L, 44, EXC.r, 3.5) + exQ(x1, 44, R1, EXC.b, '') + exQ(x2, 44, 11, EXC.v, '') + exT(x1, 92, 'Masse ×' + m, 'text-anchor:middle;font-size:10px;opacity:.75');
+      s.innerHTML = g; o.innerHTML = `Masse ×${m}, Abstand ×${r}: Kraft ×${n / k === 1 ? z / k : EXB(z / k, n / k)}`; };
     exSl(d, 'Masse', [1, 2, 3], 1, v => '×' + v, v => { m = v; show(); });
     exSl(d, 'Abstand', [1, 2, 3], 1, v => '×' + v, v => { r = v; show(); });
     show(); } },
   s17_1: { t: 'Ein ausgedachter Planet: Masse und Radius gibst du als Vielfache der Erde an. Auf der Erde ist g = 10 m/s².', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die Fallbeschleunigung'), o = exOut(d); let M = 1, R = 1;
-    const show = () => { const g = 10 * M / (R * R); s.innerHTML = exBar(8, g * 4, EXC.g, '<tspan font-style="italic">g</tspan>', exF(g) + ' m/s²');
-      o.innerHTML = `<i>g</i> = ${EXB('<i>G</i> · <i>M</i>', '<i>R</i>²')}: Masse ×${exF(M)}, Radius ×${exF(R)} ergibt <i>g</i> = 10${EXN}m/s² · ${EXB(exF(M), exF(R) + '²')} = ${exF(g)}${EXN}m/s²`; };
+    const s = exSvg(d, 300, 130, 'Planet mit Person und Fallbeschleunigung'), o = exOut(d); let M = 1, R = 1;
+    const show = () => { const g0 = 10 * M / (R * R), Rp = 26 * R, cy = 126 - Rp, L = 8 + Math.sqrt(g0) * 5.5, col = M >= 2 ? '#8a5a3a' : M < 1 ? '#6a9ac8' : EXC.b;
+      let g = `<circle cx="90" cy="${cy}" r="${Rp}" style="fill:${col}"/><circle cx="90" cy="${cy}" r="${Rp}" style="fill:none;stroke:#fff;opacity:.25;stroke-width:2"/>`;
+      g += `<circle cx="90" cy="${cy - Rp - 18}" r="4" style="fill:${EXC.y}"/><path d="M90 ${cy - Rp - 14}V${cy - Rp - 6}M90 ${cy - Rp - 6}l-4 6M90 ${cy - Rp - 6}l4 6" style="stroke:${EXC.y};stroke-width:2.5;stroke-linecap:round"/>`;
+      g += exA(230, 14, 230, 14 + L, EXC.g, 5) + exT(242, 20 + L / 2, '<tspan font-style="italic">g</tspan> = ' + exF(g0) + ' m/s²', `fill:${EXC.g};font-weight:700;font-size:11px`);
+      s.innerHTML = g; o.innerHTML = `<i>g</i> = ${EXB('<i>G</i> · <i>M</i>', '<i>R</i>²')}: Masse ×${exF(M)}, Radius ×${exF(R)} ergibt <i>g</i> = 10${EXN}m/s² · ${EXB(exF(M), exF(R) + '²')} = ${exF(g0)}${EXN}m/s²`; };
     exSl(d, 'Masse', [0.5, 1, 2, 4], 1, v => '×' + exF(v), v => { M = v; show(); });
     exSl(d, 'Radius', [0.5, 1, 2], 1, v => '×' + exF(v), v => { R = v; show(); });
     show(); } },
   s22_1: { t: 'Satelliten kreisen in 24 000 km Abstand vom Erdmittelpunkt. Verändere die Masse des Satelliten.', b: d => {
-    const s = exSvg(d, 300, 60, 'Balken für Gravitationskraft und Geschwindigkeit'), o = exOut(d);
-    exSl(d, 'Masse', [10, 100, 1000, 10000], 100, v => (v === 10000 ? '10' + ' ' + '000' : v) + EXN + 'kg', m => { const F = m * 0.625;
-      s.innerHTML = exBar(6, Math.log10(m) * 40, EXC.r, 'Gravitationskraft', exF(F).replace(/(\d)(\d{3})$/, '$1 $2') + ' N') + exBar(34, 80, EXC.b, 'Bahngeschwindigkeit', 'rund 4 km/s');
-      o.innerHTML = 'Die Gravitationskraft wächst mit der Masse – die nötige Zentripetalkraft genauso. Die Masse kürzt sich heraus: Die Geschwindigkeit bleibt gleich.'; }).upd(); } },
+    const s = exSvg(d, 300, 130, 'Erde, Satellit, Kraft und Geschwindigkeit'), o = exOut(d);
+    exSl(d, 'Masse', [10, 100, 1000, 10000], 100, v => (v === 10000 ? '10' + ' ' + '000' : v) + EXN + 'kg', m => { const F = m * 0.625, lg = Math.log10(m), sx = 140, sy = 66;
+      let g = `<circle cx="80" cy="66" r="60" style="fill:none;stroke:currentColor;stroke-dasharray:3 5;opacity:.4"/><circle cx="80" cy="66" r="18" style="fill:${EXC.b}"/><path d="M68 58q8 -6 14 2t10 -2" style="fill:none;stroke:${EXC.g};stroke-width:3"/>`;
+      g += exA(sx - 6, sy, sx - 6 - (10 + lg * 7), sy, EXC.r, 3.5) + exA(sx, sy - 8, sx, sy - 48, EXC.b, 3.5) + `<rect x="${sx - 3 - lg}" y="${sy - 3 - lg}" width="${6 + 2 * lg}" height="${6 + 2 * lg}" style="fill:${EXG}"/><path d="M${sx - 14 - lg * 2} ${sy}H${sx + 14 + lg * 2}" style="stroke:${EXC.v};stroke-width:3"/>`;
+      g += exT(sx + 10, sy - 34, 'rund 4 km/s', `fill:${EXC.b};font-weight:700;font-size:11px`) + exT(200, 96, 'Kraft ' + exF(F).replace(/(\d)(\d{3})$/, '$1 $2') + ' N', `fill:${EXC.r};font-weight:700;font-size:11px`);
+      s.innerHTML = g; o.innerHTML = 'Die Gravitationskraft wächst mit der Masse – die nötige Zentripetalkraft genauso. Die Masse kürzt sich heraus: Die Geschwindigkeit bleibt gleich.'; }).upd(); } },
   s23_1: { t: 'Verändere den Abstand eines Satelliten vom Erdmittelpunkt, angegeben in Erdradien (1 Erdradius = 6000 km).', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die Bahngeschwindigkeit'), o = exOut(d), V = { 1: 'rund 8', 4: 'rund 4', 9: 'rund 2,7', 16: 'rund 2', 25: 'rund 1,6' };
-    exSl(d, 'Abstand', [1, 4, 9, 16, 25], 1, v => v + ' Erdradien', k => { s.innerHTML = exBar(8, 160 / Math.sqrt(k), EXC.b, 'Bahngeschwindigkeit', V[k] + ' km/s');
-      o.innerHTML = `<i>v</i>² = ${EXB('<i>G</i> · <i>M</i><sub>E</sub>', '<i>r</i>')}: ${k === 1 ? 'knapp über dem Boden' : k + '-facher Abstand, also <i>v</i>² durch ' + k + ' und <i>v</i> durch ' + Math.sqrt(k)}.`; }).upd(); } },
+    const s = exSvg(d, 300, 130, 'Erde und Satellitenbahnen in verschiedenen Abständen'), o = exOut(d), V = { 1: 'rund 8', 4: 'rund 4', 9: 'rund 2,7', 16: 'rund 2', 25: 'rund 1,6' }, KS = [1, 4, 9, 16, 25], RP = k => 16 + 26 * Math.log2(k) * 0.9;
+    exSl(d, 'Abstand', KS, 1, v => v + ' Erdradien', k => { let g = '';
+      KS.forEach(q => { const r = RP(q), a = 0.62; g += `<path d="M${20 + r * Math.cos(a)} ${65 - r * Math.sin(a)}A${r} ${r} 0 0 1 ${20 + r * Math.cos(a)} ${65 + r * Math.sin(a)}" style="fill:none;stroke:currentColor;stroke-dasharray:${q === k ? 'none' : '3 4'};opacity:${q === k ? .8 : .3};stroke-width:${q === k ? 2 : 1}"/>`; });
+      g += `<circle cx="20" cy="65" r="13" style="fill:${EXC.b}"/>`;
+      const x = 20 + RP(k), v = 8 / Math.sqrt(k); g += exA(x, 65, x, 65 - v * 6.5, EXC.b, 3.5) + exQ(x, 65, 5, EXG, '') + exT(x + 8, 65 - v * 3, V[k] + ' km/s', `fill:${EXC.b};font-weight:700;font-size:11px`);
+      s.innerHTML = g; o.innerHTML = `<i>v</i>² = ${EXB('<i>G</i> · <i>M</i><sub>E</sub>', '<i>r</i>')}: ${k === 1 ? 'knapp über dem Boden' : k + '-facher Abstand, also <i>v</i>² durch ' + k + ' und <i>v</i> durch ' + Math.sqrt(k)}.`; }).upd(); } },
   s24_1: { t: 'Eine Kapsel hängt an einem Gelenk und kippt nach außen. Gemessen wird der Winkel gegen die Senkrechte.', b: d => {
     const s = exSvg(d, 300, 110, 'Kapsel mit Winkel gegen die Senkrechte'), o = exOut(d);
     exSl(d, 'Neigung', [15, 30, 45, 60], 15, v => v + '°', a => { const r = a * Math.PI / 180, x = 150 + 75 * Math.sin(r), y = 15 + 75 * Math.cos(r), ax = 150 + 30 * Math.sin(r), ay = 15 + 30 * Math.cos(r);
       s.innerHTML = `<path d="M150 15V105" style="stroke:currentColor;stroke-dasharray:4 3;opacity:.6"/><path d="M150 15L${x} ${y}" style="stroke:currentColor;stroke-width:3"/><circle cx="${x}" cy="${y}" r="11" style="fill:${EXC.y}"/><path d="M150 45A30 30 0 0 0 ${ax} ${ay}" style="fill:none;stroke:${EXC.r};stroke-width:2"/>` + exT(156, 60, a + '°', `fill:${EXC.r};font-weight:700`);
       o.innerHTML = `Winkel zwischen der gestrichelten Senkrechten und der Aufhängung: ${a}°.`; }).upd(); } },
   s25_1: { t: 'Hier ist r = 10 m. Verändere den Neigungswinkel und sieh, welche Geschwindigkeit dazu gehört.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die Geschwindigkeit'), o = exOut(d), TN = { 20: 0.36, 30: 0.58, 45: 1, 60: 1.73 }, VV = { 20: '6', 30: 'rund 7,6', 45: '10', 60: 'rund 13' };
-    exSl(d, 'Neigung α', [20, 30, 45, 60], 20, v => v + '°', a => { const v2 = Math.round(TN[a] * 100);
-      s.innerHTML = exBar(8, Math.sqrt(v2) * 12, EXC.b, '<tspan font-style="italic">v</tspan>', VV[a] + ' m/s');
-      o.innerHTML = `tan ${a}° ≈ ${exF(TN[a])}, also <i>v</i>² = tan α · <i>r</i> · <i>g</i> ≈ ${exF(TN[a])} · 10${EXN}m · 10${EXN}m/s² = ${v2}${EXN}m²/s².`; }).upd(); } },
+    const s = exSvg(d, 300, 130, 'Geneigte Kapsel und Kräftedreieck'), o = exOut(d), TN = { 20: 0.36, 30: 0.58, 45: 1, 60: 1.73 }, VV = { 20: '6', 30: 'rund 7,6', 45: '10', 60: 'rund 13' };
+    exSl(d, 'Neigung α', [20, 30, 45, 60], 20, v => v + '°', a => { const r = a * Math.PI / 180, v2 = Math.round(TN[a] * 100), px = 60, py = 12, x = px + 76 * Math.sin(r), y = py + 76 * Math.cos(r);
+      let g = `<path d="M10 ${py}H110" style="stroke:currentColor;stroke-width:3"/><path d="M${px} ${py}V${py + 92}" style="stroke:currentColor;stroke-dasharray:3 4;opacity:.45"/><path d="M${px} ${py}L${x} ${y}" style="stroke:currentColor;stroke-width:2.5"/><rect x="${x - 10}" y="${y - 7}" width="20" height="14" rx="5" transform="rotate(${-a} ${x} ${y})" style="fill:${EXC.y}"/>`;
+      g += `<path d="M${px} ${py + 26}A26 26 0 0 0 ${px + 26 * Math.sin(r)} ${py + 26 * Math.cos(r)}" style="fill:none;stroke:${EXC.r};stroke-width:2"/>` + exT(px + 3, py + 44, 'α', `fill:${EXC.r};font-weight:700`);
+      const tx = 190, ty = 20, FG = 54, FZ = FG * TN[a];
+      g += exA(tx, ty, tx, ty + FG, EXC.g, 3.5) + exA(tx, ty + FG, tx - Math.min(FZ, 100), ty + FG, EXC.b, 3.5) + `<path d="M${tx} ${ty}L${tx - Math.min(FZ, 100)} ${ty + FG}" style="stroke:currentColor;stroke-dasharray:4 3;opacity:.6"/>`;
+      g += exT(tx + 6, ty + FG / 2 + 4, '<tspan font-style="italic">F</tspan><tspan font-size="8" dy="3">G</tspan>', `fill:${EXC.g};font-weight:700`) + exT(tx - Math.min(FZ, 100) / 2, ty + FG + 16, '<tspan font-style="italic">F</tspan><tspan font-size="8" dy="3">Z</tspan>', `text-anchor:middle;fill:${EXC.b};font-weight:700`) + exT(296, 118, 'v: ' + VV[a] + ' m/s', `text-anchor:end;fill:${EXC.b};font-weight:700;font-size:11px`);
+      s.innerHTML = g; o.innerHTML = `tan ${a}° ≈ ${exF(TN[a])} = ${EXB('<i>F</i><sub>Z</sub>', '<i>F</i><sub>G</sub>')}, also <i>v</i>² = tan α · <i>r</i> · <i>g</i> ≈ ${exF(TN[a])} · 10${EXN}m · 10${EXN}m/s² = ${v2}${EXN}m²/s².`; }).upd(); } },
 };
 function showStep(si, pi) {
   exAttach();

@@ -2103,9 +2103,16 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
-const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
 const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
 const exK = x => exF(x).replace(/^-/, '−');
+const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   t2a: { t: 'Gärtner zeichnen so ein Beet: Eine Schnur ist an zwei Nägeln befestigt, ein Stift hält sie straff. {Verschiebe|Verschiebt} die Nägel und den Stift.', b: d => {
     const s = exSvg(d, 300, 130, 'Ellipse mit zwei Nägeln und gespannter Schnur'), o = exOut(d); let c = 50, w = 45;
@@ -2117,9 +2124,18 @@ const EX = {
     exSl(d, 'Ort des Stifts', exRange(0, 315, 45), w, v => v + '°', v => { w = v; show(); });
     show(); } },
   t3a: { t: '{Geh|Geht} die Größenleiter hinauf.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die Zehnerpotenz'), o = exOut(d), L = [['ein Mensch', '2 m', '10⁰'], ['ein Fußballfeld', '100 m', '10²'], ['eine Großstadt', 'rund 10 km', '10⁴'], ['Deutschland', 'rund 1000 km', '10⁶'], ['der Weg von der Erde zum Mond', 'rund 400 000 km', '10⁸']];
-    exSl(d, 'Stufe', [0, 1, 2, 3, 4], 0, v => String(v + 1), k => { s.innerHTML = exBar(8, 20 + k * 40, EXC.v, 'Größenordnung', L[k][2] + ' m');
-      o.innerHTML = `${L[k][0][0].toUpperCase() + L[k][0].slice(1)}: ${L[k][1]}. Jede Stufe ist rund 100-mal größer als die vorige.`; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Größenleiter mit Zehnerpotenzen'), o = exOut(d), L = [['ein Mensch', '2 m', 0], ['ein Fußballfeld', '100 m', 2], ['eine Großstadt', 'rund 10 km', 4], ['Deutschland', 'rund 1000 km', 6], ['der Weg von der Erde zum Mond', 'rund 400 000 km', 8]], SUP = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸'], X = e => 22 + e * 32.5;
+    const icon = (k, x, y) => [
+      `<circle cx="${x}" cy="${y - 20}" r="6" style="fill:${EXC.y}"/><path d="M${x} ${y - 14}V${y + 4}M${x} ${y + 4}l-7 12M${x} ${y + 4}l7 12M${x - 10} ${y - 8}H${x + 10}" style="stroke:${EXC.y};stroke-width:3.5;stroke-linecap:round"/>`,
+      `<rect x="${x - 26}" y="${y - 16}" width="52" height="32" rx="2" style="fill:${EXC.g}"/><path d="M${x} ${y - 16}V${y + 16}" style="stroke:#fff;stroke-width:1.5"/><circle cx="${x}" cy="${y}" r="7" style="fill:none;stroke:#fff;stroke-width:1.5"/><rect x="${x - 26}" y="${y - 7}" width="7" height="14" style="fill:none;stroke:#fff;stroke-width:1.5"/><rect x="${x + 19}" y="${y - 7}" width="7" height="14" style="fill:none;stroke:#fff;stroke-width:1.5"/>`,
+      [[-24, 18], [-14, 30], [-4, 22], [6, 36], [16, 26]].map(([dx, h]) => `<rect x="${x + dx}" y="${y + 16 - h}" width="9" height="${h}" style="fill:${EXG}"/>`).join(''),
+      `<path d="M${x - 8} ${y - 22}L${x + 8} ${y - 20}L${x + 14} ${y - 6}L${x + 10} ${y + 6}L${x + 14} ${y + 18}L${x - 4} ${y + 20}L${x - 14} ${y + 12}L${x - 10} ${y}L${x - 16} ${y - 12}Z" style="fill:${EXC.v}"/>`,
+      `<circle cx="${x - 24}" cy="${y}" r="11" style="fill:${EXC.b}"/><path d="M${x - 12} ${y}H${x + 18}" style="stroke:currentColor;stroke-dasharray:3 3"/><circle cx="${x + 22}" cy="${y}" r="4" style="fill:${EXG}"/>`][k];
+    exSl(d, 'Stufe', [0, 1, 2, 3, 4], 0, v => String(v + 1), k => { let g = `<path d="M18 96H292" style="stroke:currentColor;stroke-width:1.5"/>`;
+      for (let e = 0; e <= 8; e++) g += `<path d="M${X(e)} 92v8" style="stroke:currentColor;opacity:.6"/>` + exT(X(e), 114, '10' + SUP[e], 'text-anchor:middle;font-size:10px');
+      L.forEach(([, , e], i) => g += `<circle cx="${X(e)}" cy="96" r="${i === k ? 6 : 3.5}" style="fill:${i === k ? EXC.y : 'currentColor'};opacity:${i === k ? 1 : .5}"/>`);
+      const xi = Math.min(Math.max(X(L[k][2]), 40), 260); g += `<path d="M${X(L[k][2])} 90L${xi} 68" style="stroke:${EXC.y};stroke-dasharray:2 3"/>` + icon(k, xi, 40);
+      s.innerHTML = g; o.innerHTML = `${L[k][0][0].toUpperCase() + L[k][0].slice(1)}: ${L[k][1]}. Jede Stufe ist rund 100-mal größer als die vorige.`; }).upd(); } },
   t4a: { t: 'Ein Glas Wasser wird eingeschenkt. {Wähle|Wählt}, wo.', b: d => {
     const s = exSvg(d, 300, 110, 'Wasserstrahl aus einer Flasche in ein Glas'), o = exOut(d);
     const TX = ['Am Boden fällt das Wasser senkrecht ins Glas.', 'Im gleichmäßig fliegenden Flugzeug fällt das Wasser ebenfalls senkrecht ins Glas.', 'Beim Bremsen läuft der Strahl nach vorn: Das Wasser geht daneben.'];
