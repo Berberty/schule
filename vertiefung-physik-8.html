@@ -563,12 +563,14 @@ function viewStart() {
   <p class="sm dim">Jede Aufgabe entsteht neu, mit Tipp, zweitem Versuch und Lösung. Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.</p>`;
 }
 
+/* Im Schulaufgabentrainer (?sat=…): genau 6 Aufgaben, dann weiter zum nächsten Schritt (12.12.2026) */
+const IM_SAT = new URLSearchParams(location.search).has('sat'), SAT_N = 6;
 function viewTasks(bid) {
   const b = BEREICHE.find(x => x.id === bid), pool0 = b ? b.gens : ALLGEN; let filt = null, last = null, t, tries, g;
   const arten = Object.keys(ARTEN).filter(k => pool0.some(x => x.art === k));
   const task = () => {
     const pool = pool0.filter(x => !filt || x.art === filt); do g = pick(pool); while (pool.length > 1 && g === last); last = g; t = g.f(); tries = 0; ['q', 'sol', 'tip'].forEach(k => { t[k] = brk(t[k].replace(/(\d)-mal/g, '$1\u2011mal')); }); window.__cur = { t, g };
-    app.innerHTML = kopf() + `<div class="eyebrow">${b ? `Lernbereich ${b.nr} · ${b.name}` : 'Gemischt aus allen Lernbereichen'}</div>
+    app.innerHTML = kopf() + `<div class="eyebrow">${b ? `Lernbereich ${b.nr} · ${b.name}` : 'Gemischt aus allen Lernbereichen'}${IM_SAT && sitz.n < SAT_N ? ` · Aufgabe ${sitz.n + 1} von ${SAT_N}` : ''}</div>
     <div class="fil" role="group" aria-label="Aufgabenart wählen"><button class="chip${filt ? '' : ' on'}" data-a="">Alle</button>${arten.map(k => `<button class="chip${filt === k ? ' on' : ''}" data-a="${k}">${ARTEN[k]}</button>`).join('')}</div>
     <div class="card" id="tk"><div class="kopfz"><span class="art a-${g.art}">${ARTEN[g.art]}</span><span class="sm dim">${b ? '' : `LB ${g.lb.nr} · `}${g.name}</span></div>
     ${askHtml(t)}<div id="tp"></div><div id="fb"></div>
@@ -584,7 +586,10 @@ function viewTasks(bid) {
     $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}"><b class="h">${ok ? (tries === 1 ? 'Richtig' : 'Richtig im zweiten Versuch') : 'Lösung'}</b>${t.sol}</div>`;
     document.querySelectorAll('.ans input, .ans button').forEach(e => e.disabled = true); if (t.kind === 'plot') { t.lock = true; t.draw(!ok); }
     if ($('#tip')) $('#tip').remove();
-    $('#act').innerHTML = '<button class="btn" id="nx">Nächste Aufgabe</button>'; $('#nx').onclick = task; $('.zl').textContent = `In diesem Besuch: ${sitz.ok} von ${sitz.n} gelöst.`;
+    if (IM_SAT && sitz.n === SAT_N) { const a = document.querySelector('.sat-l .sat-w');
+      $('#act').innerHTML = `<div class="fb ok" style="width:100%"><b class="h">Schritt geschafft</b>${SAT_N} Aufgaben, davon ${sitz.ok} gelöst. Weitere Aufgaben sind freiwillig.</div><button class="btn" id="satnx">${a && /Fertig/.test(a.textContent) ? 'Trainer abschließen →' : 'Nächster Schritt im Trainer →'}</button><button class="btn alt" id="nx">Freiwillig weiter</button>`;
+      $('#satnx').onclick = () => { if (a) location.href = a.href; }; $('#nx').onclick = task;
+    } else { $('#act').innerHTML = '<button class="btn" id="nx">Nächste Aufgabe</button>'; $('#nx').onclick = task; } $('.zl').textContent = `In diesem Besuch: ${sitz.ok} von ${sitz.n} gelöst.`;
   };
   function go() {
     if (!$('#ok')) return; const v = read(t); if (v === null) { const f = $('#iz') || $('#iv') || $('.sin'); if (f) f.focus(); return; }
