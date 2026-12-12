@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2149,6 +2149,40 @@ function geh(g, t, w = 7) {
   const ph = (t % 1 + 1) % 1, fuss = q => q < 0.5 ? w * (1 - 4 * q) : w * (-1 + 4 * (q - 0.5)), hub = q => q < 0.5 ? 0 : 2.6 * Math.sin((q - 0.5) * 2 * Math.PI);
   const qB = (ph + 0.5) % 1, aF = fuss(ph), aB = fuss(qB);
   return g.pose({ hip: [0, -50.2 + 0.7 * Math.abs(Math.cos(ph * 2 * Math.PI))], ankleF: aF, ankleB: aB, liftF: hub(ph), liftB: hub(qB), wristF: [2 - aF * 0.8, -49], wristB: [1 - aB * 0.8, -49] });
+}
+/* Ötzi: Mantel aus hellen und dunklen Fellstreifen bis zum Knie, Beinlinge und Schuhe aus Leder, Fellmütze (nach den Funden im Südtiroler Archäologiemuseum) */
+function oetzi() {
+  const sk = '#c8905a', g = antik('#8a6a48', { lang: 1, rock: '#8a6a48', guertel: '#4a3420', borte: '#6a5038', bart: '#2e2016', hairC: '#2e2016', skin: sk, erw: 1, schuh: '#5a3a20' }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = sv('g', {}); [-6, -2, 2, 6].forEach((x, i) => st.append(sv('path', { d: `M${x - 1.6} -79V-36.4H${x + 1.6}V-79Z`, fill: i % 2 ? '#c8a878' : '#5a4230', opacity: 0.55 })));
+  G.insertBefore(st, [...G.children].find(e => e.tagName === 'path' && (e.getAttribute('d') || '').startsWith('M-10.3 -54.6')) || null);
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head) { head.append(sv('path', { d: 'M-6.8 -92.4C-7.4 -100.4 -3.8 -104 0 -104C3.8 -104 7.4 -100.4 6.8 -92.4C2.4 -94 -2.4 -94 -6.8 -92.4Z', fill: '#5a3a22' }), sv('path', { d: 'M-5 -96l-.6 -1.4M-2.4 -99l-.4 -1.6M.6 -100.4l.2 -1.6M3.4 -98.8l.6 -1.4M5.4 -95.6l.8 -1.2', stroke: '#7a5636', 'stroke-width': .5, 'stroke-linecap': 'round' }), sv('path', { d: 'M-6.8 -92.4C-2.4 -94 2.4 -94 6.8 -92.4L6.6 -91.4C2.4 -92.8 -2.4 -92.8 -6.6 -91.4Z', fill: '#3a2414' })); }
+  /* Beinlinge aus Ziegenleder über den nackten Beinen, von unter dem Mantel bis zum Schuh */
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
+    sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
+  g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
+  return g;
 }
 
 BLOCKS = ['König und Reich', 'Leben und Kultur im Mittelalter', 'Neue Horizonte', 'Wirtschaft und Handel gestern und heute', 'Das konfessionelle Zeitalter', 'Absolutismus und Barock', 'Bauwerke als Ausdruck politischen Denkens'];
@@ -2200,10 +2234,11 @@ const ALLCOURSE = [
   {
     block: 3, title: 'Handel am Limes', sub: 'G7 4',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Der <b>Limes</b> war die befestigte Grenze des Römischen Reiches, mit Wall, Graben, Palisaden und Wachtürmen.',
         q: 'Quer durch das heutige Bayern lief vor 1800 Jahren die Grenze des Römischen Reiches, der Limes. Händler durften sie nur an bestimmten Toren überschreiten. Wozu diente diese Grenze vor allem?',
         how: 'Öffne und schließe das Tor.',
         scene: ctx => {
+          ctx.hint('Wozu dienen die Tore in einer Grenze, die man nicht überall überqueren darf?');
           const s = board(ctx, 420, 200, 'Eine Grenzmauer mit Wachturm und Tor; ist das Tor offen, ziehen Punkte für Händler hindurch und in einer Kasse sammeln sich Münzen');
           fachMarke(s, 6, 6, 'Antike Wurzeln'); s.insertBefore(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#1a2444' }), s.firstChild); s.append(sv('rect', { x: 0, y: 150, width: 420, height: 50, fill: '#34442c' }), sv('path', { d: 'M0 172H420', stroke: '#c8b888', 'stroke-width': 10 }));
           s.append(sv('rect', { x: 186, y: 96, width: 16, height: 76, fill: '#8a8290', stroke: '#4a4450' }), sv('rect', { x: 218, y: 96, width: 16, height: 76, fill: '#8a8290', stroke: '#4a4450' }), sv('rect', { x: 186, y: 96, width: 48, height: 36, fill: '#8a8290', stroke: '#4a4450' })); zinnen(s, 186, 96, 48);
@@ -2221,10 +2256,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'dazu, den Verkehr von Menschen und Waren zu überwachen und zu lenken', ok: 1 }, { t: 'dazu, jeden Kontakt mit den Germanen zu verhindern', fb: 'Die Tore zeigen das Gegenteil: Kontakt war erwünscht, aber unter Aufsicht.' }, { t: 'dazu, große Heere aufzuhalten', fb: 'Dafür war die Anlage zu schwach. Gegen große Heere standen die Legionen im Hinterland bereit.' }],
           ok: 'Der Limes war 550 km lang und zählt heute zum Welterbe. Er trennte nicht zwei Welten, er regelte ihre Begegnung: Der Staat bestimmte, wo, wann und mit wem gehandelt wurde, und verdiente daran.' })
       },
-      { id: 'a1', pts: 2,
+      { id: 'a1', pts: 2, infoT: 'Neu', info: 'Ein <b>Zoll</b> ist eine Abgabe auf Waren, die über eine Grenze gebracht werden. Der <b>Denar</b> war eine römische Silbermünze.',
         q: 'An römischen Zollstationen war oft ein Vierzigstel des Warenwerts abzugeben. Ein Händler führt Waren im Wert von 800 Denaren mit. Wie viel Zoll zahlt er?',
         how: 'Zahle den Zoll.',
         scene: ctx => {
+          ctx.hint('Ein Vierzigstel heißt: durch 40 teilen.');
           const s = board(ctx, 420, 190, 'Vierzig Münzen in vier Reihen; eine davon wandert in die Kasse des Staates');
           bg(s, 420, 190); fachMarke(s, 6, 6, 'Mathematik 6 · Brüche');
           const M = []; for (let i = 0; i < 40; i++) M.push(muenze(s, 40 + (i % 10) * 26, 62 + Math.floor(i / 10) * 26, 10));
@@ -2237,10 +2273,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Zoll', post: 'Denare', v: 20, tol: 0, nopm: true, diag: v => v === 32000 ? 'Hier wurde malgenommen. Gesucht ist ein Vierzigstel von 800.' : v === 760 ? 'Das behält der Händler. Gefragt ist der Zoll.' : null,
           ok: `${F('800', '40')} ${Z('= 20')} Denare. Zölle, Marktgebühren und der Sold, den die Soldaten ausgaben: Die Grenze brachte Geld ins Land. Um die Kastelle wuchsen Siedlungen mit Händlern, Wirten und Handwerkern.` })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: '<b>Germanien</b> nannten die Römer das Land der Germanen jenseits des Limes. <b>Bernstein</b> ist versteinertes Harz, das man an der Ostsee findet.',
         q: 'Über die Grenze wanderten Waren in beide Richtungen. Was lieferten die Römer nach Germanien, was kam von dort ins Reich?',
         how: 'Lass die Händler tauschen.',
         scene: ctx => {
+          ctx.hint('Was gab es nur im Süden, was nur im Norden?');
           const s = board(ctx, 420, 210, 'Links Germanien, rechts die römische Provinz, dazwischen das Grenztor; acht beschriftete Kärtchen wandern hindurch, vier in jede Richtung');
           bg(s, 420, 210, '#1a2444'); s.append(sv('rect', { x: 0, y: 0, width: 210, height: 210, fill: '#2a3a24' }), sv('rect', { x: 210, y: 0, width: 210, height: 210, fill: '#3a3020' }), sv('rect', { x: 200, y: 0, width: 20, height: 210, fill: '#8a8290', stroke: '#4a4450' }), sv('path', { d: bogenD(196, 124, 28, 30), fill: '#1a2444', stroke: '#c8b898', 'stroke-width': 3 })); tx(s, 60, 20, 'Germanien', 'dim sm'); tx(s, 350, 20, 'Römisches Reich', 'dim sm');
           const W = [['Wein', 0], ['Glas', 0], ['Bronzegeschirr', 0], ['Tonlampen', 0], ['Bernstein', 1], ['Felle', 1], ['Vieh', 1], ['Honig', 1]].map(([n, r], i) => { const g = sv('g', {}), c = r ? '#ffc52e' : '#5aa2ff'; g.append(sv('rect', { x: -54, y: -12, width: 108, height: 24, rx: 8, fill: '#0e1530', stroke: c, 'stroke-width': 2 })); tx(g, 0, 5, n, 'sm'); s.append(g); return [g, r ? 62 : 356, r ? 356 : 62, 44 + (i % 4) * 42 + (r ? 20 : 0)]; });
@@ -2252,10 +2289,11 @@ const ALLCOURSE = [
           items: [{ t: 'Wein', a: 0 }, { t: 'Bernstein von der Ostsee', a: 1 }, { t: 'Glas und Bronzegeschirr', a: 0 }, { t: 'Felle und Leder', a: 1 }, { t: 'Vieh', a: 1 }, { t: 'feines Tongeschirr und Lampen', a: 0 }, { t: 'blondes Haar für Perücken', a: 1 }],
           ok: 'Das Reich lieferte, was Handwerk und Technik verlangte; aus dem freien Germanien kamen Rohstoffe. Römisches Geschirr und römische Münzen haben Archäologen bis nach Skandinavien gefunden.' })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: 'Ein <b>Lehnwort</b> ist ein Wort, das aus einer anderen Sprache übernommen wurde.',
         q: 'Mit den Waren kamen die Wörter. Die Germanen übernahmen für das Neue die lateinischen Bezeichnungen. Welches deutsche Wort stammt von welchem lateinischen ab?',
         how: 'Tippe auf die Steine.',
         scene: ctx => {
+          ctx.hint('Sprich die lateinischen Wörter laut aus und höre auf den Klang.');
           const s = board(ctx, 420, 180, 'Acht Steintafeln mit lateinischen Wörtern');
           bg(s, 420, 180); fachMarke(s, 6, 6, 'Latein');
           const W = [['vinum', 'Wein'], ['cista', 'Kiste'], ['saccus', 'Sack'], ['asinus', 'Esel'], ['carrus', 'Karren'], ['strata', 'Straße'], ['cellarium', 'Keller'], ['corbis', 'Korb']];
@@ -2266,10 +2304,11 @@ const ALLCOURSE = [
           pairs: [['caupo (Wirt, Händler)', 'kaufen'], ['moneta', 'Münze'], ['pondo', 'Pfund'], ['mercatus', 'Markt'], ['teloneum', 'Zoll']],
           ok: 'Kaufen, Münze, Pfund, Markt, Zoll: Die Sprache des Handels ist bis heute lateinisch geprägt. Dass die Menschen in den Provinzen römische Lebensweise, Technik und Sprache übernahmen, nennt man Romanisierung.' })
       },
-      { id: 'a4', pts: 2,
+      { id: 'a4', pts: 2, infoT: 'Neu', info: 'Alle Begriffe dieser Folie sind dir auf den vorigen Folien schon begegnet.',
         q: 'Vier Grundbegriffe aus der Zeit der Römer. Was gehört zusammen?',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Lies jede Erklärung und suche ihr Schlüsselwort.');
           const s = board(ctx, 420, 170, 'Zeitleiste von 100 vor bis 500 nach Christus mit fünf Marken zur römischen Herrschaft an Donau und Limes');
           const X = zeitstrahl(s, { a: -100, b: 520, x0: 20, x1: 392, y: 110, ticks: [0, 100, 200, 300, 400, 500], cg: false });
           const E = [[-100, 'Kelten und Germanen siedeln nördlich der Alpen.'], [-15, '15 v. Chr.: Römische Heere erobern das Alpenvorland. Die Provinz Rätien entsteht.'], [100, 'Um 100: Die Grenze wird mit Türmen und Zäunen gesichert, später in Rätien mit einer Mauer.'], [179, '179: Das Legionslager Castra Regina wird fertig, das spätere Regensburg.'], [260, 'Um 260: Die Römer geben den Limes auf und ziehen sich hinter Donau und Iller zurück.'], [476, '476: Das Weströmische Reich endet. Wörter, Straßen und Städte bleiben.']];
@@ -2288,10 +2327,11 @@ const ALLCOURSE = [
   {
     block: 3, title: 'China: Großmacht des Handels', sub: 'G7 4',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>Hangzhou</b> war um 1250 die Hauptstadt Chinas.',
         q: 'Um 1250, zur Zeit der Staufer, war Köln mit etwa 40 000 Einwohnern die größte Stadt im Reich. Die chinesische Hauptstadt Hangzhou hatte etwa eine Million. Wie oft passt Köln in Hangzhou?',
         how: 'Lies das Schaubild.',
         scene: ctx => {
+          ctx.hint('Teile die große Einwohnerzahl durch die kleine.');
           const s = board(ctx, 420, 190, 'Balkendiagramm der Einwohnerzahlen um 1250: Hangzhou mit einem sehr langen Balken, darunter Paris, Venedig und Köln mit kurzen Balken');
           bg(s, 420, 190); fachMarke(s, 6, 6, 'Mathematik 5 · Dividieren');
           const D = [['Hangzhou', 1000000, '#ff8a4c'], ['Paris', 100000, '#5aa2ff'], ['Venedig', 80000, '#a58bff'], ['Köln', 40000, '#5fd17a']], B = D.map(([n, v, c], i) => { const y = 48 + i * 32, r = sv('rect', { x: 86, y, width: 0, height: 20, rx: 4, fill: c }); s.append(r); tx(s, 80, y + 15, n, 'sm', 'end'); const t = tx(s, 0, y + 15, zahl(v), 'sm', 'start'); t.setAttribute('opacity', 0); return [r, v, t]; });
@@ -2303,10 +2343,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Anzahl', post: '-mal', v: 25, tol: 0, nopm: true, diag: v => v === 960000 ? 'Das ist der Unterschied. Gefragt ist, wie oft 40 000 in 1 000 000 passt.' : null,
           ok: `${F('1 000 000', '40 000')} ${Z('= 25')}. In Hangzhou gab es Feuerwachen, Lokale, die bis in die Nacht geöffnet hatten, und Märkte für jede Ware. Keine Stadt Europas kam dem damals nahe.` })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: '<b>Bewegliche Schriftzeichen</b> sind einzelne Buchstaben oder Zeichen, die man für jede Seite neu zusammensetzt.',
         q: 'Viele Erfindungen, die Europa veränderten, waren in China seit Langem in Gebrauch. Um 1040 druckte Bi Sheng mit beweglichen Schriftzeichen aus gebranntem Ton, um 1450 Johannes Gutenberg mit Lettern aus Metall. Wie viele Jahre liegen dazwischen?',
         how: 'Fahre durch die Jahrhunderte.',
         scene: ctx => {
+          ctx.hint('Rechne das spätere Jahr minus das frühere.');
           const s = board(ctx, 420, 220, 'Fünf Zeilen für Papier, Schießpulver, Papiergeld, Kompass und Druck mit beweglichen Lettern; in jeder Zeile leuchtet erst ein Punkt für China und viel später einer für Europa auf');
           bg(s, 420, 220); const X = j => 96 + j / 1700 * 300;
           [0, 500, 1000, 1500].forEach(j => { s.append(sv('path', { d: `M${X(j)} 30V190`, stroke: '#2c3c6e', 'stroke-width': 1 })); tx(s, X(j), 206, String(j), 'dim sm'); });
@@ -2321,10 +2362,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Abstand', post: 'Jahre', v: 410, tol: 0, nopm: true, diag: v => v === 2490 ? 'Hier wurde addiert. Spätes Jahr minus frühes Jahr.' : null,
           ok: `${Z('1450 − 1040 = 410')} Jahre. Gedruckt wurde in China schon seit dem 8. Jahrhundert, mit geschnitzten Holzplatten. Für eine Schrift mit Tausenden von Zeichen war das oft praktischer; für die 26 Buchstaben Europas waren einzelne Lettern ein Durchbruch.` })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: 'Ein <b>Reisebericht</b> schildert, was jemand auf einer Reise gesehen und erlebt hat.',
         q: 'Der Venezianer Marco Polo reiste 1271 nach China und kehrte erst 1295 zurück. Er berichtete von Geld aus Papier, von schwarzen Steinen, die brennen, und von Städten mit einer Million Menschen. Viele Zeitgenossen hielten das für erfunden. Warum?',
         how: 'Verfolge die Karawane.',
         scene: ctx => {
+          ctx.hint('Wie wirkte das, was er beschrieb, auf Menschen in Europa?');
           const s = board(ctx, 420, 220, 'Karte von Europa bis Ostasien: Die Seidenstraße führt von Venedig über Konstantinopel, Persien und Samarkand durch die Wüsten bis nach Peking; ein Punkt wandert auf ihr');
           const P = asien(s), W = [[12.3, 45.4], [29, 41], [46.3, 38], [59, 36.5], [67, 39.6], [76, 39.5], [86, 41], [94.7, 40.1], [104, 36], [116.4, 39.9]];
           const ln = sv('path', { d: ppath(P, W), fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.2, 'stroke-dasharray': '5 4', 'stroke-linejoin': 'round' }); s.append(ln);
@@ -2336,10 +2378,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Was er beschrieb, übertraf alles, was man in Europa kannte. Deshalb erschien es unglaubwürdig.', ok: 1 }, { t: 'China war in Europa gut bekannt, und jeder wusste, dass es dort ärmlich zuging.', fb: 'Über China wusste man in Europa fast nichts. Seide kam über viele Zwischenhändler.' }, { t: 'Er hatte nachweislich nie seine Heimatstadt verlassen.', fb: 'Vieles in seinem Bericht stimmt mit chinesischen Quellen überein. Dass er dort war, gilt heute als sehr wahrscheinlich.' }],
           ok: 'Papiergeld, Steinkohle, Porzellan, eine Post mit Pferdestationen: Marco Polo beschrieb, was er gesehen hatte. Dass ein Bericht unglaublich klingt, sagt manchmal mehr über die Leser als über den Verfasser. Kolumbus besaß ein Exemplar und machte Notizen am Rand.' })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: 'Ein <b>Admiral</b> befehligt eine Flotte. Eine <b>Flotte</b> ist eine Gruppe von Schiffen unter einem Befehl.',
         q: 'Zwischen 1405 und 1433 befehligte Admiral Zheng He sieben Fahrten der kaiserlichen Flotte, bis nach Arabien und Ostafrika. Seine größten Schiffe waren nach heutigen Schätzungen etwa 65 m lang. Die Santa Maria des Kolumbus maß gut 20 m. Was zeigt der Vergleich?',
         how: 'Stelle die Schiffe nebeneinander.',
         scene: ctx => {
+          ctx.hint('Vergleiche die Länge der Schiffe auf dem Bild.');
           const s = board(ctx, 420, 200, 'Zwei Segelschiffe im selben Maßstab: ein sehr großes mit roten Segeln und daneben ein kleines');
           bg(s, 420, 200, '#1a2444'); s.append(sv('rect', { x: 0, y: 150, width: 420, height: 50, fill: '#14306a' }));
           const A = sv('g', {}), B = sv('g', { transform: 'translate(366 150)' }); schiff(A, 1, '#c0304a'); schiff(B, 0.62); s.append(A, B);
@@ -2354,10 +2397,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'China war Europa um 1400 im Schiffbau und in der Seefahrt deutlich voraus.', ok: 1 }, { t: 'Chinesische Schiffe taugten nur für Flüsse.', fb: 'Die Flotte überquerte den Indischen Ozean bis nach Ostafrika.' }, { t: 'Europäer und Chinesen bauten nach denselben Plänen.', fb: 'Es gab keinen Austausch der Werften. Sieh dir den Größenunterschied an.' }],
           ok: 'Nach 1433 ließ der Kaiserhof die Fahrten einstellen: zu teuer, und die Gefahr drohte an der Nordgrenze. Der Bau großer Hochseeschiffe wurde später sogar verboten. Sechzig Jahre danach brachen kleine europäische Schiffe auf und veränderten die Welt. Auch hier lenkte der Staat den Handel.' })
       },
-      { id: 'b4', pts: 2,
+      { id: 'b4', pts: 2, infoT: 'Neu', info: 'Ein <b>Wettstreit</b> ist ein Wettbewerb, in dem jeder besser sein will als die anderen.',
         q: 'Vergleiche China und Europa um das Jahr 1400. Was trifft worauf zu?',
         how: 'Beobachte die beiden Karten.',
         scene: ctx => {
+          ctx.hint('Ein großes Reich unter einem Kaiser oder viele kleine Reiche: Was passt wozu?');
           const s = board(ctx, 420, 190, 'Zwei Schemata: links Europa als Flickenteppich aus vielen kleinen bunten Feldern, rechts China als eine große Fläche mit einem leuchtenden Mittelpunkt');
           bg(s, 420, 190); const R = RND(7), C = ['#ff8a4c', '#5aa2ff', '#a58bff', '#ff6f9f', '#5fd17a', '#3cc8d8', '#c8a060'], F7 = [];
           for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) { const r = sv('rect', { x: 20 + i * 35, y: 34 + j * 30, width: 33, height: 28, rx: 3, fill: C[Math.floor(R() * 7)], opacity: 0.7 }); s.append(r); F7.push(r); }
@@ -2374,10 +2418,11 @@ const ALLCOURSE = [
   {
     block: 3, title: 'Die Fugger: Geld, Bergbau, Macht', sub: 'G7 4',
     steps: [
-      { id: 'c1e', pts: 1, ein: 1,
+      { id: 'c1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Weber</b> stellt am Webstuhl Stoffe her. <b>Tuch</b> ist gewebter Stoff.',
         q: 'Im Jahr 1367 zog Hans Fugger aus einem Dorf nach Augsburg. Sein Enkel Jakob, genannt „der Reiche“, war um 1520 der mächtigste Kaufmann Europas. Womit begann der Aufstieg der Familie?',
         how: 'Fahre durch fünf Stationen der Familiengeschichte.',
         scene: ctx => {
+          ctx.hint('Hans Fugger war Weber. Womit verdiente er sein erstes Geld?');
           const s = board(ctx, 420, 200, 'Eine Säule aus Münzen wächst von Station zu Station; daneben wechselt das Zeichen vom Weberschiffchen über den Warenballen zum Bergwerk');
           bg(s, 420, 200); s.append(sv('path', { d: 'M40 176H380', stroke: '#9aa7c7', 'stroke-width': 2 }));
           const St = sv('g', {}), Ic = sv('g', {}); s.append(St, Ic); const yr = tx(s, 110, 40, '', 'y big');
@@ -2394,10 +2439,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'mit dem Weben von Stoffen und dem Handel mit Tuch', ok: 1 }, { t: 'mit einem Goldschatz, den Hans Fugger fand', fb: 'Der Reichtum wurde über drei Generationen erarbeitet. Sieh dir die erste Station an.' }, { t: 'mit einem Lehen des Kaisers', fb: 'Die Fugger waren Bürger, keine Adligen. Lehen spielten für ihren Aufstieg keine Rolle.' }],
           ok: 'Vom Weber zum Kaufmann, vom Kaufmann zum Bankier und Bergwerksunternehmer: Der Aufstieg war möglich, weil Augsburg eine freie Reichsstadt war, in der tüchtige Bürger zu Vermögen kommen konnten.' })
       },
-      { id: 'c1', pts: 2,
+      { id: 'c1', pts: 2, infoT: 'Neu', info: 'Im <b>Verlagssystem</b> streckt ein Kaufmann Geld und Rohstoffe vor: Er „verlegt“ sie an Weber, die zu Hause arbeiten.',
         q: 'Im Tuchgewerbe setzten Kaufleute wie die Fugger auf ein neues Verfahren, das Verlagssystem. Bringe die Schritte in die richtige Reihenfolge.',
         how: 'Vergib einen Auftrag.',
         scene: ctx => {
+          ctx.hint('Wer bringt den Rohstoff, wer arbeitet, wer verkauft am Ende?');
           const s = board(ctx, 420, 210, 'Schaubild: Vom Hafen Venedig führt ein Weg zum Haus des Kaufmanns in Augsburg, von dort zu drei Weberhäusern auf dem Land, zurück zum Kaufmann und weiter zu den Märkten Europas; ein Ballen wandert den Weg entlang');
           bg(s, 420, 210); const ln = sv('path', { d: 'M40 70H190L120 164H300L230 70H380', fill: 'none', stroke: '#5b6788', 'stroke-width': 2.5, 'stroke-dasharray': '6 5', 'stroke-linejoin': 'round' }); s.append(ln);
           haus(s, 186, 74, 48, 36, '#d8c8a8'); [96, 186, 276].forEach(x => haus(s, x, 190, 40, 24)); s.append(sv('rect', { x: 14, y: 54, width: 40, height: 30, fill: '#14306a', stroke: '#5a86d6' }), sv('rect', { x: 362, y: 54, width: 44, height: 30, rx: 4, fill: '#34442c', stroke: '#5fd17a' }));
@@ -2411,10 +2457,11 @@ const ALLCOURSE = [
           chips: [C('e', 'Der Kaufmann kauft Baumwolle ein'), C('a', 'Er gibt sie an Weber auf dem Land aus'), C('w', 'Die Weber weben zu Hause gegen Stücklohn'), C('v', 'Der Kaufmann verkauft das Tuch in ganz Europa')], want: ['e', 'a', 'w', 'v'],
           ok: 'Der Kaufmann „legt“ den Rohstoff „vor“, daher der Name Verlag. Ihm gehören Ware und Gewinn, die Weber sind von seinen Aufträgen abhängig. Auf dem Land galten die Regeln der Zünfte nicht. So konnte er viel mehr herstellen lassen, als ein Zunftmeister durfte.' })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: 'Eine <b>Sicherheit</b> bekommt, wer Geld verleiht, falls es nicht zurückgezahlt wird.',
         q: 'Jakob Fugger lieh Fürsten große Summen. Was ließ er sich dafür als Sicherheit und Rückzahlung geben?',
         how: 'Besuche die Niederlassungen.',
         scene: ctx => {
+          ctx.hint('Die Fugger besaßen Bergwerke in Tirol und Ungarn. Was wollten sie dafür?');
           const s = board(ctx, 420, 220, 'Karte Europas: Von Augsburg führen Linien zu Niederlassungen und Bergwerken von Lissabon bis Krakau');
           const P = europaKarte(s, { fluesse: ['rhein', 'donau'] }), A = P(10.9, 48.37);
           const O = [['Schwaz in Tirol', 11.7, 47.35, 'Silber und Kupfer aus den Bergen. Um 1500 arbeiten hier Tausende Knappen.'], ['Neusohl in Ungarn', 19.15, 48.74, 'Kupferbergwerke und Hütten, die Fugger gemeinsam mit einem Bergbaufachmann betreibt. Sein Kupfer geht bis nach Indien.'], ['Venedig', 12.3, 45.4, 'Hier hat Jakob als junger Mann die doppelte Buchführung gelernt. Hier kauft die Firma Baumwolle und Gewürze.'], ['Antwerpen', 4.4, 51.2, 'Der größte Handelsplatz Nordeuropas. Hier wird Kupfer verkauft und Pfeffer aus Lissabon gekauft.'], ['Lissabon', -9.1, 38.7, 'Portugals Schiffe bringen Gewürze aus Indien. Fugger liefert das Silber und Kupfer, mit dem dort bezahlt wird.'], ['Rom', 12.5, 41.9, 'Die Firma überweist Gelder der Kirche aus ganz Europa an den Papst und prägt zeitweise seine Münzen.'], ['Krakau', 19.9, 50.06, 'Umschlagplatz für das ungarische Kupfer auf dem Weg zur Ostsee.']];
@@ -2426,10 +2473,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'das Recht, Silber und Kupfer aus den Bergwerken des Fürsten zu einem festen, niedrigen Preis zu übernehmen', ok: 1 }, { t: 'das Versprechen, im Jenseits belohnt zu werden', fb: 'Ein Kaufmann rechnet. Er nahm, was sich verkaufen ließ.' }, { t: 'Soldaten für eine eigene Armee', fb: 'Fugger führte keine Kriege. Er finanzierte sie.' }],
           ok: 'So wurde der Bankier zum größten Bergbauunternehmer seiner Zeit und beherrschte den Kupferhandel fast allein. Neu war die Verbindung: Fernhandel, Bergbau, Bankgeschäft und Gewerbe in einer Hand, geführt mit genauer Buchführung. Man nennt das Frühkapitalismus.' })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: '<b>Zinsen</b> zahlt man zusätzlich für geliehenes Geld. <b>Prozent</b> heißt: von hundert.',
         q: 'Jakob Fugger leiht einem Fürsten 100 000 Gulden. Als Zins vereinbaren sie 10 Prozent im Jahr, also ein Zehntel der Summe. Wie viele Gulden Zins erhält Fugger jedes Jahr?',
         how: 'Lass einige Jahre vergehen.',
         scene: ctx => {
+          ctx.hint('Ein Zehntel heißt: durch 10 teilen.');
           const s = board(ctx, 420, 200, 'Links zehn Münzstapel für das verliehene Geld; rechts kommt mit jedem Jahr ein weiterer Stapel als Zins hinzu');
           bg(s, 420, 200); fachMarke(s, 6, 6, 'Mathematik 6 · Brüche');
           const stapel = (g, x, y, c = '#ffc52e') => { for (let i = 0; i < 5; i++) g.append(sv('ellipse', { cx: x, cy: y - i * 5, rx: 12, ry: 4.5, fill: c, stroke: '#8a6a1c' })); };
@@ -2442,10 +2490,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Zins', post: 'Gulden', v: 10000, tol: 0, nopm: true, diag: v => v === 1000000 ? 'Hier wurde malgenommen. Gesucht ist ein Zehntel von 100 000.' : v === 1000 ? 'Das wäre ein Hundertstel. Zehn Prozent sind ein Zehntel.' : null,
           ok: `${F('100 000', '10')} ${Z('= 10 000')} Gulden im Jahr. Ein Handwerksmeister verdiente damals vielleicht 30 Gulden im Jahr (Faustwert). Die Kirche hatte das Zinsnehmen lange als Sünde verboten. Im Fernhandel fand man längst Wege, das Verbot zu umgehen.` })
       },
-      { id: 'c4', pts: 2,
+      { id: 'c4', pts: 2, infoT: 'Neu', info: 'Die <b>Kurfürsten</b> waren die sieben Fürsten, die den König wählten.',
         q: 'Im Jahr 1519 wählten die sieben Kurfürsten den König von Spanien zum Kaiser: Karl V. Seine Wahl kostete rund 850 000 Gulden an Zahlungen und Geschenken. Davon kamen rund 544 000 Gulden von Jakob Fugger. Was zeigt dieser Vorgang?',
         how: 'Zahle die Wahlgelder aus.',
         scene: ctx => {
+          ctx.hint('Woher stammte der größte Teil des Geldes für die Wahl?');
           const s = board(ctx, 420, 210, 'Sieben Schilde der Kurfürsten im Halbkreis um eine Geldtruhe; Münzen fliegen von der Truhe zu den Schilden, darunter zeigt ein Balken den Anteil Fuggers');
           bg(s, 420, 210); const Sh = [];
           for (let i = 0; i < 7; i++) { const a = Math.PI * (0.06 + i * 0.1467); Sh.push([210 - 170 * Math.cos(a), 128 - 100 * Math.sin(a)]); schild(s, Sh[i][0], Sh[i][1], '#9aa6c4', 0.9); }
@@ -2458,10 +2507,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Wirtschaftliche Macht war zu politischer Macht geworden: Wer Kaiser wurde, hing auch vom Geld eines Kaufmanns ab.', ok: 1 }, { t: 'Die Kurfürsten wählten, ohne auf eigenen Vorteil zu achten.', fb: 'Sie ließen sich ihre Stimmen teuer bezahlen.' }, { t: 'Kaufleute durften seitdem bei der Kaiserwahl mit abstimmen.', fb: 'Gewählt haben weiter nur die sieben Kurfürsten. Der Einfluss des Kaufmanns lief über das Geld.' }],
           ok: 'Vier Jahre später mahnte Fugger die Rückzahlung an und schrieb dem Kaiser sinngemäß, ohne seine Hilfe hätte dieser die Krone nicht erlangt. Dass ein Bürger so mit dem Kaiser sprach, war unerhört. Die Kurfürsten kennt ihr aus der Goldenen Bulle.' })
       },
-      { id: 'c5', pts: 2,
+      { id: 'c5', pts: 2, infoT: 'Neu', info: 'Ein <b>Monopol</b> hat, wer eine Ware allein verkauft und so den Preis bestimmen kann. Die <b>Fuggerei</b> in Augsburg ist die älteste Sozialsiedlung der Welt.',
         q: 'Schon die Zeitgenossen stritten über die Fugger. Was hielten ihnen Kritiker vor, und was lässt sich als Leistung nennen?',
         how: 'Wechsle zwischen den beiden Blickwinkeln.',
         scene: ctx => {
+          ctx.hint('Was schadete anderen, was half ihnen?');
           const s = board(ctx, 420, 200, 'Eine Reihe gleicher kleiner Häuser mit Staffelgiebeln hinter einem Tor: die Fuggerei in Augsburg');
           bg(s, 420, 200, '#1a2444'); s.append(sv('rect', { x: 0, y: 170, width: 420, height: 30, fill: '#34442c' }));
           for (let i = 0; i < 7; i++) { const x = 24 + i * 54; s.append(sv('path', { d: `M${x} 170V110h8v-10h8v-10h14v10h8v10h8V170Z`, fill: '#e0c070', stroke: '#6a5a2a', 'stroke-width': 1.5 }), sv('rect', { x: x + 8, y: 126, width: 9, height: 12, fill: '#22305a' }), sv('rect', { x: x + 29, y: 126, width: 9, height: 12, fill: '#22305a' }), sv('rect', { x: x + 18, y: 148, width: 10, height: 22, fill: '#5a4030' })); }
@@ -2480,10 +2530,11 @@ const ALLCOURSE = [
   {
     block: 3, title: 'Welthandel heute', sub: 'G7 4',
     steps: [
-      { id: 'd1e', pts: 1, ein: 1,
+      { id: 'd1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Container</b> ist eine genormte Kiste aus Stahl, die auf Schiff, Bahn und Lastwagen passt.',
         q: 'Ein Fuhrwerk der Fugger brauchte von Augsburg nach Venedig etwa zwei Wochen und trug rund eine Tonne (Faustwerte). Heute bringt ein einziges Schiff Waren für eine ganze Großstadt um die halbe Erde. Welche Erfindung von 1956 hat das möglich gemacht?',
         how: 'Belade das Schiff.',
         scene: ctx => {
+          ctx.hint('Gesucht ist eine Erfindung des 20. Jahrhunderts.');
           const s = board(ctx, 420, 200, 'Ein langes Frachtschiff; ein Kran setzt bunte Kisten gleicher Größe darauf ab, Reihe um Reihe');
           bg(s, 420, 200, '#1a2444'); s.append(sv('rect', { x: 0, y: 160, width: 420, height: 40, fill: '#14306a' }), sv('path', { d: 'M30 132H360L340 168H50Z', fill: '#3a4458', stroke: '#0a1126', 'stroke-width': 1.5 }), sv('rect', { x: 320, y: 92, width: 30, height: 40, fill: '#eef2fb', stroke: '#0a1126' }), sv('path', { d: 'M392 168V20H36', fill: 'none', stroke: '#ffc52e', 'stroke-width': 5 }));
           const C7 = ['#ff8a4c', '#5aa2ff', '#5fd17a', '#ffc52e', '#a58bff', '#ff6f9f'], K = sv('g', {}), seil = sv('path', { stroke: '#d4dcf0', 'stroke-width': 1.5 }); s.append(K, seil); let n = 0; const za = tx(s, 300, 56, '0 Container', 'y');
@@ -2493,10 +2544,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'der genormte Container', ok: 1 }, { t: 'das Segelschiff', fb: 'Segelschiffe gibt es seit Jahrtausenden. Gesucht ist eine Erfindung des 20. Jahrhunderts.' }, { t: 'das Papiergeld', fb: 'Papiergeld kannten die Chinesen schon vor tausend Jahren.' }],
           ok: 'Seit 1956 reisen Waren in genormten Stahlkisten. Das Verladen wurde so billig, dass der Transport um die halbe Welt bei vielen Waren kaum noch ins Gewicht fällt. Erst dadurch lohnt es sich, ein Hemd in drei Erdteilen herstellen zu lassen.' })
       },
-      { id: 'd1', pts: 2,
+      { id: 'd1', pts: 2, infoT: 'Neu', info: '<b>Verschiffen</b> heißt: mit dem Schiff befördern.',
         q: 'Ein T-Shirt auf Weltreise: Die Baumwolle wächst in Texas und wird 12 000 km weit in die Türkei verschifft. Das Garn reist auf dem Seeweg 10 000 km nach Bangladesch, das fertige Hemd 15 000 km nach Hamburg (Faustwerte). Wie viele Kilometer sind das zusammen?',
         how: 'Verfolge die Reise.',
         scene: ctx => {
+          ctx.hint('Zähle die drei Strecken zusammen.');
           const s = board(ctx, 420, 220, 'Weltkarte: Eine Route führt von Texas über den Atlantik in die Türkei, weiter nach Bangladesch und von dort über das Meer um Arabien und durch das Mittelmeer nach Hamburg');
           weltKarte(s); fachMarke(s, 6, 196, 'Geographie · Welthandel');
           const T = [[[-100, 32], [-80, 30], [-40, 36], [-8, 36], [10, 37.5], [27, 38.4]], [[27, 38.4], [33, 31], [40, 16], [52, 12], [75, 7], [88, 18], [90.4, 23.8]], [[90.4, 23.8], [88, 16], [80, 5], [55, 11], [44, 12], [34, 28], [30, 32.5], [15, 35], [-6, 36], [-11, 44], [-2, 49.5], [4, 53], [10, 53.5]]];
@@ -2512,10 +2564,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Weg', post: 'km', v: 37000, tol: 0, nopm: true, diag: v => [22000, 25000, 27000].includes(v) ? 'Eine der drei Strecken fehlt noch.' : null,
           ok: `${Z('12 000 + 10 000 + 15 000 = 37 000')} km. Das ist fast einmal um die Erde, deren Umfang 40 000 km misst. Ein Fuhrmann der Fugger wäre dafür jahrelang unterwegs gewesen. Mit den Waren reisen auch heute Wörter, Moden und Ideen: T-Shirt und Jeans sind selbst Lehnwörter.` })
       },
-      { id: 'd2', pts: 2,
+      { id: 'd2', pts: 2, infoT: 'Neu', info: 'Ein <b>Rechenmodell</b> zeigt mit geschätzten Zahlen, wie etwas ungefähr verteilt ist.',
         q: 'Ein T-Shirt kostet im Laden 20 €. Das Schaubild zeigt, wohin das Geld fließt (Rechenmodell nach Schätzungen). Die Näherinnen erhalten zusammen 0,20 €. Wie oft passt dieser Lohnanteil in den Ladenpreis?',
         how: 'Tippe auf die Teile des Balkens.',
         scene: ctx => {
+          ctx.hint('Teile den Ladenpreis durch den Lohnanteil.');
           const s = board(ctx, 420, 200, 'Ein waagrechter Balken für 20 Euro, geteilt in fünf Abschnitte: Handel 10 Euro, Marke und Werbung 5 Euro, Material 3 Euro, Fabrik und Transport 1,80 Euro und ein hauchdünner Abschnitt von 0,20 Euro für den Lohn');
           bg(s, 420, 200); fachMarke(s, 6, 6, 'Mathematik 6 · Dezimalzahlen');
           const D = [['Laden: Miete, Personal, Steuern, Gewinn', 10, '#5aa2ff'], ['Marke: Entwurf, Werbung, Gewinn', 5, '#a58bff'], ['Material: Baumwolle, Garn, Stoff', 3, '#5fd17a'], ['Fabrik und Transport', 1.8, '#ffc52e'], ['Lohn der Näherinnen', 0.2, '#ff5a5a']]; let x = 20;
@@ -2527,10 +2580,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Anzahl', post: '-mal', v: 100, tol: 0, nopm: true, diag: v => v === 4 ? 'Hier wurde malgenommen. Gefragt ist, wie oft 0,20 in 20 passt.' : v === 10 ? 'Zehnmal 0,20 € sind erst 2 €.' : null,
           ok: `${F('20', '0,20')} ${Z('= 100')}. Der Lohn macht also ein Hundertstel des Preises aus, ein Prozent. Würde er verdoppelt, kostete das Hemd 20,20 €. Ob das geschieht, entscheiden Unternehmen, Staaten und auch die Käufer.` })
       },
-      { id: 'd3', pts: 2,
+      { id: 'd3', pts: 2, infoT: 'Neu', info: 'Etwas, das <b>zu allen Zeiten gilt</b>, findet man am Limes, bei den Fuggern und heute.',
         q: 'Vom Limes über die Fugger bis zum Containerhafen: Was gilt für den Handel zu allen Zeiten, und was ist wirklich neu?',
         how: 'Beobachte die Münzen auf ihrem Weg durch die Zeit.',
         scene: ctx => {
+          ctx.hint('Was taten Händler schon immer, was gibt es erst seit Kurzem?');
           const s = board(ctx, 420, 180, 'Drei Bilder nebeneinander: ein römisches Grenztor, ein Kaufmannshaus, ein Stapel Container; Münzen wandern von links nach rechts hindurch');
           bg(s, 420, 180, '#1a2444'); s.append(sv('rect', { x: 0, y: 140, width: 420, height: 40, fill: '#24324a' }));
           s.append(sv('rect', { x: 30, y: 70, width: 90, height: 70, fill: '#8a8290', stroke: '#4a4450' }), sv('path', { d: bogenD(60, 140, 30, 30), fill: '#1a2444' })); zinnen(s, 30, 70, 90); haus(s, 180, 140, 60, 56, '#d8c8a8'); s.append(sv('rect', { x: 204, y: 112, width: 12, height: 28, fill: '#5a4030' }));
@@ -2543,10 +2597,11 @@ const ALLCOURSE = [
           items: [{ t: 'Händler bringen Waren dorthin, wo sie knapp und teuer sind', a: 0 }, { t: 'Der Staat lenkt den Handel und verdient durch Zölle mit', a: 0 }, { t: 'Waren reisen in genormten Kisten in wenigen Wochen um die Erde', a: 1 }, { t: 'Mit den Waren wandern Wörter, Techniken und Ideen', a: 0 }, { t: 'Nachrichten und Zahlungen erreichen ihr Ziel in Sekunden', a: 1 }, { t: 'Wirtschaftliche Macht verschafft politischen Einfluss', a: 0 }],
           ok: 'Tempo, Menge und Reichweite haben sich vervielfacht. Die Grundfragen sind dieselben geblieben: Wer verdient? Wer bestimmt die Regeln? Und was geschieht mit Menschen und Kulturen, die sich begegnen?' })
       },
-      { id: 'd4', pts: 2,
+      { id: 'd4', pts: 2, infoT: 'Neu', info: 'Alle Begriffe dieser Folie sind dir in den Kästen „Neu“ und in den Lösungen schon begegnet.',
         q: 'Zum Schluss fünf Begriffe, mit denen sich die Geschichte des Handels ordnen lässt. Was gehört zusammen?',
         how: 'Fahre durch die drei Epochen.',
         scene: ctx => {
+          ctx.hint('Lies jede Erklärung und suche ihr Schlüsselwort.');
           const s = board(ctx, 420, 170, 'Zeitleiste von 500 vor Christus bis heute mit drei farbigen Abschnitten für Antike, Mittelalter und Neuzeit');
           const X = zeitstrahl(s, { a: -500, b: 2050, x0: 20, x1: 392, y: 110, ticks: [0, 500, 1000, 1500, 2000], cg: false });
           const B = [[-500, 500, '#a58bff', 'Antike'], [500, 1500, '#5aa2ff', 'Mittelalter'], [1500, 2026, '#5fd17a', 'Neuzeit']].map(([a, b, c, n]) => { const r = sv('rect', { x: X(a), y: 84, width: X(b) - X(a), height: 16, fill: c, opacity: 0.3 }); s.append(r); tx(s, (X(a) + X(b)) / 2, 78, n, 'sm'); return [r, a, b]; });
@@ -2915,6 +2970,8 @@ function start() {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   showStart();
+  const hs = /^#st=(\d+)$/.exec(location.hash);
+  if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 start();
 
