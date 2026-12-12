@@ -1838,13 +1838,24 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
+const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   t4a: { t: 'Gleiche Temperatur, gleiches Gefäß. {Stelle|Stellt} ein, wie viele Teilchen darin sind.', b: d => {
-    const s = exSvg(d, 300, 60, 'Balken für die Stöße auf die Wand und den Druck'), o = exOut(d);
-    exSl(d, 'Teilchen', [5, 10, 20, 40], 10, v => String(v), n => {
-      s.innerHTML = exBar(6, n * 3.5, EXC.b, 'Stöße/s', String(n * 30)) + exBar(34, n * 3.5, EXC.r, 'Druck', exF(n / 10) + '-fach');
-      o.innerHTML = 'Jedes Teilchen stößt immer wieder gegen die Wand und drückt kurz dagegen. Mehr Teilchen, mehr Stöße: größerer Druck.'; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Gefäß mit Teilchen und Druckanzeige'), o = exOut(d);
+    exSl(d, 'Teilchen', [5, 10, 20, 40], 10, v => String(v), n => { const R = exPR(23); let g = `<rect x="14" y="10" width="170" height="100" rx="4" style="fill:${EXC.b};opacity:.08;stroke:currentColor;stroke-width:2.5"/>`;
+      for (let i = 0; i < n; i++) { const x = 26 + R() * 146, y = 22 + R() * 76, w = R() * 2 * Math.PI; g += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}l${(9 * Math.cos(w)).toFixed(1)} ${(9 * Math.sin(w)).toFixed(1)}" style="stroke:${EXC.b};stroke-width:1.5;opacity:.6"/>` + exQ(+x.toFixed(1), +y.toFixed(1), 4, EXC.b, ''); }
+      for (let i = 0; i < Math.round(n / 4); i++) { const y = 18 + R() * 84; g += `<path d="M184 ${y.toFixed(1)}l7 -4M184 ${y.toFixed(1)}l8 0M184 ${y.toFixed(1)}l7 4" style="stroke:${EXC.y};stroke-width:1.6"/>`; }
+      const cx = 250, cy = 70, r = 34, a = Math.PI * (1 - n / 44); g += `<path d="M${cx - r} ${cy}A${r} ${r} 0 0 1 ${cx + r} ${cy}" style="fill:none;stroke:currentColor;stroke-width:6;opacity:.2"/><path d="M${cx} ${cy}L${cx + (r - 6) * Math.cos(a)} ${cy - (r - 6) * Math.sin(a)}" style="stroke:${EXC.r};stroke-width:3.5;stroke-linecap:round"/><circle cx="${cx}" cy="${cy}" r="4" style="fill:${EXC.r}"/>` + exT(cx, cy + 18, 'Druck', 'text-anchor:middle;font-size:10px;opacity:.75');
+      s.innerHTML = g; o.innerHTML = 'Jedes Teilchen stößt immer wieder gegen die Wand und drückt kurz dagegen. Mehr Teilchen, mehr Stöße: größerer Druck.'; }).upd(); } },
 };
 function showStep(si, pi) {
   exAttach();
