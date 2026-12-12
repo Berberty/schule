@@ -1844,16 +1844,26 @@ let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
 const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
-const exVA = (x, y, dy, c, lab) => { if (Math.abs(dy) < 2) return ''; const s = Math.sign(dy); return `<path d="M${x} ${y}V${y + dy - s * 9}" style="stroke:${c};stroke-width:4"/><path d="M${x} ${y + dy}l-7 ${-s * 12}h14z" style="fill:${c}"/>` + (lab ? `<text x="${x + 10}" y="${y + dy / 2 + 4}" style="fill:${c};font-size:12px;font-weight:700">${lab}</text>` : ''); };
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
-  i2a: { t: '{Drehe|Dreht} die Schleife Stück für Stück. Die Balken zeigen den Fluss durch die Schleife und die Spannung, jeweils als Anteil des Höchstwerts.', b: d => {
-    const s = exSvg(d, 300, 110, 'Leiterschleife im Magnetfeld, Balken für Fluss und Spannung'), o = exOut(d), f = x => { const r = Math.round(x * 10) / 10; return r === 0 ? '0' : (r < 0 ? '−' : '+') + exF(Math.abs(r)); };
-    exSl(d, 'Drehwinkel φ', exRange(0, 360, 45), 0, v => v + '°', a => { const r = a * Math.PI / 180, P = Math.cos(r), U = Math.sin(r), c = Math.cos(r + Math.PI / 2), sn = Math.sin(r + Math.PI / 2);
-      const bar = (x, v, col, l) => `<rect x="${x}" y="${v > 0 ? 55 - v * 40 : 55}" width="26" height="${Math.max(Math.abs(v) * 40, 1)}" style="fill:${col}"/>` + exT(x + 13, 108, l, 'text-anchor:middle');
-      s.innerHTML = `<rect x="4" y="15" width="20" height="80" style="fill:${EXC.r}"/><rect x="146" y="15" width="20" height="80" style="fill:${EXC.g}"/><path d="M${85 - c * 34} ${55 - sn * 34}L${85 + c * 34} ${55 + sn * 34}" style="stroke:#d9822b;stroke-width:6;stroke-linecap:round"/>`
-        + `<path d="M190 55H295" style="stroke:currentColor;opacity:.5"/>` + bar(205, P, EXC.v, 'Φ') + bar(255, U, EXC.b, 'U');
-      o.innerHTML = `φ = ${a}°: Fluss ${f(P)}, Spannung ${f(U)}`; }).upd(); } },
+  i2a: { t: '{Drehe|Dreht} die Schleife Stück für Stück. Rechts werden Fluss Φ (lila) und Spannung <i>U</i> (blau) mitgezeichnet.', b: d => {
+    const s = exSvg(d, 300, 120, 'Leiterschleife im Magnetfeld und mitgezeichnete Punkte für Fluss und Spannung'), o = exOut(d), f = x => { const r = Math.round(x * 10) / 10; return r === 0 ? '0' : (r < 0 ? '−' : '+') + exF(Math.abs(r)); };
+    exSl(d, 'Drehwinkel φ', exRange(0, 360, 45), 0, v => v + '°', a => { const r = a * Math.PI / 180, c = Math.cos(r + Math.PI / 2), sn = Math.sin(r + Math.PI / 2);
+      let g = `<rect x="4" y="16" width="20" height="88" rx="3" style="fill:${EXC.r}"/><rect x="136" y="16" width="20" height="88" rx="3" style="fill:${EXC.g}"/>` + exT(14, 64, 'N', 'text-anchor:middle;fill:#fff;font-weight:700') + exT(146, 64, 'S', 'text-anchor:middle;fill:#fff;font-weight:700');
+      [30, 90].forEach(y => g += `<path d="M28 ${y}H128" style="stroke:currentColor;opacity:.3"/><path d="M132 ${y}l-8 -4v8z" style="fill:currentColor;opacity:.3"/>`);
+      g += `<path d="M${80 - c * 36} ${60 - sn * 36}L${80 + c * 36} ${60 + sn * 36}" style="stroke:${EXW};stroke-width:6;stroke-linecap:round"/><circle cx="80" cy="60" r="3.5" style="fill:currentColor"/>`;
+      const X = w => 176 + w / 360 * 116, Y = v => 60 - v * 36;
+      g += `<path d="M176 60H294M176 18V102" style="stroke:currentColor;opacity:.45"/>` + exT(292, 74, 'φ', 'text-anchor:end;font-size:11px');
+      for (let w = 0; w <= a; w += 45) { const q = w * Math.PI / 180; g += `<circle cx="${X(w)}" cy="${Y(Math.cos(q))}" r="4" style="fill:${EXC.v}"/><circle cx="${X(w)}" cy="${Y(Math.sin(q))}" r="4" style="fill:${EXC.b}"/>`; }
+      s.innerHTML = g; o.innerHTML = `φ = ${a}°: Fluss ${f(Math.cos(r))}, Spannung ${f(Math.sin(r))} (jeweils als Anteil des Höchstwerts)`; }).upd(); } },
   i3a: { t: '{Stelle|Stellt} die Stromstärke in einer Spule ein.', b: d => {
     const s = exSvg(d, 300, 124, 'Spule mit Windungen und Magnetfeldlinien'), o = exOut(d);
     exSl(d, 'Stromstärke <i>I</i>', [0, 1, 2, 3], 1, v => v + EXN + 'A', I => {
