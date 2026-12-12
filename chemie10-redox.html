@@ -1669,6 +1669,9 @@ BLOCKS = ['Wie Chemiker arbeiten', 'Säuren und Basen', 'Redoxreaktionen', 'Este
 /* ---------- Bausteine Chemie 10 ---------- */
 /* Bruch statt Doppelpunkt (Norbert): FR('n', 'V') */
 const FR = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+/* Oxidationszahlen über die Elementsymbole einer Gleichung (Schulschreibweise). M = [[Teilstring, n-tes Vorkommen, OZ, Klasse]] */
+const OZUEBER = (s, t, M) => { const str = t.textContent; return M.map(([sub, n, z, c]) => { let i = -1; for (let k = 0; k <= n; k++) i = str.indexOf(sub, i + 1);
+  const a = t.getExtentOfChar(i), b = t.getExtentOfChar(i + sub.length - 1); const e = tx(s, (a.x + b.x + b.width) / 2, a.y - 5, z, (c || 'y') + ' sm'); e.style.fontSize = '11px'; return e; }); };
 const PHC = ['#e8243b', '#ee3b2f', '#f26a2d', '#f7942a', '#fbc02d', '#f5e33a', '#c9df3e', '#7cc84a', '#3cae5c', '#2a9d8f', '#2b7fb8', '#3460b0', '#3e47a3', '#4a3a96', '#5a2e8a'];
 function phScale(s, y, marks = []) {
   PHC.forEach((c, i) => { s.append(sv('rect', { x: 18 + i * 25.6, y, width: 25.6, height: 30, fill: c })); tx(s, 30.8 + i * 25.6, y + 46, i, 'dim sm'); });
@@ -2762,9 +2765,9 @@ const ALLCOURSE = [
           R.forEach((r, i) => { const z = i - 3; s.append(sv('line', { x1: 204, y1: Y(z), x2: 216, y2: Y(z), stroke: '#8f9cc0', 'stroke-width': 2 })); tx(s, 226, Y(z) + 5, r, 'sm', 'start'); });
           const mg = sv('g', { style: 'transition:transform 1.4s' }), o = sv('g', { style: 'transition:transform 1.4s' }); s.append(mg, o);
           mg.append(sv('circle', { cx: 150, cy: Y(0), r: 12, fill: '#c8ccd8' })); tx(mg, 126, Y(0) + 5, 'Mg', 'sm', 'end'); o.append(sv('circle', { cx: 300, cy: Y(0), r: 12, fill: '#ff7a7a' })); tx(o, 322, Y(0) + 5, 'O', 'sm', 'start');
-          const a1 = tx(s, 110, 30, '', 'b sm'), a2 = tx(s, 330, 216, '', 'g sm');
+          const a1 = tx(s, 90, 22, '', 'b sm'), a1b = tx(s, 90, 40, '', 'b sm'), a2 = tx(s, 90, 196, '', 'g sm'), a2b = tx(s, 90, 214, '', 'g sm');
           sbtn(ctx, 'Magnesium verbrennt', b => { b.disabled = true; mg.style.transform = `translate(0,${Y(2) - Y(0)}px)`; o.style.transform = `translate(0,${Y(-2) - Y(0)}px)`;
-            ctx.later(() => { a1.textContent = 'Mg: 0 → +II, steigt: Oxidation'; a2.textContent = 'O: 0 → −II, sinkt: Reduktion'; ctx.cap('2 Mg + O₂ → 2 MgO'); }, REDUCED ? 50 : 1400); });
+            ctx.later(() => { a1.textContent = 'Mg steigt von 0 auf +II'; a1b.textContent = 'Oxidation'; a2.textContent = 'O sinkt von 0 auf −II'; a2b.textContent = 'Reduktion'; ctx.cap('2 Mg + O₂ → 2 MgO'); }, REDUCED ? 50 : 1400); });
           return s;
         },
         ui: Task.classify({ cats: ['Oxidation', 'Reduktion'],
@@ -2772,12 +2775,30 @@ const ALLCOURSE = [
           ok: 'Oxidation und Reduktion laufen immer zusammen ab. Was ein Atom abgibt, nimmt ein anderes auf: eine Redoxreaktion.' })
       },
       {
+        id: 'rd1', pts: 2,
+        q: 'Tippe auf beide Gleichungen und trage die Oxidationszahlen ein. Woran erkennt man eine Redoxreaktion?',
+        how: 'Vergleiche jede Oxidationszahl links vom Pfeil mit der rechts.',
+        scene: ctx => {
+          const s = board(ctx, 420, 210, 'Zwei Reaktionsgleichungen: Natrium mit Chlor und Kohlenstoffdioxid mit Wasser'), fertig = [0, 0];
+          const G = [
+            ['2 Na + Cl₂ → 2 NaCl', 72, [['Na', 0, '0', 'b'], ['Cl', 0, '0', 'g'], ['Na', 1, '+I', 'b'], ['Cl', 1, '−I', 'g']], 'Na steigt, Cl sinkt: Oxidationszahlen ändern sich.'],
+            ['CO₂ + H₂O → H₂CO₃', 162, [['C', 0, '+IV', 'dim'], ['O', 0, '−II', 'dim'], ['H', 0, '+I', 'dim'], ['O', 1, '−II', 'dim'], ['H', 1, '+I', 'dim'], ['C', 1, '+IV', 'dim'], ['O', 2, '−II', 'dim']], 'Alle Oxidationszahlen bleiben gleich.']];
+          G.forEach(([eq, y, M, h], i) => { const g = sv('g', {}); g.append(sv('rect', { x: 40, y: y - 52, width: 340, height: 68, rx: 10, fill: '#101a3a', stroke: '#3a4a80' })); s.append(g);
+            const t = tx(g, 210, y + 4, eq, 'big'); t.style.fontSize = '32px'; const w = tx(s, 210, y + 30 - (i ? 0 : 0), '', 'sm');
+            tap(g, () => { if (fertig[i]) return; fertig[i] = 1; OZUEBER(s, t, M); w.textContent = h; w.setAttribute('class', 't sm ' + (i ? 'dim' : 'y'));
+              if (fertig[0] && fertig[1]) ctx.cap('Oben: Redoxreaktion. Unten: keine, obwohl Sauerstoff beteiligt ist.'); }, eq); });
+          return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Eine Oxidationszahl steigt, eine andere sinkt.', ok: 1 }, { t: 'Sauerstoff reagiert mit.', fb: 'Unten ist Sauerstoff dabei, und keine Oxidationszahl ändert sich. Oben fehlt Sauerstoff ganz.' }, { t: 'Aus zwei Stoffen wird einer.', fb: 'Das gilt für beide Gleichungen. Vergleiche die Oxidationszahlen.' }],
+          ok: 'Redoxreaktion: Eine Oxidationszahl steigt (Oxidation), eine andere sinkt (Reduktion). Ändert sich keine, ist es keine Redoxreaktion. Der Begriff ist damit weiter als „Reaktion mit Sauerstoff“ aus Klasse 8.' })
+      },
+      {
         id: 'g2', pts: 2,
-        q: 'Redoxreaktion oder nicht?',
+        q: 'Redoxreaktion oder nicht? Vergleiche die Oxidationszahlen links und rechts vom Pfeil.',
         how: 'Zünde das Magnesium an.',
-        scene: ctx => { const s = board(ctx, 420, 150, 'Magnesium verbrennt mit greller Flamme'); const band = sv('rect', { x: 120, y: 90, width: 100, height: 8, fill: '#c8d0e0', style: 'transition:width 2.4s' }), fl = sv('circle', { cx: 230, cy: 92, r: 24, fill: '#ffffff', opacity: 0, style: 'transition:cx 2.4s' }), ash = sv('rect', { x: 120, y: 90, width: 100, height: 8, rx: 3, fill: '#f2f2f2', opacity: 0, style: 'transition:opacity 2.4s' }); s.append(ash, band, fl); const lab = tx(s, 210, 140, '', 'y');
+        scene: ctx => { const s = board(ctx, 420, 160, 'Magnesium verbrennt mit greller Flamme'); const band = sv('rect', { x: 120, y: 90, width: 100, height: 8, fill: '#c8d0e0', style: 'transition:width 2.4s' }), fl = sv('circle', { cx: 230, cy: 92, r: 24, fill: '#ffffff', opacity: 0, style: 'transition:cx 2.4s' }), ash = sv('rect', { x: 120, y: 90, width: 100, height: 8, rx: 3, fill: '#f2f2f2', opacity: 0, style: 'transition:opacity 2.4s' }); s.append(ash, band, fl); const lab = tx(s, 210, 142, '', 'big'); lab.style.fontSize = '28px';
           if (!REDUCED) ctx.add({ t: 0, tick(dt) { this.t += dt; if (+fl.getAttribute('opacity') > 0) fl.setAttribute('r', (22 + 4 * Math.sin(this.t * 25)).toFixed(1)); } });
-          sbtn(ctx, 'Anzünden', b => { b.disabled = true; fl.setAttribute('opacity', 0.95); ctx.later(() => { band.setAttribute('width', 0); fl.setAttribute('cx', 124); ash.setAttribute('opacity', 1); }, 50); ctx.later(() => { fl.setAttribute('opacity', 0); lab.textContent = 'Mg: 0 → +II · O: 0 → −II'; ctx.cap('Zurück bleibt weißes Magnesiumoxid.'); }, REDUCED ? 100 : 2500); }); return s; },
+          sbtn(ctx, 'Anzünden', b => { b.disabled = true; fl.setAttribute('opacity', 0.95); ctx.later(() => { band.setAttribute('width', 0); fl.setAttribute('cx', 124); ash.setAttribute('opacity', 1); }, 50); ctx.later(() => { fl.setAttribute('opacity', 0); lab.textContent = '2 Mg + O₂ → 2 MgO'; OZUEBER(s, lab, [['Mg', 0, '0', 'b'], ['O', 0, '0', 'g'], ['Mg', 1, '+II', 'b'], ['O', 1, '−II', 'g']]); ctx.cap('Zurück bleibt weißes Magnesiumoxid. Mg steigt von 0 auf +II, O sinkt von 0 auf −II.'); }, REDUCED ? 100 : 2500); }); return s; },
         ui: Task.classify({ cats: ['Redox', 'keine Redox'],
           items: [{ t: '2 Mg + O₂ → 2 MgO', a: 0 }, { t: 'HCl + NaOH → NaCl + H₂O', a: 1, fb: 'Alle Oxidationszahlen bleiben gleich: ein Protonenübergang.' }, { t: 'Zn + 2 HCl → ZnCl₂ + H₂', a: 0 }, { t: 'CaCO₃ → CaO + CO₂', a: 1 }],
           ok: 'Bei einer Redoxreaktion steigt eine Oxidationszahl, eine andere sinkt.' })
@@ -2861,7 +2882,7 @@ const ALLCOURSE = [
           if (!REDUCED) ctx.add({ t: 0, tick(dt) { this.t += dt; fl.setAttribute('r', (13 + 3 * Math.sin(this.t * 23)).toFixed(1)); } });
           sbtn(ctx, 'eintauchen', b => { b.disabled = true; g.style.transform = 'translateY(70px)'; ctx.later(() => { dots.setAttribute('opacity', 1); ctx.cap('Es brennt weiter: weißer Rauch, schwarze Flocken.'); }, 900); }); return s; },
         ui: Task.mc({ opts: [{ t: 'Kohlenstoffdioxid', ok: 1 }, { t: 'Magnesium', fb: 'Magnesium gibt Elektronen ab. Es ist das Reduktionsmittel.' }, { t: 'Sauerstoff aus der Luft', fb: 'Im Zylinder ist nur Kohlenstoffdioxid.' }],
-          ok: `2 Mg + ${CF('CO2')} → 2 MgO + C. Mg: 0 → +II, C: +IV → 0. Brennendes Magnesium darf man deshalb nie mit einem CO₂-Löscher löschen.` })
+          ok: `2 Mg + ${CF('CO2')} → 2 MgO + C. Mg steigt von 0 auf +II, C sinkt von +IV auf 0. Brennendes Magnesium darf man deshalb nie mit einem CO₂-Löscher löschen.` })
       },
       {
         id: 'g8', pts: 2,
