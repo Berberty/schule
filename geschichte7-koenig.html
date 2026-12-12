@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2149,6 +2149,40 @@ function geh(g, t, w = 7) {
   const ph = (t % 1 + 1) % 1, fuss = q => q < 0.5 ? w * (1 - 4 * q) : w * (-1 + 4 * (q - 0.5)), hub = q => q < 0.5 ? 0 : 2.6 * Math.sin((q - 0.5) * 2 * Math.PI);
   const qB = (ph + 0.5) % 1, aF = fuss(ph), aB = fuss(qB);
   return g.pose({ hip: [0, -50.2 + 0.7 * Math.abs(Math.cos(ph * 2 * Math.PI))], ankleF: aF, ankleB: aB, liftF: hub(ph), liftB: hub(qB), wristF: [2 - aF * 0.8, -49], wristB: [1 - aB * 0.8, -49] });
+}
+/* Ötzi: Mantel aus hellen und dunklen Fellstreifen bis zum Knie, Beinlinge und Schuhe aus Leder, Fellmütze (nach den Funden im Südtiroler Archäologiemuseum) */
+function oetzi() {
+  const sk = '#c8905a', g = antik('#8a6a48', { lang: 1, rock: '#8a6a48', guertel: '#4a3420', borte: '#6a5038', bart: '#2e2016', hairC: '#2e2016', skin: sk, erw: 1, schuh: '#5a3a20' }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = sv('g', {}); [-6, -2, 2, 6].forEach((x, i) => st.append(sv('path', { d: `M${x - 1.6} -79V-36.4H${x + 1.6}V-79Z`, fill: i % 2 ? '#c8a878' : '#5a4230', opacity: 0.55 })));
+  G.insertBefore(st, [...G.children].find(e => e.tagName === 'path' && (e.getAttribute('d') || '').startsWith('M-10.3 -54.6')) || null);
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head) { head.append(sv('path', { d: 'M-6.8 -92.4C-7.4 -100.4 -3.8 -104 0 -104C3.8 -104 7.4 -100.4 6.8 -92.4C2.4 -94 -2.4 -94 -6.8 -92.4Z', fill: '#5a3a22' }), sv('path', { d: 'M-5 -96l-.6 -1.4M-2.4 -99l-.4 -1.6M.6 -100.4l.2 -1.6M3.4 -98.8l.6 -1.4M5.4 -95.6l.8 -1.2', stroke: '#7a5636', 'stroke-width': .5, 'stroke-linecap': 'round' }), sv('path', { d: 'M-6.8 -92.4C-2.4 -94 2.4 -94 6.8 -92.4L6.6 -91.4C2.4 -92.8 -2.4 -92.8 -6.6 -91.4Z', fill: '#3a2414' })); }
+  /* Beinlinge aus Ziegenleder über den nackten Beinen, von unter dem Mantel bis zum Schuh */
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
+    sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
+  g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
+  return g;
 }
 
 BLOCKS = ['König und Reich', 'Leben und Kultur im Mittelalter', 'Neue Horizonte', 'Wirtschaft und Handel gestern und heute', 'Das konfessionelle Zeitalter', 'Absolutismus und Barock', 'Bauwerke als Ausdruck politischen Denkens'];
@@ -2201,10 +2235,11 @@ const ALLCOURSE = [
   {
     block: 0, title: 'Das Reich der Ottonen', sub: 'G7 1',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Reich</b> ist ein großes Herrschaftsgebiet. Die <b>Franken</b> waren ein germanisches Volk; unter Karl dem Großen beherrschten sie große Teile Europas.',
         q: 'Nach dem Tod Karls des Großen stritten seine Enkel um das Erbe. 843 teilten sie das Frankenreich in drei Teile. Aus welchem Teil entstand später Deutschland?',
         how: 'Teile das Reich.',
         scene: ctx => {
+          ctx.hint('Tippe auf die drei Teile. Welcher liegt östlich des Rheins?');
           const s = board(ctx, 420, 220, 'Karte Europas: Das Frankenreich wird in einen westlichen, einen mittleren und einen östlichen Teil zerlegt');
           const P = europaKarte(s, { fluesse: ['rhein', 'donau'] }), M = sv('g', { mask: landMaske(s) }); s.append(M);
           const ganz = sv('g', { opacity: 0.55 }); [V_WEST, V_MITTE, V_OST].forEach(p => ganz.append(sv('path', { d: kpath(p), fill: '#9aa7c7' }))); M.append(ganz);
@@ -2216,10 +2251,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'aus dem östlichen Teil, dem Ostfränkischen Reich', ok: 1 }, { t: 'aus dem westlichen Teil', fb: 'Aus dem Westen wurde später Frankreich.' }, { t: 'aus dem mittleren Teil', fb: 'Das Mittelreich zerfiel bald. Um seine Gebiete stritten Westen und Osten noch jahrhundertelang.' }],
           ok: 'Im Ostfränkischen Reich starb die Familie Karls 911 aus. Die Großen des Landes wählten nun selbst einen König aus ihren Reihen.' })
       },
-      { id: 'a1', pts: 2,
+      { id: 'a1', pts: 2, infoT: 'Neu', info: 'Bei der <b>Krönung</b> wird ein Herrscher feierlich eingesetzt und erhält die Krone. Ein <b>Thron</b> ist der Sitz eines Herrschers.',
         q: 'Im Jahr 936 wurde der Sachse Otto I. in Aachen zum König gekrönt. Er setzte sich dort auf den steinernen Thron Karls des Großen. Was wollte er damit zeigen?',
         how: 'Kröne den König.',
         scene: ctx => {
+          ctx.hint('Wem hatte der Thron in Aachen einmal gehört?');
           const s = board(ctx, 420, 200, 'Ein schlichter steinerner Thron auf sechs Stufen in einer Kirche; eine Krone senkt sich herab');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#1a1428' }));
           for (let i = 0; i < 5; i++) s.append(sv('path', { d: `M${30 + i * 80} 200V60a20 20 0 0 1 40 0V200`, fill: 'none', stroke: '#5a4a44', 'stroke-width': 6 }));
@@ -2232,10 +2268,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Er sah sich als Nachfolger Karls des Großen und wollte dessen Reich fortführen.', ok: 1 }, { t: 'Aachen war damals die größte Stadt Europas.', fb: 'Aachen war klein. Wichtig war, wer dort einmal geherrscht hatte.' }, { t: 'In Aachen wohnte der Papst.', fb: 'Der Papst lebte in Rom.' }],
           ok: 'Herrschaft brauchte eine Rechtfertigung. Otto berief sich auf den großen Vorgänger. Rund 600 Jahre lang, bis 1531, wurden die deutschen Könige in Aachen gekrönt.' })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: 'Das <b>Lechfeld</b> ist eine Ebene am Fluss Lech südlich von Augsburg.',
         q: 'Otto I. wurde 936 König. Im Jahr 955 besiegte sein Heer auf dem Lechfeld bei Augsburg die ungarischen Reiter, die jahrzehntelang das Land geplündert hatten. Wie viele Jahre nach seiner Krönung war das?',
         how: 'Lass Ottos Heer angreifen.',
         scene: ctx => {
+          ctx.hint('Rechne das spätere Jahr minus das frühere.');
           const s = board(ctx, 420, 250, 'Karte von Bayern: Reiter kommen von Osten die Donau herauf bis vor Augsburg; ein Heer stellt sich ihnen entgegen');
           bayernKarte(ctx, s, { orte: ['Augusta Vindelicum', 'Castra Regina'], heute: true, limes: false }); fachMarke(s, 6, 6, 'Mathematik 5 · Rechnen');
           const U = [], O = [];
@@ -2252,10 +2289,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Abstand', post: 'Jahre', v: 19, tol: 0, nopm: true, diag: v => v === 1891 ? 'Hier wurde addiert. Spätes Jahr minus frühes Jahr.' : null,
           ok: `${Z('955 − 936 = 19')}. Der Sieg galt den Menschen als Zeichen, dass Gott auf Ottos Seite stand. Die Ungarn wurden sesshaft und bald Christen.` })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: 'Eine <b>Pfalz</b> (von lateinisch palatium, Palast) war ein Wohnsitz des Königs, in dem er auf seinen Reisen Station machte.',
         q: 'Die Karte zeigt Orte, an denen sich Otto I. besonders oft aufhielt. Was lässt sich aus ihr ablesen?',
         how: 'Beobachte den Weg des Hofes.',
         scene: ctx => {
+          ctx.hint('Wo stehen die meisten Orte, wo nur wenige?');
           const s = board(ctx, 420, 250, 'Karte des Reiches zwischen Nordsee und Alpen mit Kreisen für die Aufenthaltsorte des Königs: große Kreise in Sachsen, mittlere an Rhein und Main, kleine im Süden; ein Licht wandert von Ort zu Ort');
           const P = mk(3, 55.5, 26, 30); zKarte(s, P, 420, 250, { fluesse: ['rhein', 'donau', 'elbe'] });
           [['Nordsee', 5.4, 54.6, 'b'], ['Ostsee', 16, 54.9, 'b'], ['Sachsen', 9.6, 52.7, 'dim'], ['Bayern', 12.6, 48.3, 'dim']].forEach(([n, a, b, c]) => { const [x, y] = P(a, b); tx(s, x, y, n, c + ' sm'); });
@@ -2269,10 +2307,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Der König regierte im Umherziehen, ohne Hauptstadt. Am häufigsten war er in Sachsen, wo seine Familie Land besaß, im Süden nur selten.', ok: 1 }, { t: 'Der König wohnte dauerhaft in Magdeburg und verließ die Stadt nie.', fb: 'Die Karte zeigt viele Orte. Das Licht wandert zwischen ihnen.' }, { t: 'Der König mied das Land seiner eigenen Familie.', fb: 'Im Gegenteil: Die größten Kreise liegen in Sachsen.' }],
           ok: 'Man spricht vom Reisekönigtum. Wo der König selten hinkam, konnten Herzöge und Grafen umso selbstständiger handeln.' })
       },
-      { id: 'a4', pts: 2,
+      { id: 'a4', pts: 2, infoT: 'Neu', info: 'Das <b>Römische Reich</b> der Antike beherrschte einst alle Länder rund um das Mittelmeer; sein Herrscher hieß Kaiser.',
         q: 'Im Jahr 962 krönte der Papst Otto I. in Rom zum Kaiser. Sein Reich hieß später „Heiliges Römisches Reich“. Warum „römisch“, obwohl es vor allem nördlich der Alpen lag?',
         how: 'Reiche die Kaiserkrone weiter.',
         scene: ctx => {
+          ctx.hint('An welches Reich der Antike wollten die Kaiser anknüpfen?');
           const s = board(ctx, 420, 190, 'Zeitstrahl von Augustus über Karl den Großen bis Otto I.; eine Krone wandert von einem zum nächsten');
           fachMarke(s, 6, 6, 'Antike Wurzeln');
           const X = zeitstrahl(s, { a: -100, b: 1100, x0: 20, x1: 392, y: 140, ticks: [0, 500, 1000], cg: false });
@@ -2286,10 +2325,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die Kaiser sahen sich als Nachfolger der römischen Kaiser. Das alte Reich galt als fortgeführt, erst von den Franken, dann von den deutschen Königen.', ok: 1 }, { t: 'Weil alle Bewohner des Reiches Latein sprachen.', fb: 'Latein schrieben Geistliche und Gelehrte. Die meisten Menschen sprachen ihre eigenen Sprachen.' }, { t: 'Weil der Kaiser in Rom wohnte und von dort regierte.', fb: 'Die Kaiser zogen umher, meist nördlich der Alpen. Nach Rom kamen sie zur Krönung.' }],
           ok: 'Auch das Wort „Kaiser“ kommt aus Rom: von „Caesar“. 962 ist ein Datum zum Merken. Das Heilige Römische Reich bestand bis 1806.' })
       },
-      { id: 'a5', pts: 2,
+      { id: 'a5', pts: 2, infoT: 'Neu', info: '<b>Bischöfe</b> leiten ein Bistum, <b>Äbte</b> ein Kloster. Ein <b>Herzog</b> war ein mächtiger Adliger, der ein großes Gebiet beherrschte.',
         q: 'Otto und seine Nachfolger übertrugen viel Land und wichtige Aufgaben an Bischöfe und Äbte. Man spricht von der Reichskirche. Welchen Vorteil hatte das für den König gegenüber den Herzögen?',
         how: 'Lass eine Generation nach der anderen vergehen.',
         scene: ctx => {
+          ctx.hint('Bedenke: Bischöfe und Äbte durften nicht heiraten. Was geschieht mit ihrem Amt nach ihrem Tod?');
           const s = board(ctx, 420, 210, 'Oben die Krone, darunter zwei Landstücke: Das Land des Herzogs wird vom Vater auf den Sohn vererbt und entfernt sich vom König; das Land des Bischofs fällt nach dessen Tod an den König zurück');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 210, fill: '#16213f' }));
           const kr = sv('g', { transform: 'translate(210 44)' }); kroneMA(kr, 0.7); s.append(kr);
@@ -2310,10 +2350,11 @@ const ALLCOURSE = [
   {
     block: 0, title: 'Land gegen Treue: das Lehnswesen', sub: 'G7 1',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Vasall</b> ist ein Gefolgsmann, der einem Herrn verpflichtet ist. Ein <b>Lehen</b> ist Land, das verliehen und nicht verschenkt wird.',
         q: 'Ein König kann ein großes Reich nicht allein beherrschen. Er verleiht Land an einen Adligen. Was schuldet dieser Vasall dem König dafür?',
         how: 'Tippe auf die beiden Pfeile.',
         scene: ctx => {
+          ctx.hint('Das Land ist nur geliehen. Was gibt der Vasall zurück, wenn nicht Geld?');
           const s = board(ctx, 420, 200, 'Oben die Krone, unten ein Schild; ein Pfeil führt vom König zum Vasallen, ein zweiter zurück');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }));
           const kr = sv('g', { transform: 'translate(210 64)' }); kroneMA(kr, 0.7); s.append(kr); schild(s, 210, 148, '#7fb0ff', 0.9); tx(s, 210, 18, 'Lehnsherr', 'dim sm'); tx(s, 210, 192, 'Vasall', 'dim sm');
@@ -2327,10 +2368,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Treue, Rat und Kriegsdienst', ok: 1 }, { t: 'eine jährliche Miete in Geld', fb: 'Geld spielte kaum eine Rolle. Bezahlt wurde mit Dienst.' }, { t: 'nichts, das Land war ein Geschenk', fb: 'Ein Lehen ist geliehen, nicht geschenkt.' }],
           ok: '„Lehen“ kommt von „leihen“. Beide Seiten banden sich mit einem Eid aneinander: Schutz gegen Treue. Diese Ordnung nennt man Lehnswesen.' })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: 'Die <b>Lehnspyramide</b> zeigt, wer wem Land verleiht.',
         q: 'Auch die großen Vasallen gaben Land weiter. Ordne von oben nach unten.',
         how: 'Tippe auf die Stufen des Schaubilds.',
         scene: ctx => {
+          ctx.hint('Beginne oben beim König und frage jedes Mal: Wer bekommt von ihm Land?');
           const s = board(ctx, 420, 210, 'Schaubild in vier Stufen: Krone, Schild mit Bischofsstab, Schwert, Ähre');
           const L = [['#ffc52e', 'König: oberster Lehnsherr.'], ['#a58bff', 'Kronvasallen: Herzöge, Grafen, Bischöfe und Äbte. Sie erhalten ihr Lehen direkt vom König.'], ['#5aa2ff', 'Untervasallen: Ritter und Dienstleute. Sie erhalten Land von einem Kronvasallen.'], ['#5fd17a', 'Bauern: Sie bewirtschaften das Land. Vasallen sind sie nicht, aber von ihren Herren abhängig.']];
           const G = L.map(([c, n], i) => { const y0 = 20 + i * 45, y1 = y0 + 43, h0 = 30 + i * 45, h1 = 30 + (i + 1) * 45, g = sv('g', {}), p = sv('path', { d: `M${210 - h0} ${y0}H${210 + h0}L${210 + h1} ${y1}H${210 - h1}Z`, fill: c, 'fill-opacity': 0.25, stroke: c, 'stroke-width': 2 }); g.append(p); s.append(g); return [g, p, n]; });
@@ -2347,10 +2389,11 @@ const ALLCOURSE = [
           chips: [C('k', 'König'), C('h', 'Herzöge, Grafen, Bischöfe'), C('r', 'Ritter'), C('b', 'abhängige Bauern')], want: ['k', 'h', 'r', 'b'],
           ok: 'Herzöge, Grafen und Ritter bilden den Adel. Das Bild einer Pyramide vereinfacht: In Wirklichkeit war es ein Geflecht, mancher Ritter hatte Lehen von mehreren Herren.' })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: '<b>Panzerreiter</b> waren schwer gerüstete Krieger zu Pferd.',
         q: 'Ein Herzog muss dem König 40 Panzerreiter stellen. Er hat 8 Vasallen, die alle gleich viele Reiter schicken. Wie viele Reiter stellt jeder Vasall?',
         how: 'Teile das Aufgebot auf.',
         scene: ctx => {
+          ctx.hint('Verteile die Reiter gleichmäßig auf die Vasallen.');
           const s = board(ctx, 420, 200, 'Vierzig Punkte für vierzig Reiter ordnen sich zu acht gleich großen Gruppen');
           fachMarke(s, 6, 6, 'Mathematik 5 · Dividieren'); s.insertBefore(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }), s.firstChild);
           const D = []; for (let i = 0; i < 40; i++) { const c = sv('circle', { r: 5, fill: '#7fb0ff', stroke: '#0a1126' }); s.append(c); const g = Math.floor(i / 5); D.push([c, 75 + (i % 10) * 30, 62 + Math.floor(i / 10) * 26, 42 + g * 48, 58 + (i % 5) * 22]); }
@@ -2364,10 +2407,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'je Vasall', post: 'Reiter', v: 5, tol: 0, nopm: true, diag: v => v === 320 ? 'Hier wurde malgenommen. Die 40 Reiter verteilen sich auf 8 Vasallen.' : v === 32 ? 'Hier wurde abgezogen. Gefragt ist der gleiche Anteil für jeden.' : null,
           ok: `${F('40', '8')} ${Z('= 5')}. Ein Panzerreiter mit Pferd, Rüstung und Waffen war sehr teuer: etwa so viel wie zwanzig Rinder (Faustwert). Dafür brauchte er ein Lehen.` })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: '<b>Erblich</b> heißt: Es geht nach dem Tod an die Kinder über.',
         q: 'Ursprünglich fiel ein Lehen nach dem Tod des Vasallen an den Herrn zurück. Im Lauf der Zeit wurden die Lehen erblich. Was folgte daraus?',
         how: 'Lass die Generationen vergehen.',
         scene: ctx => {
+          ctx.hint('Wem gehört das Land am Ende, wenn es immer in derselben Familie bleibt?');
           const s = board(ctx, 420, 180, 'Zwei Balken: Der Einfluss des Königs auf das Lehen wird von Generation zu Generation kürzer, die Selbstständigkeit der Fürstenfamilie länger');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }));
           tx(s, 30, 44, 'Zugriff des Königs auf das Lehen', 'y sm', 'start'); tx(s, 30, 110, 'Selbstständigkeit der Fürstenfamilie', 'b sm', 'start'); tx(s, 390, 170, 'Schema', 'dim sm', 'end');
@@ -2384,10 +2428,11 @@ const ALLCOURSE = [
   {
     block: 0, title: 'König gegen Papst: der Investiturstreit', sub: 'G7 1',
     steps: [
-      { id: 'c1e', pts: 1, ein: 1,
+      { id: 'c1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Bischof</b> leitet die Kirche in einem Bistum. <b>Ring und Stab</b> waren die Zeichen seines Amtes.',
         q: 'Ein neuer Bischof erhielt bei seiner Einsetzung Ring und Stab. Diese Handlung heißt Investitur. Was bedeutet das Wort?',
         how: 'Tippe auf Ring und Stab.',
         scene: ctx => {
+          ctx.hint('Was geschieht, wenn jemand die Zeichen eines Amtes erhält?');
           const s = board(ctx, 420, 190, 'Ein goldener Bischofsstab mit gebogener Krümme und ein goldener Ring mit Stein');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const st = sv('g', {}); krummstab(st, 150, 100, 1.2); st.append(sv('rect', { x: 110, y: 20, width: 70, height: 160, fill: 'transparent' })); s.append(st);
@@ -2400,10 +2445,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'die feierliche Einsetzung in ein Amt', ok: 1 }, { t: 'eine Steuer an den König', fb: 'Mit Geld hat das Wort nichts zu tun.' }, { t: 'einen Kriegszug', fb: 'Es geht um ein Amt und seine Zeichen.' }],
           ok: 'Lateinisch „investire“ heißt einkleiden. Die Frage, wer einen Bischof einsetzen darf, führte zum Investiturstreit.' })
       },
-      { id: 'c1', pts: 2,
+      { id: 'c1', pts: 2, infoT: 'Neu', info: 'Der <b>Papst</b> ist das Oberhaupt der katholischen Kirche in Rom. <b>Geistlich</b> heißt: zur Kirche gehörig, <b>weltlich</b>: zum Reich gehörig.',
         q: 'Ab 1075 stritten König Heinrich IV. und Papst Gregor VII. darüber, wer die Bischöfe einsetzen darf. Wer brachte welches Argument vor?',
         how: 'Lass beide Seiten ziehen.',
         scene: ctx => {
+          ctx.hint('Wer braucht die Bischöfe für das Reich, wer für die Kirche?');
           const s = board(ctx, 420, 190, 'Links die Krone des Königs, rechts die gekreuzten Schlüssel des Papstes; dazwischen wandern Ring und Stab an einem Seil hin und her');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const kr = sv('g', { transform: 'translate(60 76)' }); kroneMA(kr, 0.7); s.append(kr); schluessel(s, 360, 62); tx(s, 60, 110, 'König', 'dim sm'); tx(s, 360, 110, 'Papst', 'dim sm');
@@ -2420,10 +2466,11 @@ const ALLCOURSE = [
           items: [{ t: 'Bischöfe verwalten Reichsgut, darum muss der Herrscher sie auswählen.', a: 0 }, { t: 'Ein geistliches Amt darf nur die Kirche vergeben.', a: 1 }, { t: 'Ohne treue Bischöfe lässt sich das Reich nicht regieren.', a: 0 }, { t: 'Kein Laie darf über die Kirche bestimmen.', a: 1 }, { t: 'So haben es schon die Vorgänger seit Otto I. gehalten.', a: 0 }],
           ok: 'Beide Seiten hatten aus ihrer Sicht gute Gründe. Für den König ging es um die Grundlage seiner Macht, für den Papst um die Freiheit der Kirche.' })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: 'Der <b>Bann</b> ist der Ausschluss aus der Kirche. <b>Absetzen</b> heißt: jemandem sein Amt nehmen.',
         q: 'Der Streit spitzte sich schnell zu. Bringe die Ereignisse in die richtige Reihenfolge.',
         how: 'Begleite den König über die Alpen.',
         scene: ctx => {
+          ctx.hint('Erst der Streit, dann die Strafe, dann die Buße: Was folgt worauf?');
           const s = board(ctx, 420, 240, 'Karte von Süddeutschland, den Alpen und Italien: Eine Route führt von Speyer über Burgund und einen Alpenpass nach Canossa; in den Bergen schneit es');
           const P = mk(3, 50.5, 35, 26.7); zKarte(s, P, 420, 240, { fluesse: ['rhein', 'donau'] });
           const R = [[8.44, 49.32, 'Speyer', 8, 4, 'start'], [6.02, 47.24], [6.2, 46.2], [6.9, 45.26, 'Alpenpass', -10, 2, 'end'], [7.68, 45.07], [10.45, 44.58, 'Canossa', 8, 4, 'start']].map(r => [P(r[0], r[1]), r[2], r[3], r[4], r[5]]);
@@ -2441,10 +2488,11 @@ const ALLCOURSE = [
           chips: [C('v', 'Der Papst fordert: Nur die Kirche setzt Bischöfe ein'), C('a', 'Heinrich IV. erklärt den Papst für abgesetzt'), C('b', 'Der Papst schließt den König aus der Kirche aus (Bann)'), C('c', 'Heinrich zieht als Büßer nach Canossa'), C('w', 'Wormser Konkordat: ein Kompromiss')], want: ['v', 'a', 'b', 'c', 'w'],
           ok: 'Vom ersten Verbot bis zur Einigung im Wormser Konkordat von 1122 vergingen fast 50 Jahre.' })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: 'Ein <b>Büßer</b> zeigt öffentlich Reue für eine Schuld. Mit dem <b>Treueid</b> versprachen die Fürsten, dem König treu zu sein.',
         q: 'Im Januar 1077 stand Heinrich IV., so berichten es Zeitgenossen, drei Tage lang als Büßer vor der Burg Canossa, in der sich der Papst aufhielt. Warum nahm der König diese Demütigung auf sich?',
         how: 'Lass die Tage vergehen.',
         scene: ctx => {
+          ctx.hint('Was bedeutet der Bann für den Treueid der Fürsten?');
           const s = board(ctx, 420, 200, 'Eine Burg mit drei Mauerringen auf einem Felsen im Schneetreiben; vor dem verschlossenen Tor mehren sich Fußspuren im Schnee');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#1a2444' }), sv('path', { d: 'M0 200V150C80 120 140 96 210 90C280 96 340 120 420 150V200Z', fill: '#dfe6f0' }));
           [[110, 132, 200, 30], [140, 104, 140, 30], [170, 76, 80, 30]].forEach(([x, y, w, h]) => { s.append(sv('rect', { x, y, width: w, height: h, fill: '#8a8290', stroke: '#4a4450', 'stroke-width': 1.5 })); for (let i = 0; i < w / 14; i++) s.append(sv('rect', { x: x + i * 14, y: y - 6, width: 8, height: 6, fill: '#8a8290', stroke: '#4a4450' })); });
@@ -2462,10 +2510,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Durch den Bann waren die Fürsten von ihrem Treueid entbunden und drohten, einen anderen König zu wählen. Nur wenn der Papst den Bann löste, konnte Heinrich seine Krone retten.', ok: 1 }, { t: 'Er wollte sein Amt aufgeben und Mönch werden.', fb: 'Im Gegenteil: Er wollte König bleiben.' }, { t: 'Er hatte sich auf dem Weg nach Rom in den Bergen verirrt.', fb: 'Er suchte den Papst gezielt auf.' }],
           ok: 'Heinrich rettete seine Krone, doch das Ansehen des Königtums hatte gelitten. Bis heute nennt man einen demütigenden Bittgang einen „Gang nach Canossa“.' })
       },
-      { id: 'c4', pts: 2,
+      { id: 'c4', pts: 2, infoT: 'Neu', info: 'Ein <b>Zepter</b> ist ein Herrscherstab, das Zeichen weltlicher Macht.',
         q: 'Erst 1122 einigten sich Heinrichs Sohn und der Papst im Wormser Konkordat. Wer vergab seitdem was?',
         how: 'Schließe den Kompromiss.',
         scene: ctx => {
+          ctx.hint('Ring und Stab stehen für die Kirche, das Zepter für das Reich.');
           const s = board(ctx, 420, 190, 'In der Mitte liegen Ring und Stab neben einem Zepter; bei der Einigung wandern Ring und Stab zur Kirche, das Zepter zum König');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('path', { d: 'M210 14V176', stroke: '#3a4a80', 'stroke-width': 2, 'stroke-dasharray': '4 6' }));
           schluessel(s, 60, 40); const kr = sv('g', { transform: 'translate(360 56)' }); kroneMA(kr, 0.6); s.append(kr); tx(s, 60, 80, 'Kirche', 'dim sm'); tx(s, 360, 80, 'König', 'dim sm');
@@ -2480,10 +2529,11 @@ const ALLCOURSE = [
           pairs: [['Ring und Stab', 'geistliches Amt: vergibt die Kirche'], ['Zepter', 'Land und Rechte des Reiches: vergibt der König'], ['Konkordat', 'Vertrag zwischen Kirche und Herrscher'], ['Bann', 'Ausschluss aus der Kirche']],
           ok: 'Zum ersten Mal wurden geistliche und weltliche Gewalt klar voneinander getrennt. Diese Unterscheidung prägt Europa bis heute.' })
       },
-      { id: 'c5', pts: 2,
+      { id: 'c5', pts: 2, infoT: 'Neu', info: 'Ein <b>Kompromiss</b> ist eine Einigung, bei der beide Seiten nachgeben.',
         q: 'Wer ging gestärkt aus dem Investiturstreit hervor? Welches Urteil ist am besten begründet?',
         how: 'Vergleiche vorher und nachher.',
         scene: ctx => {
+          ctx.hint('Wer musste nachgeben, und wer wurde dabei stärker?');
           const s = board(ctx, 420, 190, 'Drei Säulen für das Gewicht von König, Papst und Fürsten im Reich; im Lauf des Streits wird die Säule des Königs kleiner, die beiden anderen wachsen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('path', { d: 'M40 160H380', stroke: '#9aa7c7', 'stroke-width': 2 })); tx(s, 390, 24, 'Schema', 'dim sm', 'end');
           const W = [[0.9, 0.6, 0.55], [0.4, 0.7, 0.7], [0.4, 0.6, 0.8]], B = [['König', '#ffc52e', 100], ['Papst', '#a58bff', 210], ['Fürsten', '#ff8a4c', 320]].map(([n, c, x]) => { const r = sv('rect', { x: x - 30, width: 60, rx: 6, fill: c }); s.append(r); tx(s, x, 178, n, 'sm'); return r; });
@@ -2499,10 +2549,11 @@ const ALLCOURSE = [
   {
     block: 0, title: 'Wer wählt den König?', sub: 'G7 1',
     steps: [
-      { id: 'd1e', pts: 1, ein: 1,
+      { id: 'd1e', pts: 1, ein: 1, infoT: 'Neu', info: 'In einer <b>Erbmonarchie</b> wird der Sohn des Königs von selbst König. In einer <b>Wahlmonarchie</b> wird der König gewählt.',
         q: 'Im Reich wurde niemand allein durch seine Geburt König. Wie kam der König ins Amt?',
         how: 'Fahre durch die Jahrhunderte.',
         scene: ctx => {
+          ctx.hint('Im Reich entschied die Geburt nicht allein. Wer hatte mitzureden?');
           const s = board(ctx, 420, 190, 'Vier Schilde für die Herrscherfamilien; die Krone wandert von einer Familie zur nächsten');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const X = [60, 160, 260, 360], N = [['Ottonen', '919–1024'], ['Salier', '1024–1125'], ['Staufer', '1138–1254'], ['wechselnd', 'ab 1273']];
@@ -2514,10 +2565,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die Großen des Reiches wählten ihn. Oft wählten sie den Sohn des alten Königs, aber sie mussten es nicht.', ok: 1 }, { t: 'Der Papst bestimmte ihn allein.', fb: 'Der Papst krönte den Kaiser. Den König wählten die Fürsten.' }, { t: 'Das Los entschied.', fb: 'Das Los kennst du aus Athen. Im Reich wurde gewählt.' }],
           ok: 'Man spricht vom Wahlkönigtum. Wer gewählt werden wollte, musste den Fürsten etwas bieten. Das stärkte die Fürsten und schwächte den König.' })
       },
-      { id: 'd1', pts: 2,
+      { id: 'd1', pts: 2, infoT: 'Neu', info: 'Ein <b>Erzbischof</b> leitet mehrere Bistümer. Ein <b>Pfalzgraf</b> war ein weltlicher Fürst.',
         q: 'Die Goldene Bulle Kaiser Karls IV. legte 1356 fest: Sieben Kurfürsten wählen den König. „Küren“ ist ein altes Wort für wählen. Wer war ein geistlicher, wer ein weltlicher Kurfürst?',
         how: 'Tippe auf die sieben Sitze.',
         scene: ctx => {
+          ctx.hint('Erzbischöfe sind Männer der Kirche, Könige und Grafen nicht.');
           const s = board(ctx, 420, 200, 'Sieben Schilde im Halbkreis um eine Krone; beim Antippen erscheint, wem der Sitz gehört');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }));
           const kr = sv('g', { transform: 'translate(210 150)' }); kroneMA(kr, 0.6); s.append(kr);
@@ -2529,10 +2581,11 @@ const ALLCOURSE = [
           items: [{ t: 'Erzbischof von Mainz', a: 0 }, { t: 'König von Böhmen', a: 1 }, { t: 'Erzbischof von Köln', a: 0 }, { t: 'Pfalzgraf bei Rhein', a: 1 }, { t: 'Erzbischof von Trier', a: 0 }, { t: 'Herzog von Sachsen', a: 1 }, { t: 'Markgraf von Brandenburg', a: 1 }],
           ok: 'Drei geistliche und vier weltliche Kurfürsten. Der Pfalzgraf bei Rhein war ein Wittelsbacher, aus derselben Familie wie die Herzöge von Bayern. Bayern selbst erhielt erst 1623 eine Kurstimme.' })
       },
-      { id: 'd2', pts: 2,
+      { id: 'd2', pts: 2, infoT: 'Neu', info: 'Die <b>Mehrheit</b> hat, wer mehr als die Hälfte der Stimmen bekommt.',
         q: 'Die Goldene Bulle bestimmte: Es gilt die Mehrheit der sieben Stimmen. Wie viele Stimmen brauchte ein Kandidat mindestens?',
         how: 'Verteile die Stimmen.',
         scene: ctx => {
+          ctx.hint('Mehr als die Hälfte von sieben: Wie viele ganze Stimmen sind das?');
           const s = board(ctx, 420, 170, 'Sieben Stimmsteine in einer Reihe; der Regler färbt sie für oder gegen den Kandidaten');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 170, fill: '#16213f' }));
           const St = []; for (let i = 0; i < 7; i++) { const c = sv('circle', { cx: 60 + i * 50, cy: 90, r: 18, fill: '#5b6788', stroke: '#0a1126', 'stroke-width': 2 }); s.append(c); St.push(c); }
@@ -2546,10 +2599,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Mehrheit', post: 'Stimmen', v: 4, tol: 0, nopm: true, diag: v => v === 3 ? '3 gegen 4: Das ist die Minderheit.' : v === 7 ? 'Einstimmig musste die Wahl nicht sein.' : null,
           ok: 'Vier von sieben. Vorher hatte es oft Streit und sogar zwei Könige zugleich gegeben. Dass die Mehrheit entscheidet, kennst du schon aus der Volksversammlung von Athen.' })
       },
-      { id: 'd3', pts: 2,
+      { id: 'd3', pts: 2, infoT: 'Neu', info: 'Eine <b>Urkunde</b> ist ein Schriftstück, das ein Recht festhält. Ein <b>Siegel</b> bestätigt, dass sie echt ist.',
         q: 'Warum heißt das Gesetz von 1356 „Goldene Bulle“?',
         how: 'Tippe auf das Siegel.',
         scene: ctx => {
+          ctx.hint('Schau auf das, was an der Urkunde hängt.');
           const s = board(ctx, 420, 200, 'Eine Urkunde aus Pergament mit vielen Zeilen; an Schnüren hängt ein rundes goldenes Siegel und pendelt leicht');
           fachMarke(s, 6, 6, 'Antike Wurzeln'); s.insertBefore(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }), s.firstChild);
           s.append(sv('rect', { x: 110, y: 34, width: 200, height: 96, fill: '#efe2c0', stroke: '#b89a5a' })); for (let i = 0; i < 8; i++) s.append(sv('path', { d: `M122 ${46 + i * 10}h${176 - (i === 7 ? 70 : 0)}`, stroke: '#6b5434', 'stroke-width': 1.4 }));
@@ -2561,10 +2615,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'nach dem goldenen Siegel, das an der Urkunde hängt: Lateinisch „bulla“ heißt Kapsel', ok: 1 }, { t: 'nach einem goldenen Stier im Wappen des Kaisers', fb: 'Mit dem Tier hat das Wort nichts zu tun.' }, { t: 'weil sie mit goldener Tinte geschrieben ist', fb: 'Geschrieben ist sie mit gewöhnlicher Tinte. Golden ist etwas anderes.' }],
           ok: 'Das Wort kennst du schon: „Bulla“ hieß auch das Amulett der römischen Kinder. Die Goldene Bulle galt bis zum Ende des Reiches 1806 und gehört heute zum Weltdokumentenerbe der UNESCO.' })
       },
-      { id: 'd4', pts: 2,
+      { id: 'd4', pts: 2, infoT: 'Neu', info: 'Das lateinische <b>territorium</b> heißt Gebiet.',
         q: 'Vom 12. bis zum 14. Jahrhundert veränderte sich die Landkarte des Reiches. Was versteht man unter „Territorialisierung“?',
         how: 'Fahre durch die Jahrhunderte.',
         scene: ctx => {
+          ctx.hint('Was taten die Fürsten mit ihren Gebieten, während der König schwächer wurde?');
           const s = board(ctx, 420, 210, 'Schema: Eine einheitliche Fläche zerfällt im Lauf der Jahrhunderte in viele verschiedenfarbige Felder mit festen Grenzen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 210, fill: '#16213f' }), sv('rect', { x: 30, y: 24, width: 360, height: 160, fill: '#5aa2ff', opacity: 0.5 })); tx(s, 390, 202, 'Schema', 'dim sm', 'end');
           const R = RND(12), pt = []; for (let j = 0; j <= 4; j++) for (let i = 0; i <= 6; i++) pt.push([30 + i * 60 + (i % 6 ? (R() - 0.5) * 30 : 0), 24 + j * 40 + (j % 4 ? (R() - 0.5) * 20 : 0)]);
@@ -2577,10 +2632,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die Fürsten bauten ihre Gebiete zu geschlossenen Ländern aus, mit eigener Verwaltung, eigenen Gerichten und festen Grenzen.', ok: 1 }, { t: 'Der König teilte das Reich jedes Jahr neu unter seinen Söhnen auf.', fb: 'Nicht der König teilte. Die Fürsten bauten ihre Macht selbst aus.' }, { t: 'Alle Fürstentümer wurden zu einem einheitlichen Staat verschmolzen.', fb: 'Das Gegenteil geschah: Es entstanden viele einzelne Länder.' }],
           ok: 'Ein Beispiel ist Bayern: Seit 1180 herrschten hier die Wittelsbacher und formten aus dem Herzogtum nach und nach ein Land. Sie regierten es bis 1918.' })
       },
-      { id: 'd5', pts: 2,
+      { id: 'd5', pts: 2, infoT: 'Neu', info: 'Der <b>Pharao</b> war der Herrscher im alten Ägypten.',
         q: 'Vergleiche den König des Mittelalters mit einem Herrscher der Antike, dem Pharao. Was gilt für wen?',
         how: 'Wechsle zwischen beiden Herrschern.',
         scene: ctx => {
+          ctx.hint('Was weißt du aus Klasse 6 über den Pharao, und was gilt im Mittelalter?');
           const s = board(ctx, 420, 190, 'Links die Doppelkrone des Pharaos, rechts die Krone eines mittelalterlichen Königs');
           fachMarke(s, 6, 6, 'Antike Wurzeln'); s.insertBefore(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), s.firstChild);
           const A = sv('g', { style: 'transition:opacity .4s' }), B = sv('g', { style: 'transition:opacity .4s', opacity: 0.3 }); roteKrone(A, 106, 130, 1.6); weisseKrone(A, 124, 134, 1.4); tx(A, 114, 172, 'Pharao, um 1450 v. Chr.', 'sm');
@@ -2593,10 +2649,11 @@ const ALLCOURSE = [
           items: [{ t: 'gilt selbst als Sohn eines Gottes', a: 0 }, { t: 'wird von den Großen des Reiches gewählt', a: 1 }, { t: 'Schreiber und Beamte verwalten das Land für ihn', a: 0 }, { t: 'zieht mit seinem Hof von Ort zu Ort', a: 1 }, { t: 'kann vom Papst aus der Kirche ausgeschlossen werden', a: 1 }, { t: 'oberster Heerführer und Richter', a: 2 }],
           ok: 'Beide herrschten als Einzelne, beide beriefen sich auf göttlichen Beistand. Doch der mittelalterliche König war viel stärker auf die Zustimmung anderer angewiesen.' })
       },
-      { id: 'd6', pts: 2,
+      { id: 'd6', pts: 2, infoT: 'Neu', info: 'Alle Begriffe dieser Folie sind dir in den Kästen „Neu“ und in den Lösungen schon begegnet.',
         q: 'Die wichtigsten Begriffe: Was gehört zusammen?',
         how: 'Tippe auf die Tafeln, um sie umzudrehen.',
         scene: ctx => {
+          ctx.hint('Lies jede Erklärung und suche ihr Schlüsselwort.');
           const s = board(ctx, 420, 170, 'Fünf Tafeln mit Zeichen: Schild, zwei Pfeile, Bischofsstab, Stimmstein und Kirchturm; beim Antippen erscheint der Begriff');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 170, fill: '#16213f' }));
           const N = ['Adel', 'Lehnswesen', 'Investiturstreit', 'Kurfürsten', 'Reichskirche'], IC = [g => schild(g, 0, -2, '#eef2fb', 0.9), g => { pfeilV(g, -8, -18, 16, '#ffc52e'); pfeilV(g, 8, 16, -18, '#7fb0ff'); }, g => krummstab(g, 4, -6, 0.42), g => g.append(sv('circle', { r: 14, fill: '#ffc52e', stroke: '#8a6a1c', 'stroke-width': 2 })), g => g.append(sv('path', { d: 'M-12 22V-6L0 -24L12 -6V22Z', fill: 'none', stroke: '#eef2fb', 'stroke-width': 3 }), sv('path', { d: 'M0 -24V-34M-4 -30H4', stroke: '#eef2fb', 'stroke-width': 2 }))];
@@ -2610,10 +2667,11 @@ const ALLCOURSE = [
           pairs: [['Adel', 'Familien, die durch Geburt, Landbesitz und Ämter herrschen'], ['Lehnswesen', 'Land und Schutz gegen Treue und Dienst'], ['Investiturstreit', 'Streit zwischen König und Papst um die Einsetzung der Bischöfe'], ['Kurfürsten', 'die sieben Fürsten, die den König wählen'], ['Reichskirche', 'Bischöfe und Äbte als Stützen der Königsherrschaft']],
           ok: 'Mit diesen Begriffen lässt sich erklären, wie Herrschaft im Mittelalter funktionierte.' })
       },
-      { id: 'd7', pts: 2,
+      { id: 'd7', pts: 2, infoT: 'Neu', info: 'Zu jedem Ereignis steht die Jahreszahl auf einer der früheren Folien.',
         q: 'Zum Schluss: Bringe die Ereignisse in die richtige zeitliche Reihenfolge.',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Suche zu jedem Ereignis sein Jahr und ordne dann von früh nach spät.');
           const s = board(ctx, 420, 170, 'Zeitleiste von 900 bis 1400 mit sechs Marken, die nacheinander aufleuchten');
           const X = zeitstrahl(s, { a: 900, b: 1400, x0: 20, x1: 392, y: 110, ticks: [900, 1000, 1100, 1200, 1300, 1400], cg: false });
           const M = [936, 955, 962, 1077, 1122, 1356].map(y => { const c = sv('circle', { cx: X(y), cy: 110, r: 4.5, fill: '#2c3c6e', stroke: '#ffc52e', 'stroke-width': 1.6 }); s.append(c); return [c, y]; });
@@ -2982,6 +3040,8 @@ function start() {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   showStart();
+  const hs = /^#st=(\d+)$/.exec(location.hash);
+  if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 start();
 
