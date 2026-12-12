@@ -806,6 +806,16 @@ table.mini td{font:700 1.125rem var(--f-display)}
 .skin{stroke:#7a4a22;stroke-width:1.7;stroke-linejoin:round}
 .crease{fill:none;stroke:#b27a4c;stroke-width:1.4;stroke-linecap:round}
 
+/* Einstieg, Überspringen und Kapitelende (wie Mathematik) */
+.skip{color:var(--ink2);font-size:.85rem;letter-spacing:.01em;padding-left:.1rem;padding-right:.1rem;text-decoration:underline;text-underline-offset:.2em}
+.ks-ko{width:1.45rem;height:1.45rem;flex:none}
+.task-meta span:last-child{flex:none;white-space:nowrap}
+.ks-ende{display:grid;gap:.35rem;margin:0 0 1rem;padding:.8rem .9rem .85rem;border:2px solid var(--el);border-left:.6rem solid var(--acc,var(--el));border-radius:.8rem;background:var(--paper)}
+.ks-ende b{font:700 1.3rem/1.08 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.ks-ende div{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.3rem}
+.ks-ende a{display:inline-flex;align-items:center;gap:.4rem;min-height:2.7rem;padding:.3rem 1rem;border-radius:.65rem;border:2px solid var(--el);color:var(--ink);text-decoration:none;font:700 1rem/1 var(--f-display);letter-spacing:.07em;text-transform:uppercase}
+.ks-ende a.ks-eb{background:var(--el);color:#0a1126 !important}
+
 /* Leiste oben: Bänder, Länge = Zahl der Aufgaben, leuchtend gefüllt mit den bearbeiteten (04.12.2026) */
 .chain{gap:5px;justify-content:stretch}
 .chain button.etp{min-width:0;width:auto;padding:.5rem 0;margin:0;display:block;flex-basis:0}
@@ -965,8 +975,8 @@ const ICON = {
 };
 
 /* ===== Aufgabentypen ===== */
-function scoreTries(max, tries) { return tries <= 1 ? max : tries === 2 ? Math.floor(max / 2) : 0; }
-const SECOND = 'Ein zweiter Versuch bringt noch die halbe Punktzahl.';
+function scoreTries(max, tries) { return tries <= 1 ? max : tries === 2 ? (max === 1 ? 1 : Math.floor(max / 2)) : 0; }   /* Einstieg (1 Punkt): auch im zweiten Versuch 1 Punkt */
+const second = ctx => ctx.step.ein ? 'Ein zweiter Versuch bringt den Punkt noch.' : 'Ein zweiter Versuch bringt noch die halbe Punktzahl.';
 const Task = {};
 
 /* Eine richtige Antwort */
@@ -988,7 +998,7 @@ Task.mc = o => ctx => { ctx.okText = o.ok;
         b.classList.add('is-no'); b.disabled = true;
         const why = op.fb ? T(op.fb) + ' ' : '';
         if (tries >= maxTries) { over = true; btns.find(x => x.op.ok).b.classList.add('is-ok'); end(); ctx.finish(0, why + T(o.ok), 'no'); }
-        else ctx.note('no', why + SECOND);
+        else ctx.note('no', why + second(ctx));
       }
       if (over && o.after) o.after(ctx, !!op.ok);
     });
@@ -1108,7 +1118,7 @@ Task.num = o => ctx => { ctx.okText = o.ok;
     if (hit) { over = true; lock(); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else {
       const msg = T((o.diag && o.diag(v, unit)) || 'Dieses Ergebnis stimmt noch nicht.') + ' ';
-      if (tries >= 2) { over = true; lock(); ctx.finish(0, msg + T(o.ok), 'no'); } else ctx.note('no', msg + SECOND);
+      if (tries >= 2) { over = true; lock(); ctx.finish(0, msg + T(o.ok), 'no'); } else ctx.note('no', msg + second(ctx));
     }
     if (over && o.after) o.after(ctx, !!hit);
   };
@@ -1205,7 +1215,7 @@ Task.table = o => ctx => { ctx.okText = o.ok;
       ctx.finish(scoreFirst(ctx.max, first, n, tries), (why ? why + ' ' : '') + T(o.ok), 'part', lead + (n > 1 ? 'Die richtigen Werte stehen jetzt in den rot umrandeten Feldern. ' : ''));
     } else {
       const why = o.diag ? T(o.diag(vals, ok, ctx) || '') : '';
-      ctx.note('no', (n > 1 ? `${right} von ${n} Feldern stimmen. ` : 'Dieser Wert stimmt noch nicht. ') + (why ? why + ' ' : '') + (tries === 1 && n === 1 ? SECOND : T('{Verbessere|Verbessert} die rot markierten Felder.')));
+      ctx.note('no', (n > 1 ? `${right} von ${n} Feldern stimmen. ` : 'Dieser Wert stimmt noch nicht. ') + (why ? why + ' ' : '') + (tries === 1 && n === 1 ? second(ctx) : T('{Verbessere|Verbessert} die rot markierten Felder.')));
       const w = ins.find((x, k) => !ok[k]); if (w) w.i.select();
     }
   };
@@ -1270,7 +1280,7 @@ Task.cloze = o => ctx => { ctx.okText = o.ok;
       over = true; gaps.forEach((g, k) => { if (!ok[k]) { put(g, g.want); g.b.classList.add('is-sol'); } }); refresh(); check.remove();
       ctx.finish(scoreFirst(ctx.max, first, n, tries), T(o.ok), 'part', lead + 'Die richtigen Wörter stehen jetzt in den rot umrandeten Lücken. '); if (o.after) o.after(ctx);
     } else {
-      ctx.note('no', T(`${right} von ${n} Lücken stimmen. Die falschen Wörter kommen in den Wortkasten zurück.`) + (tries === 1 && n === 1 ? ' ' + SECOND : ''));
+      ctx.note('no', T(`${right} von ${n} Lücken stimmen. Die falschen Wörter kommen in den Wortkasten zurück.`) + (tries === 1 && n === 1 ? ' ' + second(ctx) : ''));
       ctx.later(() => { gaps.forEach((g, k) => { if (!ok[k] && !over) put(g, null); }); sel = gaps.find(x => x.val == null) || null; refresh(); }, 900);
     }
   });
@@ -1448,7 +1458,7 @@ function showStart() {
       card.append(el('p', { text: 'Eine Person tippt, die andere begründet die Antwort. Bei jeder Station wird getauscht.' }), names,
         el('p', { class: 'note', text: 'Jede Station lässt sich für sich bearbeiten. Am besten fangt ihr vorne an.' }), sheets);
     }
-    card.append(el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Ein Hinweis kostet 1 Punkt.' }));
+    card.append(el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt. Mit „Kann ich schon“ lassen sie sich auslassen, dann zählen sie nicht mit. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl.' }));
     right.append(card);
   }
   const left = el('div', { style: 'display:flex;flex-direction:column;gap:16px' },
@@ -1487,6 +1497,7 @@ const ml = (d, c, w = 2, x = '') => sv('path', { d, style: `stroke:${c};stroke-w
 const fl = (d, f, s = BC.k, w = 1.4, x = '') => sv('path', { d, style: `fill:${f};stroke:${s};stroke-width:${w};stroke-linejoin:round;${x}` });
 const sn = (...ks) => ctx => ctx.scene.all || ks.every(k => ctx.scene.seen[k]);
 const sc = (C, o) => ctx => add(ctx, new C(ctx.sceneEl, o));
+/* Hinweis auf Wunsch (kostet nichts): ui: withHint('…', Task.mc({…})) – withHint kommt aus dem Gerüst */
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
 /* Knochen: dunkler Rand, heller Kern */
@@ -1536,6 +1547,12 @@ function artEye(g, x, y, r, iris = '#5a3a1a', schlitz = false) {
 function furStrokes(g, pts, c, len = 5, w = 0.9, a = 0.5) { pts.forEach(([x, y, ang]) => { const r = ang * Math.PI / 180; g.append(ml(`M${x} ${y}l${(len * Math.cos(r)).toFixed(1)} ${(len * Math.sin(r)).toFixed(1)}`, c, w, `opacity:${a}`)); }); }
 
 /* Beschneidungspfad: alles innerhalb der Form d */
+/* Lider mit Wimpern vor der Hornhaut (Auge im Schnitt, Vorderseite bei x = 168): Das Auge sitzt geschützt in der Augenhöhle */
+function eyeLids(sk) {
+  const L = sv('g'), lid = 'M211 27C190 31 168 52 159 78C158.4 82.4 163 85 167.4 82.6C174 72 184 62 198 54C204 46 208 37 211 27Z';
+  L.append(sv('path', { d: lid, fill: sk }), sv('path', { d: 'M159.6 78C163 62 177 44 196 33', style: 'fill:none;stroke:#fff;stroke-width:1.2;stroke-linecap:round;opacity:.3' }), sv('path', { d: 'M160 78q-9 -2 -13 -9M160.6 80.6q-9 1 -15 -3M162 82.6q-7 3 -13 2', style: 'fill:none;stroke:#3a2416;stroke-width:1.1;stroke-linecap:round' }));
+  const L2 = sv('g', { transform: 'translate(0 224) scale(1 -1)' }); L2.append(sv('path', { d: lid, fill: sk }), sv('path', { d: 'M160 78q-7 -1 -10 -6M161 81q-7 1 -11 -1', style: 'fill:none;stroke:#3a2416;stroke-width:1;stroke-linecap:round' })); return [L, L2];
+}
 function clipOf(root, d) { root = root.ownerSVGElement || root; const id = (root.id0 || 'b') + 'c' + (GRN++), c = sv('clipPath', { id }); c.append(sv('path', { d })); defsOf(root).append(c); return `url(#${id})`; }
 /* Form mit Verlauf, Zeichnungen und Schattierung, die nicht über den Rand ragen */
 function shaped(g, d, fill, inner = [], stroke = 'rgba(8,14,34,.9)', w = 1.2) {
@@ -1727,63 +1744,54 @@ function artYeast(g, cx, cy, s = 1) {
 
 /* ===== Menschen ===== */
 /* Mensch im Profil (Blick nach links) mit durchscheinender Wirbelsäule und Gehirn */
-function artTorsoProfile(g) {
-  /* Mensch im Profil, Blick nach links (wird gespiegelt), stilisiert; Gehirn, Wirbelsäule und Rückenmark im Körper durchscheinend. Gibt das Gehirn zurück. */
-  const R = g.ownerSVGElement || g, ink = 'rgba(10,14,30,.85)', skin = grad(R, [[0, '#f6d2b2'], [1, '#d8a07c']], 1, 0), shirt = grad(R, [[0, '#4f86dc'], [0.55, '#3466bc'], [1, '#1f3f86']], 1, 0);
-  const HEAD = 'M246 6C258 7 263 18 262 30C261 40 255 47 247 49H239C233 49 229 46 227 42L225 38C223 37 221 36 221 34L223 32C222 30 220 29 218.5 27.5L222.5 24C222.5 14 231 6 246 6Z';
-  const TORSO = 'M231 57C220 61 213 72 212.5 88C212 104 216 118 217.5 134C219 150 216 170 217 197H264C266 186 266 176 262 164C259 152 260 140 263 124C266 104 266 80 261 66C257 59 251 55 244 55Z';
-  /* Hose und Rumpf */
-  shaped(g, 'M217 196L219 244H263L265 196Z', grad(R, [[0, '#3a4a6a'], [1, '#1e2840']], 1, 0), [ml('M241 200V244', '#11182a', 1, 'opacity:.7')], ink, 1);
-  shaped(g, 'M236 44L235 58Q243 62 251 57L250 44Z', skin, [], ink, .8);
-  const tc = clipOf(R, TORSO);
-  shaped(g, TORSO, shirt, [ml('M232 58Q242 66 251 56', '#9cc0f0', 1.4, 'opacity:.7'), ml('M217 191H265', '#1a2a4a', 5), ml('M224 191h8', '#c9a43a', 2.4), ml('M226 120Q236 128 244 124M224 160Q234 166 246 162', '#1f3f86', 1.2, 'opacity:.6')], ink, 1.1);
-  /* Wirbelsäule im Rumpf */
-  const sp = sv('g', { 'clip-path': `url(#${tc})`, opacity: .8 }); g.append(sp);
-  for (let k = 0; k <= 17; k++) { const y = 60 + k * 8, x = 252 + 2.2 * Math.sin((y - 60) / 136 * Math.PI * 1.6); sp.append(sv('rect', { x: (x - 4.6).toFixed(1), y: y.toFixed(1), width: 9.2, height: 6, rx: 2, style: 'fill:#f4ecd8;stroke:#8a7a50;stroke-width:.5' }), sv('rect', { x: (x + 3).toFixed(1), y: (y + 1).toFixed(1), width: 5, height: 3, rx: 1.4, fill: '#e0d4b4' })); }
-  /* Kopf */
-  shaped(g, HEAD, skin, [
-    sv('path', { d: 'M222.5 19C225 8 236 3 247 4C258 5 264 14 263 26C262.5 32 260.5 36 258 38C257 30 254 20 246 17C238 15 230 16 222.5 21Z', fill: grad(R, [[0, '#6a4428'], [1, '#2e1c10']]) }),
-    sv('ellipse', { cx: 248, cy: 29, rx: 3.2, ry: 5, style: 'fill:#e4ae8a;stroke:#a86a4a;stroke-width:.7' })], ink, 1.1);
-  g.append(sv('path', { d: 'M226 22.5Q229 20.6 232 22.5Q229 24.4 226 22.5Z', fill: '#fff' }), sv('circle', { cx: 227.6, cy: 22.5, r: 1.3, fill: '#2a5a9a' }), ml('M225 19.6Q229 18.4 233 20', '#3a2414', 1.1), ml('M221.6 35.2Q223.6 36 225.6 35.4', '#a0505a', 1.1));
-  /* Gehirn im Schädel */
-  const hc = clipOf(R, HEAD), bw = sv('g', { 'clip-path': `url(#${hc})` }); g.append(bw);
-  const br = sv('path', { d: 'M231 22C230 14 237 9.5 245 10C252 10.4 256.5 15 256 21C255.6 26 251.5 29 245.5 28.6C239 29.4 232 27 231 22Z', style: `fill:${rgrad(R, [[0, '#ffd8e4'], [1, '#e08aa8']])};stroke:#b8506e;stroke-width:.8;opacity:.72` });
-  bw.append(br, ml('M236 13.5Q239 17 237 21M242 11Q244 15.5 242 20.5M248 11.6Q246 16 249.5 20M253 15Q250 19 253 24M234 24.5Q240 23 245 25.5', '#b8506e', 0.7, 'opacity:.8'));
-  /* Rückenmark */
-  const cord = 'M247 27Q253 36 252 50C252 56 252 62 252 64C254 90 255 110 254 130C253 150 251 170 252 196';
-  g.append(ml(cord, '#a8862a', 3.6), ml(cord, '#ffd75e', 2));
-  return br;
+/* Oberkörper von vorn für Organbilder (Kopf bis Hüfte, Arme hängen seitlich): echte Proportionen, Kopfhöhe 64, Körpermitte x = 130.
+   Höhen: Augen 37, Mund 55, Schulterlinie 91, Achsel 121, Zwerchfell etwa 157, Taille 194, unterer Rand 244.
+   BODY_ABD setzt die Bauchorgane der Verdauungsbilder (alt um 130/99 gezeichnet) maßstäblich in den Bauchraum. */
+const BODY_OUT = 'M130 4C144 4 154 15 154 32C154 41 152 49 148 56C145.4 61 142 64.6 141.5 66L141.5 79C142 85 152 88 166 90.5C179 92.5 189 97 191 109C193 132 192 155 189.5 177C189 198 187.6 222 186 244L176.6 244C177 226 176.5 204 177.5 180C177 158 175.5 138 173 121C173.5 141 170.5 166 168 194C167 210 171 226 174.4 244L85.6 244C89 226 93 210 92 194C89.5 166 86.5 141 87 121C84.5 138 83 158 82.5 180C83.5 204 83 226 83.4 244L74 244C72.4 222 71 198 70.5 177C68 155 67 132 69 109C71 97 81 92.5 94 90.5C108 88 118 85 118.5 79L118.5 66C118 64.6 114.6 61 112 56C108 49 106 41 106 32C106 15 116 4 130 4Z';
+const BODY_ABD = 'translate(130 157) scale(0.6) translate(-130 -99)';
+function artBodyFront(g, o = {}) {
+  const R = g.ownerSVGElement || g, P = (d, fill, x = {}) => { const e = sv('path', { d, fill, ...x }); g.append(e); return e; };
+  [105.2, 154.8].forEach(x => g.append(sv('ellipse', { cx: x, cy: 39, rx: 2.8, ry: 5.4, fill: '#3c5290' })));
+  /* Körper: Grundfarbe von oben nach unten dunkler, darüber ein weicher Verlauf von links (Licht) nach rechts (Schatten) */
+  P(BODY_OUT, grad(R, [[0, '#4a63a6'], [1, '#30447a']])); P(BODY_OUT, grad(R, [[0, '#fff', 0.1], [0.28, '#fff', 0], [0.55, '#00081e', 0], [1, '#00081e', 0.26]], 1, 0));
+  /* Arme als eigene runde Formen: zur Achsel hin weicher Schatten, außen Licht (links) oder Schatten (rechts) */
+  const ARM = 'M168.6 91.6C180 93.6 189.4 98 191 109C193 132 192 155 189.5 177C189 198 187.6 222 186 244L176.6 244C177 226 176.5 204 177.5 180C177 158 175.5 138 173 121C172.8 110 171.4 99 168.6 91.6Z';
+  P(ARM, grad(R, [[0, '#00081e', 0.3], [0.45, '#00081e', 0.1], [1, '#00081e', 0.2]], 1, 0)); P(ARM, grad(R, [[0, '#00081e', 0.3], [0.5, '#00081e', 0.08], [1, '#fff', 0.05]], 1, 0), { transform: 'translate(260 0) scale(-1 1)' });
+  /* Brust und Bauch leicht gewölbt, Lichtsaum am Umriss, Schatten unter dem Kinn */
+  g.append(sv('ellipse', { cx: 122, cy: 124, rx: 30, ry: 38, fill: rgrad(R, [[0, '#fff', 0.09], [1, '#fff', 0]], 0.5, 0.5, 0.5) }));
+  g.append(sv('path', { d: BODY_OUT, 'clip-path': clipOf(R, BODY_OUT), style: 'fill:none;stroke:#bcd0ff;stroke-width:3;opacity:.16' }));
+  P('M118.5 64H141.5V80H118.5Z', grad(R, [[0, '#00081e', 0.34], [1, '#00081e', 0]]));
+  g.append(sv('path', { d: 'M124 91Q112 88.6 99 92M136 91Q148 88.6 161 92', style: 'fill:none;stroke:rgba(255,255,255,.12);stroke-width:1.6;stroke-linecap:round' }));
+  if (!o.face) return {};
+  /* Kopf mit Gesicht (für Bilder, in denen die Augen zum Inhalt gehören) */
+  return FACE.front(g, { hairC: o.hairC, iris: 1 });
 }
-
-/* Mensch fängt einen Ball (Profil, Blick nach rechts): Figur, Arm mit Schulter- und Ellbogengelenk, Nervenbahnen, Ball. Keine ausgezeichnete Hand. */
+/* Mensch fängt einen Ball (Profil, Blick nach rechts): anatomische Figur, Gehirn, Rückenmark, Nervenbahnen, Armbeuger, Ball. M wie früher: Kopf bei etwa x = M − 246. */
 class CatchFig {
   constructor(svg, M = 380) {
-    const R = svg, ink = 'rgba(10,14,30,.85)', skin = grad(R, [[0, '#f6d2b2'], [1, '#d8a07c']], 0, 1); this.M = M; this.S = [242, 76];
-    const pg = sv('g', { transform: `translate(${M} 0) scale(-1 1)` }); svg.append(pg); this.brain = artTorsoProfile(pg); this.bf = this.brain.style.fill;
-    this.eye = sv('circle', { cx: 228, cy: 22.5, r: 3, style: 'fill:#ffd75e;opacity:0' }); pg.append(this.eye);
-    pg.append(ml('M229 22Q234 18.6 238 18.6', '#5cd2ff', 1.6), ml('M253 84Q248 80 244 78', '#ff8a7a', 1.6));
-    this.ua = sv('g'); this.fa = sv('g'); pg.append(this.ua);
-    shaped(this.ua, ribbon([[0, 0], [33, 0], [62, 0]], u => lerp(10, 8, u), 6), skin, [], ink, .9);
-    this.bic = sv('path', { style: `fill:${grad(R, [[0, '#ff9a8a'], [1, '#c0443a']])};stroke:#8a2a20;stroke-width:.8;opacity:.85` }); this.ua.append(this.bic, ml('M0 2L30 2', '#ff8a7a', 1.6));
-    this.ua.append(this.fa);
-    shaped(this.ua, 'M-6 -13C-16 -10 -16 11 -6 13L24 11.5C27 6 27 -6 24 -11.5Z', grad(R, [[0, '#5a90e2'], [1, '#2a4c94']], 0, 1), [ml('M20 -10Q23 0 20 10', '#18305e', 1.4, 'opacity:.8')], ink, 1);
-    shaped(this.fa, ribbon([[-4, 0], [28, 0.4], [56, 0]], u => lerp(8, 5.6, u), 8), skin, [], ink, .9);
-    shaped(this.fa, 'M54 -6.4C60 -8 67 -6.5 68.5 0C67 6.5 60 8 54 6.4Z', skin, [], ink, .9);
-    this.ball = sv('g'); const tb = rgrad(R, [[0, '#f4ff9a'], [0.7, '#cfe23a'], [1, '#8aa01a']], 0.35, 0.3, 0.8);
-    this.ball.append(sv('circle', { r: 8.5, style: `fill:${tb};stroke:#5a6a10;stroke-width:.8` }), ml('M-6 -6Q0 0 -6 6M6 -6Q0 0 6 6', '#fffbe8', 1.3)); svg.append(this.ball);
+    const s = 3, X = M - 250, Y = 306, fig = this.fig = personSide('#4f80d6'); fig.setAttribute('transform', `translate(${X} ${Y}) scale(${s})`); svg.append(fig);
+    this.P = p => [X + s * p[0], Y + s * p[1]]; const J = this.J0 = fig.pose({}), A = fig.anatomy(J); this.brain = A.brain; this.bf = '#f4a8c0';
+    fig.headG.append(sv('path', { d: 'M4.3 -1Q2.2 -3.6 -0.4 -3.1', style: 'fill:none;stroke:#5cd2ff;stroke-width:.55;stroke-linecap:round' }));
+    this.eye = sv('circle', { cx: 4.3, cy: -1, r: 1.15, style: 'fill:#ffd75e;opacity:0' }); fig.headG.append(this.eye);
+    this.mn = sv('path', { style: 'fill:none;stroke:#ff8a7a;stroke-width:.55;stroke-linecap:round;stroke-linejoin:round' }); fig.append(this.mn);
+    let si = 0; J.canal.forEach((q, i) => { if (Math.hypot(q[0] - J.S[0], q[1] - J.S[1]) < Math.hypot(J.canal[si][0] - J.S[0], J.canal[si][1] - J.S[1])) si = i; }); this.si = si;
+    this.ball = sv('g'); const tb = rgrad(svg, [[0, '#f4ff9a'], [0.7, '#cfe23a'], [1, '#8aa01a']], 0.35, 0.3, 0.8);
+    this.ball.append(sv('circle', { r: 8.5, style: `fill:${tb}` }), ml('M-6 -6Q0 0 -6 6M6 -6Q0 0 6 6', '#fffbe8', 1.3)); svg.append(this.ball);
+    /* Der Ball fliegt auf einer festen Wurfparabel zu der Stelle, an der die Hand ihn am Ende hält; die Hand kommt ihm entgegen, nicht umgekehrt. */
+    this.end = this.P(fig.pose(this.arm(1)).cup); fig.pose({});
     this.pb = sv('circle', { r: 4.5, fill: '#5cd2ff', filter: `url(#${svg.id0}g)` }); this.po = sv('circle', { r: 4.5, fill: '#ff8a7a', filter: `url(#${svg.id0}g)` }); svg.append(this.pb, this.po);
   }
-  pt(x, y, inFa) { let px = x, py = y; if (inFa) { const r = this.a2 * Math.PI / 180; [px, py] = [62 + x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)]; } const r1 = this.a1 * Math.PI / 180; const lx = this.S[0] + px * Math.cos(r1) - py * Math.sin(r1), ly = this.S[1] + px * Math.sin(r1) + py * Math.cos(r1); return [this.M - lx, ly]; }
   /* q: lift, ball (0..1), eye, brain, con (an/aus), sens, mot (Fortschritt der Signale) */
+  arm(l) { const S0 = this.J0.S, th = lerp(86, -4, l) * Math.PI / 180, r = lerp(30.4, 27, l); return { openF: l > 0.35, wristF: [S0[0] + r * Math.cos(th), S0[1] + r * Math.sin(th)] }; }
   set(q) {
-    const M = this.M; this.a1 = lerp(96, 182, q.lift); this.a2 = lerp(-6, 30, q.lift);
-    this.ua.setAttribute('transform', `translate(${this.S[0]} ${this.S[1]}) rotate(${this.a1.toFixed(1)})`); this.fa.setAttribute('transform', `translate(62 0) rotate(${this.a2.toFixed(1)})`);
-    const bul = 3.2 + 2.4 * (q.con ? 1 : 0); this.bic.setAttribute('d', ribbon([[8, -4], [30, -4 - bul * 0.4], [52, -3]], u => Math.sin(Math.PI * Math.min(0.97, Math.max(0.03, u))) * bul + 0.6, 10));
-    const hand = this.pt(62, 0, true), bu = q.ball, bx = lerp(440, hand[0] + 4, bu), by = lerp(70, hand[1] - 9, bu) - 46 * Math.sin(bu * Math.PI);
-    this.ball.setAttribute('transform', `translate(${(bu < 1 ? bx : hand[0] + 4).toFixed(1)} ${(bu < 1 ? by : hand[1] - 9).toFixed(1)})`);
-    const put = (p, P, u) => { const [x, y] = alongPts(P, u); p.setAttribute('cx', x.toFixed(1)); p.setAttribute('cy', y.toFixed(1)); p.style.opacity = u > 0 && u < 1 ? 1 : 0; };
-    put(this.pb, [[M - 229, 22], [M - 238, 18.6]], q.sens);
-    put(this.po, [[M - 247, 27], [M - 252, 50], [M - 253, 84], [M - 244, 78], this.pt(30, 2, false)], q.mot);
+    const P = this.P, J = this.fig.pose(this.arm(q.lift));
+    const mid = this.fig.biceps(J, q.con ? 1 : 0), cs = J.canal[this.si], f = v => v.toFixed(2);
+    this.mn.setAttribute('d', `M${f(cs[0])} ${f(cs[1])}L${f(J.S[0])} ${f(J.S[1])}L${f(mid[0])} ${f(mid[1])}`);
+    const cup = P(J.cup), E = this.end, bu = Math.max(0, q.ball), bx = lerp(440, E[0], bu), by = lerp(40, E[1] - 7, bu) - 80 * bu * (1 - bu);
+    this.ball.setAttribute('transform', `translate(${(bu < 1 ? bx : cup[0]).toFixed(1)} ${(bu < 1 ? by : cup[1] - 7).toFixed(1)})`);
+    const put = (p, Pp, u) => { const [x, y] = alongPts(Pp, u); p.setAttribute('cx', x.toFixed(1)); p.setAttribute('cy', y.toFixed(1)); p.style.opacity = u > 0 && u < 1 ? 1 : 0; };
+    put(this.pb, [P(J.hp(4.3, -1)), P(J.hp(2.2, -3.2)), P(J.hp(-0.4, -3.1))], q.sens);
+    put(this.po, [P(J.hp(-0.4, -3.1)), P(J.hp(-1.9, 0.3)), ...J.canal.slice(this.si).reverse().map(P), P(J.S), P(mid)], q.mot);
     this.brain.style.fill = q.brain ? '#ffd75e' : this.bf; this.eye.style.opacity = q.eye ? 1 : 0;
   }
 }
@@ -1849,27 +1857,307 @@ function artHare(g) {
     legs[1].setAttribute('d', F(12, 4, 80 + 30 * st, -20, 2.6)); legs[2].setAttribute('d', F(14, 4, 70 + 36 * st, -18, 3)); };
 }
 /* Lunge von vorn: Luftröhre mit Knorpelspangen, Bronchienbaum, rechter Flügel mit drei, linker mit zwei Lappen (Ursprung: Gabelung der Luftröhre) */
-function artLungs(g, cx, cy, s = 1) {
-  const R = g.ownerSVGElement || g, w = sv('g', { transform: `translate(${cx} ${cy}) scale(${s})` }), lf = rgrad(R, [[0, '#ffd0da'], [0.6, '#f29aae'], [1, '#c45a74']], 0.45, 0.35, 0.8);
-  const Lr = 'M-8 -40C-30 -44 -54 -10 -60 40C-64 76 -50 96 -30 94C-14 92 -8 80 -6 60Z', Ll = 'M8 -40C30 -44 54 -10 60 40C64 76 50 96 30 94C18 92 12 86 10 74C22 66 22 50 10 44Z';
-  shaped(w, Lr, lf, [ml('M-58 26C-44 20 -24 22 -8 16', '#b04a64', 1.1, 'opacity:.8'), ml('M-48 60C-36 50 -20 44 -8 40', '#b04a64', 1.1, 'opacity:.8')], '#8a3450', 1.2);
-  shaped(w, Ll, lf, [ml('M58 40C44 30 26 22 10 16', '#b04a64', 1.1, 'opacity:.8')], '#8a3450', 1.2);
-  const br = (d, wd) => w.append(ml(d, '#a8b4cc', wd + 1.6), ml(d, '#eef2fa', wd));
-  br('M0 -86V-6', 7); for (let y = -82; y < -8; y += 6) w.append(ml(`M-3.4 ${y}h6.8`, '#b8c4dc', 1.4));
-  br('M0 -6Q-10 0 -22 12', 5); br('M0 -6Q10 0 22 12', 5);
-  [['M-22 12L-36 6', 3], ['M-22 12L-40 30', 3], ['M-22 12L-26 46', 3], ['M22 12L38 14', 3], ['M22 12L30 48', 3], ['M-36 6L-46 0M-36 6L-44 14', 1.6], ['M-40 30L-52 34M-40 30L-46 44', 1.6], ['M-26 46L-36 62M-26 46L-22 66', 1.6], ['M38 14L50 10M38 14L48 26', 1.6], ['M30 48L44 58M30 48L30 70', 1.6]].forEach(([d, wd]) => br(d, wd));
+/* Lunge von vorne (selbst gezeichnet): rechter Lungenflügel (im Bild links) mit drei Lappen, linker mit zwei Lappen und Herzbucht;
+   Luftröhre mit 18 Knorpelspangen (16 bis 20 sind es), rechter Hauptbronchus steiler und kürzer als der linke, verzweigter Bronchialbaum bis zu den Lungenbläschen; der linke Flügel ist schmaler (Herz).
+   Luftröhre oben bei y = −86, Gabelung bei 0,−6, Flügel etwa x ±60, y −46 … 94. o.gap rückt die Flügel auseinander (Platz für das Herz), o.noTrachea lässt Luftröhre und Hauptbronchien weg. */
+function artLungs(g, cx, cy, s = 1, o = {}) {
+  const R = g.ownerSVGElement || g, w = sv('g', { transform: `translate(${cx} ${cy}) scale(${s})` }), gap = o.gap || 0, lf = rgrad(R, [[0, '#ffd6de'], [0.55, '#f4a2b4'], [1, '#c2566f']], 0.42, 0.3, 0.85);
+  const Lr = 'M-9 -42C-12 -50 -26 -48 -34 -36C-48 -18 -56 6 -59 34C-62 58 -62 78 -57 92C-44 84 -24 80 -8 86C-6 60 -6 10 -9 -42Z', Ll = 'M9 -42C12 -50 25 -48 32 -36C45 -18 52 6 55 34C58 58 58 80 54 94C44 87 34 84 27 88C23 80 31 71 29 59C27 46 12 42 9 30C7 6 7 -20 9 -42Z';
+  const lobe = (d, dx, fis) => { const q = sv('g', { transform: `translate(${dx} 0)` }); shaped(q, d, lf, fis.map(f => ml(f, '#a8455e', 1, 'opacity:.7')), '#8a3450', 1.1); q.append(sv('path', { d, fill: grad(R, [[0, '#fff', 0.16], [0.4, '#fff', 0], [1, '#5a1228', 0.22]], 0.8, 1) })); w.append(q); return q; };
+  const qr = lobe(Lr, -gap, ['M-57 30C-42 22 -24 22 -8 14', 'M-52 70C-38 56 -22 46 -8 42']), ql = lobe(Ll, gap, ['M54 46C40 33 24 22 9 13']);
+  /* Bronchialbaum: jede Verzweigung etwas kürzer und dünner, an den Enden Lungenbläschen */
+  const seg = [], tips = [], tree = (x, y, a, len, wd, d, k) => { const x2 = x + len * Math.cos(a), y2 = y + len * Math.sin(a); seg.push([x, y, x2, y2, wd]); if (d > 0) { const sp = 0.44 + 0.1 * Math.sin(k * 2.1); tree(x2, y2, a - sp, len * 0.74, wd * 0.7, d - 1, k * 2 + 1); tree(x2, y2, a + sp * 0.9, len * 0.74, wd * 0.7, d - 1, k * 2 + 2); } else tips.push([x2, y2]); };
+  const draw = (q, d) => { const t = sv('g', { 'clip-path': clipOf(R, d) }), f = v => v.toFixed(1); seg.forEach(([x, y, x2, y2, wd]) => t.append(ml(`M${f(x)} ${f(y)}L${f(x2)} ${f(y2)}`, '#a9a4c0', wd + 1.3))); seg.forEach(([x, y, x2, y2, wd]) => t.append(ml(`M${f(x)} ${f(y)}L${f(x2)} ${f(y2)}`, '#f2f4fb', wd))); tips.forEach(([x, y]) => t.append(sv('circle', { cx: f(x), cy: f(y), r: 1.7, style: 'fill:#fff0f3;opacity:.8' }))); q.append(t); seg.length = 0; tips.length = 0; };
+  const D = Math.PI / 180; tree(-14, 11, -124 * D, 20, 3.4, 3, 1); tree(-14, 11, 170 * D, 16, 3, 3, 2); tree(-14, 11, 114 * D, 22, 3.6, 3, 3); draw(qr, Lr);
+  tree(19, 6, -60 * D, 17, 3.2, 3, 4); tree(19, 6, 30 * D, 13, 2.6, 3, 5); tree(19, 6, 72 * D, 25, 3.4, 3, 6); draw(ql, Ll);
+  const br = (d, wd) => w.append(ml(d, '#a9a4c0', wd + 1.6), ml(d, '#f2f4fb', wd));
+  if (o.noTrachea) { g.append(w); return w; }
+  br(`M0 -6Q-7 2 ${-15 - gap} 11.6`, 5.6); br(`M0 -6Q10 -2 ${21 + gap} 6.6`, 4.8); br('M0 -86V-6', 7.4); for (let k = 0; k < 18; k++) w.append(ml(`M-3.6 ${(-83 + k * 4.3).toFixed(1)}q3.6 1.5 7.2 0`, '#b9c0da', 1.4));
   g.append(w); return w;
 }
-/* Kleine Menschfigur (Füße bei y = 0, Höhe etwa 48), ersetzt die Strichfigur; c = Farbe der Kleidung */
-function person(c) {
-  const g = sv('g'), sk = '#e8b994', arms = [sv('path', { style: `fill:${sk};stroke:#8a5a40;stroke-width:.5` }), sv('path', { style: `fill:${sk};stroke:#8a5a40;stroke-width:.5` })], legs = [sv('path', { style: 'fill:#3a4a6a;stroke:#1a2238;stroke-width:.5' }), sv('path', { style: 'fill:#3a4a6a;stroke:#1a2238;stroke-width:.5' })];
-  const shoes = [sv('ellipse', { rx: 3.2, ry: 1.6, fill: '#1a1a22' }), sv('ellipse', { rx: 3.2, ry: 1.6, fill: '#1a1a22' })];
-  g.append(...legs, ...shoes, sv('path', { d: 'M-6 -31C-6 -34 6 -34 6 -31L5.4 -15H-5.4Z', style: `fill:${c};stroke:rgba(8,14,34,.6);stroke-width:.6` }), ...arms,
-    sv('rect', { x: -1.6, y: -36, width: 3.2, height: 3, fill: sk }), sv('ellipse', { cx: 0, cy: -40.5, rx: 4.6, ry: 5.4, style: `fill:${sk};stroke:#8a5a40;stroke-width:.5` }), sv('path', { d: 'M-4.7 -40C-5.2 -45.5 -2 -46.6 0 -46.6C3 -46.6 5.2 -45 4.7 -40.5C3.4 -43 -1 -43.4 -4.7 -40Z', fill: '#5a3a22' }), sv('circle', { cx: -1.7, cy: -40.6, r: 0.55, fill: '#2a1a10' }), sv('circle', { cx: 1.7, cy: -40.6, r: 0.55, fill: '#2a1a10' }));
-  const hands = [sv('circle', { r: 1.7, style: `fill:${sk};stroke:#8a5a40;stroke-width:.4` }), sv('circle', { r: 1.7, style: `fill:${sk};stroke:#8a5a40;stroke-width:.4` })], sl = [sv('path', { style: `fill:${c};stroke:rgba(8,14,34,.5);stroke-width:.4` }), sv('path', { style: `fill:${c};stroke:rgba(8,14,34,.5);stroke-width:.4` })]; g.append(...sl, ...hands);
-  g.pose = (a, l = 6) => { const hy = -16 - a * 20, hx = 8.5 + a * 3; [[-1, 0], [1, 1]].forEach(([sg, k]) => { const sx = sg * 5, ex = sg * hx, A = [sx, -30], H = [ex, hy], M = [lerp(sx, ex, 0.35), lerp(-30, hy, 0.35)]; arms[k].setAttribute('d', ribbon([A, H], u => lerp(1.7, 1.3, u), 2)); sl[k].setAttribute('d', ribbon([[sx, -31], M], 2.1, 2)); hands[k].setAttribute('cx', ex.toFixed(1)); hands[k].setAttribute('cy', (hy + 0.8).toFixed(1)); });
-    legs[0].setAttribute('d', ribbon([[-2.6, -16], [-l, -1]], 2.2, 2)); legs[1].setAttribute('d', ribbon([[2.6, -16], [l, -1]], 2.2, 2)); shoes[0].setAttribute('cx', -l - 1); shoes[0].setAttribute('cy', -0.8); shoes[1].setAttribute('cx', l + 1); shoes[1].setAttribute('cy', -0.8); };
+/* Hand im Figurenstil (selbst gezeichnet): Handgelenk bei 0,0, Finger zeigen nach -y, Daumen auf +x.
+   pose 'offen' (Finger geschlossen, Daumen locker ab) oder 'locker' (Finger leicht gebeugt, Daumen anliegend).
+   Natürlich statt starr: jedes Glied leicht gebeugt, zum kleinen Finger hin mehr; Finger verjüngen sich zur Kuppe. */
+/* Hand: Handgelenk bei 0,0, Finger nach −y, Daumen nach +x. pose 'offen' (Stopp), 'weit' (Finger gespreizt), 'locker' (leicht gebeugt). */
+function artHand(g, pose = 'offen', sk = '#e8b994', sk2 = '#dca67f') {
+  const f = v => v.toFixed(2);
+  const cr = (P, n = 8) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const p0 = P[Math.max(i - 1, 0)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(i + 2, P.length - 1)];
+    for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map(j => 0.5 * ((2 * p1[j]) + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3))); } } o.push(P[P.length - 1]); return o; };
+  const chain = (x, y, dir, L, bend) => { let a = dir * Math.PI / 180; const p = [[x, y]]; L.forEach((l, i) => { a += (bend[i] || 0) * Math.PI / 180; const q = p[p.length - 1]; p.push([q[0] + l * Math.sin(a), q[1] - l * Math.cos(a)]); }); return p; };
+  const digit = (pts, w0, w1, col = sk) => { const S = cr(pts), A = [], B = [], N = S.length;
+    S.forEach((p, i) => { const a = S[Math.max(i - 1, 0)], b = S[Math.min(i + 1, N - 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, w = (Array.isArray(w0) ? (() => { const sg = Math.min(Math.floor(i / 8), w0.length - 2), t = (i - sg * 8) / 8; return w0[sg] + (w0[sg + 1] - w0[sg]) * t; })() : w0 + (w1 - w0) * i / (N - 1)) / 2; A.push([p[0] - dy / l * w, p[1] + dx / l * w]); B.push([p[0] + dy / l * w, p[1] - dx / l * w]); });
+    const r = (Array.isArray(w0) ? w0[w0.length - 1] : w1) / 2; g.append(sv('path', { d: 'M' + A.map(q => f(q[0]) + ' ' + f(q[1])).join('L') + `A${f(r)} ${f(r)} 0 0 0 ${f(B[N - 1][0])} ${f(B[N - 1][1])}` + 'L' + B.reverse().map(q => f(q[0]) + ' ' + f(q[1])).join('L') + 'Z', fill: col, stroke: col, 'stroke-width': 0.55, 'stroke-linejoin': 'round' })); };
+  const k = pose === 'locker' ? 0 : 1, wd = pose === 'weit';
+  g.append(sv('path', { d: `M-3.5 0.8C-4.3 -1.8 -4.6 -5.4 -4.5 -8.6C-4.3 -9.8 -3.2 -10 -2.4 -10.1C-1 -10.6 1.2 -10.7 2.6 -10.3C3.8 -10.1 4.6 -9.6 4.6 -8.4C4.7 -6.4 ${f(4.9 + 0.4 * k)} -4 ${f(4.6 + 0.6 * k)} -2.2C4.4 -0.8 4 0.4 3.5 0.8Z`, fill: sk, stroke: sk, 'stroke-width': 0.55, 'stroke-linejoin': 'round' }));
+  const KN = [[-3.3, -9.5], [-1.15, -10.2], [1.15, -10.3], [3.4, -9.8]], FL = [[2.5, 1.75, 1.5], [3.2, 2.2, 1.75], [3.45, 2.35, 1.85], [3.15, 2.1, 1.75]], FW = [[2.3, 1.8], [2.55, 1.95], [2.65, 2.0], [2.55, 1.95]].map(w => w.map(v => v * (k ? 1 : 1.18)));
+  if (wd) FL.forEach(L => L.forEach((v, j) => L[j] = v * 1.1));
+  const dirs = wd ? [-11, -4, 3, 10] : k ? [-5, -2, 1, 4] : [-1, 0, 1, 2], bends = k ? [[4, 4, 3], [2, 3, 2], [1, 2, 2], [2, 3, 2]] : [[6, 10, 8], [5, 8, 7], [4, 7, 6], [3, 6, 5]], cols = [sk, sk, sk, sk];
+  [0, 1, 2, 3].forEach(i => digit(chain(KN[i][0], KN[i][1] + 1.2, dirs[i], [1.2].concat(FL[i]), [0].concat(bends[i])), FW[i][0], FW[i][1], cols[i]));
+  /* Daumen: Sattelgelenk nahe am Handgelenk, Mittelhandknochen bildet den Daumenballen, dann zwei Glieder */
+  { const a = wd ? [50, 47, 40] : k ? [42, 40, 33] : [16, 10, 6], P = chain(2.0, -1.2, a[0], k ? [4.4, 2.9, 2.3] : [4.8, 3.6, 2.9], [0, a[1] - a[0], a[2] - a[1]]), M = P[1], I = P[2];
+    if (k) { const r = a[1] * Math.PI / 180, n = [-Math.cos(r), -Math.sin(r)], Mi = [M[0] + n[0] * 1.5, M[1] + n[1] * 1.5], Ii = [I[0] + n[0] * 1.3, I[1] + n[1] * 1.3];
+      const t = Math.max(0, Math.min(1, (4.7 - Mi[0]) / (Ii[0] - Mi[0]))), L = u => [Mi[0] + (Ii[0] - Mi[0]) * u, Mi[1] + (Ii[1] - Mi[1]) * u], C = L(t), E = L(Math.min(1, t + 0.32));
+      g.append(sv('path', { d: `M4.66 ${f(C[1] - 1.3)}Q${f(C[0])} ${f(C[1])} ${f(E[0])} ${f(E[1])}L${f(M[0])} ${f(M[1])}L3.4 ${f(M[1] - 1)}Z`, fill: sk })); }
+    digit(P, k ? [4.3, 3.0, 2.6, 2.1] : [4.6, 3.4, 3.0, 2.5], 0); }
+  return g;
+}
+function person(c, o = {}) {
+  /* Kind von vorn, im selben Bau wie personSide (6,5 Kopflängen); nach außen wie bisher: Füße bei y = 0, Höhe etwa 47.
+     pose(a, l, w): a hebt den rechten Arm zur Seite (0 hängend … 1 „Stopp“ mit offener Hand), l ohne Wirkung (früher Schrittweite), w (−1 … 1) hebt beim Gehen abwechselnd einen Fuß.
+     o.armL, o.armR (linker, rechter Arm im Bild): 'haengen' (Standard), 'locker' (etwas mehr gebeugt), 'tasche' (Hand in der Hosentasche); o.tilt neigt den Kopf (Grad), o.feet stellt die Füße weiter.
+     Der Arm hebt sich über Schulter- und Ellbogenwinkel (nicht auf gerader Linie), damit auch Zwischenstellungen natürlich aussehen. Für ruhiges Stehen a = 0 verwenden.
+     Kleidung: o.top 'tshirt' (Standard), 'lang' (lange Ärmel) oder 'hoodie' (Kapuze, Bauchtasche, Kordeln); o.muster 'streifen', 'balken' oder 'stern' in der Farbe o.c2;
+     o.bottom 'lang' (Standard), 'kurz' (kurze Hose, Socken) oder 'rock'; o.pants, o.shoe, o.sole, o.skin, o.hairC als Farben; o.hair 'lang' oder 'bob'. Mehrere Figuren in einem Bild immer unterschiedlich kleiden.
+     o.hair 'lang'. Arme und Beine sind je ein Zug mit Muskelprofil (Oberschenkel, Knie, Wade; Oberarm, Ellbogen, Unterarm), die Schulterlinie fällt vom Hals ab.
+     Licht von links: jede Form trägt einen weichen Verlauf, keine Umrisslinien. */
+  const { dk, add, f, pt, unit, prof, poly, sides, line, bent, GST, part, ik2, handG } = FK;
+  const g = sv('g'), G = sv('g', { transform: 'scale(.47)' }); g.append(G);
+  const sk = o.skin || '#e8b994', hairC = o.hairC || '#5a3a22', pa = o.pants || '#3d5283', shC = o.shoe || '#4a8ae0', longS = o.top === 'lang' || o.top === 'hoodie', bare = o.bottom === 'kurz' || o.bottom === 'rock', c2 = o.c2 || '#f4f6ff', hairL = dk(hairC, 1.3), hairD = dk(hairC, 0.72);
+  const P = (fill, d = '', o2 = {}) => sv('path', Object.assign({ d, fill }, o2)), ln = (d, col, w, op = 1) => sv('path', { d, style: `fill:none;stroke:${col};stroke-width:${w};stroke-linecap:round;stroke-linejoin:round;opacity:${op}` });
+  /* Verlauf über die ganze Breite einer festen Form (Hemd, Hose): links Lichtsaum, rechts Schatten */
+  const GB = [[0, '#fff', 0], [0.3, '#fff', 0], [0.5, '#060a24', 0], [0.8, '#060a24', 0.1], [1, '#060a24', 0.2]], GL = [[0, '#fff', 0.06], [0.2, '#fff', 0], [0.4, '#060a24', 0], [0.7, '#060a24', 0.08], [1, '#060a24', 0.2]];
+  const mkG = (st, v) => { const e = sv('linearGradient', Object.assign({ id: 'pf' + (GRN++) }, v ? { x1: 0, y1: 0, x2: 0, y2: 1 } : {})); st.forEach(([of, cl, op]) => e.append(sv('stop', { offset: of, 'stop-color': cl, 'stop-opacity': op }))); G.append(e); return `url(#${e.id})`; };
+  const gBody = mkG(GB), gFade = mkG([[0, pa, 1], [0.5, pa, 1], [1, pa, 0]], 1), gDrop = mkG([[0, '#060a24', 0.26], [1, '#060a24', 0]], 1);
+  const solid = (col, d) => sv('g', {}, P(col, d), P(gBody, d));
+  /* Bein: 0 = Hüfte, 0,49 = Knie, 1 = Hosensaum; außen Oberschenkel und Wade, innen schlanker */
+  const lgO = prof([[0, 4.6], [0.12, 4.9], [0.3, 4.5], [0.47, 3.75], [0.55, 3.75], [0.68, 3.95], [0.86, 3.1], [1, 3.0]]), lgI = prof([[0, 4.7], [0.15, 4.4], [0.35, 3.9], [0.47, 3.5], [0.6, 3.6], [0.82, 2.95], [1, 2.9]]);
+  /* Arm: 0 = Schulter, 0,53 = Ellbogen, 1 = Handgelenk */
+  const arO = prof([[0, 3.15], [0.15, 3.3], [0.35, 3.0], [0.52, 2.55], [0.62, 2.7], [0.85, 1.95], [1, 1.62]]), arI = prof([[0, 3.0], [0.3, 2.85], [0.52, 2.45], [0.63, 2.6], [0.86, 1.9], [1, 1.6]]), slO = prof([[0, 3.5], [1, 3.4]]), slI = prof([[0, 3.3], [1, 3.15]]);
+  const shoe = () => sv('g', {}, P(shC, 'M-4.2 -1.3C-4.5 -4.2 -3 -6.9 0 -6.9C3 -6.9 4.5 -4.2 4.2 -1.3Z'), P('rgba(255,255,255,.3)', 'M-3.1 -2.9C-2.7 -4.7 -1.4 -5.7 0 -5.7C1.4 -5.7 2.7 -4.7 3.1 -2.9Q0 -3.9 -3.1 -2.9Z'),
+    P('rgba(6,10,36,.18)', 'M1.9 -6.3C3.6 -5.3 4.5 -3.4 4.2 -1.3H2.6C2.9 -3.1 2.7 -4.9 1.9 -6.3Z'), P(o.sole || '#f2f4f8', 'M-4.35 -1.7H4.35Q4.7 -0.9 4.2 -0.45H-4.2Q-4.7 -0.9 -4.35 -1.7Z'), P('#27304e', 'M-4.2 -0.5H4.2Q4 0 3.5 0H-3.5Q-4 0 -4.2 -0.5Z'));
+  const mkLeg = () => ({ lg: part(bare ? sk : pa, 2, GL), sock: P('#eef1f8'), sh: part(pa, 1, GL), shH: P('rgba(6,10,36,.18)'), shoe: shoe() });
+  const ARM = { haengen: [10.6, -47.6], locker: [11.1, -48.0], tasche: [7.9, -49.6] }, kind = [ARM[o.armL] ? o.armL : 'haengen', ARM[o.armR] ? o.armR : 'haengen'];
+  const mkArm = () => ({ pk: sv('g', { style: 'display:none' }), ar: part(longS ? c : sk, 2), cf: P('rgba(6,10,36,.17)'), wr: sv('circle', { r: 1.6, fill: sk }), hand: handG(sk).rel, sl: part(c), hem: P('rgba(6,10,36,.16)'), cap: sv('circle', { r: 3.45, fill: c }) });
+  const legs = [mkLeg(), mkLeg()], arms = [mkArm(), mkArm()]; arms.forEach((A, k) => { const sg = k ? 1 : -1; A.pk.append(P(dk(pa, 0.93), `M${sg * 5.5} -51.6L${sg * 9.6} -50.5L${sg * 9.6} -45.4Q${sg * 7.4} -44.6 ${sg * 5.5} -45.6Z`), ln(`M${sg * 5.5} -51.6L${sg * 9.6} -50.5`, 'rgba(6,10,36,.45)', 0.5)); }); arms.forEach(A => A.hand.children[1].remove()); const wrist = sv('circle', { r: 1.62, fill: sk }), open = artHand(sv('g'), 'offen', sk);
+  const pelvis = sv('g', {}, P(gFade, 'M-8 -60.5H8C8.9 -57 9.5 -53.4 9.5 -49.6L9.5 -44H-9.5L-9.5 -49.6C-9.5 -53.4 -8.9 -57 -8 -60.5Z'), P(gDrop, 'M-9.2 -51.8Q0 -49.8 9.2 -51.8L9.4 -47.6Q0 -45.6 -9.4 -47.6Z'));
+  /* Hemd: Halsausschnitt, abfallende Schulterlinie, Achsel, Taille, leicht geschwungener Saum */
+  const SHd = 'M-3.5 -83.6Q0 -80.7 3.5 -83.6C5.6 -82.9 7.9 -82 9.6 -81.2C9.9 -78.8 9.7 -76 9.1 -73.8C8.5 -70 7.8 -66 7.7 -62.4C7.7 -58.6 8.6 -55 9.1 -51.6Q0 -49.6 -9.1 -51.6C-8.6 -55 -7.7 -58.6 -7.7 -62.4C-7.8 -66 -8.5 -70 -9.1 -73.8C-9.7 -76 -9.9 -78.8 -9.6 -81.2C-7.9 -82 -5.6 -82.9 -3.5 -83.6Z';
+  const clipS = sv('clipPath', { id: 'pf' + (GRN++) }, P('#000', SHd)), mu = sv('g', { 'clip-path': `url(#${clipS.id})` });
+  if (o.muster === 'streifen') for (let y = -80.4; y < -51; y += 4.5) mu.append(sv('rect', { x: -12, y, width: 24, height: 2, fill: c2, opacity: 0.8 }));
+  if (o.muster === 'balken') mu.append(sv('rect', { x: -12, y: -75, width: 24, height: 5.4, fill: c2, opacity: 0.85 }));
+  if (o.muster === 'stern') mu.append(P(c2, 'M0 -74.4L1 -71.4H4.1L1.6 -69.5L2.5 -66.5L0 -68.3L-2.5 -66.5L-1.6 -69.5L-4.1 -71.4H-1Z', { opacity: 0.9 }));
+  if (o.top === 'hoodie') mu.append(P('rgba(6,10,36,.13)', 'M-5.6 -62H5.6L7.3 -54.2H-7.3Z'), ln('M-5.6 -62H5.6', 'rgba(6,10,36,.22)', 0.5), ln('M-1.5 -82.4L-1.9 -76M1.5 -82.4L1.9 -76', c2, 0.55), ln('M-8.9 -52.9Q0 -50.9 8.9 -52.9', 'rgba(6,10,36,.16)', 1.7));
+  const shirt = sv('g', {}, clipS, P(c, SHd), mu, P(gBody, SHd)), collar = ln('M-3.5 -83.6Q0 -80.7 3.5 -83.6', dk(c, 0.78), 0.8), hemS = ln('M-8.95 -52.3Q0 -50.3 8.95 -52.3', 'rgba(6,10,36,.2)', 0.55);
+  const hood = o.top === 'hoodie' ? P(dk(c, 0.8), 'M-6.6 -83.9C-5.9 -88.4 -3.8 -90.2 0 -90.2C3.8 -90.2 5.9 -88.4 6.6 -83.9C4.6 -81.2 -4.6 -81.2 -6.6 -83.9Z') : sv('g');
+  const SKd = 'M-9.3 -53.6H9.3C10.1 -47 11 -40.4 12 -34Q0 -31.6 -12 -34C-11 -40.4 -10.1 -47 -9.3 -53.6Z', skirt = o.bottom === 'rock' ? sv('g', {}, P(pa, SKd), P(gBody, SKd), ln('M-11.9 -34.6Q0 -32.2 11.9 -34.6', 'rgba(6,10,36,.2)', 0.55)) : sv('g');
+  const pit = sv('g');
+  const neck = sv('g', {}, P(dk(sk, 0.93), 'M-3.1 -89V-83.2C-1.9 -80.5 1.9 -80.5 3.1 -83.2V-89Z'), P('rgba(90,45,25,.24)', 'M-3.1 -89V-86.2Q0 -83.8 3.1 -86.2V-89Z'));
+  /* Kopf: etwas größer gezeichnet (Kinn bleibt an seiner Stelle); Haar mit Fülle am Scheitel und Glanz, Augen mit Lichtpunkt, Brauen, Wangenrot */
+  const head = sv('g', { transform: `rotate(${o.tilt || 0} 0 -84.6) translate(0 -84.6) scale(1.08) translate(0 84.6)` }), lang = o.hair === 'lang' || o.hair === 'bob';
+  if (o.hair === 'bob') head.append(P(hairC, 'M-6.3 -94C-7.5 -90.6 -7.5 -87.8 -6.9 -85.4C-5.8 -84.3 -4.2 -84.5 -3.3 -85.6H3.3C4.2 -84.5 5.8 -84.3 6.9 -85.4C7.5 -87.8 7.5 -90.6 6.3 -94Z'), P('rgba(6,10,36,.18)', 'M3.3 -85.6C4.2 -84.5 5.8 -84.3 6.9 -85.4C7.5 -87.8 7.5 -90.6 6.3 -94C6 -90.6 5 -87.6 3.3 -85.6Z'));
+  else if (lang) head.append(P(hairC, 'M-6.2 -94C-7.6 -89 -7.5 -83.4 -6.5 -79C-5.3 -77.9 -3.7 -78.3 -3 -79.9C-3.4 -82 -3.4 -84 -3.1 -86H3.1C3.4 -84 3.4 -82 3 -79.9C3.7 -78.3 5.3 -77.9 6.5 -79C7.5 -83.4 7.6 -89 6.2 -94Z'),
+    P('rgba(6,10,36,.2)', 'M3.1 -86C3.4 -84 3.4 -82 3 -79.9C3.7 -78.3 5.3 -77.9 6.5 -79C7.5 -83.4 7.6 -89 6.2 -94C6 -90 5.2 -87.4 3.1 -86Z'), ln('M-5.6 -90C-6 -86.4 -5.8 -83 -5 -80M5.4 -90C5.9 -86.6 5.7 -83.2 4.9 -80.2', hairL, 0.3, 0.55));
+  head.append(sv('ellipse', { cx: -5.8, cy: -92, rx: 0.8, ry: 1.4, fill: dk(sk, 0.92) }), sv('ellipse', { cx: 5.8, cy: -92, rx: 0.8, ry: 1.4, fill: dk(sk, 0.84) }),
+    P(sk, 'M0 -100C3.4 -100 5.7 -97.4 5.7 -93.4C5.7 -91.2 5.2 -89.2 4.3 -87.6C3.3 -85.8 1.7 -84.6 0 -84.6C-1.7 -84.6 -3.3 -85.8 -4.3 -87.6C-5.2 -89.2 -5.7 -91.2 -5.7 -93.4C-5.7 -97.4 -3.4 -100 0 -100Z'),
+    P('rgba(120,60,30,.13)', 'M3.6 -99C5 -97.8 5.7 -95.8 5.7 -93.4C5.7 -91.2 5.2 -89.2 4.3 -87.6C3.3 -85.8 1.7 -84.6 0 -84.6C2.4 -86.4 3.8 -89.6 3.9 -93C3.95 -95.2 3.9 -97.2 3.6 -99Z'),
+    sv('ellipse', { cx: -3.2, cy: -89.7, rx: 1.25, ry: 0.8, fill: '#f08a7a', opacity: 0.22 }), sv('ellipse', { cx: 3.1, cy: -89.7, rx: 1.2, ry: 0.8, fill: '#f08a7a', opacity: 0.2 }));
+  if (lang) head.append(P(hairC, 'M-6.05 -91.4C-7 -98.9 -3.4 -101.6 0 -101.6C3.6 -101.6 7 -99.1 6.05 -91.6C5.5 -95 4 -96.9 1.9 -97.3C-0.8 -96 -4.4 -95.1 -6.05 -91.4Z'),
+    P(hairL, 'M-4.9 -98.3C-3 -100.6 0.4 -101.1 3.2 -100.3C0.4 -100.1 -2.4 -99 -4 -97.1Z', { opacity: 0.4 }), ln('M1.6 -97.6C-0.6 -96.6 -3.6 -95.6 -5.4 -93.2', hairD, 0.3, 0.6));
+  else head.append(P(hairC, 'M-6 -92.3C-6.9 -99 -3.4 -101.5 0.2 -101.5C3.8 -101.5 6.9 -99.1 6 -92.5C5.6 -94.7 4.8 -96.3 3.5 -97.1C1.2 -95.7 -2.6 -95 -5 -95.7C-5.6 -94.7 -5.9 -93.5 -6 -92.3Z'),
+    P(hairL, 'M-4.7 -98.3C-2.8 -100.5 0.4 -101 3.2 -100.3C0.4 -100.1 -2.2 -99 -3.8 -97.2Z', { opacity: 0.4 }), ln('M3.2 -97.4C1 -96.2 -2.4 -95.6 -4.8 -96.2M4.6 -98.6C2.6 -99.6 -0.4 -99.6 -2.6 -98.6', hairD, 0.3, 0.6));
+  head.append(ln('M-3.3 -93.75Q-2.2 -94.3 -1.2 -93.85M1.2 -93.85Q2.2 -94.3 3.3 -93.75', hairD, 0.42), sv('ellipse', { cx: -2.2, cy: -92.05, rx: 0.6, ry: 0.8, fill: '#2e211a' }), sv('ellipse', { cx: 2.2, cy: -92.05, rx: 0.6, ry: 0.8, fill: '#2e211a' }),
+    sv('circle', { cx: -2.0, cy: -92.35, r: 0.2, fill: '#fff' }), sv('circle', { cx: 2.4, cy: -92.35, r: 0.2, fill: '#fff' }),
+    P('rgba(120,60,30,.22)', 'M-0.2 -90.9C0.5 -90.1 0.7 -89.6 0.1 -89.3C-0.3 -89.2 -0.6 -89.4 -0.6 -89.6C-0.1 -89.6 0 -90.1 -0.2 -90.9Z'), ln('M-1.5 -88Q0 -87 1.5 -88', '#a2584a', 0.42));
+  const legEls = Lg => bare ? [Lg.lg, Lg.sock, Lg.shoe].concat(o.bottom === 'kurz' ? [Lg.sh, Lg.shH] : []) : [Lg.shoe, Lg.lg], armEls = A => longS ? [A.wr, A.hand, A.ar, A.cf, A.pk, A.cap] : [A.ar, A.wr, A.hand, A.pk, A.cap, A.sl, A.hem];
+  G.append(...legEls(legs[0]), ...legEls(legs[1]), pelvis, skirt, ...armEls(arms[0]), ...armEls(arms[1]), wrist, open, hood, neck, shirt, pit, collar, hemS, head);
+  g.pose = (a = 0, l = 0, w = 0) => {
+    a = a * a * (3 - 2 * a);
+    [-1, 1].forEach((sg, k) => { const r = Math.max(0, sg * w), Lg = legs[k], fw = o.feet || 0, H = [sg * 4.9, -49.4], K = [sg * (4.75 + fw * 0.5), -27 - 2.4 * r], B = [sg * (4.6 + fw), -4.4 - 3.6 * r], [C, T] = bent(H, K, B, 3.4), slim = fn => bare ? t2 => fn(t2) * lerp(1, 0.84, Math.min(1, t2 / 0.42)) : fn, [R, L] = sides(C, T, slim(sg > 0 ? lgO : lgI), slim(sg > 0 ? lgI : lgO), false);
+      Lg.lg.set(L, R, [0, 15, 30], C);
+      if (bare) { Lg.sock.setAttribute('d', poly([L[26], L[30], R[30], R[26]])); if (o.bottom === 'kurz') { const wide = fn => t2 => fn(t2) + 0.35, [R2, L2] = sides(C, T, wide(sg > 0 ? lgO : lgI), wide(sg > 0 ? lgI : lgO), false); Lg.sh.set(L2.slice(0, 13), R2.slice(0, 13)); Lg.shH.setAttribute('d', poly([L2[11], L2[12], R2[12], R2[11]])); } } Lg.shoe.setAttribute('transform', `translate(${f(B[0] + sg * 0.8)} ${f(B[1] + 4.4)}) rotate(${sg * -7}) scale(1.08)`); });
+    [-1, 1].forEach((sg, k) => { const up = sg > 0 ? a : 0, Ar = arms[k], S = [sg * 9.5, -77.9], bs = ARM[kind[k]], E0 = ik2(S, [sg * bs[0], bs[1]], 16.2, 14.2, -sg), W0 = add(E0, unit(E0, [sg * bs[0], bs[1]]), 14.2);
+      /* Winkel von der Senkrechten nach außen: Oberarm und Unterarm; „Stopp“ = Oberarm 50°, Unterarm 172° (fast senkrecht nach oben) */
+      const t1 = lerp(Math.atan2(sg * (E0[0] - S[0]), E0[1] - S[1]), 50 * Math.PI / 180, up), t2 = lerp(Math.atan2(sg * (W0[0] - E0[0]), W0[1] - E0[1]), 172 * Math.PI / 180, up);
+      const E = add(S, [sg * Math.sin(t1), Math.cos(t1)], 16.2), u = [sg * Math.sin(t2), Math.cos(t2)], W = add(E, u, 14.2), us = unit(S, E), inP = kind[k] === 'tasche' && up < 0.06;
+      { const [C, T] = bent(S, E, W, 6.5), wd = fn => longS ? t2 => fn(t2) + 0.42 : fn, [R, L] = sides(C, T, wd(sg > 0 ? arO : arI), wd(sg > 0 ? arI : arO), false), fl = R[15][0] + R[15][1] < L[15][0] + L[15][1]; Ar.ar.set(fl ? R : L, fl ? L : R, [0, 15, 30], C); if (longS) Ar.cf.setAttribute('d', poly([L[28], L[30], R[30], R[28]])); }
+      Ar.cap.setAttribute('cx', f(S[0])); Ar.cap.setAttribute('cy', f(S[1])); if (!longS) { const [C, T] = line(add(S, us, 0.4), add(S, us, 8.2), 6), [R, L] = sides(C, T, sg > 0 ? slO : slI, sg > 0 ? slI : slO, false); Ar.sl.set(L, R); Ar.hem.setAttribute('d', poly([L[5], L[6], R[6], R[5]])); }
+      const op = up > 0.5; Ar.hand.style.display = op || inP ? 'none' : ''; Ar.pk.style.display = inP ? '' : 'none'; /* hängende Hand: von vorn schmaler gesehen und leicht zum Oberschenkel gedreht */
+      Ar.wr.setAttribute('cx', f(W[0])); Ar.wr.setAttribute('cy', f(W[1])); Ar.hand.setAttribute('transform', `translate(${pt(add(W, u, -0.3))}) rotate(${f(Math.atan2(-u[0], u[1]) * 180 / Math.PI + sg * 7)}) scale(${-sg * 0.86} 0.97)`);
+      if (sg > 0) { wrist.style.display = open.style.display = op ? '' : 'none'; wrist.setAttribute('cx', f(W[0])); wrist.setAttribute('cy', f(W[1])); /* offene Hand in der Achse des Unterarms: kein Knick am Handgelenk */
+        open.setAttribute('transform', `translate(${pt(add(W, u, -0.5))}) rotate(${f(Math.atan2(u[0], -u[1]) * 180 / Math.PI)}) scale(-0.56 0.56)`); } });
+  };
   g.pose(0); return g;
+}
+/* Werkzeuge für die Menschenfiguren: glatte Breitenprofile, Züge über zwei Knochen, Flächen mit weichem Verlauf quer zur Form */
+const FK = (() => {
+  const dk = (hex, k) => '#' + [1, 3, 5].map(i => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('');
+  const DEG = Math.PI / 180, dir = a => [Math.sin(a * DEG), -Math.cos(a * DEG)], add = (p, q, k = 1) => [p[0] + q[0] * k, p[1] + q[1] * k], f = v => v.toFixed(2), pt = p => f(p[0]) + ' ' + f(p[1]);
+  const unit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  /* Breitenprofil als glatte Kurve durch die Stützpunkte (kubisch, ohne Stufen), damit die Umrisse fließen */
+  const prof = K => { const n = K.length, m = K.map((k, i) => i === 0 ? (K[1][1] - K[0][1]) / (K[1][0] - K[0][0]) : i === n - 1 ? (K[n - 1][1] - K[n - 2][1]) / (K[n - 1][0] - K[n - 2][0]) : (K[i + 1][1] - K[i - 1][1]) / (K[i + 1][0] - K[i - 1][0]));
+    return t => { if (t <= K[0][0]) return K[0][1]; if (t >= K[n - 1][0]) return K[n - 1][1]; let i = 1; while (K[i][0] < t) i++; const h = K[i][0] - K[i - 1][0], u = (t - K[i - 1][0]) / h, u2 = u * u, u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * K[i - 1][1] + (u3 - 2 * u2 + u) * h * m[i - 1] + (-2 * u3 + 3 * u2) * K[i][1] + (u3 - u2) * h * m[i]; }; };
+  const poly = P => 'M' + P.map(pt).join('L') + 'Z';
+  const sides = (C, T, fr, bk, up) => { const F = [], B = [], NN = [], n = C.length; for (let i = 0; i < n; i++) { const a = C[Math.max(i - 1, 0)], b = C[Math.min(i + 1, n - 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nn = up ? [-dy / l, dx / l] : [dy / l, -dx / l]; NN.push(nn); F.push(add(C[i], nn, fr(T[i]))); B.push(add(C[i], nn, -bk(T[i]))); } return [F, B, NN]; };
+  const line = (A, B, n = 10) => { const C = [], T = []; for (let i = 0; i <= n; i++) { C.push([lerp(A[0], B[0], i / n), lerp(A[1], B[1], i / n)]); T.push(i / n); } return [C, T]; };
+  /* Zwei Knochen als ein Zug: die Mittellinie läuft am Gelenk im Bogen, T zählt entlang der Knochen (Gelenk immer bei l1 / (l1 + l2)) */
+  const bent = (A, K, B, r, n = 10) => { const u1 = unit(A, K), u2 = unit(K, B), l1 = Math.hypot(K[0] - A[0], K[1] - A[1]), l2 = Math.hypot(B[0] - K[0], B[1] - K[1]); r = Math.min(r, l1 * 0.45, l2 * 0.45); const K0 = add(K, u1, -r), K1 = add(K, u2, r), C = [], D = [];
+    for (let i = 0; i <= n; i++) { C.push([lerp(A[0], K0[0], i / n), lerp(A[1], K0[1], i / n)]); D.push((l1 - r) * i / n); }
+    for (let i = 1; i < n; i++) { const t = i / n, a0 = (1 - t) * (1 - t), a1 = 2 * t * (1 - t), a2 = t * t; C.push([a0 * K0[0] + a1 * K[0] + a2 * K1[0], a0 * K0[1] + a1 * K[1] + a2 * K1[1]]); D.push(l1 - r + 2 * r * t); }
+    for (let i = 0; i <= n; i++) { C.push([lerp(K1[0], B[0], i / n), lerp(K1[1], B[1], i / n)]); D.push(l1 + r + (l2 - r) * i / n); }
+    return [C, D.map(v => v / (l1 + l2))]; };
+  const band = (F, B, k0, k1) => poly(F.map((p, i) => [lerp(p[0], B[i][0], k0), lerp(p[1], B[i][1], k0)]).concat(F.map((p, i) => [lerp(p[0], B[i][0], k1), lerp(p[1], B[i][1], k1)]).reverse()));
+  /* Weiche Formschattierung als Verlauf quer zur Form: vorn ein Lichtsaum, zur Rückseite hin dunkler. Jeder Abschnitt (Knochen) hat einen eigenen Verlauf, die Grundfläche bleibt ein Zug. */
+  const GST = [[0, '#fff', 0.12], [0.2, '#fff', 0], [0.36, '#060a24', 0], [0.62, '#060a24', 0.07], [0.82, '#060a24', 0.14], [1, '#060a24', 0.22]];
+  const sa = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; e.setAttribute(k, v); } };
+  const part = (col, ns = 1, st = GST) => { const G = sv('g'), a = sv('path', { fill: col }), gr = [], ov = []; G.append(a); G.gid = [];
+    for (let k = 0; k < ns; k++) { const id = 'ps' + (GRN++), e = sv('linearGradient', { id, gradientUnits: 'userSpaceOnUse' }); st.forEach(([of, cl, op]) => e.append(sv('stop', { offset: of, 'stop-color': cl, 'stop-opacity': op }))); const q = sv('path', { fill: `url(#${id})` }); gr.push(e); ov.push(q); G.gid.push(id); G.append(e, q); }
+    G.gr = gr; G.set = (F, B, cut, C) => { sa(a, 'd', poly(F.concat(B.slice().reverse()))); const n = F.length, cs = cut || Array.from({ length: ns + 1 }, (_, k) => Math.round(k * (n - 1) / ns));
+      for (let k = 0; k < ns; k++) { const i0 = cs[k], i1 = cs[k + 1], m = (i0 + i1) >> 1, e = gr[k]; let p1 = F[m], p2 = B[m];
+        if (C) { const j = cs[1], u = unit(F[m], B[m]); p1 = add(C[m], u, -Math.hypot(F[j][0] - C[j][0], F[j][1] - C[j][1])); p2 = add(C[m], u, Math.hypot(B[j][0] - C[j][0], B[j][1] - C[j][1])); }
+        sa(e, 'x1', f(p1[0])); sa(e, 'y1', f(p1[1])); sa(e, 'x2', f(p2[0])); sa(e, 'y2', f(p2[1])); sa(ov[k], 'd', poly(F.slice(i0, i1 + 1).concat(B.slice(i0, i1 + 1).reverse()))); } }; return G; };
+  const mixc = (hex, col, al) => { const A = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16)), q = col === '#fff' ? [255, 255, 255] : [6, 10, 36]; return '#' + A.map((v, k) => Math.round(v + (q[k] - v) * al).toString(16).padStart(2, '0')).join(''); };
+  const ik2 = (P, Q, l1, l2, sgn) => { const dx = Q[0] - P[0], dy = Q[1] - P[1], d = Math.min(Math.hypot(dx, dy), l1 + l2 - 1e-3), a = Math.atan2(dy, dx), b = a + sgn * Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))); return [P[0] + l1 * Math.cos(b), P[1] + l1 * Math.sin(b)]; };
+  /* Hand im Profil in wahrer Größe (Länge etwa 9,5): Handgelenk bei 0,0, Finger nach +y, vorn (+x) der Daumen. Locker hängend und offen (zum Fangen, Handfläche nach +x). Keine Linien: Hand und Daumen überlappen in derselben Farbe. */
+  const handG = col => { const G = sv('g'), P = (d, fl = col) => sv('path', { d, fill: fl });
+    G.rel = sv('g', {}, P('M-1.65 -0.6C-1.9 0.8 -2.2 2.2 -2.2 3.6C-2.2 5 -2 6.4 -1.75 7.3C-1.55 7.95 -0.95 7.9 -0.85 7.3C-0.75 8.5 -0.25 9.1 0.2 9.05C0.6 9 0.75 8.5 0.7 8C1 9 1.5 9.3 1.9 9.1C2.3 8.9 2.3 8.2 2.15 7.5C2.5 7.9 2.95 7.7 2.9 7.1C2.75 5.8 2.3 4.6 2.1 3.4C1.95 2.2 1.9 0.8 1.7 -0.6Z'),
+      P('M-1.65 -0.6C-1.9 0.8 -2.2 2.2 -2.2 3.6C-2.2 5 -2 6.4 -1.75 7.3C-1.6 7.8 -1.2 7.9 -0.95 7.6C-1.2 6.2 -1.3 4.6 -1.2 3.2C-1.1 1.9 -0.9 0.6 -0.8 -0.6Z', 'rgba(6,10,36,.13)'),
+      P('M0.9 0.2C1.9 0.5 2.7 1.4 2.95 2.6C3.15 3.6 3.2 4.7 3 5.5C2.85 6.05 2.25 6.1 2.05 5.6C1.8 4.8 1.7 4 1.4 3.2C1.1 2.4 0.7 1.4 0.9 0.2Z'));
+    G.open = sv('g', { style: 'display:none' }, P('M-1.6 -0.6C-1.9 1 -2 2.8 -1.8 4.6C-1.6 6.4 -1 8.2 0.1 9.5C0.8 10.3 1.9 10.6 2.5 10.1C3 9.7 2.7 9 2.1 8.4C1.4 7.6 1 6.4 1 5.2C1 3.2 1.5 1.2 1.6 -0.6Z'),
+      P('M-1.6 -0.6C-1.9 1 -2 2.8 -1.8 4.6C-1.6 6.4 -1 8.2 0.1 9.5C0.5 9.95 1 10.25 1.5 10.35C0.3 9 -0.5 7 -0.75 5C-0.95 3.2 -0.9 1.2 -0.7 -0.6Z', 'rgba(6,10,36,.13)'),
+      P('M0.8 0.1C1.9 0.5 3 1.3 3.8 2.3C4.4 3 4.9 3.9 4.5 4.3C4.1 4.7 3.4 4.3 2.9 3.8C2.2 3.2 1.5 2.9 0.9 2.9Z'));
+    G.append(G.rel, G.open); return G; };
+  return { dk, DEG, dir, add, f, pt, unit, prof, poly, sides, line, bent, band, GST, sa, part, mixc, ik2, handG };
+})();
+/* Kind von der Seite (Blick nach +x), anatomisch gebaut: Höhe 100 Einheiten (6,5 Kopflängen), Füße bei y = 0.
+   Skelett: Hüfte, Knie, Knöchel, drei Wirbelsäulenabschnitte, Schulter, Ellbogen, Handgelenk. Umrisse mit Muskelprofil
+   (Gesäß, Oberschenkel, Wade, Brust, Schulterblatt), zweistufige Schattierung statt Umrisslinien, Kopf im echten Profil.
+   pose({ hip, sp: [a1, a2, a3] (Grad nach vorn), neck, head, ankleF, ankleB, wristF, wristB, openF }) gibt die Gelenkpunkte zurück
+   (H, L, T, N, S, EF, WF, WB, HC, KF, tipF, cup, spine = Rumpfmitte, canal = Wirbelkanal bis zur Schädelbasis, hp = Kopfkoordinaten → Figur).
+   Ebenen zum Einfügen von Gegenständen: gBack (ferner Arm, fernes Bein), gTorso, gLegs (nahes Bein), gHead, gArm (naher Arm).
+   anatomy(J) legt Wirbelsäule, Rückenmark und Gehirn durchscheinend darüber, biceps(J, k) den Armbeuger. o.hair 'zopf' = Pferdeschwanz. */
+function personSide(c, o = {}) {
+  const g = sv('g'), sk = o.skin || '#e8b994', hairC = o.hairC || '#4a2e1c', pa = o.pants || '#3d5283', shC = o.shoe || '#4a8ae0';
+  const { dk, DEG, dir, add, f, pt, unit, prof, poly, sides, line, bent, band, GST, sa, part, mixc, ik2, handG } = FK;
+  /* Profile: halbe Tiefen vorn/hinten. Rumpf: 0 = unter der Hüfte … 35 = Halsansatz */
+  const TF = prof([[0, 5.2], [3, 5.5], [9, 5.6], [16, 5.9], [22, 6.6], [27, 6.3], [31, 4.9], [35, 3.3]]), TB = prof([[0, 6.0], [3, 5.9], [11, 4.5], [18, 4.9], [24, 5.5], [29, 5.1], [32, 4.3], [35, 3.5]]);
+  /* Bein: 0 = Hüfte, 0,486 = Knie, 1 = Hosensaum. Vorn Oberschenkel, Kniescheibe, Schienbein; hinten Gesäß, Kniekehle, Wade */
+  const lgF = prof([[0, 5.3], [0.1, 5.5], [0.3, 4.95], [0.43, 4.25], [0.5, 4.2], [0.58, 3.75], [0.76, 3.4], [1, 3.45]]), lgB = prof([[0, 5.9], [0.07, 6.25], [0.2, 5.6], [0.4, 4.55], [0.5, 4.1], [0.62, 4.75], [0.74, 4.5], [0.9, 3.75], [1, 3.7]]);
+  /* Arm: 0 = Schulter, 0,532 = Ellbogen, 1 = Handgelenk. Vorn Armbeuger, hinten Armstrecker, Unterarm zum Handgelenk schmal */
+  const arF = prof([[0, 2.9], [0.12, 3.1], [0.28, 3.15], [0.46, 2.6], [0.54, 2.55], [0.65, 2.7], [0.86, 2.0], [1, 1.75]]), arB = prof([[0, 3.2], [0.15, 3.15], [0.35, 2.85], [0.5, 2.5], [0.58, 2.5], [0.7, 2.4], [0.88, 1.85], [1, 1.65]]);
+  const slF = prof([[0, 3.75], [1, 3.65]]), slB = prof([[0, 3.9], [1, 3.5]]), pvF = prof([[0, 5.3], [1, 5.5]]), pvB = prof([[0, 6.2], [0.5, 5.6], [1, 4.7]]), nkF = prof([[0, 3.5], [0.45, 3.1], [1, 3.2]]), nkB = prof([[0, 3.9], [0.4, 3.5], [1, 3.5]]);
+  /* Turnschuh von der Seite: Knöchel bei 0,−5,5; Schaft, Zehenkappe, weiße Zwischensohle, dunkle Laufsohle */
+  const shoeG = col => sv('g', {}, sv('path', { d: 'M-4.5 -1.5C-5.1 -3.6 -5 -6.2 -4.1 -8C-3.3 -8.5 -2.5 -8.1 -2.1 -7.4H2.3C3.3 -5.8 5.4 -4.7 8 -4C10.3 -3.4 11.9 -2.6 12.1 -1.5Z', fill: col }),
+    sv('path', { d: 'M-4.5 -1.5C-5.1 -3.6 -5 -6.2 -4.1 -8C-3.5 -8.4 -2.9 -8.2 -2.5 -7.8C-3.3 -5.8 -3.3 -3.4 -2.7 -1.5Z', fill: 'rgba(6,10,36,.2)' }),
+    sv('path', { d: 'M8.3 -3.9C10.4 -3.3 11.9 -2.6 12.1 -1.5H7.3C7.2 -2.5 7.6 -3.4 8.3 -3.9Z', fill: 'rgba(255,255,255,.3)' }),
+    sv('path', { d: 'M-2.6 -3.3C0.4 -4.2 3.6 -3.6 6.8 -1.5H4.9C2.4 -2.9 0 -3.2 -2.6 -2.5Z', fill: 'rgba(255,255,255,.34)' }),
+    sv('path', { d: 'M3.7 -6L5 -4.9M5.1 -5.4L6.4 -4.4M6.5 -4.8L7.7 -4', style: 'fill:none;stroke:#fff;stroke-width:.38;stroke-linecap:round;opacity:.75' }),
+    sv('path', { d: 'M-4.8 -1.7H12.1C12.6 -1.2 12.4 -0.5 11.7 -0.45H-4.2C-4.9 -0.5 -5.1 -1.1 -4.8 -1.7Z', fill: '#f2f4f8' }), sv('path', { d: 'M-4.5 -0.6H12C11.9 -0.2 11.5 0 11 0H-3.8C-4.2 0 -4.5 -0.2 -4.5 -0.6Z', fill: '#27304e' }));
+  const mkLeg = far => { const col = far ? dk(pa, 0.78) : pa; return { lg: part(col, 2), shoe: shoeG(far ? dk(shC, 0.78) : shC) }; };
+  const mkArm = far => { const s = far ? dk(sk, 0.84) : sk, sc = far ? dk(c, 0.78) : c; return { ar: part(s, 2), hand: handG(s), sl: part(sc), hem: sv('path', { fill: 'rgba(6,10,36,.16)' }), cap: sv('circle', { r: 3.9, fill: sc }) }; };
+  const legB = mkLeg(true), legF = mkLeg(false), armB = mkArm(true), armF = mkArm(false), torso = part(c, 4), collar = sv('path', { fill: dk(c, 0.8) }), pelvis = part(pa), hemG = sv('linearGradient', { id: 'ps' + (GRN++), gradientUnits: 'userSpaceOnUse' }), hemP = sv('path', { fill: `url(#${hemG.id})` }), hemL = sv('path', { fill: 'rgba(6,10,36,.2)' }), butt = sv('circle', { r: 5.8, fill: dk(pa, 0.84) }), buttB = sv('circle', { r: 5.6, fill: dk(pa, 0.7) }), neck = part(dk(sk, 0.94));
+  /* Kopf im Profil, Mitte bei 0,0, Höhe etwa 16: Stirn, kleine Nase, Lippen, weiches Kinn; Auge mit Lid, Braue; Ohr; Haar mit Scheitel und Glanz */
+  GST.forEach(([of, cl, op]) => hemG.append(sv('stop', { offset: of, 'stop-color': mixc(c, cl, op) })));
+  const head = sv('g'), hd = sv('g', { transform: 'scale(1.05)' }), P = (d, fill, o2 = {}) => sv('path', Object.assign({ d, fill }, o2)), ln = (d, col, w, op = 1) => sv('path', { d, style: `fill:none;stroke:${col};stroke-width:${w};stroke-linecap:round;stroke-linejoin:round;opacity:${op}` });
+  const zopf = o.hair === 'zopf', hairL = dk(hairC, 1.28), hairD = dk(hairC, 0.72);
+  if (zopf) hd.append(P('M-6.6 -3.9C-9.4 -3.9 -11.4 -0.6 -11.1 3.4C-10.95 5.6 -10.3 7.6 -9.3 8.9C-8.7 9.6 -8 9.2 -8.1 8.3C-8.4 5.6 -8 2.6 -6.6 0.2C-5.8 -1.2 -5.6 -2.8 -6.6 -3.9Z', hairC), P('M-9.9 -1.4C-10.6 1 -10.5 4 -9.7 6.6C-9.9 4 -9.6 1.4 -8.6 -0.8Z', hairL, { opacity: 0.5 }));
+  hd.append(P('M0.5 -7.7C3.4 -7.8 5.5 -6.2 5.95 -3.9C6.05 -3.2 6 -2.7 5.8 -2.2C5.75 -1.7 5.9 -1.2 6.2 -0.7C6.6 0 7.15 0.7 7.5 1.25C7.75 1.65 7.5 2.15 6.9 2.2C6.6 2.2 6.35 2.25 6.2 2.4C6.2 2.8 6.6 3 6.65 3.4C6.7 3.75 6.3 3.85 5.95 3.9C6.3 4 6.5 4.45 6.2 4.8C5.85 5.05 5.6 5.2 5.7 5.6C5.95 6.3 5.6 7.1 4.6 7.45C3.4 7.8 1.6 7.1 0.3 6.3C-0.7 5.7 -1.3 4.8 -1.6 3.8C-2.6 5 -4.4 4.8 -5.6 3.8C-7 2.4 -7.6 -0.2 -7.35 -2.3C-6.9 -5.6 -3.5 -7.7 0.5 -7.7Z', sk),
+    /* Schatten unter dem Kiefer, Wangenrot, Lippen */
+    P('M0.3 6.3C-0.7 5.7 -1.3 4.8 -1.6 3.8C-0.3 4.9 1.6 5.9 3.4 6.4C4.2 6.65 5 6.6 5.6 6.2C5.6 6.8 5.2 7.25 4.6 7.45C3.4 7.8 1.6 7.1 0.3 6.3Z', 'rgba(120,60,30,.2)'),
+    sv('ellipse', { cx: 3.5, cy: 2.5, rx: 1.6, ry: 1.05, fill: '#f08a7a', opacity: 0.2 }),
+    P('M6.65 3.4C6.7 3.75 6.3 3.85 5.95 3.9C6.3 4 6.5 4.45 6.2 4.8C5.8 4.7 5.45 4.3 5.35 3.9C5.6 3.55 6.1 3.3 6.65 3.4Z', '#c9756a', { opacity: 0.55 }),
+    ln('M5.95 3.9Q5.3 4 4.85 3.7', '#a2584a', 0.36), ln('M6.5 2.05Q6.85 1.8 7.1 1.95', '#9a5a40', 0.3, 0.6),
+    /* Auge im Profil: Lederhaut, Iris, Lichtpunkt, Lidrand; Braue */
+    P('M3.5 -1.1C3.9 -1.75 4.75 -1.95 5.35 -1.5C5.25 -1 4.85 -0.7 4.3 -0.72C3.95 -0.75 3.68 -0.88 3.5 -1.1Z', '#f6f1ea'),
+    sv('ellipse', { cx: 4.85, cy: -1.3, rx: 0.48, ry: 0.56, fill: o.eye || '#4a3222' }), sv('circle', { cx: 4.95, cy: -1.32, r: 0.24, fill: '#17100c' }), sv('circle', { cx: 5.05, cy: -1.5, r: 0.14, fill: '#fff' }),
+    ln('M3.38 -1.15C3.85 -1.9 4.8 -2.12 5.48 -1.58', '#2e211a', 0.36), ln('M3.5 -2.8C4.3 -3.32 5.2 -3.32 5.85 -2.86', hairD, 0.5),
+    /* Ohr */
+    P('M0.7 -0.5C-0.3 -1.1 -1.5 -0.6 -1.6 0.7C-1.7 1.8 -1.25 2.9 -0.55 3.2C0 3.35 0.3 2.9 0.3 2.4C0.5 1.5 1 0.5 0.7 -0.5Z', dk(sk, 0.93)), P('M0.2 0C-0.45 -0.35 -1 0.1 -1 0.8C-1 1.5 -0.7 2.1 -0.3 2.3C-0.25 1.6 -0.4 0.9 0.2 0Z', dk(sk, 0.76)));
+  /* Haar zum Pferdeschwanz gebunden: bedeckt den ganzen Hinterkopf bis zum Haaransatz im Nacken (Norbert, 12.12.2026: „Sie hat am Hinterkopf keine Haare“) */
+  if (zopf) hd.append(P('M5.35 -5.9C4 -5.5 3.1 -4.6 2.7 -3.4C2.4 -2.5 2.4 -1.5 2.2 -0.6L1.3 -0.6C0.6 -1.4 -0.6 -1.5 -1.3 -0.7C-1.7 0.2 -1.8 1.4 -2.1 2.6C-2.2 3.5 -2.4 4.3 -2.8 5C-3.9 5.3 -5.1 4.8 -6 4C-7.4 2.6 -8 -0.1 -7.7 -2.4C-7.2 -6.2 -3.8 -8.5 0.6 -8.45C2.9 -8.4 4.9 -7.5 5.35 -5.9Z', hairC),
+    P('M-2.8 5C-3.9 5.3 -5.1 4.8 -6 4C-6.8 3.2 -7.3 2 -7.6 0.8C-6.2 2.5 -4.3 3.4 -2.3 3.5C-2.4 4 -2.6 4.6 -2.8 5Z', hairD, { opacity: 0.5 }),
+    P('M-6.4 -4.6C-4 -7.4 -0.2 -8 3.2 -7.2C0.2 -7 -3 -5.8 -5.2 -3.2Z', hairL, { opacity: 0.45 }), ln('M4.6 -6C1.6 -6.2 -2.6 -5 -6 -2.6M2.6 -3.6C0 -3.6 -3 -2.8 -5.6 -1M-2.3 1.2C-3.8 0.6 -5.2 -0.6 -6.2 -2.2M-2.6 3.6C-4.4 2.8 -5.9 1 -6.7 -1.6', hairD, 0.3, 0.7),
+    sv('ellipse', { cx: -6.7, cy: -3.2, rx: 0.85, ry: 1.25, fill: '#ff8a7a', transform: 'rotate(-20 -6.7 -3.2)' }));
+  else hd.append(P('M5.8 -4.85C4.6 -4.6 3.6 -4 3 -3C2.6 -2.2 2.5 -1.2 2.3 -0.4L1.3 -0.55C0.6 -1.35 -0.6 -1.5 -1.3 -0.7C-1.8 0.4 -1.9 2 -2.2 3.4C-2.6 4.4 -3.4 5 -4.4 4.9C-5.4 4.6 -6.3 3.6 -6.9 2.4C-8 0.2 -8.2 -2.6 -7.3 -4.6C-6 -7.4 -2.8 -8.7 0.8 -8.5C3.2 -8.4 5.2 -7.3 5.9 -5.9C6.05 -5.5 6.05 -5.1 5.8 -4.85Z', hairC),
+    P('M-6.3 -4.9C-4 -7.6 -0.2 -8.2 3.2 -7.4C0.2 -7.2 -3 -6 -5.2 -3.4Z', hairL, { opacity: 0.45 }), P('M-2.2 3.4C-2.6 4.4 -3.4 5 -4.4 4.9C-5.4 4.6 -6.3 3.6 -6.9 2.4C-5.6 3.3 -4 3.4 -2.5 2.3Z', hairD, { opacity: 0.6 }),
+    ln('M5.3 -5.6C3.2 -5.7 1.2 -4.6 0.2 -2.6M3.6 -7C0.6 -6.8 -2 -5.2 -3.2 -2.4M-1.6 -7.4C-4 -6.2 -5.4 -3.6 -5.6 -0.6', hairD, 0.3, 0.7), ln('M4.4 -4.9C3.4 -4.4 2.9 -3.6 2.6 -2.6', hairL, 0.3, 0.6));
+  head.append(hd);
+  const gBack = sv('g'), gTorso = sv('g'), gLegs = sv('g'), gHead = sv('g'), gArm = sv('g'), bic = sv('path', { style: 'fill:#e8605a;opacity:.92;display:none' });
+  const armEls = A => [A.ar, A.hand, A.cap, A.sl, A.hem], legEls = Lg => [Lg.shoe, Lg.lg];
+  gBack.append(...armEls(armB), buttB, ...legEls(legB)); gTorso.append(neck, torso, collar); gLegs.append(butt, pelvis, hemG, hemP, hemL, ...legEls(legF)); gHead.append(head); gArm.append(...armEls(armF), bic);
+  g.append(gBack, gTorso, gLegs, gHead, gArm); Object.assign(g, { gBack, gTorso, gLegs, gHead, gArm, headG: hd });
+  g.pose = (p = {}) => {
+    const H = p.hip || [0, -51], sp = p.sp || [-2, -3, 5], nk = p.neck ?? 8, d0 = dir(sp[0]);
+    const L = add(H, d0, 9), T = add(L, dir(sp[1]), 12), N = add(T, dir(sp[2]), 11.5), CL = smoothPts([add(H, d0, -2.5), H, L, T, N], 9);
+    const cum = [0]; for (let i = 1; i < CL.length; i++) cum.push(cum[i - 1] + Math.hypot(CL[i][0] - CL[i - 1][0], CL[i][1] - CL[i - 1][1]));
+    const Ts = cum.map(v => v / cum[cum.length - 1] * 35), [tF, tB, tN] = sides(CL, Ts, TF, TB, true), n = CL.length; torso.set(tF, tB); collar.setAttribute('d', poly([tF[n - 2], tF[n - 1], tB[n - 1], tB[n - 2]]));
+    { const [C, Tt] = line(add(H, d0, -1.5), add(H, d0, 5.6), 6), [F, B] = sides(C, Tt, pvF, pvB, true); pelvis.set(F, B);
+      const bc = add(H, [d0[1], -d0[0]], 0.6); [butt, buttB].forEach(b => { b.setAttribute('cx', f(bc[0])); b.setAttribute('cy', f(bc[1])); });
+      /* Hemd fällt locker über den Hosenbund */
+      const I = []; Ts.forEach((v, i) => { if (v >= 3.3 && v <= 8.4) I.push(i); }); const ex = i => 0.3 * Math.max(0, 1 - (Ts[i] - Ts[I[0]]) / 4), hF = I.map(i => add(tF[i], tN[i], ex(i))), hB = I.map(i => add(tB[i], tN[i], -ex(i)));
+      sa(hemP, 'd', poly(hF.concat(hB.slice().reverse()))); ['x1', 'y1', 'x2', 'y2'].forEach(k => sa(hemG, k, torso.gr[0]['_' + k])); hemL.setAttribute('d', poly([hF[0], add(hF[0], unit(hF[1], hF[0]), 0.55), add(hB[0], unit(hB[1], hB[0]), 0.55), hB[0]])); }
+    const leg = (Lg, A) => { const K = ik2(H, A, 23, 22.6, -1), A2 = add(A, unit(K, A), 1.7), [C, Tt] = bent(H, K, A2, 6.5), [F, B] = sides(C, Tt, lgF, lgB, false); Lg.lg.set(F, B, [0, 15, 30], C); Lg.shoe.setAttribute('transform', `translate(${f(A[0])} 0)`); return K; };
+    const KF = leg(legF, [p.ankleF ?? -1.1, -5.5]); leg(legB, [p.ankleB ?? 1.3, -5.5]);
+    const ud = unit(T, N), S = add(add(T, ud, 7.2), [-ud[1], ud[0]], 0.6);
+    const arm = (A, Wt, open) => { const E = ik2(S, Wt, 16.5, 14.5, 1), u = unit(E, Wt), W = add(E, u, 14.5), us = unit(S, E); let [C, Tt] = bent(S, E, W, 5.5); { const [F, B] = sides(C, Tt, arF, arB, false); A.ar.set(F, B, [0, 15, 30], C); }
+      A.cap.setAttribute('cx', f(S[0])); A.cap.setAttribute('cy', f(S[1])); [C, Tt] = line(add(S, us, -1.2), add(S, us, 9.6), 6); const [sF, sB] = sides(C, Tt, slF, slB, false); A.sl.set(sF, sB); A.hem.setAttribute('d', poly([sF[5], sF[6], sB[6], sB[5]]));
+      A.hand.setAttribute('transform', `matrix(${f(u[1])} ${f(-u[0])} ${f(u[0])} ${f(u[1])} ${pt(W)})`); A.hand.rel.style.display = open ? 'none' : ''; A.hand.open.style.display = open ? '' : 'none'; return [E, W, u]; };
+    const [EF, WF, uF] = arm(armF, p.wristF || add(S, [2.2, 30.4]), p.openF), [, WB] = arm(armB, p.wristB || add(S, [0.9, 30.3]), false);
+    const na = sp[2] + nk, nd = dir(na), HC = add(N, nd, 9.5), hr = (na - 13 + (p.head || 0)) * DEG, hp = (x, y) => [HC[0] + 1.05 * (x * Math.cos(hr) - y * Math.sin(hr)), HC[1] + 1.05 * (x * Math.sin(hr) + y * Math.cos(hr))];
+    { const [C, Tt] = line(add(N, nd, -1.6), add(N, nd, 7), 6); const [F, B] = sides(C, Tt, nkF, nkB, true); neck.set(F, B); }
+    head.setAttribute('transform', `translate(${pt(HC)}) rotate(${f(hr / DEG)})`);
+    const canal = []; CL.forEach((q, i) => { if (Ts[i] >= 2.4) canal.push(add(q, tN[i], -Math.max(0.2, TB(Ts[i]) - 2.6))); }); canal.push(add(add(N, nd, 3.4), [-nd[1], nd[0]], -1.0), hp(-2.0, 3.6));
+    return { H, L, T, N, S, EF, WF, WB, HC, KF, spine: CL, canal, hp, tipF: add(WF, uF, 8.6), cup: add(add(WF, uF, 5.2), [uF[1], -uF[0]], 2.6) };
+  };
+  /* Wirbelsäule, Rückenmark und Gehirn durchscheinend über der Figur; für Bilder mit ruhendem Rumpf einmal aufrufen */
+  g.anatomy = J => { const A = sv('g'), P = J.canal, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const at = d => { let i = 1; while (i < P.length - 1 && cum[i] < d) i++; const u = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), t = unit(P[i - 1], P[i]); return [[lerp(P[i - 1][0], P[i][0], u), lerp(P[i - 1][1], P[i][1], u)], t]; };
+    const tot = cum[cum.length - 1], n = 24;
+    for (let k = 0; k < n; k++) { const [q, t] = at((k + 0.5) / n * (tot - 1.4)), nf = [-t[1], t[0]], an = Math.atan2(t[0], -t[1]) / DEG, w = k > 17 ? 2.0 : 2.7, b = add(q, nf, w / 2 + 0.5), s2 = add(q, nf, -1.5);
+      A.append(sv('rect', { x: f(-w / 2), y: -0.6, width: f(w), height: 1.2, rx: 0.4, fill: '#f4ecd8', transform: `translate(${pt(b)}) rotate(${f(an)})` }), sv('rect', { x: -0.8, y: -0.34, width: 1.6, height: 0.68, rx: 0.3, fill: '#e0d4b4', transform: `translate(${pt(s2)}) rotate(${f(an + 18)})` })); }
+    const cd = 'M' + P.slice(7).map(pt).join('L'); A.append(sv('path', { d: cd, style: 'fill:none;stroke:#a8862a;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round' }), sv('path', { d: cd, style: 'fill:none;stroke:#ffd75e;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round' }));
+    A.setAttribute('opacity', .9); g.insertBefore(A, gHead);
+    const brain = sv('path', { d: 'M-5.8 -1.4C-6 -4.6 -3 -6.6 0.6 -6.5C3.4 -6.4 4.9 -5.2 4.9 -4.2C4.9 -3.7 4.3 -3.55 3.5 -3.55C2.7 -3.5 2.3 -2.9 2.1 -2.1C1.8 -0.9 0.5 -0.1 -1.2 -0.1C-2.6 0.1 -5.6 -0.1 -5.8 -1.4Z', style: 'fill:#f4a8c0;stroke:#b8506e;stroke-width:.28;opacity:.9' });
+    hd.append(sv('path', { d: 'M-1.9 0.1Q-1.7 2 -2 3.6', style: 'fill:none;stroke:#ffd75e;stroke-width:.9;stroke-linecap:round' }), sv('path', { d: 'M-5.5 0C-5.3 1.5 -3.9 2.1 -2.7 1.5C-2.3 0.9 -2.7 0.3 -3.5 0.1Z', style: 'fill:#e08aa8;stroke:#b8506e;stroke-width:.25' }), brain,
+      sv('path', { d: 'M-3.9 -5.1Q-2.8 -3.6 -3.6 -2.2M-1.8 -6Q-1 -4.4 -1.9 -2.6M0.6 -5.9Q-0.2 -4.4 0.8 -3M2.9 -5.6Q2.2 -4.8 3.1 -4M-4.8 -1.6Q-2.6 -2 -0.8 -1.2', style: 'fill:none;stroke:#b8506e;stroke-width:.25;stroke-linecap:round;opacity:.8' }));
+    bic.style.display = ''; return { brain, g: A }; };
+  g.biceps = (J, k = 0) => { const us = unit(J.S, J.EF), nf = [us[1], -us[0]], uf = unit(J.EF, J.WF), A = add(add(J.S, us, 3.2), nf, 0.9), B = add(add(J.EF, us, -2.2), nf, 1.0), mid = add([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], nf, 0.4 + 0.6 * k), ins = add(add(J.EF, uf, 2.8), [uf[1], -uf[0]], 0.9), bul = 1.1 + 0.8 * k;
+    bic.setAttribute('d', ribbon([A, mid, B], u => Math.sin(Math.PI * Math.min(0.97, Math.max(0.03, u))) * bul + 0.2, 10) + ribbon([B, ins], 0.32, 2)); return mid; };
+  g.pose({}); return g;
+}
+/* Kopf von vorn für Brustbilder und Körperumrisse (Maße wie artBust: Scheitel 4, Kinn 68,5, Breite 106 … 154, Mitte x = 130).
+   Weiche Schattierung als Verlauf zur rechten Seite, Haar mit Glanz, Brauen als Form, Wangenrot. o.hair 'lang', o.hairC,
+   o.iris: Augen mit Lederhaut, Iris und Pupille (gibt die Pupillen zurück), sonst dunkle Augen mit Lichtpunkt. */
+const FACE = {
+  ig(G, stops, x2 = 1, y2 = 0) { const e = sv('linearGradient', { id: 'fc' + (GRN++), x1: 0, y1: 0, x2, y2 }); stops.forEach(([of, cl, op]) => e.append(sv('stop', { offset: of, 'stop-color': cl, 'stop-opacity': op == null ? 1 : op }))); G.append(e); return `url(#${e.id})`; },
+  back(G, o = {}) { if (o.hair !== 'lang') return; const hair = o.hairC || '#5a3a22', d = 'M105 30C100 52 100.6 76 105 92C111 98 119 96 122 88L138 88C141 96 149 98 155 92C159.4 76 160 52 155 30Z';
+    G.append(sv('path', { d, fill: hair }), sv('path', { d, fill: FACE.ig(G, [[0, '#fff', 0.06], [0.3, '#fff', 0], [0.55, '#060a24', 0], [1, '#060a24', 0.3]]) }),
+      sv('path', { d: 'M108.4 44C106.6 60 107.4 76 110.4 88M151.6 44C153.4 60 152.6 76 149.6 88', style: 'fill:none;stroke:#fff;stroke-width:1;stroke-linecap:round;opacity:.1' })); },
+  front(G, o = {}) { const sk = o.skin || '#e8b994', skD = '#cf9670', hair = o.hairC || '#5a3a22', P = (fill, d, x = {}) => { const e = sv('path', { d, fill, ...x }); G.append(e); return e; };
+    const HEAD = 'M130 4C144 4 154 15 154 32C154 41 152 49 148 56C144 63 137 68.5 130 68.5C123 68.5 116 63 112 56C108 49 106 41 106 32C106 15 116 4 130 4Z';
+    /* Hals mit weichem Schatten unter dem Kinn */
+    P(skD, 'M118.5 62L118.5 79C121 84.2 126 87 130 87C134 87 139 84.2 141.5 79L141.5 62Z'); P(FACE.ig(G, [[0, '#5a2d19', 0.34], [1, '#5a2d19', 0]], 0, 1), 'M118.5 62H141.5V78H118.5Z');
+    G.append(sv('ellipse', { cx: 105.2, cy: 39, rx: 2.9, ry: 5.5, fill: '#dba783' }), sv('ellipse', { cx: 154.8, cy: 39, rx: 2.9, ry: 5.5, fill: '#c68d68' }));
+    P(sk, HEAD); P(FACE.ig(G, [[0, '#fff', 0.1], [0.3, '#fff', 0], [0.5, '#783c1e', 0], [0.8, '#783c1e', 0.12], [1, '#783c1e', 0.3]]), HEAD);
+    G.append(sv('ellipse', { cx: 116.2, cy: 47.6, rx: 5, ry: 3.2, fill: '#f08a7a', opacity: 0.2 }), sv('ellipse', { cx: 143.4, cy: 47.6, rx: 4.8, ry: 3.2, fill: '#f08a7a', opacity: 0.18 }));
+    /* Haar: Fülle am Scheitel, Glanz, Strähnen */
+    const HR = o.hair === 'lang' ? 'M105.2 37C101.6 12 117 0.6 130 0.6C144 0.6 158.4 11 154.8 36C152 23 146 15.4 136 14.6C126 19 111 22 105.2 37Z' : 'M105.4 35.6C102 12 117 0.8 130 0.8C144 0.8 158 11 154.6 34.6C152 22.6 145.6 16.4 137.6 16.8C131 20.8 115 21.6 105.4 35.6Z';
+    P(hair, HR); P(FACE.ig(G, [[0, '#fff', 0.14], [0.35, '#fff', 0.03], [0.6, '#060a24', 0], [1, '#060a24', 0.3]]), HR);
+    P('#fff', 'M111 14.6C116.6 6.6 127 3.4 138 5.4C128.6 6.2 119.4 9.8 113.6 17.4Z', { opacity: 0.16 });
+    G.append(sv('path', { d: o.hair === 'lang' ? 'M134.6 15.4C126 18.6 114.6 21.6 108 30M144 16.6C148 19 150.6 23 152.4 28' : 'M135.6 17.4C128 20.6 116 21.4 108.6 28.6M143.6 17.6C147.6 19.6 150.4 23.4 152.2 28', style: 'fill:none;stroke:#060a24;stroke-width:.9;stroke-linecap:round;opacity:.22' }));
+    /* Brauen als Form */
+    const hd = '#3a2416', BR = 'M114.2 31.6C117.4 29.2 122.2 28.7 126 30.4C126.4 30.9 126.1 31.6 125.5 31.5C122 30.5 118 30.8 114.9 32.5C114.2 32.7 113.8 32 114.2 31.6Z'; P(hd, BR); P(hd, BR, { transform: 'translate(260 0) scale(-1 1)' });
+    let pups = null;
+    if (o.iris) { pups = [120.4, 139.6].map(x => { const A = `M${x - 5.2} 37.3C${x - 3.2} 33.6 ${x + 3} 33.4 ${x + 5.2} 36.9C${x + 3} 40.2 ${x - 3} 40.5 ${x - 5.2} 37.3Z`;
+        P('#f6f3ef', A); P(FACE.ig(G, [[0, '#060a24', 0.22], [0.45, '#060a24', 0]], 0, 1), A); G.append(sv('circle', { cx: x, cy: 37, r: 2.8, fill: '#4a7ab0' }), sv('circle', { cx: x, cy: 37, r: 2.8, style: 'fill:none;stroke:#27466e;stroke-width:.5' }));
+        const p = sv('circle', { cx: x, cy: 37, r: 1.1, fill: '#0a0a12' }); G.append(p, sv('circle', { cx: x + 1.1, cy: 35.9, r: 0.6, fill: '#fff', opacity: 0.9 }));
+        P('#3a2418', `M${x - 5.5} 37.4C${x - 3.3} 33.1 ${x + 3.1} 32.9 ${x + 5.5} 36.8C${x + 3} 34.4 ${x - 3.1} 34.5 ${x - 5.5} 37.4Z`); return p; }); }
+    else [120.4, 139.6].forEach(x => G.append(sv('ellipse', { cx: x, cy: 37, rx: 2.3, ry: 3, fill: '#2e211a' }), sv('circle', { cx: x + 0.8, cy: 35.8, r: 0.75, fill: '#fff' })));
+    /* Nase und Mund */
+    P('rgba(120,60,30,.2)', 'M131.4 38C132.2 41.6 133.2 44.6 134.2 46.6C133.4 47.6 131.6 48.4 130 48.4C128.8 48.4 127.4 47.9 126.8 47.2C128.4 47.3 130.4 46.9 131.4 45.6C131.8 43 131.6 40.4 131.4 38Z');
+    G.append(sv('path', { d: 'M124.2 55.8Q130 59.6 135.8 55.8', style: 'fill:none;stroke:#a2584a;stroke-width:1.4;stroke-linecap:round' }), sv('path', { d: 'M127 59.6Q130 60.9 133 59.6', style: 'fill:none;stroke:#783c1e;stroke-width:.9;stroke-linecap:round;opacity:.22' }));
+    return { pups }; }
+};
+/* Brustbild von vorn im selben Körperbau (Kopf mit Gesicht, Hals, Schultern); unten Mitte bei 0,0, Höhe 124. o.hair 'lang', o.coat Kittelfarbe, o.hairC */
+function artBust(c, o = {}) {
+  const g = sv('g'), G = sv('g', { transform: 'translate(-130 -128)' }), P = (fill, d) => { const e = sv('path', { d, fill }); G.append(e); return e; }; g.append(G);
+  FACE.back(G, o);
+  const SH = 'M118.5 79C118 85 108 88 94 90.5C81 92.5 71 97 69 109C68.3 115 68.1 121 68.1 128L191.9 128C191.9 121 191.7 115 191 109C189 97 179 92.5 166 90.5C152 88 142 85 141.5 79Z';
+  P(o.coat || c, SH); P(FACE.ig(G, [[0, '#fff', 0.08], [0.2, '#fff', 0], [0.5, '#060a24', 0], [0.8, '#060a24', 0.1], [1, '#060a24', 0.24]]), SH);
+  if (o.coat) { P(c, 'M118.5 80L130 118L141.5 80Z'); P(FACE.ig(G, [[0.4, '#060a24', 0], [1, '#060a24', 0.2]]), 'M118.5 80L130 118L141.5 80Z'); G.append(sv('path', { d: 'M118.5 80L130 118L141.5 80', style: 'fill:none;stroke:rgba(8,14,40,.2);stroke-width:1.3;stroke-linejoin:round' })); }
+  else G.append(sv('path', { d: 'M118.4 80.4Q130 91.6 141.6 80.4', style: 'fill:none;stroke:rgba(6,10,36,.22);stroke-width:2;stroke-linecap:round' }));
+  FACE.front(G, o);
+  return g;
 }
 /* Auto von oben (Fahrtrichtung +x, Länge 40) */
 function artCarTop(g, c1 = '#5cb8ff', c2 = '#1e5a9a') {
@@ -2159,93 +2447,127 @@ class Resist {
 const COURSE = [
 /* ---------------------------------------------------------------- 1 */
 {
-  title: 'Hypothese und Kontrollansatz', sub: 'Station 1 · Experimente planen', min: 8, acc: '#2b8a3e', acc2: '#dff3e2',
+  title: 'Hypothese und Kontrollansatz', sub: 'Station 1 · Experimente planen', min: 10, acc: '#2b8a3e', acc2: '#dff3e2',
   steps: [
+    { id: 'r1e1', ref: 'Einstieg', pts: 1, ein: 1,
+      q: 'Hefe ist ein einzelliger Pilz. Im Versuch stehen zwei Flaschen mit Wasser und Hefe, über jede ist ein Luftballon gestülpt. Nur Flasche A enthält zusätzlich Zucker. Startet den Versuch. Welcher Ballon bläht sich deutlich auf?',
+      scene: sc(Yeast),
+      ui: Task.mc({ gate: sn('run'), gateMsg: 'Startet zuerst unter dem Bild den Versuch.', opts: [{ t: 'der Ballon auf Flasche A', ok: 1 }, { t: 'der Ballon auf Flasche B', fb: 'Vergleicht die beiden Ballons am Ende des Versuchs.' }, { t: 'beide gleich stark', fb: 'Vergleicht die beiden Ballons am Ende des Versuchs.' }],
+        ok: 'In Flasche A entsteht viel Gas. Woran das liegt, zeigt erst der Vergleich mit Flasche B.' }) },
     { id: 'r1a', ref: 'Kontrolle', pts: 3,
       q: 'Startet den Versuch. Welche Aufgabe hat Flasche B?',
       scene: sc(Yeast),
-      ui: Task.mc({ gate: sn('run'), gateMsg: 'Zuerst unter der Grafik den Versuch starten.', opts: [{ t: 'Sie ist der Kontrollansatz: Nur der Zucker fehlt, alles andere ist gleich.', ok: 1 }, { t: 'Sie zeigt, wie viel Gas mit mehr Hefe entsteht.', fb: 'In B ist genauso viel Hefe wie in A.' }, { t: 'Sie ist Ersatz, falls A misslingt.', fb: 'Dann müssten A und B gleich angesetzt sein.' }],
-        ok: 'Erst der Vergleich mit B zeigt: Das Gas entsteht wegen des Zuckers.' }) },
+      ui: withHint('Vergleicht, was in A und B steckt. Wozu braucht man eine Flasche, in der genau eine Zutat fehlt?', Task.mc({ gate: sn('run'), gateMsg: 'Zuerst unter der Grafik den Versuch starten.', opts: [{ t: 'Sie ist der Kontrollansatz: Nur der Zucker fehlt, alles andere ist gleich.', ok: 1 }, { t: 'Sie zeigt, wie viel Gas mit mehr Hefe entsteht.', fb: 'In B ist genauso viel Hefe wie in A.' }, { t: 'Sie ist Ersatz, falls A misslingt.', fb: 'Dann müssten A und B gleich angesetzt sein.' }],
+        ok: 'Erst der Vergleich mit B zeigt: Das Gas entsteht wegen des Zuckers.' })) },
+    { id: 'r1e2', ref: 'Einstieg', pts: 1, ein: 1,
+      q: 'Eine Variable ist eine Größe, die sich in einem Versuch ändern kann, zum Beispiel die Temperatur. Warum verändert man in einem Versuch immer nur eine einzige Variable?',
+      scene: sc(Yeast),
+      ui: Task.mc({ opts: [{ t: 'Sonst weiß man nicht, welche Veränderung das Ergebnis bewirkt hat.', ok: 1 }, { t: 'Sonst dauert der Versuch zu lange.', fb: 'Es geht darum, was man aus dem Ergebnis schließen kann.' }, { t: 'Sonst entsteht kein Gas.', fb: 'Es geht darum, was man aus dem Ergebnis schließen kann.' }],
+        ok: 'Nur wenn sich eine einzige <b>Variable</b> ändert, lässt sich das Ergebnis eindeutig auf sie zurückführen.' }) },
     { id: 'r1b', ref: 'Variablen', pts: 6,
       q: 'Was muss in A und B gleich sein, was wird gezielt verändert?',
       scene: sc(Yeast),
-      ui: Task.classify({ cats: ['gleich halten', 'verändern'], items: [
+      ui: withHint('Geprüft wird nur die Wirkung des Zuckers. Alles andere muss in beiden Flaschen übereinstimmen.', Task.classify({ cats: ['gleich halten', 'verändern'], items: [
         { t: 'Temperatur des Wassers', a: 0 }, { t: 'Menge der Hefe', a: 0 }, { t: 'Größe der Flasche', a: 0 },
         { t: 'Zucker', a: 1, fb: 'Das ist die eine Größe, deren Wirkung ihr prüft.' }, { t: 'Wassermenge', a: 0 }, { t: 'Dauer bis zum Ablesen', a: 0 }],
-        ok: 'Nur eine Bedingung wird verändert. Sonst bliebe offen, was die Wirkung verursacht.' }) },
+        ok: 'Nur eine Bedingung wird verändert. Sonst bliebe offen, was die Wirkung verursacht.' })) },
     { id: 'r1c', ref: 'Erkenntnisweg', pts: 4,
       q: 'Bringt den Weg der Erkenntnis in die richtige Reihenfolge.',
       scene: sc(Yeast),
-      ui: Task.order({ items: ['Frage: Wovon lebt Hefe?', 'Hypothese: Hefe bildet nur mit Zucker Gas.', 'Versuch mit Kontrollansatz planen', 'Versuch durchführen und beobachten', 'Ergebnis auswerten', 'Hypothese bestätigen oder verwerfen'],
-        ok: 'Eine Hypothese ist eine überprüfbare Vermutung. Der Versuch stützt oder widerlegt sie.' }) },
+      ui: withHint('Erst fragen und vermuten, dann planen und durchführen, zuletzt auswerten und über die Hypothese entscheiden.', Task.order({ items: ['Frage: Wovon lebt Hefe?', 'Hypothese: Hefe bildet nur mit Zucker Gas.', 'Versuch mit Kontrollansatz planen', 'Versuch durchführen und beobachten', 'Ergebnis auswerten', 'Hypothese bestätigen oder verwerfen'],
+        ok: 'Eine Hypothese ist eine überprüfbare Vermutung. Der Versuch stützt oder widerlegt sie.' })) },
     { id: 'r1d', ref: 'Abweichung', pts: 3,
       q: 'Auch Ballon B wird ein klein wenig größer. Was folgt daraus für die Hypothese?',
       scene: sc(Yeast),
-      ui: Task.mc({ opts: [{ t: 'Sie muss genauer gefasst werden: Mit Zucker bildet Hefe viel mehr Gas.', ok: 1 }, { t: 'Der Versuch ist wertlos.', fb: 'Der Unterschied zwischen A und B ist deutlich.' }, { t: 'Flasche B lässt man beim nächsten Mal weg.', fb: 'Ohne B fehlt der Vergleich.' }],
-        ok: 'Die Hefe hat eigene Vorräte. Wer Abweichungen ernst nimmt, schärft seine Hypothese.' }) }
+      ui: withHint('Ein wenig Gas ohne Zucker ändert nichts daran, dass Zucker einen großen Unterschied macht. Wie muss der Satz dann lauten?', Task.mc({ opts: [{ t: 'Sie muss genauer gefasst werden: Mit Zucker bildet Hefe viel mehr Gas.', ok: 1 }, { t: 'Der Versuch ist wertlos.', fb: 'Der Unterschied zwischen A und B ist deutlich.' }, { t: 'Flasche B lässt man beim nächsten Mal weg.', fb: 'Ohne B fehlt der Vergleich.' }],
+        ok: 'Die Hefe hat eigene Vorräte. Wer Abweichungen ernst nimmt, schärft seine Hypothese.' })) }
   ]
 },
 /* ---------------------------------------------------------------- 2 */
 {
-  title: 'Messreihen auswerten', sub: 'Station 2 · Mittelwert und Ausreißer', min: 8, acc: '#1971c2', acc2: '#e1ecfa',
+  title: 'Messreihen auswerten', sub: 'Station 2 · Mittelwert und Ausreißer', min: 10, acc: '#1971c2', acc2: '#e1ecfa',
   steps: [
+    { id: 'r2e1', ref: 'Einstieg', pts: 1, ein: 1,
+      q: 'Der Mittelwert einer Messreihe ist die Summe aller Werte geteilt durch ihre Anzahl. Zwei Ansätze liefern 20 mL und 30 mL Gas. Wie groß ist der Mittelwert?',
+      scene: sc(Series),
+      ui: Task.mc({ opts: [{ t: '25 mL', ok: 1 }, { t: '50 mL', fb: 'Das ist die Summe. Teilt noch durch 2.' }, { t: '10 mL', fb: 'Das ist der Unterschied der beiden Werte.' }],
+        ok: '20 mL + 30 mL = 50 mL, geteilt durch 2 ergibt <b>25 mL</b>.' }) },
     { id: 'r2a', ref: 'Mittelwert', pts: 4,
-      q: 'Berechnet den Mittelwert aller fünf Messungen.',
-      how: 'Mittelwert = Summe aller Werte : Anzahl der Werte',
+      q: 'Berechnet den Mittelwert aller fünf Messungen. Mittelwert: die Summe aller Werte geteilt durch ihre Anzahl.',
       scene: sc(Series, { mean: 40 }),
-      ui: rev(Task.num({ sym: 'Mittelwert', units: ['mL'], answers: [{ v: 40, u: 'mL' }], diag: v => v === 30 ? 'Hier zählen alle fünf Werte, auch Nr. 4.' : v === 200 ? 'Das ist die Summe. Teilt noch durch 5.' : null,
-        ok: '200 mL : 5 = <b>40 mL</b>. Vier von fünf Werten liegen aber deutlich darunter.' })) },
+      ui: withHint('Zählt alle fünf Werte zusammen und teilt die Summe durch 5.', rev(Task.num({ sym: 'Mittelwert', units: ['mL'], answers: [{ v: 40, u: 'mL' }], diag: v => v === 30 ? 'Hier zählen alle fünf Werte, auch Nr. 4.' : v === 200 ? 'Das ist die Summe. Teilt noch durch 5.' : null,
+        ok: '200 mL : 5 = <b>40 mL</b>. Vier von fünf Werten liegen aber deutlich darunter.' }))) },
+    { id: 'r2e2', ref: 'Einstieg', pts: 1, ein: 1,
+      q: 'Ein Ausreißer ist ein Messwert, der weit von den übrigen abweicht. Welche Messung im Bild ist ein Ausreißer?',
+      scene: sc(Series),
+      ui: Task.mc({ opts: [{ t: 'Messung 4', ok: 1 }, { t: 'Messung 1', fb: 'Sucht die Säule, die deutlich aus der Reihe fällt.' }, { t: 'keine', fb: 'Sucht die Säule, die deutlich aus der Reihe fällt.' }],
+        ok: 'Ein <b>Ausreißer</b> kann ein Messfehler sein oder etwas Neues zeigen. Deshalb sieht man genau hin.' }) },
     { id: 'r2b', ref: 'Ausreißer', pts: 3,
       q: 'Messung 4 passt nicht zu den anderen. Wiederholt sie. Wie geht man mit einem Ausreißer um?',
       scene: sc(Series),
-      ui: Task.mc({ gate: sn('rep'), gateMsg: 'Zuerst unter der Grafik Messung 4 wiederholen.', opts: [{ t: 'Ursache suchen, Messung wiederholen und den Ausreißer im Protokoll vermerken', ok: 1 }, { t: 'den Wert unauffällig löschen', fb: 'Wer Daten verschwinden lässt, verfälscht das Ergebnis.' }, { t: 'den Wert ohne Kommentar mitrechnen', fb: 'Ein Ausreißer verschiebt den Mittelwert stark.' }],
-        ok: 'Vielleicht war die Flasche wärmer oder es war mehr Zucker darin. Ausreißer werden geprüft, nicht versteckt.' }) },
+      ui: withHint('In einem ehrlichen Protokoll verschwindet kein Wert. Wie prüft man, ob er ein Versehen war?', Task.mc({ gate: sn('rep'), gateMsg: 'Zuerst unter der Grafik Messung 4 wiederholen.', opts: [{ t: 'Ursache suchen, Messung wiederholen und den Ausreißer im Protokoll vermerken', ok: 1 }, { t: 'den Wert unauffällig löschen', fb: 'Wer Daten verschwinden lässt, verfälscht das Ergebnis.' }, { t: 'den Wert ohne Kommentar mitrechnen', fb: 'Ein Ausreißer verschiebt den Mittelwert stark.' }],
+        ok: 'Vielleicht war die Flasche wärmer oder es war mehr Zucker darin. Ausreißer werden geprüft, nicht versteckt.' })) },
     { id: 'r2c', ref: 'Ohne Nr. 4', pts: 4,
       q: 'Berechnet den Mittelwert der vier übrigen Messungen.',
       scene: sc(Series, { mean: 30 }),
-      ui: rev(Task.num({ sym: 'Mittelwert', units: ['mL'], answers: [{ v: 30, u: 'mL' }], diag: v => v === 40 ? 'Lasst Nr. 4 weg und teilt durch 4.' : v === 24 ? 'Es sind nur noch vier Werte: durch 4 teilen.' : null,
-        ok: '120 mL : 4 = <b>30 mL</b>. Die Wiederholung ergab ebenfalls 30 mL.' })) },
+      ui: withHint('Lasst Messung 4 weg: die Summe der vier übrigen Werte geteilt durch 4.', rev(Task.num({ sym: 'Mittelwert', units: ['mL'], answers: [{ v: 30, u: 'mL' }], diag: v => v === 40 ? 'Lasst Nr. 4 weg und teilt durch 4.' : v === 24 ? 'Es sind nur noch vier Werte: durch 4 teilen.' : null,
+        ok: '120 mL : 4 = <b>30 mL</b>. Die Wiederholung ergab ebenfalls 30 mL.' }))) },
     { id: 'r2d', ref: 'Wiederholen', pts: 3,
       q: 'Warum setzt man mehrere gleiche Ansätze an statt nur einen?',
       scene: sc(Series),
-      ui: Task.mc({ opts: [{ t: 'Zufällige Schwankungen fallen auf und gleichen sich im Mittelwert aus.', ok: 1 }, { t: 'Damit mehr Gas entsteht.', fb: 'Jeder Ansatz wird für sich gemessen.' }, { t: 'Damit der Versuch länger dauert.', fb: 'Die Dauer bleibt gleich: 30 min.' }],
-        ok: 'Ein einzelner Wert kann täuschen. Eine Messreihe ist verlässlicher.' }) }
+      ui: withHint('Ein einzelner Ansatz kann zufällig abweichen. Woran würde man das merken?', Task.mc({ opts: [{ t: 'Zufällige Schwankungen fallen auf und gleichen sich im Mittelwert aus.', ok: 1 }, { t: 'Damit mehr Gas entsteht.', fb: 'Jeder Ansatz wird für sich gemessen.' }, { t: 'Damit der Versuch länger dauert.', fb: 'Die Dauer bleibt gleich: 30 min.' }],
+        ok: 'Ein einzelner Wert kann täuschen. Eine Messreihe ist verlässlicher.' })) }
   ]
 },
 /* ---------------------------------------------------------------- 3 */
 {
-  title: 'Modell, Tatsache, Bewertung', sub: 'Station 3 · Kommunizieren und bewerten', min: 9, acc: '#7048e8', acc2: '#ebe5fd',
+  title: 'Modell, Tatsache, Bewertung', sub: 'Station 3 · Kommunizieren und bewerten', min: 12, acc: '#7048e8', acc2: '#ebe5fd',
   steps: [
+    { id: 'r3e1', ref: 'Einstieg', pts: 1, ein: 1,
+      q: 'Die DNA trägt in jeder Zelle die Erbinformation. Sie besteht aus zwei langen Strängen, die über Paare von vier Bausteinen verbunden sind: den Basen A, T, G und C. Weil ein so kleines Molekül nicht zu sehen ist, arbeitet man mit Modellen. Als was erscheinen die Basenpaare im Modell „Leiter“?',
+      scene: sc(DnaModel),
+      ui: Task.mc({ opts: [{ t: 'als Sprossen', ok: 1 }, { t: 'als Holme', fb: 'Die Holme sind die beiden langen Stränge.' }, { t: 'gar nicht', fb: 'Die Basenpaare verbinden die beiden Stränge.' }],
+        ok: 'Die Stränge sind die Holme, die Basenpaare die Sprossen der Leiter.' }) },
     { id: 'r3a', ref: 'DNA-Modell', pts: 6,
       q: 'Schaltet zwischen Leiter und Doppelhelix um. Was gibt das Modell richtig wieder, wo liegen seine Grenzen?',
       scene: sc(DnaModel),
-      ui: Task.classify({ cats: ['zeigt das Modell', 'Grenze des Modells'], items: [
+      ui: withHint('Schaltet zwischen Leiter und Doppelhelix um. Bau und Paarung zeigt das Modell richtig. Farbe, Größe und Starrheit sind nur Hilfen.', Task.classify({ cats: ['zeigt das Modell', 'Grenze des Modells'], items: [
         { t: 'zwei miteinander verdrillte Stränge', a: 0 }, { t: 'A paart mit T, G mit C', a: 0 }, { t: 'gleicher Abstand der beiden Stränge', a: 0 },
         { t: 'die Farben der Basen', a: 1, fb: 'Basen haben keine Farbe, die Farben sind nur Zeichen.' }, { t: 'die Größe', a: 1, fb: 'Das Modell ist millionenfach vergrößert.' }, { t: 'starre, unbewegliche Teile', a: 1, fb: 'Echte DNA ist biegsam und aus Atomen aufgebaut.' }],
-        ok: 'Jedes Modell vereinfacht: Es betont einige Eigenschaften und lässt andere weg.' }) },
+        ok: 'Jedes Modell vereinfacht: Es betont einige Eigenschaften und lässt andere weg.' })) },
+    { id: 'r3e2', ref: 'Einstieg', pts: 1, ein: 1,
+      q: 'Antibiotika sind Medikamente, die Bakterien abtöten. Manche Bakterien sind jedoch resistent. Was bedeutet das?',
+      scene: sc(Resist),
+      ui: Task.mc({ opts: [{ t: 'Das Antibiotikum kann ihnen nichts anhaben.', ok: 1 }, { t: 'Sie sind schon abgetötet.', fb: 'Resistent heißt widerstandsfähig.' }, { t: 'Sie machen niemanden krank.', fb: 'Resistent heißt widerstandsfähig.' }],
+        ok: '<b>Resistente</b> Bakterien überleben die Behandlung.' }) },
     { id: 'r3b', ref: 'Resistenz', pts: 3,
       q: 'Gebt das Antibiotikum und lasst die Überlebenden sich vermehren. Was ist geschehen?',
       scene: sc(Resist),
-      ui: Task.mc({ gate: sn('ab', 'v'), gateMsg: 'Zuerst unter der Grafik das Antibiotikum geben und dann vermehren lassen.', opts: [{ t: 'Nur die resistenten Bakterien haben überlebt und sich vermehrt.', ok: 1 }, { t: 'Das Antibiotikum hat die Bakterien resistent gemacht.', fb: 'Die resistenten Bakterien waren schon vorher da.' }, { t: 'Alle Bakterien sind abgestorben.', fb: 'Achtet auf die orangefarbenen.' }],
-        ok: 'Jeder unnötige Einsatz von Antibiotika verschafft resistenten Bakterien einen Vorteil.' }) },
+      ui: withHint('Achtet darauf, welche Bakterien nach dem Antibiotikum noch da sind und von wem die neuen abstammen.', Task.mc({ gate: sn('ab', 'v'), gateMsg: 'Zuerst unter der Grafik das Antibiotikum geben und dann vermehren lassen.', opts: [{ t: 'Nur die resistenten Bakterien haben überlebt und sich vermehrt.', ok: 1 }, { t: 'Das Antibiotikum hat die Bakterien resistent gemacht.', fb: 'Die resistenten Bakterien waren schon vorher da.' }, { t: 'Alle Bakterien sind abgestorben.', fb: 'Achtet auf die orangefarbenen.' }],
+        ok: 'Jeder unnötige Einsatz von Antibiotika verschafft resistenten Bakterien einen Vorteil.' })) },
+    { id: 'r3e3', ref: 'Einstieg', pts: 1, ein: 1,
+      q: 'Eine Tatsache lässt sich überprüfen: Sie ist wahr oder falsch. Eine Bewertung sagt, was jemand für gut, schlecht oder geboten hält. Was ist der Satz „Hefe bildet mit Zucker Gas“?',
+      scene: sc(Resist),
+      ui: Task.mc({ opts: [{ t: 'eine Tatsache', ok: 1 }, { t: 'eine Bewertung', fb: 'Der Satz lässt sich im Versuch überprüfen.' }, { t: 'weder das eine noch das andere', fb: 'Der Satz lässt sich im Versuch überprüfen.' }],
+        ok: 'Was sich messen oder nachprüfen lässt, ist eine <b>Tatsache</b>.' }) },
     { id: 'r3c', ref: 'Tatsache?', pts: 6,
       q: 'Tatsache oder Bewertung?',
       scene: sc(Resist),
-      ui: Task.classify({ cats: ['Tatsache', 'Bewertung'], items: [
+      ui: withHint('Tatsachen lassen sich nachprüfen. Bewertungen erkennt ihr an Wörtern wie „sollte“, „abzulehnen“ oder „gut“.', Task.classify({ cats: ['Tatsache', 'Bewertung'], items: [
         { t: 'Antibiotika wirken gegen Bakterien, nicht gegen Viren.', a: 0 }, { t: 'Häufiger Einsatz von Antibiotika fördert resistente Bakterien.', a: 0 }, { t: 'Insulin wird heute meist von gentechnisch veränderten Mikroorganismen hergestellt.', a: 0 },
         { t: 'Gentechnik ist unnatürlich und deshalb abzulehnen.', a: 1, fb: 'Aus „unnatürlich“ folgt nicht von selbst „schlecht“.' }, { t: 'Antibiotika sollten nur verschrieben werden, wenn es wirklich nötig ist.', a: 1, fb: 'Eine Forderung, die sich auf Tatsachen stützt.' }, { t: 'In der Medizin überwiegt der Nutzen der Gentechnik.', a: 1 }],
-        ok: 'Tatsachen lassen sich überprüfen. Bewertungen beruhen auf Werten und brauchen Gründe.' }) },
+        ok: 'Tatsachen lassen sich überprüfen. Bewertungen beruhen auf Werten und brauchen Gründe.' })) },
     { id: 'r3d', ref: 'Urteilen', pts: 4,
       q: 'Wie kommt man zu einem begründeten Urteil? Bringt die Schritte in eine sinnvolle Reihenfolge.',
       scene: sc(Resist),
-      ui: Task.order({ items: ['Sachlage klären: Was ist bekannt?', 'Handlungsmöglichkeiten sammeln', 'berührte Werte benennen, etwa Gesundheit', 'Folgen abwägen', 'Entscheidung treffen und begründen'],
-        ok: 'So wird aus einer Meinung ein begründetes Urteil, das andere nachvollziehen können.' }) }
+      ui: withHint('Erst wissen, dann Möglichkeiten und Werte, dann abwägen. Die Entscheidung steht am Schluss.', Task.order({ items: ['Sachlage klären: Was ist bekannt?', 'Handlungsmöglichkeiten sammeln', 'berührte Werte benennen, etwa Gesundheit', 'Folgen abwägen', 'Entscheidung treffen und begründen'],
+        ok: 'So wird aus einer Meinung ein begründetes Urteil, das andere nachvollziehen können.' })) }
   ]
 }
 ];
 
-const CH = { key: 'forschen9', name: 'Forscher-Werkstatt', grade: 9, home: 'biologie9.html', back: '← Biologie 9', h1: 'Forscher-<span>Werkstatt</span>',
-  lead: 'Wie gewinnt die Biologie gesicherte Erkenntnisse? Ihr plant Versuche, wertet Messreihen aus und lernt, Tatsachen von Bewertungen zu trennen.', mins: 'rund 25 Minuten',
+const CH = { kom: '9-1', kapn: 1, kapname: 'Wie Biologen forschen', next: ['bio9-mikroben.html', 2], key: 'forschen9', name: 'Forscher-Werkstatt', grade: 9, home: 'biologie9.html', back: '← Biologie 9', h1: 'Forscher-<span>Werkstatt</span>',
+  lead: 'Wie gewinnt die Biologie gesicherte Erkenntnisse? Ihr plant Versuche, wertet Messreihen aus und lernt, Tatsachen von Bewertungen zu trennen.', mins: 'rund 30 Minuten',
   hero: h => new Yeast(h, { fix: 1, auto: 1 }),
   cap: 'Nur der Zucker unterscheidet A von B: Kontrollansatz.',
   verdict: 'Stark: Hypothese, Kontrollansatz, Mittelwert und Bewertung sitzen.' };
@@ -2259,8 +2581,8 @@ let S = null, cur = null, lastT = 0;
 const BULB = '<svg viewBox="0 0 18 26" aria-hidden="true"><circle class="cb-h" cx="9" cy="9" r="13"/><path class="cb-g" d="M9 1.5a7.5 7.5 0 0 0-4.6 13.4c.8.7 1.3 1.5 1.3 2.6h6.6c0-1.1.5-1.9 1.3-2.6A7.5 7.5 0 0 0 9 1.5Z"/><rect class="cb-s" x="5.7" y="18.6" width="6.6" height="5.2" rx="1.4"/></svg>';
 
 function fresh() { return { v: 1, mode: 'team', names: TEACHER ? ['Person A', 'Person B'] : [], secs: 0, st: 0, sp: 0, view: 'start', res: {}, open: 9, free: TEACHER, runs: {}, date: null }; }
-function save() { /* Stand nur, solange die Seite offen ist */ }
-function load() { return null; }
+function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ohne Speicher geht es auch */ } }
+function load() { try { const s = JSON.parse((function(){try{localStorage.removeItem(KEY)}catch(e){}return sessionStorage.getItem(KEY)})() || 'null'); if (s && s.v === 1 && s.res) return s; } catch (e) { /* kein Speicher */ } return null; }
 function clock(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
 /* ---------- Fortschritt sichtbar: Bänder oben, offene Aufgaben in den Köpfen (04.12.2026) ---------- */
 const ETW = 'Aufgabe', ETS = ['Station', 'Stationen'];
@@ -2274,7 +2596,16 @@ function folRest() {
   const g = $('#etap-rest'), A = etAlle(); if (g) g.textContent = A.rest ? ` · noch ${etPl(A.rest)} bis zum Ziel` : ' · Ziel erreicht';
 }
 function etNoch() { const A = etAlle(), s = COURSE.filter((c, i) => !stScore(i).all).length; return !A.rest ? '. Alles geschafft!' : s ? `. Noch ${s} ${s === 1 ? ETS[0] : ETS[1]} mit ${etPl(A.rest)}.` : `. Noch ${etPl(A.rest)}.`; }
-function stScore(si) { let p = 0, m = 0, n = 0; for (const s of COURSE[si].steps) { m += s.pts; const r = S.res[s.id]; if (r) { p += r.p; n++; } } return { p, m, n, all: n === COURSE[si].steps.length }; }
+function stScore(si) { let p = 0, m = 0, n = 0, sk = 0; for (const s of COURSE[si].steps) { const r = S.res[s.id]; if (!(r && r.skip && s.ein)) m += s.pts; if (r) { p += r.p; n++; if (r.skip && !s.ein) sk++; } } return { p, m, n, sk, all: n === COURSE[si].steps.length }; }
+/* Noch einmal: alle Aufgaben mit Ergebnis, aber ohne volle Punktzahl (ausgelassene Einstiege nicht) */
+function nochListe() { const q = []; COURSE.forEach((c, si) => c.steps.forEach((s, pi) => { const r = S.res[s.id]; if (r && s.pts > 0 && r.p < s.pts && !(s.ein && r.skip)) q.push([si, pi]); })); return q; }
+function nochStart(von) { const q = nochListe(); if (!q.length) return; S.wdh = { q, k: 0, von, d: {}, ok: 0, st: S.st, sp: S.sp }; save(); showStep(q[0][0], q[0][1]); }
+function nochEnde() {
+  const w = S.wdh; S.wdh = null; if (!w) return showStart();
+  S.st = w.st; S.sp = w.sp; const n = Object.keys(w.d).length;
+  save(); if (n) toast(`Noch einmal: ${w.ok} von ${n} jetzt mit voller Punktzahl`);
+  if (w.von === 'sum') showSum(); else showStart();
+}
 function total() { let p = 0, m = 0; COURSE.forEach((c, i) => { const s = stScore(i); p += s.p; m += s.m; }); return { p, m }; }
 function started() { return Object.keys(S.res).length > 0 || S.st > 0 || S.sp > 0; }
 
@@ -2317,6 +2648,10 @@ function showStep(si, pi) {
   teardown();
   const st = COURSE[si], step = st.steps[pi];
   if (TEACHER) { delete S.res[step.id]; window.__lastO = null; }
+  /* „Noch einmal“ (wie Mathematik): S.wdh = { q: [[Station, Folie]…], k, von, d: {erledigt}, ok, st, sp } */
+  const W = S.wdh && S.wdh.q[S.wdh.k] && S.wdh.q[S.wdh.k][0] === si && S.wdh.q[S.wdh.k][1] === pi ? S.wdh : null;
+  if (!W && S.wdh) S.wdh = null;
+  const alt = S.res[step.id], redo = !!W && !!alt && !W.d[step.id];
   S.view = 'step'; S.viewWas = 'step'; S.st = si; S.sp = pi; if (si > S.open) S.open = si; save();
   MODE = 'team';
   cur = { timers: [], objs: [] };
@@ -2324,11 +2659,12 @@ function showStep(si, pi) {
   const sceneEl = el('div', { class: 'scene' }), ui = el('div', { class: 'ui' });
   const fb = el('div', { class: 'fb', role: 'status', 'aria-live': 'polite' }, el('span', { class: 'fb-i' }), el('div', { class: 'fb-b' })); fb.hidden = true;
   const hintHost = el('div', { class: 'ui' });
-  const next = el('button', { class: 'btn', type: 'button', id: 'next', text: pi + 1 < st.steps.length ? 'Weiter' : si + 1 < COURSE.length ? 'Nächste Station' : 'Zur Auswertung' });
+  const next = el('button', { class: 'btn', type: 'button', id: 'next', text: W ? (W.k + 1 < W.q.length ? 'Weiter' : 'Fertig') : pi + 1 < st.steps.length ? 'Weiter' : si + 1 < COURSE.length ? 'Nächste Station' : 'Zur Auswertung' });
   const back = el('button', { class: 'btn plain small', type: 'button', text: 'Zurück' });
   const solveB = TEACHER ? el('button', { class: 'btn small ghost', type: 'button', text: 'Lösung zeigen' }) : null;
-  const locked = !!S.res[step.id];
-  const nextLabel = next.textContent, canSkip = false; next.disabled = !(locked || S.free || canSkip); if (canSkip) { next.textContent = 'Überspringen (−1 Punkt)'; next.classList.add('ghost'); }
+  const locked = !!S.res[step.id] && !redo;
+  const nextLabel = next.textContent; next.disabled = !(locked || S.free || W);
+  const skipBtn = el('button', { class: 'btn plain small skip', type: 'button', text: step.ein ? 'Kann ich schon' : 'Überspringen' }); skipBtn.hidden = locked || !!S.free || TEACHER || !step.pts || !!W; let skipArmed = false;
   const setFb = (kind, html) => { fb.hidden = false; fb.className = 'fb ' + kind; fb.firstChild.textContent = kind === 'ok' ? '✓' : kind === 'no' ? '✗' : kind === 'warn' ? '!' : 'i'; fb.lastChild.innerHTML = html; };
   let capEl = null, hintBtn = null;
   const ctx = {
@@ -2341,8 +2677,8 @@ function showStep(si, pi) {
     clearNote() { if (!ctx.over) fb.hidden = true; },
     hint(html) {
       const box = el('div', { class: 'fb warn' }, el('span', { class: 'fb-i', text: 'i' }), el('div', { html })); box.hidden = true;
-      hintBtn = el('button', { class: 'btn plain small', type: 'button', text: locked ? 'Hinweis anzeigen' : 'Hinweis anzeigen (kostet 1 Punkt)', style: 'align-self:flex-start' });
-      hintBtn.addEventListener('click', () => { if (!locked) ctx.penalty = 1; box.hidden = false; hintBtn.remove(); hintBtn = null; });
+      hintBtn = el('button', { class: 'btn plain small', type: 'button', text: 'Hinweis anzeigen', style: 'align-self:flex-start' });
+      hintBtn.addEventListener('click', () => { box.hidden = false; hintBtn.remove(); hintBtn = null; });
       hintHost.append(hintBtn, box);
     },
     finish(p, html, kind = 'ok', lead = '') {
@@ -2350,16 +2686,17 @@ function showStep(si, pi) {
       p = clamp(Math.round(p - ctx.penalty), 0, ctx.max);
       let rec = S.res[step.id];
       if (!rec) { rec = S.res[step.id] = { p, m: step.pts }; save(); }
+      if (redo) { rec = S.res[step.id] = { p: Math.max(p, alt.p), m: step.pts, w: 1 }; W.d[step.id] = 1; if (p === step.pts) W.ok++; save(); }   /* es zählt das bessere Ergebnis */
       const k = kind === 'part' ? (p > 0 ? 'ok' : 'no') : kind;
-      const label = !step.pts ? 'Ohne Wertung' : locked ? `Bereits gewertet: ${rec.p} von ${rec.m} Punkten` : `${p} von ${step.pts} Punkten` + (ctx.penalty ? ', 1 Punkt für den Hinweis abgezogen' : '');
+      const label = !step.pts ? 'Ohne Wertung' : locked ? (rec.skip ? (step.ein ? 'Einstieg ausgelassen' : 'Übersprungen: 0 Punkte') : `Bereits gewertet: ${rec.p} von ${rec.m} Punkt${rec.m > 1 ? 'en' : ''}`) : `${p} von ${step.pts} Punkt${step.pts > 1 ? 'en' : ''}` + (redo && alt.p > p ? ` · es bleibt bei ${alt.p} von ${step.pts}` : '');
       setFb(k, `<span class="fb-p">${label}</span>${lead}${html}`);
-      ctx.over = true; next.disabled = false; next.textContent = nextLabel; next.classList.remove('ghost'); if (hintBtn) hintBtn.remove(); if (solveB) { solveB.disabled = true; solveB.textContent = 'Gelöst'; }
+      ctx.over = true; next.disabled = false; next.textContent = nextLabel; skipBtn.hidden = true; if (hintBtn) hintBtn.remove(); if (solveB) { solveB.disabled = true; solveB.textContent = 'Gelöst'; }
       renderTop();
     }
   };
   const task = el('div', { class: 'task' },
-    el('div', { class: 'task-meta' }, el('span', {}, `${step.ref || 'Aufgabe'} · ${pi + 1} von ${st.steps.length}`, el('span', { id: 'fol-rest' })), el('span', { text: !step.pts ? 'ohne Wertung' : locked ? `gewertet: ${S.res[step.id].p} von ${step.pts}` : `${step.pts} Punkte` })),
-    el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveB, next));
+    el('div', { class: 'task-meta' }, el('span', {}, W ? `Noch einmal · Aufgabe ${W.k + 1} von ${W.q.length}` : `${step.ref || 'Aufgabe'} · ${pi + 1} von ${st.steps.length}`, el('span', { id: 'fol-rest' })), el('span', { text: step.ein && locked && S.res[step.id].skip ? 'Einstieg · ausgelassen' : (step.ein ? 'Einstieg · ' : '') + (!step.pts ? 'ohne Wertung' : locked ? (S.res[step.id].skip ? 'übersprungen · 0 Punkte' : `gewertet: ${S.res[step.id].p} von ${step.pts}`) : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}`) })),
+    el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveB, skipBtn, next));
   /* Weg zurück, in jeder Station sichtbar: zur Klassenseite und zur Übersicht der Stationen */
   const kl = typeof CH !== 'undefined' && CH.home ? CH : { home: 'physik8.html', back: '← Physik 8' }, zuSt = el('button', { class: 'eyebrow', type: 'button', text: 'Stationen' });
   zuSt.addEventListener('click', showStart);
@@ -2372,9 +2709,17 @@ function showStep(si, pi) {
         el('h1', { text: st.title })), rolesEl(si)),
     el('div', { class: 'work' + (step.scene ? '' : ' no-scene') }, step.scene ? sceneEl : null, task));
   main.style.setProperty('--acc', st.acc || 'var(--el)'); main.style.setProperty('--acc2', st.acc2 || 'var(--el-soft)');
-  back.addEventListener('click', () => { if (pi > 0) showStep(si, pi - 1); else if (si > 0) showStep(si - 1, COURSE[si - 1].steps.length - 1); else { S.viewWas = 'step'; showStart(); } });
+  skipBtn.addEventListener('click', () => {
+    if (ctx.over || S.res[step.id]) return;
+    if (step.pts && !step.ein && !skipArmed) { skipArmed = true; skipBtn.textContent = 'Sicher? 0 Punkte'; fit(); return; }
+    /* Einstiegsfolien (ein: 1, je 1 Punkt) sind freiwillig: Ausgelassene zählen nicht mit, weiter zur nächsten Kapitelaufgabe */
+    if (step.ein) { let k = pi; while (k < st.steps.length && st.steps[k].ein) { const id = st.steps[k].id; if (!S.res[id]) S.res[id] = { p: 0, m: 0, skip: true }; k++; } save(); renderTop(); if (k < st.steps.length) return showStep(si, k); }
+    else { S.res[step.id] = { p: 0, m: step.pts, skip: true }; save(); renderTop(); }
+    next.disabled = false; next.click();
+  });
+  back.addEventListener('click', () => { if (W) { if (W.k > 0) { W.k--; save(); return showStep(W.q[W.k][0], W.q[W.k][1]); } return nochEnde(); } if (pi > 0) showStep(si, pi - 1); else if (si > 0) showStep(si - 1, COURSE[si - 1].steps.length - 1); else { S.viewWas = 'step'; showStart(); } });
   next.addEventListener('click', () => {
-    if (!ctx.over && !S.res[step.id] && !S.free && step.pts) { S.res[step.id] = { p: -1, m: step.pts, skip: 1 }; save(); toast('Übersprungen: 1 Punkt Abzug'); }
+    if (W) { if (W.k + 1 < W.q.length) { W.k++; save(); return showStep(W.q[W.k][0], W.q[W.k][1]); } return nochEnde(); }
     if (pi + 1 < st.steps.length) return showStep(si, pi + 1);
     const sc = stScore(si);
     if (sc.all) toast(`Station ${si + 1} abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : '') + etNoch());
@@ -2393,7 +2738,7 @@ function stationRows(withAgain) {
   return COURSE.map((c, i) => {
     const sc = stScore(i), ratio = sc.m ? Math.max(0, sc.p / sc.m) : 1, low = sc.all && sc.m > 0 && ratio < 0.7;
     const row = el('div', { class: 'srow' }, el('span', { class: 'n', text: String(i + 1) }),
-      el('span', { class: 't' }, c.title, el('small', { text: c.sub + ` · ${etPl(c.steps.length)}` + ((S.runs[i] || 1) > 1 ? ` · ${S.runs[i]}. Durchgang` : '') })),
+      el('span', { class: 't' }, c.title, el('small', { text: c.sub + ` · ${etPl(c.steps.length)}` + ((S.runs[i] || 1) > 1 ? ` · ${S.runs[i]}. Durchgang` : '') + (sc.sk ? ` · ${sc.sk} übersprungen` : '') })),
       el('span', { class: 'p', text: !sc.m ? (sc.all ? 'angesehen' : 'offen') : sc.n === 0 ? 'offen' : `${sc.p} / ${sc.m}` + (sc.all ? '' : ' …') }));
     if (sc.m) row.append(el('div', { class: 'bar' + (low ? ' low' : '') }, el('i', { style: `width:${Math.round(ratio * 100 * (sc.n ? 1 : 0))}%` })));
     if (withAgain && low) { const b = el('button', { class: 'btn plain small again', type: 'button', text: 'Station noch einmal bearbeiten' }); b.addEventListener('click', () => resetStation(i)); row.append(b); }
@@ -2414,12 +2759,16 @@ function showSum() {
   const who = S.names.length ? S.names.join(' und ') : 'Team';
   const d = S.date ? new Date(S.date) : new Date();
   const again = el('button', { class: 'btn ghost small', type: 'button', text: 'Zurück zu den Stationen' }); again.addEventListener('click', () => gotoStation(0));
+  const nq = TEACHER ? 0 : nochListe().length, nochB = nq ? el('button', { class: 'btn small', type: 'button', text: `Noch einmal: ${nq} Aufgabe${nq > 1 ? 'n' : ''}` }) : null;
+  if (nochB) nochB.addEventListener('click', () => nochStart('sum'));
   main.append(
-    el('section', { class: 'st-head' }, el('div', { class: 'st-tt' }, el('div', { class: 'eyebrow', text: CH.name + ' · Physik ' + (CH.grade || 9) }), el('h1', { text: 'Auswertung' }))),
+    el('section', { class: 'st-head' }, el('div', { class: 'st-tt' }, el('div', { class: 'eyebrow', text: CH.name + ' · Biologie ' + CH.grade }), el('h1', { text: 'Auswertung' }))),
     el('div', { class: 'sum' },
       el('div', { class: 'card score' }, ring, el('p', { class: 'who', text: who }),
         el('p', { class: 'note', text: `${d.toLocaleDateString('de-DE')} · Arbeitszeit ${clock(S.secs)} min · ${Math.round(pct * 100)} %` }), el('p', { text: verdict })),
-      el('div', { class: 'card' }, el('h2', { text: 'Stationen' }), el('div', {}, stationRows(true)), el('div', { class: 'nav' }, again))));
+      el('div', { class: 'card' }, el('h2', { text: 'Stationen' }), el('div', {}, stationRows(true)), nq ? el('p', { class: 'note', text: `Bei ${nq === 1 ? 'einer Aufgabe' : nq + ' Aufgaben'} fehlen noch Punkte. Beim zweiten Anlauf zählt die volle Punktzahl.` }) : null, el('div', { class: 'nav' }, again, nochB))));
+  /* Kapitelende: Hinweis auf den Kompass, sobald alle Stationen bearbeitet sind */
+  if (CH.kom && !open && !TEACHER) { const e = el('div', { class: 'ks-ende' }); e.innerHTML = `<b>Kapitel ${CH.kapn} ist geschafft: ${CH.kapname}</b><span>Sitzt es jetzt? Der Biologie-Kompass stellt zu jeder Fertigkeit des Kapitels zwei frische Aufgaben.</span><div><a class="ks-eb" href="grundwissen-biologie.html#kap=${CH.kom}-n">${KOMP}Sitzt es jetzt?</a><a href="${CH.next ? CH.next[0] : CH.home}">${CH.next ? 'Weiter mit Kapitel ' + CH.next[1] : 'Zurück zu Biologie ' + CH.grade}&nbsp;→</a></div>`; main.insertBefore(e, main.children[1]); }
   fit();
 }
 
@@ -2491,6 +2840,8 @@ function start(data) {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   if (data && data.S && S.view === 'step') showStep(S.st, S.sp); else if (data && data.S && S.view === 'sum') showSum(); else showStart();
+  /* Sprung aus dem Physik-Kompass zu einer Station: kraft.html#st=4 */
+  const hs = /^#st=(\d+)$/.exec(location.hash); if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ S })); } catch (e) { /* nur im Viewer vorhanden */ }
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start); else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
