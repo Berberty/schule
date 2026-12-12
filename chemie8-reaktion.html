@@ -1777,6 +1777,8 @@ const XBFLAMME = (x, k) => `<path d="${flamePath(x, 297, 20 - 6 * k, 96 - 60 * k
 const XSCHALE = (x, y, r, inhalt) => `<path d="M${x - r} ${y}a${r} ${r * 0.5} 0 0 0 ${2 * r} 0z" fill="#f1f3f8" stroke="#b9c0cc" stroke-width="1.4"/>` + (inhalt ? `<path d="M${x - r * 0.8} ${y + 2}a${r * 0.8} ${r * 0.3} 0 0 0 ${1.6 * r} 0z" fill="${inhalt}" opacity=".8"/>` : '') + `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="3" fill="none" stroke="#b9c0cc"/>`;
 /* Dreifuß mit Drahtnetz, Oberkante bei y, Breite w */
 const XDREIFUSS = (x, y, w) => `<path d="M${x - w / 2 + 6} ${y}L${x - w / 2 - 4} 394M${x + w / 2 - 6} ${y}L${x + w / 2 + 4} 394M${x} ${y}V394" stroke="#7a8296" stroke-width="4"/><rect x="${x - w / 2 - 6}" y="${y - 4}" width="${w + 12}" height="6" rx="2" fill="#9aa2b4"/><path d="M${x - w / 2 + 4} ${y - 4}h${w - 8}" stroke="#d0d6e2" stroke-dasharray="2 2"/>`;
+/* Markierung für angetippte Geräte: m = XMARK(s); m(x, y, w, h) */
+const XMARK = s => { const r = sv('rect', { fill: 'rgba(255,197,46,.08)', stroke: '#ffc52e', 'stroke-width': 3, rx: 12, opacity: 0, style: 'pointer-events:none;transition:opacity .3s' }); s.append(r); return (x, y, w, h) => { [['x', x], ['y', y], ['width', w], ['height', h]].forEach(([k, v]) => r.setAttribute(k, v)); r.setAttribute('opacity', 1); s.append(r); }; };
 BLOCKS = ['Wie Chemiker arbeiten', 'Stoffe und Teilchen', 'Die chemische Reaktion', 'Verbindungen und Atombau'];
 
 /* Bruch statt Doppelpunkt (Norbert): FR('n', 'V') */
@@ -1947,7 +1949,7 @@ const ALLCOURSE = [
             ['C', 'Damit misst man ein Volumen genau ab.', 258, mz(258)],
             ['D', 'Für kleine Mengen, auch zum Erhitzen über der Flamme.', 350, XRGST(350, 1, 0) + XRG(350, 270, 120, 20, 0.35, '#7fb0ff', 0.5)],
             ['E', 'Darin lässt man Flüssigkeit verdampfen.', 452, XSCHALE(452, 372, 44)]];
-          D.forEach(([L, h, x, m]) => { const g = sv('g', {}); g.append(sv('rect', { x: x - 48, y: 190, width: 96, height: 206, fill: 'transparent' })); xg(g, m + `<text x="${x}" y="426" font-size="22" font-weight="700" fill="#ffc52e" text-anchor="middle">${L}</text>`); s.append(g); tap(g, () => ctx.cap(`${L}: ${h}`), 'Gerät ' + L); });
+          const mk = XMARK(s); D.forEach(([L, h, x, m]) => { const g = sv('g', {}); g.append(sv('rect', { x: x - 48, y: 190, width: 96, height: 206, fill: 'transparent' })); xg(g, m + `<text x="${x}" y="426" font-size="22" font-weight="700" fill="#ffc52e" text-anchor="middle">${L}</text>`); s.append(g); tap(g, () => { mk(x - 50, 188, 100, 250); ctx.cap(`${L}: ${h}`); }, 'Gerät ' + L); });
           return s;
         },
         ui: Task.match({
@@ -2700,8 +2702,9 @@ const ALLCOURSE = [
           const s = XBILD(ctx, 'Becherglas mit Salzwasser und Becherglas mit Sand in Wasser, davor je eine Lupe', 170, 270);
           xg(s, XBECHER(60, 214, 160, 180, 0.75, '#7fb0ff', 0.45) + XBECHER(300, 214, 160, 180, 0.75, '#7fb0ff', 0.45) + `<text x="140" y="428" font-size="14" fill="#aeb8d0" text-anchor="middle">Salzwasser</text><text x="380" y="428" font-size="14" fill="#aeb8d0" text-anchor="middle">Sand in Wasser</text>`);
           const r = RND(2); let k = ''; for (let i = 0; i < 34; i++) k += `<circle cx="${(316 + r() * 128).toFixed(1)}" cy="${(368 + r() * 20).toFixed(1)}" r="3.2" fill="#d9b27a"/>`; xg(s, k);
-          [[140, 'Überall klar und gleich: keine Körner.'], [380, 'Unter der Lupe: Sandkörner und Wasser getrennt sichtbar.']].forEach(([x, h]) => { const g = sv('g', {}); xg(g, `<circle cx="${x}" cy="300" r="36" fill="rgba(255,255,255,.07)" stroke="#c8ccd6" stroke-width="5"/><path d="M${x + 25} ${325}l26 26" stroke="#2b2f3a" stroke-width="10" stroke-linecap="round"/>`); s.append(g); tap(g, () => ctx.cap(h), 'Lupe'); });
-          xg(s, XL(260, 230, 'Lupe', 166, 276, '', 1));
+          const zoom = sv('g', { opacity: 0, style: 'transition:opacity .4s' }); s.append(zoom);
+          const lupe = (x, sand) => { const r2 = RND(sand ? 3 : 8); let m = `<circle cx="260" cy="236" r="62" fill="#101a3a" stroke="#c8ccd6" stroke-width="5"/><text x="260" y="162" font-size="12" fill="#aeb8d0" text-anchor="middle">stark vergrößert</text>`; if (sand) { m += `<circle cx="236" cy="258" r="22" fill="#d9b27a" stroke="#a07a48"/><circle cx="284" cy="262" r="18" fill="#cfa26a" stroke="#a07a48"/>`; for (let i = 0; i < 18; i++) m += `<circle cx="${(214 + r2() * 92).toFixed(0)}" cy="${(194 + r2() * 40).toFixed(0)}" r="3" fill="#7fb0ff"/>`; } else { for (let i = 0; i < 30; i++) { const a = r2() * 6.28, d = Math.sqrt(r2()) * 54; m += `<circle cx="${(260 + Math.cos(a) * d).toFixed(0)}" cy="${(236 + Math.sin(a) * d).toFixed(0)}" r="3" fill="${i % 6 ? '#7fb0ff' : '#eef2fb'}"/>`; } } zoom.innerHTML = m + `<path d="M${x} 290L${sand ? 306 : 214} ${sand ? 282 : 282}" stroke="#c8ccd6" stroke-dasharray="4 4"/>`; zoom.setAttribute('opacity', 1); };
+          [[140, 'Überall klar und gleich: Die Salzteilchen sind zu klein, um sie zu sehen.', 0], [380, 'Unter der Lupe: Sandkörner und Wasser sind getrennt sichtbar.', 1]].forEach(([x, h, sd]) => { const g = sv('g', {}); xg(g, `<circle cx="${x}" cy="300" r="36" fill="rgba(255,255,255,.07)" stroke="#c8ccd6" stroke-width="5"/><path d="M${x + 25} ${325}l26 26" stroke="#2b2f3a" stroke-width="10" stroke-linecap="round"/>`); s.append(g); tap(g, () => { lupe(x, sd); ctx.cap(h); }, 'Lupe'); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'heterogen', ok: 1 }, { t: 'homogen', fb: 'Man sieht die Sandkörner: Das Gemisch ist nicht überall gleich.' }, { t: 'ein Reinstoff', fb: 'Sand und Wasser sind zwei Stoffe.' }],
@@ -2910,7 +2913,7 @@ const ALLCOURSE = [
         how: 'Tippe auf die Geräte: Was leisten sie?',
         scene: ctx => {
           const s = XBILD(ctx, 'Vier Laborgeräte: Abdampfschale über dem Brenner, Waage, Becherglas mit Glasstab, Trichter mit Filter', 160, 280);
-          const dev = (x, n, cap, m) => { const g = sv('g', {}); g.append(sv('rect', { x: x - 62, y: 168, width: 124, height: 228, rx: 10, fill: 'transparent', stroke: '#3a4a80', 'stroke-dasharray': '4 4' })); xg(g, m + `<text x="${x}" y="424" font-size="13" fill="#aeb8d0" text-anchor="middle">${n}</text>`); s.append(g); tap(g, () => { ctx.cap(cap); }, n); };
+          const mk = XMARK(s); const dev = (x, n, cap, m) => { const g = sv('g', {}); g.append(sv('rect', { x: x - 62, y: 168, width: 124, height: 228, rx: 10, fill: 'transparent', stroke: '#3a4a80', 'stroke-dasharray': '4 4' })); xg(g, m + `<text x="${x}" y="424" font-size="13" fill="#aeb8d0" text-anchor="middle">${n}</text>`); s.append(g); tap(g, () => { mk(x - 62, 168, 124, 228); ctx.cap(cap); }, n); };
           dev(66, 'Abdampfschale', 'Das Wasser verdampft. Was darin gelöst war, bleibt in der Schale zurück.', XBRENNER(66, 'r') + XDREIFUSS(66, 232, 76) + XSCHALE(66, 226, 40, '#dfe8f5'));
           dev(196, 'Waage', 'Die Waage zeigt die Masse.', XWAAGE(196, '0,0'));
           dev(326, 'Becherglas', 'Im Wasser löst sich das Salz, das Gestein nicht.', XBECHER(286, 280, 80, 114, 0.6, '#7fb0ff') + `<path d="M350 262L316 388" stroke="#d6e6ff" stroke-opacity=".8" stroke-width="5" stroke-linecap="round"/>` + [0, 1, 2, 3, 4, 5].map(i => `<circle cx="${304 + i * 9}" cy="${386 - (i % 2) * 3}" r="3.4" fill="#8a8a8a"/>`).join(''));
@@ -3109,7 +3112,7 @@ const ALLCOURSE = [
         how: 'Gib Rotkohlsaft in die beiden linken Gläser.',
         scene: ctx => {
           const s = XBILD(ctx, 'Drei Bechergläser mit Zitronensaft, Wasser und Essig; Rotkohlsaft wird zugegeben', 150, 290);
-          const G = [[40, 'Zitronensaft', '#f3eaa0', '#e8204a'], [200, 'Wasser', '#eef2fb', '#8a5cd6'], [360, 'Essig', '#eef2fb', '#e8204a']].map(([x, n, f0, f1]) => { const l = sv('rect', { x: x + 4, y: 300, width: 112, height: 91, rx: 6, fill: f0, opacity: 0.3, style: 'transition:fill 1.2s,opacity 1.2s' }); s.append(l); xg(s, XBECHER(x, 250, 120, 144, 0, 'none') + `<text x="${x + 60}" y="426" font-size="13" fill="#aeb8d0" text-anchor="middle">${n}</text>`); return { l, f1, x }; });
+          const G = [[40, 'Zitronensaft', '#f3eaa0', '#e8204a'], [200, 'Wasser', '#eef2fb', '#8a5cd6'], [360, 'Essig', '#eef2fb', '#e8204a']].map(([x, n, f0, f1]) => { xg(s, XBECHER(x, 250, 120, 144, 0, 'none')); const l = sv('rect', { x: x + 4, y: 300, width: 112, height: 91, rx: 6, fill: f0, opacity: 0.45, style: 'transition:fill 1.2s,opacity 1.2s' }); s.append(l); xg(s, `<text x="${x + 60}" y="426" font-size="13" fill="#aeb8d0" text-anchor="middle">${n}</text>`); return { l, f1, x }; });
           const q = tx(s, 420, 350, '?', 'y big');
           const pour = g => { const st = sv('rect', { x: g.x + 56, y: 200, width: 8, height: 0, rx: 3, fill: '#8a5cd6', style: 'transition:height .5s' }); s.append(st); requestAnimationFrame(() => st.setAttribute('height', 100)); ctx.later(() => { st.remove(); g.l.setAttribute('fill', g.f1); g.l.setAttribute('opacity', 0.9); }, REDUCED ? 0 : 550); };
           sbtn(ctx, 'In Zitronensaft', b => { b.disabled = true; pour(G[0]); }); sbtn(ctx, 'In Wasser', b => { b.disabled = true; pour(G[1]); });
@@ -3846,16 +3849,40 @@ const ALLCOURSE = [
         q: 'Kochsalz und Zucker lösen sich beide in Wasser. Die Kochsalzlösung leitet den Strom, die Zuckerlösung nicht. Was folgt daraus?',
         how: 'Prüfe beide Lösungen.',
         scene: ctx => {
-          const s = XBILD(ctx, 'Leitfähigkeitsprüfer: Batterie, Glühlämpchen und zwei Graphitelektroden; Bechergläser mit Kochsalzlösung und Zuckerlösung', 60, 380);
-          xg(s, XBECHER(60, 274, 160, 120, 0.7, '#7fb0ff', 0.45) + XBECHER(300, 274, 160, 120, 0.7, '#7fb0ff', 0.45) + `<text x="140" y="428" font-size="13" fill="#dfe6f5" text-anchor="middle">Kochsalzlösung</text><text x="380" y="428" font-size="13" fill="#dfe6f5" text-anchor="middle">Zuckerlösung</text>`
-            + `<rect x="200" y="72" width="120" height="46" rx="5" fill="#2b5fb8" stroke="#0b1022"/><text x="260" y="100" font-size="13" fill="#eef2fb" text-anchor="middle">4,5 V</text><rect x="206" y="64" width="12" height="8" fill="#c0c6d2"/><rect x="302" y="64" width="12" height="8" fill="#c0c6d2"/>`
-            + XL(340, 92, 'Flachbatterie', 322, 94));
+          const s = XBILD(ctx, 'Leitfähigkeitsprüfer: Flachbatterie, Glühlämpchen und zwei Graphitelektroden an einem Halter; Bechergläser mit Kochsalzlösung und Zuckerlösung', 30, 434);
+          xg(s, XBECHER(40, 274, 180, 120, 0.72, '#7fb0ff', 0.45) + XBECHER(300, 274, 180, 120, 0.72, '#7fb0ff', 0.45) + `<text x="130" y="428" font-size="14" fill="#dfe6f5" text-anchor="middle">Kochsalzlösung</text><text x="390" y="428" font-size="14" fill="#dfe6f5" text-anchor="middle">Zuckerlösung</text>`
+            + `<rect x="200" y="66" width="120" height="46" rx="5" fill="#2b5fb8" stroke="#0b1022"/><text x="260" y="94" font-size="13" fill="#eef2fb" text-anchor="middle">4,5 V</text><rect x="206" y="58" width="12" height="8" fill="#c0c6d2"/><rect x="302" y="58" width="12" height="8" fill="#c0c6d2"/><text x="212" y="54" font-size="12" fill="#7fb0ff" text-anchor="middle">−</text><text x="308" y="54" font-size="12" fill="#ff8a80" text-anchor="middle">+</text>`
+            + XL(194, 134, 'Flachbatterie', 214, 112));
+          const R = RND(7), teil = sv('g', {}); s.append(teil);
+          const NA = [], CL = [], ZU = [];
+          for (let i = 0; i < 9; i++) { const a = sv('circle', { r: 5, fill: '#c39bff', stroke: '#0d1630' }), b = sv('circle', { r: 6.5, fill: '#4fd494', stroke: '#0d1630' }); teil.append(a, b); const p1 = { e: a, x: 56 + R() * 148, y: 300 + R() * 86 }, p2 = { e: b, x: 56 + R() * 148, y: 300 + R() * 86 }; p1.hx = p1.x; p2.hx = p2.x; NA.push(p1); CL.push(p2); }
+          for (let i = 0; i < 8; i++) { const z = sv('rect', { width: 11, height: 11, rx: 3, fill: '#eef2fb', stroke: '#0d1630' }); teil.append(z); ZU.push({ e: z, x: 316 + R() * 148, y: 300 + R() * 86 }); }
+          xg(s, `<circle cx="150" cy="452" r="5" fill="#c39bff"/><text x="160" y="456" font-size="12" fill="#dfe6f5">Na⁺-Ion</text><circle cx="230" cy="452" r="6" fill="#4fd494"/><text x="240" y="456" font-size="12" fill="#dfe6f5">Cl⁻-Ion</text><rect x="306" y="446" width="11" height="11" rx="3" fill="#eef2fb"/><text x="322" y="456" font-size="12" fill="#dfe6f5">Zuckermolekül</text>`);
           const dyn = xg(s, ''), lampe = xg(s, '');
-          const zeig = (x, an) => { dyn.innerHTML = XELEK(x - 22, 230, 380) + XELEK(x + 22, 230, 380) + XKABEL(`M212 64Q212 36 150 36Q${x - 22} 36 ${x - 22} 224`, '#2f6fd6') + XKABEL(`M308 64Q308 30 360 30Q440 30 440 150`, '#e0463b') + XKABEL(`M440 150Q440 200 ${x + 22} 200V224`, '#e0463b')
-              + (an && !REDUCED ? XELEKTR(`M${x - 22} 224V36H212`, 4, 2.4) : '') + XL(x === 140 ? 230 : 290, 250, 'Graphitelektroden', x + 26, 300);
-            lampe.innerHTML = `<circle cx="440" cy="132" r="16" fill="${an ? '#ffe68a' : '#2b3142'}" stroke="#d4dcf0" stroke-width="2"/>${an ? '<circle cx="440" cy="132" r="30" fill="url(#x-hell)"/>' : ''}<rect x="432" y="148" width="16" height="12" fill="#8a93a6"/>` + XL(420, 190, 'Glühlämpchen', 436, 150); };
-          zeig(140, false);
-          [[140, 'Kochsalzlösung', 1, 'Das Lämpchen leuchtet: In der Lösung wandern geladene Teilchen.'], [380, 'Zuckerlösung', 0, 'Das Lämpchen bleibt dunkel: keine geladenen Teilchen.']].forEach(([x, n, h, t]) => { const g = sv('g', {}); g.append(sv('rect', { x: x - 84, y: 260, width: 168, height: 140, fill: 'transparent' })); s.append(g); tap(g, () => { zeig(x, !!h); ctx.cap(t); }, n); });
+          let ziel = 0, x = 260, y = 150, an = false, t = 0;
+          const zeig = () => { const xl = x - 26, xr = x + 26, yb = y + 150;
+            dyn.innerHTML = `<rect x="${x - 44}" y="${y - 12}" width="88" height="12" rx="3" fill="#6a7896" stroke="#3a4560"/>` + XELEK(xl, y, yb) + XELEK(xr, y, yb)
+              + XKABEL(`M212 58V40H${xl - 30}Q${xl} 40 ${xl} ${y - 12}`, '#2f6fd6') + XKABEL(`M308 58V40H470V114`, '#e0463b') + XKABEL(`M470 150V170Q470 ${y - 30} ${xr + 30} ${y - 30}Q${xr} ${y - 30} ${xr} ${y - 12}`, '#e0463b')
+              + (an && !REDUCED ? XELEKTR(`M212 58V40H${xl - 30}Q${xl} 40 ${xl} ${y - 12}`, 4, 2.4) + XELEKTR(`M${xr} ${y - 12}Q${xr} ${y - 30} ${xr + 30} ${y - 30}Q470 ${y - 30} 470 150V40H308V58`, 5, 3) : '')
+              + XL(x < 200 ? 250 : 120, 236, 'Graphitelektroden', xr + 4, y + 60, 'am Halter');
+            lampe.innerHTML = `<circle cx="470" cy="132" r="17" fill="${an ? '#ffe68a' : '#2b3142'}" stroke="#d4dcf0" stroke-width="2"/>${an ? '<circle cx="470" cy="132" r="34" fill="url(#x-hell)"/>' : ''}<rect x="462" y="148" width="16" height="12" fill="#8a93a6"/>` + XL(440, 92, 'Glühlämpchen', 456, 122); };
+          const go = z => { ziel = z; an = false; ctx.cap(''); };
+          ctx.add({ tick(dt) { t += dt;
+            const tx2 = ziel === 1 ? 130 : ziel === 2 ? 390 : 260, ty = ziel ? 230 : 150, v = REDUCED ? 1e4 : 220;
+            const dx = tx2 - x, dy = ty - y; let bew = false;
+            if (Math.abs(dx) > 0.5) { if (y > 150.5) { y = Math.max(150, y - v * dt); } else { x += Math.sign(dx) * Math.min(Math.abs(dx), v * dt); } bew = true; }
+            else if (Math.abs(dy) > 0.5) { y += Math.sign(dy) * Math.min(Math.abs(dy), v * dt); bew = true; }
+            const war = an; an = !bew && ziel === 1; if (bew || an !== war) zeig();
+            if (!bew && !war && ziel) ctx.cap(ziel === 1 ? 'Das Lämpchen leuchtet: Die Ionen wandern, Na⁺ zum Minuspol, Cl⁻ zum Pluspol.' : 'Das Lämpchen bleibt dunkel: Zuckermoleküle sind nicht geladen.');
+            const xl = x - 26, xr = x + 26;
+            NA.forEach((p, i) => { const zx = an ? Math.max(54, xl - 12 - (204 - p.hx) * 0.22) : p.hx; p.x += (zx - p.x) * dt * 0.6; p.x += Math.sin(t * 2 + i) * 0.25; p.y += Math.cos(t * 1.7 + i * 2) * 0.25; p.e.setAttribute('cx', p.x.toFixed(1)); p.e.setAttribute('cy', clamp(p.y, 298, 388).toFixed(1)); });
+            CL.forEach((p, i) => { const zx = an ? Math.min(206, xr + 12 + (p.hx - 56) * 0.3) : p.hx; p.x += (zx - p.x) * dt * 0.6; p.x += Math.cos(t * 2.2 + i) * 0.25; p.y += Math.sin(t * 1.5 + i * 2) * 0.25; p.e.setAttribute('cx', p.x.toFixed(1)); p.e.setAttribute('cy', clamp(p.y, 298, 388).toFixed(1)); });
+            ZU.forEach((p, i) => { p.x += Math.sin(t * 1.9 + i * 3) * 0.3; p.y += Math.cos(t * 1.4 + i) * 0.3; p.x = clamp(p.x, 312, 466); p.e.setAttribute('x', (p.x - 5.5).toFixed(1)); p.e.setAttribute('y', (clamp(p.y, 298, 386) - 5.5).toFixed(1)); });
+          } });
+          zeig();
+          sbtn(ctx, 'In die Kochsalzlösung tauchen', () => go(1));
+          sbtn(ctx, 'In die Zuckerlösung tauchen', () => go(2));
+          [[130, 1, 'Kochsalzlösung'], [390, 2, 'Zuckerlösung']].forEach(([cx, z, n]) => { const g = sv('g', {}); g.append(sv('rect', { x: cx - 90, y: 274, width: 180, height: 122, fill: 'transparent' })); s.append(g); tap(g, () => go(z), n); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Kochsalz besteht aus geladenen Teilchen, Zucker aus ungeladenen Molekülen.', ok: 1 }, { t: 'Zucker löst sich schlechter.', fb: 'Beide lösen sich vollständig.' }, { t: 'Wasser leitet nur mit Salz, weil Salz ein Metall ist.', fb: 'Kochsalz ist kein Metall, aber es enthält geladene Teilchen.' }],
@@ -4067,12 +4094,20 @@ const ALLCOURSE = [
         q: 'Destilliertes Wasser und Leitungswasser werden in zwei Schalen eingedampft. Wo bleibt ein weißer Rand zurück?',
         how: 'Dampfe beide Schalen ein.',
         scene: ctx => {
-          const s = XBILD(ctx, 'Zwei Abdampfschalen auf Dreifüßen über Brennern, links destilliertes Wasser, rechts Leitungswasser', 130, 310), W = [];
-          [[130, 'destilliertes Wasser', 0], [390, 'Leitungswasser', 1]].forEach(([x, n, k]) => { xg(s, XBRENNER(x, 'r') + XDREIFUSS(x, 240, 110) + XSCHALE(x, 232, 62) + `<text x="${x}" y="428" font-size="13" fill="#dfe6f5" text-anchor="middle">${n}</text>`);
-            const w = sv('path', { d: `M${x - 52} 236a52 22 0 0 0 104 0z`, fill: '#7fb0ff', opacity: 0.6, style: 'transition:opacity 2.5s' }); s.append(w);
-            const rim = sv('path', { d: `M${x - 50} 238a50 22 0 0 0 100 0`, fill: 'none', stroke: '#eef2fb', 'stroke-width': 4, opacity: 0, style: 'transition:opacity 2.5s' }); s.append(rim); W.push([w, rim, k]); });
-          xg(s, XL(260, 180, 'Abdampfschale', 190, 232) + XL(260, 330, 'Dreifuß', 186, 300, 'mit Drahtnetz') + XL(260, 380, 'Gasbrenner', 146, 360));
-          sbtn(ctx, 'Eindampfen', b => { b.disabled = true; W.forEach(([w, rim, k]) => { w.setAttribute('opacity', 0); if (k) rim.setAttribute('opacity', 1); }); ctx.cap('Das Wasser ist verdampft.'); });
+          const s = XBILD(ctx, 'Zwei Abdampfschalen auf Dreifüßen über Brennern, links destilliertes Wasser, rechts Leitungswasser', 120, 320), W = [];
+          [[130, 'destilliertes Wasser', 0], [390, 'Leitungswasser', 1]].forEach(([x, n, k]) => { xg(s, XBRENNER(x, 'r') + XDREIFUSS(x, 212, 110) + XSCHALE(x, 204, 62) + `<text x="${x}" y="428" font-size="13" fill="#dfe6f5" text-anchor="middle">${n}</text>`);
+            const w = sv('path', { fill: '#5a8fe0', opacity: 0.85 }); s.append(w);
+            const rest = sv('g', { opacity: 0, style: 'transition:opacity 1.5s' }); if (k) { let m = `<path d="M${x - 40} 218a40 14 0 0 0 80 0" fill="none" stroke="#9a8f74" stroke-width="5" stroke-linecap="round"/>`; for (let i = 0; i < 16; i++) { const a = Math.PI * (0.08 + 0.84 * i / 15); m += `<circle cx="${(x - 40 * Math.cos(a)).toFixed(1)}" cy="${(218 + 14 * Math.sin(a) + (i % 3 - 1) * 2).toFixed(1)}" r="2.2" fill="#c8bea4"/>`; } rest.innerHTML = m; } s.append(rest);
+            const dampf = [0, 1, 2].map(i => { const e = sv('path', { d: 'M0 0c-7 -9 7 -17 0 -26c-7 -9 7 -17 0 -26', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0 }); s.append(e); return e; });
+            W.push({ x, k, w, rest, dampf }); });
+          xg(s, XL(272, 166, 'Abdampfschale', 190, 204) + XL(260, 300, 'Dreifuß', 186, 280, 'mit Drahtnetz') + XL(260, 380, 'Gasbrenner', 146, 360));
+          const uhr = tx(s, 260, 138, '', 'y', 'middle');
+          let f = 1, on = false, t = 0;
+          const zeig = () => W.forEach(o => { const r = 56 * Math.sqrt(f) + 2, y0 = 208 + (1 - f) * 16, d = 22 * f + 1; o.w.setAttribute('d', f > 0.01 ? `M${o.x - r} ${y0.toFixed(1)}a${r.toFixed(1)} ${d.toFixed(1)} 0 0 0 ${(2 * r).toFixed(1)} 0z` : ''); });
+          zeig();
+          ctx.add({ tick(dt) { t += dt; if (on) { f = Math.max(0, f - dt / 7); zeig(); uhr.textContent = Math.round((1 - f) * 10) + ' min'; if (f === 0) { on = false; W.forEach(o => o.rest.setAttribute('opacity', 1)); uhr.textContent = '10 min'; ctx.cap('Das Wasser ist verdampft. Nur in der rechten Schale bleibt ein weißgrauer Rand: Kalk und andere gelöste Salze.'); } }
+            W.forEach(o => o.dampf.forEach((e, i) => { const p = (t * 0.5 + i / 3) % 1; e.setAttribute('transform', `translate(${o.x - 24 + i * 24} ${(198 - p * 70).toFixed(1)})`); e.setAttribute('opacity', on ? (0.7 * (1 - p)).toFixed(2) : 0); })); } });
+          sbtn(ctx, 'Eindampfen', b => { b.disabled = true; if (REDUCED) { f = 0; zeig(); W.forEach(o => o.rest.setAttribute('opacity', 1)); ctx.cap('Das Wasser ist verdampft. Nur in der rechten Schale bleibt ein weißgrauer Rand: Kalk und andere gelöste Salze.'); return; } on = true; ctx.cap('Zeitraffer: Das Wasser siedet und verdampft.'); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'nur beim Leitungswasser', ok: 1 }, { t: 'bei beiden', fb: 'Dampfe ein und schau genau in die linke Schale.' }, { t: 'bei keinem', fb: 'Dampfe ein und schau in die rechte Schale.' }],
