@@ -2565,15 +2565,26 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
-const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
 const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
 const exK = x => exF(x).replace(/^-/, '−');
+const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   s1_1: { t: 'Ein Kind schaukelt hin und her. Verschiebe die Schaukel und sieh, wie schnell sie an dieser Stelle ist.', b: d => {
-    const s = exSvg(d, 300, 110, 'Schaukel und Balken für die Geschwindigkeit'), o = exOut(d), N = ['ganz links', 'links', 'in der Mitte', 'rechts', 'ganz rechts'];
-    exSl(d, 'Ort', [-2, -1, 0, 1, 2], -2, v => N[v + 2], x => { const r = x * 0.35, sx = 90 + 75 * Math.sin(r), sy = 10 + 75 * Math.cos(r), v = 4 * Math.sqrt(1 - x * x / 4);
-      s.innerHTML = `<path d="M90 10L${sx} ${sy}" style="stroke:currentColor;stroke-width:2"/><rect x="${sx - 12}" y="${sy}" width="24" height="5" style="fill:${EXC.y}"/><path d="M200 100V${100 - v * 20}" style="stroke:${EXC.b};stroke-width:18"/>` + exT(215, 100 - v * 10, (v ? 'rund ' + exF(Math.round(v * 2) / 2) : '0') + ' m/s');
-      o.innerHTML = 'Der blaue Balken zeigt die Geschwindigkeit an dieser Stelle.'; }).upd(); } },
+    const s = exSvg(d, 300, 130, 'Schaukel mit Geschwindigkeitspfeil'), o = exOut(d), N = ['ganz links', 'links', 'in der Mitte', 'rechts', 'ganz rechts'];
+    exSl(d, 'Ort', [-2, -1, 0, 1, 2], -2, v => N[v + 2], x => { const r = x * 0.38, px = 150, py = 14, L = 84, sx = px + L * Math.sin(r), sy = py + L * Math.cos(r), v = 4 * Math.sqrt(1 - x * x / 4);
+      let g = `<path d="M70 126L100 10H200L230 126" style="fill:none;stroke:${EXG};stroke-width:5;stroke-linejoin:round"/><path d="M96 14H204" style="stroke:${EXG};stroke-width:6"/>`;
+      g += `<path d="M${px - 10} ${py}L${sx - 10 * Math.cos(r)} ${sy + 10 * Math.sin(r)}M${px + 10} ${py}L${sx + 10 * Math.cos(r)} ${sy - 10 * Math.sin(r)}" style="stroke:currentColor;stroke-width:1.5"/>`;
+      g += `<path d="M${sx - 14 * Math.cos(r)} ${sy + 14 * Math.sin(r)}L${sx + 14 * Math.cos(r)} ${sy - 14 * Math.sin(r)}" style="stroke:${EXW};stroke-width:5;stroke-linecap:round"/><circle cx="${sx - 14 * Math.sin(r)}" cy="${sy - 14 * Math.cos(r)}" r="7" style="fill:${EXC.y}"/>`;
+      if (v > 0.01) g += exA(sx, sy + 8, sx + Math.cos(r) * v * 11, sy + 8 - Math.sin(r) * v * 11, EXC.b, 3.5);
+      g += exT(296, 30, (v ? 'rund ' + exF(Math.round(v * 2) / 2) : '0') + ' m/s', `text-anchor:end;fill:${EXC.b};font-weight:700`);
+      s.innerHTML = g; o.innerHTML = 'Der blaue Pfeil zeigt die Geschwindigkeit an dieser Stelle.'; }).upd(); } },
   s2_1: { t: 'Ein Punkt läuft auf einem Kreis mit r = 2 cm. Drehe ihn weiter und verfolge die Höhe seines Schattens.', b: d => {
     const s = exSvg(d, 300, 110, 'Punkt auf dem Kreis, Schatten und Diagramm'), o = exOut(d);
     exSl(d, 'Drehwinkel', exRange(0, 360, 30), 0, v => v + '°', a => { const Y = w => 55 - 20 * Math.sin(w * Math.PI / 180);
@@ -2587,10 +2598,12 @@ const EX = {
       s.innerHTML = `<path d="M20 45H285M20 8V82" style="stroke:currentColor;opacity:.5"/><path d="${p}" style="fill:none;stroke:${EXC.b};stroke-width:2.5"/>`; o.textContent = TX[i]; };
     exPick(d, ['Luft', 'Wasser', 'Honig'], draw); draw(0); } },
   s5_1: { t: 'Ein Pendel hat T = 2 s. Beim Starten und Stoppen verschätzt man sich zusammen um bis zu 0,2 s. Stoppe mehrere Schwingungen am Stück.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für den Fehler'), o = exOut(d);
-    exSl(d, 'gestoppte Schwingungen', [1, 2, 5, 10, 20], 1, v => String(v), n => { const f = 0.2 / n, p = 10 / n;
-      s.innerHTML = exBar(8, p * 20, EXC.r, 'Fehler', exF(p) + ' %');
-      o.innerHTML = `Gestoppt: ${2 * n}${EXN}s ± 0,2${EXN}s. Geteilt durch ${n}: <i>T</i> = 2${EXN}s ± ${exF(f)}${EXN}s.`; }).upd(); } },
+    const s = exSvg(d, 300, 100, 'Zeitleiste der gestoppten Schwingungen mit Fehlerbereich'), o = exOut(d);
+    exSl(d, 'gestoppte Schwingungen', [1, 2, 5, 10, 20], 1, v => String(v), n => { const f = 0.2 / n, p = 10 / n, sc = 250 / (2 * n) ; let g = '';
+      for (let i = 0; i < n; i++) g += `<path d="M${25 + i * 2 * sc} 50Q${25 + (i * 2 + 1) * sc} ${50 - Math.min(28, sc * 1.2)} ${25 + (i * 2 + 2) * sc} 50" style="fill:none;stroke:${EXC.b};stroke-width:${n > 10 ? 1.5 : 2.5}"/>`;
+      g += `<path d="M25 56H275" style="stroke:currentColor;stroke-width:1.5"/><rect x="${275 - 0.2 * sc}" y="44" width="${Math.max(0.4 * sc, 2)}" height="24" style="fill:${EXC.r};opacity:.6"/>` + exT(25, 80, '0 s', 'font-size:10px') + exT(275, 80, (2 * n) + ' s', 'text-anchor:end;font-size:10px');
+      g += exT(150, 96, 'rot: Unsicherheit ±0,2 s', `text-anchor:middle;fill:${EXC.r};font-size:10px`);
+      s.innerHTML = g; o.innerHTML = `Gestoppt: ${2 * n}${EXN}s ± 0,2${EXN}s. Geteilt durch ${n}: <i>T</i> = 2${EXN}s ± ${exF(f)}${EXN}s, also ${exF(p)}${EXN}% Unsicherheit.`; }).upd(); } },
   s6_1: { t: 'So hängt die Periodendauer eines Fadenpendels von seiner Länge ab (gerechnet mit π ≈ 3 und g = 10 m/s²). Verändere die Länge.', b: d => {
     const s = exSvg(d, 300, 110, 'l-T-Diagramm'), o = exOut(d), Ls = [0.25, 0.5, 1, 2, 3, 4];
     exSl(d, 'Länge <i>l</i>', Ls, 0.25, v => exF(v) + EXN + 'm', l => { const T = x => 1.9 * Math.sqrt(x), X = x => 30 + x * 62, Y = t => 95 - t * 22;
@@ -2607,9 +2620,9 @@ const EX = {
       g += `<path d="M${X(1)} 18V80M${X(1 + L)} 18V80" style="stroke:${EXC.r};stroke-dasharray:3 3"/>`;
       s.innerHTML = g; o.innerHTML = `Zwei benachbarte Wellenberge liegen bei ${1}${EXN}cm und ${1 + L}${EXN}cm: λ = ${L}${EXN}cm.`; }).upd(); } },
   s9_1: { t: 'Zwei Wellen treffen sich genau an einer Stelle. Stelle ihre Auslenkungen ein: positiv ist ein Berg, negativ ein Tal.', b: d => {
-    const s = exSvg(d, 300, 110, 'Balken für die beiden Auslenkungen und die Summe'), o = exOut(d); let a = 1, b = 1;
-    const show = () => { const bar = (x, v, c, l) => `<rect x="${x}" y="${v > 0 ? 55 - v * 11 : 55}" width="40" height="${Math.max(Math.abs(v) * 11, 1)}" style="fill:${c}"/>` + exT(x + 20, 108, l, 'text-anchor:middle');
-      s.innerHTML = `<path d="M10 55H290" style="stroke:currentColor;opacity:.5"/>` + bar(40, a, EXC.b, 'Welle 1') + bar(130, b, EXC.v, 'Welle 2') + bar(220, a + b, EXC.r, 'zusammen');
+    const s = exSvg(d, 300, 120, 'Zwei Wellenstücke und ihre Überlagerung'), o = exOut(d); let a = 1, b = 1;
+    const pulse = (x0, A, c) => { let p = ''; for (let x = -40; x <= 40; x += 2) p += (x > -40 ? 'L' : 'M') + (x0 + x) + ' ' + (62 - A * 10 * Math.exp(-(x * x) / 220)).toFixed(1); return `<path d="M${x0 - 44} 62H${x0 + 44}" style="stroke:currentColor;opacity:.35"/><path d="${p}" style="fill:none;stroke:${c};stroke-width:3"/>`; };
+    const show = () => { s.innerHTML = pulse(52, a, EXC.b) + exT(104, 66, '+', 'text-anchor:middle;font-size:16px') + pulse(150, b, EXC.v) + exT(200, 66, '=', 'text-anchor:middle;font-size:16px') + pulse(250, a + b, EXC.r) + exT(52, 116, 'Welle 1', 'text-anchor:middle;font-size:10px') + exT(150, 116, 'Welle 2', 'text-anchor:middle;font-size:10px') + exT(250, 116, 'zusammen', 'text-anchor:middle;font-size:10px');
       o.innerHTML = `${exK(a)}${EXN}cm + (${exK(b)}${EXN}cm) = ${exK(a + b)}${EXN}cm`; };
     exSl(d, 'Welle 1', [1, 2, 4], 1, v => v + EXN + 'cm', v => { a = v; show(); });
     exSl(d, 'Welle 2', [-3, -1, 1, 3], 1, v => exK(v) + EXN + 'cm', v => { b = v; show(); });
