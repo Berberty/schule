@@ -1802,22 +1802,30 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
-const exK = x => exF(x).replace(/^-/, '−');
 const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
-const exVA = (x, y, dy, c, lab) => { if (Math.abs(dy) < 2) return ''; const s = Math.sign(dy); return `<path d="M${x} ${y}V${y + dy - s * 9}" style="stroke:${c};stroke-width:4"/><path d="M${x} ${y + dy}l-7 ${-s * 12}h14z" style="fill:${c}"/>` + (lab ? `<text x="${x + 10}" y="${y + dy / 2 + 4}" style="fill:${c};font-size:12px;font-weight:700">${lab}</text>` : ''); };
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
-  n3a: { t: 'Ein Teilchen läuft gegen eine Wand, deren Energie höher ist als seine eigene. {Verändere|Verändert} die Dicke der Wand.', b: d => {
-    const s = exSvg(d, 300, 100, 'Wellenfunktion vor, in und hinter der Wand'), o = exOut(d), N = ['sehr dünn', 'dünn', 'mittel', 'dick'];
-    exSl(d, 'Wanddicke', [0, 1, 2, 3], 1, v => N[v], i => { const w = [10, 20, 34, 50][i], k = 0.07, x1 = 130, x2 = x1 + w, tr = Math.exp(-k * w); let p = '';
-      for (let x = 0; x <= 296; x += 2) { const y = x < x1 ? 30 * Math.sin(x / 9) : x < x2 ? 30 * Math.sin(x1 / 9) * Math.exp(-k * (x - x1)) : 30 * tr * Math.sin((x - x2) / 9 + 1.2) * Math.abs(Math.sin(x1 / 9)) / 0.93;
-        p += (x ? 'L' : 'M') + x + ' ' + (55 - y).toFixed(1); }
-      s.innerHTML = `<rect x="${x1}" y="8" width="${w}" height="90" style="fill:${EXC.r};opacity:.25"/><path d="M0 55H300" style="stroke:currentColor;opacity:.3"/><path d="${p}" style="fill:none;stroke:${EXC.b};stroke-width:2.2"/>`;
-      o.innerHTML = `Hinter der Wand: Aufenthaltswahrscheinlichkeit rund ${Math.round(100 * tr * tr)}${EXN}% des Werts davor.`; }).upd(); } },
+  n3a: { t: 'Ein Teilchen läuft gegen eine Wand, die höher ist als seine Energie. {Verändere|Verändert} die Dicke der Wand.', b: d => {
+    const s = exSvg(d, 300, 120, 'Wand, Energie und Wellenfunktion davor, darin und dahinter'), o = exOut(d), N = ['sehr dünn', 'dünn', 'mittel', 'dick'];
+    exSl(d, 'Wanddicke', [0, 1, 2, 3], 1, v => N[v], i => { const w = [10, 20, 34, 50][i], k = 0.07, x1 = 130, x2 = x1 + w, tr = Math.exp(-k * w), yE = 64, A = 30, a1 = Math.sin(x1 / 9); let p = '';
+      for (let x = 0; x <= 296; x += 2) { const y = x < x1 ? A * Math.sin(x / 9) : x < x2 ? A * a1 * Math.exp(-k * (x - x1)) : A * tr * a1 * Math.sin((x - x2) / 9 + Math.PI / 2) ; p += (x ? 'L' : 'M') + x + ' ' + (yE - y).toFixed(1); }
+      s.innerHTML = `<rect x="${x1}" y="14" width="${w}" height="94" style="fill:${EXC.r};opacity:.2"/><path d="M${x1} 108V14H${x2}V108" style="fill:none;stroke:${EXC.r};stroke-width:2.5"/>` + exT(x1 + w / 2, 10, 'Wand', `text-anchor:middle;font-size:10px;fill:${EXC.r}`)
+        + `<path d="M0 ${yE}H296" style="stroke:currentColor;stroke-dasharray:5 4;opacity:.45"/>` + `<path d="${p}" style="fill:none;stroke:${EXC.b};stroke-width:2.6"/>` + exT(60, 116, 'davor', 'text-anchor:middle;font-size:10px;opacity:.7') + exT(230, 116, 'dahinter', 'text-anchor:middle;font-size:10px;opacity:.7');
+      o.innerHTML = `Hinter der Wand: Aufenthaltswahrscheinlichkeit rund ${Math.max(1, Math.round(100 * tr * tr))}${EXN}% des Werts davor.`; }).upd(); } },
   n4a: { t: '{Stelle|Stellt} ein, um wie viel die Produkte leichter sind als der Ausgangskern. Rechne mit 1' + EXN + 'u ≙ 930' + EXN + 'MeV.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die frei werdende Energie'), o = exOut(d), k = x => String(x).replace('.', ',');
-    exSl(d, 'Massendifferenz', [0.001, 0.002, 0.01, 0.02], 0.002, v => k(v) + EXN + 'u', m => { const E = Math.round(m * 930 * 100) / 100;
-      s.innerHTML = exBar(8, E * 9, EXC.y, 'frei', k(E) + ' MeV'); o.innerHTML = `<i>E</i> = ${k(m)} · 930${EXN}MeV = ${k(E)}${EXN}MeV`; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Ausgangskern, Produkte und frei werdende Energie'), o = exOut(d), k = x => String(x).replace('.', ',');
+    exSl(d, 'Massendifferenz', [0.001, 0.002, 0.01, 0.02], 0.002, v => k(v) + EXN + 'u', m => { const E = Math.round(m * 930 * 100) / 100, R = 9 + Math.sqrt(E) * 6; let st = '';
+      for (let j = 0; j < 16; j++) { const w = j * Math.PI / 8, rr = j % 2 ? R * 0.5 : R; st += (j ? 'L' : 'M') + (232 + rr * Math.cos(w)).toFixed(1) + ' ' + (36 + rr * Math.sin(w)).toFixed(1); }
+      s.innerHTML = exQ(50, 66, 32, EXC.v, 'Kern', 12) + exA(92, 66, 140, 66, 'currentColor', 2.5) + exQ(176, 76, 26, EXC.b, '', 12) + exQ(222, 92, 11, EXC.r, 'α', 12) + `<path d="${st}Z" style="fill:${EXC.y};opacity:.9"/>` + exT(232 + R + 6, 40, k(E) + ' MeV', `fill:${EXC.y};font-weight:700`);
+      o.innerHTML = `<i>E</i> = ${k(m)} · 930${EXN}MeV = ${k(E)}${EXN}MeV`; }).upd(); } },
 };
 function showStep(si, pi) {
   exAttach();
