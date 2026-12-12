@@ -1667,6 +1667,8 @@ const REV = ctx => { if (ctx.reveal) ctx.reveal(); };
 BLOCKS = ['Wie Chemiker arbeiten', 'Säuren und Basen', 'Redoxreaktionen', 'Ester, Fette, Seifen, Zucker'];
 
 /* ---------- Bausteine Chemie 10 ---------- */
+/* Bruch statt Doppelpunkt (Norbert): FR('n', 'V') */
+const FR = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span>`;
 const PHC = ['#e8243b', '#ee3b2f', '#f26a2d', '#f7942a', '#fbc02d', '#f5e33a', '#c9df3e', '#7cc84a', '#3cae5c', '#2a9d8f', '#2b7fb8', '#3460b0', '#3e47a3', '#4a3a96', '#5a2e8a'];
 function phScale(s, y, marks = []) {
   PHC.forEach((c, i) => { s.append(sv('rect', { x: 18 + i * 25.6, y, width: 25.6, height: 30, fill: c })); tx(s, 30.8 + i * 25.6, y + 46, i, 'dim sm'); });
@@ -1747,6 +1749,48 @@ const ALLCOURSE = [
     block: 0, title: 'Konzentrationen', sub: 'C10 1',
     steps: [
       {
+        id: 'kz1', pts: 2,
+        q: 'In zwei Gläsern stecken je zwei Esslöffel Sirup. Das linke ist mit Wasser auf 200 mL aufgefüllt. Füll das rechte weiter auf. Welches Getränk schmeckt süßer?',
+        how: 'Füll das rechte Glas mit dem Regler auf.',
+        scene: ctx => {
+          const s = board(ctx, 420, 220, 'Zwei Gläser mit gleich viel Sirup; das rechte wird mit mehr Wasser aufgefüllt'), G = sv('g', {}); s.append(G);
+          const glas = (x, V) => { const h = 160 * V / 400, y = 196 - h, op = (0.9 * 200 / V).toFixed(2); G.append(sv('rect', { x: x - 40, y, width: 80, height: h, fill: '#e0463b', opacity: op }), sv('path', { d: `M${x - 44} 30V196H${x + 44}V30`, fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 }));
+            const r = RND(x); for (let i = 0; i < 16; i++) G.append(sv('circle', { cx: x - 34 + r() * 68, cy: y + 6 + r() * (h - 12), r: 3, fill: '#ffd0c8' })); tx(G, x, 214, V + ' mL', 'sm'); };
+          const set = V => { G.innerHTML = ''; glas(120, 200); glas(300, V); ctx.cap(V > 200 ? 'Gleich viele Zuckerteilchen, aber in mehr Wasser verteilt.' : 'Beide Gläser sind gleich.'); };
+          slider(ctx, { label: 'rechtes Glas', min: 200, max: 400, step: 50, value: 200, fmt: v => v + ' mL', on: set }); set(200); return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Das linke mit 200 mL', ok: 1 }, { t: 'Das rechte mit mehr Wasser', fb: 'Gleich viel Sirup in mehr Wasser: Jeder Schluck enthält weniger Zucker.' }, { t: 'Beide gleich, es ist ja gleich viel Sirup drin', fb: 'Insgesamt ja. Aber in jedem Schluck steckt beim rechten weniger.' }],
+          ok: 'Entscheidend ist, wie viel Stoff in einem bestimmten Volumen steckt. Diese Größe heißt Konzentration.' })
+      },
+      {
+        id: 'kz2', pts: 2,
+        q: 'In 2 L Zuckerlösung ist 1 mol Zucker gelöst. Wie viel Mol Zucker stecken in einem Liter dieser Lösung?',
+        how: 'Gieß die Lösung in zwei Literflaschen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 210, 'Zwei Liter Zuckerlösung werden auf zwei Literflaschen verteilt'), G = sv('g', {}); s.append(G); let auf = false;
+          const draw = () => { G.innerHTML = ''; const r = RND(4);
+            if (!auf) { G.append(sv('rect', { x: 150, y: 40, width: 120, height: 150, fill: '#7fb0ff', opacity: 0.3 }), sv('path', { d: 'M146 30V190H274V30', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 })); for (let i = 0; i < 20; i++) G.append(sv('circle', { cx: 158 + r() * 104, cy: 48 + r() * 134, r: 3.5, fill: '#eef2fb' })); tx(G, 210, 206, '2 L Lösung, 1 mol Zucker', 'sm'); }
+            else [110, 310].forEach((x, k) => { G.append(sv('rect', { x: x - 46, y: 115, width: 92, height: 75, fill: '#7fb0ff', opacity: 0.3 }), sv('path', { d: `M${x - 50} 105V190H${x + 50}V105`, fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 })); for (let i = 0; i < 10; i++) G.append(sv('circle', { cx: x - 40 + r() * 80, cy: 122 + r() * 62, r: 3.5, fill: '#eef2fb' })); tx(G, x, 206, '1 L', 'sm'); }); };
+          sbtn(ctx, 'Aufteilen', b => { auf = !auf; b.textContent = auf ? 'Zusammengießen' : 'Aufteilen'; draw(); ctx.cap(auf ? 'Jede Flasche hat die Hälfte der Zuckerteilchen.' : ''); }); draw(); return s;
+        },
+        ui: Task.num({ sym: '<i>n</i>', post: 'mol', v: 0.5, tol: 0.001, nopm: true, diag: v => v === 2 ? 'Das wäre doppelt so viel wie insgesamt drin ist.' : v === 1 ? 'Ein Mol ist in beiden Litern zusammen.' : null,
+          ok: `Die Stoffmenge je Liter Lösung heißt Stoffmengenkonzentration: ${Z(`<i>c</i> = ${FR('<i>n</i>', '<i>V</i>')} = ${FR('1 mol', '2 L')} = 0,5 mol/L`)}.` })
+      },
+      {
+        id: 'kz3', pts: 2,
+        q: 'In der Formel steht das Volumen in Liter. Ein Liter sind 1000 mL. Wie viele Liter sind 250 mL?',
+        how: 'Stelle den Messbecher auf 250 mL.',
+        scene: ctx => {
+          const s = board(ctx, 420, 220, 'Messbecher mit Skala bis 1000 mL'), Y = v => 196 - v * 0.16, liq = sv('rect', { x: 132, width: 96, fill: '#7fb0ff', opacity: 0.4 }); s.append(liq);
+          s.append(sv('path', { d: 'M128 30V196H232V30', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 }));
+          for (let v = 250; v <= 1000; v += 250) { s.append(sv('line', { x1: 232, y1: Y(v), x2: 246, y2: Y(v), stroke: '#d4dcf0' })); tx(s, 252, Y(v) + 4, v + ' mL', 'dim sm', 'start'); }
+          const a = tx(s, 340, 110, '', 'y big');
+          slider(ctx, { label: 'Füllung', min: 0, max: 1000, step: 125, value: 1000, fmt: v => v + ' mL', on: v => { liq.setAttribute('y', Y(v)); liq.setAttribute('height', 196 - Y(v)); a.textContent = v === 1000 ? '= 1 L' : v === 500 ? '= ½ L' : v === 250 ? '= ¼ L' : ''; ctx.cap(v === 250 ? 'Ein Viertel des Messbechers.' : ''); } }); return s;
+        },
+        ui: Task.num({ sym: '<i>V</i>', post: 'L', v: 0.25, tol: 0.001, nopm: true, diag: v => v === 2.5 || v === 25 ? 'Prüfe das Komma: 1000 mL sind 1 L.' : v === 250 ? 'Gefragt ist der Wert in Liter.' : null,
+          ok: `${Z(`250 mL = ${FR('250', '1000')} L = 0,25 L`)}. Jetzt hast du alles für die erste Rechnung.` })
+      },
+      {
         id: 'a1', pts: 2,
         q: '0,5 mol Kochsalz sind in 250 mL Lösung gelöst. Wie groß ist die Stoffmengenkonzentration?',
         how: 'Gib Wasser zu und beobachte die Teilchen.',
@@ -1754,7 +1798,7 @@ const ALLCOURSE = [
           const set = V => { G.innerHTML = ''; const h = 40 + V * 0.14, y = 186 - h; beaker(G, 150, 36, 120, 150, '#7fb0ff', h / 150).setAttribute('opacity', 0.3); const r = RND(5); for (let i = 0; i < 36; i++) G.append(sv('circle', { cx: 158 + r() * 104, cy: y + 6 + r() * (h - 12), r: 3.5, fill: '#eef2fb' })); lab.textContent = `0,5 mol in ${V} mL`; ctx.cap(V > 250 ? 'Gleiche Stoffmenge in mehr Volumen: Die Lösung wird verdünnt.' : ''); };
           slider(ctx, { label: 'Volumen der Lösung', min: 250, max: 750, step: 250, value: 250, fmt: v => v + ' mL', on: set }); set(250); return s; },
         ui: Task.num({ sym: '<i>c</i>', post: 'mol/L', v: 2, tol: 0.01, nopm: true, diag: v => Math.abs(v - 0.125) < 0.01 ? 'Hier wurde malgenommen. Konzentration ist Stoffmenge durch Volumen.' : Math.abs(v - 0.002) < 0.001 ? 'Das Volumen gehört in Liter: 0,25 L.' : null,
-          ok: `${Z('<i>c</i> = <i>n</i> : <i>V</i> = 0,5 mol : 0,25 L = 2 mol/L')}.` })
+          ok: `${Z(`<i>c</i> = ${FR('<i>n</i>', '<i>V</i>')} = ${FR('0,5 mol', '0,25 L')} = 2 mol/L`)}.` })
       },
       {
         id: 'a1b', pts: 2,
@@ -1768,6 +1812,19 @@ const ALLCOURSE = [
           ok: `${Z('<i>n</i> = <i>c</i> · <i>V</i> = 0,2 mol/L · 0,5 L = 0,1 mol')}.` })
       },
       {
+        id: 'kz4', pts: 2,
+        q: 'Eine Lösung wird mit Wasser verdünnt. Was ändert sich dabei, was bleibt gleich?',
+        how: 'Fülle mit Wasser auf und zähle die Teilchen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 210, 'Becherglas mit gelösten Teilchen, das mit Wasser aufgefüllt wird'), G = sv('g', {}); s.append(G); const r0 = RND(9), P = [...Array(12)].map(() => [r0(), r0()]), lab = tx(s, 330, 90, '', 'sm', 'start'), lab2 = tx(s, 330, 116, '', 'y sm', 'start');
+          const set = V => { G.innerHTML = ''; const h = 150 * V / 400; G.append(sv('rect', { x: 132, y: 186 - h, width: 116, height: h, fill: '#7fb0ff', opacity: 0.3 }), sv('path', { d: 'M128 30V186H252V30', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 }));
+            P.forEach(([a, b]) => G.append(sv('circle', { cx: 140 + a * 100, cy: 186 - h + 6 + b * (h - 12), r: 4, fill: '#ff8a80' }))); lab.textContent = `Volumen: ${V} mL`; lab2.textContent = 'Teilchen: 12'; };
+          slider(ctx, { label: 'Volumen', min: 100, max: 400, step: 100, value: 100, fmt: v => v + ' mL', on: v => { set(v); ctx.cap(v > 100 ? 'Gleich viele Teilchen in mehr Volumen.' : ''); } }); set(100); return s;
+        },
+        ui: Task.mc({ opts: [{ t: 'Die Stoffmenge bleibt gleich, das Volumen wird größer, die Konzentration kleiner.', ok: 1 }, { t: 'Die Stoffmenge wird kleiner.', fb: 'Zähle die Teilchen: Es kommt nur Wasser dazu.' }, { t: 'Die Konzentration bleibt gleich.', fb: 'Gleich viele Teilchen in mehr Volumen: In jedem Liter sind weniger.' }],
+          ok: `Beim Verdünnen bleibt ${Z('<i>n</i>')} gleich, ${Z('<i>V</i>')} wächst. Also wird ${Z(`<i>c</i> = ${FR('<i>n</i>', '<i>V</i>')}`)} kleiner.` })
+      },
+      {
         id: 'a1c', pts: 2,
         q: '100 mL Salzsäure mit c = 2 mol/L werden mit Wasser auf 400 mL aufgefüllt. Welche Konzentration hat die verdünnte Lösung?',
         how: 'Fülle Wasser auf und beobachte die Teilchen.',
@@ -1776,7 +1833,7 @@ const ALLCOURSE = [
           const set = V => { G.innerHTML = ''; const h = 150 * V / 400; beaker(G, 130, 30, 120, 150, '#7fb0ff', h / 150).setAttribute('opacity', 0.3); P.forEach(([a, b]) => G.append(sv('circle', { cx: 140 + a * 100, cy: 180 - h + 6 + b * (h - 12), r: 3.4, fill: '#ff8a80' }))); lab.textContent = `${V} mL Lösung`; ctx.cap(V > 100 ? 'Die Zahl der Teilchen bleibt gleich, sie verteilen sich nur auf mehr Wasser.' : ''); };
           slider(ctx, { label: 'Volumen', min: 100, max: 400, step: 100, value: 100, fmt: v => v + ' mL', on: set }); set(100); return s; },
         ui: Task.num({ sym: '<i>c</i>', post: 'mol/L', v: 0.5, tol: 0.01, nopm: true, diag: v => v === 8 ? 'Beim Verdünnen wird die Konzentration kleiner, nicht größer.' : Math.abs(v - 1.5) < 0.01 ? 'Nicht abziehen: Die gleichen Teilchen verteilen sich auf das Vierfache.' : null,
-          ok: `Die Stoffmenge bleibt: ${Z('<i>n</i> = 2 mol/L · 0,1 L = 0,2 mol')}. Auf 0,4 L verteilt: ${Z('<i>c</i> = 0,2 mol : 0,4 L = 0,5 mol/L')}.` })
+          ok: `Die Stoffmenge bleibt: ${Z('<i>n</i> = 2 mol/L · 0,1 L = 0,2 mol')}. Auf 0,4 L verteilt: ${Z(`<i>c</i> = ${FR('0,2 mol', '0,4 L')} = 0,5 mol/L`)}.` })
       },
       {
         id: 'a1d', pts: 2,
@@ -1786,13 +1843,26 @@ const ALLCOURSE = [
           [150, 270].forEach(x => { arrowR(s, x - 22, x + 22, 92, '#8f9cc0'); tx(s, x, 78, '1 : 10', 'dim sm'); }); let k = 0;
           sbtn(ctx, 'Verdünnen', b => { k++; T[k].liq.setAttribute('opacity', (0.9 * Math.pow(0.1, k / 1.6)).toFixed(3)); ctx.cap(k === 1 ? '1 mL der ersten Lösung und 9 mL Wasser.' : '1 mL der zweiten Lösung und 9 mL Wasser.'); if (k === 2) b.disabled = true; }); return s; },
         ui: Task.num({ sym: '<i>c</i>', post: 'mol/L', v: 0.01, tol: 0.0005, nopm: true, diag: v => Math.abs(v - 0.1) < 0.001 ? 'Das ist die Konzentration nach der ersten Verdünnung.' : Math.abs(v - 0.05) < 0.001 ? 'Zweimal 1 : 10 ergibt 1 : 100, nicht 1 : 20.' : null,
-          ok: `1 : 10 und noch einmal 1 : 10 ergibt 1 : 100: ${Z('1 mol/L : 100 = 0,01 mol/L')}. So stellt man sehr verdünnte Lösungen genau her.` })
+          ok: `1 : 10 und noch einmal 1 : 10 ergibt 1 : 100: ${Z(`${FR('1 mol/L', '100')} = 0,01 mol/L`)}. So stellt man sehr verdünnte Lösungen genau her.` })
       }
     ]
   },
   {
     block: 0, title: 'Gehaltsangaben', sub: 'C10 1',
     steps: [
+      {
+        id: 'gh1', pts: 2,
+        q: 'In 100 g Zuckerlösung stecken 10 g Zucker. Welcher Anteil der Masse ist Zucker, in Prozent?',
+        how: 'Tippe auf die Kästchen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 200, '100 Kästchen stehen für 100 g Lösung, zehn davon für Zucker'); let n = 0; const cnt = tx(s, 210, 190, '', 'y sm');
+          for (let i = 0; i < 100; i++) { const x = 60 + (i % 20) * 15, y = 20 + Math.floor(i / 20) * 30, z = i % 20 < 2, r = sv('rect', { x, y, width: 13, height: 26, rx: 2, fill: z ? '#eef2fb' : '#7fb0ff', opacity: z ? 0.5 : 0.35 }); s.append(r);
+            if (z) tap(r, () => { if (r.dataset.an) return; r.dataset.an = 1; r.setAttribute('opacity', 1); n++; cnt.textContent = `${n} g Zucker von 100 g`; }, 'Zucker-Kästchen'); }
+          tx(s, 210, 172, 'je Kästchen 1 g: weiß Zucker, blau Wasser', 'dim sm'); return s;
+        },
+        ui: Task.num({ sym: '<i>w</i>', post: '%', v: 10, tol: 0.05, nopm: true, diag: v => v === 0.1 ? 'Als Bruch stimmt 0,1. Gefragt ist der Wert in Prozent.' : null,
+          ok: `Dieser Anteil heißt Massenanteil: ${Z(`<i>w</i> = ${FR('<i>m</i>(Stoff)', '<i>m</i>(Lösung)')} = ${FR('10 g', '100 g')} = 10 %`)}. Wichtig: Unten steht die Masse der ganzen Lösung.` })
+      },
       {
         id: 'a2', pts: 2,
         q: '20 g Zucker werden in 180 g Wasser gelöst. Wie groß ist der Massenanteil des Zuckers an der gesamten Lösung?',
@@ -1803,7 +1873,7 @@ const ALLCOURSE = [
           beaker(s, 300, 40, 100, 105, '#a8c8ff', 0.66); tx(s, 350, 172, '200 g Lösung', 'y sm');
           return s; },
         ui: Task.num({ sym: '<i>w</i>', post: '%', v: 10, tol: 0.05, nopm: true, diag: v => Math.abs(v - 11.1) < 0.2 ? 'Bezogen wird auf die ganze Lösung, also 200 g.' : null,
-          ok: `${Z('<i>w</i> = 20 g : 200 g = 0,1 = 10 %')}.` })
+          ok: `${Z(`<i>w</i> = ${FR('20 g', '200 g')} = 0,1 = 10 %`)}.` })
       },
       {
         id: 'a2b', pts: 2,
@@ -1817,14 +1887,14 @@ const ALLCOURSE = [
       },
       {
         id: 'a2c', pts: 2,
-        q: '5 g Kochsalz werden in Wasser zu 250 mL Lösung gelöst. Wie groß ist die Massenkonzentration β = m : V in g/L?',
+        q: `5 g Kochsalz werden in Wasser zu 250 mL Lösung gelöst. Wie groß ist die Massenkonzentration ${Z(`β = ${FR('<i>m</i>', '<i>V</i>')}`)} in g/L?`,
         how: 'Tippe auf den Messkolben.',
         scene: ctx => { const s = board(ctx, 420, 210, 'Waage mit 5 g Kochsalz und ein Messkolben mit 250 mL');
           s.append(sv('rect', { x: 50, y: 150, width: 120, height: 40, rx: 6, fill: '#16213f', stroke: '#3a4a80' }), sv('rect', { x: 66, y: 136, width: 88, height: 12, rx: 3, fill: '#8f9cc0' }), sv('path', { d: 'M86 136q24 -22 48 0z', fill: '#eef2fb' })); tx(s, 110, 177, '5 g', 'g');
           const k = kolben(s, 300, 30, 46, '#7fb0ff'); tx(s, 360, 52, '250 mL', 'sm', 'start');
           tap(k, () => ctx.cap('250 mL = 0,25 L'), 'Messkolben'); return s; },
-        ui: Task.num({ sym: 'β', post: 'g/L', v: 20, tol: 0.1, nopm: true, diag: v => Math.abs(v - 0.02) < 0.001 ? 'Das Volumen gehört in Liter: 250 mL = 0,25 L.' : Math.abs(v - 1.25) < 0.01 ? 'Masse durch Volumen: 5 g : 0,25 L.' : null,
-          ok: `${Z('β = 5 g : 0,25 L = 20 g/L')}. Anders als die Stoffmengenkonzentration zählt β Gramm, nicht Teilchen.` })
+        ui: Task.num({ sym: 'β', post: 'g/L', v: 20, tol: 0.1, nopm: true, diag: v => Math.abs(v - 0.02) < 0.001 ? 'Das Volumen gehört in Liter: 250 mL = 0,25 L.' : Math.abs(v - 1.25) < 0.01 ? 'Masse durch Volumen: 5 g geteilt durch 0,25 L.' : null,
+          ok: `${Z(`β = ${FR('5 g', '0,25 L')} = 20 g/L`)}. Anders als die Stoffmengenkonzentration zählt β Gramm, nicht Teilchen.` })
       },
       {
         id: 'a2d', pts: 2,
@@ -1844,7 +1914,7 @@ const ALLCOURSE = [
         id: 'a2e', pts: 2,
         q: 'Vier Gehaltsangaben: Welche Einheit gehört zu welcher Größe?',
         how: 'Tippe auf eine Größe.',
-        scene: ctx => { const s = board(ctx, 420, 150, 'Vier Karten mit den Zeichen c, β, w und σ'), F = ['c = n : V', 'β = m : V', 'w = m(Stoff) : m(Lösung)', 'σ = V(Stoff) : V(Lösung)'];
+        scene: ctx => { const s = board(ctx, 420, 150, 'Vier Karten mit den Zeichen c, β, w und σ'), F = [`c = ${FR('n', 'V')}`, `β = ${FR('m', 'V')}`, `w = ${FR('m(Stoff)', 'm(Lösung)')}`, `σ = ${FR('V(Stoff)', 'V(Lösung)')}`];
           ['c', 'β', 'w', 'σ'].forEach((z, i) => { const x = 18 + i * 100, g = sv('g', {}); g.append(sv('rect', { x, y: 24, width: 84, height: 84, rx: 12, fill: '#16213f', stroke: '#3a4a80' })); tx(g, x + 42, 80, z, 'y big').setAttribute('style', 'font-size:40px;font-style:italic'); s.append(g); tap(g, () => ctx.cap(F[i]), z); });
           tx(s, 210, 138, 'Tippe auf ein Zeichen: So ist die Größe festgelegt.', 'dim sm'); return s; },
         ui: Task.match({ pairs: [['Stoffmengenkonzentration c', 'mol/L'], ['Massenkonzentration β', 'g/L'], ['Massenanteil w', '%: Gramm je 100 g'], ['Volumenkonzentration σ', '% vol: Milliliter je 100 mL']],
@@ -1855,6 +1925,32 @@ const ALLCOURSE = [
   {
     block: 0, title: 'Maßlösungen herstellen', sub: 'C10 1',
     steps: [
+      {
+        id: 'ml1', pts: 2,
+        q: 'Natronlauge mit c = 0,1 mol/L enthält in jedem Liter 0,1 mol Natriumhydroxid. Wie viel Mol stecken in 0,5 L?',
+        how: 'Stelle das Volumen ein.',
+        scene: ctx => {
+          const s = board(ctx, 420, 210, 'Natronlauge mit 0,1 mol je Liter; das Volumen ist einstellbar'), G = sv('g', {}); s.append(G); const lab = tx(s, 330, 100, '', 'sm', 'start');
+          const set = V => { G.innerHTML = ''; const h = 150 * V; G.append(sv('rect', { x: 132, y: 186 - h, width: 116, height: h, fill: '#7fb0ff', opacity: 0.3 }), sv('path', { d: 'M128 30V186H252V30', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 })); const r = RND(2); for (let i = 0; i < Math.round(20 * V); i++) G.append(sv('circle', { cx: 140 + r() * 100, cy: 186 - h + 6 + r() * (h - 12), r: 3.5, fill: '#eef2fb' })); lab.textContent = `${String(V).replace('.', ',')} L`; };
+          slider(ctx, { label: 'Volumen', min: 0.25, max: 1, step: 0.25, value: 1, fmt: v => String(v).replace('.', ',') + ' L', on: v => { set(v); ctx.cap(v === 0.5 ? 'Halbes Volumen, halb so viele Teilchen.' : ''); } }); set(1); return s;
+        },
+        ui: Task.num({ sym: '<i>n</i>', post: 'mol', v: 0.05, tol: 0.0005, nopm: true, diag: v => v === 0.2 ? 'Bei 0,5 L ist es weniger als in einem Liter.' : v === 0.1 ? 'So viel steckt in einem ganzen Liter.' : null,
+          ok: `Die Formel ${Z(`<i>c</i> = ${FR('<i>n</i>', '<i>V</i>')}`)} nach ${Z('<i>n</i>')} umgestellt: ${Z('<i>n</i> = <i>c</i> · <i>V</i> = 0,1 mol/L · 0,5 L = 0,05 mol')}.` })
+      },
+      {
+        id: 'ml2', pts: 2,
+        q: 'Natriumhydroxid hat die molare Masse M = 40 g/mol: Ein Mol wiegt 40 g. Wie viel Gramm wiegen 0,5 mol?',
+        how: 'Lege Portionen auf die Waage.',
+        scene: ctx => {
+          const s = board(ctx, 420, 200, 'Waage mit Portionen Natriumhydroxid zu je einem Viertelmol'); let k = 0;
+          s.append(sv('rect', { x: 120, y: 140, width: 180, height: 44, rx: 6, fill: '#16213f', stroke: '#3a4a80' }), sv('rect', { x: 136, y: 124, width: 148, height: 14, rx: 3, fill: '#8f9cc0' }), sv('rect', { x: 166, y: 150, width: 88, height: 26, rx: 4, fill: '#0a1a10' }));
+          const G = sv('g', {}), d = tx(s, 210, 170, '', 'g'), n = tx(s, 360, 80, '', 'y sm'); d.setAttribute('style', 'font:700 17px var(--f-mono)'); s.append(G);
+          const draw = () => { G.innerHTML = ''; for (let i = 0; i < k; i++) G.append(sv('path', { d: `M${150 + i * 32} 124q14 -18 28 0z`, fill: '#eef2fb' })); d.textContent = (10 * k) + ' g'; n.textContent = `${String(k / 4).replace('.', ',')} mol`; };
+          sbtn(ctx, '+ ¼ mol', () => { k = k >= 4 ? 0 : k + 1; draw(); ctx.cap(k === 4 ? 'Ein ganzes Mol: 40 g.' : ''); }); draw(); return s;
+        },
+        ui: Task.num({ sym: '<i>m</i>', post: 'g', v: 20, tol: 0.01, nopm: true, diag: v => v === 80 ? 'Ein halbes Mol ist weniger als ein Mol.' : v === 0.0125 ? 'Malnehmen, nicht teilen: Masse = Stoffmenge · molare Masse.' : null,
+          ok: `${Z('<i>m</i> = <i>n</i> · <i>M</i> = 0,5 mol · 40 g/mol = 20 g')}. Mit beiden Formeln zusammen kannst du jede Maßlösung ansetzen.` })
+      },
       {
         id: 'w1', pts: 2,
         q: 'Du stellst 500 mL Natronlauge mit c = 0,1 mol/L her. Wie viel Gramm Natriumhydroxid (M = 40 g/mol) wiegst du ab?',
