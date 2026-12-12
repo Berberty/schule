@@ -2228,7 +2228,7 @@ const ALLCOURSE = [
           const set = p => { G.innerHTML = ''; const nH = Math.max(0, Math.min(16, Math.round(4 * Math.pow(1.6, 7 - p)))), nO = Math.max(0, Math.min(16, Math.round(4 * Math.pow(1.6, p - 7)))), r = RND(7);
             const P = [...Array(40).keys()].map(k => [(k * 17) % 40, k]).sort((u, v) => u[0] - v[0]).map(u => u[1]), xy = k => [62 + (k % 10) * 33 + (Math.floor(k / 10) % 2) * 8, 40 + Math.floor(k / 10) * 33];
             for (let i = 0; i < nH + nO; i++) { const [x, y] = xy(P[(i * 13) % 40]), h = i < nH; G.append(sv('circle', { cx: x, cy: y, r: 10, fill: h ? '#ff8a80' : '#7fb0ff' })); tx(G, x, y + 4, h ? '+' : '−', 'ink sm'); }
-            lab.textContent = `pH ${p}: ${nH} H₃O⁺ (rot) · ${nO} OH⁻ (blau)`; ctx.cap(p < 7 ? 'sauer' : p > 7 ? 'basisch' : 'neutral'); };
+            lab.textContent = `pH ${p}: ${p < 7 ? 'mehr H₃O⁺ (rot) als OH⁻ (blau)' : p > 7 ? 'mehr OH⁻ (blau) als H₃O⁺ (rot)' : 'gleich viele H₃O⁺ und OH⁻'} · stark vereinfacht`; ctx.cap(p < 7 ? 'sauer' : p > 7 ? 'basisch' : 'neutral'); };
           slider(ctx, { label: 'pH-Wert', min: 3, max: 11, step: 1, value: 3, fmt: v => 'pH ' + v, on: set }); set(3); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Es gibt gleich viele H₃O⁺- wie OH⁻-Ionen.', ok: 1 }, { t: 'Es gibt gar keine Ionen.', fb: 'Auch reines Wasser enthält einige Ionen beider Sorten.' }, { t: 'Es gibt nur OH⁻-Ionen.', fb: 'Das wäre stark basisch.' }],
@@ -3475,11 +3475,22 @@ const ALLCOURSE = [
         q: 'Haushaltszucker, Saccharose, ist aus kleineren Zuckerbausteinen zusammengesetzt. Aus wie vielen?',
         how: 'Verbinde die beiden Ringe.',
         scene: ctx => {
-          const s = board(ctx, 420, 190, 'Ein Glucose-Ring und ein Fructose-Ring werden zu Saccharose verbunden');
-          const hex = (g, x, y, r, n) => g.append(sv('polygon', { points: [...Array(n).keys()].map(k => `${(x + r * Math.cos(-Math.PI / 2 + k * 2 * Math.PI / n)).toFixed(1)},${(y + r * Math.sin(-Math.PI / 2 + k * 2 * Math.PI / n)).toFixed(1)}`).join(' '), fill: '#16213f', stroke: '#eef2fb', 'stroke-width': 2.5 }));
-          const a = sv('g', { style: 'transition:transform 1.2s' }), b = sv('g', { style: 'transition:transform 1.2s' }); hex(a, 110, 90, 40, 6); tx(a, 110, 95, 'Glucose', 'sm'); hex(b, 310, 90, 36, 5); tx(b, 310, 95, 'Fructose', 'sm'); s.append(a, b);
-          const o = tx(s, 210, 96, '', 'y'), w = tx(s, 210, 170, '', 'b sm');
-          sbtn(ctx, 'Verbinden', bt => { bt.disabled = true; a.style.transform = 'translate(50px,0)'; b.style.transform = 'translate(-50px,0)'; ctx.later(() => { o.textContent = '–O–'; w.textContent = '+ H₂O'; ctx.cap('Saccharose: ein Zweifachzucker.'); }, REDUCED ? 50 : 1200); });
+          const s = board(ctx, 420, 200, 'Glucose-Ring und Fructose-Ring verbinden sich unter Abspaltung von Wasser zu Saccharose');
+          /* Ringe mit Ring-Sauerstoff (Norbert, 12.12.2026: „Auch das ist falsch“): Glucose-Sechsring, O zwischen C5 und C1; Fructose-Fünfring, O zwischen C2 und C5. Verknüpft wird C1 der Glucose über ein O-Atom mit C2 der Fructose. */
+          const poly = (g, cx, cy, r, n, a0) => [...Array(n).keys()].map(i => { const a = a0 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+          const ringO = (g, p) => { g.append(sv('circle', { cx: p[0], cy: p[1], r: 9, fill: '#16213f' })); const t = tx(g, p[0], p[1] + 5, 'O', 'r sm'); t.setAttribute('style', 'font-weight:700'); };
+          const G = sv('g', {}), F = sv('g', { style: 'transition:transform 1.2s' }); s.append(G, F);
+          const PG = poly(G, 130, 95, 40, 6, -Math.PI / 2); G.append(sv('polygon', { points: PG.map(p => p.join(',')).join(' '), fill: 'rgba(127,176,255,.1)', stroke: '#eef2fb', 'stroke-width': 2.4 })); ringO(G, PG[1]); tx(G, 130, 164, 'Glucose', 'y sm');
+          const PF = poly(F, 300, 100, 34, 5, -Math.PI / 2); F.append(sv('polygon', { points: PF.map(p => p.join(',')).join(' '), fill: 'rgba(127,176,255,.1)', stroke: '#eef2fb', 'stroke-width': 2.4 })); ringO(F, PF[0]); tx(F, 300, 164, 'Fructose', 'y sm');
+          const c1 = PG[2], c2 = PF[4], oh = sv('g', { style: 'transition:opacity .6s' }), ho = sv('g', { style: 'transition:opacity .6s' }); s.append(oh); F.append(ho);
+          oh.append(sv('line', { x1: c1[0], y1: c1[1], x2: c1[0] + 16, y2: c1[1] + 10, stroke: '#eef2fb', 'stroke-width': 2.4 })); tx(oh, c1[0] + 18, c1[1] + 18, 'OH', 'sm', 'start');
+          ho.append(sv('line', { x1: c2[0], y1: c2[1], x2: c2[0] - 16, y2: c2[1] + 4, stroke: '#eef2fb', 'stroke-width': 2.4 })); tx(ho, c2[0] - 18, c2[1] + 10, 'HO', 'sm', 'end');
+          tx(s, c1[0] - 8, c1[1] - 4, 'C1', 'dim sm', 'end'); tx(F, c2[0] + 8, c2[1] + 18, 'C2', 'dim sm', 'start');
+          const B = sv('g', { opacity: 0, style: 'transition:opacity .8s' }), w = tx(s, 210, 186, '', 'b sm'); s.append(B);
+          const c2n = [c2[0] - 40, c2[1]], om = [(c1[0] + c2n[0]) / 2, (c1[1] + c2n[1]) / 2 + 8];
+          B.append(sv('path', { d: `M${c1[0].toFixed(1)} ${c1[1].toFixed(1)}L${om[0].toFixed(1)} ${om[1].toFixed(1)}L${c2n[0].toFixed(1)} ${c2n[1].toFixed(1)}`, fill: 'none', stroke: '#eef2fb', 'stroke-width': 2.4 })); ringO(B, om);
+          sbtn(ctx, 'Verbinden', bt => { bt.disabled = true; oh.setAttribute('opacity', 0); ho.setAttribute('opacity', 0); F.style.transform = 'translate(-40px,0)';
+            ctx.later(() => { B.setAttribute('opacity', 1); w.textContent = 'H₂O wird abgespalten'; ctx.cap('C1 der Glucose und C2 der Fructose sind jetzt über ein O-Atom verbunden: Saccharose, ein Zweifachzucker.'); }, REDUCED ? 50 : 1200); });
           return s;
         },
         ui: Task.num({ sym: 'Bausteine', v: 2, tol: 0, nopm: true, diag: v => v === 1 ? 'Verbinde die beiden Ringe und zähle.' : null,
