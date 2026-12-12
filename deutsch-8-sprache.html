@@ -1822,6 +1822,9 @@ function cycleHero(host, items, cap, label) {
   if (REDUCED) return;
   const o = { t: 0, tick(dt) { this.t += dt; if (this.t > 2.8) { this.t = 0; k = (k + 1) % items.length; g.remove(); g = cycleBoard(s, items[k]); } } }; cur.objs.push(o); TICK.add(o);
 }
+/* Kachel als verschiebbare Gruppe */
+function kachel(s, t, c, o = {}) { const w = o.w || t.length * 8.4 + 22, g = sv('g'); g.append(sv('rect', { class: c === 'n' ? 'tile' : 'fill-' + c, x: 0, y: 0, width: w, height: 40, rx: 8 })); g.append(sv('text', { class: 't ' + (c === 'n' ? '' : 'ink'), x: w / 2, y: 25, 'text-anchor': 'middle', text: t })); s.append(g); g.w = w; g.zu = (x, y, a = 1) => { g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); g.setAttribute('opacity', a.toFixed(2)); }; return g; }
+const zw = (t, a, b) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))));
 
 
 let GRN = 0;
@@ -3195,6 +3198,22 @@ function redensarten(ctx) {
   });
   return s;
 }
+/* ===== Einführungen (12.12.2026, „Selbst erarbeiten“) ===== */
+/* Partizipgruppe: Aus „Sie lachte laut.“ wird „Laut lachend“ */
+function partizip(ctx) {
+  const s = board(ctx, 420, 150, 'Sie lachte laut. Sie lief über den Hof. Daraus wird: Laut lachend lief sie über den Hof.');
+  const A = kachel(s, 'Sie lachte laut.', 'g'), B = kachel(s, 'Sie lief über den Hof.', 'n'), P = kachel(s, 'Laut lachend', 'g'), R = kachel(s, 'lief sie über den Hof.', 'n');
+  const lab = tx(s, 0, 132, '', 'g sm');
+  tickOn(ctx, t => {
+    const z = RUHIG ? 5 : t % 9, m = zw(z, 2.2, 3.6) * (1 - zw(z, 8.2, 9));
+    const xa = 210 - (A.w + B.w + 10) / 2, xn = 210 - (P.w + R.w + 8) / 2;
+    A.zu(lerp(xa, xn, m), lerp(30, 70, m), 1 - m); B.zu(lerp(xa + A.w + 10, xn + P.w + 8, m), lerp(30, 70, m), 1 - m);
+    P.zu(xn, lerp(30, 70, m), m); R.zu(xn + P.w + 8, 70, m);
+    lab.setAttribute('x', (xn + P.w / 2).toFixed(1)); lab.textContent = ctx.fertig && m > .5 ? 'Partizipgruppe' : '';
+  });
+  return s;
+}
+
 const COURSE = [
   {
     block: 0, title: 'Standard, Dialekt, Jugendsprache', sub: 'Sprachvarietäten',
@@ -3210,7 +3229,7 @@ const COURSE = [
       {
         id: 'a2', pts: 2,
         q: 'Ein einfaches Kommunikationsmodell. Was ist was?',
-        scene: ctx => { const s = board(ctx, 420, 120, 'Sender, Nachricht, Empfänger'); tile(s, 14, 40, 110, 40, 'Sender', 'b'); s.append(sv('path', { class: 'bk y', d: 'M132 60H282' }), sv('path', { class: 'ah', d: 'M290 60l-10 -5v10z', style: 'fill:#ffc52e' })); tx(s, 210, 50, 'Nachricht', 'y sm'); tile(s, 296, 40, 110, 40, 'Empfänger', 'g'); return s; },
+        scene: ctx => { const s = board(ctx, 420, 120, 'Sender, Nachricht, Empfänger'); tile(s, 14, 40, 110, 40, 'Sender', 'b'); s.append(sv('path', { class: 'bk y', d: 'M132 60H282' }), sv('path', { class: 'ah', d: 'M290 60l-10 -5v10z', style: 'fill:#ffc52e' })); tx(s, 210, 50, 'Nachricht', 'y sm'); tile(s, 296, 40, 110, 40, 'Empfänger', 'g'); tx(s, 210, 100, 'Beide brauchen denselben Code: dieselbe Sprache.', 'dim sm'); return s; },
         ui: Task.match({ pairs: [['Sender', 'wer etwas mitteilt'], ['Empfänger', 'wer die Nachricht aufnimmt'], ['Nachricht', 'was übermittelt wird'], ['Code', 'die gemeinsame Sprache']],
           ok: 'Verständigung gelingt, wenn beide denselben Code teilen, zum Beispiel dieselbe Sprache und dieselben Begriffe.' })
       }
@@ -3248,6 +3267,15 @@ const COURSE = [
     block: 2, title: 'Infinitiv- und Partizipgruppen', sub: 'Satzbau',
     steps: [
       {
+        id: 'c0', pts: 1, ein: 1,
+        q: 'Aus zwei Sätzen wird einer. Was ist aus „Sie lachte laut“ geworden?',
+        scene: partizip,
+        ui: Task.mc({
+          opts: [{ t: 'eine kurze Wortgruppe ohne gebeugtes Verb', ok: 1 }, { t: 'ein Nebensatz mit „weil“', fb: 'Es gibt kein „weil“ und kein Verb am Ende.' }, { t: 'eine wörtliche Rede', fb: 'Niemand spricht hier. Es fehlen die Anführungszeichen.' }],
+          ok: '„lachend“ ist ein Partizip, eine Verbform, die man wie ein Adjektiv verwenden kann (lachen → lachend, waschen → gewaschen). Eine Wortgruppe um ein Partizip heißt Partizipgruppe. Sie verdichtet zwei Sätze zu einem.' }),
+        done: ctx => { ctx.fertig = 1; }
+      },
+      {
         id: 'c1', pts: 2,
         q: 'Markiere die Infinitivgruppe blau und die Partizipgruppe grün.',
         scene: ctx => legend(ctx, [['b', 'Infinitivgruppe', '… zu erreichen'], ['g', 'Partizipgruppe', 'laut lachend, frisch gewaschen']], 'Infinitiv- und Partizipgruppen'),
@@ -3276,7 +3304,7 @@ const COURSE = [
     steps: [
       {
         id: 'd1', pts: 2,
-        q: 'Unfallbericht: „Der Fahrer wurde leicht verletzt.“ Warum steht hier das Passiv?',
+        q: 'Aktiv oder Passiv heißt die Handlungsrichtung des Verbs, lateinisch Genus Verbi. Unfallbericht: „Der Fahrer wurde leicht verletzt.“ Warum steht hier das Passiv?',
         scene: null,
         ui: Task.mc({
           opts: [{ t: 'Wichtig ist, was geschah, nicht wer es verursacht hat.', ok: 1 }, { t: 'Weil der Fahrer selbst schuld war.', fb: 'Darüber sagt das Passiv nichts.' }, { t: 'Weil Berichte immer im Passiv stehen.', fb: 'Berichte nutzen auch das Aktiv.' }],
