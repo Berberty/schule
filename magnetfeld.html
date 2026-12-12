@@ -2050,35 +2050,48 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
+const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   m1a: { t: '{Setze|Setzt} eine einzelne Kompassnadel an verschiedene Orte. Der Magnet lässt sich auch umdrehen.', b: d => {
     const s = exSvg(d, 300, 130, 'Stabmagnet mit einer Kompassnadel'), o = exOut(d); let flip = 0, k = 1;
     const P = [[35, 65], [80, 22], [150, 18], [220, 22], [265, 65], [150, 112]];
     const draw = () => { const xn = flip ? 110 : 190, xs = flip ? 190 : 110, [x, y] = P[k - 1]; let bx = 0, by = 0;
       [[xn, 1], [xs, -1]].forEach(([qx, q]) => { const dx = x - qx, dy = y - 65, r3 = Math.hypot(dx, dy) ** 3; bx += q * dx / r3; by += q * dy / r3; });
-      const l = Math.hypot(bx, by), ux = bx / l * 15, uy = by / l * 15;
-      s.innerHTML = `<rect x="110" y="54" width="40" height="22" style="fill:${flip ? EXC.r : EXC.g}"/><rect x="150" y="54" width="40" height="22" style="fill:${flip ? EXC.g : EXC.r}"/>`
-        + `<text x="130" y="70" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:700">${flip ? 'N' : 'S'}</text><text x="170" y="70" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:700">${flip ? 'S' : 'N'}</text>`
-        + `<circle cx="${x}" cy="${y}" r="17" style="fill:none;stroke:currentColor;opacity:.5"/><path d="M${x} ${y}L${x + ux} ${y + uy}" style="stroke:${EXC.r};stroke-width:5;stroke-linecap:round"/><path d="M${x} ${y}L${x - ux} ${y - uy}" style="stroke:#9aa3ad;stroke-width:5;stroke-linecap:round"/>`;
-      o.innerHTML = 'Die rote Spitze der Nadel zeigt in Richtung des Magnetfelds an diesem Ort.'; };
+      const l = Math.hypot(bx, by), ux = bx / l * 13, uy = by / l * 13, L = flip ? EXC.r : EXC.g, Rr = flip ? EXC.g : EXC.r;
+      let g = P.map(([a, b]) => `<circle cx="${a}" cy="${b}" r="3" style="fill:currentColor;opacity:.3"/>`).join('');
+      g += `<rect x="100" y="52" width="50" height="26" rx="6" style="fill:${L}"/><rect x="150" y="52" width="50" height="26" rx="6" style="fill:${Rr}"/><rect x="146" y="52" width="8" height="26" style="fill:${Rr}"/>` + exT(125, 70, flip ? 'N' : 'S', 'text-anchor:middle;fill:#fff;font-weight:700;font-size:14px') + exT(175, 70, flip ? 'S' : 'N', 'text-anchor:middle;fill:#fff;font-weight:700;font-size:14px');
+      g += `<circle cx="${x}" cy="${y}" r="17" style="fill:#e8e4da;stroke:#6a6250;stroke-width:2"/><path d="M${x + uy * 0.35} ${y - ux * 0.35}L${x + ux} ${y + uy}L${x - uy * 0.35} ${y + ux * 0.35}Z" style="fill:${EXC.r}"/><path d="M${x + uy * 0.35} ${y - ux * 0.35}L${x - ux} ${y - uy}L${x - uy * 0.35} ${y + ux * 0.35}Z" style="fill:#7a8494"/><circle cx="${x}" cy="${y}" r="2.2" style="fill:#222"/>`;
+      s.innerHTML = g; o.innerHTML = 'Die rote Spitze der Nadel zeigt in Richtung des Magnetfelds an diesem Ort.'; };
     exSl(d, 'Ort der Nadel', [1, 2, 3, 4, 5, 6], 1, v => 'Ort ' + v, v => { k = v; draw(); });
     exPick(d, ['Nordpol rechts', 'Nordpol links'], i => { flip = i; draw(); });
     draw(); } },
   m6a: { t: 'Hier zeigt das Feld <b>aus der Bildebene heraus</b> (Punkte). {Wähle|Wählt} die Flugrichtung des Elektrons.', b: d => {
     const s = exSvg(d, 300, 130, 'Elektron mit Flugrichtung und Kraftpfeil'), o = exOut(d);
     const V = [[1, 0], [0, -1], [-1, 0], [0, 1]], F = [[0, -1], [-1, 0], [0, 1], [1, 0]], W = ['rechts', 'oben', 'links', 'unten'];
-    const ar = (vx, vy, c, lab) => { const x2 = 150 + vx * 48, y2 = 65 + vy * 48; return `<path d="M${150 + vx * 14} ${65 + vy * 14}L${x2 - vx * 8} ${y2 - vy * 8}" style="stroke:${c};stroke-width:4"/><path d="M${x2} ${y2}l${-vx * 12 - vy * 7} ${-vy * 12 - vx * 7}l${vy * 14} ${vx * 14}z" style="fill:${c}"/><text x="${150 + vx * 62 + (vx ? 0 : 6)}" y="${65 + vy * 62 + 4}" text-anchor="${vx > 0 ? 'start' : vx < 0 ? 'end' : 'start'}" style="fill:${c};font-size:12px;font-weight:700">${lab}</text>`; };
-    const draw = i => { let g = ''; for (let x = 20; x < 300; x += 40) for (let y = 15; y < 130; y += 33) g += `<circle cx="${x}" cy="${y}" r="2.5" style="fill:currentColor;opacity:.35"/>`;
-      s.innerHTML = g + ar(...V[i], EXC.b, 'Flug') + ar(...F[i], EXC.r, 'Kraft') + `<circle cx="150" cy="65" r="11" style="fill:${EXC.b}"/><text x="150" y="70" text-anchor="middle" style="fill:#fff;font-size:15px;font-weight:700">−</text>`;
-      o.innerHTML = `Flug nach ${W[i]}, Feld aus dem Bild heraus: Kraft nach ${W[[1, 2, 3, 0][i]]}.`; };
+    const draw = i => { let g = `<rect x="4" y="4" width="292" height="122" rx="10" style="fill:${EXC.v};opacity:.08"/>`;
+      for (let x = 22; x < 300; x += 36) for (let y = 18; y < 126; y += 30) if (Math.hypot(x - 150, y - 65) > 50) g += `<circle cx="${x}" cy="${y}" r="5" style="fill:none;stroke:${EXC.v};stroke-width:1.3;opacity:.7"/><circle cx="${x}" cy="${y}" r="1.6" style="fill:${EXC.v}"/>`;
+      const [vx, vy] = V[i], [fx, fy] = F[i];
+      g += exA(150 + vx * 14, 65 + vy * 14, 150 + vx * 58, 65 + vy * 58, EXC.b, 4) + exA(150 + fx * 14, 65 + fy * 14, 150 + fx * 46, 65 + fy * 46, EXC.r, 4) + exQ(150, 65, 11, EXC.b, '−', 15);
+      const lab = (ux, uy, L, txt, c) => exT(150 + ux * L + (ux ? 0 : 10), 65 + uy * L + (ux ? -10 : 4), txt, `text-anchor:${ux ? 'middle' : 'start'};fill:${c};font-weight:700;font-size:11px`);
+      g += lab(vx, vy, 46, 'Flug', EXC.b) + lab(fx, fy, 36, 'Kraft', EXC.r);
+      s.innerHTML = g; o.innerHTML = `Flug nach ${W[i]}, Feld aus dem Bild heraus: Kraft nach ${W[[1, 2, 3, 0][i]]}.`; };
     exPick(d, ['nach rechts', 'nach oben', 'nach links', 'nach unten'], draw); draw(0); } },
   m4a: { t: 'Ein einzelner Leiter im Querschnitt zwischen zwei Polen. {Wähle|Wählt} die Richtung, in der die Elektronen fließen.', b: d => {
     const s = exSvg(d, 300, 120, 'Leiter im Querschnitt im Magnetfeld mit Kraftpfeil'), o = exOut(d);
-    const draw = i => { let g = `<rect x="6" y="20" width="34" height="80" style="fill:${EXC.r}"/><text x="23" y="65" text-anchor="middle" style="fill:#fff;font-weight:700">N</text><rect x="260" y="20" width="34" height="80" style="fill:${EXC.g}"/><text x="277" y="65" text-anchor="middle" style="fill:#fff;font-weight:700">S</text>`;
-      [30, 90].forEach(y => g += `<path d="M48 ${y}H250" style="stroke:currentColor;opacity:.35"/><path d="M252 ${y}l-8 -4v8z" style="fill:currentColor;opacity:.35"/>`);
-      const dy = i ? -1 : 1; g += `<path d="M150 ${60 + dy * 20}V${60 + dy * 44}" style="stroke:${EXC.r};stroke-width:4"/><path d="M150 ${60 + dy * 54}l-7 ${-dy * 12}h14z" style="fill:${EXC.r}"/>`;
-      g += `<circle cx="150" cy="60" r="15" style="fill:#d9822b;stroke:currentColor"/>` + (i ? '<path d="M143 53l14 14M157 53l-14 14" style="stroke:#222;stroke-width:3"/>' : '<circle cx="150" cy="60" r="4" style="fill:#222"/>');
+    const draw = i => { let g = `<rect x="6" y="14" width="38" height="92" rx="6" style="fill:${EXC.r}"/><rect x="256" y="14" width="38" height="92" rx="6" style="fill:${EXC.g}"/>` + exT(25, 65, 'N', 'text-anchor:middle;fill:#fff;font-weight:700;font-size:15px') + exT(275, 65, 'S', 'text-anchor:middle;fill:#fff;font-weight:700;font-size:15px');
+      [26, 94].forEach(y => g += `<path d="M50 ${y}H244" style="stroke:currentColor;opacity:.35"/><path d="M250 ${y}l-9 -4v8z" style="fill:currentColor;opacity:.35"/>`);
+      [44, 76].forEach(y => g += `<path d="M50 ${y}H120M180 ${y}H244" style="stroke:currentColor;opacity:.35"/><path d="M250 ${y}l-9 -4v8z" style="fill:currentColor;opacity:.35"/>`);
+      const dy = i ? -1 : 1; g += exA(150, 60 + dy * 20, 150, 60 + dy * 50, EXC.r, 4) + exT(162, 60 + dy * 40 + 4, 'F', `fill:${EXC.r};font-weight:700;font-style:italic`);
+      g += `<circle cx="150" cy="60" r="16" style="fill:${EXW};stroke:#6a3a10;stroke-width:2"/>` + (i ? '<path d="M143 53l14 14M157 53l-14 14" style="stroke:#222;stroke-width:3"/>' : '<circle cx="150" cy="60" r="4.5" style="fill:#222"/>');
       s.innerHTML = g; o.innerHTML = i ? 'Kreuz: Die Elektronen laufen von dir weg. Der Leiter wird nach oben gedrückt.' : 'Punkt: Die Elektronen kommen auf dich zu. Der Leiter wird nach unten gedrückt.'; };
     exPick(d, ['Punkt', 'Kreuz'], draw); draw(0); } },
 };

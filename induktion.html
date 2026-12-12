@@ -1846,21 +1846,35 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
+const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
-  i3a: { t: '{Drehe|Dreht} die Leiterschleife Stück für Stück. Rechts steht die Spannung zwischen ihren Enden in diesem Moment.', b: d => {
-    const s = exSvg(d, 300, 120, 'Leiterschleife zwischen Magnetpolen und Balken für die Spannung'), o = exOut(d);
+  i3a: { t: '{Drehe|Dreht} die Leiterschleife Stück für Stück. Rechts wird die Spannung zwischen ihren Enden mitgezeichnet.', b: d => {
+    const s = exSvg(d, 300, 120, 'Leiterschleife zwischen Magnetpolen und mitgezeichnete Spannung'), o = exOut(d);
     exSl(d, 'Drehwinkel', exRange(0, 360, 45), 0, v => v + '°', a => { const r = a * Math.PI / 180, U = 6 * Math.sin(r), c = Math.cos(r + Math.PI / 2), sn = Math.sin(r + Math.PI / 2);
-      let g = `<rect x="4" y="20" width="22" height="80" style="fill:${EXC.r}"/><rect x="164" y="20" width="22" height="80" style="fill:${EXC.g}"/>`;
-      g += `<path d="M${95 - c * 38} ${60 - sn * 38}L${95 + c * 38} ${60 + sn * 38}" style="stroke:#d9822b;stroke-width:6;stroke-linecap:round"/><circle cx="95" cy="60" r="3" style="fill:currentColor"/>`;
-      g += `<path d="M215 60H290" style="stroke:currentColor;opacity:.5"/><rect x="240" y="${U > 0 ? 60 - U * 8 : 60}" width="26" height="${Math.max(Math.abs(U) * 8, 1)}" style="fill:${U >= 0 ? EXC.b : EXC.v}"/>`;
+      let g = `<rect x="4" y="16" width="20" height="88" rx="3" style="fill:${EXC.r}"/><rect x="136" y="16" width="20" height="88" rx="3" style="fill:${EXC.g}"/>` + exT(14, 64, 'N', 'text-anchor:middle;fill:#fff;font-weight:700') + exT(146, 64, 'S', 'text-anchor:middle;fill:#fff;font-weight:700');
+      [30, 90].forEach(y => g += `<path d="M28 ${y}H128" style="stroke:currentColor;opacity:.3"/><path d="M132 ${y}l-8 -4v8z" style="fill:currentColor;opacity:.3"/>`);
+      g += `<path d="M${80 - c * 36} ${60 - sn * 36}L${80 + c * 36} ${60 + sn * 36}" style="stroke:${EXW};stroke-width:6;stroke-linecap:round"/><circle cx="80" cy="60" r="3.5" style="fill:currentColor"/>`;
+      const X = w => 176 + w / 360 * 116, Y = v => 60 - v * 6.5;
+      g += `<path d="M176 60H294M176 16V104" style="stroke:currentColor;opacity:.45"/>` + exT(172, Y(6) + 4, '+6', 'text-anchor:end;font-size:9px;opacity:.75') + exT(172, Y(-6) + 4, '−6', 'text-anchor:end;font-size:9px;opacity:.75') + exT(180, 14, 'U in V', 'font-size:10px');
+      for (let w = 0; w <= a; w += 45) g += `<circle cx="${X(w)}" cy="${Y(6 * Math.sin(w * Math.PI / 180))}" r="4" style="fill:${EXC.b}"/>`;
       s.innerHTML = g; const w = Math.round(Math.abs(U) * 10) / 10, z = w === 0 ? '0' : (w === 6 ? '' : 'rund ') + (U > 0 ? '+' : '−') + Math.round(Math.abs(U));
       o.innerHTML = `Drehwinkel ${a}°: Spannung ${z}${EXN}V.`; }).upd(); } },
   i5a: { t: 'Ein Hof braucht 12' + EXN + 'kW. Die Leitung dorthin hat 2' + EXN + 'Ω Widerstand. {Wähle|Wählt} die Spannung für den Transport.', b: d => {
-    const s = exSvg(d, 300, 60, 'Balken für Stromstärke und Wärme in der Leitung'), o = exOut(d), L = { 240: '240', 1200: '1200', 2400: '2400', 12000: '12' + ' ' + '000' };
-    exSl(d, 'Spannung <i>U</i>', [240, 1200, 2400, 12000], 240, v => L[v] + EXN + 'V', U => { const I = 12000 / U, P = 2 * I * I;
-      s.innerHTML = exBar(6, I * 3.6, EXC.b, 'Stromstärke', I + ' A') + exBar(34, P / 28, EXC.r, 'Wärme in der Leitung', P + ' W');
-      o.innerHTML = `<i>I</i> = ${EXB('<i>P</i>', '<i>U</i>')} = ${EXB('12' + ' ' + '000' + EXN + 'W', L[U] + EXN + 'V')} = ${I}${EXN}A, Wärme <i>R</i> · <i>I</i>² = 2${EXN}Ω · (${I}${EXN}A)² = ${P}${EXN}W.`; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Kraftwerk, Leitung und Hof'), o = exOut(d), L = { 240: '240', 1200: '1200', 2400: '2400', 12000: '12' + ' ' + '000' };
+    exSl(d, 'Spannung <i>U</i>', [240, 1200, 2400, 12000], 240, v => L[v] + EXN + 'V', U => { const I = 12000 / U, P = 2 * I * I, glow = Math.min(1, P / 5000);
+      let g = `<rect x="8" y="50" width="44" height="46" rx="3" style="fill:${EXG}"/><rect x="34" y="26" width="10" height="26" style="fill:${EXG}"/><path d="M252 96V62L272 44L292 62V96Z" style="fill:${EXW};opacity:.85"/><rect x="266" y="76" width="12" height="20" style="fill:#3a2414"/>`;
+      g += `<path d="M52 60H252" style="stroke:${EXC.r};stroke-width:${3 + glow * 9};opacity:${0.15 + glow * 0.6};stroke-linecap:round"/><path d="M52 60H252M52 80H252" style="stroke:currentColor;stroke-width:2"/>`;
+      g += exA(110, 70, 110 + 20 + Math.sqrt(I) * 9, 70, EXC.b, 2 + Math.sqrt(I) * 0.7) + exT(110, 112, I + ' A', `fill:${EXC.b};font-weight:700`) + exT(150, 42, 'Wärme ' + P + ' W', `text-anchor:middle;fill:${EXC.r};font-weight:700`) + exT(30, 112, L[U] + ' V', 'text-anchor:middle;font-size:10px');
+      s.innerHTML = g; o.innerHTML = `<i>I</i> = ${EXB('<i>P</i>', '<i>U</i>')} = ${EXB('12' + ' ' + '000' + EXN + 'W', L[U] + EXN + 'V')} = ${I}${EXN}A, Wärme <i>R</i> · <i>I</i>² = 2${EXN}Ω · (${I}${EXN}A)² = ${P}${EXN}W.`; }).upd(); } },
 };
 function showStep(si, pi) {
   exAttach();

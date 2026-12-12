@@ -2481,29 +2481,54 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
+const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   e1a: { t: '{Ziehe|Zieht} die Springerin (50' + EXN + 'kg) höher und tiefer. Reibung bleibt außen vor.', b: d => {
-    const s = exSvg(d, 300, 60, 'Balken für Höhenenergie und Bewegungsenergie'), o = exOut(d);
-    exSl(d, 'Höhe über dem Tuch', [0, 0.5, 1, 1.5, 2, 2.5, 3], 3, v => exF(v) + EXN + 'm', h => { const Eh = 500 * h, Ek = 1500 - Eh;
-      s.innerHTML = exBar(6, Eh / 11, EXC.b, 'Höhenenergie', Eh + ' J') + exBar(34, Ek / 11, EXC.r, 'Bewegungsenergie', Ek + ' J');
-      o.innerHTML = `Zusammen immer ${'1500' + EXN}J. ` + (h === 3 ? 'Ganz oben steckt alles in der Höhenenergie.' : h === 0 ? 'Am Tuch steckt alles in der Bewegungsenergie.' : 'Was an Höhe verloren geht, kommt als Bewegung dazu.'); }).upd(); } },
+    const s = exSvg(d, 300, 130, 'Springerin über dem Trampolin und Energiesäule'), o = exOut(d), Y = h => 112 - h * 28;
+    exSl(d, 'Höhe über dem Tuch', [0, 0.5, 1, 1.5, 2, 2.5, 3], 3, v => exF(v) + EXN + 'm', h => { const Eh = 500 * h, Ek = 1500 - Eh, y = Y(h);
+      let g = `<path d="M34 112L28 124M126 112L132 124" style="stroke:currentColor;stroke-width:3"/><path d="M30 112Q80 ${h ? 112 : 120} 130 112" style="fill:none;stroke:${EXC.b};stroke-width:4"/>`;
+      for (let m = 0; m <= 3; m++) g += `<path d="M10 ${Y(m)}h8" style="stroke:currentColor;opacity:.5"/>` + exT(22, Y(m) + 4, m + ' m', 'font-size:10px;opacity:.75');
+      g += `<circle cx="80" cy="${y - 34}" r="7" style="fill:${EXC.y}"/><path d="M80 ${y - 27}V${y - 10}M80 ${y - 10}L72 ${y}M80 ${y - 10}L88 ${y}M80 ${y - 23}L68 ${y - 32}M80 ${y - 23}L92 ${y - 32}" style="stroke:${EXC.y};stroke-width:4;stroke-linecap:round"/>`;
+      const H = 96, hb = Eh / 1500 * H, x = 196;
+      g += `<rect x="${x}" y="${112 - hb}" width="34" height="${hb}" style="fill:${EXC.b}"/><rect x="${x}" y="16" width="34" height="${H - hb}" style="fill:${EXC.r}"/><rect x="${x}" y="16" width="34" height="${H}" style="fill:none;stroke:currentColor;opacity:.6"/>`;
+      if (hb > 10) g += exT(x + 40, 112 - hb / 2 + 4, 'Höhe ' + Eh + ' J', `font-size:11px;fill:${EXC.b};font-weight:700`);
+      if (H - hb > 10) g += exT(x + 40, 16 + (H - hb) / 2 + 4, 'Bewegung ' + Ek + ' J', `font-size:11px;fill:${EXC.r};font-weight:700`);
+      s.innerHTML = g; o.innerHTML = `Zusammen immer ${'1500' + EXN}J. ` + (h === 3 ? 'Ganz oben steckt alles in der Höhenenergie.' : h === 0 ? 'Am Tuch steckt alles in der Bewegungsenergie.' : 'Was an Höhe verloren geht, kommt als Bewegung dazu.'); }).upd(); } },
   e4a: { t: 'Ein Skater (40' + EXN + 'kg) startet in 4' + EXN + 'm Höhe aus der Ruhe. {Verschiebe|Verschiebt} ihn in der Bahn.', b: d => {
-    const s = exSvg(d, 300, 60, 'Balken für die Geschwindigkeit'), o = exOut(d), V = { 4: 0, 3.2: 4, 2.2: 6, 0.8: 8, 0: 9 };
-    exSl(d, 'Höhe', [4, 3.2, 2.2, 0.8, 0], 4, v => exF(v) + EXN + 'm', h => { const v = V[h];
-      s.innerHTML = exBar(6, (4 - h) * 400 / 11.5, EXC.r, 'Bewegungsenergie', (1600 - 400 * h) + ' J') + exBar(34, v * 15, EXC.g, 'Geschwindigkeit', (h === 0 ? 'fast ' : '') + v + ' m/s');
-      o.innerHTML = 'Je tiefer, desto mehr Höhenenergie ist zu Bewegungsenergie geworden.' + (h === 0 ? ' Am tiefsten Punkt ist der Skater am schnellsten.' : ''); }).upd(); } },
+    const s = exSvg(d, 300, 130, 'Bahn mit Skater und Geschwindigkeitspfeil'), o = exOut(d), V = { 4: 0, 3.2: 4, 2.2: 6, 0.8: 8, 0: 9 }, Y = h => 116 - h * 23, X = h => 190 - 160 * Math.sqrt(h / 4);
+    exSl(d, 'Höhe', [4, 3.2, 2.2, 0.8, 0], 4, v => exF(v) + EXN + 'm', h => { const v = V[h], x = X(h), y = Y(h); let p = '';
+      for (let k = 0; k <= 40; k++) { const hh = 4 * (1 - k / 40) ** 2; p += (k ? 'L' : 'M') + X(hh).toFixed(1) + ' ' + Y(hh).toFixed(1); }
+      let g = `<path d="${p}H292V124H30Z" style="fill:${EXG};opacity:.18"/><path d="${p}H292" style="fill:none;stroke:currentColor;stroke-width:3"/>`;
+      for (let m = 0; m <= 4; m++) g += `<path d="M6 ${Y(m)}h8" style="stroke:currentColor;opacity:.5"/>` + exT(17, Y(m) + 4, m + ' m', 'font-size:10px;opacity:.75');
+      const sl = h > 0 ? 23 * 2 * Math.sqrt(4 * h) / 160 : 0, ux = 1 / Math.hypot(1, sl), uy = sl / Math.hypot(1, sl);
+      g += exQ(x + uy * 9, y - ux * 9, 8, EXC.y, '') + (v ? exA(x + uy * 9, y - ux * 9, x + uy * 9 + ux * v * 7, y - ux * 9 + uy * v * 7, EXC.b, 4) + exT(x + v * 7 * ux + 4, y - 16 + v * 7 * uy, (h === 0 ? 'fast ' : '') + v + ' m/s', `font-size:11px;fill:${EXC.b};font-weight:700`) : '');
+      s.innerHTML = g; o.innerHTML = 'Je tiefer, desto mehr Höhenenergie ist zu Bewegungsenergie geworden.' + (h === 0 ? ' Am tiefsten Punkt ist der Skater am schnellsten.' : ''); }).upd(); } },
   e5a: { t: '{Stelle|Stellt} die Kraft und den Weg ein, längs dessen die Kraft wirkt.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die Arbeit'), o = exOut(d); let F = 100, w = 1;
-    const show = () => { const W = F * w; s.innerHTML = exBar(8, W / 4.3, EXC.v, 'Arbeit', W + ' J'); o.innerHTML = `<i>W</i> = <i>F</i> · <i>s</i> = ${F}${EXN}N · ${exF(w)}${EXN}m = ${W}${EXN}J`; };
+    const s = exSvg(d, 300, 130, 'Kraft-Weg-Diagramm mit Fläche als Arbeit'), o = exOut(d); let F = 100, w = 1; const X = v => 40 + v * 80, Y = v => 112 - v * 0.46;
+    const show = () => { const W = F * w; let g = `<path d="M40 10V112H290" style="fill:none;stroke:currentColor;stroke-width:1.5"/>` + exT(290, 126, 's in m', 'text-anchor:end;font-size:10px') + exT(44, 12, 'F in N', 'font-size:10px');
+      [1, 2, 3].forEach(v => g += `<path d="M${X(v)} 112v4" style="stroke:currentColor"/>` + exT(X(v), 126, v, 'text-anchor:middle;font-size:10px'));
+      [100, 200].forEach(v => g += `<path d="M36 ${Y(v)}h4" style="stroke:currentColor"/>` + exT(32, Y(v) + 4, v, 'text-anchor:end;font-size:10px'));
+      g += `<rect x="40" y="${Y(F)}" width="${X(w) - 40}" height="${112 - Y(F)}" style="fill:${EXC.v};opacity:.75"/><path d="M40 ${Y(F)}H${X(w)}" style="stroke:${EXC.v};stroke-width:3"/>` + exT((40 + X(w)) / 2, (Y(F) + 112) / 2 + 4, '<tspan font-style="italic">W</tspan> = ' + W + ' J', 'text-anchor:middle;fill:#fff;font-weight:700;font-size:11px');
+      s.innerHTML = g; o.innerHTML = `<i>W</i> = <i>F</i> · <i>s</i> = ${F}${EXN}N · ${exF(w)}${EXN}m = ${W}${EXN}J – im Diagramm die Fläche.`; };
     exSl(d, 'Kraft <i>F</i>', [50, 100, 150, 200], F, v => v + EXN + 'N', v => { F = v; show(); });
     exSl(d, 'Weg <i>s</i>', [0.5, 1, 2, 3], w, v => exF(v) + EXN + 'm', v => { w = v; show(); });
     show(); } },
   e6a: { t: 'Ein Rucksack wird hochgetragen; dafür sind 600' + EXN + 'J Arbeit nötig. {Stelle|Stellt} ein, wie lange es dauert.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die Leistung'), o = exOut(d);
-    exSl(d, 'Zeit <i>t</i>', [2, 3, 4, 6, 10], 4, v => v + EXN + 's', t => { const P = 600 / t;
-      s.innerHTML = exBar(8, P * 0.47, EXC.y, 'Leistung', exF(P) + ' W');
-      o.innerHTML = `Gleiche Arbeit, ${t}${EXN}s: <i>P</i> = ${EXB('<i>W</i>', '<i>t</i>')} = ${EXB('600' + EXN + 'J', t + EXN + 's')} = ${exF(P)}${EXN}W. Schneller heißt: mehr Leistung, nicht mehr Arbeit.`; }).upd(); } },
+    const s = exSvg(d, 300, 120, 'Leistungsanzeige'), o = exOut(d);
+    exSl(d, 'Zeit <i>t</i>', [2, 3, 4, 6, 10], 4, v => v + EXN + 's', t => { const P = 600 / t, cx = 110, cy = 100, r = 78; let g = `<path d="M${cx - r} ${cy}A${r} ${r} 0 0 1 ${cx + r} ${cy}" style="fill:none;stroke:currentColor;stroke-width:8;opacity:.18"/>`;
+      for (let p = 0; p <= 300; p += 50) { const a = Math.PI * (1 - p / 300); g += `<path d="M${cx + (r - 12) * Math.cos(a)} ${cy - (r - 12) * Math.sin(a)}L${cx + (r - 2) * Math.cos(a)} ${cy - (r - 2) * Math.sin(a)}" style="stroke:currentColor;opacity:.6"/>` + exT(cx + (r - 24) * Math.cos(a), cy - (r - 24) * Math.sin(a) + 4, p, 'text-anchor:middle;font-size:9px;opacity:.75'); }
+      const a = Math.PI * (1 - P / 300); g += `<path d="M${cx} ${cy}L${cx + (r - 14) * Math.cos(a)} ${cy - (r - 14) * Math.sin(a)}" style="stroke:${EXC.y};stroke-width:4;stroke-linecap:round"/><circle cx="${cx}" cy="${cy}" r="6" style="fill:${EXC.y}"/>` + exT(cx, cy + 16, 'Watt', 'text-anchor:middle;font-size:10px;opacity:.75');
+      g += exT(210, 46, '600 J', 'font-weight:700') + exT(210, 64, 'in ' + t + ' s', '') + exT(210, 88, exF(P) + ' W', `font-weight:700;font-size:15px;fill:${EXC.y}`);
+      s.innerHTML = g; o.innerHTML = `Gleiche Arbeit, ${t}${EXN}s: <i>P</i> = ${EXB('<i>W</i>', '<i>t</i>')} = ${EXB('600' + EXN + 'J', t + EXN + 's')} = ${exF(P)}${EXN}W. Schneller heißt: mehr Leistung, nicht mehr Arbeit.`; }).upd(); } },
 };
 function showStep(si, pi) {
   exAttach();
