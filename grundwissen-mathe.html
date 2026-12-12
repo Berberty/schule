@@ -1942,10 +1942,13 @@ const AUFN = 6, AUFZ = Math.ceil(AUFN * 2 / 3);
 function viewAuf(A) {
   const a = AUF[A.k][A.n], gs = s => { const e = kapE(s); return e && e[2] != null ? s.gens.filter(g => (g.kl || 0) === e[2]) : s.gens.filter(g => (g.kl || 0) <= A.k); };
   const sk = (A.s ? a[3] : a[2]).map(byId).filter(s => s && gs(s).length), stufe = ['Grundwissen', 'Leichte Aufgaben'][A.s], b0 = 6 * A.s, bn = STU[a[1]][A.s];
-  const stadt = i => `mathe-stadt.html?k=${A.k}&t=${A.t}&i=${i}`, zur = `<a class="link" href="${stadt(A.i)}" style="text-decoration:none">← Stadtplan</a>`;
+  const stadt = i => `mathe-stadt.html?k=${A.k}&t=${A.t}&i=${i}`, kk = [A.k, A.n, A.s, A.t, A.i].join('-');
+  /* Eine geschaffte Stufe bleibt geschafft, auch nach einer misslungenen Übungsrunde (Norbert 12.12.2026); Stand nur in sessionStorage */
+  const best = () => (S.aufOk && S.aufOk[kk]) || 0, weiter = () => stadt(best() ? A.i + 1 : A.i), zur = () => `<a class="link" href="${weiter()}" style="text-decoration:none">← Stadtplan</a>`;
+  const UEB = '<button class="btn ghost" id="aufgo">Diese Stufe noch einmal üben</button>', UEBH = '<p class="sm dim" style="margin:.45rem 0 0">Die Baustelle wächst nur über „Zurück in die Stadt“.</p>';
   const eye = `<div class="eyebrow">Mathe-Stadt · ${a[4]} · Runde ${A.s + 1} von 3 · ${stufe}</div>`, namen = [...new Set(sk.map(nmK))];
   if (!sk.length) return viewHome();
-  const start = () => { app.innerHTML = top(zur) + `<div class="card kapk auf">${eye}<h1 class="kh">${a[0]}: ${bn}</h1>
+  const start = () => { app.innerHTML = top(zur()) + `<div class="card kapk auf">${eye}<h1 class="kh">${a[0]}: ${bn}</h1>
     <p class="lead"><b>${GESCH[a[1]][0][A.s]}</b></p>
     <div class="aufb gross">${bauBild(a[1], b0)}</div>
     <p class="lead">${AUFN} Aufgaben mit neuen Zahlen. Es zählt der erste Versuch; eine Uhr läuft nicht. Mit jeder richtigen Antwort wächst die Baustelle ein Stück. Mit ${AUFZ} von ${AUFN} ist diese Stufe erledigt.</p>
@@ -1956,7 +1959,7 @@ function viewAuf(A) {
     const stand = neu => { const r = erg.filter(Boolean).length; return bauBild(a[1], b0 + r, neu ? b0 + r - 1 : null) + `<span class="sm dim">${erg.length === AUFN ? r + ' von ' + AUFN + ' richtig' : 'Aufgabe ' + Math.min(AUFN, erg.length + 1) + ' von ' + AUFN + (erg.length ? ' · ' + r + ' richtig' : '')}<br>nötig: ${AUFZ}</span>`; };
     const task = () => {
       s = plan[erg.length]; const G = gs(s); let k; do k = R(0, G.length - 1); while (G.length > 1 && k === last[s.id]); last[s.id] = k; t = cur = G[k](); curId = s.id;
-      app.innerHTML = top(zur) + `${eye}<h2>${nmK(s)}</h2><div class="aufb" id="stt">${stand()}</div>
+      app.innerHTML = top(zur()) + `${eye}<h2>${nmK(s)}</h2><div class="aufb" id="stt">${stand()}</div>
       <div class="card" id="tk">${askHtml(t)}<div id="fb"></div><div class="row" id="act"><button class="btn" id="ok">Prüfen</button></div></div>`;
       bindHome(); wire(t, go); $('#ok').onclick = go; window.scrollTo(0, 0);
     };
@@ -1977,12 +1980,14 @@ function viewAuf(A) {
     task();
   }
   function schluss(plan, erg) {
-    const n1 = erg.filter(Boolean).length, ok = n1 >= AUFZ, fehl = [...new Set(plan.filter((s, i) => !erg[i]))];
-    app.innerHTML = top(zur) + `<div class="card kapk auf">${eye}<h1 class="kh">${ok ? 'Erledigt: ' + bn : 'Noch nicht geschafft'}</h1>
-    <div class="aufb gross">${bauBild(a[1], b0 + n1)}</div>
-    <p class="lead">${ok ? `<b>${GESCH[a[1]][1][A.s]}</b> ${n1} von ${AUFN} richtig – diese Stufe ist erledigt.` : `${n1} von ${AUFN} richtig, nötig sind ${AUFZ}. Eine neue Runde bringt neue Zahlen; die Baustelle beginnt dann wieder beim alten Stand.`}</p>
+    const n1 = erg.filter(Boolean).length, ok = n1 >= AUFZ, fehl = [...new Set(plan.filter((s, i) => !erg[i]))], vorher = best();
+    if (ok) { S.aufOk = S.aufOk || {}; S.aufOk[kk] = Math.max(vorher, n1, 1); save(); }
+    const bleibt = !ok && vorher > 0;
+    app.innerHTML = top(zur()) + `<div class="card kapk auf">${eye}<h1 class="kh">${ok ? 'Erledigt: ' + bn : bleibt ? 'Übungsrunde: ' + n1 + ' von ' + AUFN : 'Noch nicht geschafft'}</h1>
+    <div class="aufb gross">${bauBild(a[1], b0 + (bleibt ? vorher : n1))}</div>
+    <p class="lead">${bleibt ? `${n1} von ${AUFN} richtig. Deine Stufe bleibt trotzdem erledigt, du hast sie schon mit ${vorher} von ${AUFN} geschafft.` : ok ? `<b>${GESCH[a[1]][1][A.s]}</b> ${n1} von ${AUFN} richtig – diese Stufe ist erledigt.` : `${n1} von ${AUFN} richtig, nötig sind ${AUFZ}. Eine neue Runde bringt neue Zahlen; die Baustelle beginnt dann wieder beim alten Stand.`}</p>
     ${fehl.length ? `<p class="sm dim" style="margin:.5rem 0 .8rem">Nicht im ersten Versuch richtig: ${fehl.map(nmK).join(' · ')}</p>` : ''}
-    <div class="row">${ok ? `<a class="btn" href="${stadt(A.i + 1)}">Zurück in die Stadt →</a><button class="btn ghost" id="aufgo">Noch eine Runde</button>` : `<button class="btn" id="aufgo">Neue Runde</button><a class="btn ghost" href="${stadt(A.i)}">Stadtplan</a>`}</div></div>`;
+    <div class="row">${ok || bleibt ? `<a class="btn" href="${stadt(A.i + 1)}">Zurück in die Stadt →</a>${UEB}</div>${UEBH}<div>` : `<button class="btn" id="aufgo">Neue Runde</button><a class="btn ghost" href="${stadt(A.i)}">Stadtplan</a>`}</div></div>`;
     bindHome(); $('#aufgo').onclick = run; window.scrollTo(0, 0);
   }
   start();
