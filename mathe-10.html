@@ -2717,8 +2717,11 @@ new MutationObserver(setz).observe(document.body, { childList: true, subtree: tr
 .auf-l{position:sticky;top:0;z-index:2000;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.35rem .7rem;background:#1b2650;border-bottom:2px solid #5fd17a;color:#eef2fb;font:600 .82rem/1.2 "Barlow",system-ui,sans-serif}
 .auf-l b{font:700 .9rem/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#5fd17a}
 .auf-l .auf-n{flex:1 1 11rem;min-width:0;color:#c3cde6}
-.auf-l .auf-p{display:inline-flex;align-items:center;gap:.5rem;white-space:nowrap}.auf-l .bau{width:4.6rem;height:auto;flex:none;border-radius:5px;cursor:zoom-in}
+.auf-l .auf-p{display:inline-flex;align-items:center;gap:.5rem;white-space:nowrap}.auf-l .bau{width:6.4rem;height:auto;flex:none;border-radius:5px;cursor:zoom-in}
 .auf-l .bau.gross{position:fixed;left:50%;top:4.5rem;transform:translateX(-50%);width:min(22rem,92vw);z-index:2001;box-shadow:0 8px 30px rgba(0,0,0,.5);cursor:zoom-out}
+.auf-pop{position:fixed;left:50%;top:4.8rem;transform:translateX(-50%);z-index:2002;width:min(22rem,92vw);padding:.45rem .45rem .55rem;border-radius:12px;background:#1b2650;border:2px solid #5fd17a;box-shadow:0 10px 34px rgba(0,0,0,.55);color:#eef2fb;font:600 .9rem/1.25 "Barlow",system-ui,sans-serif;text-align:center;cursor:pointer;transition:opacity .35s}
+.auf-pop .bau{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:.4rem}
+.auf-pop.weg{opacity:0}
 @keyframes bauein{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
 .bau .neu{animation:bauein .9s ease both}
 @media (prefers-reduced-motion:reduce){.bau .neu{animation:none}}
@@ -2951,11 +2954,17 @@ P.addEventListener('click', e => { if (e.target.closest('.bau')) { gross = !gros
 /* Runde 2: nur die erste Hälfte der Station (die leichteren Aufgaben), Runde 3: die ganze Station */
 const teil = () => { const st = COURSE[n].steps, z = RD === 2 ? Math.ceil(st.length / 2) : st.length; let p = 0, m = 0, k = 0; st.slice(0, z).forEach(x => { const r = S.res[x.id]; if (!(r && r.skip && x.ein)) m += x.pts; if (r) { p += r.p; k++; } }); return { p, m, all: k === z, z }; };
 const stufe = (s, need) => 6 * (RD - 1) + (s.p <= 0 ? 0 : s.p >= need ? 4 + Math.min(2, Math.floor(2 * (s.p - need) / Math.max(1, s.m - need) + 1e-9)) : Math.max(1, Math.floor(4 * s.p / need + 1e-9)));
+/* Jeder neue Bauschritt erscheint kurz groß, damit man die Baustelle wachsen sieht (Norbert 12.12.2026) */
+let popT = 0; const pop = (bn, von, ok) => { document.querySelectorAll('.auf-pop').forEach(e => e.remove()); clearTimeout(popT);
+  const d = document.createElement('div'); d.className = 'auf-pop'; d.setAttribute('role', 'status');
+  d.innerHTML = bauBild(a[1], bn, von) + (ok ? 'Geschafft – ' + GESCH[a[1]][1][RD - 1] : 'Die Baustelle wächst.');
+  const zu = () => { d.classList.add('weg'); setTimeout(() => d.remove(), 400); }; d.addEventListener('click', zu); document.body.append(d); popT = setTimeout(zu, 2600); };
 const zeig = () => { let s; try { s = teil(); } catch (e) { return; } const need = Math.ceil(s.m * 2 / 3), sig = s.p + '|' + s.m + '|' + s.all; if (sig === alt) return; alt = sig;
   /* Bild: 4 Schritte bis zur Hürde, 2 weitere bis zur vollen Punktzahl; schon der erste Punkt zeigt etwas */
   const bn = stufe(s, need);
   P.innerHTML = bauBild(a[1], bn, vorn != null && bn > vorn ? vorn : null).replace('class="bau"', 'class="bau' + (gross ? ' gross' : '') + '"') + '<span class="auf-b"><i style="width:' + Math.min(100, s.m ? 100 * s.p / s.m : 0).toFixed(0) + '%"></i><u style="left:' + (s.m ? 100 * need / s.m : 67).toFixed(0) + '%"></u></span>' + s.p + ' von ' + s.m + ' Punkten · nötig ' + need;
   N.textContent = s.p >= need ? a[2] + ': ' + GESCH[a[1]][1][RD - 1] : nameR; N.title = s.p >= need ? '' : GESCH[a[1]][0][RD - 1];
+  if (vorn != null && bn > vorn) pop(bn, vorn, s.p >= need);
   vorn = bn; W.hidden = s.p < need; X.hidden = !(s.all && s.p < need); bar.classList.toggle('ok', s.p >= need); };
 X.addEventListener('click', () => { try { const q = [], z = teil().z; COURSE[n].steps.forEach((st, pi) => { if (pi >= z) return; const r = S.res[st.id]; if (r && st.pts > 0 && r.p < st.pts && !(st.ein && r.skip)) q.push([n, pi]); });
   if (q.length) { S.wdh = { q, k: 0, von: 'auf', b: null, d: {}, ok: 0, st: S.st, sp: S.sp }; save(); showStep(q[0][0], q[0][1]); } } catch (e) {} });
