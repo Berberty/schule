@@ -1778,18 +1778,23 @@ const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf
 let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
-const exK = x => exF(x).replace(/^-/, '−');
 const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
-const exVA = (x, y, dy, c, lab) => { if (Math.abs(dy) < 2) return ''; const s = Math.sign(dy); return `<path d="M${x} ${y}V${y + dy - s * 9}" style="stroke:${c};stroke-width:4"/><path d="M${x} ${y + dy}l-7 ${-s * 12}h14z" style="fill:${c}"/>` + (lab ? `<text x="${x + 10}" y="${y + dy / 2 + 4}" style="fill:${c};font-size:12px;font-weight:700">${lab}</text>` : ''); };
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   t5a: { t: 'Hier eine andere Umwandlung: Im Kern wird ein Proton zum Neutron, p → n + e⁺ + ν (Positron, Neutrino). {Prüfe|Prüft} jede Größe.', b: d => {
-    const s = exSvg(d, 300, 70, 'Bilanz vor und nach der Umwandlung'), o = exOut(d), T3 = [[[1], [0, 1, 0]], [[1], [1, 0, 0]], [[0], [0, -1, 1]]], NM = ['Ladung', 'Baryonenzahl', 'Leptonenzahl'];
-    T3[1][1] = [1, 0, 0]; T3[2][1] = [0, -1, 1];
-    const draw = i => { const [v, w] = T3[i], L = ['n', 'e⁺', 'ν'], f = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x);
-      let g = exT(20, 22, 'vorher: p', 'font-weight:700') + exT(20, 52, f(v[0]), `fill:${EXC.y};font-weight:700;font-size:15px`) + exT(110, 22, 'nachher:', 'font-weight:700');
-      w.forEach((x, k) => g += exT(180 + k * 40, 22, L[k], 'text-anchor:middle;font-weight:700') + exT(180 + k * 40, 52, f(x), `text-anchor:middle;fill:${EXC.y};font-weight:700;font-size:15px`));
-      s.innerHTML = g; const sw = w.reduce((a, b) => a + b, 0); o.innerHTML = `${NM[i]}: vorher ${f(v[0])}, nachher ${w.map(f).join(' ')} = ${f(sw)}.`; };
+    const s = exSvg(d, 300, 120, 'Teilchen vor und nach der Umwandlung mit ihren Zahlen'), o = exOut(d), NM = ['Ladung', 'Baryonenzahl', 'Leptonenzahl'], V = [[1, 0, 1, 0], [1, 1, 0, 0], [0, 0, -1, 1]];
+    const P = [[38, 16, EXC.r, 'p'], [140, 16, EXG, 'n'], [205, 12, EXC.y, 'e⁺'], [262, 9, '#c8d4e8', 'ν']], f = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x);
+    const draw = i => { let g = exT(38, 16, 'vorher', 'text-anchor:middle;font-size:10px;opacity:.7') + exT(200, 16, 'nachher', 'text-anchor:middle;font-size:10px;opacity:.7') + exA(64, 50, 106, 50, 'currentColor', 2.5) + exT(172, 55, '+', 'text-anchor:middle;font-size:15px') + exT(234, 55, '+', 'text-anchor:middle;font-size:15px');
+      P.forEach(([x, r, c, l], k) => { g += exQ(x, 50, r, c, l, k === 3 ? 12 : 14) + `<rect x="${x - 17}" y="82" width="34" height="24" rx="12" style="fill:${EXC.v};opacity:.25"/>` + exT(x, 99, f(V[i][k]), `text-anchor:middle;font-weight:700;font-size:14px;fill:${EXC.y}`); });
+      s.innerHTML = g; const w = V[i].slice(1); o.innerHTML = `${NM[i]}: vorher ${f(V[i][0])}, nachher ${w.map(f).join(' ')} = ${f(w.reduce((a, b) => a + b, 0))}.`; };
     exPick(d, NM, draw); draw(0); } },
 };
 function showStep(si, pi) {

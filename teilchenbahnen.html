@@ -1873,27 +1873,39 @@ let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
 const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
-const exVA = (x, y, dy, c, lab) => { if (Math.abs(dy) < 2) return ''; const s = Math.sign(dy); return `<path d="M${x} ${y}V${y + dy - s * 9}" style="stroke:${c};stroke-width:4"/><path d="M${x} ${y + dy}l-7 ${-s * 12}h14z" style="fill:${c}"/>` + (lab ? `<text x="${x + 10}" y="${y + dy / 2 + 4}" style="fill:${c};font-size:12px;font-weight:700">${lab}</text>` : ''); };
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   b1a: { t: '{Wähle|Wählt} ein Teilchen. Es ruht in der Mitte zwischen den Platten.', b: d => {
-    const s = exSvg(d, 300, 100, 'Plattenpaar mit Teilchen und Kraftpfeil'), o = exOut(d), TX = ['Das Elektron ist negativ: Kraft zur Plusplatte.', 'Das Proton ist positiv: Kraft zur Minusplatte.', 'Das Neutron ist ungeladen: keine Kraft.'];
-    const draw = i => { let g = `<rect x="22" y="8" width="8" height="84" style="fill:${EXC.b}"/><rect x="270" y="8" width="8" height="84" style="fill:${EXC.r}"/>` + exT(26, 100, '−', 'text-anchor:middle;font-weight:700') + exT(274, 100, '+', 'text-anchor:middle;font-weight:700');
-      [22, 78].forEach(y => g += `<path d="M262 ${y}H40" style="stroke:currentColor;opacity:.35"/><path d="M38 ${y}l9 -4v8z" style="fill:currentColor;opacity:.35"/>`);
-      g += exArr(150, 50, [55, -55, 0][i], EXC.y, '') + `<circle cx="150" cy="50" r="10" style="fill:${[EXC.b, EXC.r, '#9aa3ad'][i]}"/>` + exT(150, 55, ['−', '+', ''][i], 'fill:#fff;text-anchor:middle;font-weight:700');
+    const s = exSvg(d, 300, 120, 'Plattenpaar mit Teilchen und Kraftpfeil'), o = exOut(d), TX = ['Das Elektron ist negativ: Kraft zur Plusplatte.', 'Das Proton ist positiv: Kraft zur Minusplatte.', 'Das Neutron ist ungeladen: keine Kraft.'];
+    const draw = i => { let g = `<rect x="20" y="14" width="10" height="92" rx="2" style="fill:${EXC.b}"/><rect x="270" y="14" width="10" height="92" rx="2" style="fill:${EXC.r}"/>` + exT(25, 118, '−', 'text-anchor:middle;font-weight:700;font-size:15px') + exT(275, 118, '+', 'text-anchor:middle;font-weight:700;font-size:15px');
+      [30, 90].forEach(y => g += `<path d="M262 ${y}H42" style="stroke:currentColor;opacity:.3"/><path d="M38 ${y}l9 -4v8z" style="fill:currentColor;opacity:.3"/>`);
+      const dx = [60, -60, 0][i]; g += exA(150 + Math.sign(dx) * 16, 60, 150 + dx, 60, EXC.y, 4) + exQ(150, 60, 14, [EXC.b, EXC.r, EXG][i], ['−', '+', 'n'][i], 15) + (dx ? exT(150 + dx / 2 + Math.sign(dx) * 8, 50, 'F', `text-anchor:middle;fill:${EXC.y};font-weight:700;font-style:italic`) : '');
       s.innerHTML = g; o.textContent = TX[i]; };
     exPick(d, ['Elektron', 'Proton', 'Neutron'], draw); draw(0); } },
   b2a: { t: 'Ein Elektron fliegt quer zwischen zwei Platten hindurch. {Stelle|Stellt} die Spannung zwischen den Platten ein.', b: d => {
-    const s = exSvg(d, 300, 110, 'Elektronenbahn zwischen zwei Platten'), o = exOut(d);
-    exSl(d, 'Spannung', [0, 50, 100, 200], 100, v => v + EXN + 'V', U => { const k = 38 / (200 * 180 * 180); let p = 'M10 60H60';
-      for (let x = 60; x <= 240; x += 6) p += `L${x} ${60 - k * U * (x - 60) ** 2}`;
-      const yE = 60 - k * U * 180 * 180, sl = -2 * k * U * 180; p += `L295 ${yE + sl * 55}`;
-      s.innerHTML = `<rect x="60" y="12" width="180" height="6" style="fill:${EXC.r}"/><rect x="60" y="102" width="180" height="6" style="fill:${EXC.b}"/>` + exT(250, 20, '+', 'font-weight:700') + exT(250, 108, '−', 'font-weight:700') + `<path d="${p}" style="fill:none;stroke:${EXC.y};stroke-width:2.5"/>`;
+    const s = exSvg(d, 300, 120, 'Elektronenbahn zwischen zwei Platten bis zum Schirm'), o = exOut(d);
+    exSl(d, 'Spannung', [0, 50, 100, 200], 100, v => v + EXN + 'V', U => { const k = 34 / (200 * 160 * 160), y0 = 62; let p = `M34 ${y0}H70`;
+      for (let x = 70; x <= 230; x += 5) p += `L${x} ${(y0 - k * U * (x - 70) ** 2).toFixed(1)}`;
+      const yE = y0 - k * U * 160 * 160, sl = -2 * k * U * 160, yS = yE + sl * 52; p += `L282 ${yS.toFixed(1)}`;
+      s.innerHTML = `<rect x="6" y="52" width="28" height="20" rx="4" style="fill:${EXG}"/>` + exT(20, 66, 'e⁻', 'text-anchor:middle;fill:#fff;font-size:11px;font-weight:700')
+        + `<rect x="70" y="10" width="160" height="7" rx="2" style="fill:${EXC.r}"/><rect x="70" y="107" width="160" height="7" rx="2" style="fill:${EXC.b}"/>` + exT(238, 18, '+', 'font-weight:700;font-size:15px') + exT(238, 116, '−', 'font-weight:700;font-size:15px')
+        + `<path d="M286 6V118" style="stroke:#7ee0a8;stroke-width:4;opacity:.6"/><path d="${p}" style="fill:none;stroke:${EXC.y};stroke-width:2.5"/><circle cx="286" cy="${yS.toFixed(1)}" r="5" style="fill:#7ee0a8"/>`;
       o.innerHTML = U ? `${U}${EXN}V: Das Elektron wird zur Plusplatte hin abgelenkt.` : 'Ohne Spannung fliegt das Elektron geradeaus.'; }).upd(); } },
-  b3a: { t: 'Ein Leiterstück liegt quer in einem Magnetfeld. {Verändere|Verändert} Stromstärke und Länge und {vergleiche|vergleicht}.', b: d => {
-    const s = exSvg(d, 300, 32, 'Balken für die Kraft'), o = exOut(d); let I = 1, l = 0.1; const k = x => String(Math.round(x * 1000) / 1000).replace('.', ',');
-    const show = () => { const F = 0.5 * I * l; s.innerHTML = exBar(8, F * 380, EXC.r, 'Kraft', k(F) + ' N');
-      o.innerHTML = `${EXB('<i>F</i>', '<i>I</i> · <i>l</i>')} = ${EXB(k(F) + EXN + 'N', I + EXN + 'A · ' + k(l) + EXN + 'm')} = 0,5${EXN}T`; };
+  b3a: { t: 'Ein Leiter liegt quer in einem Magnetfeld, das in die Bildebene hinein zeigt. {Verändere|Verändert} die Stromstärke und die Länge im Feld.', b: d => {
+    const s = exSvg(d, 300, 120, 'Leiter im Magnetfeld mit Kraftpfeil'), o = exOut(d); let I = 1, l = 0.1; const k = x => String(x).replace('.', ',');
+    const show = () => { const F = 0.5 * I * l, L = l * 1000, x1 = 150 - L / 2; let g = `<rect x="${x1}" y="26" width="${L}" height="88" rx="6" style="fill:${EXC.v};opacity:.16"/>`;
+      for (let x = x1 + 10; x < x1 + L; x += 18) for (let y = 38; y < 112; y += 18) if (Math.abs(y - 74) > 8 && !(Math.abs(x - 150) < 16 && y < 74)) g += `<path d="M${x - 3.5} ${y - 3.5}l7 7M${x + 3.5} ${y - 3.5}l-7 7" style="stroke:${EXC.v};stroke-width:1.5;opacity:.7"/>`;
+      g += `<path d="M10 74H290" style="stroke:${EXW};stroke-width:4"/>` + exA(6, 62, 6 + 14 + I * 5, 62, EXW, 2.5) + exT(8, 54, I + ' A', `fill:${EXW};font-weight:700;font-size:11px`);
+      const h = 8 + F * 90; g += exA(150, 74, 150, 74 - h, EXC.r, 4) + exT(158, 80 - h, '<tspan font-style="italic">F</tspan>', `fill:${EXC.r};font-weight:700;font-size:13px`) + exT(x1 + L / 2, 20, '<tspan font-style="italic">l</tspan> = ' + k(l) + ' m', 'text-anchor:middle;font-size:11px');
+      s.innerHTML = g; o.innerHTML = `Kraft ${k(F)}${EXN}N. ${EXB('<i>F</i>', '<i>I</i> · <i>l</i>')} = ${EXB(k(F) + EXN + 'N', I + EXN + 'A · ' + k(l) + EXN + 'm')} = 0,5${EXN}T`; };
     exSl(d, 'Stromstärke <i>I</i>', [1, 2, 4], I, v => v + EXN + 'A', v => { I = v; show(); });
     exSl(d, 'Länge <i>l</i>', [0.05, 0.1, 0.2], l, v => k(v) + EXN + 'm', v => { l = v; show(); });
     show(); } },

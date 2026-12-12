@@ -1835,21 +1835,32 @@ let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
 const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
-const exVA = (x, y, dy, c, lab) => { if (Math.abs(dy) < 2) return ''; const s = Math.sign(dy); return `<path d="M${x} ${y}V${y + dy - s * 9}" style="stroke:${c};stroke-width:4"/><path d="M${x} ${y + dy}l-7 ${-s * 12}h14z" style="fill:${c}"/>` + (lab ? `<text x="${x + 10}" y="${y + dy / 2 + 4}" style="fill:${c};font-size:12px;font-weight:700">${lab}</text>` : ''); };
+const exK = x => exF(x).replace(/^-/, '−');
 const exBar = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   w1a: { t: 'Ein Elektron schwingt im Dipol auf und ab. {Verfolge|Verfolgt} es durch eine Schwingung.', b: d => {
-    const s = exSvg(d, 300, 120, 'Dipolstab mit Elektron, Geschwindigkeits- und Beschleunigungspfeil'), o = exOut(d);
-    exSl(d, 'Zeitpunkt', exRange(0, 315, 45), 0, v => (v / 45 + 1) + ' von 8', a => { const r = a * Math.PI / 180, y = 60 - 40 * Math.cos(r), v = -Math.sin(r), ac = -Math.cos(r), sv2 = x => Math.abs(x) < 1e-9 ? 0 : x;
-      s.innerHTML = `<rect x="96" y="10" width="8" height="100" style="fill:currentColor;opacity:.4"/>` + exVA(150, y, -sv2(v) * 40, EXC.b, 'v') + exVA(200, y, -sv2(ac) * 40, EXC.r, 'a') + `<circle cx="100" cy="${y}" r="9" style="fill:${EXC.b}"/>` + exT(100, y + 5, '−', 'fill:#fff;text-anchor:middle;font-weight:700') + `<path d="M110 ${y}H260" style="stroke:currentColor;stroke-dasharray:3 3;opacity:.4"/>`;
-      o.innerHTML = Math.abs(v) < 1e-9 ? 'Umkehrpunkt: Geschwindigkeit null, Beschleunigung am größten.' : Math.abs(ac) < 1e-9 ? 'Mitte: Geschwindigkeit am größten, Beschleunigung null.' : 'Blau: Geschwindigkeit, rot: Beschleunigung.'; }).upd(); } },
+    const s = exSvg(d, 300, 130, 'Dipol mit Elektron, Geschwindigkeits- und Beschleunigungspfeil'), o = exOut(d);
+    exSl(d, 'Zeitpunkt', exRange(0, 315, 45), 0, v => (v / 45 + 1) + ' von 8', a => { const r = a * Math.PI / 180, y = 65 - 46 * Math.cos(r), v = -Math.sin(r), ac = -Math.cos(r), z = x => Math.abs(x) < 1e-9 ? 0 : x;
+      let g = `<rect x="125" y="8" width="10" height="53" rx="3" style="fill:${EXG}"/><rect x="125" y="69" width="10" height="53" rx="3" style="fill:${EXG}"/><path d="M125 61H96V69H125" style="fill:none;stroke:currentColor;stroke-width:2"/><circle cx="84" cy="65" r="12" style="fill:none;stroke:currentColor;stroke-width:2"/>` + exT(84, 70, '~', 'text-anchor:middle;font-size:16px;font-weight:700');
+      g += `<path d="M142 ${y}H262" style="stroke:currentColor;stroke-dasharray:3 4;opacity:.4"/>` + (z(v) ? exA(190, y, 190, y - z(v) * 40, EXC.b, 4) : '') + (z(ac) ? exA(240, y, 240, y - z(ac) * 40, EXC.r, 4) : '') + (z(v) ? exT(200, y - z(v) * 20 + 4, 'v', `fill:${EXC.b};font-weight:700;font-style:italic`) : '') + (z(ac) ? exT(250, y - z(ac) * 20 + 4, 'a', `fill:${EXC.r};font-weight:700;font-style:italic`) : '');
+      g += exQ(130, y, 9, EXC.b, '−', 13);
+      s.innerHTML = g; o.innerHTML = !z(v) ? 'Umkehrpunkt: Geschwindigkeit null, Beschleunigung am größten.' : !z(ac) ? 'Mitte: Geschwindigkeit am größten, Beschleunigung null.' : 'Blau: Geschwindigkeit, rot: Beschleunigung.'; }).upd(); } },
   w5a: { t: 'Ein Elektron mit 20' + EXN + 'keV Bewegungsenergie trifft auf ein Atom der Anode. {Wähle|Wählt}, wie stark es gebremst wird.', b: d => {
-    const s = exSvg(d, 300, 100, 'Elektron wird an einem Atom abgelenkt und gebremst, ein Photon entsteht'), o = exOut(d), E = [5, 10, 20];
-    const draw = i => { const e = E[i], rest = 20 - e; let w = 'M160 50';
-      for (let x = 0; x <= 110; x += 3) w += `L${160 + x} ${50 - x * 0.35 + Math.sin(x / (12 - i * 3)) * 6}`;
-      s.innerHTML = `<circle cx="150" cy="62" r="12" style="fill:#9aa3ad"/><path d="M10 40L150 40" style="stroke:${EXC.b};stroke-width:3"/>` + (rest ? `<path d="M150 40L${150 + rest * 6} ${40 + rest * 2.5}" style="stroke:${EXC.b};stroke-width:3;stroke-dasharray:${rest < 10 ? '3 3' : 'none'}"/>` : '')
-        + `<path d="${w}" style="fill:none;stroke:${EXC.v};stroke-width:2"/>` + exT(20, 30, 'Elektron 20 keV', `fill:${EXC.b}`) + exT(222, 58, 'Photon ' + e + ' keV', `fill:${EXC.v}`);
-      o.innerHTML = `Das Elektron verliert ${e}${EXN}keV Bewegungsenergie${rest ? ' und fliegt mit ' + rest + EXN + 'keV weiter' : ' und bleibt stehen'}. Ein Photon trägt ${e}${EXN}keV davon.`; };
+    const s = exSvg(d, 300, 130, 'Elektron wird an einem Atom gebremst, ein Photon entsteht'), o = exOut(d), E = [5, 10, 20];
+    const draw = i => { const e = E[i], rest = 20 - e; let g = `<rect x="140" y="26" width="156" height="98" rx="8" style="fill:${EXG};opacity:.16"/>` + exT(290, 120, 'Anode', 'text-anchor:end;font-size:10px;opacity:.7');
+      for (let x = 156; x < 296; x += 24) for (let y = 40; y < 122; y += 24) if (!(x === 156 && y === 64)) g += `<circle cx="${x}" cy="${y}" r="4.5" style="fill:${EXG};opacity:.45"/>`;
+      g += exA(10, 74, 150, 74, EXC.b, 3) + exT(14, 66, 'Elektron 20 keV', `fill:${EXC.b};font-size:11px;font-weight:700`) + `<circle cx="160" cy="86" r="8" style="fill:${EXG}"/>`;
+      if (rest) g += exA(152, 74, 152 + rest * 7, 74 + rest * 2.6, EXC.b, 3) + exT(14, 96, 'danach ' + rest + ' keV', `fill:${EXC.b};font-size:11px;font-weight:700`);
+      let w = 'M156 68'; for (let t = 0; t <= 1; t += 0.02) { const x = 156 + t * 112, y = 68 - t * 46, q = Math.sin(t * (14 + i * 6)) * 5; w += `L${(x + q * 0.38).toFixed(1)} ${(y + q * 0.92).toFixed(1)}`; }
+      g += `<path d="${w}" style="fill:none;stroke:${EXC.v};stroke-width:2.2"/>` + exA(262, 26, 272, 19, EXC.v, 2) + exT(290, 13, 'Photon ' + e + ' keV', `text-anchor:end;fill:${EXC.v};font-size:11px;font-weight:700`);
+      s.innerHTML = g; o.innerHTML = `Das Elektron verliert ${e}${EXN}keV Bewegungsenergie${rest ? ' und fliegt mit ' + rest + EXN + 'keV weiter' : ' und bleibt stecken'}. Ein Photon trägt ${e}${EXN}keV davon.`; };
     exPick(d, ['schwach', 'stärker', 'ganz gestoppt'], draw); draw(0); } },
 };
 function showStep(si, pi) {
