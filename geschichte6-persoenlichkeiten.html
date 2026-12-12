@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2149,6 +2149,40 @@ function geh(g, t, w = 7) {
   const ph = (t % 1 + 1) % 1, fuss = q => q < 0.5 ? w * (1 - 4 * q) : w * (-1 + 4 * (q - 0.5)), hub = q => q < 0.5 ? 0 : 2.6 * Math.sin((q - 0.5) * 2 * Math.PI);
   const qB = (ph + 0.5) % 1, aF = fuss(ph), aB = fuss(qB);
   return g.pose({ hip: [0, -50.2 + 0.7 * Math.abs(Math.cos(ph * 2 * Math.PI))], ankleF: aF, ankleB: aB, liftF: hub(ph), liftB: hub(qB), wristF: [2 - aF * 0.8, -49], wristB: [1 - aB * 0.8, -49] });
+}
+/* Ötzi: Mantel aus hellen und dunklen Fellstreifen bis zum Knie, Beinlinge und Schuhe aus Leder, Fellmütze (nach den Funden im Südtiroler Archäologiemuseum) */
+function oetzi() {
+  const sk = '#c8905a', g = antik('#8a6a48', { lang: 1, rock: '#8a6a48', guertel: '#4a3420', borte: '#6a5038', bart: '#2e2016', hairC: '#2e2016', skin: sk, erw: 1, schuh: '#5a3a20' }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = sv('g', {}); [-6, -2, 2, 6].forEach((x, i) => st.append(sv('path', { d: `M${x - 1.6} -79V-36.4H${x + 1.6}V-79Z`, fill: i % 2 ? '#c8a878' : '#5a4230', opacity: 0.55 })));
+  G.insertBefore(st, [...G.children].find(e => e.tagName === 'path' && (e.getAttribute('d') || '').startsWith('M-10.3 -54.6')) || null);
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head) { head.append(sv('path', { d: 'M-6.8 -92.4C-7.4 -100.4 -3.8 -104 0 -104C3.8 -104 7.4 -100.4 6.8 -92.4C2.4 -94 -2.4 -94 -6.8 -92.4Z', fill: '#5a3a22' }), sv('path', { d: 'M-5 -96l-.6 -1.4M-2.4 -99l-.4 -1.6M.6 -100.4l.2 -1.6M3.4 -98.8l.6 -1.4M5.4 -95.6l.8 -1.2', stroke: '#7a5636', 'stroke-width': .5, 'stroke-linecap': 'round' }), sv('path', { d: 'M-6.8 -92.4C-2.4 -94 2.4 -94 6.8 -92.4L6.6 -91.4C2.4 -92.8 -2.4 -92.8 -6.6 -91.4Z', fill: '#3a2414' })); }
+  /* Beinlinge aus Ziegenleder über den nackten Beinen, von unter dem Mantel bis zum Schuh */
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
+    sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
+  g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
+  return g;
 }
 
 BLOCKS = ['Der Mensch und seine Geschichte', 'Ägypten', 'Die griechische Antike', 'Menschen machen Geschichte', 'Das Imperium Romanum', 'Von der Antike zum Mittelalter', 'Leben in der Familie'];
@@ -2184,10 +2218,11 @@ const ALLCOURSE = [
   {
     block: 3, title: 'Hatschepsut, die Pharaonin', sub: 'G6 4',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Bei Jahren <b>vor Christus</b> ist die größere Zahl das frühere Jahr.',
         q: 'Hatschepsut regierte Ägypten etwa von 1479 bis 1458 v. Chr. Wie lange war das?',
         how: 'Miss die Regierungszeit auf dem Zeitstrahl.',
         scene: ctx => {
+          ctx.hint('Rechne die größere minus die kleinere Zahl.');
           const s = board(ctx, 420, 170, 'Zeitstrahl vor Christus von 1490 bis 1450 mit einem gelben Band für die Regierungszeit der Hatschepsut');
           fachMarke(s, 6, 6, 'Mathematik 5 · Rechnen');
           const X = zeitstrahl(s, { a: -1490, b: -1450, x0: 24, x1: 392, y: 116, ticks: [-1490, -1480, -1470, -1460, -1450], lab: false, cg: false });
@@ -2204,10 +2239,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Dauer', post: 'Jahre', v: 21, tol: 0, nopm: true, diag: v => v === 2937 ? 'Hier wurde addiert. Vor Christus: große Zahl minus kleine Zahl.' : null,
           ok: `${Z('1479 − 1458 = 21')}. Eine lange und friedliche Regierungszeit.` })
       },
-      { id: 'a1', pts: 2,
+      { id: 'a1', pts: 2, infoT: 'Neu', info: 'Ein <b>Zeremonialbart</b> war ein künstlicher Bart, den Pharaonen bei Feiern trugen. Ein <b>Bildnis</b> ist ein Bild oder eine Figur eines Menschen.',
         q: 'Hatschepsut war eine Frau auf dem Thron der Pharaonen. Auf vielen ihrer Statuen trägt sie Kopftuch, Krone und den Zeremonialbart der Könige. Warum ließ sie sich so darstellen?',
         how: 'Lege ihr die Zeichen der Macht an.',
         scene: ctx => {
+          ctx.hint('Welche Zeichen trug ein Pharao? Was wollte sie damit zeigen?');
           const s = board(ctx, 420, 200, 'Die Zeichen des Pharaos: gestreiftes Königskopftuch, Doppelkrone, geflochtener Zeremonialbart und Krummstab; sie fügen sich zu einem Bildnis zusammen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#2a2244' }), sv('rect', { x: 150, y: 20, width: 120, height: 170, rx: 8, fill: '#3a3060', stroke: '#c8a060' }));
           const T = sv('g', { opacity: 0.2, style: 'transition:opacity .5s' }); T.append(sv('path', { d: 'M180 70C180 50 240 50 240 70V140C230 150 190 150 180 140Z', fill: '#2a5aa0', stroke: '#ffc52e', 'stroke-width': 2 })); for (let i = 0; i < 6; i++) T.append(sv('path', { d: `M${182 + i * 10} 80V140`, stroke: '#ffc52e', 'stroke-width': 1.6 })); s.append(T);
@@ -2221,10 +2257,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Das Bildnis sollte zeigen: Sie ist ein rechtmäßiger Pharao mit allen Zeichen der Macht.', ok: 1 }, { t: 'Sie wollte verbergen, dass sie eine Frau war.', fb: 'Ihre Inschriften nennen sie oft weiblich. Es ging um die Zeichen des Amtes.' }, { t: 'Der Bart war damals Mode für alle Frauen.', fb: 'Der geflochtene Bart war ein Abzeichen der Könige, kein Mode-Zubehör.' }],
           ok: 'Ein Herrscherbildnis zeigt nicht, wie jemand aussah, sondern wie er gesehen werden wollte. Fragt daher immer: Wer ließ es machen, und wozu?' })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: 'Das <b>Rote Meer</b> liegt zwischen Afrika und Arabien.',
         q: 'Hatschepsut schickte Schiffe in das ferne Land Punt am Roten Meer. Was zeigt diese Fahrt über ihre Herrschaft?',
         how: 'Schicke die Schiffe los.',
         scene: ctx => {
+          ctx.hint('Schickte sie Soldaten oder Händler?');
           const s = board(ctx, 420, 240, 'Karte Ägyptens und des Roten Meeres; Schiffe fahren nach Süden und kehren mit Weihrauchbäumen in Töpfen zurück');
           aegyptenKarte(ctx, s, { orte: ['Theben'], namen: false }); tx(s, 360, 200, 'nach Punt ↓', 'y sm');
           const sh = [0, 1, 2].map(i => { const g = sv('g', {}); g.append(sv('path', { d: 'M-12 0h24l-4 5h-16Z', fill: '#a8723c', stroke: '#5a3418' }), sv('path', { d: 'M0 0V-14M-7 -13H7V-4H-7Z', stroke: '#5a3418', fill: '#efe6cf' })); const tr = sv('g', { opacity: 0 }); tr.append(sv('path', { d: 'M-4 0h8l-1 -4h-6Z', fill: '#a8683a' }), sv('circle', { cx: 0, cy: -8, r: 4, fill: '#5fa050' })); tr.setAttribute('transform', 'translate(6 -4)'); g.append(tr); g.tr = tr; s.append(g); return g; });
@@ -2237,10 +2274,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Sie setzte auf Handel und prächtige Bauten statt auf Eroberungskriege.', ok: 1 }, { t: 'Sie wollte Punt erobern und zur Provinz machen.', fb: 'Die Fahrt war eine Handelsreise. Die Schiffe brachten Waren, keine Gefangenen.' }, { t: 'Sie floh vor ihren Feinden nach Punt.', fb: 'Sie blieb in Ägypten und ließ die Fahrt im Tempel feiern.' }],
           ok: 'Die Weihrauchbäume ließ sie vor ihrem Tempel pflanzen. Weihrauch brauchte man für die Götter.' })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: 'Eine <b>Inschrift</b> ist ein Text, der in Stein gemeißelt oder auf eine Wand geschrieben ist.',
         q: 'Im Tempel der Hatschepsut erzählen Wandbilder und Inschriften von der Fahrt nach Punt. Wie erschließt man eine solche Quelle? Ordne Frage und Antwort zu.',
         how: 'Baue den Terrassentempel.',
         scene: ctx => {
+          ctx.hint('Wer, was, wozu: Jede Frage hat genau eine Antwort.');
           const s = board(ctx, 420, 200, 'Ein Tempel mit drei Terrassen und Säulenreihen vor einer steilen Felswand, verbunden durch Rampen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: linDef(s, gid('h'), '#2a3a70', '#c8a060') }), sv('path', { d: 'M0 30C80 20 140 40 200 26C280 10 360 30 420 24V200H0Z', fill: '#b8885a' }));
           const L = [0, 1, 2].map(i => { const g = sv('g', { opacity: 0.12, style: 'transition:opacity .6s' }), w = 300 - i * 70, x = 210 - w / 2, y = 186 - i * 34; g.append(sv('rect', { x, y: y - 28, width: w, height: 28, fill: '#e8dcc0', stroke: '#8a7a5a' })); for (let k = 0; k < w / 14; k++) g.append(sv('rect', { x: x + 4 + k * 14, y: y - 26, width: 6, height: 22, fill: '#c8b890' })); s.append(g); return g; });
@@ -2252,10 +2290,11 @@ const ALLCOURSE = [
           pairs: [['Wer ließ es anfertigen?', 'die Königin selbst'], ['Was wird dargestellt?', 'die Fahrt nach Punt und ihre Schätze'], ['Wozu wurde es gemacht?', 'um ihren Ruhm für immer zu bewahren'], ['Was sagt es nicht?', 'was die Fahrt kostete und wer dabei litt']],
           ok: 'Herrscher ließen ihre Erfolge zeigen, ihre Misserfolge selten. Eine gute Quellenarbeit fragt immer auch nach dem, was fehlt.' })
       },
-      { id: 'a4', pts: 2,
+      { id: 'a4', pts: 2, infoT: 'Neu', info: '<b>Erinnerung</b> ist, was Menschen über die Vergangenheit wissen und weitergeben.',
         q: 'Nach Hatschepsuts Tod ließ ihr Nachfolger vielerorts ihren Namen und ihre Bilder aus den Wänden meißeln. Was zeigt das?',
         how: 'Lass die Jahre vergehen.',
         scene: ctx => {
+          ctx.hint('Wer bestimmt nach dem Tod eines Herrschers, wie man an ihn denkt?');
           const s = board(ctx, 420, 190, 'Eine Tempelwand mit drei Namensringen; im Lauf der Jahre werden die Zeichen herausgemeißelt');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#d8c08a' }), sv('rect', { x: 6, y: 6, width: 408, height: 178, fill: 'none', stroke: '#8a6a3a', 'stroke-width': 2 }));
           const K = [110, 210, 310].map(x => kartusche(s, x, 92, 1));
@@ -2270,10 +2309,11 @@ const ALLCOURSE = [
   {
     block: 3, title: 'Themistokles, der Stratege', sub: 'G6 4',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>Themistokles</b> war ein Politiker in Athen. Eine <b>Flotte</b> ist eine Gruppe von Schiffen.',
         q: 'Um 483 v. Chr. fand man in Laurion bei Athen reiche Silberadern. Themistokles riet, das Silber nicht zu verteilen, sondern …',
         how: 'Verwandle das Silber.',
         scene: ctx => {
+          ctx.hint('Wovor musste Athen sich schützen, und wie, als Stadt am Meer?');
           const s = board(ctx, 420, 190, 'Ein Haufen Silbermünzen verwandelt sich in eine Reihe von Kriegsschiffen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 0, y: 140, width: 420, height: 50, fill: '#1d3a7a', opacity: 0 }));
           const C = []; for (let i = 0; i < 30; i++) { const c = sv('g', {}); c.append(sv('circle', { r: 8, fill: '#c8d0dc', stroke: '#7a8090', 'stroke-width': 1.2 })); const e = eule(c, 0, 3, 0.25); s.append(c); C.push([c, 140 + (i % 10) * 14 + (Math.floor(i / 10) % 2) * 7, 130 - Math.floor(i / 10) * 12]); c.setAttribute('transform', `translate(${C[i][1]} ${C[i][2]})`); }
@@ -2285,10 +2325,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'eine große Flotte zu bauen', ok: 1 }, { t: 'einen Palast für sich zu errichten', fb: 'Themistokles war kein König. Er dachte an die Gefahr durch die Perser.' }, { t: 'es den Persern zu schenken', fb: 'Er wollte die Perser abwehren, nicht beschenken.' }],
           ok: 'Rund 200 Trieren entstanden. Drei Jahre später kamen die Perser.' })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: 'Die <b>Volksversammlung</b> war in Athen die Versammlung aller Bürger, die über Gesetze abstimmten.',
         q: 'Ein Pharao konnte befehlen. Wie musste Themistokles in Athen seine Pläne durchsetzen?',
         how: 'Lass die Volksversammlung abstimmen.',
         scene: ctx => {
+          ctx.hint('Wer entschied in Athen über Pläne?');
           const s = board(ctx, 420, 190, 'Der Versammlungshügel von Athen: eine steinerne Rednerbühne, davor viele Bürger als Punkte, die nach und nach zustimmen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('path', { d: 'M20 180C60 100 160 70 300 70L400 80V180Z', fill: '#7a6a54' }), sv('rect', { x: 330, y: 92, width: 40, height: 22, fill: '#c8b890', stroke: '#8a7a5a' }));
           const D = []; const R = RND(5); for (let i = 0; i < 70; i++) { const c = sv('circle', { cx: (50 + R() * 250).toFixed(1), cy: (110 + R() * 62).toFixed(1), r: 3.4, fill: '#9aa6c4' }); s.append(c); D.push(c); }
@@ -2302,10 +2343,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Er musste die Volksversammlung mit Reden überzeugen. Ohne Mehrheit ging nichts.', ok: 1 }, { t: 'Er befahl es einfach als König.', fb: 'Athen hatte keinen König. Entscheidungen fielen in der Volksversammlung.' }, { t: 'Er bestach den Pharao.', fb: 'Der Pharao herrschte in Ägypten, nicht in Athen.' }],
           ok: 'In der Demokratie ist der Spielraum eines Einzelnen kleiner als in der Monarchie. Dafür trägt die Mehrheit die Entscheidung mit.' })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: 'Ein <b>Orakel</b> gab Auskunft, die man als Rat der Götter verstand. Oft war der Spruch rätselhaft.',
         q: 'Das Orakel von Delphi soll den Athenern geraten haben, sich hinter einer „hölzernen Mauer“ zu verteidigen, so berichtet Herodot. Wie deutete Themistokles den Spruch?',
         how: 'Tippe auf den Spruch des Orakels.',
         scene: ctx => {
+          ctx.hint('Woraus waren die Schiffe gebaut?');
           const s = board(ctx, 420, 190, 'Der Tempel des Apollon in Delphi am Berghang; aus einem Spalt steigt Dampf, eine Schriftrolle zeigt den Spruch');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: linDef(s, gid('h'), '#1a2a5c', '#5a5a80') }), sv('path', { d: 'M0 120L120 40L260 80L420 20V190H0Z', fill: '#6a6a7a' }));
           tempel(s, 200, 150, 120, 60, { n: 6 });
@@ -2318,10 +2360,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die hölzerne Mauer seien die Schiffe der Flotte.', ok: 1 }, { t: 'Man solle einen Holzzaun um die Stadt bauen.', fb: 'So verstanden es manche Athener. Themistokles deutete es anders.' }, { t: 'Man solle in den Wald fliehen.', fb: 'Das hätte Athen nicht gerettet. Denke an das Silber und die Trieren.' }],
           ok: 'Herodots Bericht ist eine Quelle aus der Sicht der Griechen, Jahrzehnte später geschrieben. Ob das Orakel genau so sprach, wissen wir nicht. Sicher ist: Themistokles nutzte geschickt den Glauben seiner Mitbürger.' })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: 'Eine <b>Meerenge</b> ist eine schmale Stelle zwischen zwei Küsten.',
         q: 'Bei Salamis lockte Themistokles die übermächtige persische Flotte in eine enge Meerenge. Warum?',
         how: 'Locke die Perser in die Enge.',
         scene: ctx => {
+          ctx.hint('Was nützt eine große Zahl von Schiffen, wenn wenig Platz ist?');
           const s = board(ctx, 420, 220, 'Die Meerenge von Salamis zwischen Insel und Festland; rote persische Schiffe drängen sich hinein, blaue griechische Schiffe greifen aus einer Bucht an');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 220, fill: '#14306a' }));
           s.append(sv('path', { d: 'M0 0H420V60C360 70 300 64 260 80C220 92 180 70 140 76C100 82 60 70 0 74Z', fill: '#5a6a44', stroke: '#9ab0d8' }), sv('path', { d: 'M0 130C40 110 90 112 130 120C170 128 200 112 230 104C250 110 240 150 200 170C150 196 60 200 0 190Z', fill: '#5a6a44', stroke: '#9ab0d8' }));
@@ -2338,10 +2381,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'In der Enge konnten die vielen persischen Schiffe ihre Überzahl nicht nutzen und behinderten sich gegenseitig.', ok: 1 }, { t: 'In der Enge war das Wasser wärmer.', fb: 'Es ging um Platz, nicht um Wärme.' }, { t: 'Die Griechen wollten fliehen.', fb: 'Im Gegenteil: Sie griffen aus der Bucht an.' }],
           ok: 'Klugheit gegen Übermacht: Der Sieg von 480 v. Chr. rettete Athen und seine Demokratie.' })
       },
-      { id: 'b4', pts: 2,
+      { id: 'b4', pts: 2, infoT: 'Neu', info: 'Das <b>Scherbengericht</b> war eine Abstimmung, bei der die Bürger einen Mann für zehn Jahre verbannen konnten.',
         q: 'Wenige Jahre nach seinem Sieg wurde Themistokles durch das Scherbengericht aus Athen verbannt. Was zeigt das über die Macht eines Einzelnen in der Demokratie?',
         how: 'Tippe auf die Scherbe.',
         scene: ctx => {
+          ctx.hint('Konnte auch ein Held verbannt werden?');
           const s = board(ctx, 420, 180, 'Eine Tonscherbe mit dem eingeritzten Namen des Themistokles');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }));
           const g = sv('g', { transform: 'translate(210 90)' }); g.append(sv('path', { d: 'M-110 -40L90 -52L120 20L30 56L-100 40L-124 -4Z', fill: '#b8784a', stroke: '#5a3418', 'stroke-width': 2 })); const t = tx(g, 0, 8, 'ΘΕΜΙΣΘΟΚΛΕΣ', 'ink'); t.setAttribute('style', 'font:700 22px var(--f-display);letter-spacing:.1em'); s.append(g);
@@ -2356,10 +2400,11 @@ const ALLCOURSE = [
   {
     block: 3, title: 'Alexander der Große', sub: 'G6 4',
     steps: [
-      { id: 'c1e', pts: 1, ein: 1,
+      { id: 'c1e', pts: 1, ein: 1, infoT: 'Neu', info: '<b>Makedonien</b> war ein Königreich im Norden Griechenlands.',
         q: 'Alexander wurde 356 v. Chr. in Makedonien geboren und starb 323 v. Chr. in Babylon. Wie alt wurde er?',
         how: 'Lass sein Leben auf dem Zeitstrahl ablaufen.',
         scene: ctx => {
+          ctx.hint('Vor Christus: größere Zahl minus kleinere.');
           const s = board(ctx, 420, 170, 'Zeitstrahl vor Christus von 360 bis 320 mit Geburt und Tod Alexanders');
           fachMarke(s, 6, 6, 'Mathematik 5 · Rechnen');
           const X = zeitstrahl(s, { a: -360, b: -320, x0: 24, x1: 392, y: 116, ticks: [-360, -350, -340, -330, -320], lab: false, cg: false });
@@ -2376,10 +2421,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Alter', post: 'Jahre', v: 33, tol: 0, nopm: true, diag: v => v === 679 ? 'Hier wurde addiert. Vor Christus: große Zahl minus kleine Zahl.' : null,
           ok: `${Z('356 − 323 = 33')}. Mit 20 wurde er König, mit 33 war er tot. Sein Lehrer war der berühmte Philosoph Aristoteles.` })
       },
-      { id: 'c1', pts: 2,
+      { id: 'c1', pts: 2, infoT: 'Neu', info: 'Ein <b>Heer</b> sind die Soldaten eines Herrschers.',
         q: 'In nur elf Jahren eroberte Alexander das riesige Perserreich bis nach Indien. Was zeigt die Karte über die Grenzen seiner Herrschaft?',
         how: 'Folge dem Zug des Heeres.',
         scene: ctx => {
+          ctx.hint('Warum musste Alexander am Ende umkehren?');
           const s = board(ctx, 420, 220, 'Karte von Griechenland bis Persien: Eine rote Linie zeigt den Zug Alexanders über Kleinasien, Ägypten, Mesopotamien bis nach Osten');
           const P = europaKarte(s, { fluesse: ['donau', 'nil', 'euphrat', 'tigris'] });
           const R = [[22.5, 40.75, 'Pella'], [27.4, 40.3], [36.2, 36.85, 'Issos'], [35.5, 33.3], [29.9, 31.2, 'Alexandria'], [32, 31.8], [36, 35.5], [43.5, 36.5, 'Gaugamela'], [44.4, 32.5, 'Babylon'], [52.9, 30.1, 'Persepolis'], [57, 34], [62.8, 36]];
@@ -2396,10 +2442,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Das Reich war so riesig, dass es kaum zusammenzuhalten war. Selbst Alexander musste umkehren, als sein Heer nicht mehr wollte. Nach seinem Tod zerfiel es.', ok: 1 }, { t: 'Seine Herrschaft hatte keine Grenzen, er eroberte die ganze Welt.', fb: 'Schau genau: Rom, Germanien und China gehörten nicht dazu.' }, { t: 'Er eroberte nur Griechenland.', fb: 'Folge der Linie: Sie führt bis weit nach Osten.' }],
           ok: 'Seine Feldherren teilten das Reich unter sich auf. In Ägypten herrschten danach griechische Könige, die Ptolemäer, bis zu Kleopatra.' })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: 'Ein <b>Durchschnitt</b> verteilt eine Menge gleichmäßig.',
         q: 'Alexanders Heer legte in rund 10 Jahren etwa 20 000 km zurück. Wie viele Kilometer sind das durchschnittlich pro Jahr?',
         how: 'Lass das Heer marschieren.',
         scene: ctx => {
+          ctx.hint('Teile die Strecke durch die Jahre.');
           const s = board(ctx, 420, 170, 'Ein Weg schlängelt sich durch Gebirge und Wüste; ein Zähler für Kilometer und Jahre läuft mit');
           fachMarke(s, 6, 6, 'Mathematik 5 · Dividieren');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 170, fill: linDef(s, gid('h'), '#2a3a70', '#c8a060') }), sv('path', { d: 'M0 110L50 60L90 100L150 40L210 100L260 70L300 110L360 50L420 100V170H0Z', fill: '#8a7a5a' }));
@@ -2415,10 +2462,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'pro Jahr', post: 'km', v: 2000, tol: 0, nopm: true, diag: v => v === 200000 ? 'Hier wurde malgenommen. Die Strecke verteilt sich auf 10 Jahre.' : v === 200 || v === 20000 ? 'Prüfe die Nullen: 20 000 / 10.' : null,
           ok: `${Z('20 000 / 10 = 2000')}. Das ist an jedem Tag des Jahres fast ein Tagesmarsch, mit Ausrüstung, durch Wüste und Gebirge (Faustwert).` })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: 'Auf einer <b>Münze</b> ließen Herrscher oft Bilder prägen, die jeder in die Hand bekam.',
         q: 'Nach seinem Tod ließen Könige Münzen prägen, auf denen Alexander die Widderhörner des ägyptischen Gottes Ammon trägt. Was sollte dieses Bildnis aussagen?',
         how: 'Drehe die Münze.',
         scene: ctx => {
+          ctx.hint('Wer wird hier wie ein Gott dargestellt, und wem nützte das?');
           const s = board(ctx, 420, 190, 'Eine silberne Münze: auf der einen Seite ein geschwungenes Widderhorn und ein Stirnband, auf der anderen eine sitzende Göttin mit dem Namen des Königs Lysimachos in griechischen Buchstaben');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const cg = sv('g', { style: 'transform-box:fill-box;transform-origin:center;transition:transform .35s' }), f = sv('g', {}), b = sv('g', { opacity: 0 });
@@ -2432,10 +2480,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Alexander erschien als Sohn eines Gottes. Die Könige nach ihm beriefen sich auf ihn, um ihre eigene Herrschaft zu rechtfertigen.', ok: 1 }, { t: 'Alexander hatte tatsächlich Hörner.', fb: 'Das Bildnis ist ein Zeichen, kein Foto.' }, { t: 'Die Münze sollte vor Ammon warnen.', fb: 'Im Gegenteil: Die Verbindung zu Ammon war eine Ehre.' }],
           ok: 'In Ägypten hatte ein Orakel Alexander als Sohn des Gottes Ammon begrüßt. Herrscherbildnisse sind gemachte Botschaften: Fragt nach dem Auftraggeber und seinem Ziel.' })
       },
-      { id: 'c4', pts: 2,
+      { id: 'c4', pts: 2, infoT: 'Neu', info: 'Eine <b>Redewendung</b> ist ein fester Ausdruck mit übertragener Bedeutung.',
         q: 'Der Sage nach konnte nur der Herrscher über Asien werden, der in der Stadt Gordion einen unentwirrbaren Knoten löste. Alexander zerschlug ihn mit dem Schwert. Was meint man heute mit „den gordischen Knoten durchschlagen“?',
         how: 'Versuche es mit dem Schwert.',
         scene: ctx => {
+          ctx.hint('Er löste den Knoten nicht geduldig, sondern mit einem Hieb.');
           const s = board(ctx, 420, 180, 'Ein dicker, verschlungener Seilknoten an einem Wagen; ein Schwert durchtrennt ihn');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }), sv('path', { d: 'M40 120H380', stroke: '#8a5a2c', 'stroke-width': 10, 'stroke-linecap': 'round' }));
           const kn = sv('g', {}), L = sv('g', {}), R = sv('g', {}); let d = ''; const r = RND(4); for (let i = 0; i < 22; i++) d += `M${(180 + r() * 60).toFixed(0)} ${(80 + r() * 60).toFixed(0)}Q${(170 + r() * 80).toFixed(0)} ${(70 + r() * 80).toFixed(0)} ${(180 + r() * 60).toFixed(0)} ${(80 + r() * 60).toFixed(0)}`;
@@ -2448,10 +2497,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'ein schwieriges Problem mit einem kühnen, entschlossenen Schritt lösen', ok: 1 }, { t: 'beim Schuhebinden helfen', fb: 'Die Redewendung meint etwas Größeres.' }, { t: 'eine Aufgabe ganz langsam und geduldig erledigen', fb: 'Alexander tat genau das Gegenteil.' }],
           ok: 'Ob die Geschichte so geschah, ist unsicher. Sie zeigt, wie Alexander gesehen werden wollte: als einer, der sich an keine Regeln hält.' })
       },
-      { id: 'c5', pts: 2,
+      { id: 'c5', pts: 2, infoT: 'Neu', info: '<b>Alexandria</b> ist eine Stadt in Ägypten, die Alexander gründen ließ.',
         q: 'Was blieb von Alexanders Reich, als es zerfallen war?',
         how: 'Lass den Leuchtturm von Alexandria leuchten.',
         scene: ctx => {
+          ctx.hint('Was überdauerte das Reich: Grenzen oder Sprache und Kultur?');
           const s = board(ctx, 420, 200, 'Der Leuchtturm von Alexandria auf einer Insel vor dem Hafen; ein Lichtstrahl kreist über das Meer, Schiffe nähern sich');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#0a1030' }), sv('rect', { x: 0, y: 150, width: 420, height: 50, fill: '#14306a' }));
           s.append(sv('path', { d: 'M180 150V100h60V150Z M190 100V70h40V100Z M198 70V46h24V70Z', fill: '#e8e4da', stroke: '#9a9488' }));
@@ -2470,10 +2520,11 @@ const ALLCOURSE = [
   {
     block: 3, title: 'Wer macht Geschichte?', sub: 'G6 4',
     steps: [
-      { id: 'd1', pts: 2,
+      { id: 'd1', pts: 2, infoT: 'Neu', info: 'Der <b>Spielraum</b> ist, wie viel jemand frei entscheiden kann.',
         q: 'Drei Persönlichkeiten, drei Herrschaftsformen. Wie groß war jeweils ihr Spielraum?',
         how: 'Vergleiche die drei Bühnen.',
         scene: ctx => {
+          ctx.hint('Wer konnte befehlen, wer musste überzeugen, wer eroberte?');
           const s = board(ctx, 420, 190, 'Drei Kreise unterschiedlicher Größe stehen für den Spielraum von Hatschepsut, Themistokles und Alexander');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }));
           const C = [[80, '#ffc52e', 'Hatschepsut', 52], [210, '#7fb0ff', 'Themistokles', 30], [340, '#ff6f9f', 'Alexander', 58]].map(([x, c, n, r]) => { const k = sv('circle', { cx: x, cy: 90, r: 4, fill: c, 'fill-opacity': 0.25, stroke: c, 'stroke-width': 2 }); s.append(k); tx(s, x, 176, n, 'sm'); return [k, r]; });
@@ -2484,10 +2535,11 @@ const ALLCOURSE = [
           pairs: [['Hatschepsut', 'Pharao: konnte befehlen, galt als Sohn bzw. Tochter der Götter'], ['Themistokles', 'Bürger einer Demokratie: musste überzeugen, konnte verbannt werden'], ['Alexander', 'König und Feldherr: Herr über ein Heer und eroberte Länder']],
           ok: 'Je nach Herrschaftsform unterscheidet sich der Spielraum. Doch selbst Alexander musste umkehren, als sein Heer nicht mehr folgte.' })
       },
-      { id: 'd2', pts: 2,
+      { id: 'd2', pts: 2, infoT: 'Neu', info: 'Bei Jahren <b>vor Christus</b> ist die größere Zahl das frühere Jahr.',
         q: 'Ordne zeitlich ein, von früh nach spät.',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Ordne nach den Jahreszahlen auf den früheren Folien.');
           const s = board(ctx, 420, 170, 'Zeitleiste von 3000 vor Christus bis Christi Geburt mit Markierungen für Ägypten, Hatschepsut, Athen und Alexander');
           const X = zeitstrahl(s, { a: -3200, b: 0, x0: 20, x1: 392, y: 110, ticks: [-3000, -2000, -1000, 0], lab: false, cg: false });
           [[-3000, '3000'], [-2000, '2000'], [-1000, '1000'], [0, 'Christi Geburt']].forEach(([v, n]) => tx(s, X(v), 132, n, v ? 'dim sm' : 'y sm', v ? 'middle' : 'end'));
@@ -2501,10 +2553,11 @@ const ALLCOURSE = [
           chips: [C('a', 'Hochkultur in Ägypten entsteht'), C('h', 'Hatschepsut'), C('t', 'Themistokles und die Blütezeit Athens'), C('x', 'Alexander der Große')], want: ['a', 'h', 't', 'x'],
           ok: 'Zwischen Hatschepsut und Alexander liegen über 1100 Jahre, fast so viel wie zwischen Karl dem Großen und uns.' })
       },
-      { id: 'd3', pts: 2,
+      { id: 'd3', pts: 2, infoT: 'Neu', info: 'Ein <b>Urteil</b> ist eine begründete Bewertung.',
         q: 'Machen einzelne große Persönlichkeiten Geschichte? Welches Urteil ist am besten begründet?',
         how: 'Wirf einen Stein ins Wasser.',
         scene: ctx => {
+          ctx.hint('Konnte einer der drei ganz allein Geschichte machen?');
           const s = board(ctx, 420, 190, 'Eine Wasserfläche mit Strömung; ein Stein fällt hinein und zieht Kreise, die von der Strömung mitgenommen werden');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#14306a' }));
           const fl = []; for (let i = 0; i < 10; i++) { const p = sv('path', { d: `M0 ${18 + i * 18}q20 -4 40 0t40 0t40 0`, stroke: '#3a5aa0', 'stroke-width': 1.6, fill: 'none' }); s.append(p); fl.push(p); }
@@ -2872,6 +2925,8 @@ function start() {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   showStart();
+  const hs = /^#st=(\d+)$/.exec(location.hash);
+  if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 start();
 

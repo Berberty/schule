@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2162,6 +2162,26 @@ function oetzi() {
   [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
     sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
   g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
   return g;
 }
 
@@ -2200,10 +2220,11 @@ const ALLCOURSE = [
   {
     block: 4, title: 'Wie Rom entstand', sub: 'G6 5',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Eine <b>Gründungssage</b> erzählt, wie eine Stadt entstanden sein soll. Der <b>Tiber</b> ist der Fluss, an dem Rom liegt.',
         q: 'Die bekannteste Gründungssage Roms erzählt von Zwillingen, die im Fluss Tiber ausgesetzt wurden. Wer rettete sie der Sage nach?',
         how: 'Lass den Korb treiben.',
         scene: ctx => {
+          ctx.hint('Erinnere dich an das Bild der Zwillinge.');
           const s = board(ctx, 420, 190, 'Der Fluss Tiber; ein Korb treibt ans Ufer zu einem Feigenbaum, wo eine Wölfin wartet');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: linDef(s, gid('h'), '#1a2a5c', '#4a6a8a') }), sv('path', { d: 'M0 120C100 110 200 130 300 120S400 110 420 116V190H0Z', fill: '#2f66c4' }), sv('path', { d: 'M260 120C300 100 360 96 420 100V190H300Z', fill: '#5a6a44' }));
           olivenbaum(s, 350, 104, 1.2);
@@ -2216,10 +2237,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'eine Wölfin', ok: 1 }, { t: 'der Gott Jupiter selbst', fb: 'Die Sage erzählt von einem Tier.' }, { t: 'ein Adler', fb: 'Der Adler wurde später das Zeichen der Legionen.' }],
           ok: 'Die Zwillinge hießen Romulus und Remus. Romulus soll die Stadt gegründet und nach sich benannt haben.' })
       },
-      { id: 'a1', pts: 2,
+      { id: 'a1', pts: 2, infoT: 'Neu', info: 'Eine <b>Sage</b> ist eine alte Erzählung. <b>Forschung</b> stützt sich auf Funde und Quellen.',
         q: 'Sage oder Forschung? Ordne zu, was über die Anfänge Roms erzählt wird und was Archäologen herausgefunden haben.',
         how: 'Lass die Jahrhunderte vergehen.',
         scene: ctx => {
+          ctx.hint('Kann man es ausgraben und beweisen, oder wurde es nur erzählt?');
           const s = board(ctx, 420, 210, 'Hügel am Tiber; im Lauf der Jahrhunderte entstehen auf mehreren Hügeln Hüttendörfer, die zu einer Stadt zusammenwachsen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 210, fill: '#4a5a3a' }), sv('path', { d: 'M40 0C60 60 30 120 70 210', stroke: '#2f66c4', 'stroke-width': 16, fill: 'none' })); tx(s, 50, 30, 'Tiber', 'b sm', 'start');
           const H = [[150, 60], [230, 50], [310, 70], [180, 140], [260, 130], [340, 150], [210, 95]].map(([x, y]) => { s.append(sv('ellipse', { cx: x, cy: y, rx: 36, ry: 24, fill: '#5a6a44', stroke: '#7a8a5a' })); return [x, y]; });
@@ -2233,10 +2255,11 @@ const ALLCOURSE = [
           items: [{ t: 'Eine Wölfin säugte die Zwillinge Romulus und Remus.', a: 0 }, { t: 'Aeneas floh aus dem brennenden Troja nach Italien.', a: 0 }, { t: 'Auf dem Palatin-Hügel fand man Spuren von Hütten aus dem 8. Jahrhundert v. Chr.', a: 1 }, { t: 'Mehrere Dörfer auf den Hügeln wuchsen zu einer Stadt zusammen.', a: 1 }, { t: 'Romulus gründete Rom genau im Jahr 753 v. Chr.', a: 0 }],
           ok: 'Das Jahr 753 v. Chr. errechneten römische Gelehrte viel später. Es ist ein mythisches Datum, kein überliefertes Ereignis.' })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: 'Ein <b>Jahr 0</b> gibt es in unserer Zeitrechnung nicht: Auf 1 v. Chr. folgt 1 n. Chr.',
         q: 'Die Römer zählten ihre Jahre „ab Gründung der Stadt“, also ab 753 v. Chr. Wie viele Jahre waren vom Gründungsjahr bis zum Jahr 1 n. Chr. vergangen?',
         how: 'Fahre auf dem Zeitstrahl.',
         scene: ctx => {
+          ctx.hint('Von 753 v. Chr. bis 1 v. Chr. sind es 752 Jahre. Wie viele bis 1 n. Chr.?');
           const s = board(ctx, 420, 170, 'Zeitstrahl von 800 vor bis 100 nach Christus; ein Band wächst von der Gründung Roms bis zum Jahr 1');
           fachMarke(s, 6, 6, 'Mathematik 5 · Rechnen');
           const X = zeitstrahl(s, { a: -800, b: 100, x0: 24, x1: 392, y: 116, ticks: [-800, -600, -400, -200, 0], lab: false });
@@ -2251,10 +2274,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Dauer', post: 'Jahre', v: 753, tol: 0, nopm: true, diag: v => v === 754 ? 'Fast: Ein Jahr 0 gibt es nicht. Auf 1 v. Chr. folgt direkt 1 n. Chr.' : v === 752 ? 'Fast: Zähle bis zum Beginn des Jahres 1 n. Chr.' : null,
           ok: 'Rund 750 Jahre, von der Sage bis zur Zeit des Kaisers Augustus. Mit der Formel „ab Gründung der Stadt“ lateinisch „ab urbe condita“ datierten römische Geschichtsschreiber.' })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: '<b>Troja</b> war eine berühmte Stadt der Sagen in Kleinasien.',
         q: 'Die Römer erzählten noch eine zweite Sage: Ihre Vorfahren stammten von Aeneas ab, einem Helden aus Troja, der nach Italien floh. Warum war ihnen das wichtig?',
         how: 'Folge Aeneas über das Meer.',
         scene: ctx => {
+          ctx.hint('Was gewinnt eine Stadt, wenn sie von berühmten Helden abstammt?');
           const s = board(ctx, 420, 220, 'Karte des Mittelmeers: Ein Schiff fährt von Troja über Karthago nach Latium bei Rom');
           const P = europaKarte(s, { fluesse: [] });
           const R = [[26.24, 39.96, 'Troja'], [23, 36.5], [15, 37], [10.3, 36.9, 'Karthago'], [12.4, 38.5], [12.3, 41.7, 'Latium']].map(r => [P(r[0], r[1]), r[2]]);
@@ -2273,10 +2297,11 @@ const ALLCOURSE = [
   {
     block: 4, title: 'Die Römische Republik', sub: 'G6 5',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Den letzten <b>König</b> hatten die Römer vertrieben.',
         q: 'Um 500 v. Chr. vertrieben die Römer ihren letzten König. Ihren Staat nannten sie „res publica“. Was heißt das?',
         how: 'Tippe auf die vier Buchstaben.',
         scene: ctx => {
+          ctx.hint('Res heißt Sache, publicus heißt öffentlich.');
           const s = board(ctx, 420, 180, 'Ein rotes Feldzeichen mit goldenen Buchstaben S P Q R; beim Antippen erscheinen die ganzen Wörter');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }), sv('path', { d: 'M210 176V20', stroke: '#8a5a2c', 'stroke-width': 5 }), sv('rect', { x: 120, y: 40, width: 180, height: 70, fill: '#a8202e', stroke: '#ffc52e', 'stroke-width': 3 }));
           const W = [['S', 'Senatus'], ['P', 'Populus'], ['Q', '-que'], ['R', 'Romanus']], L = W.map(([a], i) => { const t = tx(s, 150 + i * 40, 88, a, 'y big'); return t; });
@@ -2287,10 +2312,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: '„öffentliche Sache“, also eine Angelegenheit aller Bürger', ok: 1 }, { t: '„Reich des Königs“', fb: 'Den König hatten die Römer gerade vertrieben.' }, { t: '„Herrschaft der Götter“', fb: 'Es geht um die Sache der Bürger.' }],
           ok: 'Von „res publica“ stammt unser Wort Republik. Ein Staat ohne König, in dem gewählte Beamte auf Zeit regieren.' })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: 'Ein <b>Beamter</b> führt im Dienst des Staates ein Amt. <b>Plebejer</b> hießen die einfachen Bürger. Ein <b>Veto</b> ist ein Einspruch, der einen Beschluss stoppt.',
         q: 'Wer hatte in der Republik welche Aufgabe?',
         how: 'Tippe auf die Teile des Schaubilds.',
         scene: ctx => {
+          ctx.hint('Senat kommt von senex, alter Mann. Konsuln gab es immer zu zweit.');
           const s = board(ctx, 420, 230, 'Schaubild der römischen Republik: Volksversammlung wählt Beamte, zwei Konsuln an der Spitze, der Senat berät, Volkstribune schützen die Plebejer');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 230, fill: '#16213f' }));
           const box = (x, y, w, t1, t2, col) => { const g = sv('g', {}), r = sv('rect', { x, y, width: w, height: 46, rx: 8, fill: '#101a3a', stroke: col, 'stroke-width': 2 }); g.append(r); tx(g, x + w / 2, y + 19, t1, 'sm').setAttribute('style', 'font-weight:700'); tx(g, x + w / 2, y + 36, t2, 'dim sm'); s.append(g); g.r = r; return g; };
@@ -2308,10 +2334,11 @@ const ALLCOURSE = [
           pairs: [['Konsuln', 'führen Staat und Heer, zu zweit, für ein Jahr'], ['Senat', 'berät, aus ehemaligen Beamten'], ['Volkstribune', 'schützen die Plebejer mit ihrem Veto'], ['Volksversammlung', 'wählt die Beamten']],
           ok: 'Macht wurde geteilt und begrenzt: zwei statt einer, ein Jahr statt lebenslang. Ein Grundgedanke, der bis heute wirkt.' })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: 'Eine <b>Notlage</b> ist eine große Gefahr, etwa ein Angriff von außen.',
         q: 'In großer Not konnte die Republik für kurze Zeit einen Diktator ernennen. Was galt für ihn?',
         how: 'Lass die Monate vergehen.',
         scene: ctx => {
+          ctx.hint('Wie verhinderte die Republik, dass ein Diktator für immer blieb?');
           const s = board(ctx, 420, 180, 'Ein Rutenbündel mit Beil, das Zeichen der Amtsgewalt, und eine Sanduhr mit sechs Monaten; danach zerfällt das Bündel');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }));
           const F = fasces(s, 140, 90, 1.6);
@@ -2322,10 +2349,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Er bekam in einer Notlage die ganze Macht, aber höchstens für sechs Monate.', ok: 1 }, { t: 'Er herrschte auf Lebenszeit und vererbte das Amt.', fb: 'Das wäre ein König. Die Republik begrenzte gerade diese Macht.' }, { t: 'Er wurde jedes Jahr vom Volk gewählt.', fb: 'Das galt für die Konsuln. Der Diktator war eine Ausnahme für die Not.' }],
           ok: 'Der Sage nach legte Cincinnatus das Amt schon nach 16 Tagen nieder und kehrte zu seinem Pflug zurück. Heute meint „Diktator“ etwas anderes: einen Gewaltherrscher ohne Grenzen.' })
       },
-      { id: 'b3e', pts: 1, ein: 1,
+      { id: 'b3e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Konsul</b> war einer der zwei höchsten Beamten Roms.',
         q: 'Jedes Jahr wurden zwei neue Konsuln gewählt. Wie viele Konsuln gab es in 50 Jahren?',
         how: 'Zähle Jahr für Jahr.',
         scene: ctx => {
+          ctx.hint('Rechne Jahre mal Konsuln pro Jahr.');
           const s = board(ctx, 420, 160, 'Fünfzig Jahresfelder, in jedem zwei Rutenbündel');
           fachMarke(s, 6, 6, 'Mathematik 5 · Multiplizieren');
           const Y = []; for (let i = 0; i < 50; i++) { const x = 22 + (i % 25) * 15, y = 50 + Math.floor(i / 25) * 46, g = sv('g', { opacity: 0.15 }); g.append(sv('path', { d: `M${x - 3} ${y}v26M${x + 3} ${y}v26`, stroke: '#ffc52e', 'stroke-width': 3 })); s.append(g); Y.push(g); }
@@ -2337,10 +2365,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Anzahl', post: 'Konsuln', v: 100, tol: 0, nopm: true, diag: v => v === 52 ? 'Hier wurde addiert. Jedes der 50 Jahre hat zwei Konsuln.' : v === 25 ? 'Hier wurde geteilt. Jedes Jahr kommen zwei hinzu.' : null,
           ok: `${Z('50 · 2 = 100')}. Die Römer benannten jedes Jahr nach seinen beiden Konsuln.` })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: '<b>Patrizier</b> waren die adligen Familien Roms, <b>Plebejer</b> das einfache Volk.',
         q: 'Anfangs bestimmten die adligen Patrizier, die einfachen Plebejer hatten kaum Rechte. Wie setzten die Plebejer mehr Rechte durch?',
         how: 'Lass die Plebejer handeln.',
         scene: ctx => {
+          ctx.hint('Was geschieht, wenn alle einfachen Leute die Arbeit niederlegen?');
           const s = board(ctx, 420, 190, 'Eine Stadt mit Mauer; viele blaue Punkte verlassen die Stadt durch das Tor und ziehen auf einen Hügel; zurück bleiben wenige goldene');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#4a5a3a' }), sv('rect', { x: 30, y: 40, width: 200, height: 120, fill: '#3a3a4a', stroke: '#c8b890', 'stroke-width': 4 }), sv('rect', { x: 222, y: 86, width: 12, height: 28, fill: '#4a5a3a' }), sv('path', { d: 'M300 170C320 100 380 90 420 110V190H300Z', fill: '#6a7a4a' }));
           tx(s, 130, 30, 'Rom', 'sm'); tx(s, 370, 180, 'Heiliger Berg', 'sm');
@@ -2360,10 +2389,11 @@ const ALLCOURSE = [
   {
     block: 4, title: 'Vom Stadtstaat zum Weltreich', sub: 'G6 5',
     steps: [
-      { id: 'c1e', pts: 1, ein: 1,
+      { id: 'c1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Reich</b> ist ein großes Herrschaftsgebiet.',
         q: 'Auf dem Höhepunkt umgab das Römische Reich das ganze Mittelmeer. Wie nannten die Römer dieses Meer?',
         how: 'Tippe auf das Meer.',
         scene: ctx => {
+          ctx.hint('Mare heißt Meer, noster heißt unser.');
           const s = board(ctx, 420, 220, 'Karte: Das Römische Reich um 117 n. Chr. umschließt das ganze Mittelmeer');
           const P = europaKarte(s, { fluesse: ['donau', 'rhein', 'nil'] });
           const lm = sv('g', { mask: landMaske(s), opacity: 0.45 }); ROMA.forEach(([, , polys]) => polys.forEach(p => lm.append(sv('path', { d: kpath(p), fill: '#c0304a' })))); s.append(lm);
@@ -2375,10 +2405,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: '„mare nostrum“, unser Meer', ok: 1 }, { t: '„mare magnum“, das große Meer', fb: 'Schau auf die Karte: Wem gehörten alle Küsten?' }, { t: 'Ozean', fb: 'Den Ozean kannten die Römer jenseits von Gibraltar.' }],
           ok: 'Von Britannien bis Ägypten, von Spanien bis Mesopotamien: ein Reich mit vielleicht 60 Millionen Menschen (Schätzung).' })
       },
-      { id: 'c1', pts: 2,
+      { id: 'c1', pts: 2, infoT: 'Neu', info: 'Bei einer <b>Eroberung</b> bringt ein Staat fremdes Land mit Gewalt unter seine Herrschaft.',
         q: 'Das Reich wuchs in Etappen. Bringe die Eroberungen in die richtige Reihenfolge.',
         how: 'Fahre mit dem Regler durch die Jahrhunderte und lies die Karte.',
         scene: ctx => {
+          ctx.hint('Erst Italien, dann das Meer, dann die fernen Länder.');
           const s = board(ctx, 420, 220, 'Karte des Mittelmeerraums; das römische Gebiet wächst in Etappen vom Stadtstaat Rom bis zum Weltreich');
           europaKarte(s, { fluesse: ['donau', 'rhein', 'nil'] });
           const LM = sv('g', { mask: landMaske(s) }); s.append(LM); const G = ROMA.map(([, , polys], i) => { const g = sv('g', { opacity: 0, style: 'transition:opacity .4s' }); polys.forEach(p => g.append(sv('path', { d: kpath(p), fill: ['#ffc52e', '#ff8a4c', '#ff6f9f', '#c0304a', '#a58bff', '#5aa2ff'][i], opacity: 0.6 }))); LM.append(g); return g; });
@@ -2393,10 +2424,11 @@ const ALLCOURSE = [
           chips: [C('i', 'Italien'), C('k', 'Karthago und Spanien'), C('g', 'Gallien'), C('a', 'Ägypten'), C('b', 'Britannien')], want: ['i', 'k', 'g', 'a', 'b'],
           ok: 'Eine Geschichtskarte mit Etappen zeigt Entwicklung auf einen Blick. Die größte Ausdehnung erreichte das Reich um 117 n. Chr.' })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: 'Ein <b>Feldherr</b> führt ein Heer.',
         q: 'Der Feldherr Gaius Julius Caesar wurde so mächtig, dass er die Republik erschütterte. Bringe sein Leben in die richtige Reihenfolge.',
         how: 'Führe die Legion über den Grenzfluss.',
         scene: ctx => {
+          ctx.hint('Was kam zuerst: der Aufstieg oder der Tod?');
           const s = board(ctx, 420, 190, 'Ein kleiner Fluss, der Rubikon; ein Feldzeichen mit Adler und eine Reihe Schilde überqueren ihn, zwei Würfel rollen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#4a5a3a' }), sv('path', { d: 'M200 0C190 60 220 120 200 190', stroke: '#2f66c4', 'stroke-width': 22, fill: 'none' })); tx(s, 230, 20, 'Rubikon', 'b sm', 'start'); tx(s, 100, 180, 'Gallien', 'sm'); tx(s, 330, 180, 'Italien', 'sm');
           const L = sv('g', {}); L.append(sv('path', { d: 'M0 30V-40', stroke: '#8a5a2c', 'stroke-width': 3 }), sv('path', { d: 'M0 -40C-10 -50 -18 -46 -20 -40C-12 -42 -6 -40 -2 -36ZM0 -40C10 -50 18 -46 20 -40C12 -42 6 -40 2 -36Z', fill: '#ffc52e' })); for (let i = 0; i < 6; i++) L.append(sv('rect', { x: -40 + (i % 3) * 14 - 30, y: (Math.floor(i / 3)) * 22, width: 12, height: 18, rx: 2, fill: '#c0304a', stroke: '#ffc52e' })); s.append(L);
@@ -2410,10 +2442,11 @@ const ALLCOURSE = [
           chips: [C('g', 'erobert Gallien'), C('r', 'überschreitet den Rubikon'), C('d', 'wird Diktator auf Lebenszeit'), C('m', 'wird an den Iden des März 44 v. Chr. ermordet')], want: ['g', 'r', 'd', 'm'],
           ok: 'Ein Diktator auf Lebenszeit: Das widersprach allem, was die Republik ausmachte. Senatoren ermordeten ihn am 15. März 44 v. Chr. Shakespeare machte daraus ein berühmtes Drama.' })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: '<b>Princeps</b> heißt der Erste. Eine <b>Republik</b> ist ein Staat ohne König.',
         q: 'Caesars Großneffe Octavian siegte im Bürgerkrieg und erhielt 27 v. Chr. den Ehrennamen Augustus. Er nannte sich „princeps“, erster Bürger. Was war daran geschickt?',
         how: 'Schau hinter die Fassade.',
         scene: ctx => {
+          ctx.hint('Wollte Augustus aussehen wie ein König, oder wie ein Bürger?');
           const s = board(ctx, 420, 200, 'Die Fassade eines Senatsgebäudes mit Säulen; schiebt man sie zur Seite, steht dahinter Augustus in der Toga mit einem Kranz aus Eichenlaub');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }));
           const back = sv('g', {}); back.append(sv('circle', { cx: 210, cy: 96, r: 92, fill: glowDef(s, '#ffd75e', gid('g')) })); s.append(back);
@@ -2425,10 +2458,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Er ließ die Einrichtungen der Republik zum Schein bestehen, hielt aber alle wichtige Macht in seiner Hand. So vermied er den Hass, der Caesar getroffen hatte.', ok: 1 }, { t: 'Er gab alle Macht an den Senat zurück.', fb: 'Nur dem Anschein nach. Heer, Geld und Ämter kontrollierte er.' }, { t: 'Er nannte sich offen König.', fb: 'Gerade das vermied er. „König“ war in Rom ein Schimpfwort.' }],
           ok: 'Diese Herrschaft heißt Prinzipat. Aus dem Namen „Caesar“ wurde später der Titel „Kaiser“.' })
       },
-      { id: 'c4', pts: 2,
+      { id: 'c4', pts: 2, infoT: 'Neu', info: 'Ein <b>Zeitalter</b> ist ein langer Zeitabschnitt mit eigenen Merkmalen.',
         q: 'Unter Augustus herrschte nach langen Bürgerkriegen Frieden im Reich. Welche Aussagen stimmen über das „Zeitalter des Augustus“?',
         how: 'Schließe die Türen des Janustempels.',
         scene: ctx => {
+          ctx.hint('Prüfe jede Aussage an dem, was über Augustus gesagt wurde.');
           const s = board(ctx, 420, 190, 'Ein kleiner Tempel mit zwei Türen; die Türen schließen sich, ein Kalenderblatt zeigt den Monat August');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 80, y: 50, width: 140, height: 120, fill: '#c8b890', stroke: '#8a7a5a', 'stroke-width': 2 }), sv('path', { d: 'M70 50L150 20L230 50Z', fill: '#d8c8a0', stroke: '#8a7a5a' }));
           const dl = sv('rect', { x: 110, y: 80, width: 0, height: 90, fill: '#6a4422', stroke: '#3a2412' }), dr = sv('rect', { x: 190, y: 80, width: 0, height: 90, fill: '#6a4422', stroke: '#3a2412' }); s.append(dl, dr);
@@ -2445,10 +2479,11 @@ const ALLCOURSE = [
   {
     block: 4, title: 'Rom in Bayern', sub: 'G6 5',
     steps: [
-      { id: 'd1e', pts: 1, ein: 1,
+      { id: 'd1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Eine <b>Meile</b> war ein römisches Längenmaß.',
         q: 'Eine römische Meile waren 1000 Doppelschritte. Ein Doppelschritt maß etwa 1,5 m. Wie lang war eine Meile?',
         how: 'Marschiere Doppelschritt für Doppelschritt.',
         scene: ctx => {
+          ctx.hint('Rechne 1000 mal 1,5 m.');
           const s = board(ctx, 420, 170, 'Eine Römerstraße mit Meilensteinen; Fußabdrücke zählen die Doppelschritte');
           fachMarke(s, 6, 6, 'Mathematik 5 · Größen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 170, fill: '#4a5a3a' }), sv('rect', { x: 0, y: 90, width: 420, height: 40, fill: '#8a8a90' })); for (let i = 0; i < 20; i++) s.append(sv('path', { d: `M${i * 22} 90v40`, stroke: '#6a6a72', 'stroke-width': 1 }));
@@ -2466,10 +2501,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Meile', post: 'm', v: 1500, tol: 0, nopm: true, diag: v => v === 1.5 ? 'Das ist 1,5 km, aber gefragt ist die Angabe in Metern.' : v === 1001.5 ? 'Hier wurde addiert. 1000-mal 1,5 m.' : null,
           ok: `${Z('1000 · 1,5 m = 1500 m = 1,5 km')}. „mille passus“, tausend Doppelschritte: daher das Wort Meile.` })
       },
-      { id: 'd1', pts: 2,
+      { id: 'd1', pts: 2, infoT: 'Neu', info: 'Eine <b>Provinz</b> war ein Gebiet, das von Rom aus regiert wurde. <b>Raetien</b> umfasste das Land zwischen Alpen und Donau.',
         q: 'Seit einem Feldzug im Jahr 15 v. Chr. gehörte das Land südlich der Donau zum Römischen Reich, zur Provinz Raetien. Viele unserer Städte haben römische Wurzeln. Wie heißen sie heute?',
         how: 'Tippe auf die römischen Orte.',
         scene: ctx => {
+          ctx.hint('Sprich die lateinischen Namen laut aus und höre auf den Klang.');
           const s = board(ctx, 420, 250, 'Karte von Bayern zur Römerzeit: Donau, Inn, Lech und Isar, der Limes als orange Linie, römische Orte als gelbe Quadrate');
           const N = ['Augusta Vindelicum', 'Castra Regina', 'Cambodunum', 'Castra Batava', 'Bedaium', 'Iuvavum'];
           const m = bayernKarte(ctx, s, { orte: N, links: ['Castra Batava', 'Bedaium'] }); tx(s, 60, 30, 'Limes', 'sm').setAttribute('fill', '#ff8a4c');
@@ -2480,10 +2516,11 @@ const ALLCOURSE = [
           pairs: [['Augusta Vindelicum', 'Augsburg'], ['Castra Regina', 'Regensburg'], ['Cambodunum', 'Kempten'], ['Castra Batava', 'Passau']],
           ok: 'Auch am Chiemsee lebten Römer: Bedaium hieß der Ort, der heute Seebruck heißt. Augsburg trägt bis heute den Namen des Kaisers Augustus.' })
       },
-      { id: 'd2', pts: 2,
+      { id: 'd2', pts: 2, infoT: 'Neu', info: 'Der <b>Limes</b> war die befestigte Grenze des Römischen Reiches, mit Wall, Graben und Wachtürmen.',
         q: 'Im Norden schützte der Limes das Reich. Wozu diente er?',
         how: 'Lass einen Händler ans Tor kommen.',
         scene: ctx => {
+          ctx.hint('Sollte der Limes alle Kontakte verhindern, oder sie überwachen?');
           const s = board(ctx, 420, 190, 'Der Limes: Graben, Palisade und eine steinerne Mauer mit Wachturm und Tor; ein Handelswagen fährt zum Tor, wird kontrolliert und darf passieren');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: linDef(s, gid('h'), '#2a3a70', '#5a6a90') }), sv('rect', { x: 0, y: 140, width: 420, height: 50, fill: '#4a5a3a' }));
           s.append(sv('path', { d: 'M0 140H420', stroke: '#3a2a1a', 'stroke-width': 4 })); for (let i = 0; i < 40; i++) s.append(sv('path', { d: `M${i * 11} 140V118l3 -4 3 4V140`, fill: '#8a5a2c', stroke: '#4a2a14' }));
@@ -2498,10 +2535,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Er markierte die Grenze und kontrollierte, wer und was hindurchkam. Handel war erwünscht, er lief über bewachte Tore.', ok: 1 }, { t: 'Er war eine unüberwindbare Mauer gegen jeden Kontakt.', fb: 'Der Limes war durchlässig: An den Toren wurde lebhaft gehandelt.' }, { t: 'Er diente als Straße für Wagen.', fb: 'Straßen führten zum Limes. Er selbst war eine Grenzanlage.' }],
           ok: 'Der Limes in Bayern gehört heute zum Welterbe der UNESCO. Am Limes begegneten sich römische und germanische Welt.' })
       },
-      { id: 'd3', pts: 2,
+      { id: 'd3', pts: 2, infoT: 'Neu', info: 'Viele deutsche Wörter stammen aus dem <b>Lateinischen</b>, der Sprache der Römer.',
         q: 'Mit den Römern kamen Steinhäuser, Glasfenster und Wein in unsere Gegend. Viele Wörter stammen aus dem Lateinischen. Ordne zu.',
         how: 'Tippe auf die Teile des Gutshofs.',
         scene: ctx => {
+          ctx.hint('Sprich die lateinischen Wörter laut aus.');
           const s = board(ctx, 420, 210, 'Ein römischer Gutshof: Steinmauer, Ziegeldach, Fenster mit Glas, ein Keller mit Weinkrügen, davor eine gepflasterte Straße');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 210, fill: linDef(s, gid('h'), '#2a3a70', '#7a8ab0') }), sv('rect', { x: 0, y: 150, width: 420, height: 60, fill: '#5a6a44' }));
           const P = {}, add = (k, g, lat) => { s.append(g); P[k] = [g, lat]; };
@@ -2518,10 +2556,11 @@ const ALLCOURSE = [
           pairs: [['murus', 'Mauer'], ['fenestra', 'Fenster'], ['cellarium', 'Keller'], ['strata', 'Straße'], ['vinum', 'Wein']],
           ok: 'Dass Menschen in den Provinzen römische Sprache, Technik und Lebensweise übernahmen, nennt man Romanisierung.' })
       },
-      { id: 'd4', pts: 2,
+      { id: 'd4', pts: 2, infoT: 'Neu', info: 'Ein <b>Gutshof</b> war ein großer römischer Bauernhof.',
         q: 'Römische Gutshöfe und Bäder hatten eine Heizung unter dem Boden. Wie funktionierte sie?',
         how: 'Heize den Ofen an.',
         scene: ctx => {
+          ctx.hint('Woher kommt die Wärme, und wohin strömt sie?');
           const s = board(ctx, 420, 190, 'Schnitt durch einen römischen Raum: Der Boden ruht auf kleinen Ziegelsäulen, heiße Luft aus einem Ofen strömt darunter und durch Röhren in den Wänden');
           fachMarke(s, 6, 6, 'Physik · Wärme');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('rect', { x: 60, y: 40, width: 300, height: 90, fill: '#2a3560', stroke: '#8a7a5a', 'stroke-width': 3 }), sv('rect', { x: 60, y: 130, width: 300, height: 10, fill: '#c8b890' }));
@@ -2541,10 +2580,11 @@ const ALLCOURSE = [
   {
     block: 4, title: 'Was von Rom bleibt', sub: 'G6 5',
     steps: [
-      { id: 'r1e', pts: 1, ein: 1,
+      { id: 'r1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Das <b>Forum</b> war der Marktplatz und Mittelpunkt einer römischen Stadt.',
         q: 'Um 450 v. Chr. setzten die Plebejer durch, dass das geltende Recht auf zwölf Tafeln geschrieben und auf dem Forum aufgestellt wurde. Warum war das so wichtig?',
         how: 'Stelle die Tafeln auf.',
         scene: ctx => {
+          ctx.hint('Was ändert sich, wenn jeder das Recht nachlesen kann?');
           const s = board(ctx, 420, 180, 'Zwölf Bronzetafeln mit eingeritzten Zeilen werden nacheinander auf dem Forum aufgestellt');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: linDef(s, gid('h'), '#1a2a5c', '#5a6a90') }), sv('rect', { x: 0, y: 150, width: 420, height: 30, fill: '#c8b890' }));
           const T = []; for (let i = 0; i < 12; i++) { const x = 22 + i * 32, g = sv('g', { opacity: 0, style: 'transition:opacity .4s' }); g.append(sv('rect', { x, y: 60, width: 24, height: 90, rx: 2, fill: '#b08a4a', stroke: '#6a4a1a' })); for (let k = 0; k < 8; k++) g.append(sv('path', { d: `M${x + 4} ${70 + k * 9}h16`, stroke: '#5a3a10', 'stroke-width': 1.4 })); tx(g, x + 12, 52, ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][i], 'y sm'); s.append(g); T.push(g); }
@@ -2554,10 +2594,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Jeder konnte das Recht nachlesen. Richter konnten nicht mehr nach Belieben urteilen.', ok: 1 }, { t: 'Die Tafeln schmückten das Forum.', fb: 'Es ging nicht um Schmuck, sondern um Sicherheit vor Willkür.' }, { t: 'Vorher gab es in Rom gar keine Regeln.', fb: 'Regeln gab es, aber nur die Patrizier kannten sie genau.' }],
           ok: 'Geschriebenes, öffentliches Recht, das für alle gilt: Darauf beruht jeder Rechtsstaat bis heute.' })
       },
-      { id: 'r2', pts: 2,
+      { id: 'r2', pts: 2, infoT: 'Neu', info: 'Ein <b>Grundsatz</b> ist eine Regel, die immer gelten soll. Ein <b>Angeklagter</b> steht vor Gericht, weil man ihm eine Tat vorwirft.',
         q: 'Viele Grundsätze unserer Gerichte gehen auf das römische Recht zurück und werden bis heute lateinisch zitiert. Was bedeuten sie?',
         how: 'Lege Beweise und Zweifel auf die Waage.',
         scene: ctx => {
+          ctx.hint('Viele lateinische Wörter kennst du: dubio wie Zweifel, pars wie Partei.');
           const s = board(ctx, 420, 190, 'Eine Waage vor Gericht: eine Schale für Beweise, eine für Zweifel; nur wenn die Beweise klar überwiegen, wird verurteilt');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#16213f' }), sv('path', { d: 'M210 40V170M180 174h60', stroke: '#c8a060', 'stroke-width': 5, 'stroke-linecap': 'round' }));
           const beam = sv('path', { d: 'M110 40H310', stroke: '#c8a060', 'stroke-width': 4, 'stroke-linecap': 'round' }); s.append(beam);
@@ -2571,10 +2612,11 @@ const ALLCOURSE = [
           pairs: [['in dubio pro reo', 'im Zweifel für den Angeklagten'], ['audiatur et altera pars', 'auch die andere Seite muss gehört werden'], ['pacta sunt servanda', 'Verträge sind einzuhalten'], ['veto', 'ich verbiete: Einspruch gegen einen Beschluss']],
           ok: 'Wer in Europa Recht studiert, lernt bis heute römisches Recht. Unser Bürgerliches Gesetzbuch baut darauf auf.' })
       },
-      { id: 'r3', pts: 2,
+      { id: 'r3', pts: 2, infoT: 'Neu', info: 'Ein <b>Gefälle</b> ist eine leichte Neigung, auf der Wasser von selbst abwärts fließt.',
         q: 'Wasserleitungen brachten frisches Quellwasser in die Städte, oft über weite Strecken und nur durch ihr Gefälle. Eine Leitung fällt auf jedem Kilometer um 1 m und ist 50 km lang. Um wie viele Meter liegt ihr Ende tiefer als die Quelle?',
         how: 'Lass das Wasser fließen.',
         scene: ctx => {
+          ctx.hint('Auf jedem Kilometer 1 m: Wie viel auf 50 Kilometern?');
           const s = board(ctx, 420, 190, 'Ein Aquädukt aus Bögen führt eine leicht geneigte Wasserrinne von einer Quelle am Berg zu einem Brunnen in der Stadt');
           fachMarke(s, 6, 6, 'Mathematik 5 · Größen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: linDef(s, gid('h'), '#1a2a5c', '#5a6a90') }), sv('path', { d: 'M0 190V70L50 50L80 190Z', fill: '#5a6a44' }), sv('rect', { x: 0, y: 170, width: 420, height: 20, fill: '#4a5a3a' }));
@@ -2591,10 +2633,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Unterschied', post: 'm', v: 50, tol: 0, nopm: true, diag: v => v === 51 ? 'Hier wurde addiert. Auf jedem der 50 Kilometer sinkt die Leitung um 1 m.' : v === 50000 ? 'Das ist die Länge in Metern. Gefragt ist der Höhenunterschied.' : null,
           ok: `${Z('50 · 1 m = 50 m')}. So genau mussten römische Baumeister vermessen. Manche Leitungen versorgten eine Stadt jeden Tag mit Millionen Litern Wasser.` })
       },
-      { id: 'r4', pts: 2,
+      { id: 'r4', pts: 2, infoT: 'Neu', info: 'Eine <b>Kuppel</b> ist ein gewölbtes Dach in Form einer Halbkugel.',
         q: 'Römische Baumeister überspannten weite Räume: Die Kuppel des Pantheon in Rom misst rund 43 m und steht seit fast 1900 Jahren. Was machte solche Bauten möglich?',
         how: 'Setze den Bogen Stein für Stein.',
         scene: ctx => {
+          ctx.hint('Stahl gab es noch nicht. Welche Bauform und welcher Baustoff halfen?');
           const s = board(ctx, 420, 200, 'Ein Rundbogen aus keilförmigen Steinen entsteht über einem Lehrgerüst; der Schlussstein in der Mitte hält alles zusammen');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#16213f' }), sv('rect', { x: 0, y: 176, width: 420, height: 24, fill: '#3a4a3a' }), sv('rect', { x: 96, y: 110, width: 34, height: 66, fill: '#c8b890', stroke: '#8a7a5a' }), sv('rect', { x: 290, y: 110, width: 34, height: 66, fill: '#c8b890', stroke: '#8a7a5a' }));
           const ger = sv('path', { d: 'M130 110A80 80 0 0 1 290 110Z', fill: '#6a4422', opacity: 0.7 }); s.append(ger);
@@ -2606,10 +2649,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'der Rundbogen, der die Last zur Seite ableitet, und ein Beton aus Kalk, Wasser und Vulkanasche', ok: 1 }, { t: 'Stahlträger wie bei heutigen Hallen', fb: 'Stahlträger gibt es erst seit dem 19. Jahrhundert.' }, { t: 'besonders lange Holzbalken', fb: 'Holz überspannt keine 43 m. Achte auf die Form des Bogens.' }],
           ok: 'Bogen, Gewölbe und Kuppel prägen Europas Bauten bis heute: Brücken, Kirchen, Rathäuser, Bahnhöfe.' })
       },
-      { id: 'r5', pts: 2,
+      { id: 'r5', pts: 2, infoT: 'Neu', info: 'Die <b>romanischen Sprachen</b> sind aus dem Latein entstanden, etwa Italienisch, Spanisch und Französisch.',
         q: 'Aus dem Latein der Römer entstanden die romanischen Sprachen. Das lateinische Wort für Wasser heißt „aqua“. Wie heißt es heute wo?',
         how: 'Tippe auf die Länder.',
         scene: ctx => {
+          ctx.hint('Höre auf den Klang: Welches Wort ähnelt aqua am meisten?');
           const s = board(ctx, 420, 220, 'Karte Europas; beim Antippen erscheint in Italien, Spanien, Frankreich und Rumänien das heutige Wort für Wasser');
           const P = europaKarte(s, { fluesse: ['donau', 'rhein'] });
           const [rx, ry] = P(12.5, 41.9); s.append(sv('circle', { cx: rx, cy: ry, r: 4, fill: '#ffc52e' })); tx(s, rx - 8, ry + 14, 'aqua', 'y sm', 'end');
@@ -2625,10 +2669,11 @@ const ALLCOURSE = [
   {
     block: 4, title: 'Juden und Christen im Römischen Reich', sub: 'G6 5',
     steps: [
-      { id: 'e1e', pts: 1, ein: 1,
+      { id: 'e1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Die <b>Juden</b> waren ein Volk mit eigener Religion, dem Judentum.',
         q: 'Im Römischen Reich lebten auch viele Juden. Was unterschied ihren Glauben von dem der meisten Römer?',
         how: 'Entzünde die Lichter des Leuchters.',
         scene: ctx => {
+          ctx.hint('Wie viele Götter verehrten sie, und wie?');
           const s = board(ctx, 420, 180, 'Ein siebenarmiger goldener Leuchter, die Menora; nacheinander entzünden sich die sieben Lichter');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }));
           const m = menora(s, 210, 140, 1.5); m.licht(0);
@@ -2638,10 +2683,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Sie glaubten an einen einzigen Gott und verehrten keine Götterbilder.', ok: 1 }, { t: 'Sie verehrten den Kaiser als Gott.', fb: 'Genau das lehnten sie ab.' }, { t: 'Sie glaubten an viele Götter wie die Römer.', fb: 'Ihr Glaube kannte nur den einen Gott.' }],
           ok: 'Die Römer erlaubten den Juden lange, ihren Glauben zu leben. Doch Spannungen mit den Besatzern wuchsen.' })
       },
-      { id: 'e1', pts: 2,
+      { id: 'e1', pts: 2, infoT: 'Neu', info: 'Ein <b>Aufstand</b> ist ein Kampf gegen die Herrschaft. Der <b>Tempel</b> in Jerusalem war das wichtigste Heiligtum der Juden.',
         q: 'Nach einem Aufstand gegen die Römer eroberte der spätere Kaiser Titus im Jahr 70 n. Chr. Jerusalem. Was geschah mit dem Tempel?',
         how: 'Gehe durch den Bogen in Rom.',
         scene: ctx => {
+          ctx.hint('Was taten Sieger damals mit dem Heiligtum der Besiegten?');
           const s = board(ctx, 420, 190, 'Ein römischer Triumphbogen; im Relief tragen Soldaten den Leuchter aus dem Tempel von Jerusalem als Beute');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: linDef(s, gid('h'), '#2a3a70', '#7a8ab0') }), sv('rect', { x: 0, y: 170, width: 420, height: 20, fill: '#8a8a90' }));
           s.append(sv('path', { d: 'M100 170V40H320V170H250V110a40 40 0 0 0 -80 0V170Z', fill: '#d8d0c0', stroke: '#8a8270', 'stroke-width': 2 }), sv('rect', { x: 92, y: 30, width: 236, height: 14, fill: '#c8c0b0' }));
@@ -2652,10 +2698,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die Römer zerstörten den Tempel. Die Schätze brachten sie als Beute nach Rom.', ok: 1 }, { t: 'Die Römer bauten den Tempel prächtiger wieder auf.', fb: 'Der Tempel wurde nie wieder errichtet. Erhalten ist nur ein Teil der Umfassungsmauer.' }, { t: 'Die Juden schenkten den Tempel freiwillig den Römern.', fb: 'Jerusalem wurde nach langer Belagerung erobert.' }],
           ok: 'Die Westmauer, an der Juden bis heute beten, ist ein Rest der Tempelanlage. Der Bogen in Rom ist eine Quelle aus Sicht der Sieger.' })
       },
-      { id: 'e2', pts: 2,
+      { id: 'e2', pts: 2, infoT: 'Neu', info: 'Das <b>Land der Väter</b> meint das Land, aus dem die Vorfahren stammen.',
         q: 'Viele Juden lebten schon vorher und erst recht danach verstreut im ganzen Reich. Wie nennt man dieses Leben fern vom Land der Väter?',
         how: 'Fahre durch die Zeit.',
         scene: ctx => {
+          ctx.hint('Gesucht ist ein griechisches Wort für Zerstreuung.');
           const s = board(ctx, 420, 220, 'Karte des Römischen Reichs; von Jerusalem aus entstehen jüdische Gemeinden in vielen Städten, bis nach Köln');
           const P = europaKarte(s, { fluesse: ['rhein', 'donau', 'nil'] });
           const [jx, jy] = P(35.2, 31.8); s.append(sv('circle', { cx: jx, cy: jy, r: 5, fill: '#ffc52e' })); tx(s, jx + 6, jy + 4, 'Jerusalem', 'sm', 'start');
@@ -2667,10 +2714,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Diaspora, „Zerstreuung“', ok: 1 }, { t: 'Kolonisation', fb: 'Das waren Gründungen neuer Städte durch die Griechen.' }, { t: 'Provinz', fb: 'Eine Provinz ist ein Verwaltungsgebiet Roms.' }],
           ok: 'Über Jahrhunderte bewahrten Juden in der Diaspora ihren Glauben, ohne Tempel, in Synagogen und mit der Heiligen Schrift. Jüdisches Leben in Deutschland ist also über 1700 Jahre alt.' })
       },
-      { id: 'f1e', pts: 1, ein: 1,
+      { id: 'f1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Die <b>Christen</b> glaubten an Jesus Christus. Christ heißt auf Griechisch der Gesalbte.',
         q: 'Die ersten Christen erkannten einander an einem einfachen Zeichen, einem Fisch. Warum gerade ein Fisch?',
         how: 'Zeichne den Fisch in den Sand.',
         scene: ctx => {
+          ctx.hint('Das griechische Wort für Fisch hat fünf Buchstaben. Wofür könnten sie stehen?');
           const s = board(ctx, 420, 180, 'Zwei geschwungene Linien werden in den Sand gezeichnet und bilden einen Fisch; darüber erscheinen griechische Buchstaben');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#c8a870' })); const R = RND(2); for (let i = 0; i < 80; i++) s.append(sv('circle', { cx: (R() * 420).toFixed(0), cy: (R() * 180).toFixed(0), r: 1, fill: '#a88850' }));
           const l1 = sv('path', { d: 'M110 120C170 40 260 40 320 110', stroke: '#6a4a24', 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' }), l2 = sv('path', { d: 'M110 60C170 140 260 140 320 70', stroke: '#6a4a24', 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' }); s.append(l1, l2);
@@ -2682,10 +2730,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Das griechische Wort für Fisch, ICHTHYS, enthält die Anfangsbuchstaben von „Jesus Christus, Gottes Sohn, Retter“.', ok: 1 }, { t: 'Alle Christen waren Fischer.', fb: 'Manche Jünger Jesu waren Fischer, aber nicht alle Christen.' }, { t: 'Fische waren den Römern heilig.', fb: 'Das Zeichen hatte eine Bedeutung nur für Christen.' }],
           ok: 'Ein geheimes Erkennungszeichen war nützlich, denn Christen wurden immer wieder verfolgt.' })
       },
-      { id: 'f1', pts: 2,
+      { id: 'f1', pts: 2, infoT: 'Neu', info: '<b>Opfern</b> hieß, den Göttern etwas darzubringen, etwa Tiere oder Weihrauch.',
         q: 'Warum wurden Christen im Römischen Reich zeitweise verfolgt?',
         how: 'Tippe auf den Altar.',
         scene: ctx => {
+          ctx.hint('Was verweigerten die Christen, und wie sah der Staat das?');
           const s = board(ctx, 420, 180, 'Ein Altar vor einem Standbild mit Lorbeerkranz; Weihrauch steigt auf; daneben ein in den Boden geritzter Fisch');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 180, fill: '#16213f' }), sv('rect', { x: 170, y: 110, width: 80, height: 60, fill: '#d8d0c0', stroke: '#8a8270' }), sv('path', { d: 'M196 110h28l-4 -8h-20Z', fill: '#8a8270' }));
           const sm = [0, 1, 2].map(() => { const p = sv('path', { d: 'M0 0c-6 -8 6 -12 0 -20c-6 -8 6 -12 0 -20', stroke: '#d4dcf0', 'stroke-width': 2.4, fill: 'none' }); s.append(p); return p; });
@@ -2698,10 +2747,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Sie weigerten sich, den Göttern Roms und dem Kaiser zu opfern. Das galt als Untreue gegenüber dem Staat.', ok: 1 }, { t: 'Sie zahlten keine Steuern.', fb: 'Davon ist nicht die Rede. Es ging um das Opfer.' }, { t: 'Sie wollten Rom erobern.', fb: 'Die Christen hatten kein Heer und wollten keine Macht.' }],
           ok: 'Für Christen war Gott der einzige Herr. Den Kaiser als Gott zu ehren, kam für sie nicht in Frage.' })
       },
-      { id: 'f2', pts: 2,
+      { id: 'f2', pts: 2, infoT: 'Neu', info: 'Eine <b>Staatsreligion</b> ist eine Religion, die der Staat für alle vorschreibt.',
         q: 'Vom verfolgten Glauben zur Staatsreligion: Bringe die Ereignisse in die richtige Reihenfolge.',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Erst verfolgt, dann geduldet, dann Staatsreligion.');
           const s = board(ctx, 420, 170, 'Zeitleiste von 0 bis 400 nach Christus; ein Christuszeichen aus den griechischen Buchstaben Chi und Rho wird größer und leuchtet');
           const X = zeitstrahl(s, { a: 0, b: 400, x0: 20, x1: 392, y: 120, ticks: [0, 100, 200, 300, 400], lab: false, cg: false }); [0, 100, 200, 300, 400].forEach(v => tx(s, X(v), 142, String(v), 'dim sm'));
           const cr = sv('g', {}); cr.append(sv('path', { d: 'M0 -30V30M-20 -16L20 16M20 -16L-20 16', stroke: '#ffc52e', 'stroke-width': 4 }), sv('path', { d: 'M0 -30C16 -30 16 -10 0 -10', stroke: '#ffc52e', 'stroke-width': 4, fill: 'none' })); s.append(cr);
@@ -2715,10 +2765,11 @@ const ALLCOURSE = [
           chips: [C('n', 'Verfolgung unter Kaiser Nero (64)'), C('g', 'große Verfolgung (um 303)'), C('k', 'Kaiser Konstantin erlaubt das Christentum (313)'), C('s', 'Christentum wird Staatsreligion (380)')], want: ['n', 'g', 'k', 's'],
           ok: 'In knapp 70 Jahren wurde aus der verbotenen Religion die Religion des Reiches. Das Christentum prägt Europa bis heute.' })
       },
-      { id: 'f3', pts: 2,
+      { id: 'f3', pts: 2, infoT: 'Neu', info: 'Alle Begriffe dieser Folie sind dir in den Kästen „Neu“ schon begegnet.',
         q: 'Zum Schluss: die wichtigsten Begriffe zum Römischen Reich. Was gehört zusammen?',
         how: 'Tippe auf die Inschriften des Meilensteins.',
         scene: ctx => {
+          ctx.hint('Lies jede Erklärung und suche ihr Schlüsselwort.');
           const s = board(ctx, 420, 190, 'Ein römischer Meilenstein mit eingemeißelten Zeilen; beim Antippen leuchten sie auf');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 190, fill: '#4a5a3a' }), sv('rect', { x: 150, y: 20, width: 120, height: 160, rx: 50, fill: '#c8c0b0', stroke: '#6a6050', 'stroke-width': 2 }));
           const Z = ['SENATVS', 'PROVINCIA', 'LIMES', 'M · P · XII'].map((w, i) => { const t = tx(s, 210, 66 + i * 26, w, 'ink'); t.setAttribute('style', 'font:700 15px var(--f-display);letter-spacing:.12em'); tap(t, () => { t.setAttribute('fill', '#a8202e'); ctx.cap(['Senat', 'Provinz', 'Grenze', 'zwölf Meilen bis zur nächsten Stadt'][i]); }, w); return t; });
