@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2149,6 +2149,40 @@ function geh(g, t, w = 7) {
   const ph = (t % 1 + 1) % 1, fuss = q => q < 0.5 ? w * (1 - 4 * q) : w * (-1 + 4 * (q - 0.5)), hub = q => q < 0.5 ? 0 : 2.6 * Math.sin((q - 0.5) * 2 * Math.PI);
   const qB = (ph + 0.5) % 1, aF = fuss(ph), aB = fuss(qB);
   return g.pose({ hip: [0, -50.2 + 0.7 * Math.abs(Math.cos(ph * 2 * Math.PI))], ankleF: aF, ankleB: aB, liftF: hub(ph), liftB: hub(qB), wristF: [2 - aF * 0.8, -49], wristB: [1 - aB * 0.8, -49] });
+}
+/* Ötzi: Mantel aus hellen und dunklen Fellstreifen bis zum Knie, Beinlinge und Schuhe aus Leder, Fellmütze (nach den Funden im Südtiroler Archäologiemuseum) */
+function oetzi() {
+  const sk = '#c8905a', g = antik('#8a6a48', { lang: 1, rock: '#8a6a48', guertel: '#4a3420', borte: '#6a5038', bart: '#2e2016', hairC: '#2e2016', skin: sk, erw: 1, schuh: '#5a3a20' }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = sv('g', {}); [-6, -2, 2, 6].forEach((x, i) => st.append(sv('path', { d: `M${x - 1.6} -79V-36.4H${x + 1.6}V-79Z`, fill: i % 2 ? '#c8a878' : '#5a4230', opacity: 0.55 })));
+  G.insertBefore(st, [...G.children].find(e => e.tagName === 'path' && (e.getAttribute('d') || '').startsWith('M-10.3 -54.6')) || null);
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head) { head.append(sv('path', { d: 'M-6.8 -92.4C-7.4 -100.4 -3.8 -104 0 -104C3.8 -104 7.4 -100.4 6.8 -92.4C2.4 -94 -2.4 -94 -6.8 -92.4Z', fill: '#5a3a22' }), sv('path', { d: 'M-5 -96l-.6 -1.4M-2.4 -99l-.4 -1.6M.6 -100.4l.2 -1.6M3.4 -98.8l.6 -1.4M5.4 -95.6l.8 -1.2', stroke: '#7a5636', 'stroke-width': .5, 'stroke-linecap': 'round' }), sv('path', { d: 'M-6.8 -92.4C-2.4 -94 2.4 -94 6.8 -92.4L6.6 -91.4C2.4 -92.8 -2.4 -92.8 -6.6 -91.4Z', fill: '#3a2414' })); }
+  /* Beinlinge aus Ziegenleder über den nackten Beinen, von unter dem Mantel bis zum Schuh */
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
+    sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
+  g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
+  return g;
 }
 
 BLOCKS = ['König und Reich', 'Leben und Kultur im Mittelalter', 'Neue Horizonte', 'Wirtschaft und Handel gestern und heute', 'Das konfessionelle Zeitalter', 'Absolutismus und Barock', 'Bauwerke als Ausdruck politischen Denkens'];
@@ -2206,10 +2240,11 @@ const ALLCOURSE = [
   {
     block: 2, title: 'Ein Meer wechselt die Herrschaft', sub: 'G7 3',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Reich</b> ist ein großes Herrschaftsgebiet. <b>Islamisch</b> heißt: zum Islam gehörig, der Religion, die Mohammed im 7. Jahrhundert verkündete.',
         q: 'Um das Jahr 600 lagen rings um das Mittelmeer christliche Reiche. Was hatte sich bis 750 geändert?',
         how: 'Schalte zwischen den beiden Karten um.',
         scene: ctx => {
+          ctx.hint('Vergleiche die Farben der beiden Karten.');
           const s = board(ctx, 420, 220, 'Karte des Mittelmeerraums: Um 600 sind alle Küsten violett für christliche Reiche gefärbt; um 750 sind Süd- und Ostküste und Spanien grün für die islamischen Reiche');
           const A = sv('g', { style: 'transition:opacity .5s' }), B = sv('g', { style: 'transition:opacity .5s', opacity: 0 });
           mittelmeer(s, () => { fl(A, CHR600, '#a58bff'); fl(B, CHR750, '#a58bff'); [I_SYR, I_AEG, I_AFR, I_SPA].forEach(p => fl(B, p, '#5fd17a', 0.6)); s.append(A, B); });
@@ -2222,10 +2257,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die Süd- und Ostküste und fast ganz Spanien standen unter islamischer Herrschaft.', ok: 1 }, { t: 'Alle Küsten gehörten nun zum Reich der Franken.', fb: 'Die Franken herrschten im Nordwesten. Sieh dir die grün gefärbten Küsten an.' }, { t: 'Nichts, die Grenzen waren dieselben geblieben.', fb: 'Vergleiche die Südküste auf beiden Karten.' }],
           ok: 'Syrien, Ägypten und Nordafrika gehörten zu den ältesten christlichen Ländern: Hier lebten die ersten Mönche, hier lehrte der Kirchenvater Augustinus. Arabische Heere eroberten sie zwischen 634 und 711. Die Christen dort durften ihren Glauben behalten, zahlten aber eine Sondersteuer und waren den Muslimen nicht gleichgestellt.' })
       },
-      { id: 'a1', pts: 2,
+      { id: 'a1', pts: 2, infoT: 'Neu', info: 'Ein <b>Patriarch</b> war der Bischof einer der wichtigsten Städte der frühen Christenheit.',
         q: 'Die frühe Christenheit hatte fünf führende Bischofssitze, die Patriarchate. Welche von ihnen gerieten durch die arabischen Eroberungen unter islamische Herrschaft?',
         how: 'Fahre durch die Jahre der Eroberung.',
         scene: ctx => {
+          ctx.hint('Vergleiche die Orte mit der Karte um 750.');
           const s = board(ctx, 420, 220, 'Karte des Mittelmeerraums mit den fünf Patriarchaten als Kreuzen; mit den Jahren färben sich Syrien, Ägypten, Nordafrika und Spanien nacheinander grün');
           const F = []; mittelmeer(s, () => { const g = sv('g', {}); fl(g, CHR600, '#a58bff', 0.45); [I_SYR, I_AEG, I_AFR, I_SPA].forEach(p => F.push(fl(g, p, '#5fd17a', 0))); s.append(g); });
           const K = [['Rom', 12.5, 41.9, 9, 6, -4, 'start'], ['Konstantinopel', 29, 41, 9, 0, -10, 'middle'], ['Antiochia', 36.2, 36.2, 0, 8, -2, 'start'], ['Jerusalem', 35.2, 31.8, 0, 8, 6, 'start'], ['Alexandria', 29.9, 31.2, 1, -9, -2, 'end']].map(([n, lo, la, st, dx, dy, an]) => { const [x, y] = MP(lo, la), c = sv('circle', { cx: x, cy: y, r: 6.5, fill: '#a58bff', stroke: '#fff', 'stroke-width': 1.2, style: 'transition:fill .4s' }); s.append(c, sv('path', { d: `M${x} ${y - 4}V${y + 4}M${x - 3} ${y - 1}H${x + 3}`, stroke: '#fff', 'stroke-width': 1.5 })); tx(s, x + dx, y + dy, n, 'sm', an); return [c, st]; });
@@ -2238,10 +2274,11 @@ const ALLCOURSE = [
           items: [{ t: 'Jerusalem', a: 0 }, { t: 'Rom', a: 1 }, { t: 'Alexandria', a: 0 }, { t: 'Konstantinopel', a: 1 }, { t: 'Antiochia', a: 0 }],
           ok: 'Drei von fünf. Konstantinopel wurde 674 bis 678 und 717/718 belagert und hielt stand. Im Westen stoppten die Franken 732 bei Tours und Poitiers einen Vorstoß. Aus der Sicht der Christen war seitdem ein großer Teil ihrer alten Welt verloren.' })
       },
-      { id: 'a1b', pts: 2,
+      { id: 'a1b', pts: 2, infoT: 'Neu', info: 'Ein <b>Stützpunkt</b> ist ein befestigter Ort, von dem aus man Fahrten unternimmt. <b>Lösegeld</b> zahlt man, um einen Gefangenen freizukaufen.',
         q: 'Im 9. und 10. Jahrhundert beherrschten muslimische Flotten weite Teile des westlichen und mittleren Mittelmeers. Von Stützpunkten in Nordafrika, Spanien, auf Sizilien und an der Küste der Provence fuhren Seeräuber aus, die man Sarazenen nannte. Worauf hatten sie es vor allem abgesehen?',
         how: 'Fahre durch die Jahre.',
         scene: ctx => {
+          ctx.hint('Wovon lebten Seeräuber?');
           const s = board(ctx, 420, 220, 'Karte des westlichen Mittelmeers: Rote Pfeile zeigen Überfälle von Nordafrika nach Sizilien, von Sizilien nach Rom und von einem Stützpunkt in der Provence in die Alpen; Sizilien färbt sich erst grün, am Ende wieder violett');
           mittelmeer(s, () => { const g = sv('g', {}); fl(g, CHR750, '#a58bff', 0.4); [I_SYR, I_AEG, I_AFR, I_SPA].forEach(p => fl(g, p, '#5fd17a', 0.55)); s.append(g); });
           const siz = sv('path', { d: mpath(KARTE.inseln[0]), fill: '#5fd17a', stroke: '#5a86d6', opacity: 0.3, style: 'transition:opacity .5s,fill .5s' }); s.append(siz);
@@ -2256,10 +2293,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'auf Beute und auf Menschen, die sich als Sklaven verkaufen oder gegen Lösegeld freigeben ließen', ok: 1 }, { t: 'auf Ackerland, um dort Bauern anzusiedeln', fb: 'Die Überfälle kamen schnell und endeten schnell. Mitgenommen wurde, was sich forttragen und verkaufen ließ.' }, { t: 'auf Handelsverträge mit den Küstenstädten', fb: 'Verträge schließt man nicht mit dem Schwert in der Hand. Es ging um das, was sich forttragen und verkaufen ließ.' }],
           ok: 'Die Verschleppten kamen auf die Sklavenmärkte Nordafrikas und Spaniens. An diesen Küsten war niemand mehr sicher; viele Orte wurden auf Hügel verlegt. Seeraub trieben damals auch andere, etwa die Wikinger, und im Osten blieb Byzanz eine Seemacht. Im 11. Jahrhundert gewannen Normannen und die Seestädte Italiens die Oberhand zurück.' })
       },
-      { id: 'a1c', pts: 2,
+      { id: 'a1c', pts: 2, infoT: 'Neu', info: 'Ein <b>Sklave</b> ist ein Mensch, der einem anderen als Eigentum gehört und verkauft werden kann.',
         q: 'Menschen waren im frühen Mittelalter eine begehrte Handelsware. Die reichen Städte der islamischen Welt, von Córdoba bis Bagdad, verlangten Sklaven in großer Zahl: als Diener, Soldaten und Arbeiter. Woher kommt unser Wort „Sklave“?',
         how: 'Zeige die Handelswege.',
         scene: ctx => {
+          ctx.hint('Lies alle Antworten und vergleiche ihre Wörter mit dem Wort Sklave.');
           const s = board(ctx, 420, 220, 'Karte: Aus den slawischen Ländern östlich der Elbe führen drei Wege nach Süden: über Regensburg und Verdun nach Spanien, über Venedig nach Ägypten und über das Schwarze Meer nach Konstantinopel und in den Orient');
           mittelmeer(s, () => { const g = sv('g', {}); [I_SYR, I_AEG, I_AFR, I_SPA].forEach(p => fl(g, p, '#5fd17a', 0.5)); fl(g, [[12, 52], [12.5, 50.6], [15, 48.8], [19, 48.5], [24, 48], [32, 49], [34, 52]], '#ff8a4c', 0.5); s.append(g); });
           tx(s, 300, 16, 'slawische Länder', 'sm');
@@ -2274,10 +2312,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'von „Slawe“: Aus den noch heidnischen slawischen Ländern wurden besonders viele Menschen verschleppt und verkauft', ok: 1 }, { t: 'von einem lateinischen Wort für „Arbeit“', fb: 'Das lateinische Wort für den Sklaven war „servus“. Daraus wurde „servieren“ und der Gruß „Servus“.' }, { t: 'von einem arabischen Wort für „Schiff“', fb: 'Die Herkunft liegt bei den Menschen, die verkauft wurden, nicht beim Transportmittel.' }],
           ok: 'Auf Arabisch hießen diese Sklaven „Saqaliba“, das englische „slave“ hat dieselbe Wurzel. Gefangen und verkauft wurden sie meist von Christen und Wikingern; gekauft wurden sie vor allem in den islamischen Ländern, deren Städte auf Sklavenarbeit bauten. Auch eine Zollordnung von der Donau im damaligen Bayern nennt um 905 Sklaven als Ware. Christen zu versklaven war verboten, Heiden nicht.' })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: 'Eine <b>Wallfahrt</b>, auch Pilgerfahrt, ist eine Reise zu einem heiligen Ort.',
         q: 'Eine Wallfahrt zum Grab Christi in Jerusalem war das größte Ziel, das sich ein Christ des Mittelalters setzen konnte. Von Regensburg sind es auf dem Landweg rund 3000 km (Faustwert). Wie viele Tage braucht ein Pilger, der 30 km am Tag schafft?',
         how: 'Verfolge, wie sich der Pilgerweg verändert.',
         scene: ctx => {
+          ctx.hint('Teile die Strecke durch die Kilometer pro Tag.');
           const s = board(ctx, 420, 220, 'Karte: Der Pilgerweg führt von Regensburg die Donau hinab über Konstantinopel und Kleinasien nach Jerusalem; ab 1071 färbt sich Kleinasien dunkelgrün und der Weg dort rot');
           let sel; mittelmeer(s, () => { const g = sv('g', {}); [I_SYR, I_AEG, I_AFR].forEach(p => fl(g, p, '#5fd17a', 0.45)); sel = fl(g, ANATOL, '#2f7a3a', 0); s.append(g); });
           s.append(sv('path', { d: mpath(PILGER, false), fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.2, 'stroke-dasharray': '5 4', 'stroke-linejoin': 'round' })); const rot = sv('path', { d: mpath(PILGER.slice(4, 8), false), fill: 'none', stroke: '#ff5a5a', 'stroke-width': 3.5, 'stroke-linejoin': 'round', opacity: 0 }); s.append(rot);
@@ -2296,10 +2335,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Dauer', post: 'Tage', v: 100, tol: 0, nopm: true, diag: v => v === 90000 ? 'Hier wurde malgenommen. Die 3000 km verteilen sich auf Tage mit je 30 km.' : null,
           ok: `${F('3000', '30')} ${Z('= 100')} Tage, und ebenso lange zurück. Wer aufbrach, machte vorher sein Testament. Seit 1071 kamen immer mehr Berichte von überfallenen und getöteten Pilgern nach Europa.` })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: '<b>Religiös</b> heißt: aus dem Glauben. <b>Weltlich</b> heißt: aus irdischen Gründen wie Land, Reichtum oder Ruhm.',
         q: 'Im November 1095 rief Papst Urban II. in Clermont dazu auf, den Christen im Osten zu helfen und Jerusalem zu befreien. Zehntausende brachen auf. Was trieb sie an?',
         how: 'Lass den Aufruf ergehen.',
         scene: ctx => {
+          ctx.hint('Frage bei jedem Grund: Geht es um Gott oder um Gewinn?');
           const s = board(ctx, 420, 190, 'Viele verstreute Punkte sammeln sich nach dem Aufruf dicht um ein großes Kreuz');
           bg(s, 420, 190); const gl = sv('circle', { cx: 210, cy: 84, r: 0, fill: glowDef(s, '#ffd75e', gid('c')) }); s.append(gl, sv('path', { d: 'M210 40V136M184 66H236', stroke: '#ffc52e', 'stroke-width': 7, 'stroke-linecap': 'round' }));
           const R = RND(9), D = []; for (let i = 0; i < 70; i++) { const c = sv('circle', { r: 3.4, fill: i % 5 ? '#9aa6c4' : '#7fb0ff' }); s.append(c); const a = R() * 6.28, r = 34 + R() * 50; D.push([c, 16 + R() * 388, 14 + R() * 160, 210 + r * 1.6 * Math.cos(a), 92 + r * 0.8 * Math.sin(a)]); }
@@ -2316,10 +2356,11 @@ const ALLCOURSE = [
   {
     block: 2, title: 'Die Kreuzzüge: Kampf und Begegnung', sub: 'G7 3',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Das <b>Heilige Land</b> ist das Gebiet um Jerusalem, in dem Jesus lebte.',
         q: 'Die Züge ins Heilige Land nennt man Kreuzzüge. Woher kommt der Name?',
         how: 'Nimm das Kreuz.',
         scene: ctx => {
+          ctx.hint('Schau auf das Bild: Woran erkennt man die Teilnehmer?');
           const s = board(ctx, 420, 190, 'Ein helles Gewand; auf Knopfdruck erscheint auf der Schulter ein rotes Stoffkreuz');
           bg(s, 420, 190); s.append(sv('path', { d: 'M150 40L186 28C198 40 222 40 234 28L270 40L312 82L286 104L262 84V176H158V84L134 104L108 82Z', fill: '#d8d0c0', stroke: '#6a6050', 'stroke-width': 2 }));
           const kz = sv('path', { d: 'M178 52V84M164 66H192', stroke: '#c0304a', 'stroke-width': 8, opacity: 0, style: 'transition:opacity .8s' }); s.append(kz);
@@ -2329,10 +2370,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'von dem Stoffkreuz, das sich die Teilnehmer auf die Kleidung nähten', ok: 1 }, { t: 'davon, dass sich die Heere an Wegkreuzungen sammelten', fb: 'Gemeint ist das Zeichen des Glaubens, das die Teilnehmer trugen.' }, { t: 'von der Form ihrer Marschordnung', fb: 'Gemeint ist das Zeichen des Glaubens, das die Teilnehmer trugen.' }],
           ok: 'Die Zeitgenossen sprachen von „Pilgerfahrt“ oder „Reise“; das Wort Kreuzzug kam erst später auf. Gemeint ist ein vom Papst ausgerufener Kriegszug mit religiösem Ziel. Zwischen 1096 und 1291 zogen mehrere große Heere ins Heilige Land.' })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: 'Bei einer <b>Belagerung</b> umschließt ein Heer eine Stadt, bis sie aufgibt oder erobert wird.',
         q: 'Der Erste Kreuzzug dauerte drei Jahre. Bringe die Ereignisse in die richtige Reihenfolge.',
         how: 'Begleite das Heer.',
         scene: ctx => {
+          ctx.hint('Folge dem Weg vom Aufbruch in Europa bis nach Jerusalem.');
           const s = board(ctx, 420, 220, 'Karte: Ein Punkt wandert vom Rhein über Konstantinopel und Antiochia nach Jerusalem, dazu läuft die Jahreszahl von 1096 bis 1099');
           mittelmeer(s, () => { const g = sv('g', {}); [I_SYR, I_AEG, I_AFR, ANATOL].forEach(p => fl(g, p, '#5fd17a', 0.45)); s.append(g); });
           const W = [[7, 50.9], [8.4, 49.3], [12.1, 49], [16.4, 48.2], [20.5, 44.8], [23.3, 42.7], [29, 41], [30.5, 39.8], [32.5, 37.9], [36.2, 36.2], [35.8, 34.4], [35.2, 31.8]], ln = sv('path', { d: mpath(W, false), fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.2, 'stroke-dasharray': '5 4', 'stroke-linejoin': 'round' }); s.append(ln);
@@ -2346,10 +2388,11 @@ const ALLCOURSE = [
           chips: [C('a', 'Aufruf des Papstes in Clermont'), C('r', 'Aufbruch; Überfälle auf jüdische Gemeinden am Rhein'), C('k', 'Durchzug durch Konstantinopel und Kleinasien'), C('n', 'Einnahme Antiochias'), C('j', 'Eroberung Jerusalems')], want: ['a', 'r', 'k', 'n', 'j'],
           ok: '1095, 1096, 1097, 1098, 1099. Hunger, Seuchen und Kämpfe: Nur ein kleiner Teil der Aufgebrochenen erreichte Jerusalem. Die Morde an den Juden im Rheinland verübten zusammengelaufene Haufen. Mehrere Bischöfe versuchten, die Gemeinden zu schützen, meist vergeblich.' })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: 'Ein <b>Blutbad</b> ist das Töten sehr vieler Menschen. Zwei Quellen über dasselbe Ereignis vergleicht man nach Gemeinsamkeiten und Unterschieden.',
         q: 'Über die Eroberung Jerusalems im Juli 1099 berichten ein christlicher und ein muslimischer Autor. Worin stimmen sie überein, und worin nicht?',
         how: 'Lies beide Berichte.',
         scene: ctx => {
+          ctx.hint('Was berichten beide gleich, und wie bewerten sie es?');
           const s = board(ctx, 420, 180, 'Zwei beschriebene Blätter nebeneinander; das gewählte Blatt leuchtet auf');
           bg(s, 420, 180);
           const B = [['ein Kreuzfahrer, 1099', 60], ['Ibn al-Athir, um 1200', 230]].map(([n, x]) => { const g = sv('g', { opacity: 0.45, style: 'transition:opacity .4s' }); g.append(sv('rect', { x, y: 18, width: 130, height: 130, fill: '#efe2c0', stroke: '#b89a5a', 'stroke-width': 1.5 })); for (let i = 0; i < 9; i++) g.append(sv('path', { d: `M${x + 12} ${34 + i * 12}h${106 - (i === 8 ? 50 : 0)}`, stroke: '#6b5434', 'stroke-width': 1.4 })); tx(g, x + 65, 168, n, 'sm'); s.append(g); return g; });
@@ -2360,10 +2403,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Beide berichten von einem Blutbad an den Bewohnern. Der eine sieht darin einen Sieg des Glaubens, der andere ein Verbrechen.', ok: 1 }, { t: 'Sie widersprechen sich in allem. Also ist keiner von beiden glaubwürdig.', fb: 'Lies genau: Im Kern, dem Massenmord, sagen beide dasselbe.' }, { t: 'Nur der Augenzeuge zählt. Ein Bericht aus späterer Zeit ist wertlos.', fb: 'Auch ein späterer Autor kann ältere Nachrichten bewahren. Und auch ein Augenzeuge hat einen Standpunkt.' }],
           ok: 'Getötet wurden Muslime und Juden, auch Frauen und Kinder. Die Zahlen sind bei beiden mit Vorsicht zu lesen. Wenn aber zwei Gegner im Kern dasselbe berichten, ist es besonders glaubwürdig.' })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: 'Ein <b>Wanderprediger</b> zieht umher und verkündet seine Lehre. Ein <b>Staat</b> hat ein Gebiet, Gesetze und eine Regierung.',
         q: 'Christentum und Islam haben sehr verschieden begonnen. Was gilt für Jesus, was für Mohammed, was für beide?',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Lies jede Aussage und denk an das Leben der beiden Religionsgründer.');
           const s = board(ctx, 420, 170, 'Zeitleiste von Christi Geburt bis 800 mit sechs Marken, die nacheinander aufleuchten');
           const X = zeitstrahl(s, { a: -60, b: 800, x0: 20, x1: 392, y: 110, ticks: [0, 200, 400, 600, 800], cg: false });
           const E = [[0, 'Jesus wird um das Jahr 4 vor unserer Zeitrechnung geboren.'], [30, 'Um 30: Jesus wird in Jerusalem gekreuzigt. Er hat kein Reich gegründet und kein Heer geführt.'], [313, 'Bis 313 sind die Christen eine oft verfolgte Minderheit. Dann erlaubt Kaiser Konstantin ihren Glauben.'], [622, '622: Mohammed zieht von Mekka nach Medina und leitet dort ein Gemeinwesen. Mit diesem Jahr beginnt die islamische Zeitrechnung.'], [630, '630: Nach mehreren Feldzügen zieht Mohammed in Mekka ein.'], [632, '632: Bei seinem Tod ist fast ganz Arabien unter seiner Führung geeint.'], [711, 'Bis 711 erobern seine Nachfolger, die Kalifen, ein Reich von Spanien bis an den Indus.']];
@@ -2377,10 +2421,11 @@ const ALLCOURSE = [
           items: [{ t: 'zog als Wanderprediger umher und gründete keinen Staat', a: 0 }, { t: 'war zugleich Prophet, Oberhaupt eines Gemeinwesens und Heerführer', a: 1 }, { t: 'lehrte in der Bergpredigt, auch die Feinde zu lieben', a: 0 }, { t: 'einte bis 632 die Stämme Arabiens, auch durch Kriegszüge', a: 1 }, { t: 'verkündete den Glauben an den einen Gott und die Sorge für die Armen', a: 2 }],
           ok: 'Christen wie Muslime haben im Lauf der Geschichte Kriege im Namen ihres Glaubens geführt. Der Unterschied liegt am Anfang: Die arabischen Eroberer des 7. Jahrhunderts konnten sich auf das Vorbild ihres Propheten berufen, die Kreuzfahrer auf das Beispiel Jesu nicht. Wie Muslime ihre Überlieferung heute auslegen, ist verschieden. Darüber sprecht ihr in Religion oder Ethik.' })
       },
-      { id: 'b4', pts: 2,
+      { id: 'b4', pts: 2, infoT: 'Neu', info: 'Die <b>Bergpredigt</b> ist eine Rede Jesu im Neuen Testament, unter anderem über Feindesliebe.',
         q: 'Die Kreuzfahrer verstanden sich als Pilger im Dienst Christi. Jesus hatte gelehrt: „Liebt eure Feinde“, und einem Jünger befohlen, sein Schwert wegzustecken. Wie ist das Blutbad von Jerusalem daran zu messen?',
         how: 'Stelle Lehre und Tat nebeneinander.',
         scene: ctx => {
+          ctx.hint('Vergleiche die Tat mit der Lehre, auf die sich die Täter beriefen.');
           const s = board(ctx, 420, 180, 'Links ein aufgeschlagenes Buch mit Kreuz, rechts ein Schwert; dazwischen öffnet sich ein Riss');
           bg(s, 420, 180); s.append(sv('path', { d: 'M40 130C70 118 96 118 120 130C144 118 170 118 200 130V56C170 44 144 44 120 56C96 44 70 44 40 56Z', fill: '#efe2c0', stroke: '#6b5434', 'stroke-width': 1.5 }), sv('path', { d: 'M120 56V130M80 66V96M68 76H92', stroke: '#6b5434', 'stroke-width': 2 })); tx(s, 120, 158, 'die Lehre', 'sm');
           s.append(sv('path', { d: 'M310 26V118', stroke: '#d4dcf0', 'stroke-width': 9, 'stroke-linecap': 'round' }), sv('path', { d: 'M286 118H334M310 118V140', stroke: '#ffc52e', 'stroke-width': 6, 'stroke-linecap': 'round' })); tx(s, 310, 158, 'die Tat', 'sm');
@@ -2391,10 +2436,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Es stand im Widerspruch zu der Lehre, auf die sich die Kreuzfahrer beriefen.', ok: 1 }, { t: 'Es entsprach der Bergpredigt, weil es Andersgläubige traf.', fb: 'Die Feindesliebe der Bergpredigt macht gerade keine Ausnahme für Andersgläubige.' }, { t: 'Daran lässt es sich nicht messen: Glaube und Handeln haben nichts miteinander zu tun.', fb: 'Die Kreuzfahrer selbst begründeten ihr Handeln mit dem Glauben. Also darf man sie daran messen.' }],
           ok: 'Wer sich auf einen Maßstab beruft, muss sich an ihm messen lassen. Schon im Mittelalter gab es Christen, die das Töten im Namen Christi ablehnten. Später entschied sich etwa Franz von Assisi für einen anderen Weg: Er ging 1219 unbewaffnet zum Sultan von Ägypten, um mit ihm zu sprechen.' })
       },
-      { id: 'b5', pts: 2,
+      { id: 'b5', pts: 2, infoT: 'Neu', info: 'Ein <b>Sultan</b> ist ein muslimischer Herrscher.',
         q: 'Nach 1099 gründeten die Kreuzfahrer vier kleine Staaten. 1187 eroberte Sultan Saladin Jerusalem zurück, 1291 fiel mit Akkon der letzte Stützpunkt. Wie viele Jahre bestanden die Kreuzfahrerstaaten insgesamt?',
         how: 'Fahre durch die zwei Jahrhunderte.',
         scene: ctx => {
+          ctx.hint('Rechne das Jahr des Endes minus das Jahr des Anfangs.');
           const s = board(ctx, 420, 220, 'Karte: Die islamischen Reiche in Grün von Spanien bis Persien, die Kreuzfahrerstaaten als schmaler roter Streifen an der Ostküste des Mittelmeers, der mit den Jahren schrumpft und verschwindet');
           let K; mittelmeer(s, () => { const g = sv('g', {}); fl(g, CHR750, '#a58bff', 0.35); [I_SYR, I_AEG, I_AFR, ANATOL, [[-9.5, 36.8], [-9.5, 40], [-1, 40.3], [0.5, 39], [-1, 37], [-5.5, 36]]].forEach(p => fl(g, p, '#5fd17a', 0.55)); K = [[[37.4, 37.9], [39.6, 37.9], [39.6, 36.5], [37.4, 36.5]], [[35.7, 37], [37.2, 37], [37.2, 35.2], [35.7, 35.2]], [[35.5, 35.2], [36.6, 35.2], [36.4, 33.9], [35.3, 33.9]], [[34.2, 33.9], [36.4, 33.9], [36.2, 30], [34.3, 30]], [[34.6, 33.9], [35.5, 33.9], [35.2, 32.4], [34.6, 32.4]]].map(p => fl(g, p, '#ff5a5a', 0.95)); s.append(g); });
           const je = ort(s, 35.2, 31.8, 'Jerusalem', -7, 5, 'end'); ort(s, 35.07, 32.93, 'Akkon', -7, 2, 'end', '#fff'); legende(s, 4, 4, [['#ff5a5a', 'Kreuzfahrerstaaten'], ['#5fd17a', 'islamische Reiche']]); qbox(ctx, s, 6, 164, 130, 'Bestand', '? Jahre', '192 Jahre');
@@ -2408,10 +2454,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Dauer', post: 'Jahre', v: 192, tol: 0, nopm: true, diag: v => v === 88 ? 'Das ist die Zeit bis 1187. Die Küstenstädte hielten sich noch bis 1291.' : null,
           ok: `${Z('1291 − 1099 = 192')} Jahre. Auf der Karte ist es ein schmaler Küstenstreifen: Ein Eroberungszug im großen Stil, vergleichbar der Ausdehnung der islamischen Reiche von Spanien bis Indien, waren die Kreuzzüge nicht. Auf Dauer ließ sich der Streifen nicht halten.` })
       },
-      { id: 'b6', pts: 2,
+      { id: 'b6', pts: 2, infoT: 'Neu', info: 'Bei einer <b>Plünderung</b> rauben Sieger eine eroberte Stadt aus.',
         q: 'Der Vierte Kreuzzug sollte 1202 von Venedig nach Ägypten segeln. Er endete 1204 mit der Plünderung Konstantinopels, der größten christlichen Stadt der Welt. Was zeigt das?',
         how: 'Lass die Flotte auslaufen.',
         scene: ctx => {
+          ctx.hint('Wer griff hier wen an?');
           const s = board(ctx, 420, 220, 'Karte: Die geplante Route führt gestrichelt von Venedig nach Ägypten; das Schiff fährt stattdessen durch die Adria und die Ägäis nach Konstantinopel');
           mittelmeer(s, () => { const g = sv('g', {}); [I_SYR, I_AEG, I_AFR].forEach(p => fl(g, p, '#5fd17a', 0.45)); s.append(g); });
           s.append(sv('path', { d: mpath([[12.6, 45.2], [16, 42.5], [19, 39.5], [22, 35.5], [29.9, 31.5]], false), fill: 'none', stroke: '#fff', 'stroke-width': 1.6, 'stroke-dasharray': '3 4', opacity: 0.8 })); const ln = sv('path', { d: mpath([[12.6, 45.2], [15, 44], [18.5, 40.5], [20.5, 37], [23, 36], [25, 38.5], [26.2, 40], [28.8, 40.9]], false), fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'stroke-dasharray': '400', 'stroke-dashoffset': 400 }); s.append(ln);
@@ -2423,10 +2470,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Aus der bewaffneten Pilgerfahrt war ein Unternehmen geworden, bei dem Geld und Macht den Ausschlag gaben.', ok: 1 }, { t: 'Die Kreuzfahrer hatten sich auf dem Meer verirrt.', fb: 'Der Kurs wurde bewusst geändert. Lies, was nach der Fahrt unter dem Bild steht.' }, { t: 'Konstantinopel war inzwischen eine muslimische Stadt.', fb: 'Konstantinopel war christlich, bis 1453.' }],
           ok: 'Der Papst verurteilte die Plünderung scharf. Der Schaden blieb: Kunstschätze wurden geraubt, das Reich zerfiel in Teile, und das Misstrauen zwischen der Kirche des Ostens und der des Westens wirkt bis heute nach. Byzanz erholte sich davon nie mehr ganz.' })
       },
-      { id: 'b7', pts: 2,
+      { id: 'b7', pts: 2, infoT: 'Neu', info: '<b>Aristoteles</b> war ein griechischer Gelehrter der Antike. <b>Erdkunde</b> ist das Wissen über die Länder der Erde.',
         q: 'Neben dem Krieg gab es Handel, Neugier und Austausch. Der Blick Europas weitete sich. Ordne zu: Was wurde auf welchem Gebiet gewonnen?',
         how: 'Tippe auf die Wörter. Sie stammen alle aus dem Arabischen oder Persischen.',
         scene: ctx => {
+          ctx.hint('Wissen, Handel oder Länder: Wohin passt jeder Gewinn?');
           const s = board(ctx, 420, 180, 'Acht Wortkarten: Zucker, Ziffer, Algebra, Matratze, Sirup, Schach, Admiral, Magazin');
           bg(s, 420, 180); fachMarke(s, 6, 6, 'Antike Wurzeln');
           const W = [['Zucker', 'arabisch „sukkar“. Zuckerrohr lernten die Europäer im Orient kennen. Vorher süßte man mit Honig.'], ['Ziffer', 'arabisch „sifr“, das heißt „leer“: die Null. Mit den Ziffern aus Indien, die über die Araber kamen, rechnet ihr bis heute.'], ['Algebra', 'arabisch „al-dschabr“, das Ergänzen: aus dem Titel eines Rechenbuchs des Gelehrten al-Chwarizmi, um 825.'], ['Matratze', 'arabisch „matrah“: das Kissen, auf dem man sitzt und liegt.'], ['Sirup', 'arabisch „scharab“: Trank. Arabische Ärzte mischten Arzneien mit Zuckersaft.'], ['Schach', 'persisch „schah“: König. „Schachmatt“ heißt: Der König ist hilflos.'], ['Admiral', 'arabisch „amir“: Befehlshaber, hier der Befehlshaber zur See.'], ['Magazin', 'arabisch „machazin“: Lagerhäuser.']];
@@ -2443,10 +2491,11 @@ const ALLCOURSE = [
   {
     block: 2, title: '1453: Konstantinopel', sub: 'G7 3',
     steps: [
-      { id: 'c1e', pts: 1, ein: 1,
+      { id: 'c1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Die <b>Osmanen</b> waren ein türkisches Herrscherhaus mit einem großen Reich. Bei einer <b>Belagerung</b> umschließt ein Heer eine Stadt.',
         q: 'Tausend Jahre lang hatten die Landmauern Konstantinopels jedem Angreifer standgehalten. Im Frühjahr 1453 belagerte der osmanische Sultan Mehmed II. die Stadt. Was war diesmal anders?',
         how: 'Lass die Geschütze sprechen.',
         scene: ctx => {
+          ctx.hint('Was hatten die Angreifer, das es früher nicht gab?');
           const s = board(ctx, 420, 200, 'Eine hohe Stadtmauer mit Türmen; links ein großes Geschütz, dessen Kugeln nach und nach Lücken in die Mauer schlagen');
           bg(s, 420, 200, '#1a2444'); s.append(sv('rect', { x: 0, y: 170, width: 420, height: 30, fill: '#34442c' }));
           const M = []; for (let i = 0; i < 7; i++) { const x = 210 + i * 30, tw = i % 3 === 1, h = tw ? 110 : 84, r = sv('rect', { x, y: 170 - h, width: 30, height: h, fill: tw ? '#9a92a0' : '#8a8290', stroke: '#4a4450', 'stroke-width': 1.2, style: 'transition:height .3s,y .3s' }); s.append(r); M.push([r, h, x]); }
@@ -2458,10 +2507,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die Osmanen setzten riesige Kanonen ein, die die Mauern Stück für Stück zerschlugen.', ok: 1 }, { t: 'Die Stadt hatte ihre Mauern inzwischen abgerissen.', fb: 'Die Mauern standen. Sieh dir an, was mit ihnen geschieht.' }, { t: 'Die Verteidiger waren in der Überzahl.', fb: 'Im Gegenteil: Auf einen Verteidiger kamen etwa zehn Angreifer.' }],
           ok: 'Rund 8000 Verteidiger standen einem Heer von etwa 80 000 Mann gegenüber (Schätzungen). Am 29. Mai 1453 fiel die Stadt. Der letzte Kaiser, Konstantin XI., starb im Kampf. 1453 gehört zum Grundwissen.' })
       },
-      { id: 'c1', pts: 2,
+      { id: 'c1', pts: 2, infoT: 'Neu', info: '<b>Konstantinopel</b> heißt heute Istanbul.',
         q: 'Kaiser Konstantin hatte die Stadt im Jahr 330 zur Hauptstadt des Römischen Reiches gemacht. Ihre Bewohner nannten sich bis zuletzt „Römer“. Wie viele Jahre lang war Konstantinopel Kaiserstadt gewesen?',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Rechne das spätere Jahr minus das frühere.');
           const s = board(ctx, 420, 170, 'Zeitleiste von Christi Geburt bis 1500 mit drei Marken: 330, 476 und 1453');
           fachMarke(s, 6, 6, 'Antike Wurzeln');
           const X = zeitstrahl(s, { a: -100, b: 1560, x0: 20, x1: 392, y: 110, ticks: [0, 500, 1000, 1500], cg: false });
@@ -2477,10 +2527,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Dauer', post: 'Jahre', v: 1123, tol: 0, nopm: true, diag: v => v === 1783 ? 'Hier wurde addiert. Spätes Jahr minus frühes Jahr.' : v === 977 ? 'Das ist der Abstand zu 476. Gefragt ist die Zeit seit 330.' : null,
           ok: `${Z('1453 − 330 = 1123')} Jahre. Das Römische Reich, das ihr aus der 6. Klasse kennt, ging im Osten erst jetzt unter: fast tausend Jahre nach dem Ende Westroms.` })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: 'Eine <b>Tatsache</b> lässt sich belegen. Eine <b>Sicht</b> ist die Deutung einer Seite.',
         q: 'Über den 29. Mai 1453 wird bis heute verschieden geurteilt. Was ist eine Tatsache, was die Sicht einer Seite?',
         how: 'Wechsle zwischen vorher und nachher.',
         scene: ctx => {
+          ctx.hint('Kann man die Aussage beweisen, oder ist sie eine Bewertung?');
           const s = board(ctx, 420, 210, 'Ein großer Kuppelbau: vor 1453 mit einem Kreuz auf der Kuppel, danach mit vier schlanken Türmen und einem Halbmond');
           bg(s, 420, 210, '#1a2444'); s.append(sv('rect', { x: 0, y: 184, width: 420, height: 26, fill: '#34442c' }));
           const st = { fill: '#c8b8a0', stroke: '#5a4a3a', 'stroke-width': 1.5 }; s.append(sv('path', { d: 'M120 184V130A50 46 0 0 1 170 96M300 184V130A50 46 0 0 0 250 96', fill: 'none', stroke: 'none' }), sv('path', { d: 'M110 184V134A40 40 0 0 1 150 96H270A40 40 0 0 1 310 134V184Z', ...st }), sv('path', { d: 'M150 100A60 56 0 0 1 270 100Z', fill: '#9aa6c4', stroke: '#5a4a3a', 'stroke-width': 1.5 }), sv('rect', { x: 150, y: 98, width: 120, height: 12, ...st })); for (let i = 0; i < 7; i++) s.append(sv('path', { d: bogenD(160 + i * 15, 109, 7, 5), fill: '#3a2a1a' })); for (let i = 0; i < 4; i++) s.append(sv('path', { d: bogenD(132 + i * 44, 184, 24, 26), fill: '#3a2a1a' }));
@@ -2495,10 +2546,11 @@ const ALLCOURSE = [
           items: [{ t: 'Am 29. Mai 1453 nahmen osmanische Truppen Konstantinopel ein.', a: 0 }, { t: '„Die Eroberung“: ein Ruhmestag, der eine alte Verheißung erfüllt.', a: 1 }, { t: '„Der Fall“: ein Unglück für die ganze Christenheit.', a: 2 }, { t: 'Die Hagia Sophia wurde zur Moschee.', a: 0 }, { t: 'Der Sultan ist nun der rechtmäßige Erbe der römischen Kaiser.', a: 1 }, { t: 'Das zweite Rom ist verloren.', a: 2 }],
           ok: 'Dasselbe Ereignis, zwei Namen: Eroberung oder Fall. Wer Geschichte beurteilt, tut es von einem Standpunkt aus. Darum prüft man erst die Tatsachen und fragt dann, wer aus welcher Sicht urteilt. In Istanbul wird der 29. Mai bis heute gefeiert.' })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: 'Der <b>Orienthandel</b> war der Handel mit Waren aus Asien, etwa Gewürzen und Seide.',
         q: 'Der Fall Konstantinopels wirkte weit über die Stadt hinaus. Welche Folge gehört zu welchem Vorgang?',
         how: 'Tippe auf die vier Pfeile.',
         scene: ctx => {
+          ctx.hint('Jede Folge ergibt sich aus genau einem Vorgang.');
           const s = board(ctx, 420, 220, 'Karte: Von Konstantinopel gehen Pfeile nach Italien, nach Wien und nach Nordosten aus; an der Küste Portugals liegt ein Schiff mit Kurs nach Süden');
           mittelmeer(s, () => { const g = sv('g', {}); [I_SYR, I_AEG, I_AFR, ANATOL, [[20, 40], [22, 45], [29, 45.3], [29, 41], [26, 40.5], [23.5, 38]]].forEach(p => fl(g, p, '#5fd17a', 0.5)); s.append(g); });
           ort(s, 29, 41, 'Konstantinopel', 6, 14); fachMarke(s, 6, 6, 'Antike Wurzeln');
@@ -2516,10 +2568,11 @@ const ALLCOURSE = [
   {
     block: 2, title: 'Renaissance und Humanismus', sub: 'G7 3',
     steps: [
-      { id: 'd1e', pts: 1, ein: 1,
+      { id: 'd1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Die <b>Antike</b> ist die Zeit der alten Griechen und Römer.',
         q: 'Um 1400 begann in Florenz und anderen Städten Italiens etwas Neues. Später gab man ihm den Namen „Renaissance“. Was bedeutet das Wort?',
         how: 'Richte die Säule wieder auf.',
         scene: ctx => {
+          ctx.hint('Das Wort ist französisch. Teile es: re-naissance.');
           const s = board(ctx, 420, 200, 'Trümmer einer antiken Säule liegen im Gras; auf Knopfdruck fügen sie sich wieder zu einer aufrechten Säule zusammen');
           bg(s, 420, 200, '#1a2444'); fachMarke(s, 6, 6, 'Antike Wurzeln'); s.append(sv('rect', { x: 0, y: 176, width: 420, height: 24, fill: '#34442c' })); const gl = sv('circle', { cx: 210, cy: 100, r: 0, fill: glowDef(s, '#ffd75e', gid('r')) }); s.append(gl);
           const T = [[90, 168, 70, 210, 162], [300, 170, -80, 210, 134], [150, 172, 96, 210, 106], [340, 166, 30, 210, 78]].map(([x0, y0, r0, x1, y1]) => { const g = sv('g', {}); g.append(sv('rect', { x: -15, y: -14, width: 30, height: 28, fill: '#e8e0d0', stroke: '#8a8070', 'stroke-width': 1.5 })); for (let i = -2; i <= 2; i++) g.append(sv('path', { d: `M${i * 6} -14V14`, stroke: '#b8b0a0', 'stroke-width': 1.5 })); s.append(g); return [g, x0, y0, r0, x1, y1]; });
@@ -2531,10 +2584,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Wiedergeburt: Man nahm sich die Griechen und Römer neu zum Vorbild.', ok: 1 }, { t: 'Aufstand: Die Bauern erhoben sich gegen ihre Herren.', fb: 'Das Wort stammt aus der Kunst und der Gelehrsamkeit, nicht aus der Politik.' }, { t: 'Entdeckung: Man fand einen neuen Erdteil.', fb: 'Entdeckt wurde hier etwas Altes, das wieder aufleben sollte.' }],
           ok: 'Das Wort ist französisch; die Italiener sagten „rinascita“. Gemeint war kein Zurück, sondern ein Neuanfang nach altem Maß. Aufbewahrt hatten die antiken Schriften, das wisst ihr schon, die Klöster des Mittelalters.' })
       },
-      { id: 'd1', pts: 2,
+      { id: 'd1', pts: 2, infoT: 'Neu', info: 'In der <b>Zentralperspektive</b> laufen Linien in die Tiefe auf einen Punkt zu. So wirkt ein Bild räumlich.',
         q: 'In der Renaissance änderte sich der Blick auf den Menschen und auf die Welt. Maler entdeckten, wie sich Raum auf einer Fläche darstellen lässt. Ordne die Merkmale zu.',
         how: 'Verwandle das flache Bild in einen Raum.',
         scene: ctx => {
+          ctx.hint('Schiebe den Regler und vergleiche Goldgrund und Raum.');
           const s = board(ctx, 420, 210, 'Ein Bild mit goldenem Grund und gleich großen Säulen ohne Tiefe verwandelt sich: Die Bodenlinien laufen auf einen Punkt zu, die Säulen werden nach hinten kleiner, der Goldgrund wird zum Himmel');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 210, fill: '#c8a030' })); const hi = sv('rect', { x: 0, y: 0, width: 420, height: 210, fill: '#3a5a9a', opacity: 0 }), bo = sv('rect', { x: 0, y: 110, width: 420, height: 100, fill: '#8a7a5a' }), G = sv('g', {}), Sa = sv('g', {}), fp = sv('circle', { cx: 210, cy: 110, r: 4, fill: '#ff5a5a', opacity: 0 }); s.append(hi, bo, G, Sa, fp, sv('rect', { x: 6, y: 6, width: 330, height: 22, rx: 6, fill: '#0e1530', opacity: 0.85 })); const lab = tx(s, 14, 21, '', 'sm', 'start');
           const set = v => { const p = v / 100; hi.setAttribute('opacity', p); G.replaceChildren(); Sa.replaceChildren();
@@ -2549,10 +2603,11 @@ const ALLCOURSE = [
           items: [{ t: 'Bilder mit Goldgrund; wer wichtig ist, wird größer gemalt', a: 0 }, { t: 'Bilder mit räumlicher Tiefe; Körper werden nach der Natur gezeichnet', a: 1 }, { t: 'Der Mensch sieht sich vor allem als Glied seines Standes', a: 0 }, { t: 'Der Einzelne mit seinen Fähigkeiten rückt in den Mittelpunkt', a: 1 }, { t: 'Künstler bleiben meist namenlos', a: 0 }, { t: 'Künstler signieren ihre Werke und werden berühmt', a: 1 }],
           ok: 'Der Mensch als Wesen, das beobachten, messen und gestalten kann: Darin steckt schon viel von unserem heutigen Bild. Fromm blieben die Menschen der Renaissance dabei durchaus. Die meisten ihrer Kunstwerke entstanden für Kirchen.' })
       },
-      { id: 'd2', pts: 2,
+      { id: 'd2', pts: 2, infoT: 'Neu', info: 'Eine <b>Fassade</b> ist die Vorderseite eines Gebäudes.',
         q: 'Auch die Baumeister blickten auf die Antike. Vergleiche die beiden Fassaden und ordne zu.',
         how: 'Wechsle zwischen den beiden Bauten.',
         scene: ctx => {
+          ctx.hint('Spitzbogen oder Rundbogen mit Säule: Was gehört zu welchem Stil?');
           const s = board(ctx, 420, 220, 'Zwei Fassaden im Wechsel: eine gotische mit steilem Giebel, Spitzbögen und Türmchen; eine der Renaissance mit Säulen, Rundbögen, waagrechtem Gesims, Dreiecksgiebel und Kuppel');
           bg(s, 420, 220, '#1a2444'); fachMarke(s, 6, 6, 'Antike Wurzeln'); s.append(sv('rect', { x: 0, y: 196, width: 420, height: 24, fill: '#34442c' }));
           const st = { fill: '#c8b8a0', stroke: '#5a4a3a', 'stroke-width': 1.5 }, A = sv('g', { style: 'transition:opacity .5s' }), B = sv('g', { style: 'transition:opacity .5s', opacity: 0 });
@@ -2567,10 +2622,11 @@ const ALLCOURSE = [
           items: [{ t: 'Spitzbögen', a: 0 }, { t: 'Säulen und Rundbögen nach antikem Vorbild', a: 1 }, { t: 'steile Giebel und Türmchen, alles strebt in die Höhe', a: 0 }, { t: 'waagrechte Gliederung, klare Symmetrie', a: 1 }, { t: 'Kuppel und Dreiecksgiebel wie am Tempel', a: 1 }],
           ok: 'Vorbilder waren Bauten wie das Pantheon in Rom. In Bayern ist die Stadtresidenz in Landshut (ab 1536) ein früher Renaissancepalast nach italienischem Muster, die Michaelskirche in München (1597 geweiht) die größte Renaissancekirche nördlich der Alpen.' })
       },
-      { id: 'd3', pts: 2,
+      { id: 'd3', pts: 2, infoT: 'Neu', info: 'Ein <b>Humanist</b> war ein Gelehrter, der die Sprachen und Schriften der Antike studierte.',
         q: 'Die Gelehrten der Renaissance nannten sich Humanisten. Ihr Wahlspruch hieß „ad fontes“: zu den Quellen. Was meinten sie damit?',
         how: 'Tippe auf die Bücher.',
         scene: ctx => {
+          ctx.hint('Lateinisch fons heißt Quelle. Was ist die Quelle eines Textes?');
           const s = board(ctx, 420, 190, 'Fünf Bücher stehen nebeneinander, auf den Rücken die Namen Homer, Platon, Cicero, Vergil und Bibel');
           bg(s, 420, 190); fachMarke(s, 6, 6, 'Latein'); s.append(sv('rect', { x: 40, y: 160, width: 340, height: 8, fill: '#8a6a3a' }));
           const B = [['Homer', '#c0304a', 'Homer: Ilias und Odyssee, die ältesten Dichtungen Europas. Jetzt liest man sie wieder auf Griechisch.'], ['Platon', '#2f66c4', 'Platon: Schüler des Sokrates. In Florenz gründet man nach seinem Vorbild eine „Akademie“.'], ['Cicero', '#2f9a4a', 'Cicero: Redner und Staatsmann Roms. Sein Latein gilt als das schönste; so wollen die Humanisten schreiben.'], ['Vergil', '#a8402a', 'Vergil: Dichter der Aeneis, der Sage von der Herkunft Roms.'], ['Bibel', '#8a6a1c', 'Die Bibel: Erasmus von Rotterdam gibt 1516 das Neue Testament im griechischen Urtext heraus.']];
@@ -2582,10 +2638,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'die Schriften der Griechen und Römer und die Bibel in der Ursprache lesen, statt sich auf spätere Auslegungen zu verlassen', ok: 1 }, { t: 'nur noch gelten lassen, was man selbst im Versuch gemessen hat', fb: 'Das wurde erst später zum Grundsatz der Naturwissenschaften.' }, { t: 'alle alten Bücher beiseitelegen und von vorn beginnen', fb: 'Im Gegenteil: Gerade die ältesten Bücher suchten sie.' }],
           ok: 'Der Name kommt von „humanitas“: Menschlichkeit und Bildung. Ein gebildeter Mensch sollte selbst lesen, prüfen und urteilen. Dass ihr am Gymnasium Latein lernen könnt, geht auf dieses Bildungsideal zurück.' })
       },
-      { id: 'd4', pts: 2,
+      { id: 'd4', pts: 2, infoT: 'Neu', info: 'Der <b>Buchdruck</b> mit beweglichen Buchstaben stellte viele gleiche Seiten schnell her.',
         q: 'Ein Schreiber braucht für ein Buch 50 Arbeitstage (Faustwert aus der Klosterschreibstube). Um 1454 druckte Johannes Gutenberg in Mainz etwa 180 Bibeln. Wie viele Arbeitstage hätte ein einzelner Schreiber für 180 Bücher gebraucht?',
         how: 'Drucke einige Seiten.',
         scene: ctx => {
+          ctx.hint('Rechne die Zahl der Bücher mal die Tage pro Buch.');
           const s = board(ctx, 420, 200, 'Eine Druckform mit den spiegelverkehrten Buchstaben des Wortes LIBER; ein Blatt senkt sich darauf und zeigt danach das Wort richtig herum; ein Zähler läuft mit');
           bg(s, 420, 200); fachMarke(s, 6, 6, 'Mathematik 5 · Rechnen');
           const L = 'LIBER'.split(''); s.append(sv('rect', { x: 60, y: 132, width: 180, height: 44, rx: 4, fill: '#5a4a3a', stroke: '#2a1a0a', 'stroke-width': 2 })); L.forEach((c, i) => { s.append(sv('rect', { x: 68 + i * 34, y: 138, width: 28, height: 32, fill: '#9aa6c4', stroke: '#3a4458' })); const t = tx(s, 0, 0, c, 'ink'); t.setAttribute('transform', `translate(${82 + i * 34} 162) scale(-1 1)`); t.setAttribute('style', 'font:700 22px var(--f-display);fill:#1a1428'); });
@@ -2598,10 +2655,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Arbeit', post: 'Tage', v: 9000, tol: 0, nopm: true, diag: v => v === 230 ? 'Hier wurde addiert. Jedes der 180 Bücher kostet 50 Tage.' : null,
           ok: `${Z('180 · 50 = 9000')} Arbeitstage, rund 25 Jahre. Gutenbergs Werkstatt schaffte es in wenigen Jahren. Bücher wurden billiger, Wissen und Streitschriften verbreiteten sich schnell. Bis 1500 erschienen in Europa Millionen gedruckter Bücher.` })
       },
-      { id: 'd5', pts: 2,
+      { id: 'd5', pts: 2, infoT: 'Neu', info: 'Ein <b>Domherr</b> war ein Geistlicher an einem Dom.',
         q: 'Im Jahr 1543 erschien ein Buch des Domherrn Nikolaus Kopernikus mit einer kühnen Behauptung. Welche war es?',
         how: 'Wechsle zwischen altem und neuem Weltbild.',
         scene: ctx => {
+          ctx.hint('Die Behauptung widersprach dem, was man bis dahin am Himmel zu sehen glaubte.');
           const s = board(ctx, 420, 210, 'Zwei Weltbilder im Wechsel: Im alten steht die Erde in der Mitte und die Sonne umkreist sie; im neuen steht die Sonne in der Mitte und die Erde zieht mit dem Mond um sie');
           bg(s, 420, 210, '#0a0e22'); sky(ctx, s, 30, 0, 0, 420, 210, 3); fachMarke(s, 6, 6, 'Antike Wurzeln');
           s.append(sv('circle', { cx: 210, cy: 108, r: 76, fill: 'none', stroke: '#3a4a80', 'stroke-dasharray': '3 4' }));
@@ -2619,10 +2677,11 @@ const ALLCOURSE = [
   {
     block: 2, title: 'Entdeckungsfahrten und ihre Folgen', sub: 'G7 3',
     steps: [
-      { id: 'e1e', pts: 1, ein: 1,
+      { id: 'e1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Zwischenhändler</b> kauft Ware und verkauft sie teurer weiter.',
         q: 'Pfeffer, Zimt und Nelken kamen aus Indien und von den Gewürzinseln. Auf dem Weg nach Europa gingen sie durch viele Hände. Angenommen, jeder von fünf Zwischenhändlern verdoppelt den Preis: Auf das Wievielfache steigt er?',
         how: 'Schicke den Pfeffersack auf die Reise.',
         scene: ctx => {
+          ctx.hint('Verdopple fünfmal hintereinander: 2, 4, …');
           const s = board(ctx, 420, 180, 'Sechs Orte an einer Handelsstraße von Indien bis Nürnberg; ein Sack wandert von Ort zu Ort, über den ersten Stationen erscheint der wachsende Preis');
           bg(s, 420, 180); fachMarke(s, 6, 6, 'Mathematik 5 · Rechnen');
           const O = ['Kalikut', 'Aden', 'Kairo', 'Alexandria', 'Venedig', 'Nürnberg'], X = i => 36 + i * 69.6; s.append(sv('path', { d: `M${X(0)} 110H${X(5)}`, stroke: '#e8d8a8', 'stroke-width': 3, 'stroke-dasharray': '6 5' }));
@@ -2636,10 +2695,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Preis', post: '-fach', v: 32, tol: 0, nopm: true, diag: v => v === 10 ? 'Hier wurde 5 · 2 gerechnet. Verdoppelt wird aber jedes Mal der neue Preis.' : null,
           ok: `${Z('2 · 2 · 2 · 2 · 2 = 32')} (Rechenmodell). Wer selbst nach Indien segelte, sparte Zwischenhändler und Zölle. Dazu kamen die Hoffnung auf Gold und der Wunsch, den christlichen Glauben zu verbreiten.` })
       },
-      { id: 'e1', pts: 2,
+      { id: 'e1', pts: 2, infoT: 'Neu', info: 'Ein <b>Faktor</b> ist die Zahl, mit der man malnimmt.',
         q: 'Dass die Erde eine Kugel ist, bezweifelte kein Gelehrter. Strittig war ihre Größe. Christoph Kolumbus rechnete mit rund 4000 km Seeweg von den Kanaren westwärts bis Asien. Tatsächlich sind es rund 20 000 km (Faustwerte). Wievielmal so weit ist es in Wirklichkeit?',
         how: 'Lass das Schiff 4000 km segeln.',
         scene: ctx => {
+          ctx.hint('Teile die wahre Strecke durch die geschätzte.');
           const s = board(ctx, 420, 200, 'Zwei Streifen: Oben, nach der Rechnung des Kolumbus, liegt Asien nahe bei Europa; unten, in Wirklichkeit, liegt dazwischen ein unbekannter Erdteil und ein zweiter Ozean');
           bg(s, 420, 200); fachMarke(s, 6, 6, 'Antike Wurzeln'); const X = km => 60 + km * 0.0165;
           [[70, 'Kolumbus rechnet', 4000], [146, 'Wirklichkeit', 20000]].forEach(([y, n, d], j) => { tx(s, 12, y - 16, n, 'dim sm', 'start'); s.append(sv('rect', { x: X(0), y: y - 10, width: X(d) - X(0), height: 20, fill: '#14306a', stroke: '#5a86d6' }), sv('rect', { x: 20, y: y - 10, width: 40, height: 20, fill: '#4b5a46', stroke: '#5a86d6' }), sv('rect', { x: X(d), y: y - 10, width: 24, height: 20, fill: '#4b5a46', stroke: '#5a86d6' })); tx(s, 40, y + 4, 'Europa', 'sm').setAttribute('style', 'font-size:9px'); tx(s, X(d) + 12, y + 26, 'Asien', 'sm'); if (j) { s.append(sv('rect', { x: X(5800), y: y - 10, width: 44, height: 20, fill: '#6a7a4a', stroke: '#5a86d6' })); tx(s, X(5800) + 22, y + 26, '?', 'y'); } });
@@ -2652,10 +2712,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Faktor', post: '-mal', v: 5, tol: 0, nopm: true, diag: v => v === 16000 ? 'Das ist der Unterschied in km. Gefragt ist, wievielmal so weit.' : null,
           ok: `${F('20 000', '4000')} ${Z('= 5')}. Die Fachleute des portugiesischen Königs hatten richtig gerechnet und lehnten den Plan ab: So weit reiche kein Proviant. Den Erdumfang kannte man seit dem Griechen Eratosthenes recht genau. Kolumbus hatte Glück.` })
       },
-      { id: 'e2', pts: 2,
+      { id: 'e2', pts: 2, infoT: 'Neu', info: 'Die <b>Bahamas</b> sind Inseln in der Karibik, vor der Küste Nordamerikas.',
         q: 'Am 12. Oktober 1492 betrat Kolumbus eine Insel der Bahamas. Bis zu seinem Tod glaubte er, den Osten Asiens erreicht zu haben. Welche Spur hat dieser Irrtum bis heute hinterlassen?',
         how: 'Setze die Segel.',
         scene: ctx => {
+          ctx.hint('Kolumbus glaubte, in Indien zu sein. Welche Namen erinnern daran?');
           const s = board(ctx, 420, 220, 'Karte des Atlantiks: Ein Schiff fährt von Spanien zu den Kanarischen Inseln und von dort nach Westen bis zu den Bahamas');
           const g = sv('g', { transform: 'translate(-218.4 -83.2) scale(2.6)' }); weltKarte(g); s.append(g); const ZP = (lo, la) => { const [x, y] = WP(lo, la); return [x * 2.6 - 218.4, y * 2.6 - 83.2]; };
           const W = [[-6.9, 37.2], [-15.5, 28.1], [-40, 27], [-60, 25.5], [-74.5, 24]], ln = sv('path', { d: W.map((p, i) => { const [x, y] = ZP(p[0], p[1]); return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); }).join(''), fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.2, 'stroke-dasharray': '500', 'stroke-dashoffset': 500 }); s.append(ln);
@@ -2667,10 +2728,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die Ureinwohner Amerikas wurden „Indianer“ genannt, die Inseln der Karibik heißen „Westindische Inseln“.', ok: 1 }, { t: 'Der ganze Erdteil heißt nach ihm Kolumbien.', fb: 'Nur ein Land in Südamerika trägt seinen Namen. Der Erdteil heißt nach Amerigo Vespucci, der als Erster von einer „Neuen Welt“ schrieb.' }, { t: 'Indien heißt seitdem Ostamerika.', fb: 'Indien behielt seinen Namen. Verwechselt wurde das neu gefundene Land.' }],
           ok: '1492 gehört zum Grundwissen. Für Europa war es eine Entdeckung; für die Menschen, die dort seit Jahrtausenden lebten, der Beginn einer Eroberung. Mit den Jahrzehnten um 1500 lassen Historiker eine neue Epoche beginnen: die Neuzeit.' })
       },
-      { id: 'e3', pts: 2,
+      { id: 'e3', pts: 2, infoT: 'Neu', info: 'Etwas zu <b>umsegeln</b> heißt, mit dem Schiff ganz darum herumzufahren.',
         q: 'In nur 34 Jahren veränderten vier Fahrten das Bild der Erde. Wer leistete was?',
         how: 'Zeichne die vier Routen nach.',
         scene: ctx => {
+          ctx.hint('Achte auf die Jahreszahlen und die Ziele der Fahrten.');
           const s = board(ctx, 420, 220, 'Weltkarte mit vier Routen: um die Südspitze Afrikas, über den Atlantik in die Karibik, um Afrika nach Indien und einmal um die ganze Erde');
           weltKarte(s);
           const R = [['Dias 1488', '#ff8a4c', [[[-9, 38.7], [-18, 21], [-18, 12], [-10, 3], [5, -3], [11, -10], [12, -22], [17, -35], [22, -36], [27, -34]]], '1488: Bartolomeu Dias umsegelt das Kap, das später „Kap der Guten Hoffnung“ heißt.'], ['Kolumbus 1492', '#ffc52e', [[[-7, 37], [-15.5, 28], [-45, 26], [-74.5, 24]]], '1492: Kolumbus segelt für Spanien nach Westen und erreicht die Karibik.'], ['da Gama 1498', '#5fd17a', [[[-9, 38.7], [-18, 20], [-24, 8], [-28, -10], [-20, -28], [0, -37], [18, -37], [34, -28], [41, -4], [60, 5], [75.8, 11.3]]], '1498: Vasco da Gama erreicht Indien auf dem Seeweg. Portugal handelt nun selbst mit Gewürzen.'], ['Magellan 1519', '#ff6f9f', [[[-6.5, 36.8], [-16, 28], [-28, 5], [-38, -12], [-55, -36], [-67, -52], [-73, -54], [-80, -45], [-100, -25], [-140, -15], [-170, -5]], [[180, 2], [160, 8], [144, 13], [124, 10], [123, 2], [120, -10], [100, -22], [60, -32], [25, -39], [14, -37], [0, -20], [-19, 5], [-21, 20], [-10, 36.5]]], '1519 bis 1522: Die Flotte Ferdinand Magellans umrundet die Erde. Er selbst stirbt unterwegs auf den Philippinen.']];
@@ -2682,10 +2744,11 @@ const ALLCOURSE = [
           pairs: [['Bartolomeu Dias, 1488', 'umsegelt als Erster die Südspitze Afrikas'], ['Christoph Kolumbus, 1492', 'erreicht von Spanien aus die Karibik'], ['Vasco da Gama, 1498', 'findet den Seeweg um Afrika nach Indien'], ['Magellans Flotte, 1519 bis 1522', 'umrundet zum ersten Mal die Erde']],
           ok: 'Von fünf Schiffen und rund 240 Mann Magellans kehrten ein Schiff und 18 Mann zurück. Möglich wurden die Fahrten durch die Karavelle, den Kompass und Geräte, mit denen sich die geographische Breite bestimmen ließ.' })
       },
-      { id: 'e4', pts: 2,
+      { id: 'e4', pts: 2, infoT: 'Neu', info: 'Die <b>Azteken</b> in Mexiko und die <b>Inka</b> in Südamerika hatten große Reiche mit Städten und Tempeln.',
         q: 'Spanische Eroberer unterwarfen in wenigen Jahren die Reiche der Azteken (1521) und der Inka (1533). In den folgenden hundert Jahren ging die Zahl der Ureinwohner dramatisch zurück, mancherorts auf ein Zehntel. Was war die Hauptursache?',
         how: 'Lass hundert Jahre vergehen.',
         scene: ctx => {
+          ctx.hint('Gefragt ist die Hauptursache. Was brachten die Europäer mit, ohne es zu wissen?');
           const s = board(ctx, 420, 170, 'Zehn Punkte in einer Reihe; nach hundert Jahren sind neun davon verblasst');
           bg(s, 420, 170); fachMarke(s, 6, 6, 'Biologie · Erreger');
           const D = []; for (let i = 0; i < 10; i++) { const c = sv('circle', { cx: 39 + i * 38, cy: 84, r: 13, fill: '#ff8a4c', stroke: '#0a1126', 'stroke-width': 1.5, style: 'transition:opacity 1.2s,fill 1.2s' }); s.append(c); D.push(c); }
@@ -2694,12 +2757,13 @@ const ALLCOURSE = [
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'eingeschleppte Krankheiten wie Pocken und Masern, gegen die die Menschen keine Abwehrkräfte hatten; dazu Gewalt und Zwangsarbeit', ok: 1 }, { t: 'Auswanderung nach Europa', fb: 'Nach Europa gelangten nur sehr wenige Ureinwohner, meist unfreiwillig.' }, { t: 'ein Jahrhundert ungewöhnlicher Kälte', fb: 'Das Klima war es nicht. Denk an das, was die Europäer mitbrachten, ohne es zu wissen.' }],
-          ok: 'Der Dominikaner Bartolomé de Las Casas klagte die Grausamkeit der Eroberer öffentlich an und berief sich dabei auf das Evangelium: Auch die Indianer seien Menschen und Kinder Gottes. 1542 verbot der König, sie zu versklaven. Durchgesetzt wurde das in den Kolonien kaum.' })
+          ok: 'Der Dominikaner Bartolomé de Las Casas klagte die Grausamkeit der Eroberer öffentlich an und berief sich dabei auf das Evangelium: Auch die Indianer seien Menschen und Kinder Gottes. 1542 verbot der König, sie zu versklaven. Durchgesetzt wurde das in den Kolonien kaum. Auch das Reich der Azteken war durch Eroberung entstanden: Sie opferten ihren Göttern Kriegsgefangene, viele unterworfene Völker kämpften deshalb an der Seite der Spanier. Mit der Mission endeten die Menschenopfer, doch oft wurde die Taufe erzwungen.' })
       },
-      { id: 'e5', pts: 2,
+      { id: 'e5', pts: 2, infoT: 'Neu', info: 'Eine <b>Plantage</b> ist ein großer Landwirtschaftsbetrieb, etwa für Zucker, Baumwolle oder Tabak.',
         q: 'Auf den Plantagen Amerikas fehlten bald Arbeitskräfte. Europäische Kaufleute bauten einen Handel über drei Erdteile auf. Was wurde auf welcher Strecke befördert?',
         how: 'Tippe auf die drei Seiten des Dreiecks.',
         scene: ctx => {
+          ctx.hint('Folge dem Dreieck: Europa, Afrika, Amerika und zurück nach Europa.');
           const s = board(ctx, 420, 220, 'Karte des Atlantiks mit einem Dreieck aus drei Pfeilen: von Europa nach Westafrika, von Westafrika in die Karibik, von der Karibik nach Europa');
           const g = sv('g', { transform: 'translate(-218.4 -83.2) scale(2.6)' }); weltKarte(g); s.append(g); const ZP = (lo, la) => { const [x, y] = WP(lo, la); return [x * 2.6 - 218.4, y * 2.6 - 83.2]; };
           const E = ZP(-8, 44), A = ZP(-8, 9), K = ZP(-66, 19), S = [[E, A, '#5aa2ff', 'Von Europa nach Westafrika: Tuche, Eisenwaren, Waffen, Branntwein.'], [A, K, '#ff5a5a', 'Von Westafrika nach Amerika: Menschen, in Afrika gefangen oder gekauft, in Ketten unter Deck. Viele sterben auf der Überfahrt.'], [K, E, '#ffc52e', 'Von Amerika nach Europa: Zucker, Tabak, später Baumwolle, dazu Silber aus den Bergwerken.']];
@@ -2712,10 +2776,11 @@ const ALLCOURSE = [
           pairs: [['Europa → Westafrika', 'Tuche, Eisenwaren, Waffen'], ['Westafrika → Amerika', 'verschleppte, versklavte Menschen'], ['Amerika → Europa', 'Zucker, Tabak, Silber'], ['Kolonie', 'Gebiet in Übersee, das von einem fremden Staat beherrscht und ausgebeutet wird']],
           ok: 'Bis ins 19. Jahrhundert wurden mehr als zwölf Millionen Afrikaner über den Atlantik verschleppt. Sklaverei gab es in vielen Kulturen, auch in Afrika und im Orient; dieses Ausmaß war neu. Spanien und Portugal hatten die außereuropäische Welt schon 1494 im Vertrag von Tordesillas unter sich aufgeteilt.' })
       },
-      { id: 'e5b', pts: 2,
+      { id: 'e5b', pts: 2, infoT: 'Neu', info: '<b>Korsaren</b> waren Seeräuber im Auftrag eines Herrschers.',
         q: 'Menschenraub gab es in dieser Zeit auch im Mittelmeer. Vom 16. bis ins 19. Jahrhundert kaperten Korsaren aus Algier, Tunis und Tripolis Schiffe und überfielen Küstenorte. Was geschah mit den Gefangenen?',
         how: 'Lass die Korsaren auslaufen.',
         scene: ctx => {
+          ctx.hint('Wovon lebten die Korsarenstädte?');
           const s = board(ctx, 420, 220, 'Karte des Mittelmeers: Von Algier, Tunis und Tripolis führen rote Pfeile zu den Küsten Spaniens, Italiens und der Inseln; ein Pfeil führt durch die Meerenge von Gibraltar nach Norden');
           mittelmeer(s, () => { const g = sv('g', {}); [I_SYR, I_AEG, I_AFR, ANATOL, [[19, 40], [16, 45.5], [19, 48], [29, 46], [29, 41], [26, 40.5], [23.5, 38]]].forEach(p => fl(g, p, '#5fd17a', 0.5)); s.append(g); });
           const Z = [[[3.05, 36.9], [2.9, 39.5]], [[3.05, 36.9], [-4.4, 36.6]], [[3.05, 36.9], [-5.6, 35.9], [-9.5, 37], [-10.8, 46]], [[10.2, 37], [9.2, 41.6]], [[10.2, 37], [14.2, 40.7]], [[13.2, 33], [16.1, 41.8]], [[13.2, 33], [15.3, 37.2]]];
@@ -2727,10 +2792,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Sie wurden auf den Märkten Nordafrikas als Sklaven verkauft oder gegen Lösegeld freigegeben. Von diesem Geschäft lebten die Korsarenstädte.', ok: 1 }, { t: 'Sie wurden als Siedler nach Amerika gebracht.', fb: 'Nach Amerika führte ein anderer Menschenhandel. Diese Gefangenen blieben am Mittelmeer.' }, { t: 'Sie wurden nach einigen Tagen ohne Bedingung freigelassen.', fb: 'Gefangene waren das eigentliche Geschäft der Korsaren.' }],
           ok: 'Schätzungen sprechen von bis zu einer Million verschleppter Europäer zwischen 1530 und 1780; die Zahl ist umstritten. Hamburg gründete 1624 eigens eine „Sklavenkasse“, um gefangene Seeleute freizukaufen. Umgekehrt machten christliche Flotten, etwa die der Malteserritter, Jagd auf muslimische Schiffe und versklavten deren Besatzungen. Menschenhandel war in dieser Zeit ein Geschäft vieler Seiten.' })
       },
-      { id: 'e6', pts: 2,
+      { id: 'e6', pts: 2, infoT: 'Neu', info: '<b>Nutzpflanzen</b> baut man für Nahrung oder Kleidung an.',
         q: 'Mit den Schiffen wanderten Pflanzen, Tiere und Krankheiten zwischen den Erdteilen. Das wirkt bis heute nach. Was kam aus Amerika nach Europa, was aus Europa nach Amerika?',
         how: 'Lass die Schiffe tauschen.',
         scene: ctx => {
+          ctx.hint('Wo gab es vor 1492 Pferde und Weizen, wo Kartoffeln und Mais?');
           const s = board(ctx, 420, 220, 'Karte des Atlantiks: Acht beschriftete Kärtchen wandern über das Meer, vier nach Osten und vier nach Westen');
           const g = sv('g', { transform: 'translate(-218.4 -83.2) scale(2.6)' }); weltKarte(g); s.append(g);
           const W = [['Kartoffel', 0], ['Mais', 0], ['Tomate', 0], ['Kakao', 0], ['Pferd', 1], ['Rind', 1], ['Weizen', 1], ['Pocken', 1]].map(([n, r], i) => { const gg = sv('g', {}), y = 34 + (i % 4) * 44, c = r ? '#5aa2ff' : '#ffc52e'; gg.append(sv('rect', { x: -38, y: -13, width: 76, height: 26, rx: 8, fill: '#0e1530', stroke: c, 'stroke-width': 2 })); tx(gg, 0, 5, n, 'sm'); s.append(gg); return [gg, r ? 372 : 60, r ? 60 : 372, y + (r ? 22 : 0)]; });
@@ -2742,10 +2808,11 @@ const ALLCOURSE = [
           items: [{ t: 'Kartoffel', a: 0 }, { t: 'Pferd', a: 1 }, { t: 'Mais', a: 0 }, { t: 'Weizen', a: 1 }, { t: 'Tomate und Kakao', a: 0 }, { t: 'Rind', a: 1 }, { t: 'Pocken', a: 1 }],
           ok: 'Ohne Amerika keine Kartoffelknödel, keine Tomatensoße, keine Schokolade. Umgekehrt gab es in Amerika vor 1492 weder Pferde noch Rinder noch Weizen. Auch Sprachen und Religion wanderten: Spanisch, Portugiesisch, Englisch und Französisch werden heute auf dem ganzen Doppelkontinent gesprochen, die meisten Menschen dort sind Christen.' })
       },
-      { id: 'e7', pts: 2,
+      { id: 'e7', pts: 2, infoT: 'Neu', info: 'Eine <b>Kolonie</b> ist ein Gebiet, das ein fremder Staat beherrscht. Ein <b>Handelsstützpunkt</b> ist ein befestigter Hafen für den Handel.',
         q: 'Die Karte zeigt, wo europäische Mächte außerhalb Europas Fuß fassten. Welche Aussage trifft für die Zeit um 1650 zu?',
         how: 'Fahre von 1500 bis 1650.',
         scene: ctx => {
+          ctx.hint('Vergleiche Amerika mit Afrika und Asien auf der Karte.');
           const s = board(ctx, 420, 220, 'Weltkarte: Mit den Jahren erscheinen immer mehr farbige Punkte für Stützpunkte und Kolonien, zuerst spanische und portugiesische, später englische, französische und niederländische');
           weltKarte(s); const C = { s: '#ffc52e', p: '#5fd17a', e: '#ff5a5a', f: '#5aa2ff', n: '#ff8a4c' };
           const AM = [[-106, 33], [-97, 19], [-88, 16], [-78, 8], [-72, 12], [-60, 9], [-62, -10], [-58, -34], [-70, -36], [-70, -18], [-80, -5], [-95, 16], [-105, 20], [-112, 28]], BR = [[-50, 0], [-35, -6], [-39, -15], [-48, -26], [-52, -20], [-48, -8]];
@@ -2765,10 +2832,11 @@ const ALLCOURSE = [
   {
     block: 2, title: 'Eine neue Zeit', sub: 'G7 3',
     steps: [
-      { id: 'f1', pts: 2,
+      { id: 'f1', pts: 2, infoT: 'Neu', info: 'Die <b>Neuzeit</b> beginnt um 1500 und reicht bis heute.',
         q: 'Um 1500 ändert sich so vieles, dass Historiker hier das Mittelalter enden und die Neuzeit beginnen lassen. Bringe die Ereignisse in die richtige Reihenfolge.',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Suche zu jedem Ereignis sein Jahr auf den früheren Folien.');
           const s = board(ctx, 420, 170, 'Zeitleiste von 1440 bis 1530 mit fünf Marken, die nacheinander aufleuchten');
           const X = zeitstrahl(s, { a: 1440, b: 1530, x0: 20, x1: 392, y: 110, ticks: [1440, 1460, 1480, 1500, 1520], cg: false });
           const M = [1454, 1453, 1492, 1498, 1522].map(y => { const c = sv('circle', { cx: X(y), cy: y === 1454 ? 98 : 110, r: 5, fill: '#2c3c6e', stroke: '#ffc52e', 'stroke-width': 1.6 }); s.append(c); return [c, y]; });
@@ -2782,10 +2850,11 @@ const ALLCOURSE = [
           chips: [C('k', 'Eroberung Konstantinopels'), C('g', 'Gutenbergs Bibel ist gedruckt'), C('a', 'Kolumbus erreicht Amerika'), C('i', 'da Gama erreicht Indien'), C('m', 'erste Weltumsegelung vollendet')], want: ['k', 'g', 'a', 'i', 'm'],
           ok: '1453, um 1454, 1492, 1498, 1522. „Neuzeit“ heißt die Epoche, die um 1500 beginnt. Die Menschen damals merkten davon wenig: Epochen sind Einteilungen, die Historiker im Rückblick vornehmen.' })
       },
-      { id: 'f2', pts: 2,
+      { id: 'f2', pts: 2, infoT: 'Neu', info: 'Ein <b>Horizont</b> ist die Grenze dessen, was man sehen und wissen kann.',
         q: 'Wo Völker und Kulturen aufeinandertrafen, hatte das in diesen Jahrhunderten zwei Gesichter. Ordne zu.',
         how: 'Beobachte das Schiff zwischen Licht und Sturm.',
         scene: ctx => {
+          ctx.hint('Was bereicherte die Menschen, was schadete ihnen?');
           const s = board(ctx, 420, 180, 'Ein Schiff auf dem Meer: links geht die Sonne auf, rechts steht eine dunkle Wolke, aus der es regnet');
           bg(s, 420, 180, '#16204a'); const so = sv('circle', { cx: 80, cy: 108, r: 60, fill: glowDef(s, '#ffb03a', gid('s')) }); s.append(so, sv('circle', { cx: 80, cy: 108, r: 18, fill: '#ffd98a' }), sv('path', { d: 'M280 40C270 20 310 10 322 28C340 14 372 28 362 48C384 52 380 80 356 78H292C264 80 258 46 280 40Z', fill: '#3a3f58' }));
           const Rg = []; for (let i = 0; i < 12; i++) { const l = sv('path', { stroke: '#7f9fd8', 'stroke-width': 1.5 }); s.append(l); Rg.push(l); }
@@ -2797,10 +2866,11 @@ const ALLCOURSE = [
           items: [{ t: 'Ziffern, Heilkunde und antike Schriften gelangen nach Europa', a: 0 }, { t: 'Blutbad bei der Eroberung Jerusalems 1099', a: 1 }, { t: 'neue Nutzpflanzen wie Kartoffel und Mais', a: 0 }, { t: 'Verschleppung von Millionen Afrikanern', a: 1 }, { t: 'genauere Karten: Die ganze Erde wird bekannt', a: 0 }, { t: 'Untergang der Reiche der Azteken und Inka', a: 1 }],
           ok: 'Begegnung ist Chance und Gefahr zugleich. Ob sie gelingt, hängt davon ab, ob Menschen einander als Menschen achten. Das gilt heute wie damals.' })
       },
-      { id: 'f3', pts: 2,
+      { id: 'f3', pts: 2, infoT: 'Neu', info: 'Alle Begriffe dieser Folie sind dir in den Kästen „Neu“ und in den Lösungen schon begegnet.',
         q: 'Zum Schluss die Grundbegriffe und Daten dieses Lernbereichs. Was gehört zusammen?',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Lies jede Erklärung und suche ihr Schlüsselwort.');
           const s = board(ctx, 420, 170, 'Zeitleiste von 1050 bis 1550 mit sechs Marken, die nacheinander aufleuchten');
           const X = zeitstrahl(s, { a: 1050, b: 1550, x0: 20, x1: 392, y: 110, ticks: [1100, 1200, 1300, 1400, 1500], cg: false });
           const E = [[1050, 'Hochmittelalter'], [1095, '1095: Aufruf zum Ersten Kreuzzug'], [1099, '1099: Eroberung Jerusalems'], [1204, '1204: Plünderung Konstantinopels'], [1291, '1291: Ende der Kreuzfahrerstaaten'], [1400, 'um 1400: Beginn der Renaissance in Italien'], [1453, '1453: Eroberung Konstantinopels'], [1492, '1492: Kolumbus erreicht Amerika']];
@@ -3169,6 +3239,8 @@ function start() {
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('#main'));
   addEventListener('resize', () => fit());
   showStart();
+  const hs = /^#st=(\d+)$/.exec(location.hash);
+  if (hs && COURSE[hs[1] - 1]) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} gotoStation(hs[1] - 1); }
 }
 start();
 

@@ -2138,7 +2138,7 @@ return { person, personSide, FK, FACE, artBust, artHand, antik, antikSide, gewan
 /* ===== Geschichte: Figuren in Szenen setzen (Anleitung claude/menschenfiguren-anleitung.md) =====
    stelle(s, L): L = [[figur, x, y, höhe, spiegeln], …]; zeichnet von hinten nach vorn (kleines y zuerst), mit weichem Bodenschatten.
    setze(f, x, y, höhe, spiegeln) verschiebt eine Figur später. geh(f, t, schritt) lässt eine Seitenfigur gehen (Phase t in Schritten). */
-const { person, personSide, antik, antikSide, gewand } = FIG;
+const { person, personSide, antik, antikSide, gewand, FK } = FIG;
 function setze(g, x, y, h, fl) { const k = h / (g.gHead ? 101 : 47); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(fl ? -k : k).toFixed(4)} ${k.toFixed(4)})`); if (g.schatten) { g.schatten.setAttribute('cx', x.toFixed(1)); g.schatten.setAttribute('cy', y.toFixed(1)); } }
 function stelle(s, L) {
   L.slice().sort((a, b) => a[2] - b[2]).forEach(([g, x, y, h, fl]) => { g.schatten = sv('ellipse', { cx: x, cy: y, rx: (h * (g.gHead ? 0.13 : 0.19)).toFixed(1), ry: (h * 0.028).toFixed(1), fill: '#000814', opacity: 0.32 }); s.append(g.schatten, g); setze(g, x, y, h, fl); });
@@ -2162,6 +2162,26 @@ function oetzi() {
   [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -36.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -36.6Z`, fill: s < 0 ? '#7a5a3c' : '#6a4c32' }),
     sv('path', { d: `M${s * 4.9 - 2.8} -30H${s * 4.9 + 2.8}M${s * 4.9 - 2.6} -22H${s * 4.9 + 2.6}M${s * 4.9 - 2.4} -14H${s * 4.9 + 2.4}`, stroke: '#4a3020', 'stroke-width': .5 })));
   g.beinlinge = () => {};
+  return g;
+}
+/* Barockkleidung (17./18. Jh.) auf antik(): knielanger Rock (Justaucorps) mit Goldborte, Strümpfe, Schnallenschuhe,
+   o.peruecke: Farbe einer Allongeperücke (Locken bis auf die Schultern), o.hut: Farbe eines Dreispitzes, o.mantel: Umhang,
+   o.hermelin: Pelzkragen, o.krone, o.strumpf (Standard weiß), o.schuh (Standard schwarz). Kein Kopftuch bei keiner Figur. */
+function barock(kleid, o = {}) {
+  const g = antik(kleid, { lang: 1, rock: o.rock || kleid, borte: o.borte || '#d8b04a', guertel: o.guertel || kleid, umhang: o.mantel, krone: o.krone, hair: o.peruecke ? 'lang' : o.hair, hairC: o.peruecke || o.hairC, skin: o.skin, erw: 1, schuh: o.schuh || '#1e1a1a', armL: o.armL, armR: o.armR, tilt: o.tilt, feet: o.feet, bart: o.bart }), G = g.firstChild;
+  const r = G.querySelector('g.riemen'); if (r) r.remove();
+  const st = o.strumpf || '#f2f0ea';
+  [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 4.9 - 3.1} -35.6C${s * 4.9 - 3} -26 ${s * 4.9 - 2.6} -16 ${s * 4.9 - 2.3} -6.8H${s * 4.9 + 2.3}C${s * 4.9 + 2.6} -16 ${s * 4.9 + 3} -26 ${s * 4.9 + 3.1} -35.6Z`, fill: s < 0 ? st : FK.dk(st, .9) }),
+    sv('rect', { x: s * 4.9 - 1.3, y: -8.6, width: 2.6, height: 1.6, rx: .4, fill: '#d8c070' })));
+  /* Knopfleiste und Taschenklappen des Rocks */
+  G.append(sv('path', { d: 'M0 -78V-37', stroke: o.borte || '#d8b04a', 'stroke-width': .8, 'stroke-dasharray': '.9 2.2' }), sv('path', { d: 'M-10.6 -46h6M4.6 -46h6', stroke: o.borte || '#d8b04a', 'stroke-width': 1.1 }));
+  if (o.hermelin) G.insertBefore(sv('path', { d: 'M-10.8 -80.6C-6 -82.8 6 -82.8 10.8 -80.6C11.8 -77.6 11.2 -74.8 9.6 -73.4C5 -75.4 -5 -75.4 -9.6 -73.4C-11.2 -74.8 -11.8 -77.6 -10.8 -80.6Z', fill: '#f4f2ec' }), [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)')));
+  const head = [...G.querySelectorAll('g')].find(e => (e.getAttribute('transform') || '').includes('translate(0 -84.6)'));
+  if (head && o.peruecke) { const pc = o.peruecke;
+    head.prepend(sv('path', { d: 'M-7.2 -97C-9.6 -104 9.6 -104 7.2 -97C9.6 -93 10.6 -86 10.4 -79C10.2 -74.6 7.6 -73 5.6 -74.6C4.6 -78 5 -83 4.6 -88L-4.6 -88C-5 -83 -4.6 -78 -5.6 -74.6C-7.6 -73 -10.2 -74.6 -10.4 -79C-10.6 -86 -9.6 -93 -7.2 -97Z', fill: pc }));
+    [[-8.6, -90], [-9, -84], [-8.2, -78.4], [8.6, -90], [9, -84], [8.2, -78.4]].forEach(([x, y]) => head.prepend(sv('circle', { cx: x, cy: y, r: 2.2, fill: FK.dk(pc, .85) })));
+    head.append(sv('path', { d: 'M-6.8 -95.6C-6.6 -101.6 6.6 -101.6 6.8 -95.6C5.2 -97.4 3.6 -98 2 -97.6C1 -98.6 -1 -98.6 -2 -97.6C-3.6 -98 -5.2 -97.4 -6.8 -95.6Z', fill: pc })); }
+  if (head && o.hut) head.append(sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4L7.6 -102.6C4 -106.4 -4 -106.4 -7.6 -102.6Z', fill: o.hut }), sv('path', { d: 'M-9.6 -98.4L0 -101.2L9.6 -98.4', stroke: '#d8b04a', 'stroke-width': .6, fill: 'none' }));
   return g;
 }
 
@@ -2207,10 +2227,11 @@ const ALLCOURSE = [
   {
     block: 4, title: 'Eine Zeit zwischen Angst und Aufbruch', sub: 'G7 5',
     steps: [
-      { id: 'a1e', pts: 1, ein: 1,
+      { id: 'a1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Die <b>Kleine Eiszeit</b> war eine kühle Zeit vom 15. bis ins 19. Jahrhundert, mit kalten Wintern und nassen Sommern.',
         q: 'Um 1500 entdeckten Seefahrer neue Erdteile, Gelehrte lasen die antiken Schriften neu. Zugleich wurden in den folgenden Jahrzehnten die Sommer kühler und nasser. Was bedeutete das für die meisten Menschen?',
         how: 'Fahre durch zwei Jahrhunderte.',
         scene: ctx => {
+          ctx.hint('Was braucht Getreide, um zu reifen?');
           const s = board(ctx, 420, 200, 'Eine Temperaturkurve von 1450 bis 1650 sinkt um 1600 deutlich ab; darunter werden die Ähren kleiner und der Balken für den Brotpreis länger');
           bg(s, 420, 200);
           const X = j => 30 + (j - 1450) * 1.8, T = j => -0.25 - 0.75 * Math.exp(-(((j - 1600) / 40) ** 2)) + 0.25 * Math.exp(-(((j - 1500) / 30) ** 2)), Y = j => 44 - T(j) * 40;
@@ -2226,10 +2247,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Das Getreide reifte schlecht, Brot wurde teuer, viele hungerten.', ok: 1 }, { t: 'Die Bauern hatten weniger Arbeit und mehr freie Zeit.', fb: 'Neun von zehn Menschen lebten von der Landwirtschaft. Eine schlechte Ernte traf sie unmittelbar.' }, { t: 'Es änderte sich wenig, denn Getreide kam nun per Schiff aus Übersee.', fb: 'Getreide in großen Mengen über das Meer zu holen, wurde erst viel später möglich.' }],
           ok: 'Forscher nennen diese Zeit die „Kleine Eiszeit“. Hunger, Seuchen und Kriege deuteten viele als Strafe Gottes. Sie suchten Gewissheit für ihr Seelenheil und manchmal auch Schuldige. Beides spielt in diesem Lernbereich eine Rolle.' })
       },
-      { id: 'a2', pts: 2,
+      { id: 'a2', pts: 2, infoT: 'Neu', info: 'Ein <b>Missstand</b> ist ein Zustand, der nicht so ist, wie er sein sollte.',
         q: 'Die Menschen um 1500 waren tief fromm. Gerade deshalb störten sie sich an Missständen in ihrer Kirche. Was beklagten die Zeitgenossen, und was gehört nicht dazu?',
         how: 'Tippe auf die vier Tafeln.',
         scene: ctx => {
+          ctx.hint('Was störte fromme Menschen an ihrer Kirche, und was war normal?');
           const s = board(ctx, 420, 200, 'Links eine Kirche; rechts vier Tafeln. Mit jeder angetippten Tafel zeigt sich ein Riss im Mauerwerk');
           bg(s, 420, 200); s.append(sv('rect', { x: 0, y: 182, width: 420, height: 18, fill: '#24324a' })); kirche(s, 70, 182, 1.5);
           const R = ['M90 182l6 -16 -8 -14 8 -16', 'M150 122l-8 14 10 12 -6 16', 'M44 100l8 14 -8 16 6 14', 'M120 86l10 12 -6 14 10 10'].map(d => { const p = sv('path', { d, fill: 'none', stroke: '#0a0e22', 'stroke-width': 3, 'stroke-linejoin': 'round', opacity: 0, style: 'transition:opacity .5s' }); s.append(p); return p; });
@@ -2241,10 +2263,11 @@ const ALLCOURSE = [
           items: [{ t: 'Kirchenämter wurden gegen Geld vergeben', a: 0 }, { t: 'Es gab zu wenige Kirchen und Klöster', a: 1 }, { t: 'Manche Bischöfe besaßen mehrere Bistümer zugleich', a: 0 }, { t: 'Viele Dorfpfarrer waren kaum ausgebildet', a: 0 }, { t: 'Die Menschen glaubten kaum noch an Gott', a: 1 }, { t: 'Päpste führten Kriege und lebten wie Fürsten', a: 0 }],
           ok: 'Der Ruf nach einer „Reform an Haupt und Gliedern“ war um 1500 schon hundert Jahre alt. Die Kritik kam aus der Mitte der Kirche: von Mönchen, Pfarrern und Gelehrten, die sie erneuern wollten, nicht abschaffen.' })
       },
-      { id: 'a3', pts: 2,
+      { id: 'a3', pts: 2, infoT: 'Neu', info: 'Eine <b>Hexe</b> war nach dem Aberglauben der Zeit ein Mensch, der mit dem Teufel im Bund stand und Schaden zauberte. Ein <b>Prozess</b> ist ein Gerichtsverfahren.',
         q: 'In Notzeiten suchten viele nach Schuldigen. Zehntausende Menschen wurden als angebliche Hexen angeklagt. Über diese Verfolgung sind bis heute Irrtümer verbreitet. Was stimmt?',
         how: 'Fahre durch drei Jahrhunderte.',
         scene: ctx => {
+          ctx.hint('Achte auf die Jahreszahlen und auf die Zahlen der Opfer.');
           const s = board(ctx, 420, 200, 'Säulendiagramm der Hexenprozesse von 1450 bis 1750: niedrige Säulen bis 1550, sehr hohe zwischen 1570 und 1630, danach abfallend; eine Linie bei 1500 trennt Mittelalter und Neuzeit');
           bg(s, 420, 200); const V = [1, 2, 3, 2, 2, 3, 7, 10, 8, 10, 5, 4, 2, 1, 1, 0.5], X = i => 26 + i * 23.5;
           tx(s, 30, 18, 'Hexenprozesse je Zeitabschnitt (Schema)', 'dim sm', 'start'); s.append(sv('path', { d: 'M20 160H400', stroke: '#9aa7c7', 'stroke-width': 1.5 }));
@@ -2258,10 +2281,11 @@ const ALLCOURSE = [
           items: [{ t: 'Der Höhepunkt lag zwischen 1560 und 1630, also in der Neuzeit', a: 0 }, { t: 'Hexenprozesse waren vor allem eine Sache des Mittelalters', a: 1 }, { t: 'Die meisten Urteile fällten weltliche Gerichte', a: 0 }, { t: 'Angeklagt wurden nur Frauen', a: 1 }, { t: 'Verfolgt wurde in katholischen wie in evangelischen Gebieten', a: 0 }, { t: 'Es gab Millionen von Opfern', a: 1 }],
           ok: 'Forscher schätzen 40 000 bis 60 000 Hingerichtete in Europa, etwa die Hälfte davon im Heiligen Römischen Reich. Rund drei Viertel waren Frauen. Jedes dieser Urteile traf einen unschuldigen Menschen. Auch im heutigen Bayern, etwa in Würzburg, Bamberg und Eichstätt, starben weit über tausend.' })
       },
-      { id: 'a4', pts: 2,
+      { id: 'a4', pts: 2, infoT: 'Neu', info: 'Unter der <b>Folter</b> wurden Angeklagte gequält, bis sie gestanden und weitere Namen nannten.',
         q: 'Warum konnte aus einem einzigen Verdacht eine ganze Welle von Prozessen werden? Bringe die Schritte in die richtige Reihenfolge.',
         how: 'Gehe die Kette durch.',
         scene: ctx => {
+          ctx.hint('Was geschah mit den Namen, die unter der Folter genannt wurden?');
           const s = board(ctx, 420, 190, 'Vier Felder in einer Reihe, durch Pfeile verbunden: Unglück, Verdacht, Folter, neue Namen; darunter wächst die Zahl der Punkte für die Angeklagten von einem auf dreizehn');
           bg(s, 420, 190); const N = ['Unglück', 'Verdacht', 'Folter', 'neue Namen'], Q = N.map((n, i) => { const x = 14 + i * 102, r = sv('rect', { x, y: 30, width: 86, height: 44, rx: 8, fill: '#0e1530', stroke: '#5b6788', 'stroke-width': 2 }); s.append(r); tx(s, x + 43, 57, n, 'sm'); if (i < 3) s.append(sv('path', { d: `M${x + 88} 52h10m-4 -4l4 4 -4 4`, fill: 'none', stroke: '#9aa7c7', 'stroke-width': 1.8 })); return r; });
           s.append(sv('path', { d: 'M358 78C358 108 60 100 160 78', fill: 'none', stroke: '#ff8a4c', 'stroke-width': 1.6, 'stroke-dasharray': '4 4' })); tx(s, 250, 112, 'und wieder von vorn', 'dim sm');
@@ -2280,10 +2304,11 @@ const ALLCOURSE = [
   {
     block: 4, title: 'Luther und die Reformation', sub: 'G7 5',
     steps: [
-      { id: 'b1e', pts: 1, ein: 1,
+      { id: 'b1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Eine <b>These</b> ist eine Behauptung, über die man streiten kann. Ein <b>Ablassbrief</b> versprach gegen Geld den Erlass von Strafen für Sünden.',
         q: 'Am 31. Oktober 1517 veröffentlichte der Mönch und Professor Martin Luther in Wittenberg 95 Thesen in lateinischer Sprache. Er wollte mit Gelehrten darüber streiten. Wogegen richteten sich die Thesen vor allem?',
         how: 'Lass die Drucker arbeiten.',
         scene: ctx => {
+          ctx.hint('Worum ging es in den Thesen: um Politik oder um die Kirche?');
           const s = board(ctx, 420, 200, 'Links eine Kirchentür mit einem Blatt; von dort fliegen Blätter zu drei Städten, wo sie sich vervielfachen');
           bg(s, 420, 200); s.append(sv('rect', { x: 14, y: 50, width: 96, height: 130, fill: '#8a8290', stroke: '#4a4450' }), sv('path', { d: bogenD(34, 180, 56, 80), fill: '#5a4030', stroke: '#2a1c14', 'stroke-width': 2 })); blatt(s, 50, 104, 24, 32, 6); tx(s, 62, 196, 'Wittenberg', 'sm');
           const O = [['Leipzig', 200, 50], ['Nürnberg', 300, 106], ['Basel', 210, 160]], F = O.map(([n, x, y]) => { s.append(sv('circle', { cx: x, cy: y, r: 6, fill: '#2c3c6e', stroke: '#ffc52e', 'stroke-width': 1.5 })); tx(s, x, y - 12, n, 'sm'); const g = sv('g', { opacity: 0 }); blatt(g, -8, -10, 16, 20, 4); s.append(g); const K = [0, 1, 2, 3].map(i => { const k = sv('g', { opacity: 0, style: 'transition:opacity .6s' }); blatt(k, x + 14 + i * 20, y - 8 + (i % 2) * 10, 12, 16, 3); s.append(k); return k; }); return [g, K, x, y]; });
@@ -2295,10 +2320,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'gegen den Handel mit Ablassbriefen', ok: 1 }, { t: 'gegen den Kaiser und die Fürsten', fb: 'Um Politik ging es Luther zunächst nicht. Er stellte eine Frage des Glaubens.' }, { t: 'gegen den christlichen Glauben', fb: 'Im Gegenteil: Luther lehrte die Auslegung der Bibel. Ihm ging es um den rechten Glauben.' }],
           ok: 'Ob Luther die Thesen wirklich an die Tür der Schlosskirche heftete, ist umstritten. Sicher ist: Er schickte sie an diesem Tag an den Erzbischof von Mainz. Drucker verbreiteten sie in wenigen Wochen im ganzen Reich. Das Jahr 1517 gilt als Beginn der Reformation.' })
       },
-      { id: 'b1', pts: 2,
+      { id: 'b1', pts: 2, infoT: 'Neu', info: 'Ein <b>Erzbischof</b> leitet mehrere Bistümer. Der <b>Gulden</b> war eine Goldmünze.',
         q: 'Ein Ablassbrief versprach gegen Geld den Erlass von Sündenstrafen. Erzbischof Albrecht von Mainz hatte für seine Ämter 29 000 Gulden bei den Fuggern geliehen. Von allem Ablassgeld durfte er die Hälfte behalten, die andere Hälfte ging nach Rom für den Bau des Petersdoms. Wie viel Ablassgeld musste zusammenkommen, damit er seine Schuld tilgen konnte?',
         how: 'Leere den Ablasskasten.',
         scene: ctx => {
+          ctx.hint('Wenn er die Hälfte behalten durfte: Wie viel musste insgesamt eingenommen werden?');
           const s = board(ctx, 420, 200, 'Aus einem Kasten in der Mitte wandern Münzen je zur Hälfte nach links zum Bankhaus und nach rechts zu einer Kuppelkirche');
           bg(s, 420, 200); s.append(sv('rect', { x: 0, y: 176, width: 420, height: 24, fill: '#24324a' }));
           s.append(sv('rect', { x: 180, y: 76, width: 60, height: 40, fill: '#5a4030', stroke: '#ffc52e', 'stroke-width': 2 }), sv('path', { d: 'M200 76h20', stroke: '#0a0e22', 'stroke-width': 4 })); tx(s, 210, 134, 'Ablasskasten', 'sm');
@@ -2313,10 +2339,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Ablassgeld', post: 'Gulden', v: 58000, tol: 0, nopm: true, diag: v => v === 14500 ? 'Hier wurde halbiert. Albrecht behält nur die Hälfte, also muss doppelt so viel eingehen.' : v === 29000 ? 'Davon dürfte er nur die Hälfte behalten.' : null,
           ok: `${Z('2 · 29 000 = 58 000')} Gulden. Luther hielt dagegen: Vergebung lässt sich nicht kaufen. Gott schenkt sie dem, der bereut und glaubt. Die Kirche selbst hat den Verkauf von Ablässen 1567 verboten.` })
       },
-      { id: 'b2', pts: 2,
+      { id: 'b2', pts: 2, infoT: 'Neu', info: '<b>Sola</b> heißt allein. <b>Gnade</b> ist ein Geschenk Gottes, das man sich nicht verdienen kann.',
         q: 'Was Luther lehrte, lässt sich in wenigen lateinischen Formeln fassen. Was bedeuten sie?',
         how: 'Richte die drei Säulen auf.',
         scene: ctx => {
+          ctx.hint('Übersetze fide, gratia und scriptura: Glaube, Gnade, Schrift.');
           const s = board(ctx, 420, 200, 'Drei Säulen mit den Aufschriften sola fide, sola gratia und sola scriptura wachsen empor und tragen am Ende ein Dach');
           bg(s, 420, 200); fachMarke(s, 6, 6, 'Latein'); s.append(sv('rect', { x: 40, y: 166, width: 340, height: 8, fill: '#8a8290' }));
           const dach = sv('g', { opacity: 0, style: 'transition:opacity .8s' }); dach.append(sv('path', { d: 'M60 74H360L210 34Z', fill: '#6a4a3a', stroke: '#ffc52e', 'stroke-width': 1.5 })); tx(dach, 210, 66, 'vor Gott gerecht', 'y sm'); s.append(dach);
@@ -2329,10 +2356,11 @@ const ALLCOURSE = [
           pairs: [['sola fide', 'allein der Glaube macht den Menschen vor Gott gerecht'], ['sola gratia', 'allein aus Gnade schenkt Gott Vergebung, nicht für Leistung oder Geld'], ['sola scriptura', 'allein die Bibel ist Maßstab, nicht Papst oder Konzil'], ['Priestertum aller Getauften', 'jeder Christ steht unmittelbar vor Gott']],
           ok: 'Die katholische Lehre antwortete: Auch für sie ist die Gnade ein Geschenk. Zum Glauben gehören aber die Werke der Liebe, zur Bibel die Überlieferung und das Lehramt der Kirche. Darüber wurde ein Jahrhundert lang gestritten. 1999 erklärten beide Kirchen in Augsburg, dass sie in der Kernfrage übereinstimmen.' })
       },
-      { id: 'b3', pts: 2,
+      { id: 'b3', pts: 2, infoT: 'Neu', info: '<b>Widerrufen</b> heißt: öffentlich zurücknehmen, was man gesagt oder geschrieben hat. Das <b>Gewissen</b> ist die innere Stimme, die sagt, was richtig ist.',
         q: 'Im April 1521 stand Luther in Worms vor Kaiser Karl V. und den Fürsten des Reiches. Er sollte seine Schriften widerrufen. Ordne die Standpunkte zu (alle sinngemäß wiedergegeben).',
         how: 'Höre beide Seiten.',
         scene: ctx => {
+          ctx.hint('Wer beruft sich auf sein Gewissen, wer auf die Tradition?');
           const s = board(ctx, 420, 190, 'Links Luther im schwarzen Ordensgewand mit einem Buch, rechts der junge Kaiser Karl V. mit Krone und Umhang; die sprechende Seite leuchtet auf');
           bg(s, 420, 190); const A = sv('rect', { x: 14, y: 20, width: 186, height: 150, rx: 12, fill: '#5aa2ff', opacity: 0.08, style: 'transition:opacity .4s' }), B = sv('rect', { x: 220, y: 20, width: 186, height: 150, rx: 12, fill: '#ffc52e', opacity: 0.08, style: 'transition:opacity .4s' }); s.append(A, B);
           /* Luther im schwarzen Ordensgewand der Augustiner, Karl V. mit Krone, Pelzkragen und Umhang */
@@ -2346,10 +2374,11 @@ const ALLCOURSE = [
           items: [{ t: 'Mein Gewissen ist an Gottes Wort gebunden', a: 0 }, { t: 'Ein einzelner Mönch kann nicht gegen die ganze Christenheit recht haben', a: 1 }, { t: 'Auch Päpste und Konzilien haben sich geirrt', a: 0 }, { t: 'Ich will den Glauben meiner Vorfahren schützen', a: 1 }, { t: 'Ich widerrufe nur, wenn man mich aus der Bibel widerlegt', a: 0 }, { t: 'Ein Reich braucht einen Glauben', a: 1 }],
           ok: 'Der Kaiser verhängte die Reichsacht: Jeder durfte Luther gefangen nehmen. Sein Landesherr, Kurfürst Friedrich von Sachsen, ließ ihn zum Schein überfallen und auf der Wartburg verstecken. Beide handelten aus Überzeugung: Luther sah sein Gewissen in der Pflicht, Karl seine Verantwortung für die Einheit von Kirche und Reich.' })
       },
-      { id: 'b4', pts: 2,
+      { id: 'b4', pts: 2, infoT: 'Neu', info: 'Ein <b>Urtext</b> ist ein Text in der Sprache, in der er zuerst geschrieben wurde. Ein <b>Humanist</b> war ein Gelehrter der antiken Sprachen und Schriften.',
         q: 'Auf der Wartburg übersetzte Luther 1521/22 in nur elf Wochen das Neue Testament ins Deutsche. Er griff dafür nicht zur üblichen lateinischen Bibel, sondern zum griechischen Urtext, den der Humanist Erasmus 1516 herausgegeben hatte. Warum?',
         how: 'Verfolge ein Wort durch drei Sprachen.',
         scene: ctx => {
+          ctx.hint('In welcher Sprache wurde das Neue Testament zuerst geschrieben?');
           const s = board(ctx, 420, 190, 'Drei Schichten übereinander: unten Griechisch, in der Mitte Latein, oben Deutsch; in der gewählten Schicht steht groß das Wort für Evangelium. Ein Pfeil führt vom Griechischen direkt zum Deutschen');
           bg(s, 420, 190); fachMarke(s, 6, 6, 'Antike Wurzeln');
           const L = [['Griechisch · 1. Jahrhundert', 'εὐαγγέλιον', '#a58bff'], ['Latein · um 400', 'evangelium', '#5aa2ff'], ['Deutsch · 1522', 'gute Botschaft', '#5fd17a']].map(([n, w, c], i) => { const y = 136 - i * 50, r = sv('rect', { x: 60, y, width: 300, height: 44, rx: 6, fill: c, opacity: 0.18, style: 'transition:opacity .4s' }); s.append(r); tx(s, 70, y + 16, n, 'dim sm', 'start'); const t = tx(s, 210, y + 34, w, 'big'); t.setAttribute('opacity', 0); return [r, t]; });
@@ -2362,10 +2391,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Er wollte zurück zur Quelle: Das Neue Testament ist auf Griechisch geschrieben, und jede Übersetzung kann Fehler enthalten.', ok: 1 }, { t: 'Er konnte nicht gut genug Latein.', fb: 'Luther war Professor und schrieb fließend Latein. Seine 95 Thesen sind lateinisch.' }, { t: 'Griechisch verstanden die einfachen Leute besser als Latein.', fb: 'Griechisch konnten nur wenige Gelehrte. Für die einfachen Leute war die deutsche Fassung gedacht.' }],
           ok: 'Das Motto der Humanisten hieß ad fontes, zu den Quellen. Deutsche Bibeln gab es schon vorher, doch keine traf den Ton so gut. Luthers Bibel wurde das meistgelesene Buch im Reich und prägte die deutsche Sprache: Wörter wie Feuereifer, Lückenbüßer und Machtwort stammen von ihm.' })
       },
-      { id: 'b5', pts: 2,
+      { id: 'b5', pts: 2, infoT: 'Neu', info: 'Ein <b>Flugblatt</b> ist ein einzelnes bedrucktes Blatt, das verteilt wird. Ein <b>Medium</b> ist ein Mittel, um Nachrichten zu verbreiten.',
         q: 'Ohne den Buchdruck wäre Luther wohl ein unbekannter Mönch geblieben. Flugblätter trugen den Streit in jedes Dorf. Vergleiche das neue Medium von 1520 mit den sozialen Medien von heute.',
         how: 'Gestalte ein Flugblatt, das viele erreicht.',
         scene: ctx => {
+          ctx.hint('Was konnte ein Flugblatt, was kann nur das Handy?');
           const s = board(ctx, 420, 200, 'Links ein Flugblatt, das sich je nach Wahl verändert; rechts hundert Punkte, von denen umso mehr aufleuchten, je mehr Menschen das Blatt erreicht');
           bg(s, 420, 200); s.append(sv('rect', { x: 24, y: 14, width: 130, height: 172, fill: '#efe6cc', stroke: '#6b5434', 'stroke-width': 1.5 }));
           const kopf = tx(s, 89, 34, 'DISPUTATIO', 'sm'); kopf.style.fill = '#3a2a1a'; const bild = sv('g', { opacity: 0 }); bild.append(sv('rect', { x: 38, y: 42, width: 102, height: 64, fill: '#d8c8a0', stroke: '#3a2a1a', 'stroke-width': 1.5 }), sv('path', { d: 'M89 52V96M62 62H116M62 62l-10 20h20ZM116 62l-10 26h20Z', fill: 'none', stroke: '#3a2a1a', 'stroke-width': 2 })); s.append(bild);
@@ -2387,10 +2417,11 @@ const ALLCOURSE = [
   {
     block: 4, title: 'Bauernkrieg und Spaltung', sub: 'G7 5',
     steps: [
-      { id: 'c1e', pts: 1, ein: 1,
+      { id: 'c1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Artikel</b> ist hier eine einzelne Forderung in einer Liste.',
         q: 'Im März 1525 schrieben Bauern in Memmingen ihre Forderungen in zwölf Artikeln auf. Gedruckt verbreiteten sie sich in wenigen Wochen im ganzen Süden des Reiches. Worauf beriefen sich die Bauern?',
         how: 'Lies die Artikel.',
         scene: ctx => {
+          ctx.hint('Auf welches Buch beriefen sich auch Luther und die Reformatoren?');
           const s = board(ctx, 420, 200, 'Drei Bauern stehen vor einem großen Blatt mit zwölf Zeilen; mit jedem Tippen leuchtet eine Forderung auf');
           bg(s, 420, 200); s.append(sv('rect', { x: 0, y: 176, width: 420, height: 24, fill: '#34442c' }));
           blatt(s, 228, 16, 168, 150, 12); const hl = sv('rect', { x: 232, y: 24, width: 160, height: 10, rx: 3, fill: '#ffc52e', opacity: 0 }); s.append(hl);
@@ -2404,10 +2435,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'auf die Bibel: Was dem Wort Gottes widerspricht, soll nicht gelten', ok: 1 }, { t: 'auf einen Befehl des Kaisers', fb: 'Der Kaiser war 1525 in Kriege in Italien verwickelt. Die Bauern beriefen sich auf eine höhere Instanz.' }, { t: 'auf das Recht des Stärkeren', fb: 'Lies den letzten Artikel: Die Bauern wollten sich an einem Maßstab messen lassen.' }],
           ok: 'Die Bauern hatten von Luther gelernt: Maßstab ist die Schrift. Aus der „Freiheit eines Christenmenschen“ leiteten sie Forderungen für ihr irdisches Leben ab. So wurde aus einer Glaubensfrage eine Frage der Ordnung im Land.' })
       },
-      { id: 'c2', pts: 2,
+      { id: 'c2', pts: 2, infoT: 'Neu', info: 'Ein <b>Aufständischer</b> erhebt sich mit Gewalt gegen die Herrschaft.',
         q: 'Im Frühjahr 1525 erhoben sich Bauern in Schwaben, Franken, Thüringen und den Alpenländern. Nach heutigen Schätzungen kämpften rund 300 000 Aufständische, und etwa jeder vierte von ihnen verlor sein Leben. Wie viele Tote sind das?',
         how: 'Verfolge den Aufstand durch die Monate.',
         scene: ctx => {
+          ctx.hint('Jeder Vierte heißt: durch 4 teilen.');
           const s = board(ctx, 420, 230, 'Karte des heutigen Bayern; mit dem Regler leuchten nacheinander die Orte des Bauernkriegs auf, von Kempten und Memmingen über Rothenburg nach Würzburg');
           const P = bayKarte(s); fachMarke(s, 6, 206, 'Mathematik 6 · Brüche');
           const O = [['Kempten', 10.31, 47.73, 0, 1], ['Memmingen', 10.18, 47.98, 0, -1], ['Rothenburg', 10.18, 49.38, 1, -1], ['Würzburg', 9.93, 49.79, 2, -1], ['Bamberg', 10.89, 49.89, 1, 1], ['München', 11.58, 48.14, 9, 1], ['Nürnberg', 11.08, 49.45, 9, 1]];
@@ -2422,10 +2454,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Tote', post: '', v: 75000, tol: 0, nopm: true, diag: v => v === 1200000 ? 'Hier wurde malgenommen. Jeder vierte heißt: ein Viertel.' : null,
           ok: `${F('300 000', '4')} ${Z('= 75 000')} (Schätzung). Die Sieger, Fürsten und Städte, ließen Anführer hinrichten und forderten Strafzahlungen. Einige Herren milderten danach aber auch die Lasten, um neue Aufstände zu vermeiden.` })
       },
-      { id: 'c3', pts: 2,
+      { id: 'c3', pts: 2, infoT: 'Neu', info: 'Die <b>weltliche Ordnung</b> ist die Herrschaft von Fürsten und Obrigkeit, im Unterschied zur Kirche.',
         q: 'Viele Bauern hofften auf Luther. Er nannte manche ihrer Klagen berechtigt, stellte sich aber gegen den Aufstand. Wie begründete er das?',
         how: 'Vergleiche Luthers Schriften vom April und vom Mai 1525.',
         scene: ctx => {
+          ctx.hint('Unterscheide: Freiheit vor Gott oder Freiheit von der Obrigkeit?');
           const s = board(ctx, 420, 190, 'Eine Waage: links die Schale „Gerechtigkeit für die Bauern“, rechts „Ordnung durch die Obrigkeit“; je nach Monat neigt sie sich');
           bg(s, 420, 190); s.append(sv('path', { d: 'M210 40V170M180 172H240', stroke: '#c8b890', 'stroke-width': 4 }));
           const balk = sv('g', {}), L = sv('g', {}), R = sv('g', {}); balk.append(sv('path', { d: 'M90 0H330', stroke: '#c8b890', 'stroke-width': 4, 'stroke-linecap': 'round' }), sv('circle', { cx: 210, cy: 0, r: 5, fill: '#ffc52e' })); s.append(balk, L, R);
@@ -2440,10 +2473,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die Freiheit eines Christen war für ihn eine Freiheit des Gewissens vor Gott, kein Recht, die weltliche Ordnung mit Gewalt umzustürzen.', ok: 1 }, { t: 'Er hielt alle Forderungen der Bauern für falsch.', fb: 'Im April gab er den Bauern in manchem recht und machte den Fürsten schwere Vorwürfe.' }, { t: 'Er wollte selbst Landesherr werden.', fb: 'Luther blieb Professor und Prediger in Wittenberg. Er brauchte aber den Schutz seines Landesherrn.' }],
           ok: 'Luther trennte zwei Reiche: Im Glauben ist jeder Christ frei, in der Welt soll die Obrigkeit Ordnung halten. Andere Reformatoren wie Thomas Müntzer zogen mit den Bauern in den Kampf. Wie Glaube und Politik zusammenhängen, war von nun an eine Streitfrage der Reformation.' })
       },
-      { id: 'c4', pts: 2,
+      { id: 'c4', pts: 2, infoT: 'Neu', info: 'Ein <b>Bekenntnis</b> (auch Konfession) ist eine Glaubensrichtung, etwa katholisch oder evangelisch. Ein <b>Landesherr</b> herrscht über ein Gebiet.',
         q: 'Der Augsburger Religionsfriede von 1555 beendete den Streit vorerst: Jeder Landesherr bestimmte, welches Bekenntnis in seinem Land galt. Wer anders glaubte, durfte auswandern. Ordne die Orte im heutigen Bayern zu.',
         how: 'Tippe auf die Orte der Karte.',
         scene: ctx => {
+          ctx.hint('Wer war der Landesherr dieses Ortes? Reichsstädte entschieden selbst.');
           const s = board(ctx, 420, 230, 'Karte des heutigen Bayern mit Orten, die je nach Bekenntnis ihres Herrn gelb für katholisch oder blau für evangelisch aufleuchten');
           const P = bayKarte(s); fachMarke(s, 6, 6, 'Latein');
           const O = [['München', 11.58, 48.14, 0, 'Herzogtum Bayern: Die Herzöge bleiben katholisch und machen Bayern zum Bollwerk der katholischen Reform.'], ['Ingolstadt', 11.43, 48.76, 0, 'Die Universität des Herzogtums. Ab 1556 lehren hier Jesuiten.'], ['Würzburg', 9.93, 49.79, 0, 'Ein Bistum. Hier ist der Bischof zugleich Landesherr und bleibt katholisch.'], ['Nürnberg', 11.08, 49.45, 1, 'Die Reichsstadt nimmt schon 1525 die Reformation an. Hier bestimmt der Rat.'], ['Ansbach', 10.57, 49.3, 1, 'Der Markgraf von Brandenburg-Ansbach führt 1528 die Reformation ein.'], ['Bayreuth', 11.58, 49.94, 1, 'Auch die Markgrafen in Kulmbach und Bayreuth werden evangelisch.'], ['Augsburg', 10.9, 48.37, 2, 'In der Reichsstadt leben beide Bekenntnisse nebeneinander. Hier wurde der Friede 1555 geschlossen.']];
@@ -2456,10 +2490,11 @@ const ALLCOURSE = [
           items: [{ t: 'München', a: 0 }, { t: 'Nürnberg', a: 1 }, { t: 'Würzburg', a: 0 }, { t: 'Ansbach', a: 1 }, { t: 'Ingolstadt', a: 0 }, { t: 'Bayreuth', a: 1 }],
           ok: 'Später fasste man die Regel in die lateinische Formel „cuius regio, eius religio“: Wessen Land, dessen Glaube. Die Spaltung ist bis heute auf der Landkarte zu sehen: Franken ist vielerorts evangelisch, Altbayern überwiegend katholisch.' })
       },
-      { id: 'c5', pts: 2,
+      { id: 'c5', pts: 2, infoT: 'Neu', info: 'Ein <b>Konzil</b> ist eine Versammlung der Bischöfe der ganzen Kirche. Ein <b>Priesterseminar</b> bildet Priester aus.',
         q: 'Auch die katholische Kirche erneuerte sich. Auf dem Konzil von Trient (1545–1563) berieten Bischöfe aus ganz Europa. Welche Antwort fand das Konzil auf welchen Missstand?',
         how: 'Tippe auf die vier Risse in der Mauer.',
         scene: ctx => {
+          ctx.hint('Zu jedem Missstand passt genau eine Antwort.');
           const s = board(ctx, 420, 200, 'Dieselbe Kirche wie zu Beginn mit vier Rissen; mit jedem Tippen wird ein Riss geschlossen');
           bg(s, 420, 200); s.append(sv('rect', { x: 0, y: 182, width: 420, height: 18, fill: '#24324a' })); kirche(s, 70, 182, 1.5);
           const R = ['M90 182l6 -16 -8 -14 8 -16', 'M150 122l-8 14 10 12 -6 16', 'M44 100l8 14 -8 16 6 14', 'M120 86l10 12 -6 14 10 10'].map(d => { const p = sv('path', { d, fill: 'none', stroke: '#0a0e22', 'stroke-width': 3, 'stroke-linejoin': 'round', style: 'transition:opacity .6s' }); s.append(p); return p; });
@@ -2476,10 +2511,11 @@ const ALLCOURSE = [
   {
     block: 4, title: 'Der Dreißigjährige Krieg', sub: 'G7 5',
     steps: [
-      { id: 'd1e', pts: 1, ein: 1,
+      { id: 'd1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Statthalter</b> regiert ein Land im Auftrag eines Herrschers. Die <b>Habsburger</b> waren das Herrscherhaus der Kaiser und Könige von Böhmen.',
         q: 'Am 23. Mai 1618 warfen evangelische Adlige in Prag zwei Statthalter des katholischen Königs und ihren Schreiber aus dem Fenster der Burg. Alle drei überlebten den Sturz. Worum ging es den Böhmen?',
         how: 'Öffne das Fenster der Prager Burg.',
         scene: ctx => {
+          ctx.hint('Ging es nur um den Glauben, oder auch um Rechte?');
           const s = board(ctx, 420, 200, 'Die Prager Burg mit einem hohen Fenster; neben ihr steht eine Waage aus Glauben und Macht, die im Gleichgewicht schwingt');
           bg(s, 420, 200, '#1a2444'); s.append(sv('rect', { x: 0, y: 170, width: 420, height: 30, fill: '#34442c' }));
           s.append(sv('rect', { x: 30, y: 60, width: 200, height: 110, fill: '#9a928a', stroke: '#4a4450' }), sv('path', { d: 'M24 60L130 18L236 60Z', fill: '#6a4a3a', stroke: '#3a2a1a' })); for (let i = 0; i < 5; i++) s.append(sv('rect', { x: 46 + i * 36, y: 120, width: 18, height: 26, fill: '#22305a' }));
@@ -2493,10 +2529,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'um Glauben und Macht zugleich: Sie verteidigten ihr Bekenntnis und ihre Rechte gegen den katholischen Habsburger', ok: 1 }, { t: 'nur um ihren Glauben', fb: 'Es ging auch um die Rechte der Stände gegenüber dem König. Glaube und Politik lassen sich hier nicht trennen.' }, { t: 'um eine Grenzfrage zwischen Böhmen und Bayern', fb: 'Bayern kam erst später ins Spiel, auf der Seite des Kaisers.' }],
           ok: 'Der Fenstersturz gilt als Beginn des Dreißigjährigen Krieges (1618–1648). Wie in einem Brennglas zeigt er beides: den Streit der Konfessionen und den Kampf um Macht im Reich.' })
       },
-      { id: 'd2', pts: 2,
+      { id: 'd2', pts: 2, infoT: 'Neu', info: 'Eine <b>Macht</b> ist hier ein Staat, der seinen Einfluss vergrößern will.',
         q: 'Bald kämpften Mächte aus ganz Europa auf dem Boden des Reiches. Ging es um den Glauben oder um Macht? Ordne zu.',
         how: 'Fahre durch die vier Abschnitte des Krieges.',
         scene: ctx => {
+          ctx.hint('Kämpfte hier jemand für seinen Glauben, oder gegen einen Gegner gleichen Glaubens?');
           const s = board(ctx, 420, 220, 'Karte Europas; mit dem Regler zeigen Pfeile, aus welchen Ländern die Heere ins Reich ziehen: Böhmen, Dänemark, Schweden, Frankreich');
           const P = europaKarte(s, { fluesse: ['rhein', 'donau'] }), M = P(10.5, 50.5);
           s.append(sv('circle', { cx: M[0], cy: M[1], r: 22, fill: '#ff8a4c', opacity: 0.18 })); tx(s, M[0] + 4, M[1] + 34, 'Reich', 'sm');
@@ -2510,10 +2547,11 @@ const ALLCOURSE = [
           items: [{ t: 'Böhmische Protestanten wehren sich gegen ihren katholischen König', a: 0 }, { t: 'Das katholische Frankreich kämpft gegen den katholischen Kaiser', a: 1 }, { t: 'Schweden will die Küsten der Ostsee beherrschen', a: 1 }, { t: 'Der Kaiser verlangt 1629 das Kirchengut von den Evangelischen zurück', a: 0 }, { t: 'Bayern erhält die Oberpfalz und die Würde eines Kurfürsten', a: 1 }, { t: 'Gustav Adolf will den Protestanten im Reich beistehen', a: 0 }],
           ok: 'Am Anfang stand der Streit der Konfessionen, am Ende ging es vor allem um Macht in Europa. Besonders deutlich zeigt das Frankreich: Ein katholischer König unterstützte die Protestanten gegen den Kaiser.' })
       },
-      { id: 'd3', pts: 2,
+      { id: 'd3', pts: 2, infoT: 'Neu', info: 'Eine <b>Schätzung</b> ist eine begründete, ungefähre Zahl, wenn genaue Zahlen fehlen.',
         q: 'Im Reich lebten vor dem Krieg rund 15 Millionen Menschen. Bis 1648 starb etwa ein Drittel von ihnen (Schätzung, je nach Gegend sehr verschieden). Wie viele Millionen lebten nach dem Krieg noch?',
         how: 'Lass die Kriegsjahre vergehen.',
         scene: ctx => {
+          ctx.hint('Ein Drittel starb. Wie viel bleibt übrig?');
           const s = board(ctx, 420, 220, 'Fünfzehn Menschen stehen für fünfzehn Millionen; mit den Kriegsjahren verschwinden fünf von ihnen, darüber erscheinen die Ursachen');
           bg(s, 420, 220); s.append(sv('rect', { x: 0, y: 186, width: 420, height: 34, fill: '#34442c' })); fachMarke(s, 6, 6, 'Mathematik 6 · Brüche');
           const HC = ['#3a2414', '#6a4a2a', '#2a1a10', '#a8743a', '#8a5a2a'], K = ['#8a7a5a', '#6a7a5a', '#7a6a58', '#9a8a6a', '#5a6a7a', '#8a6a5a'];
@@ -2531,10 +2569,11 @@ const ALLCOURSE = [
         ui: Task.num({ sym: 'Einwohner', post: 'Mio.', v: 10, tol: 0, nopm: true, diag: v => v === 5 ? 'Das sind die Toten. Gefragt ist, wie viele überlebten.' : null,
           ok: `${F('15', '3')} ${Z('= 5')} Millionen Tote, also ${Z('15 − 5 = 10')} Millionen Überlebende. Es dauerte rund hundert Jahre, bis das Reich wieder so viele Einwohner hatte wie 1618.` })
       },
-      { id: 'd4', pts: 2,
+      { id: 'd4', pts: 2, infoT: 'Neu', info: '<b>Vaterland</b> ist ein altes Wort für Heimatland. Viele Wörter um 1636 klingen anders als heute.',
         q: 'Der schlesische Dichter Andreas Gryphius erlebte den Krieg als junger Mann. 1636 schrieb er das Gedicht „Tränen des Vaterlandes“. Was bedeuten die alten Wörter in seinen ersten Versen?',
         how: 'Tippe auf die markierten Wörter.',
         scene: ctx => {
+          ctx.hint('Lies die alten Wörter laut. Manche klingen fast wie heutige.');
           const s = board(ctx, 420, 200, 'Die ersten vier Verse eines Gedichts von Andreas Gryphius auf einem alten Blatt; vier Wörter sind farbig markiert');
           bg(s, 420, 200); fachMarke(s, 6, 6, 'Deutsch'); s.append(sv('rect', { x: 20, y: 30, width: 380, height: 140, rx: 6, fill: '#efe6cc', stroke: '#6b5434', 'stroke-width': 1.5 }));
           const V = [['Wir sind doch nunmehr ganz, ja mehr denn ganz ', 'verheeret', '!'], ['Der frechen Völker Schar, die rasende ', 'Posaun', ','], ['Das vom Blut fette Schwert, die donnernde ', 'Karthaun', ''], ['Hat aller Schweiß und Fleiß und ', 'Vorrat', ' aufgezehret.']];
@@ -2552,10 +2591,11 @@ const ALLCOURSE = [
   {
     block: 4, title: 'Der Westfälische Friede', sub: 'G7 5',
     steps: [
-      { id: 'e1e', pts: 1, ein: 1,
+      { id: 'e1e', pts: 1, ein: 1, infoT: 'Neu', info: 'Ein <b>Gesandter</b> verhandelt im Auftrag seines Herrschers.',
         q: 'Ab 1643 verhandelten Gesandte aus ganz Europa über den Frieden, fünf Jahre lang, in zwei Städten Westfalens: Münster und Osnabrück. Warum in zwei Städten?',
         how: 'Schicke einen Boten auf den Weg.',
         scene: ctx => {
+          ctx.hint('Schau, wie der Bote zwischen beiden Städten geht.');
           const s = board(ctx, 420, 200, 'Nah nebeneinander: links Münster mit dem hohen gotischen Giebel des Rathauses über der Bogenhalle und dem schlanken Turm von St. Lamberti, rechts Osnabrück mit dem Rathaus unter seinem steilen Walmdach, der Freitreppe und den zwei ungleichen Türmen des Doms; dazwischen geht ein Bote mit einem Brief hin und her');
           bg(s, 420, 200, '#1a2444'); s.append(sv('rect', { x: 0, y: 166, width: 420, height: 34, fill: '#5a5448' }));
           const P = (d, f, st = '#2a2420', w = 1.2) => s.append(sv('path', { d, fill: f, stroke: st, 'stroke-width': w, 'stroke-linejoin': 'round' }));
@@ -2586,10 +2626,11 @@ const ALLCOURSE = [
         ui: Task.mc({ opts: [{ t: 'Die Kriegsparteien verhandelten getrennt, Boten trugen die Entwürfe hin und her', ok: 1 }, { t: 'Eine Stadt war für so viele Gäste zu klein', fb: 'Platz war knapp, aber der Grund lag woanders: Wer wollte mit wem an einem Tisch sitzen?' }, { t: 'Der Kaiser wohnte in Münster, der Papst in Osnabrück', fb: 'Weder Kaiser noch Papst kamen selbst. Es verhandelten Gesandte.' }],
           ok: 'Rund 150 Gesandtschaften waren gekommen. Man stritt sogar darüber, wer zuerst durch eine Tür gehen durfte. Und doch gelang es: Am 24. Oktober 1648 wurde der Westfälische Friede unterzeichnet.' })
       },
-      { id: 'e2', pts: 2,
+      { id: 'e2', pts: 2, infoT: 'Neu', info: '<b>Lutheraner</b> folgten Luther, <b>Reformierte</b> den Schweizer Reformatoren Zwingli und Calvin.',
         q: 'Der Westfälische Friede ordnete das Reich und Europa neu. Was wurde 1648 vereinbart?',
         how: 'Rolle die Urkunde auf.',
         scene: ctx => {
+          ctx.hint('Prüfe jede Aussage: Glaubensfrieden, Gebiete, Rechte der Fürsten.');
           const s = board(ctx, 420, 200, 'Eine Urkunde rollt sich auf; nacheinander erscheinen Zeilen mit Siegeln');
           bg(s, 420, 200); const U = sv('rect', { x: 70, y: 24, width: 280, height: 0, fill: '#efe6cc', stroke: '#6b5434', 'stroke-width': 1.5 }), ro = sv('rect', { x: 62, y: 16, width: 296, height: 12, rx: 6, fill: '#c8b890', stroke: '#6b5434' }), ru = sv('rect', { x: 62, y: 20, width: 296, height: 12, rx: 6, fill: '#c8b890', stroke: '#6b5434' }); s.append(U, ro);
           const Z7 = ['Reformierte (Calvinisten) sind gleichberechtigt', 'Die Fürsten dürfen Bündnisse schließen', 'Die Niederlande und die Schweiz sind frei', 'Bayern behält Kurwürde und Oberpfalz', 'Streit um Glauben wird vor Gericht entschieden'];
@@ -2601,10 +2642,11 @@ const ALLCOURSE = [
           items: [{ t: 'Katholiken, Lutheraner und Reformierte sind im Reich gleichberechtigt', a: 0 }, { t: 'Jeder Untertan darf seinen Glauben frei wählen', a: 1 }, { t: 'Die Fürsten dürfen Bündnisse schließen, nur nicht gegen den Kaiser', a: 0 }, { t: 'Der Kaiser wird Alleinherrscher über das Reich', a: 1 }, { t: 'Die Niederlande und die Schweiz scheiden aus dem Reich aus', a: 0 }, { t: 'Bayern behält die Oberpfalz und die Kurwürde', a: 0 }],
           ok: 'Glaubensfreiheit für jeden Einzelnen brachte der Friede noch nicht; der Landesherr bestimmte weiter. Aber Glaubensstreit sollte nun nach Recht entschieden werden, nicht mehr mit Waffen. Die Fürsten wurden stärker, der Kaiser schwächer.' })
       },
-      { id: 'e3', pts: 2,
+      { id: 'e3', pts: 2, infoT: 'Neu', info: '<b>Diplomaten</b> verhandeln für ihr Land mit anderen Staaten.',
         q: 'Die Friedensverträge wurden auf Lateinisch verfasst, in der Sprache der Diplomaten. Gleich zu Beginn steht ein Gedanke, der bis heute Friedensschlüsse prägt. Was bedeuten die Wörter?',
         how: 'Tippe auf die Wörter der Urkunde.',
         scene: ctx => {
+          ctx.hint('Viele lateinische Wörter stecken in deutschen Wörtern: Pazifist, Amnestie.');
           const s = board(ctx, 420, 190, 'Ein lateinischer Vertragstext mit vier hervorgehobenen Wörtern; tippt man sie an, erscheint ihre Bedeutung');
           bg(s, 420, 190); fachMarke(s, 6, 6, 'Antike Wurzeln'); s.append(sv('rect', { x: 30, y: 34, width: 360, height: 120, rx: 6, fill: '#efe6cc', stroke: '#6b5434', 'stroke-width': 1.5 }));
           const W = [['INSTRUMENTUM', 70, 'instrumentum: Urkunde, Vertrag. Daher kommt unser Wort Instrument, ein Werkzeug.'], ['PACIS', 70, 'pax, pacis: Friede. Pax war bei den Römern die Göttin des Friedens. Daher kommen Pazifik und Pazifismus.'], ['PERPETUA', 116, 'perpetuus: immerwährend, ohne Ende. Der Friede sollte ewig gelten.'], ['OBLIVIO', 116, 'oblivio: das Vergessen. Was im Krieg geschah, soll nicht mehr vorgeworfen werden.'], ['AMNESTIA', 140, 'amnestia: ein griechisches Wort, „Nicht-Erinnern“. Daher kommt Amnestie: Straffreiheit für alle Taten des Krieges.']];
@@ -2618,10 +2660,11 @@ const ALLCOURSE = [
           pairs: [['pax', 'Friede'], ['perpetua', 'immerwährend'], ['oblivio', 'Vergessen'], ['amnestia', 'Straffreiheit für die Taten des Krieges']],
           ok: '„Immerwährendes Vergessen und Amnestie“: Damit Frieden möglich wird, verzichten beide Seiten darauf, Rache für das Vergangene zu nehmen. Die Wörter stammen aus Rom und Griechenland, die Idee gilt in Friedensverträgen bis heute.' })
       },
-      { id: 'e4', pts: 2,
+      { id: 'e4', pts: 2, infoT: 'Neu', info: 'Alle Begriffe dieser Folie sind dir in den Kästen „Neu“ und in den Lösungen schon begegnet.',
         q: 'Zum Schluss: Ordne die Daten und Begriffe des konfessionellen Zeitalters richtig zu.',
         how: 'Fahre über die Zeitleiste.',
         scene: ctx => {
+          ctx.hint('Lies jede Erklärung und suche ihr Schlüsselwort.');
           const s = board(ctx, 420, 170, 'Zeitleiste von 1500 bis 1660 mit den Ereignissen 1517, 1525, 1555, 1618 bis 1648');
           const X = zeitstrahl(s, { a: 1500, b: 1660, x0: 24, x1: 396, y: 120, ticks: [1500, 1550, 1600, 1650], cg: false });
           s.append(sv('rect', { x: X(1618), y: 92, width: X(1648) - X(1618), height: 14, fill: '#ff8a4c', opacity: 0.4 }));
