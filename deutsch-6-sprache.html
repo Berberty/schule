@@ -1822,6 +1822,9 @@ function cycleHero(host, items, cap, label) {
   if (REDUCED) return;
   const o = { t: 0, tick(dt) { this.t += dt; if (this.t > 2.8) { this.t = 0; k = (k + 1) % items.length; g.remove(); g = cycleBoard(s, items[k]); } } }; cur.objs.push(o); TICK.add(o);
 }
+/* Kachel als verschiebbare Gruppe */
+function kachel(s, t, c, o = {}) { const w = o.w || t.length * 8.4 + 22, g = sv('g'); g.append(sv('rect', { class: c === 'n' ? 'tile' : 'fill-' + c, x: 0, y: 0, width: w, height: 40, rx: 8 })); g.append(sv('text', { class: 't ' + (c === 'n' ? '' : 'ink'), x: w / 2, y: 25, 'text-anchor': 'middle', text: t })); s.append(g); g.w = w; g.zu = (x, y, a = 1) => { g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); g.setAttribute('opacity', a.toFixed(2)); }; return g; }
+const zw = (t, a, b) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))));
 
 
 let GRN = 0;
@@ -2231,6 +2234,14 @@ function antikSide(kleid, o = {}) {
   if (o.krone) head.append(P(o.krone, 'M-5.6 -6.4L-6.4 -12L-3.6 -9L-1.6 -12.8L.6 -9.2L2.8 -12.4L4.6 -8.6L5.6 -11.2L5.6 -6C1.6 -7.6 -2.4 -7.8 -5.6 -6.4Z'));
   if (o.kranz) for (let i = 0; i < 8; i++) { const x = -7.4 + i * 1.9, y = -7.6 - Math.sin(i / 7 * Math.PI) * 2;
     head.append(sv('ellipse', { cx: f(x), cy: f(y), rx: 1.4, ry: .6, transform: `rotate(${i % 2 ? 30 : -30} ${f(x)} ${f(y)})`, fill: o.kranz })); }
+  /* Theatermaske im Profil (o.maske = Farbe): Gesichtsplatte mit Augen- und Mundöffnung, Perücke über Scheitel und Hinterkopf */
+  if (o.maske) { const mc = typeof o.maske === 'string' ? o.maske : '#efe4cc', wc = o.hairC || '#3a2414';
+    head.append(P(wc, 'M-1 -10.6C-6.6 -11.4 -10.6 -7.4 -10.4 -1.6C-10.2 3.4 -9 7.6 -6.6 10.6C-5.4 8.4 -4.6 5.4 -3.8 2.4C-2.6 -1.6 -1.6 -5.4 1.2 -8.8C1.6 -9.6 .6 -10.4 -1 -10.6Z'),
+      P(mc, 'M.6 -10.2C3.6 -10.8 6 -9.2 6.6 -6C7 -4 6.8 -2.6 7.2 -1.4C7.8 .2 9.4 .6 9.6 1.6C9.6 2.4 8.4 2.6 7.6 2.8C8 4 8 5.4 7.6 6.6C7.4 8.4 6.6 9.8 4.8 10.4C3 10.8 1.4 10 .8 8.6C.2 4 .1 -3 .6 -10.2Z'),
+      P('rgba(6,10,36,.14)', 'M.8 8.6C.2 4 .1 -3 .6 -10.2C1.6 -10.4 2.4 -10.3 3 -10C1.6 -4 1.6 3 2.6 10.2C1.8 10 1.1 9.4 .8 8.6Z'),
+      sv('path', { d: 'M2.8 -4.4Q4.8 -5.6 6.4 -4.2', stroke: '#3a2a1e', 'stroke-width': .7, fill: 'none', 'stroke-linecap': 'round' }),
+      sv('ellipse', { cx: 4.9, cy: -2.6, rx: 1.15, ry: .8, fill: '#1a1210' }), sv('ellipse', { cx: 6.6, cy: 4.6, rx: 1.1, ry: 1.5, fill: '#2a1410' }),
+      P(wc, 'M-1 -10.6C1.6 -12 5 -11.6 6.6 -9.4C5 -10 2.6 -10.2 .6 -9.6Z')); }
   const pose0 = g.pose;
   g.pose = (p = {}) => {
     const J = pose0(p), H = J.H, KF = J.KF, KB = ik2(H, [p.ankleB ?? 1.3, -5.5], 23, 22.6, -1);
@@ -2242,6 +2253,17 @@ function antikSide(kleid, o = {}) {
     rockS.setAttribute('d', `M${pp(tB)}L${pp(at(H, -2, 3.6))}Q${pp(at(H, -3.4, -6))} ${pp(mB(.8, -2.4))}L${pp(hB)}Q${pp(cB)} ${pp(tB)}Z`);
     const bF = mF(.72, 7.4), bB = mB(.72, -8.6); borte.setAttribute('d', `M${pp(bB)}L${pp(bF)}L${pp(hF)}Q${pp([(hF[0] + hB[0]) / 2, (hF[1] + hB[1]) / 2 + 1.2])} ${pp(hB)}Z`);
     const g1 = at(H, 5.9, 4.6), g2 = at(H, -6.7, 4.6), g3 = at(H, -6.7, 7.4), g4 = at(H, 5.9, 7.4); guertel.setAttribute('d', `M${pp(g1)}L${pp(g2)}L${pp(g3)}L${pp(g4)}Z`);
+    /* Religion, Korrektur Sitzen: Liegt der Oberschenkel nach vorn (Sitzen, Hocken), fällt das Gewand über Gesäß und Oberschenkel bis über das Knie.
+       Sonst bliebe die Haut von Gesäß und Schenkeln unbedeckt. */
+    /* hier zeigt fw nach hinten (Blick der Figur nach +x); vw = wirklich vorn. Hinten an der Taille: tF, vorn: tB */
+    const vw = [-fw[0], -fw[1]];
+    const sitz = K => { const L = Math.hypot(K[0] - H[0], K[1] - H[1]), u = [(K[0] - H[0]) / L, (K[1] - H[1]) / L]; let n = [-u[1], u[0]]; if (n[1] < 0) n = [-n[0], -n[1]];
+      const q = (P0, a, b) => [P0[0] + u[0] * a + n[0] * b, P0[1] + u[1] * a + n[1] * b], bt = [H[0] - vw[0] * 9.6, H[1] - vw[1] * 9.6 + 8];
+      return { u, d: `M${pp(tF)}Q${pp([bt[0] - 1.5, bt[1] - 7])} ${pp(bt)}Q${pp(q(H, -1, 12))} ${pp(q(H, 6, 9.6))}L${pp(q(K, -2, 6.4))}Q${pp(q(K, 3, 7.4))} ${pp([K[0] + u[0] * 5.4 + 1.5, K[1] + 9])}L${pp([K[0] + u[0] * 5.4 + 4, K[1] + 7])}Q${pp(q(K, 6.4, -4))} ${pp(q(K, 1, -5.6))}L${pp(q(H, 3, -9.6))}L${pp([tB[0] + up[0] * 1.5, tB[1] + up[1] * 1.5])}Z`,
+        hem: `M${pp(q(K, -2, 6.4))}Q${pp(q(K, 3, 7.4))} ${pp([K[0] + u[0] * 5.4 + 1.5, K[1] + 9])}L${pp([K[0] + u[0] * 5.4 + 4, K[1] + 7])}L${pp([K[0] + u[0] * 5.4 + 4, K[1] + 5.4])}L${pp([K[0] + u[0] * 5.4 + 1.6, K[1] + 7.3])}Q${pp(q(K, 3, 5.8))} ${pp(q(K, -2, 4.8))}Z` }; };
+    const SF = sitz(KF), SB = sitz(KB), vor = Q => Q.u[0] * vw[0] + Q.u[1] * vw[1] > .3 && -(Q.u[0] * up[0] + Q.u[1] * up[1]) < .6;
+    if (vor(SF) || vor(SB)) { rock.setAttribute('d', SB.d + SF.d); borte.setAttribute('d', SB.hem + SF.hem);
+      rockS.setAttribute('d', `M${pp(tF)}Q${pp([H[0] - vw[0] * 9, H[1] - vw[1] * 9 + 6])} ${pp([H[0] + SF.u[0] * 4, H[1] + 8])}L${pp([H[0] + SF.u[0] * 4, H[1] + 4])}Z`); }
     if (umh) { const w = o.wehen || 0, S = J.S, A = [S[0] - 3, S[1] - 1], B2 = [H[0] - 9 - w * 14, -24 - w * 10], C2 = [H[0] - 2 - w * 8, -22 - w * 6];
       umh.setAttribute('d', `M${pp(A)}Q${pp([S[0] - 10 - w * 6, S[1] + 14])} ${pp(B2)}L${pp(C2)}Q${pp([S[0] - 2, S[1] + 22])} ${pp([S[0] + 2, S[1] + 1])}Z`);
       umhS.setAttribute('d', `M${pp(A)}Q${pp([S[0] - 10 - w * 6, S[1] + 14])} ${pp(B2)}L${pp([B2[0] + 3, B2[1] + .6])}Q${pp([S[0] - 6, S[1] + 14])} ${pp([S[0] - 1, S[1]])}Z`); }
@@ -3098,7 +3120,7 @@ function figurBauen(o, n) {
   const grau = o.frisur === 'grau', hc = o.haar || (grau ? '#d8d4cc' : '#4a2a14'), bart = o.bart ? (typeof o.bart === 'string' ? o.bart : hc) : null, h = o.h || 1;
   const haut = o.haut || HAUT[(n * 3 + 1) % HAUT.length], v = [[-3, 'locker', 0], [2, 0, 1], [0, 0, 0], [4, 'locker', 1], [-1, 0, 0], [3, 0, 'locker']][n % 6];
   if (o.seite) {
-    const g = antikSide(o.kleid || '#c8503a', { hair: o.frisur === 'lang' ? 'zopf' : undefined, hairC: hc, bart, helm: o.helm, umhang: o.umhang, krone: o.krone, kranz: o.kranz, skin: haut, wehen: o.wehen });
+    const g = antikSide(o.kleid || '#c8503a', { hair: o.frisur === 'lang' ? 'zopf' : undefined, hairC: hc, bart, helm: o.helm, umhang: o.umhang, krone: o.krone, kranz: o.kranz, skin: haut, wehen: o.wehen, maske: o.maske });
     g.pose(Object.assign({ head: [-2, 3, 0, 4, -3, 1][n % 6], sp: [[-2, -3, 5], [-1, -2, 6], [-3, -4, 4]][n % 3], ankleF: [-1.1, 1, -.4][n % 3], ankleB: [1.3, -.6, .8][n % 3] }, o.pose || {}));
     g.setAttribute('transform', `scale(${(.435 * h).toFixed(3)})`); return g;
   }
@@ -3181,6 +3203,71 @@ function trojaPferd(ctx) {
   return s;
 }
 
+/* ===== Einführungen (12.12.2026, „Selbst erarbeiten“) ===== */
+/* Futur II: Das Lesen ist zu einem Zeitpunkt in der Zukunft schon abgeschlossen */
+function futur2(ctx) {
+  const s = board(ctx, 420, 150, 'Zeitpfeil: Jetzt beginnt das Lesen, am Abend ist das Buch fertig, morgen früh ist die Prüfung.'), y = 88;
+  s.append(sv('line', { class: 'ax', x1: 20, y1: y, x2: 396, y2: y }), sv('path', { class: 'ah', d: `M404 ${y}l-10 -5v10z` }));
+  [[70, 'jetzt', 'y'], [250, 'heute Abend', 'dim'], [350, 'morgen früh', 'g']].forEach(([x, t, c]) => { s.append(sv('line', { class: 'ax', x1: x, y1: y - 8, x2: x, y2: y + 8 })); tx(s, x, y + 28, t, c + ' sm'); });
+  const bar = sv('rect', { class: 'fill-b', x: 70, y: y - 5, width: 0, height: 10, rx: 4 }); s.append(bar);
+  /* Buch: Seiten blättern, solange gelesen wird */
+  const B = sv('g'); B.innerHTML = '<rect x="-18" y="-14" width="36" height="26" rx="3" class="fill-b"/><path d="M0 -12V12" stroke="#0a1126" stroke-width="1.6"/><path class="bl" d="M0 -12Q8 -16 16 -12V10Q8 6 0 10Z" fill="#eef2fb"/>'; s.append(B);
+  const BL = B.querySelector('.bl'), ok = tx(s, 350, 42, '✓', 'g big'), fl = sv('path', { class: 'fill-g', d: 'M350 58V30l18 7l-18 7' }); s.append(fl);
+  tickOn(ctx, t => {
+    const z = RUHIG ? 6 : t % 9, w = zw(z, .4, 4.6), aus = zw(z, 8.2, 9), x = 70 + 180 * w;
+    bar.setAttribute('width', (180 * w).toFixed(1)); bar.setAttribute('opacity', (1 - aus).toFixed(2));
+    B.setAttribute('transform', `translate(${x.toFixed(1)} ${y - 30})`); B.setAttribute('opacity', (1 - aus).toFixed(2));
+    BL.setAttribute('transform', w > 0 && w < 1 && !RUHIG ? `scale(${Math.cos(z * 9).toFixed(2)} 1)` : '');
+    ok.setAttribute('opacity', (zw(z, 5.4, 6) * (1 - aus)).toFixed(2)); fl.setAttribute('opacity', 1);
+  });
+  return s;
+}
+/* Präpositionalobjekt: Lena wartet auf den Bus */
+function busKommt(ctx) {
+  const s = board(ctx, 420, 172, 'Lena wartet auf den Bus. Der Bus fährt an die Haltestelle.');
+  s.append(sv('line', { class: 'ax', x1: 10, y1: 96, x2: 410, y2: 96 }));
+  s.append(sv('path', { class: 'bk', d: 'M70 96V34' }), sv('circle', { class: 'fill-y', cx: 70, cy: 30, r: 13 })); tx(s, 70, 35, 'H', 'ink');
+  const BUS = sv('g'); BUS.innerHTML = '<rect x="0" y="0" width="130" height="50" rx="10" class="fill-b"/>' + [14, 44, 74].map(x => `<rect x="${x}" y="8" width="24" height="18" rx="3" fill="#0a1126" opacity=".6"/>`).join('') + '<rect x="104" y="8" width="18" height="34" rx="3" fill="#0a1126" opacity=".6"/><circle cx="28" cy="52" r="8" fill="#1e2440" stroke="#9aa7c7" stroke-width="2"/><circle cx="102" cy="52" r="8" fill="#1e2440" stroke="#9aa7c7" stroke-width="2"/>';
+  s.append(BUS);
+  const T = [['Lena', 'n'], ['wartet', 'y'], ['auf den Bus.', 'g']].map(([w, c]) => kachel(s, w, c)); let x = 210 - (T.reduce((a, g) => a + g.w, 0) + 16) / 2; let cx = 0; T.forEach(g => { g.zu(x, 116); cx = x + g.w / 2; x += g.w + 8; });
+  const lab = tx(s, 0, 168, '', 'g sm');
+  tickOn(ctx, t => {
+    const z = RUHIG ? 4 : t % 8, bx = lerp(430, 96, zw(z, .2, 3.4)) + lerp(0, -440, zw(z, 6, 7.6));
+    BUS.setAttribute('transform', `translate(${bx.toFixed(1)} 40)`);
+    if (ctx.fertig) { lab.textContent = 'Präpositionalobjekt · Worauf?'; lab.setAttribute('x', cx.toFixed(1)); }
+  });
+  return s;
+}
+/* Adverbiale wird zum Nebensatz */
+function advSatz(ctx) {
+  const s = board(ctx, 420, 150, 'Am Morgen flogen sie los. Als die Sonne aufging, flogen sie los.');
+  const A = kachel(s, 'Am Morgen', 'r'), N = kachel(s, 'Als die Sonne aufging,', 'r'), F = kachel(s, 'flogen', 'y'), S = kachel(s, 'sie', 'n'), L = kachel(s, 'los.', 'n');
+  const fr = tx(s, 0, 102, 'Wann?', 'r sm'), lab = tx(s, 0, 128, '', 'r sm'), y = 40, gap = 8;
+  tickOn(ctx, t => {
+    const z = RUHIG ? 4 : t % 9, m = zw(z, 2.4, 3.6) * (1 - zw(z, 8.2, 9)), wA = lerp(A.w, N.w, m), x0 = 210 - (wA + F.w + S.w + L.w + gap * 3) / 2;
+    A.zu(x0, y, 1 - m); N.zu(x0, y, m); let x = x0 + wA + gap; [F, S, L].forEach(g => { g.zu(x, y); x += g.w + gap; });
+    fr.setAttribute('x', (x0 + wA / 2).toFixed(1)); lab.setAttribute('x', (x0 + wA / 2).toFixed(1));
+    if (ctx.fertig) lab.textContent = m > .5 ? 'Adverbialsatz' : 'Adverbiale';
+  });
+  return s;
+}
+/* Relativsatz: „die“ weist zurück auf „Flügel“ */
+function relativ(ctx) {
+  const s = board(ctx, 420, 170, 'Dädalus baut Flügel, die aus Federn und Wachs bestehen. Ein Pfeil führt von die zurück zu Flügel.');
+  const D = kachel(s, 'Dädalus baut', 'n'), FL = kachel(s, 'Flügel,', 'b'), DI = kachel(s, 'die', 'y'), R = kachel(s, 'aus Federn und Wachs bestehen.', 'n');
+  const x1 = 210 - (D.w + FL.w + 8) / 2; D.zu(x1, 16); FL.zu(x1 + D.w + 8, 16);
+  const x2 = 210 - (DI.w + R.w + 8) / 2 + 30; DI.zu(x2, 96); R.zu(x2 + DI.w + 8, 96);
+  const a = [x2 + DI.w / 2, 92], b = [x1 + D.w + 8 + FL.w / 2, 60];
+  const bogen = sv('path', { class: 'bk y', d: `M${a[0]} ${a[1]}Q${a[0]} ${b[1] + 14} ${b[0]} ${b[1] + 6}`, fill: 'none', 'stroke-dasharray': 200, 'stroke-dashoffset': 200 }), spitze = sv('path', { class: 'ah', d: `M${b[0]} ${b[1]}l-6 9h12z`, style: 'fill:#ffc52e' });
+  s.append(bogen, spitze); const lab = tx(s, x2 + (DI.w + R.w + 8) / 2, 160, '', 'sm');
+  tickOn(ctx, t => {
+    const z = RUHIG ? 3 : t % 6, d = zw(z, .6, 2.2) * (1 - zw(z, 5.2, 6));
+    bogen.setAttribute('stroke-dashoffset', (200 * (1 - d)).toFixed(1)); spitze.setAttribute('opacity', d > .95 ? 1 : 0);
+    if (ctx.fertig) lab.textContent = 'Relativsatz';
+  });
+  return s;
+}
+
 const COURSE = [
   {
     block: 0, title: 'Aktiv und Passiv', sub: 'Genus Verbi',
@@ -3223,6 +3310,15 @@ const COURSE = [
     block: 0, title: 'Alle Zeitformen', sub: 'Tempus',
     steps: [
       {
+        id: 'b0', pts: 1, ein: 1,
+        q: 'Heute Abend ist das Buch ausgelesen, morgen früh ist die Buchvorstellung. Welcher Satz beschreibt das?',
+        scene: futur2,
+        ui: Task.mc({
+          opts: [{ t: 'Morgen früh werde ich das Buch gelesen haben.', ok: 1 }, { t: 'Morgen früh werde ich das Buch lesen.', fb: 'Dann finge das Lesen erst morgen an. Der Punkt sagt: Es ist schon vorher fertig.' }, { t: 'Morgen früh las ich das Buch.', fb: '„las“ blickt zurück. Morgen früh liegt aber in der Zukunft.' }],
+          ok: '„werde … gelesen haben“ blickt auf etwas, das zu einem Zeitpunkt in der Zukunft schon abgeschlossen ist. Diese Zeitform heißt Futur II, die einfache Zukunft „ich werde lesen“ Futur I.' }),
+        done: ctx => { ctx.fertig = 1; }
+      },
+      {
         id: 'b1', pts: 2,
         q: 'Vier Zeitformen von lesen. Ordne jedem Namen sein Beispiel zu.',
         how: 'Jedes Paar erscheint auf dem Zeitstrahl.',
@@ -3244,6 +3340,15 @@ const COURSE = [
           ok: '„Koch“ und „schön“ sagen, was jemand ist oder wird. Das Prädikativ ergänzt das Prädikat.' })
       },
       {
+        id: 'c2e', pts: 1, ein: 1,
+        q: 'Mit welcher Frage findest du „auf den Bus“?',
+        scene: busKommt,
+        ui: Task.mc({
+          opts: [{ t: 'Worauf wartet Lena?', ok: 1 }, { t: 'Wen wartet Lena?', fb: 'So fragt man nicht. „warten“ braucht immer ein „auf“.' }, { t: 'Wo wartet Lena?', fb: '„Wo?“ fragt nach dem Ort, etwa „an der Haltestelle“.' }],
+          ok: 'Das Verb „warten“ verlangt die Präposition „auf“, darum steckt sie schon in der Frage. Ein solches Objekt heißt Präpositionalobjekt. Fragt man dagegen „Wessen?“, ist es ein Genitivobjekt: Lena bedarf keiner Hilfe.' }),
+        done: ctx => { ctx.fertig = 1; }
+      },
+      {
         id: 'c2', pts: 2,
         q: 'Genitivobjekt oder Präpositionalobjekt?',
         scene: ctx => legend(ctx, [['g', 'Genitivobjekt', 'Wessen?'], ['b', 'Präpositionalobjekt', 'Worauf? Worüber? Woran?']], 'Genitivobjekt und Präpositionalobjekt'),
@@ -3256,6 +3361,15 @@ const COURSE = [
   {
     block: 2, title: 'Adverbialsätze', sub: 'Zeit, Grund, Zweck, Art',
     steps: [
+      {
+        id: 'd0', pts: 1, ein: 1,
+        q: 'Aus „Am Morgen“ wird „Als die Sonne aufging“. Was ist daraus geworden?',
+        scene: advSatz,
+        ui: Task.mc({
+          opts: [{ t: 'ein Nebensatz mit eigenem Verb', ok: 1 }, { t: 'ein zweiter Hauptsatz', fb: 'Er beginnt mit „als“, und das Verb „aufging“ steht am Ende: So sieht ein Nebensatz aus.' }, { t: 'ein Objekt', fb: 'Beide beantworten die Frage „Wann?“. Ein Objekt fragt „Wen?“ oder „Wem?“.' }],
+          ok: 'Beide sagen, wann es geschah. Übernimmt ein ganzer Nebensatz die Aufgabe einer Adverbiale, heißt er Adverbialsatz. Dieser hier nennt die Zeit: ein Temporalsatz.' }),
+        done: ctx => { ctx.fertig = 1; }
+      },
       {
         id: 'd1', pts: 2,
         q: 'Welche Subjunktion leitet welchen Adverbialsatz ein?',
@@ -3276,6 +3390,15 @@ const COURSE = [
   {
     block: 2, title: 'Relativsatz, Subjekt- und Objektsatz', sub: 'Gliedsätze',
     steps: [
+      {
+        id: 'e0', pts: 1, ein: 1,
+        q: 'Auf welches Wort weist „die“ zurück?',
+        scene: relativ,
+        ui: Task.mc({
+          opts: [{ t: 'auf „Flügel“', ok: 1 }, { t: 'auf „Dädalus“', fb: 'Dädalus besteht nicht aus Federn und Wachs.' }, { t: 'auf „Federn“', fb: '„Federn“ kommt erst danach. „die“ weist zurück.' }],
+          ok: '„die“ verbindet den Nebensatz mit dem Nomen davor und erklärt es näher: Welche Flügel? Die aus Federn und Wachs. Das Wort heißt Relativpronomen, der Nebensatz Relativsatz.' }),
+        done: ctx => { ctx.fertig = 1; }
+      },
       {
         id: 'e1', pts: 2,
         q: 'Welches Relativpronomen passt?',

@@ -1822,6 +1822,9 @@ function cycleHero(host, items, cap, label) {
   if (REDUCED) return;
   const o = { t: 0, tick(dt) { this.t += dt; if (this.t > 2.8) { this.t = 0; k = (k + 1) % items.length; g.remove(); g = cycleBoard(s, items[k]); } } }; cur.objs.push(o); TICK.add(o);
 }
+/* Kachel als verschiebbare Gruppe */
+function kachel(s, t, c, o = {}) { const w = o.w || t.length * 8.4 + 22, g = sv('g'); g.append(sv('rect', { class: c === 'n' ? 'tile' : 'fill-' + c, x: 0, y: 0, width: w, height: 40, rx: 8 })); g.append(sv('text', { class: 't ' + (c === 'n' ? '' : 'ink'), x: w / 2, y: 25, 'text-anchor': 'middle', text: t })); s.append(g); g.w = w; g.zu = (x, y, a = 1) => { g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); g.setAttribute('opacity', a.toFixed(2)); }; return g; }
+const zw = (t, a, b) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))));
 
 
 let GRN = 0;
@@ -3150,9 +3153,6 @@ const ROAD = [
   ['IV', 'Wörter bilden', s => { tile(s, 14, 44, 52, 30, 'Haus', 'w').setAttribute('style', 'font-size:13px'); tx(s, 76, 64, '+', ''); tile(s, 86, 44, 40, 30, 'Tür', 'y').setAttribute('style', 'font-size:13px'); tx(s, 136, 64, '=', ''); tx(s, 168, 64, 'die …', 'y sm'); }]];
 
 /* ===== Einführungen (12.12.2026, „Selbst erarbeiten“): jeder Begriff wird gezeigt, bevor er gebraucht wird ===== */
-/* Kachel als verschiebbare Gruppe */
-function kachel(s, t, c, o = {}) { const w = o.w || t.length * 8.4 + 22, g = sv('g'); g.append(sv('rect', { class: c === 'n' ? 'tile' : 'fill-' + c, x: 0, y: 0, width: w, height: 40, rx: 8 })); g.append(sv('text', { class: 't ' + (c === 'n' ? '' : 'ink'), x: w / 2, y: 25, 'text-anchor': 'middle', text: t })); s.append(g); g.w = w; g.zu = (x, y, a = 1) => { g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); g.setAttribute('opacity', a.toFixed(2)); }; return g; }
-const zw = (t, a, b) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))));
 
 /* Ariadne gibt Theseus den Faden; er geht ins Labyrinth (nach der griechischen Sage, eigene Darstellung) */
 function ariadne(ctx) {
@@ -3236,6 +3236,25 @@ function satzWaechst(ctx) {
   return s;
 }
 
+/* Zeitpfeil: ein Punkt läuft von früher nach später, an jeder Marke erscheint die Verbform */
+const ZEITEN = [[80, 'ich las', 'Präteritum', 'b'], [210, 'ich lese', 'Präsens', 'y'], [340, 'ich werde lesen', 'Futur', 'g']];
+function zeitLauf(ctx) {
+  const s = board(ctx, 420, 150, 'Zeitpfeil von früher nach später: ich las, ich lese, ich werde lesen'), y = 70;
+  s.append(sv('line', { class: 'ax', x1: 20, y1: y, x2: 396, y2: y }), sv('path', { class: 'ah', d: `M404 ${y}l-10 -5v10z` }));
+  tx(s, 20, y + 24, 'früher', 'dim sm', 'start'); tx(s, 404, y + 24, 'später', 'dim sm', 'end');
+  ZEITEN.forEach(([x]) => s.append(sv('line', { class: 'ax', x1: x, y1: y - 8, x2: x, y2: y + 8 })));
+  tx(s, 210, y + 24, 'jetzt', 'y sm');
+  const W = ZEITEN.map(([x, t, , c]) => tx(s, x, y - 22, t, c)), N = ZEITEN.map(([x, , n, c]) => tx(s, x, y + 50, '', c + ' sm'));
+  const P = sv('circle', { class: 'fill-y', cx: 20, cy: y, r: 7 }); s.append(P);
+  tickOn(ctx, t => {
+    const z = RUHIG ? 6 : t % 8, x = lerp(20, 396, zw(z, .3, 5.6)), aus = zw(z, 7.2, 8);
+    P.setAttribute('cx', x.toFixed(1)); P.setAttribute('opacity', (1 - aus).toFixed(2));
+    W.forEach((w, i) => w.setAttribute('opacity', ((x >= ZEITEN[i][0] - 4 ? 1 : 0) * (1 - aus)).toFixed(2)));
+    N.forEach((n, i) => { n.textContent = ctx.fertig ? ZEITEN[i][2] : ''; n.setAttribute('opacity', ((x >= ZEITEN[i][0] - 4 ? 1 : 0) * (1 - aus)).toFixed(2)); });
+  });
+  return s;
+}
+
 const COURSE = [
   /* ================= Wortarten und Formen ================= */
   {
@@ -3310,6 +3329,15 @@ const COURSE = [
   {
     block: 0, title: 'Verben und Zeitformen', sub: 'Tempora',
     steps: [
+      {
+        id: 'c0', pts: 1, ein: 1,
+        q: 'Der Punkt wandert durch die Zeit. Wann geschieht „ich werde lesen“?',
+        scene: zeitLauf,
+        ui: Task.mc({
+          opts: [{ t: 'später, in der Zukunft', ok: 1 }, { t: 'jetzt', fb: 'Jetzt heißt es „ich lese“.' }, { t: 'früher', fb: 'Früher heißt es „ich las“.' }],
+          ok: 'Das Verb zeigt die Zeit an. Diese Formen heißen Zeitformen (lateinisch Tempora): Präteritum für Vergangenes, Präsens für jetzt, Futur für später.' }),
+        done: ctx => { ctx.fertig = 1; }
+      },
       {
         id: 'c1', pts: 3,
         q: 'Fünf Zeitformen von lesen. Ordne jedem Namen sein Beispiel zu.',
