@@ -1777,6 +1777,8 @@ const XBFLAMME = (x, k) => `<path d="${flamePath(x, 297, 20 - 6 * k, 96 - 60 * k
 const XSCHALE = (x, y, r, inhalt) => `<path d="M${x - r} ${y}a${r} ${r * 0.5} 0 0 0 ${2 * r} 0z" fill="#f1f3f8" stroke="#b9c0cc" stroke-width="1.4"/>` + (inhalt ? `<path d="M${x - r * 0.8} ${y + 2}a${r * 0.8} ${r * 0.3} 0 0 0 ${1.6 * r} 0z" fill="${inhalt}" opacity=".8"/>` : '') + `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="3" fill="none" stroke="#b9c0cc"/>`;
 /* Dreifuß mit Drahtnetz, Oberkante bei y, Breite w */
 const XDREIFUSS = (x, y, w) => `<path d="M${x - w / 2 + 6} ${y}L${x - w / 2 - 4} 394M${x + w / 2 - 6} ${y}L${x + w / 2 + 4} 394M${x} ${y}V394" stroke="#7a8296" stroke-width="4"/><rect x="${x - w / 2 - 6}" y="${y - 4}" width="${w + 12}" height="6" rx="2" fill="#9aa2b4"/><path d="M${x - w / 2 + 4} ${y - 4}h${w - 8}" stroke="#d0d6e2" stroke-dasharray="2 2"/>`;
+/* Markierung für angetippte Geräte: m = XMARK(s); m(x, y, w, h) */
+const XMARK = s => { const r = sv('rect', { fill: 'rgba(255,197,46,.08)', stroke: '#ffc52e', 'stroke-width': 3, rx: 12, opacity: 0, style: 'pointer-events:none;transition:opacity .3s' }); s.append(r); return (x, y, w, h) => { [['x', x], ['y', y], ['width', w], ['height', h]].forEach(([k, v]) => r.setAttribute(k, v)); r.setAttribute('opacity', 1); s.append(r); }; };
 BLOCKS = ['Wie Chemiker arbeiten', 'Säuren und Basen', 'Redoxreaktionen', 'Ester, Fette, Seifen, Zucker'];
 
 /* ---------- Bausteine Chemie 10 ---------- */
@@ -1965,12 +1967,12 @@ const ALLCOURSE = [
         q: 'Eine Lösung mit c = 1 mol/L wird zweimal nacheinander 1 : 10 verdünnt: 1 mL Lösung und 9 mL Wasser. Welche Konzentration hat die letzte Lösung?',
         how: 'Verdünne zweimal.',
         scene: ctx => { const s = XBILD(ctx, 'Drei Reagenzgläser im Ständer: eine blaue Lösung wird zweimal eins zu zehn verdünnt', 130, 310), T = [];
-          xg(s, XRGST(100, 3, 160) + XL(360, 156, 'Messpipette', 474, 180, '1 mL') + `<path d="M476 150V300L482 316L488 300V150Z" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8"/><rect x="474" y="134" width="16" height="18" rx="4" fill="#4a6aa8"/>`);
+          xg(s, XRGST(100, 3, 160) + `<text x="14" y="150" font-size="12" fill="#aeb8d0">Messpipette: 1 mL in 9 mL Wasser</text>`);
           [100, 260, 420].forEach((x, i) => { const l = sv('path', { d: `M${x - 20} 296V370a20 20 0 0 0 40 0V296Z`, fill: '#2a6fd8', opacity: i ? 0.001 : 0.9, style: 'transition:opacity 1.2s' }); s.append(l); T.push(l);
             xg(s, `<path d="M${x - 20} 296V370a20 20 0 0 0 40 0V296Z" fill="#a8c8ff" opacity=".25"/>` + XRG(x, 220, 172, 44, 0, 'none') + `<text x="${x}" y="428" font-size="15" text-anchor="middle" fill="${i ? '#ffc52e' : '#dfe6f5'}">${i ? '?' : '1 mol/L'}</text>`); });
           [180, 340].forEach(x => xg(s, `<path d="M${x - 26} 260H${x + 20}" stroke="#8f9cc0" stroke-width="2.4"/><path d="M${x + 20} 254l10 6l-10 6z" fill="#8f9cc0"/><text x="${x}" y="246" font-size="13" fill="#aeb8d0" text-anchor="middle">1 : 10</text>`));
-          let k = 0;
-          sbtn(ctx, 'Verdünnen', b => { k++; T[k].setAttribute('opacity', (0.9 * Math.pow(0.1, k / 1.6)).toFixed(3)); ctx.cap(k === 1 ? '1 mL der ersten Lösung und 9 mL Wasser.' : '1 mL der zweiten Lösung und 9 mL Wasser.'); if (k === 2) b.disabled = true; }); return s; },
+          let k = 0; const pip = sv('g', { style: 'transition:transform .9s' }); s.append(pip); xg(pip, `<path d="M96 174V300L102 316L108 300V174Z" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8"/><rect x="94" y="160" width="16" height="16" rx="4" fill="#4a6aa8"/><rect x="98" y="262" width="8" height="40" fill="#2a6fd8" opacity="0" class="pf"/>`); pip.setAttribute('opacity', 0);
+          sbtn(ctx, 'Verdünnen', b => { k++; const pf = pip.querySelector('.pf'); pip.setAttribute('opacity', 1); pip.style.transform = `translate(${(k - 1) * 160 - 2}px,0)`; pf.setAttribute('opacity', 0.9 * Math.pow(0.1, (k - 1) / 1.6)); ctx.later(() => { pip.style.transform = `translate(${k * 160 - 2}px,0)`; }, REDUCED ? 0 : 1000); ctx.later(() => { pf.setAttribute('opacity', 0); pip.setAttribute('opacity', 0); }, REDUCED ? 0 : 2100); const kk = k; ctx.later(() => T[kk].setAttribute('opacity', (0.9 * Math.pow(0.1, kk / 1.6)).toFixed(3)), REDUCED ? 0 : 1300); ctx.cap(k === 1 ? '1 mL der ersten Lösung und 9 mL Wasser.' : '1 mL der zweiten Lösung und 9 mL Wasser.'); if (k === 2) b.disabled = true; }); return s; },
         ui: Task.num({ sym: '<i>c</i>', post: 'mol/L', v: 0.01, tol: 0.0005, nopm: true, diag: v => Math.abs(v - 0.1) < 0.001 ? 'Das ist die Konzentration nach der ersten Verdünnung.' : Math.abs(v - 0.05) < 0.001 ? 'Zweimal 1 : 10 ergibt 1 : 100, nicht 1 : 20.' : null,
           ok: `1 : 10 und noch einmal 1 : 10 ergibt 1 : 100: ${Z(`${FR('1 mol/L', '100')} = 0,01 mol/L`)}. So stellt man sehr verdünnte Lösungen genau her.` })
       }
@@ -1995,13 +1997,16 @@ const ALLCOURSE = [
       {
         id: 'a2', pts: 2,
         q: '20 g Zucker werden in 180 g Wasser gelöst. Wie groß ist der Massenanteil des Zuckers an der gesamten Lösung?',
-        scene: ctx => { const s = XBILD(ctx, 'Drei Waagen: 20 g Zucker im Wägeschälchen, 180 g Wasser im Becherglas, 200 g Zuckerlösung', 170, 270);
-          let m = XWAAGE(86, '20,0') + `<path d="M56 366l6 -14h48l6 14z" fill="#e8ecf4" stroke="#9aa2b4"/>`;
-          [[0, 0], [1, 0], [2, 0], [0.5, 1], [1.5, 1], [1, 2]].forEach(([c, r]) => { m += `<rect x="${64 + c * 16}" y="${338 - r * 15}" width="14" height="14" rx="2" fill="#eef2fb" stroke="#9aa7c7"/>`; });
-          m += XWAAGE(260, '180,0') + XBECHER(218, 268, 84, 98, 0.62, '#7fb0ff') + XWAAGE(434, '200,0') + XBECHER(392, 268, 84, 98, 0.66, '#a8c8ff')
-            + `<text x="173" y="320" font-size="26" fill="#dfe6f5" text-anchor="middle">+</text><text x="347" y="320" font-size="26" fill="#dfe6f5" text-anchor="middle">=</text>`
-            + `<text x="86" y="428" font-size="13" fill="#dfe6f5" text-anchor="middle">20 g Zucker</text><text x="260" y="428" font-size="13" fill="#dfe6f5" text-anchor="middle">180 g Wasser</text><text x="434" y="428" font-size="13" fill="#ffc52e" text-anchor="middle">200 g Lösung</text>`;
-          xg(s, m); return s; },
+        scene: ctx => { const s = XBILD(ctx, 'Becherglas mit 180 g Wasser auf einer Digitalwaage, daneben 20 g Zucker im Wägeschälchen', 110, 330);
+          xg(s, `<rect x="160" y="334" width="240" height="60" rx="8" fill="url(#x-ru)" stroke="#8a93a6"/><rect x="180" y="320" width="200" height="14" rx="3" fill="#c8ccd6" stroke="#8a93a6"/><rect x="220" y="346" width="130" height="34" rx="3" fill="#1b2414"/><path d="M40 394l8 -18h72l8 18z" fill="#e8ecf4" stroke="#9aa2b4"/>`
+            + XL(420, 300, 'Digitalwaage', 400, 350) + XL(30, 300, 'Wägeschälchen', 70, 380, '20 g Zucker', 1));
+          const bg = xg(s, ''), disp = tx(s, 340, 372, '', 'g', 'end'); disp.setAttribute('style', 'font:700 20px var(--f-mono)');
+          const W = [[0, 0], [1, 0], [2, 0], [3, 0], [0.5, 1], [1.5, 1], [2.5, 1], [1, 2], [2, 2], [1.5, 3]].map(([c, r]) => { const e = sv('rect', { x: 52 + c * 17, y: 360 - r * 17, width: 15, height: 15, rx: 2, fill: '#eef2fb', stroke: '#9aa7c7', style: 'transition:transform 1s, opacity 1.5s' }); s.append(e); return e; });
+          let m = 180, k = 0; const z = () => { bg.innerHTML = XBECHER(210, 196, 140, 124, 0.62 + 0.04 * k, XMIX('#7fb0ff', '#a8c8ff', k)) + XL(420, 220, 'Becherglas', 352, 240, k ? 'Zuckerlösung' : 'Wasser'); disp.textContent = dn(m, 1).replace('.', ',') + ' g'; }; z();
+          sbtn(ctx, 'Zucker hineingeben', b => { b.disabled = true; W.forEach((e, i) => { e.style.transform = `translate(${200 + (i % 4) * 4}px,${-60 + (i % 3) * 8}px)`; });
+            ctx.later(() => { m = 200; W.forEach(e => e.style.opacity = 0); z(); }, REDUCED ? 50 : 1100);
+            ctx.later(() => { k = 1; z(); ctx.cap('Der Zucker löst sich. Die Waage zeigt 200 g: Masse der Lösung = Masse des Zuckers + Masse des Wassers.'); }, REDUCED ? 60 : 2600); });
+          return s; },
         ui: Task.num({ sym: '<i>w</i>', post: '%', v: 10, tol: 0.05, nopm: true, diag: v => Math.abs(v - 11.1) < 0.2 ? 'Bezogen wird auf die ganze Lösung, also 200 g.' : null,
           ok: `${Z(`<i>w</i> = ${FR('20 g', '200 g')} = 0,1 = 10 %`)}.` })
       },
@@ -2022,7 +2027,7 @@ const ALLCOURSE = [
         scene: ctx => { const s = XBILD(ctx, 'Waage mit 5 g Kochsalz im Wägeschälchen und ein Messkolben mit 250 mL', 90, 350);
           xg(s, XWAAGE(120, '5,00') + `<path d="M90 366l6 -14h48l6 14z" fill="#e8ecf4" stroke="#9aa2b4"/><path d="M100 352q20 -18 40 0z" fill="#eef2fb"/>` + XL(60, 300, 'Wägeschälchen', 100, 352, '5 g Kochsalz', 1) + XL(60, 420, 'Waage', 90, 388, '', 1));
           const k = kolben(s, 360, 394 - 70 - Math.sqrt(64 * 64 - 64) - 64, 64, '#7fb0ff', 1); xg(s, XL(300, 200, 'Eichmarke', 352, 222) + XL(290, 300, 'Messkolben', 300, 330, '250 mL'));
-          tap(k, () => ctx.cap('250 mL = 0,25 L'), 'Messkolben'); return s; },
+          const mk = XMARK(s); tap(k, () => { mk(290, 180, 140, 216); ctx.cap('250 mL = 0,25 L'); }, 'Messkolben'); return s; },
         ui: Task.num({ sym: 'β', post: 'g/L', v: 20, tol: 0.1, nopm: true, diag: v => Math.abs(v - 0.02) < 0.001 ? 'Das Volumen gehört in Liter: 250 mL = 0,25 L.' : Math.abs(v - 1.25) < 0.01 ? 'Masse durch Volumen: 5 g geteilt durch 0,25 L.' : null,
           ok: `${Z(`β = ${FR('5 g', '0,25 L')} = 20 g/L`)}. Anders als die Stoffmengenkonzentration zählt β Gramm, nicht Teilchen.` })
       },
@@ -3766,8 +3771,8 @@ const ALLCOURSE = [
         q: 'Glucose reduziert Fehling-Lösung, Saccharose nicht. Warum?',
         how: 'Tippe auf ein Reagenzglas.',
         scene: ctx => { const s = XBILD(ctx, 'Fehling-Probe in zwei Reagenzgläsern im Ständer: mit Glucose ziegelrot, mit Saccharose blau', 130, 310);
-          xg(s, XRGST(160, 2, 200));
-          [[160, '#b8461e', 0.9, 'Glucose', 'Ein Teil der Ringe öffnet sich: Eine Aldehydgruppe –CHO liegt frei.'], [360, '#3a8fd8', 0.6, 'Saccharose', 'Hier bleibt jeder Ring geschlossen.']].forEach(([x, c, op, n, t]) => { const g = sv('g', {}); g.append(sv('rect', { x: x - 50, y: 210, width: 100, height: 186, fill: 'transparent' })); xg(g, XRG(x, 220, 172, 46, 0.55, c, op) + `<text x="${x}" y="428" font-size="14" fill="#dfe6f5" text-anchor="middle">${n}</text>`); s.append(g); tap(g, () => ctx.cap(t), n); }); return s; },
+          xg(s, XRGST(160, 2, 200)); const mk = XMARK(s);
+          [[160, '#b8461e', 0.9, 'Glucose', 'Ein Teil der Ringe öffnet sich: Eine Aldehydgruppe –CHO liegt frei.'], [360, '#3a8fd8', 0.6, 'Saccharose', 'Hier bleibt jeder Ring geschlossen.']].forEach(([x, c, op, n, t]) => { const g = sv('g', {}); g.append(sv('rect', { x: x - 50, y: 210, width: 100, height: 186, fill: 'transparent' })); xg(g, XRG(x, 220, 172, 46, 0.55, c, op) + `<text x="${x}" y="428" font-size="14" fill="#dfe6f5" text-anchor="middle">${n}</text>`); s.append(g); tap(g, () => { mk(x - 50, 206, 100, 232); ctx.cap(t); }, n); }); return s; },
         ui: Task.mc({ opts: [{ t: 'In Saccharose sind die reaktiven Gruppen beider Bausteine verbunden; es gibt keine offene Aldehydgruppe.', ok: 1 }, { t: 'Saccharose ist nicht süß.', fb: 'Der Geschmack sagt nichts über die Reaktion.' }, { t: 'Saccharose löst sich nicht in Wasser.', fb: 'Haushaltszucker löst sich sehr gut.' }],
           ok: 'Im Wasser öffnet sich ein kleiner Teil der Glucose-Ringe zur Kette mit Aldehydgruppe. Bei Saccharose ist das blockiert.' })
       },
