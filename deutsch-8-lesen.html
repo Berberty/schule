@@ -1822,6 +1822,9 @@ function cycleHero(host, items, cap, label) {
   if (REDUCED) return;
   const o = { t: 0, tick(dt) { this.t += dt; if (this.t > 2.8) { this.t = 0; k = (k + 1) % items.length; g.remove(); g = cycleBoard(s, items[k]); } } }; cur.objs.push(o); TICK.add(o);
 }
+/* Kachel als verschiebbare Gruppe */
+function kachel(s, t, c, o = {}) { const w = o.w || t.length * 8.4 + 22, g = sv('g'); g.append(sv('rect', { class: c === 'n' ? 'tile' : 'fill-' + c, x: 0, y: 0, width: w, height: 40, rx: 8 })); g.append(sv('text', { class: 't ' + (c === 'n' ? '' : 'ink'), x: w / 2, y: 25, 'text-anchor': 'middle', text: t })); s.append(g); g.w = w; g.zu = (x, y, a = 1) => { g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); g.setAttribute('opacity', a.toFixed(2)); }; return g; }
+const zw = (t, a, b) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))));
 
 
 let GRN = 0;
@@ -3202,10 +3205,78 @@ function distichon(ctx) {
   return s;
 }
 function lorbeerZweig(x, y) { return `<g transform="translate(${x} ${y})"><path d="M0 0C2 -24 -2 -48 4 -70M2 -40C9 -46 15 -50 19 -58M1 -26C-6 -32 -12 -34 -16 -42" stroke="#5a4028" stroke-width="2.4" fill="none" stroke-linecap="round"/>${Array.from({ length: 24 }, (_, i) => { const a = i * 2.39, r = 6 + (i % 5) * 4.4, cx = 2 + Math.cos(a) * r, cy = -56 + Math.sin(a) * r * .75; return `<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="5.4" ry="2.1" transform="rotate(${(a * 57) % 180 - 90} ${cx.toFixed(1)} ${cy.toFixed(1)})" fill="${i % 3 ? '#4a7a3a' : '#6a9a4a'}"/>`; }).join('')}</g>`; }
+/* ===== Einführungen (12.12.2026, „Selbst erarbeiten“) ===== */
+/* Charakterisierung: gesagt oder gezeigt? Die Tasche wandert die Treppe hinauf. */
+function treppe(ctx) {
+  const s = board(ctx, 420, 196, 'Zwei Sätze über Mara. Oben: Mara war hilfsbereit. Unten: Mara trug der alten Nachbarin die Tasche bis in den vierten Stock. Daneben wandert eine Tasche eine Treppe hinauf.');
+  const A = kachel(s, 'Mara war hilfsbereit.', 'n', { w: 250 }); A.zu(14, 14);
+  const B = sv('g'); B.innerHTML = '<rect width="250" height="76" rx="8" class="tile"/>'; s.append(B);
+  ['Mara trug der alten Nachbarin', 'die Tasche bis in den', 'vierten Stock.'].forEach((z, i) => tx(B, 125, 26 + i * 20, z, ''));
+  B.setAttribute('transform', 'translate(14 70)');
+  const ST = sv('path', { class: 'bk', fill: 'none', d: 'M282 170' + Array.from({ length: 4 }, (_, i) => `h28v-30`).join('') + 'h22' }); s.append(ST);
+  [0, 1, 2, 3].forEach(i => tx(s, 404, 164 - i * 30, String(i + 1), 'dim sm'));
+  const T = sv('g'); T.innerHTML = '<path d="M-8 -14Q0 -24 8 -14" stroke="#ffc52e" stroke-width="2.4" fill="none"/><rect x="-11" y="-14" width="22" height="16" rx="3" class="fill-y"/>'; s.append(T);
+  const LA = tx(s, 270, 40, '', 'b sm', 'start'), LB = tx(s, 139, 166, '', 'g sm');
+  tickOn(ctx, t => {
+    const z = RUHIG ? 6 : t % 8, p = zw(z, .6, 6), k = Math.min(3.999, p * 4), i = Math.floor(k), f = k - i;
+    const x = 296 + i * 28 + Math.min(1, f * 2) * 28, y = 168 - i * 30 - Math.max(0, f * 2 - 1) * 30 - (RUHIG ? 0 : Math.abs(Math.sin(z * 8)) * 2);
+    T.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); T.setAttribute('opacity', (1 - zw(z, 7.2, 8)).toFixed(2));
+    if (ctx.fertig) { LA.textContent = '← direkt: gesagt'; LB.textContent = 'indirekt: gezeigt'; }
+  });
+  return s;
+}
+/* Nachricht, Kommentar, Glosse zum selben Schneefall */
+const NKG = [['Seit Montag sind in Bergen 40 cm Schnee gefallen.', 'Nachricht', 'b'], ['Die Gemeinde hätte früher räumen müssen.', 'Kommentar', 'y'], ['Endlich erfährt die Schneeschaufel, wozu sie im Keller wohnt.', 'Glosse', 'g']];
+function zeitung(ctx) {
+  const s = board(ctx, 420, 196, 'Drei Zeitungsausschnitte zum selben Schneefall: Seit Montag sind in Bergen 40 cm Schnee gefallen. Die Gemeinde hätte früher räumen müssen. Endlich erfährt die Schneeschaufel, wozu sie im Keller wohnt.');
+  const F = [...Array(14)].map((_, i) => { const c = sv('circle', { r: 1.6 + (i % 3) * .6, fill: '#eef2fb', opacity: .5 }); s.append(c); return c; });
+  const K = NKG.map(([t, n, c], i) => { const g = sv('g'); g.innerHTML = `<rect width="392" height="50" rx="6" fill="#eef2fb"/><rect width="6" height="50" rx="3" class="fill-${c}"/>`; const tt = sv('text', { x: 18, y: 30, style: 'font:500 13px var(--f-body);fill:#1b2033' }); tt.textContent = t; g.append(tt); const l = sv('text', { x: 384, y: 14, 'text-anchor': 'end', style: 'font:700 10px var(--f-body);fill:#5a6080' }); g.append(l); s.append(g); return [g, l]; });
+  tickOn(ctx, t => {
+    const z = RUHIG ? 5 : t % 10;
+    F.forEach((c, i) => { c.setAttribute('cx', ((i * 31 + Math.sin(t + i) * 8) % 420).toFixed(1)); c.setAttribute('cy', (RUHIG ? i * 13 : (t * (14 + i % 4 * 4) + i * 23) % 196).toFixed(1)); });
+    K.forEach(([g, l], i) => { const e = zw(z, .3 + i * 1.3, .9 + i * 1.3) * (1 - zw(z, 9.2, 10)); g.setAttribute('transform', `translate(${(14 + 40 * (1 - e)).toFixed(1)} ${12 + i * 60})`); g.setAttribute('opacity', e.toFixed(2)); l.textContent = ctx.fertig ? NKG[i][1] : ''; });
+  });
+  return s;
+}
+/* Einstellungsgrößen: Die Kamera fährt heran */
+function kamera(ctx) {
+  const s = svgEl(ctx, 360, 180, 'Film: Eine Frau steht auf einer Wiese vor Bergen. Die Kamera fährt heran: erst die ganze Landschaft, dann Kopf und Schultern, zuletzt nur das Auge.'); const k = s.id0;
+  s.innerHTML = `<defs>${lin(k + 'hi', [[0, '#7aaae0'], [1, '#e4eef6']])}<clipPath id="${k}cl"><rect width="360" height="180"/></clipPath></defs>
+    <g clip-path="url(#${k}cl)"><g class="welt"><rect x="-200" y="-200" width="760" height="560" fill="url(#${k}hi)"/>
+      <path d="M-40 120L40 50L90 86L150 30L210 80L260 40L330 92L400 60V140H-40Z" fill="#8a96a8"/><path d="M150 30L136 46L144 50L156 44L164 42Z M40 50L30 60L46 62Z M260 40L250 52L268 54Z" fill="#f4f6fa"/>
+      <path d="M-40 128Q100 110 400 124V260H-40Z" fill="#7aa04a"/><path d="M-40 150Q160 138 400 152V260H-40Z" fill="#8ab05a"/>
+      ${[[30, 150], [70, 146], [300, 152], [336, 148]].map(([x, y]) => `<path d="M${x} ${y}v-18" stroke="#5a3a1a" stroke-width="2"/><ellipse cx="${x}" cy="${y - 24}" rx="9" ry="12" fill="#3a6a2a"/>`).join('')}
+      <g transform="translate(180 162) scale(1.8)">${figur({ seite: 1, kleid: '#c8503a', haar: '#5a3418', frisur: 'lang', pose: { head: 2 } })}</g></g></g>
+    <g stroke="#eef2fb" stroke-width="2.4" fill="none"><path d="M12 30V12H30M330 12H348V30M348 150V168H330M30 168H12V150"/></g>
+    <circle cx="28" cy="28" r="4" fill="#e0303a" class="rec"/><text x="38" y="32" style="font:700 10px var(--f-body);fill:#eef2fb">REC</text>
+    <g transform="translate(180 158)"><rect x="-56" y="-12" width="112" height="20" rx="10" fill="#0a1126" opacity=".75" class="lb"/><text class="nm" y="3" text-anchor="middle" style="font:600 12px var(--f-body);fill:#ffc52e"></text></g>`;
+  const W = Q(s, '.welt'), NM = Q(s, '.nm'), LB = Q(s, '.lb'), REC = Q(s, '.rec');
+  /* Ziele: Totale, Kopf und Schultern, Auge (Bildmitte 180/90) */
+  const Z = [[180, 100, 1], [182, 97, 5.2], [185.5, 88.5, 17]];
+  tickOn(ctx, t => {
+    const z = RUHIG ? 6 : t % 11, a = zw(z, 2, 3.6), b = zw(z, 5.6, 7.2), r = zw(z, 9.8, 11), st = z < 2.8 ? 0 : z < 6.4 ? 1 : 2;
+    let [cx, cy, sc] = Z[0]; const mix = (P, Q2, u) => P.map((v, i) => lerp(v, Q2[i], u));
+    [cx, cy, sc] = mix(mix(mix(Z[0], Z[1], a), Z[2], b), Z[0], r);
+    W.setAttribute('transform', `translate(180 90) scale(${sc.toFixed(3)}) translate(${(-cx).toFixed(2)} ${(-cy).toFixed(2)})`);
+    REC.setAttribute('opacity', RUHIG || (t % 1.2) < .7 ? 1 : 0);
+    const on = ctx.fertig && r < .5; NM.textContent = on ? ['Totale', 'Nahaufnahme', 'Detail'][st] : ''; LB.setAttribute('opacity', on ? .75 : 0);
+  });
+  return s;
+}
+
 const COURSE = [
   {
     block: 0, title: 'Eine Figur charakterisieren', sub: 'Kurzprosa',
     steps: [
+      {
+        id: 'b0', pts: 1, ein: 1,
+        q: 'Beide Sätze zeigen: Mara ist hilfsbereit. In welchem musst du das selbst erschließen?',
+        scene: treppe,
+        ui: Task.mc({
+          opts: [{ t: 'Mara trug der alten Nachbarin die Tasche bis in den vierten Stock.', ok: 1 }, { t: 'Mara war hilfsbereit.', fb: 'Hier spricht der Text die Eigenschaft aus. Du musst nichts erschließen.' }],
+          ok: 'Nennt der Text eine Eigenschaft ausdrücklich, ist das direkte Charakterisierung. Zeigt er sie durch Handeln, Sprechen oder Aussehen, und du schließt daraus, ist es indirekte Charakterisierung.' }),
+        done: ctx => { ctx.fertig = 1; }
+      },
       {
         id: 'b1', pts: 2,
         q: 'Direkte oder indirekte Charakterisierung?',
@@ -3291,6 +3362,15 @@ const COURSE = [
     block: 3, title: 'Nachricht, Kommentar, Glosse', sub: 'Journalistische Texte',
     steps: [
       {
+        id: 'a0', pts: 1, ein: 1,
+        q: 'Drei Zeitungstexte zum selben Schneefall. Welcher informiert nur, ohne zu bewerten?',
+        scene: zeitung,
+        ui: Task.mc({
+          opts: [{ t: 'Seit Montag sind in Bergen 40 cm Schnee gefallen.', ok: 1 }, { t: 'Die Gemeinde hätte früher räumen müssen.', fb: '„hätte … müssen“ ist ein Urteil.' }, { t: 'Endlich erfährt die Schneeschaufel, wozu sie im Keller wohnt.', fb: 'Das ist witzig gemeint, also nicht nur sachlich.' }],
+          ok: 'Die Nachricht informiert sachlich. Der Kommentar bewertet und begründet seine Meinung. Die Glosse spottet mit Witz und Übertreibung. Alle drei findest du in derselben Zeitung.' }),
+        done: ctx => { ctx.fertig = 1; }
+      },
+      {
         id: 'a1', pts: 2,
         q: 'Aus welcher Textsorte stammt der Satz?',
         scene: null,
@@ -3332,6 +3412,15 @@ const COURSE = [
   {
     block: 5, title: 'Filmsprache', sub: 'Einstellungen und Perspektiven',
     steps: [
+      {
+        id: 'd0', pts: 1, ein: 1,
+        q: 'Die Kamera fährt heran. Was verändert sich?',
+        scene: kamera,
+        ui: Task.mc({
+          opts: [{ t: 'Man sieht weniger Umgebung und mehr vom Gesicht.', ok: 1 }, { t: 'Die Frau bewegt sich auf die Kamera zu.', fb: 'Die Frau steht still. Nur der Bildausschnitt ändert sich.' }, { t: 'Es wird Nacht.', fb: 'Das Licht bleibt gleich. Achte auf den Ausschnitt.' }],
+          ok: 'Wie viel ein Bild zeigt, nennt man Einstellungsgröße: Die Totale zeigt den ganzen Schauplatz, die Nahaufnahme Kopf und Schultern, das Detail nur einen kleinen Ausschnitt.' }),
+        done: ctx => { ctx.fertig = 1; }
+      },
       {
         id: 'd1', pts: 2,
         q: 'Welche Einstellungsgröße zeigt was?',
