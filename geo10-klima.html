@@ -2590,20 +2590,53 @@ class Gletscher {
     for (let i = 0; i < 18; i++) { const x = q() * 420, y = 150 + q() * 90, s = (y - 120) / 60; P.append(sv('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: (6 + q() * 10) * s, ry: (1.6 + q() * 2) * s, fill: '#8a9a5a', 'fill-opacity': .55 })); }
     for (let i = 0; i < 120; i++) { const y = 132 + Math.pow(q(), .7) * 116, s = (y - 120) / 50, x = q() * 420, r = (.5 + q() * 1.4) * s; P.append(sv('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: r.toFixed(1), ry: (r * .6).toFixed(1), fill: '#5f584e' }), sv('ellipse', { cx: (x - r * .2).toFixed(1), cy: (y - r * .2).toFixed(1), rx: (r * .9).toFixed(1), ry: (r * .5).toFixed(1), fill: q() < .5 ? '#d6d0c4' : '#b8b0a2' })); }
     if (alt) {
-      // Gletscher um 1900: steigt zum Wandfuß an, Firn oben, Eis unten, gelappte Stirn mit Eiswand, Querspalten an steileren Stellen, Seitenmoränen
-      const front = [[20, 162], [56, 176], [90, 170], [124, 186], [168, 182], [204, 196], [246, 188], [282, 194], [318, 178], [352, 182], [384, 164], [410, 150]];
-      const fp = gratPunkte(front, q, 5, 3);
-      const eis = 'M10 124Q120 112 220 116Q320 112 414 122L410 150' + fp.slice().reverse().map(([x, y]) => `L${x.toFixed(1)} ${y.toFixed(1)}`).join('') + 'Z';
-      P.append(sv('path', { d: eis, fill: ART.lin(svg, 'gleis', [[0, '#ffffff'], [.45, '#f2f4f6'], [.8, '#dde2e6'], [1, '#c4ccd2']]) }), ART.tex(svg, eis, 'schnee', .3));
-      P.append(sv('path', { d: 'M250 116Q330 112 414 122L410 150' + fp.filter(([x]) => x > 250).reverse().map(([x, y]) => `L${x.toFixed(1)} ${y.toFixed(1)}`).join('') + 'Q300 150 250 116Z', fill: '#4a6a8a', 'fill-opacity': .1 }));
-      // Eisstirn: dunklere, bläuliche Eiswand unter der Oberfläche
-      P.append(sv('path', { d: 'M' + fp.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L') + 'L' + fp.slice().reverse().map(([x, y]) => `${x.toFixed(1)} ${(y + 4 + (y - 140) * .12).toFixed(1)}`).join('L') + 'Z', fill: '#8a98a4' }));
-      P.append(sv('path', { d: 'M' + fp.map(([x, y]) => `${x.toFixed(1)} ${(y + 5 + (y - 140) * .12).toFixed(1)}`).join('L'), stroke: '#6f685e', 'stroke-width': 2.4, fill: 'none', 'stroke-dasharray': '2 1.4' }));
-      fp.forEach(([x, y], i) => { if (i % 3) return; for (let s = 0; s < 6; s++) P.append(sv('path', { d: `M${(x + s * 1.6).toFixed(1)} ${y.toFixed(1)}v${(3 + (y - 140) * .1).toFixed(1)}`, stroke: '#6a7884', 'stroke-width': .5 })); });
-      [[60, 50], [130, 120], [210, 200], [290, 282], [360, 352]].forEach(([a, b]) => P.append(sv('path', { d: `M${a} 122Q${(a + b) / 2 + 6} 150 ${b} 182`, stroke: '#b8c2ca', 'stroke-width': .8, fill: 'none', 'stroke-opacity': .8 })));
-      for (let i = 0; i < 40; i++) { const t = q(), xx = 30 + t * 360, yb = 126 + Math.pow(q(), 1.6) * 40, w = 3 + q() * 7 * (yb - 110) / 30; if (yb > 172) continue; P.append(sv('path', { d: `M${(xx - w).toFixed(1)} ${yb.toFixed(1)}q${w.toFixed(1)} ${(2 + q() * 2).toFixed(1)} ${(2 * w).toFixed(1)} ${((q() - .5) * 2).toFixed(1)}`, stroke: '#4a5a6a', 'stroke-width': .7 + (yb - 120) / 50, fill: 'none', 'stroke-opacity': .65 })); }
-      P.append(sv('path', { d: 'M12 126Q6 150 20 164', stroke: '#7a7266', 'stroke-width': 3, fill: 'none' }), sv('path', { d: 'M412 124Q416 140 410 152', stroke: '#7a7266', 'stroke-width': 3, fill: 'none' }));
-      P.append(sv('path', { d: 'M204 200q-6 14 2 24q8 10 0 26', stroke: '#7fa8c8', 'stroke-width': 1.8, fill: 'none' }));
+      // Gletscher um 1900: füllt das Platt, reicht in Firnzungen in die Scharten des Grats, gewölbte Oberfläche, Spalten in Perspektive, Moränen, Stirn mit Gletschertor
+      const glatt = (A, zu = 1) => { const n = A.length, p = i => A[(i + n) % n]; let d = `M${A[0][0].toFixed(1)} ${A[0][1].toFixed(1)}`; for (let i = 0; i < (zu ? n : n - 1); i++) { const [x0, y0] = p(i - 1), [x1, y1] = p(i), [x2, y2] = p(i + 1), [x3, y3] = p(i + 2); d += `C${(x1 + (x2 - x0) / 6).toFixed(1)} ${(y1 + (y2 - y0) / 6).toFixed(1)} ${(x2 - (x3 - x1) / 6).toFixed(1)} ${(y2 - (y3 - y1) / 6).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`; } return d + (zu ? 'Z' : ''); };
+      // Umriss im Uhrzeigersinn: Oberrand am Wandfuß mit Firnzungen in die Scharten, rechte Flanke, gelappte Stirn, linke Flanke
+      const oben = [[-8, 124], [24, 119], [50, 116], [56, 108], [60, 99], [64, 108], [70, 116], [112, 118], [150, 116], [160, 108], [165, 96], [170, 108], [178, 116], [232, 117], [254, 112], [261, 101], [266, 110], [274, 117], [330, 115], [384, 116], [428, 119]];
+      const stirn = [[428, 150], [404, 162], [376, 170], [350, 178], [318, 186], [286, 198], [252, 208], [222, 212], [192, 210], [162, 202], [132, 196], [100, 188], [66, 184], [36, 176], [10, 168], [-8, 160]];
+      const U = oben.concat(stirn), ed = glatt(U), clip = kclip(svg, 'glc1900', ed);
+      // Körper: oben Firn (hell), unten Blankeis (grauer, bläulich)
+      P.append(sv('path', { d: ed, fill: ART.lin(svg, 'gl19', [[0, '#fbfdff'], [.3, '#edf2f6'], [.62, '#d0d9e1'], [1, '#a7b4c0']]) }), ART.tex(svg, ed, 'schnee', .35));
+      const L = sv('g', { 'clip-path': clip }); P.append(L);
+      // Licht von links: rechte Hälfte im Schatten der Wölbung, Mitte heller Rücken
+      L.append(sv('rect', { x: 0, y: 90, width: 420, height: 130, fill: ART.lin(svg, 'gl19q', [[0, '#ffffff', .25], [.45, '#ffffff', 0], [1, '#2a4a6a', .22]], 1, 0) }));
+      L.append(sv('ellipse', { cx: 170, cy: 158, rx: 150, ry: 34, fill: ART.rad(svg, 'gl19r', [[0, '#ffffff', .4], [1, '#ffffff', 0]]) }));
+      // Schatten des Grats auf dem oberen Firn
+      L.append(sv('path', { d: 'M-10 96H430V130Q330 126 210 128Q100 130 -10 128Z', fill: '#5a7290', 'fill-opacity': .09 }));
+      [[60, 99], [165, 96], [261, 101]].forEach(([x, y]) => L.append(sv('path', { d: `M${x} ${y}L${x + 9} ${y + 18}L${x + 1} ${y + 20}Z`, fill: '#5a7290', 'fill-opacity': .22 })));
+      // Fließlinien: laufen von der Wand zur Zunge zusammen
+      [[20, 150], [70, 172], [120, 188], [170, 198], [250, 200], [300, 192], [350, 178], [400, 160]].forEach(([x0, x1], i) => L.append(sv('path', { d: `M${x0} 120Q${(x0 + x1) / 2 + (i < 4 ? 8 : -8)} 160 ${x1 + (200 - x1) * .3} 214`, stroke: '#8fa2b2', 'stroke-width': 1.2, fill: 'none', 'stroke-opacity': .1 })));
+      // Bergschrund: Kluft am Übergang zur Felswand
+      { const b = gratPunkte([[-8, 129], [40, 122], [70, 119], [110, 123], [160, 120], [200, 123], [250, 117], [300, 123], [350, 118], [428, 125]], q, 1.6, 3);
+        let seg = [], an = q() < .5; b.forEach((p, i) => { if (an) seg.push(p); if (q() < .08 || i === b.length - 1) { if (an && seg.length > 3) L.append(sv('path', { d: 'M' + seg.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L'), stroke: '#3e5a78', 'stroke-width': .8, fill: 'none', 'stroke-opacity': .75, 'stroke-linecap': 'round' })); seg = []; an = q() < .45; } }); }
+      // Querspalten: dichter unter der Wand (Gefällsknick), nach vorn größer und weiter auseinander, bogig talwärts
+      const spalte = (x, y, s) => { const w = (5 + q() * 12) * s, b = (1.2 + q() * 1.6) * s, h = (.7 + q() * .7) * s;
+        L.append(sv('path', { d: `M${(x - w).toFixed(1)} ${y.toFixed(1)}Q${x.toFixed(1)} ${(y + b).toFixed(1)} ${(x + w).toFixed(1)} ${(y + (q() - .5) * b).toFixed(1)}Q${x.toFixed(1)} ${(y + b + h).toFixed(1)} ${(x - w).toFixed(1)} ${y.toFixed(1)}Z`, fill: '#4d6e8e', 'fill-opacity': .85 }),
+          sv('path', { d: `M${(x - w).toFixed(1)} ${(y - .4 * s).toFixed(1)}Q${x.toFixed(1)} ${(y + b - .6 * s).toFixed(1)} ${(x + w).toFixed(1)} ${(y - .4 * s).toFixed(1)}`, stroke: '#ffffff', 'stroke-width': (.6 * s).toFixed(2), fill: 'none', 'stroke-opacity': .9 })); };
+      // Spaltenfelder: Gletscherbruch unter der Wand rechts, Wölbung der Zunge, wenige einzelne
+      const feld = (cx, cy, rx, ry, n) => { for (let i = 0; i < n; i++) { const a = q() * 6.283, r = Math.sqrt(q()), x = cx + Math.cos(a) * r * rx, y = cy + Math.sin(a) * r * ry; spalte(x, y, .5 + (y - 120) / 45); } };
+      feld(320, 136, 70, 9, 22); feld(110, 134, 40, 6, 8); feld(200, 184, 70, 9, 12);
+      for (let i = 0; i < 6; i++) { const y = 140 + q() * 40; spalte(30 + q() * 360, y, .5 + (y - 120) / 45); }
+      // Randspalten schräg an den Flanken
+      // Ogiven: schwache Schmutzbänder auf der Zunge, nach vorn breiter
+      for (let k = 0; k < 6; k++) { const y = 168 + k * 6.5 + k * k * .6, w = 150 + k * 18; L.append(sv('path', { d: `M${200 - w} ${y - 14}Q200 ${y + 8} ${200 + w} ${y - 16}`, stroke: '#8a8478', 'stroke-width': 1.4 + k * .3, fill: 'none', 'stroke-opacity': .14 })); }
+      // Mittelmoräne unter dem Felssporn, Seitenmoränen an den Flanken
+      L.append(sv('path', { d: 'M213 117Q214 150 223 176Q229 196 226 214L234 214Q238 194 229 172Q219 146 215 117Z', fill: '#7a7266', 'fill-opacity': .25 }));
+      for (let i = 0; i < 90; i++) { const t = q(), y = 118 + t * 94, x = 214 + t * t * 18 + (q() - .5) * (2 + t * 10); L.append(sv('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: (.3 + q() * (.5 + t)).toFixed(2), fill: '#5f584e', 'fill-opacity': .75 })); }
+      // Schutt auf der unteren Zunge, zur Stirn hin dichter
+      for (let i = 0; i < 160; i++) { const y = 176 + Math.pow(q(), .6) * 38, s = (y - 150) / 40, x = 10 + q() * 400; L.append(sv('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: (.25 + q() * .7 * s).toFixed(2), fill: '#6f685e', 'fill-opacity': .55 })); }
+      // Stirn: bläuliche Eiswand unter dem Rand, nach vorn höher, mit unregelmäßiger Maserung
+      const fr = gratPunkte(stirn, q, 2.2, 3), dk = fr.map(() => .7 + q() * .6), dick = (y, i) => (2 + (y - 150) * .16) * dk[i];
+      const wand = 'M' + fr.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L') + 'L' + fr.map(([x, y], i) => `${x.toFixed(1)} ${(y + dick(y, i)).toFixed(1)}`).reverse().join('L') + 'Z';
+      P.append(sv('path', { d: wand, fill: ART.lin(svg, 'gl19w', [[0, '#9fb6c8'], [1, '#6f8aa0']]) }));
+      fr.forEach(([x, y], i) => { if (q() < .55) return; const h = dick(y, i) * (.4 + q() * .6); P.append(sv('path', { d: `M${x.toFixed(1)} ${(y + .5).toFixed(1)}l${((q() - .5) * 1.2).toFixed(1)} ${h.toFixed(1)}`, stroke: q() < .5 ? '#d8e6f0' : '#55708a', 'stroke-width': (.4 + q() * .6).toFixed(2), 'stroke-opacity': .7 })); });
+      P.append(sv('path', { d: 'M' + fr.map(([x, y], i) => `${x.toFixed(1)} ${(y + dick(y, i) + .8).toFixed(1)}`).join('L'), stroke: '#5f584e', 'stroke-width': 1.6, fill: 'none', 'stroke-opacity': .7 }));
+      // Gletschertor mit Schmelzbach
+      P.append(sv('path', { d: 'M196 218Q203 207 211 218Z', fill: '#2c4258' }), sv('path', { d: 'M198 218Q203 211 209 218', stroke: '#8fb4d0', 'stroke-width': .8, fill: 'none' }));
+      P.append(sv('path', { d: 'M203 218q-6 10 2 18q8 8 1 18', stroke: '#7fa8c8', 'stroke-width': 1.8, fill: 'none' }));
+      // Stirnmoräne vor dem Eis
+      { const sm = gratPunkte([[4, 182], [40, 192], [96, 198], [160, 212], [196, 222], [214, 223], [250, 218], [290, 210], [330, 196], [370, 184], [414, 168]], q, 2, 3); P.append(sv('path', { d: 'M' + sm.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L'), stroke: '#a89f90', 'stroke-width': 3, fill: 'none', 'stroke-linejoin': 'round', 'stroke-opacity': .8 })); }
       kasten(P, 18, 16, 176, ['Zugspitzplatt um 1900', 'Ein großer Gletscher bedeckt das Platt.']);
     } else {
       // alte Moräne als Wall, kleiner schuttbedeckter Rest unter dem Schneefernerkopf
