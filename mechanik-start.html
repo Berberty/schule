@@ -2275,11 +2275,25 @@ let exDone = false;
 function exAttach() { if (exDone) return; exDone = true;
   COURSE.forEach(st => st.steps.forEach(s => { const x = EX[s.id]; if (!x) return; const u = s.ui; s.ui = ctx => { exBox(ctx, x); u(ctx); }; })); }
 const exDots = (s, xs, c, y = 40, lab) => xs.map((x, k) => `<circle cx="${x.toFixed(1)}" cy="${y}" r="7" style="fill:${c};opacity:${(0.35 + 0.65 * (k + 1) / xs.length).toFixed(2)}"/>`).join('') + (lab ? `<text x="8" y="${y + 4}" style="fill:currentColor;font-size:12px;font-weight:700">${lab}</text>` : '');
+const exT = (x, y, s, o = '') => `<text x="${x}" y="${y}" style="fill:currentColor;font-size:12px;${o}">${s}</text>`;
+const exK = x => exF(x).replace(/^-/, '−');
+const exBar8 = (y, w, c, lab, val) => `<rect x="4" y="${y}" width="${Math.max(w, 1)}" height="16" rx="3" style="fill:${c}"/><text x="${Math.max(w, 1) + 10}" y="${y + 12.5}" style="fill:currentColor;font-size:12px">${lab}${val != null ? ': ' + val : ''}</text>`;
+/* Pfeil in beliebiger Richtung */
+const exA = (x1, y1, x2, y2, c, w = 4) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy); if (l < 3) return ''; const ux = dx / l, uy = dy / l, h = Math.min(12, l * 0.6), bx = x2 - ux * h, by = y2 - uy * h;
+  return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x2 - ux * h * 0.7).toFixed(1)} ${(y2 - uy * h * 0.7).toFixed(1)}" style="stroke:${c};stroke-width:${w};stroke-linecap:round"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(bx - uy * h * 0.55).toFixed(1)} ${(by + ux * h * 0.55).toFixed(1)}L${(bx + uy * h * 0.55).toFixed(1)} ${(by - ux * h * 0.55).toFixed(1)}Z" style="fill:${c}"/>`; };
+/* geladene Kugel mit Beschriftung */
+const exQ = (x, y, r, c, lab, fs = 13) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${c};stroke:rgba(255,255,255,.55);stroke-width:1.5"/>` + (lab ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" style="fill:#fff;font-size:${fs}px;font-weight:700">${lab}</text>` : '');
+const exPR = s => { let z = s; return () => (z = (z * 16807) % 2147483647) / 2147483647; };
+const EXG = '#9aa3ad', EXW = '#d9822b';
 const EX = {
   m1a: { t: '{Stelle|Stellt} Strecke und Zeit ein. Wie viele Meter kommen in jeder Sekunde dazu?', b: d => {
-    const o = exOut(d); let s = 60, t = 15;
-    const show = () => { o.innerHTML = `<i>v</i> = ${EXB('<i>s</i>', '<i>t</i>')} = ${EXB(s + EXN + 'm', t + EXN + 's')} = ${exF(s / t)}${EXN}${EXB('m', 's')}`; };
-    exSl(d, 'Strecke <i>s</i>', exRange(10, 200, 10), s, v => v + EXN + 'm', v => { s = v; show(); });
+    const s = exSvg(d, 300, 100, 'Straße mit dem Ort des Autos nach jeder Sekunde'), o = exOut(d); let sw = 60, t = 15;
+    const show = () => { const sc = 260 / 200, v = sw / t; let g = `<rect x="14" y="54" width="276" height="20" rx="3" style="fill:${EXG};opacity:.35"/><path d="M14 64H290" style="stroke:#fff;stroke-dasharray:10 8;opacity:.5"/>`;
+      for (let k = 0; k <= t; k++) { const x = 20 + v * k * sc; g += `<circle cx="${x.toFixed(1)}" cy="84" r="${t > 25 ? 1.8 : 2.6}" style="fill:${EXC.y}"/>`; }
+      const xe = 20 + sw * sc; g += `<rect x="${xe - 16}" y="48" width="22" height="12" rx="4" style="fill:${EXC.b}"/><circle cx="${xe - 11}" cy="61" r="3" style="fill:currentColor"/><circle cx="${xe + 1}" cy="61" r="3" style="fill:currentColor"/>`;
+      g += `<path d="M20 30H${xe}" style="stroke:currentColor"/><path d="M20 24V36M${xe} 24V36" style="stroke:currentColor"/>` + exT((20 + xe) / 2, 22, sw + ' m in ' + t + ' s', 'text-anchor:middle;font-size:11px;font-weight:700') + exT(290, 98, 'gelb: Ort nach jeder Sekunde', 'text-anchor:end;font-size:9px;opacity:.7');
+      s.innerHTML = g; o.innerHTML = `<i>v</i> = ${EXB('<i>s</i>', '<i>t</i>')} = ${EXB(sw + EXN + 'm', t + EXN + 's')} = ${exF(v)}${EXN}${EXB('m', 's')}`; };
+    exSl(d, 'Strecke <i>s</i>', exRange(10, 200, 10), sw, v => v + EXN + 'm', v => { sw = v; show(); });
     exSl(d, 'Zeit <i>t</i>', exRange(1, 40, 1), t, v => v + EXN + 's', v => { t = v; show(); });
     show(); } },
   m2a: { t: '{Stelle|Stellt} ein, wie sich die Kugel bewegt. Jeder Punkt zeigt, wo sie beim nächsten Blitz ist.', b: d => {
@@ -2295,27 +2309,36 @@ const EX = {
       s.innerHTML = `<rect x="10" y="52" width="285" height="8" style="fill:${r ? EXC.y : EXC.b};opacity:.35"/>` + exDots(s, xs, EXC.r, 40);
       o.innerHTML = r ? 'Die Abstände werden kleiner, bis der Puck liegen bleibt. Die Reibung bremst ihn.' : 'Ohne Reibung bleiben die Abstände gleich.'; }).upd(); } },
   m4a: { t: '{Wähle|Wählt} die Masse des Wagens. Er wird immer mit derselben Kraft gleich lange angeschoben.', b: d => {
-    const s = exSvg(d, 300, 80, 'Geschwindigkeit nach dem Anschieben als Balken'), o = exOut(d);
-    exSl(d, 'Masse des Wagens', [1, 2, 3, 4], 1, v => v + EXN + 'kg', m => { const dv = 2 / m, sc = 100;
-      s.innerHTML = `<text x="6" y="28" style="fill:currentColor;font-size:11px">1${EXN}kg</text><rect x="44" y="18" width="${2 * sc}" height="14" style="fill:${EXC.y}"/><text x="${50 + 2 * sc}" y="29" style="fill:currentColor;font-size:11px">2 m/s</text>`
-        + `<text x="6" y="60" style="fill:currentColor;font-size:11px">${m}${EXN}kg</text><rect x="44" y="50" width="${(dv * sc).toFixed(1)}" height="14" style="fill:${EXC.b}"/><text x="${50 + dv * sc}" y="61" style="fill:currentColor;font-size:11px">${exF(dv)} m/s</text>`;
-      o.innerHTML = `Der ${m}-kg-Wagen wird ${exF(dv)}${EXN}m/s schnell.`; }).upd(); } },
+    const s = exSvg(d, 300, 110, 'Zwei Wagen mit ihrer Geschwindigkeit nach dem Anschieben'), o = exOut(d);
+    const cart = (x, y, m, c) => { let g = `<rect x="${x}" y="${y}" width="${30 + 8 * m}" height="14" rx="3" style="fill:${c}"/><circle cx="${x + 8}" cy="${y + 17}" r="4" style="fill:currentColor"/><circle cx="${x + 22 + 8 * m}" cy="${y + 17}" r="4" style="fill:currentColor"/>`;
+      for (let i = 0; i < m; i++) g += `<rect x="${x + 6 + i * 8}" y="${y - 9}" width="7" height="9" style="fill:${EXG}"/>`; return g; };
+    exSl(d, 'Masse des Wagens', [1, 2, 3, 4], 1, v => v + EXN + 'kg', m => { const dv = 2 / m, sc = 60;
+      let g = cart(14, 26, 1, EXC.y) + exA(80, 33, 80 + 2 * sc, 33, EXC.y, 3.5) + exT(84 + 2 * sc, 37, '2 m/s', `fill:${EXC.y};font-weight:700;font-size:11px`) + exT(14, 14, '1 kg', 'font-size:10px;opacity:.8');
+      g += cart(14, 80, m, EXC.b) + exA(58 + 8 * m, 87, 58 + 8 * m + dv * sc, 87, EXC.b, 3.5) + exT(64 + 8 * m + dv * sc, 91, exF(dv) + ' m/s', `fill:${EXC.b};font-weight:700;font-size:11px`) + exT(14, 66, m + ' kg', 'font-size:10px;opacity:.8');
+      s.innerHTML = g; o.innerHTML = `Der ${m}-kg-Wagen wird ${exF(dv)}${EXN}m/s schnell.`; }).upd(); } },
   m5a: { t: '{Wähle|Wählt} Erde oder Mond und {stelle|stellt} die Masse ein.', b: d => {
-    const o = exOut(d); let mond = 0, m = 30;
-    const show = () => { const G = mond ? m * 10 / 6 : m * 10;
-      o.innerHTML = `Masse: <b>${m}${EXN}kg</b>${mond ? ' (auf dem Mond)' : ' (auf der Erde)'} · Gewichtskraft: <b>${exF(Math.round(G))}${EXN}N</b>`; };
+    const s = exSvg(d, 300, 120, 'Kraftmesser mit Last auf Erde oder Mond'), o = exOut(d); let mond = 0, m = 30;
+    const show = () => { const G = mond ? m * 10 / 6 : m * 10, Gr = Math.round(G), L = 10 + G * 0.075, sz = 12 + Math.sqrt(m) * 2.2;
+      let g = `<rect x="0" y="104" width="300" height="16" style="fill:${mond ? '#8a8e96' : '#4a7a3a'}"/>` + (mond ? '<circle cx="40" cy="112" r="4" style="fill:#6a6e76"/><circle cx="220" cy="110" r="5" style="fill:#6a6e76"/>' : '');
+      g += `<path d="M40 6H130M86 6V14" style="stroke:currentColor;stroke-width:3"/><rect x="78" y="14" width="16" height="34" rx="3" style="fill:#e8e4da"/><path d="M86 48V${56}" style="stroke:currentColor;stroke-width:2"/>`;
+      g += `<rect x="${86 - sz / 2}" y="56" width="${sz}" height="${sz}" rx="2" style="fill:${EXG}"/>` + exT(86, 56 + sz / 2 + 4, m + ' kg', 'text-anchor:middle;font-size:10px;font-weight:700;fill:#16213f');
+      g += exA(160, 20, 160, 20 + L, EXC.r, 5) + exT(172, 28 + L / 2, 'Gewichtskraft ' + Gr + ' N', `fill:${EXC.r};font-weight:700;font-size:11px`) + exT(296, 98, mond ? 'Mond' : 'Erde', 'text-anchor:end;font-size:11px;opacity:.8');
+      s.innerHTML = g; o.innerHTML = `Masse: <b>${m}${EXN}kg</b>${mond ? ' (auf dem Mond)' : ' (auf der Erde)'} · Gewichtskraft: <b>${exF(Gr)}${EXN}N</b>`; };
     exPick(d, ['Erde', 'Mond'], i => { mond = i; show(); });
     exSl(d, 'Masse', exRange(6, 120, 6), m, v => v + EXN + 'kg', v => { m = v; show(); });
     show(); } },
   m6a: { t: '{Stelle|Stellt} ein, wie stark die beiden Mannschaften ziehen.', b: d => {
-    const s = exSvg(d, 300, 90, 'Seil mit zwei Zugkräften'), o = exOut(d); let L = 300, R = 300;
+    const s = exSvg(d, 300, 110, 'Tauziehen mit zwei Zugkräften'), o = exOut(d); let L = 300, R = 300;
+    const fig = (x, dir, c) => `<circle cx="${x}" cy="40" r="6" style="fill:${c}"/><path d="M${x} 46L${x - dir * 6} 64M${x - dir * 6} 64L${x - dir * 14} 80M${x - dir * 6} 64L${x + dir * 2} 80M${x} 52L${x + dir * 12} 58" style="stroke:${c};stroke-width:3.5;stroke-linecap:round"/>`;
     const draw = () => { const k = 0.18, c = 150, F = R - L;
-      s.innerHTML = `<line x1="40" y1="40" x2="260" y2="40" style="stroke:currentColor;stroke-width:3;opacity:.6"/><rect x="${c - 5}" y="30" width="10" height="20" style="fill:${EXC.r}"/>` + exArr(c, 26, -L * k, EXC.b, L + EXN + 'N') + exArr(c, 26, R * k, EXC.y, R + EXN + 'N')
-        + (F ? exArr(c, 72, F * k, EXC.g, 'gesamt ' + Math.abs(F) + EXN + 'N', 14) : `<text x="${c}" y="78" text-anchor="middle" style="fill:${EXC.g};font-size:12px;font-weight:700">gesamt 0 N</text>`);
-      o.innerHTML = F ? `Gesamtkraft ${Math.abs(F)}${EXN}N nach ${F > 0 ? 'rechts' : 'links'}.` : 'Gesamtkraft 0' + EXN + 'N: Gleichgewicht.'; };
+      let g = `<rect x="0" y="82" width="300" height="6" style="fill:${EXG};opacity:.4"/><path d="M30 58H270" style="stroke:${EXW};stroke-width:3.5"/><rect x="${c - 4}" y="50" width="8" height="16" style="fill:${EXC.r}"/>`;
+      g += fig(26, 1, EXC.b) + fig(46, 1, EXC.b) + fig(274, -1, EXC.y) + fig(254, -1, EXC.y);
+      g += exA(c, 30, c - L * k, 30, EXC.b, 4) + exA(c, 30, c + R * k, 30, EXC.y, 4) + exT(c - L * k - 6, 34, L + ' N', `text-anchor:end;fill:${EXC.b};font-weight:700;font-size:11px`) + exT(c + R * k + 6, 34, R + ' N', `text-anchor:start;fill:${EXC.y};font-weight:700;font-size:11px`);
+      g += F ? exA(c, 100, c + F * k, 100, EXC.g, 4) + exT(c + F * k + (F > 0 ? 6 : -6), 104, 'gesamt ' + Math.abs(F) + ' N', `text-anchor:${F > 0 ? 'start' : 'end'};fill:${EXC.g};font-weight:700;font-size:11px`) : exT(c, 104, 'gesamt 0 N', `text-anchor:middle;fill:${EXC.g};font-weight:700;font-size:11px`);
+      s.innerHTML = g; o.innerHTML = F ? `Gesamtkraft ${Math.abs(F)}${EXN}N nach ${F > 0 ? 'rechts' : 'links'}.` : 'Gesamtkraft 0' + EXN + 'N: Gleichgewicht.'; };
     exSl(d, 'Links', exRange(0, 600, 50), L, v => v + EXN + 'N', v => { L = v; draw(); });
     exSl(d, 'Rechts', exRange(0, 600, 50), R, v => v + EXN + 'N', v => { R = v; draw(); });
-    draw(); } }
+    draw(); } },
 };
 function showStep(si, pi) {
   exAttach();
