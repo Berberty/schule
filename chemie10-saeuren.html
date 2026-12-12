@@ -1703,11 +1703,20 @@ function fuelCell(s, on) {
 }
 /* Tensid: Kopf und Kohlenwasserstoffschwanz */
 function tenside(s, x, y, a, len = 38) { const w = a * Math.PI / 180, ex = x + Math.cos(w) * len, ey = y + Math.sin(w) * len; const pts = []; for (let i = 0; i <= 6; i++) { const k = i / 6, px = x + (ex - x) * k, py = y + (ey - y) * k, o = (i % 2 ? 4 : -4); pts.push([px - Math.sin(w) * o, py + Math.cos(w) * o]); } skel(s, pts, '#ffc52e', 2.4); s.append(sv('circle', { cx: x, cy: y, r: 6, fill: '#7fb0ff', stroke: '#0d1630' })); }
+/* Fettsäure-Kette als Skelettformel mit Bindungswinkeln von 120° (Norbert, 12.12.2026: „Der Knick ist falsch“).
+   cis: Index der C=C-Doppelbindung (cis-Form: beide Kettenteile auf derselben Seite), −1 für eine gesättigte Kette. Rückgabe { P, db } */
+function kette(x, y, n, L = 20, cis = -1) {
+  const P = [[x, y]], g = Math.PI / 3; let a = -Math.PI / 6, t = 1;
+  for (let i = 0; i < n; i++) { const [px, py] = P[i]; P.push([px + L * Math.cos(a), py + L * Math.sin(a)]); if (i > 0 && i !== cis) t = -t; a += t * g; }
+  let db = null; if (cis >= 1 && cis < n) { const A = P[cis], B = P[cis + 1], mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, ux = (B[0] - A[0]) / L, uy = (B[1] - A[1]) / L, q = P[cis - 1], sg = Math.sign(-uy * (q[0] - mx) + ux * (q[1] - my)) || 1, o = 4.5 * sg;
+    db = [[A[0] + ux * L * 0.18 - uy * o, A[1] + uy * L * 0.18 + ux * o], [B[0] - ux * L * 0.18 - uy * o, B[1] - uy * L * 0.18 + ux * o]]; }
+  return { P, db }; }
+function kettenSkel(s, k, col, w = 3) { skel(s, k.P, col, w); if (k.db) s.append(sv('line', { class: 'db', x1: k.db[0][0].toFixed(1), y1: k.db[0][1].toFixed(1), x2: k.db[1][0].toFixed(1), y2: k.db[1][1].toFixed(1), stroke: col, 'stroke-width': w, 'stroke-linecap': 'round' })); }
 /* Fettmolekül aus Glycerin und drei Fettsäuren */
 function fat(s, x, y) {
   s.append(sv('rect', { x: x - 30, y: y - 10, width: 40, height: 140, rx: 8, fill: '#2c4f8f' })); tx(s, x - 10, y + 150, 'Glycerin-Teil', 'b sm');
-  [0, 1, 2].forEach(i => { const yy = y + 20 + i * 45, P = zig(x + 16, yy, 12, 22, 10); if (i === 2) { for (let k = 7; k < P.length; k++) { P[k][0] -= (k - 6) * 4; P[k][1] += (k - 6) * 7; } } skel(s, P, i === 2 ? '#ff8a80' : '#ffc52e', 3); });
-  tx(s, x + 160, y - 12, 'gesättigte Fettsäure-Reste', 'y sm'); tx(s, x + 330, y + 184, 'ungesättigt: Knick bei der Doppelbindung', 'r sm', 'end');
+  [0, 1, 2].forEach(i => { const yy = y + 20 + i * 45; kettenSkel(s, kette(x + 16, yy, 11, 20, i === 2 ? 7 : -1), i === 2 ? '#ff8a80' : '#ffc52e', 3); });
+  tx(s, x + 160, y - 12, 'gesättigte Fettsäure-Reste', 'y sm'); tx(s, x + 330, y + 150, 'ungesättigt: Knick an der', 'r sm', 'end'); tx(s, x + 330, y + 166, 'cis-C=C-Doppelbindung', 'r sm', 'end');
 }
 /* Glucose-Ring als Sechseck mit O-Atom */
 function ring(s, cx, cy, r, n, lab) { const P = []; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / n; P.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } s.append(sv('polygon', { points: P.map(p => p.join(',')).join(' '), fill: 'rgba(127,176,255,.1)', stroke: '#eef2fb', 'stroke-width': 2.4 })); s.append(sv('circle', { cx: P[1][0], cy: P[1][1], r: 9, fill: '#16213f' })); tx(s, P[1][0], P[1][1] + 5, 'O', 'r sm').setAttribute('style', 'font-weight:700'); if (lab) tx(s, cx, cy + r + 24, lab, 'y'); return P; }
@@ -3320,13 +3329,14 @@ const ALLCOURSE = [
       {
         id: 'fe2', pts: 2,
         q: 'Fettsäuren sind lange Ketten aus C-Atomen. Hat eine Kette nur Einfachbindungen, heißt sie gesättigt, mit C=C-Doppelbindungen ungesättigt. Ordne zu.',
-        how: 'Tippe auf die Doppelbindung.',
+        how: 'Tippe auf die markierte Doppelbindung.',
         scene: ctx => {
-          const s = board(ctx, 420, 180, 'Zwei Fettsäureketten: eine gerade, eine mit einem Knick an der Doppelbindung');
-          s.append(sv('path', { d: 'M40 60l20 -12 20 12 20 -12 20 12 20 -12 20 12 20 -12 20 12 20 -12 20 12 20 -12 20 12 20 -12 20 12', fill: 'none', stroke: '#f0c84a', 'stroke-width': 3 })); tx(s, 40, 30, 'gesättigt', 'sm', 'start');
-          const k = 'M40 130l20 -12 20 12 20 -12 20 12 20 -12 20 12 20 -12 20 12', g = sv('g', {}); g.append(sv('path', { d: k + 'l16 20 16 -6 16 20 16 -6 16 20 16 -6', fill: 'none', stroke: '#f0c84a', 'stroke-width': 3 }), sv('path', { d: 'M222 134l16 20', stroke: '#ff8a80', 'stroke-width': 3 }));
-          s.append(g); tx(s, 40, 100, 'ungesättigt', 'sm', 'start'); const hit = sv('circle', { cx: 230, cy: 142, r: 18, fill: 'transparent' }); s.append(hit);
-          tap(hit, () => ctx.cap('An der C=C-Doppelbindung knickt die Kette ab.'), 'Doppelbindung'); return s;
+          const s = board(ctx, 420, 210, 'Zwei Fettsäureketten als Skelettformel: gesättigt gerade, ungesättigt mit Knick an der cis-Doppelbindung');
+          tx(s, 30, 24, 'gesättigt: Stearinsäure', 'sm', 'start'); kettenSkel(s, kette(30, 52, 17, 16), '#f0c84a');
+          tx(s, 30, 94, 'ungesättigt: Ölsäure', 'sm', 'start'); const k = kette(30, 116, 17, 16, 9); kettenSkel(s, k, '#f0c84a');
+          const m = k.P[9], n = k.P[10], hit = sv('circle', { cx: ((m[0] + n[0]) / 2).toFixed(1), cy: ((m[1] + n[1]) / 2).toFixed(1), r: 16, fill: 'transparent', stroke: '#ff8a80', 'stroke-width': 2, 'stroke-dasharray': '3 3' }); s.append(hit);
+          tap(hit, () => ctx.cap('Die C=C-Doppelbindung ist starr. In der cis-Form liegen beide Kettenteile auf derselben Seite: Die Kette knickt ab.'), 'Doppelbindung');
+          return s;
         },
         ui: Task.classify({ cats: ['gesättigt', 'ungesättigt'],
           items: [{ t: 'Stearinsäure: keine Doppelbindung', a: 0 }, { t: 'Ölsäure: eine C=C-Doppelbindung', a: 1 }, { t: 'Linolsäure: zwei C=C-Doppelbindungen', a: 1 }, { t: 'Palmitinsäure: keine Doppelbindung', a: 0 }],
@@ -3336,8 +3346,8 @@ const ALLCOURSE = [
         id: 'k1', pts: 2,
         q: 'Warum sind Öle bei Raumtemperatur flüssig, feste Fette nicht?',
         how: 'Härte das Öl: Entferne den Knick.',
-        scene: ctx => { const s = board(ctx, 420, 220, 'Fettmolekül: Glycerin-Teil mit drei Fettsäure-Resten, einer mit Knick'); fat(s, 70, 30); const pl = [...s.querySelectorAll('polyline')].pop(), bent = pl.getAttribute('points'), straight = zig(86, 30 + 20 + 90, 12, 22, 10).map(p => p.join(',')).join(' ');
-          let on = false; sbtn(ctx, 'Knick entfernen', b => { on = !on; pl.setAttribute('points', on ? straight : bent); pl.setAttribute('stroke', on ? '#ffc52e' : '#ff8a80'); b.textContent = on ? 'Knick wieder einsetzen' : 'Knick entfernen'; ctx.cap(on ? 'Ohne Knick liegen die Ketten dichter beieinander.' : ''); }); return s; },
+        scene: ctx => { const s = board(ctx, 420, 220, 'Fettmolekül: Glycerin-Teil mit drei Fettsäure-Resten, einer mit Knick'); fat(s, 70, 30); const pl = [...s.querySelectorAll('polyline')].pop(), dbl = s.querySelector('line.db'), bent = pl.getAttribute('points'), straight = kette(86, 30 + 20 + 90, 11, 20).P.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+          let on = false; sbtn(ctx, 'Knick entfernen', b => { on = !on; pl.setAttribute('points', on ? straight : bent); pl.setAttribute('stroke', on ? '#ffc52e' : '#ff8a80'); if (dbl) dbl.setAttribute('opacity', on ? 0 : 1); b.textContent = on ? 'Knick wieder einsetzen' : 'Knick entfernen'; ctx.cap(on ? 'Ohne Knick liegen die Ketten dichter beieinander.' : ''); }); return s; },
         ui: Task.mc({ opts: [{ t: 'Ungesättigte Fettsäure-Reste haben Knicke; die Moleküle liegen weniger dicht.', ok: 1 }, { t: 'Öle enthalten Wasser.', fb: 'Öle sind wasserfrei.' }, { t: 'Öle haben kürzere Moleküle als Wasser.', fb: 'Fettmoleküle sind viel größer als Wassermoleküle.' }],
           ok: 'Weniger dicht gepackt heißt schwächere Van-der-Waals-Kräfte und damit eine niedrigere Schmelztemperatur.' })
       },
