@@ -2346,16 +2346,115 @@ class RueckK {
   tick(dt) { this.w = this.auf ? Math.min(1, this.w + Math.min(dt, 0.05) / 0.5) : 0; this.erg.textContent = this.auf ? this.o.antwort : this.o.frage; this.erg.style.fill = this.auf ? '#6fe3b0' : ''; this.erg.style.opacity = this.auf ? (0.3 + 0.7 * this.w).toFixed(2) : 1; }
   destroy() { this.svg.remove(); }
 }
+/* ---------- Einführung (13.12.2026): Messplatz mit Netzgerät, Bauteil, Strom- und Spannungsmesser; Spannung und Bauteil per Knopf ---------- */
+function messplatz(ctx, o) {
+  const lamp = o.comp === 'lamp', P = o.parts || [['B', 20]];
+  const parts = [{ type: 'battery', id: 'sup', look: 'supply', x: 210, y: 268, U: o.U0 == null ? (o.Us ? o.Us[0] : 6) : o.U0, r: 1e-4, Umax: 12 }];
+  if (lamp) parts.push({ type: 'lamp', id: 'c', x: 210, y: 100, R: 20, In: 0.3, ohmic: false });
+  else parts.push({ type: 'resistor', id: 'c', x: 210, y: 100, R: P[0][1] - 0.0101, label: 'Bauteil ' + P[0][0], ly: -21 });   // Messgeräte ausgeglichen: genau U durch R
+  parts.push({ type: 'meter', id: 'am', kind: 'A', orient: 'v', x: 72, y: 186 }, { type: 'meter', id: 'vm', kind: 'V', x: 210, y: 186, top: true, rev: true });
+  const wires = [['sup.b', 'am.b', { via: [[48, 268]] }], ['am.a', 'c.a', { via: [[48, 100]] }], ['c.b', 'sup.a', { via: [[372, 100], [372, 268]] }], ['vm.a', 'c.b', { via: [] }], ['vm.b', 'c.a', { via: [] }]];
+  const lab = mkLab(ctx, { h: 312, k: 26, parts, wires, label: lamp ? 'Messplatz mit Netzgerät, Lämpchen, Strom- und Spannungsmesser' : 'Messplatz mit Netzgerät, Bauteil, Strom- und Spannungsmesser' });
+  const sc = { lab, seen: {}, all: false, fill() { sc.all = true; } };
+  const row = (lab0, items, on) => {
+    const r = el('div', { class: 'sc-row' }, el('span', { class: 'note', text: lab0 }));
+    const bs = items.map((x, k) => { const b = el('button', { class: 'btn onbench small', type: 'button', text: x[0], 'aria-pressed': k === 0 ? 'true' : 'false' });
+      b.addEventListener('click', () => { bs.forEach(y => y.setAttribute('aria-pressed', y === b ? 'true' : 'false')); on(x); }); r.append(b); return b; });
+    ctx.sceneEl.append(r);
+  };
+  if (P.length > 1) { sc.seen['P' + P[0][0]] = 1; row('Bauteil:', P, ([n, R]) => { lab.part('c').setR(R - 0.0101, 'Bauteil ' + n); sc.seen['P' + n] = 1; }); }
+  if (o.Us) { sc.seen['U' + o.Us[0]] = 1; row('Netzgerät:', o.Us.map(U => [U + ' V', U]), ([, U]) => { lab.part('sup').setU(U); sc.seen['U' + U] = 1; }); }
+  if (o.cap) ctx.cap(o.cap);
+  return sc;
+}
+/* Kennlinie des Lämpchens als Kurve ins Diagramm */
+function lampenKurve(ch, s = {}) {
+  let d = ''; for (let u = 0; u <= 8.001; u += 0.1) d += (d ? 'L' : 'M') + ch.X(lampI(u)).toFixed(1) + ' ' + ch.Y(u).toFixed(1);
+  const g = sv('g', { class: 'ln ' + (s.c || 'c4') }); g.append(sv('path', { d, class: 'ln-g' }), sv('path', { d, class: 'ln-m' })); ch.gLn.append(g);
+  if (s.label) pill(g, ch.X(lampI(8)) + 4, ch.Y(8) - 2, s.label, s.c || 'c4', 'start', true);
+  return g;
+}
+const EB = (z, n) => `<x-b><x-z>${z}</x-z><x-n>${n}</x-n></x-b>`;
+
 const COURSE = [
-/* ---------------------------------------------------------------- Blatt 1 */
+/* ---------------------------------------------------------------- Einführung 1 */
 {
-  title: 'Stromstärke, Spannung, Widerstand', sub: 'Übungsblatt 1, Teil 1', min: 6, acc: '#3d63c9', acc2: '#e6ecfb',
+  title: 'Was den Strom bremst', sub: 'Einführung · Der Widerstand', min: 8, acc: '#a58bff', acc2: '#ece6ff',
   steps: [
     { id: 'b1e1', ref: 'Aus Kapitel 2', pts: 1, ein: 1,
       q: 'Im Höhenmodell hebt eine Pumpe das Wasser an, das fallende Wasser treibt ein Rad an. Was entspricht im Stromkreis dem Höhenunterschied?',
       scene: sc(RueckK, { kopf: 'Kapitel 2 · Das Höhenmodell, Station 1', zeilen: ['Pumpe hebt Wasser an', 'fallendes Wasser treibt das Rad'], frage: 'Höhenunterschied ≙ ?', antwort: 'Höhenunterschied ≙ Spannung' }),
       ui: rev(Task.mc({ opts: [{ t: 'die Spannung', ok: 1 }, { t: 'die Stromstärke', fb: 'Die Stromstärke entspricht der Wassermenge, die in jeder Sekunde fließt.' }, { t: 'der Widerstand', fb: 'Der Widerstand entspricht dem Rad oder einem engen Rohr, das das Wasser bremst.' }],
         ok: 'Die Spannung treibt den Strom an wie der Höhenunterschied das Wasser; der Widerstand bremst. Wie die drei Größen zusammenhängen, rechnet ihr jetzt. Nachlesen: <a href="wasserkreis.html#st=1">Höhenmodell (Kapitel 2, Station 1)</a>.' })) },
+    { id: 'w1a', ref: 'Drei Bauteile', pts: 3,
+      q: it('Am Netzgerät liegen 6 V. Schließt nacheinander die Bauteile A, B und C an und lest jeweils die Stromstärke ab.'),
+      scene: ctx => messplatz(ctx, { U0: 6, parts: [['A', 10], ['B', 20], ['C', 30]], cap: 'Die Spannung bleibt 6 V, nur das Bauteil wechselt.' }),
+      ui: Task.table({
+        table: { cols: ['A', 'B', 'C'], rows: [{ h: it('I bei 6 V in A'), c: [{ a: 0.6, l: 'Bauteil A' }, { a: 0.3, l: 'Bauteil B' }, { a: 0.2, l: 'Bauteil C' }] }] },
+        ok: 'A: 0,6 A, B: 0,3 A, C: 0,2 A. Dieselbe Spannung treibt nicht durch jedes Bauteil gleich viel Strom.' }) },
+    { id: 'w1b', ref: 'Bremswirkung', pts: 2,
+      q: 'Welches der drei Bauteile bremst den Strom am stärksten?',
+      scene: ctx => messplatz(ctx, { U0: 6, parts: [['A', 10], ['B', 20], ['C', 30]] }),
+      ui: Task.mc({ opts: [{ t: 'Bauteil C', ok: 1 }, { t: 'Bauteil A', fb: 'Durch A fließt bei 6 V der größte Strom. Es bremst am wenigsten.' }, { t: 'Alle gleich stark', fb: 'Die Stromstärken sind verschieden, obwohl die Spannung gleich ist.' }],
+        ok: 'C lässt bei derselben Spannung den kleinsten Strom durch. Man sagt: C hat den größten <b>Widerstand</b>.' }) },
+    { id: 'w1c', ref: 'Spannung ändern', pts: 3,
+      q: it('Jetzt bleibt Bauteil B angeschlossen. Stellt am Netzgerät 2 V, 4 V und 6 V ein und lest jeweils die Stromstärke ab.'),
+      scene: ctx => messplatz(ctx, { Us: [2, 4, 6], parts: [['B', 20]] }),
+      ui: Task.table({
+        table: { cols: ['2 V', '4 V', '6 V'], rows: [{ h: it('I in A'), c: [{ a: 0.1, l: 'bei 2 V' }, { a: 0.2, l: 'bei 4 V' }, { a: 0.3, l: 'bei 6 V' }] }] },
+        ok: 'Doppelte Spannung, doppelte Stromstärke; dreifache Spannung, dreifache Stromstärke.' }) },
+    { id: 'w1d', ref: 'Der Quotient', pts: 3,
+      q: it('Teilt für Bauteil B jeweils die Spannung durch die Stromstärke. Was kommt heraus?'),
+      ui: Task.table({ list: [{ pre: EB('2 V', '0,1 A') + ' =', a: 20, unit: 'V pro A' }, { pre: EB('4 V', '0,2 A') + ' =', a: 20, unit: 'V pro A' }, { pre: EB('6 V', '0,3 A') + ' =', a: 20, unit: 'V pro A' }],
+        ok: 'Jedes Mal 20. Der Quotient bleibt gleich und beschreibt das Bauteil: Er heißt <b>Widerstand</b>, <i>R</i> = ' + EB('<i>U</i>', '<i>I</i>') + '. Seine Einheit ist das Ohm: 1 Ω = ' + EB('1 V', '1 A') + '. Bauteil B hat 20 Ω.' }) },
+    { id: 'w1e', ref: 'Widerstand berechnen', pts: 2,
+      q: it('Bauteil A: Bei 6 V fließen 0,6 A. Wie groß ist sein Widerstand?'),
+      scene: ctx => messplatz(ctx, { U0: 6, parts: [['A', 10]] }),
+      ui: Task.table({ list: [{ pre: it('R ='), a: 10, unit: 'Ω' }],
+        ok: it('R = ') + EB('6 V', '0,6 A') + ' = 10 Ω. Je größer der Widerstand, desto kleiner die Stromstärke bei gleicher Spannung.' }) }
+  ]
+},
+/* ---------------------------------------------------------------- Einführung 2 */
+{
+  title: 'Das Gesetz von Ohm', sub: 'Einführung · Draht und Lämpchen', min: 8, acc: '#5aa2ff', acc2: '#e1ecfa',
+  steps: [
+    { id: 'w2a', ref: 'Kennlinie eines Drahts', pts: 2,
+      q: 'An einem Draht wurde bei 2 V, 4 V, 6 V und 8 V gemessen. Was zeigt seine Kennlinie?',
+      scene: ctx => { const sc = chart(ctx, { imax: 0.5, umax: 8, gi: 0.05, gu: 1, li: 0.1, lu: 2 }); [[0.1, 2], [0.2, 4], [0.3, 6], [0.4, 8]].forEach(([I, U]) => sc.chart.pt(I, U, { c: 'c1' })); sc.chart.line(20, { c: 'c1', label: 'Draht', still: true }); return sc; },
+      ui: Task.mc({ opts: [{ t: 'Eine Gerade durch den Ursprung: Die Stromstärke ist proportional zur Spannung', ok: 1 }, { t: 'Eine Gerade, die nicht durch den Ursprung geht', fb: 'Ohne Spannung fließt kein Strom: Die Gerade beginnt im Ursprung.' }, { t: 'Eine Kurve, die immer flacher wird', fb: 'Die Punkte liegen genau auf einer Geraden.' }],
+        ok: 'Doppelte Spannung, doppelte Stromstärke. Der Widerstand des Drahts ist überall gleich: ' + EB('8 V', '0,4 A') + ' = 20 Ω.' }) },
+    { id: 'w2b', ref: 'Das Lämpchen', pts: 3,
+      q: it('Jetzt ein Lämpchen. Stellt 2 V, 4 V und 6 V ein und lest jeweils die Stromstärke ab.'),
+      scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6] }),
+      ui: Task.table({
+        table: { cols: ['2 V', '4 V', '6 V'], rows: [{ h: it('I in A'), c: [{ a: 0.18, tol: 0.06, l: 'bei 2 V' }, { a: 0.25, tol: 0.05, l: 'bei 4 V' }, { a: 0.3, tol: 0.04, l: 'bei 6 V' }] }] },
+        ok: 'Etwa 0,18 A, 0,25 A und 0,3 A. Hier verdoppelt sich die Stromstärke nicht mit der Spannung.' }) },
+    { id: 'w2c', ref: 'Verglichen', pts: 2,
+      q: 'Beim Lämpchen steigt die Spannung von 2 V auf 4 V. Wie ändert sich die Stromstärke?',
+      scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6] }),
+      ui: Task.mc({ opts: [{ t: 'Sie wächst, aber weniger als auf das Doppelte', ok: 1 }, { t: 'Sie verdoppelt sich genau', fb: 'Vergleicht 0,18 A und 0,25 A.' }, { t: 'Sie bleibt gleich', fb: 'Das Lämpchen leuchtet bei 4 V heller: Es fließt mehr Strom.' }],
+        ok: 'Von 0,18 A auf 0,25 A: mehr Strom, aber nicht doppelt so viel. Der Widerstand des Lämpchens ist größer geworden.' }) },
+    { id: 'w2d', ref: 'Warum?', pts: 2,
+      q: 'Warum wächst der Widerstand des Lämpchens, wenn die Spannung steigt?',
+      scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6] }),
+      ui: Task.mc({ opts: [{ t: 'Der Glühdraht wird heißer, und ein heißer Draht hat einen größeren Widerstand', ok: 1 }, { t: 'Das Netzgerät wird schwächer', fb: 'Das Netzgerät liefert die eingestellte Spannung.' }, { t: 'Das Glas des Lämpchens hält den Strom auf', fb: 'Der Strom fließt durch den Glühdraht, nicht durch das Glas.' }],
+        ok: 'Je heißer der Glühdraht, desto heftiger schwingen seine Atomrümpfe, desto stärker werden die Elektronen gebremst.' }) },
+    { id: 'w2e', ref: 'Das Gesetz von Ohm', pts: 3,
+      q: 'Welche Aussage ist richtig?',
+      ui: Task.mc({ opts: [{ t: 'Für jedes Bauteil lässt sich <i>R</i> = ' + EB('<i>U</i>', '<i>I</i>') + ' berechnen. Proportional zur Spannung ist die Stromstärke aber nur, wenn der Widerstand gleich bleibt.', ok: 1 },
+          { t: 'Die Stromstärke ist bei jedem Bauteil proportional zur Spannung.', fb: 'Beim Lämpchen gilt das nicht.' }, { t: 'Für das Lämpchen kann man keinen Widerstand angeben.', fb: 'Bei jeder Spannung lässt sich ' + EB('<i>U</i>', '<i>I</i>') + ' ausrechnen, nur ändert sich der Wert.' }],
+        ok: '<b>Gesetz von Ohm:</b> Bleibt die Temperatur eines Leiters gleich, ist die Stromstärke proportional zur Spannung. Der Widerstand <i>R</i> = ' + EB('<i>U</i>', '<i>I</i>') + ' ist dann konstant. Solche Bauteile heißen Ohm’sche Widerstände.' }) },
+    { id: 'w2f', ref: 'Zwei Kennlinien', pts: 2,
+      q: 'Welche Kennlinie gehört zum Lämpchen?',
+      scene: ctx => { const sc = chart(ctx, { imax: 0.5, umax: 8, gi: 0.05, gu: 1, li: 0.1, lu: 2 }); sc.chart.line(20, { c: 'c1', label: 'A', still: true }); lampenKurve(sc.chart, { c: 'c4', label: 'B' }); return sc; },
+      ui: Task.mc({ opts: [{ t: 'Die gekrümmte Kennlinie B', ok: 1 }, { t: 'Die Gerade A', fb: 'Eine Gerade durch den Ursprung bedeutet: gleichbleibender Widerstand. Das passt zum Draht.' }],
+        ok: 'B wird nach oben immer steiler: Bei großer Spannung braucht es für ein bisschen mehr Strom viel mehr Spannung. Der Widerstand wächst. Die Übungsblätter danach rechnen mit Ohm’schen Widerständen.' }) }
+  ]
+},
+/* ---------------------------------------------------------------- Blatt 1 */
+{
+  title: 'Stromstärke, Spannung, Widerstand', sub: 'Übungsblatt 1, Teil 1', min: 6, acc: '#3d63c9', acc2: '#e6ecfb',
+  steps: [
     {
       id: 'b1a', ref: 'Blatt 1 · Aufgabe 1a', pts: 4,
       q: it('An einen Widerstand mit R = 10 Ω werden nacheinander verschiedene Spannungen angelegt. Ergänze die Tabelle.'),
@@ -2857,7 +2956,7 @@ function showStart() {
       card.append(el('p', { text: `${S.names.join(' und ')}: bisher ${t.p} von ${t.m} Punkten, zuletzt bei Teil ${S.st + 1}.` }), el('div', { style: 'display:flex;flex-wrap:wrap;gap:.6rem' }, cont, neu), el('p', { class: 'note', text: 'Oder direkt zu einem Teil:' }), sheets);
     } else {
       card.append(el('p', { text: 'Eine Person tippt, die andere begründet die Antwort. Bei jedem Teil wird getauscht.' }), names,
-        el('p', { class: 'note', text: 'Jedes Blatt lässt sich für sich bearbeiten. Mit welchem fangt ihr an?' }), sheets);
+        el('p', { class: 'note', text: 'Am besten fangt ihr mit den beiden Einführungen an; danach lässt sich jedes Blatt für sich bearbeiten.' }), sheets);
     }
     card.append(el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt. Mit „Kann ich schon“ lassen sie sich auslassen, dann zählen sie nicht mit. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl.' }));
     right.append(card);
@@ -2865,7 +2964,7 @@ function showStart() {
   const left = el('div', { style: 'display:flex;flex-direction:column;gap:16px' },
     el('div', {}, el('a', { class: 'eyebrow backlink', href: CH.home || 'physik9.html', text: CH.back }), el('h1', { html: CH.h1 }),
       el('p', { class: 'lead', text: CH.lead }),
-      el('div', { class: 'facts' }, el('span', { text: `4 Übungsblätter in ${COURSE.length} Teilen` }), el('span', { text: CH.mins }), el('span', { text: `${t.m} Punkte` }))), hero);
+      el('div', { class: 'facts' }, el('span', { text: `2 Einführungen, 4 Übungsblätter in ${COURSE.length - 2} Teilen` }), el('span', { text: CH.mins }), el('span', { text: `${t.m} Punkte` }))), hero);
   main.append(el('div', { class: 'start' }, left, right));
   const h0 = CH.hero(hero); cur.objs.push(h0); TICK.add(h0);
   hero.append(el('div', { class: 'sc-cap', text: CH.cap }));
@@ -2875,7 +2974,7 @@ function showStart() {
 /* ===== App: Zustand, Ablauf, Auswertung ===== */
 const KOMP = '<svg class="ks-ko" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="112" fill="#0b1022" stroke="#ffc52e" stroke-width="10"/><circle cx="120" cy="120" r="103" fill="#141d3d"/><line x1="120.0" y1="20.0" x2="120.0" y2="38.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="170.0" y1="33.4" x2="165.0" y2="42.1" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="206.6" y1="70.0" x2="197.9" y2="75.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="220.0" y1="120.0" x2="202.0" y2="120.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="206.6" y1="170.0" x2="197.9" y2="165.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="170.0" y1="206.6" x2="165.0" y2="197.9" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="120.0" y1="220.0" x2="120.0" y2="202.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="70.0" y1="206.6" x2="75.0" y2="197.9" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="33.4" y1="170.0" x2="42.1" y2="165.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="20.0" y1="120.0" x2="38.0" y2="120.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="33.4" y1="70.0" x2="42.1" y2="75.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="70.0" y1="33.4" x2="75.0" y2="42.1" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><path d="M120 44L136 120L120 130L104 120Z" fill="#ffc52e"/><path d="M120 44L120 130L104 120Z" fill="#e0a800"/><path d="M120 196L136 120L120 110L104 120Z" fill="#c9d3f2"/><path d="M120 196L120 110L104 120Z" fill="#8f9cc0"/><circle cx="120" cy="120" r="11" fill="#0b1022" stroke="#ffc52e" stroke-width="5"/></svg>';
 const CH = { kom: '8-3', kapn: 3, kapname: 'Spannung und Widerstand', next: ['lichtlabor.html', 4], key: 'ohm-werkstatt', name: 'Ohm-Werkstatt', grade: 8, home: 'physik8.html', back: '← Physik 8 · Spannung und Widerstand', h1: 'Ohm-<span>Werkstatt</span>',
-  lead: 'Die Grundaufgaben der Übungsblätter 1 bis 4: Stromstärke, Spannung, Widerstand und Kennlinien. Zu jeder Antwort gibt es sofort eine Rückmeldung.', mins: 'rund 50 Minuten',
+  lead: 'Am Messplatz findet ihr heraus, was der Widerstand ist und wann das Gesetz von Ohm gilt. Danach kommen die Grundaufgaben der Übungsblätter 1 bis 4, zu jeder Antwort mit sofortiger Rückmeldung.', mins: 'rund 50 Minuten',
   hero: h => { const ch = new Chart(h, { imax: 4, umax: 8, gi: 0.5, gu: 1, li: 1, lu: 2, label: 'Drei Kennlinien mit 8, 4 und 2 Ohm' });
     ch.line(8, { c: 'c5', label: '8 Ω' }); ch.line(4, { c: 'c1', label: '4 Ω' }); ch.line(2, { c: 'c4', label: '2 Ω' });
     ohmiSays(h, 'Hallo, ich bin <b>Ohmi</b>! Je steiler meine Kennlinie, desto stärker bremse ich den Strom.'); return { tick() {} }; },
@@ -3096,7 +3195,7 @@ function showStep(si, pi) {
   const sceneEl = el('div', { class: 'scene' }), ui = el('div', { class: 'ui' });
   const fb = el('div', { class: 'fb', role: 'status', 'aria-live': 'polite' }, el('span', { class: 'fb-i' }), el('div', { class: 'fb-b' })); fb.hidden = true;
   const hintHost = el('div', { class: 'ui' });
-  const next = el('button', { class: 'btn', type: 'button', id: 'next', text: W ? (W.k + 1 < W.q.length ? 'Weiter' : 'Fertig') : pi + 1 < st.steps.length ? 'Weiter' : si + 1 < COURSE.length ? 'Nächstes Blatt' : 'Zur Auswertung' });
+  const next = el('button', { class: 'btn', type: 'button', id: 'next', text: W ? (W.k + 1 < W.q.length ? 'Weiter' : 'Fertig') : pi + 1 < st.steps.length ? 'Weiter' : si + 1 < COURSE.length ? (si < 1 ? 'Nächste Station' : si === 1 ? 'Zum ersten Blatt' : 'Nächstes Blatt') : 'Zur Auswertung' });
   const back = el('button', { class: 'btn plain small', type: 'button', text: 'Zurück' });
   const solveB = TEACHER ? el('button', { class: 'btn small ghost', type: 'button', text: 'Lösung zeigen' }) : null;
   const locked = !!S.res[step.id] && !redo;
@@ -3159,7 +3258,7 @@ function showStep(si, pi) {
     if (W) { if (W.k + 1 < W.q.length) { W.k++; save(); return showStep(W.q[W.k][0], W.q[W.k][1]); } return nochEnde(); }
     if (pi + 1 < st.steps.length) return showStep(si, pi + 1);
     const sc = stScore(si);
-    if (sc.all) toast(`Blatt ${si + 1} abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : '') + etNoch());
+    if (sc.all) toast(`${st.title}: abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : '') + etNoch());
     if (si + 1 < COURSE.length) showStep(si + 1, 0); else showSum();
   });
   if (step.scene) ctx.scene = step.scene(ctx);
@@ -3298,7 +3397,7 @@ if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude
 @media print{.sat-l{display:none}}</style>
 <script id="sat-leiste">(function(){
 
-const SAT_D = {"ph8":{"f":"ph","k":"8","fach":"Physik","klassenseite":"physik8.html","kompass":"grundwissen-physik.html","kkey":"grundwissen-physik-v1","kkap":"kompass-kap-physik","vertiefung":"vertiefung-physik-8.html","vbn":["Elektrischer Strom","Optik","Geschwindigkeit, Kraft und Beschleunigung","Kräfte und ihre Wirkungen"],"kap":[{"t":"Elektrischer Strom","acc":"#ff8a4c","seite":"stromkreis.html","lp":"stromkreis-werkstatt-v1","vb":1,"st":[[1,"Licht an!",1],[2,"Elektronen unterwegs",2],[3,"Der Antrieb",3],[4,"Gleich oder Wechsel?",4],[5,"Leiter oder Isolator?",5],[6,"Widerstand",6],[7,"Am Messplatz",7],[8,"Sicherheit",8]]},{"t":"Das Höhenmodell","acc":"#5aa2ff","seite":"wasserkreis.html","lp":"wasser8-v1","vb":1,"st":[[9,"Heben und fallen lassen",1],[10,"Hintereinander",2],[11,"Nebeneinander",3]]},{"t":"Spannung und Widerstand","acc":"#a58bff","seite":"ohm-werkstatt.html","lp":"ohm-werkstatt-v1","vb":1,"st":[[12,"Stromstärke, Spannung, Widerstand",1],[13,"Stromstärke, Spannung, Widerstand (Fortsetzung)",2],[14,"Elektrischer Widerstand",3],[15,"Elektrischer Widerstand (Fortsetzung)",4],[16,"Das Ohmsche Gesetz im Diagramm",5],[17,"Das Ohmsche Gesetz im Diagramm (Fortsetzung)",6],[18,"Kennlinien-Training",7],[19,"Kennlinien-Training (Fortsetzung)",8]]},{"t":"Optik","acc":"#ff6f9f","seite":"lichtlabor.html","lp":"lichtlabor-v1","vb":2,"st":[[20,"Licht und Sehen",1],[21,"Reflexion am Spiegel",2],[22,"Das Bild im Spiegel",3],[23,"Brechung",4],[24,"Totalreflexion",5],[25,"Linsen und Brennpunkt",6],[26,"Bilder mit der Sammellinse",7],[27,"Das Auge",8]]},{"t":"Geschwindigkeit und Kraft","acc":"#5fd17a","seite":"mechanik-start.html","lp":"mechanik-start-v1","vb":3,"st":[[28,"Wie schnell?",1],[29,"Geschwindigkeit als Pfeil",2],[30,"Kraft ändert die Bewegung",3],[31,"Masse und Trägheit",4],[32,"Masse und Gewichtskraft",5],[33,"Kräfte im Gleichgewicht",6]]},{"t":"Kraft und Beschleunigung","acc":"#ff8a4c","seite":"kraft.html","lp":"kraft8-v1","vb":3,"st":[[34,"Die Kraft ändert die Geschwindigkeit",1],[35,"Kraft mal Zeit",2],[36,"Die Masse redet mit",3],[37,"Die Beschleunigung",4],[38,"Sicher im Auto",5]]},{"t":"Kräfte und ihre Wirkungen","acc":"#5aa2ff","seite":"kraefte.html","lp":"kraefte8-v1","vb":4,"st":[[39,"Kräfte addieren",1],[40,"Reibung",2],[41,"Luftwiderstand",3],[42,"Die schiefe Ebene",4],[43,"Federn messen Kräfte",5]]}]}};
+const SAT_D = {"ph8":{"f":"ph","k":"8","fach":"Physik","klassenseite":"physik8.html","kompass":"grundwissen-physik.html","kkey":"grundwissen-physik-v1","kkap":"kompass-kap-physik","vertiefung":"vertiefung-physik-8.html","vbn":["Elektrischer Strom","Optik","Geschwindigkeit, Kraft und Beschleunigung","Kräfte und ihre Wirkungen"],"steps":[[["s1a",3,0],["s1b",2,0],["s1c",2,0]],[["s2e1",1,1],["s2a",2,0],["s2b",2,0],["s2c",2,0],["s2d",2,0]],[["s3e1",1,1],["s3a",3,0],["s3b",2,0],["s3c",2,0],["s3d",3,0]],[["s4a",2,0],["s4b",2,0]],[["s5a",3,0],["s5b",2,0]],[["s6e1",1,1],["s6a",3,0],["s6b",2,0],["s6c",2,0],["s6d",2,0],["s6e",2,0],["s6f",2,0]],[["s7a",3,0],["s7b",2,0],["s7c",2,0],["s7d",2,0],["s7e",2,0],["s7f",2,0]],[["s8e1",1,1],["s8a",2,0],["s8b",2,0],["s8c",2,0],["s8d",3,0],["s8fi1",2,0],["s8fi2",2,0],["s8f",2,0]],[["h0e1",1,1],["h0e2",1,1],["h1a",3,0],["h1b",4,0],["h1c",3,0],["h1d",4,0],["h1e",3,0]],[["h2a",4,0],["h2b",4,0],["h2c",3,0],["h2d",4,0]],[["h3a",3,0],["h3b",3,0],["h3c",4,0],["h3d",4,0],["h3e",4,0]],[["b1e1",1,1],["w1a",3,0],["w1b",2,0],["w1c",3,0],["w1d",3,0],["w1e",2,0]],[["w2a",2,0],["w2b",3,0],["w2c",2,0],["w2d",2,0],["w2e",3,0],["w2f",2,0]],[["b1a",4,0],["b1b",2,0],["b1c",3,0],["b1d",2,0],["b1e",2,0],["b1f",2,0],["b1g",2,0]],[["b1h",2,0],["b1i",2,0],["b1j",2,0],["b1k",3,0],["b1l",3,0],["b1m",4,0]],[["b2e1",1,1],["b2a",3,0],["b2b",3,0],["b2c",3,0],["b2d",2,0],["b2e",3,0],["b2f",2,0]],[["b2g",2,0],["b2h",2,0],["b2i",4,0],["b2j",3,0],["b2k",3,0]],[["b3e1",1,1],["b3a",3,0],["b3b",2,0],["b3c",2,0],["b3d",2,0],["b3e",3,0],["b3f",3,0]],[["b3g",2,0],["b3h",2,0],["b3i",2,0],["b3j",4,0],["b3k",4,0]],[["b4e1",1,1],["b4a",3,0],["b4b",2,0],["b4c",1,0],["b4d",2,0],["b4e",2,0],["b4f",3,0]],[["b4g",2,0],["b4h",2,0],["b4i",2,0],["b4j",2,0],["b4k",4,0],["b4l",3,0]],[["o1a",2,0],["o1b",3,0],["o1e1",1,1],["o1c",2,0]],[["o2a",3,0],["o2e1",1,1],["o2b",2,0],["o2c",3,0],["o2d",3,0]],[["o3e1",1,1],["o3a",2,0],["o3b",2,0],["o3c",2,0],["o3d",4,0]],[["o4e1",1,1],["o4a",2,0],["o4b",2,0],["o4c",4,0],["o4d",3,0],["o4e",2,0]],[["o5a",2,0],["o5b",2,0],["o5c",2,0],["o5d",3,0]],[["o6a",2,0],["o6b",2,0],["o6c",3,0],["o6d",2,0]],[["o7a",2,0],["o7b",2,0],["o7c",3,0],["o7d",3,0],["o7e",2,0],["o7f",3,0],["o7g",3,0],["o7h",3,0]],[["o8e1",1,1],["o8a",3,0],["o8b",2,0],["o8c",2,0],["o8d",2,0]],[["m1e1",1,1],["m1e2",1,1],["m1a",2,0],["m1b",2,0],["m1c",2,0],["m1d",3,0]],[["m2a",3,0],["m2e1",1,1],["m2b",2,0],["m2c",2,0],["m2d",2,0]],[["m3e1",1,1],["m3a",2,0],["m3b",2,0],["m3c",2,0],["m3d",3,0]],[["m4e1",1,1],["m4a",2,0],["m4b",2,0],["m4c",2,0],["m4d",3,0]],[["m5e1",1,1],["m5a",2,0],["m5b",2,0],["m5c",2,0],["m5d",3,0]],[["m6e1",1,1],["m6a",2,0],["m6b",2,0],["m6c",2,0],["m6d",2,0]],[["f1e1",1,1],["f1a",3,0],["f1e2",1,1],["f1b",4,0],["f1e3",1,1],["f1c",4,0],["f1d",3,0]],[["f2a",3,0],["f2b",3,0],["f2e1",1,1],["f2c",4,0],["f2d",3,0]],[["f3a",3,0],["f3e1",1,1],["f3e2",1,1],["f3b",4,0],["f3c",3,0],["f3e3",1,1],["f3e4",1,1],["f3d",5,0]],[["f4a",3,0],["f4e1",1,1],["f4b",4,0],["f4e2",1,1],["f4c",4,0],["f4e3",1,1],["f4d",4,0],["f4e",3,0]],[["f5e1",1,1],["f5a",3,0],["f5b",4,0],["f5e2",1,1],["f5e3",1,1],["f5c",5,0],["f5d",4,0]],[["z1a",3,0],["z1b",4,0],["z1c",4,0],["z1d",3,0]],[["z2a",4,0],["z2b",4,0],["z2c",3,0],["z2d",4,0]],[["z3a",3,0],["z3b",4,0],["z3c",4,0]],[["z4e1",1,1],["z4a",3,0],["z4b",4,0],["z4c",4,0],["z4d",3,0]],[["z5a",5,0],["z5b",3,0],["z5c",4,0],["z5d",4,0],["z5e",3,0]]],"kap":[{"t":"Elektrischer Strom","acc":"#ff8a4c","seite":"stromkreis.html","lp":"stromkreis-werkstatt-v1","vb":1,"st":[[1,"Licht an!",1],[2,"Elektronen unterwegs",2],[3,"Der Antrieb",3],[4,"Gleich oder Wechsel?",4],[5,"Leiter oder Isolator?",5],[6,"Widerstand",6],[7,"Am Messplatz",7],[8,"Sicherheit",8]]},{"t":"Das Höhenmodell","acc":"#5aa2ff","seite":"wasserkreis.html","lp":"wasser8-v1","vb":1,"st":[[9,"Heben und fallen lassen",1],[10,"Hintereinander",2],[11,"Nebeneinander",3]]},{"t":"Spannung und Widerstand","acc":"#a58bff","seite":"ohm-werkstatt.html","lp":"ohm-werkstatt-v1","vb":1,"st":[[12,"Was den Strom bremst",1],[13,"Das Gesetz von Ohm",2],[14,"Stromstärke, Spannung, Widerstand",3],[15,"Stromstärke, Spannung, Widerstand (Fortsetzung)",4],[16,"Elektrischer Widerstand",5],[17,"Elektrischer Widerstand (Fortsetzung)",6],[18,"Das Ohmsche Gesetz im Diagramm",7],[19,"Das Ohmsche Gesetz im Diagramm (Fortsetzung)",8],[20,"Kennlinien-Training",9],[21,"Kennlinien-Training (Fortsetzung)",10]]},{"t":"Optik","acc":"#ff6f9f","seite":"lichtlabor.html","lp":"lichtlabor-v1","vb":2,"st":[[22,"Licht und Sehen",1],[23,"Reflexion am Spiegel",2],[24,"Das Bild im Spiegel",3],[25,"Brechung",4],[26,"Totalreflexion",5],[27,"Linsen und Brennpunkt",6],[28,"Bilder mit der Sammellinse",7],[29,"Das Auge",8]]},{"t":"Geschwindigkeit und Kraft","acc":"#5fd17a","seite":"mechanik-start.html","lp":"mechanik-start-v1","vb":3,"st":[[30,"Wie schnell?",1],[31,"Geschwindigkeit als Pfeil",2],[32,"Kraft ändert die Bewegung",3],[33,"Masse und Trägheit",4],[34,"Masse und Gewichtskraft",5],[35,"Kräfte im Gleichgewicht",6]]},{"t":"Kraft und Beschleunigung","acc":"#ff8a4c","seite":"kraft.html","lp":"kraft8-v1","vb":3,"st":[[36,"Die Kraft ändert die Geschwindigkeit",1],[37,"Kraft mal Zeit",2],[38,"Die Masse redet mit",3],[39,"Die Beschleunigung",4],[40,"Sicher im Auto",5]]},{"t":"Kräfte und ihre Wirkungen","acc":"#5aa2ff","seite":"kraefte.html","lp":"kraefte8-v1","vb":4,"st":[[41,"Kräfte addieren",1],[42,"Reibung",2],[43,"Luftwiderstand",3],[44,"Die schiefe Ebene",4],[45,"Federn messen Kräfte",5]]}]}};
 function satParam(q) {
   const p = new URLSearchParams(q), f = p.get('f') || 'm', k = p.get('k') || p.get('sat'), d = SAT_D[f + k];
   if (!d) return null;
@@ -3317,7 +3416,7 @@ function satPlan(P) {
 }
 /* Aufgabenzahlen und Sitzungen (Norbert, 12.12.2026): „etwa 3 mal 5 Aufgaben am Stück“ – je Sitzung etwa 15 Aufgaben, dann Pause.
    Station: Aufgaben laut Lernpfad · Vorwissen: zwei je Fertigkeit im Kompass · Abschluss: 12 · Vertiefen: im Trainer 5 (Physik) */
-const SAT_A = {"m5":{"v":[8,6,18,16],"s":[7,5,9,9,9,5,5,6,5,9,8,8,7,8,8,7]},"m6":{"v":[24,10,16],"s":[7,9,5,9,8,9,9,7,5,7,9,5,8]},"m7":{"v":[20,6,14,0],"s":[9,5,7,9,9,7,3,8,9,8,8,5,5,7,4]},"m8":{"v":[20,12,12,10],"s":[9,9,9,9,9,9,8,7,9,9,9]},"m9":{"v":[8,12,10,10],"s":[9,9,9,9,9,6,8,8,8,8,11]},"m10":{"v":[10,8,10,8],"s":[9,9,9,7,9,9,9,9,9]},"m11":{"v":[10,12,8,10],"s":[10,10,8,11,10,8,6,6,6,8,10,8,6]},"m12":{"v":[10,10,8,8],"s":[5,8,6,8,8,8,6,8,6,6,6,6,10,6,6]},"m13":{"v":[10,8,8,10],"s":[7,6,8,6,6,8,10,6,6,10,10]},"ph8":{"v":[8,10,12,6,12,8,10],"s":[3,5,5,2,2,7,6,8,7,4,5,8,6,7,5,7,5,7,6,4,5,5,6,4,4,8,5,6,5,5,5,5,5,7,5,8,8,7,4,4,3,5,5]},"ph9":{"v":[12,10,6,2,10],"s":[5,5,6,5,5,5,5,5,5,5,5,5,5,4,5,6,4,4,4,4,5,4,3,5,3,4,6,4]},"ph10":{"v":[10,10,8,12,12],"s":[7,4,3,6,6,6,5,4,4,4,6,3,7,4,4,4,3,5,5,4,4,4,4,5,5,4,4,4,4]}}, SAT_WN = { ph: 5 }, SAT_SITZ = 15;
+const SAT_A = {"m5":{"v":[8,6,18,16],"s":[7,5,9,9,9,5,5,6,5,9,8,8,7,8,8,7]},"m6":{"v":[24,10,16],"s":[7,9,5,9,8,9,9,7,5,7,9,5,8]},"m7":{"v":[20,6,14,0],"s":[9,5,7,9,9,7,3,8,9,8,8,5,5,7,4]},"m8":{"v":[20,12,12,10],"s":[9,9,9,9,9,9,8,7,9,9,9]},"m9":{"v":[8,12,10,10],"s":[9,9,9,9,9,6,8,8,8,8,11]},"m10":{"v":[10,8,10,8],"s":[9,9,9,7,9,9,9,9,9]},"m11":{"v":[10,12,8,10],"s":[10,10,8,11,10,8,6,6,6,8,10,8,6]},"m12":{"v":[10,10,8,8],"s":[5,8,6,8,8,8,6,8,6,6,6,6,10,6,6]},"m13":{"v":[10,8,8,10],"s":[7,6,8,6,6,8,10,6,6,10,10]},"ph8":{"v":[8,10,12,6,12,8,10],"s":[3,5,5,2,2,7,6,8,7,4,5,6,6,7,6,7,5,7,5,7,6,4,5,5,6,4,4,8,5,6,5,5,5,5,5,7,5,8,8,7,4,4,3,5,5]},"ph9":{"v":[12,10,6,2,10],"s":[5,5,6,5,5,5,5,5,5,5,5,5,5,4,5,6,4,4,4,4,5,4,3,5,3,4,6,4]},"ph10":{"v":[10,10,8,12,12],"s":[7,4,3,6,6,6,5,4,4,4,6,3,7,4,4,4,3,5,5,4,4,4,4,5,5,4,4,4,4]}}, SAT_WN = { ph: 5 }, SAT_SITZ = 15;
 /* Abschluss: Physik und Astrophysik 10 Aufgaben (Norbert 12.12.2026), Mathematik 12 */
 function satAN(d) { return d.f === 'm' ? 12 : 10; }
 function satAnz(d, s) { const A = SAT_A[d.f + d.k] || {}; if (s.typ === 's') return (A.s || [])[s.n - 1] || 0; if (s.typ === 'a') return satAN(d); if (s.typ === 'v') return (A.v || [])[s.c] || 0; if (s.typ === 'w') return SAT_WN[d.f] || 0; return 0; }
