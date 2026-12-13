@@ -2356,14 +2356,18 @@ function messplatz(ctx, o) {
   const wires = [['sup.b', 'am.b', { via: [[48, 268]] }], ['am.a', 'c.a', { via: [[48, 100]] }], ['c.b', 'sup.a', { via: [[372, 100], [372, 268]] }], ['vm.a', 'c.b', { via: [] }], ['vm.b', 'c.a', { via: [] }]];
   const lab = mkLab(ctx, { h: 312, k: 26, parts, wires, label: lamp ? 'Messplatz mit Netzgerät, Lämpchen, Strom- und Spannungsmesser' : 'Messplatz mit Netzgerät, Bauteil, Strom- und Spannungsmesser' });
   const sc = { lab, seen: {}, all: false, fill() { sc.all = true; } };
+  /* I-U-Diagramm unter dem Messplatz (I nach rechts, U nach oben): Jede eingestellte Spannung setzt ihren Messpunkt */
+  let Rnow = P[0][1]; const done = {};
+  const ch = o.dia ? new Chart(ctx.sceneEl, { h: 250, imax: o.imax || 0.4, umax: o.umax || 8, gi: 0.05, gu: 1, li: 0.1, lu: 2, label: 'I-U-Diagramm: Spannung nach oben, Stromstärke nach rechts' }) : null;
+  const mark = U => { if (!ch || !U) return; const I = lamp ? lampI(U) : U / Rnow, k = (lamp ? 'L' : Rnow) + '-' + U; if (done[k]) return; done[k] = 1; ch.pt(I, U, { c: lamp ? 'c4' : 'c1' }); };
   const row = (lab0, items, on) => {
     const r = el('div', { class: 'sc-row' }, el('span', { class: 'note', text: lab0 }));
     const bs = items.map((x, k) => { const b = el('button', { class: 'btn onbench small', type: 'button', text: x[0], 'aria-pressed': k === 0 ? 'true' : 'false' });
       b.addEventListener('click', () => { bs.forEach(y => y.setAttribute('aria-pressed', y === b ? 'true' : 'false')); on(x); }); r.append(b); return b; });
     ctx.sceneEl.append(r);
   };
-  if (P.length > 1) { sc.seen['P' + P[0][0]] = 1; row('Bauteil:', P, ([n, R]) => { lab.part('c').setR(R - 0.0101, 'Bauteil ' + n); sc.seen['P' + n] = 1; }); }
-  if (o.Us) { sc.seen['U' + o.Us[0]] = 1; row('Netzgerät:', o.Us.map(U => [U + ' V', U]), ([, U]) => { lab.part('sup').setU(U); sc.seen['U' + U] = 1; }); }
+  if (P.length > 1) { sc.seen['P' + P[0][0]] = 1; row('Bauteil:', P, ([n, R]) => { lab.part('c').setR(R - 0.0101, 'Bauteil ' + n); Rnow = R; sc.seen['P' + n] = 1; }); }
+  if (o.Us) { sc.seen['U' + o.Us[0]] = 1; row('Netzgerät:', o.Us.map(U => [U + ' V', U]), ([, U]) => { lab.part('sup').setU(U); sc.seen['U' + U] = 1; setTimeout(() => { if (!lab.dead) mark(U); }, 500); }); mark(o.Us[0]); }
   if (o.cap) ctx.cap(o.cap);
   return sc;
 }
@@ -2399,7 +2403,7 @@ const COURSE = [
         ok: 'C lässt bei derselben Spannung den kleinsten Strom durch. Man sagt: C hat den größten <b>Widerstand</b>.' }) },
     { id: 'w1c', ref: 'Spannung ändern', pts: 3,
       q: it('Jetzt bleibt Bauteil B angeschlossen. Stellt am Netzgerät 2 V, 4 V und 6 V ein und lest jeweils die Stromstärke ab.'),
-      scene: ctx => messplatz(ctx, { Us: [2, 4, 6], parts: [['B', 20]] }),
+      scene: ctx => messplatz(ctx, { Us: [2, 4, 6], parts: [['B', 20]], dia: 1 }),
       ui: Task.table({
         table: { cols: ['2 V', '4 V', '6 V'], rows: [{ h: it('I in A'), c: [{ a: 0.1, l: 'bei 2 V' }, { a: 0.2, l: 'bei 4 V' }, { a: 0.3, l: 'bei 6 V' }] }] },
         ok: 'Doppelte Spannung, doppelte Stromstärke; dreifache Spannung, dreifache Stromstärke.' }) },
@@ -2425,18 +2429,18 @@ const COURSE = [
         ok: 'Doppelte Spannung, doppelte Stromstärke. Der Widerstand des Drahts ist überall gleich: ' + EB('8 V', '0,4 A') + ' = 20 Ω.' }) },
     { id: 'w2b', ref: 'Das Lämpchen', pts: 3,
       q: it('Jetzt ein Lämpchen. Stellt 2 V, 4 V und 6 V ein und lest jeweils die Stromstärke ab.'),
-      scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6] }),
+      scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6, 8], dia: 1 }),
       ui: Task.table({
         table: { cols: ['2 V', '4 V', '6 V'], rows: [{ h: it('I in A'), c: [{ a: 0.18, tol: 0.06, l: 'bei 2 V' }, { a: 0.25, tol: 0.05, l: 'bei 4 V' }, { a: 0.3, tol: 0.04, l: 'bei 6 V' }] }] },
-        ok: 'Etwa 0,18 A, 0,25 A und 0,3 A. Hier verdoppelt sich die Stromstärke nicht mit der Spannung.' }) },
+        ok: 'Etwa 0,18 A, 0,25 A und 0,3 A. Hier verdoppelt sich die Stromstärke nicht mit der Spannung: Im I-U-Diagramm liegen die Punkte nicht auf einer Ursprungsgeraden.' }) },
     { id: 'w2c', ref: 'Verglichen', pts: 2,
       q: 'Beim Lämpchen steigt die Spannung von 2 V auf 4 V. Wie ändert sich die Stromstärke?',
-      scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6] }),
+      scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6, 8], dia: 1 }),
       ui: Task.mc({ opts: [{ t: 'Sie wächst, aber weniger als auf das Doppelte', ok: 1 }, { t: 'Sie verdoppelt sich genau', fb: 'Vergleicht 0,18 A und 0,25 A.' }, { t: 'Sie bleibt gleich', fb: 'Das Lämpchen leuchtet bei 4 V heller: Es fließt mehr Strom.' }],
         ok: 'Von 0,18 A auf 0,25 A: mehr Strom, aber nicht doppelt so viel. Der Widerstand des Lämpchens ist größer geworden.' }) },
     { id: 'w2d', ref: 'Warum?', pts: 2,
       q: 'Warum wächst der Widerstand des Lämpchens, wenn die Spannung steigt?',
-      scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6] }),
+      scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6, 8], dia: 1 }),
       ui: Task.mc({ opts: [{ t: 'Der Glühdraht wird heißer, und ein heißer Draht hat einen größeren Widerstand', ok: 1 }, { t: 'Das Netzgerät wird schwächer', fb: 'Das Netzgerät liefert die eingestellte Spannung.' }, { t: 'Das Glas des Lämpchens hält den Strom auf', fb: 'Der Strom fließt durch den Glühdraht, nicht durch das Glas.' }],
         ok: 'Je heißer der Glühdraht, desto heftiger schwingen seine Atomrümpfe, desto stärker werden die Elektronen gebremst.' }) },
     { id: 'w2e', ref: 'Das Gesetz von Ohm', pts: 3,
