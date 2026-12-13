@@ -650,6 +650,25 @@ html.fit .scene > .sc-panels{flex:0 1 auto;min-height:0}
 .ks-pause .nav{margin-top:.4rem;display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end}
 .ks-pause .btn.plain{border:2px solid var(--line);color:var(--ink);padding-left:.9rem;padding-right:.9rem}
 </style>
+<style id="ilv-weg-stil">
+/* Wegleiste (13.12.2026): wo stehe ich, was ist noch zu tun */
+.top{flex-wrap:wrap;row-gap:.35rem}
+.chain.wsum{flex-direction:column;align-items:flex-start;justify-content:center;gap:.15rem;font-family:var(--f-display);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;overflow:hidden}
+.wsum b{font:700 1.05rem/1 var(--f-display);color:var(--ink)}
+.wsum small{font:600 .8rem/1.1 var(--f-display);color:var(--lamp)}
+.wsum small em{font-style:normal;color:var(--ink2)}
+.weg{order:9;flex:1 0 100%;display:flex;align-items:center;gap:clamp(5px,1.6vw,12px);height:1.5rem;margin-bottom:.1rem}
+.weg .wg{display:flex;align-items:center;gap:2px;flex:var(--n) 1 0;min-width:min-content}
+.weg .ws{flex:1 1 0;min-width:.4rem;height:.7rem;border:1.5px solid color-mix(in srgb,var(--ink2) 70%,transparent);padding:0;margin:0;border-radius:3px;cursor:pointer;background:linear-gradient(90deg,var(--lamp) calc(var(--f) * 100%),transparent 0)}
+.weg .ws.is-done{border-color:var(--lamp);box-shadow:0 0 6px var(--lamp)}
+.weg .ws.is-cur{flex-grow:var(--k,6);height:1.4rem;display:flex;align-items:center;justify-content:space-evenly;padding:0 2px;background:var(--paper);border:2px solid var(--el);border-radius:6px;cursor:default;box-shadow:0 0 8px color-mix(in srgb,var(--el) 60%,transparent)}
+.weg .ws.is-cur i{display:block;flex:0 0 auto;width:.45rem;height:.45rem;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--ink2) 80%,transparent)}
+.weg .ws.is-cur i.ok{background:var(--lamp);border-color:var(--lamp);box-shadow:0 0 4px var(--lamp)}
+.weg .ws.is-cur i.da{background:var(--el);border-color:var(--el);transform:scale(1.25);box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--el)}
+@media (max-width:379px){.wsum small em{display:none}}
+@media (max-width:359px){.wsum b{font-size:.92rem}.wsum small{font-size:.75rem}}
+@media (min-width:700px){.weg{height:1.8rem}.weg .ws{height:.8rem}.weg .ws.is-cur{height:1.6rem}}
+</style>
 </head>
 <body><div class="npm-zeile npm-start"><a class="npm-l" href="impressum.html">Impressum</a><a class="npm-l" href="datenschutz.html">Datenschutz</a></div>
 <header class="top">
@@ -1728,7 +1747,7 @@ function folRest() {
   { const rs = $('#st-rest'); if (rs && typeof restTxt === 'function') rs.textContent = restTxt(S.st); }
   { const rs = $('#st-rest'); if (rs && typeof restTxt === 'function') rs.textContent = restTxt(S.st); }
   const e = $('#fol-rest'), r = COURSE[S.st].steps.filter(s => !S.res[s.id]).length; if (e) e.textContent = r ? ` · noch ${r} offen` : ' · alle bearbeitet';
-  const g = $('#etap-rest'), A = etAlle(); if (g) g.textContent = A.rest ? ` · noch ${etPl(A.rest)} bis zum Ziel` : ' · Ziel erreicht';
+  const g = $('#etap-rest'), A = etAlle(); if (g) g.textContent = '';
 }
 function etNoch() { const A = etAlle(), s = COURSE.filter((c, i) => !stScore(i).all).length; return !A.rest ? '. Alles geschafft!' : s ? `. Noch ${s} ${s === 1 ? ETS[0] : ETS[1]} mit ${etPl(A.rest)}.` : `. Noch ${etPl(A.rest)}.`; }
 function stScore(si) { let p = 0, m = 0, n = 0, sk = 0; for (const s of COURSE[si].steps) { const r = S.res[s.id]; if (!(r && r.skip && s.ein)) m += s.pts; if (r) { p += r.p; n++; if (r.skip && !s.ein) sk++; } } return { p, m, n, sk, all: n === COURSE[si].steps.length }; }
@@ -1785,7 +1804,34 @@ function renderTop() {
   });
   $('#pts').textContent = total().p; $('#time').textContent = clock(S.secs);
   folRest();
+  wegLeiste();
 }
+/* ==ILV-WEG== Wegleiste (Norbert 13.12.2026) */
+const wegK = n => Math.max(2, n * 0.9 + 0.5);
+function wegLeiste() {
+  const top = document.querySelector('header.top'); if (!top) return;
+  let w = document.getElementById('weg'); if (!w) { w = el('div', { class: 'weg', id: 'weg', role: 'navigation', 'aria-label': 'Weg durch alle Stationen' }); top.append(w); }
+  w.innerHTML = '';
+  const hier = S.view === 'step' ? S.st : -1;
+  etGruppen().forEach(G => {
+    const g = el('div', { class: 'wg' }); g.style.setProperty('--n', G.st.length + (G.st.includes(hier) ? wegK(COURSE[hier].steps.length) - 1 : 0));
+    G.st.forEach(i => {
+      const st = COURSE[i], n = st.steps.length, d = st.steps.filter(s => S.res[s.id]).length;
+      const b = el('button', { type: 'button', class: 'ws' + (d === n ? ' is-done' : '') + (i === hier ? ' is-cur' : ''),
+        title: `Station ${i + 1}: ${st.title} · ${d} von ${n} Folien bearbeitet`, 'aria-label': `Station ${i + 1}: ${st.title}, ${d} von ${n} Folien bearbeitet` + (i === hier ? ', hier bist du' : '') });
+      b.style.setProperty('--f', d / n);
+      if (i === hier) { b.style.setProperty('--k', wegK(n)); b.style.minWidth = `calc(${n} * .7rem + 8px)`; st.steps.forEach((s, k) => b.append(el('i', { class: k === S.sp ? 'da' : S.res[s.id] ? 'ok' : '' }))); }
+      else b.addEventListener('click', () => gotoStation(i));
+      g.append(b);
+    });
+    w.append(g);
+  });
+  const chain = $('#chain'), A = etAlle(), pz = Math.floor(A.d / A.n * 100);
+  chain.classList.add('wsum'); chain.innerHTML = '';
+  chain.append(el('b', { text: hier >= 0 ? `Station ${hier + 1} von ${COURSE.length}` : `${COURSE.length} Stationen` }),
+    el('small', { html: A.rest ? `${pz} % geschafft <em>· noch ${etPl(A.rest)}</em>` : 'Alles geschafft' }));
+}
+
 function gotoStation(i) { if (!S.date) S.date = new Date().toISOString(); const k = S.free ? 0 : COURSE[i].steps.findIndex(s => !S.res[s.id]); showStep(i, k < 0 ? 0 : k); }
 
 /* ---------- Startseite ---------- */
@@ -1961,7 +2007,7 @@ function showStep(si, pi) {
     el('section', { class: 'st-head' },
       el('span', { class: 'st-no', text: String(si + 1).padStart(2, '0') }),
       el('div', { class: 'st-tt' },
-        el('div', { class: 'eyebrow' }, `Station ${si + 1} von ${COURSE.length} · ${BLOCKS[st.block]} · ${st.sub}` + ((S.runs[si] || 1) > 1 ? ` · ${S.runs[si]}. Durchgang` : '') + ` · ${etPl(st.steps.length)}`, el('span', { id: 'etap-rest' })),
+        el('div', { class: 'eyebrow' }, `${BLOCKS[st.block]} · ${st.sub}` + ((S.runs[si] || 1) > 1 ? ` · ${S.runs[si]}. Durchgang` : ''), el('span', { id: 'etap-rest' })),
         el('h1', { text: st.title }), el('div', { class: 'st-rest', id: 'st-rest', text: restTxt(si) }))),
     el('div', { class: 'work' + (step.scene ? '' : ' no-scene') }, step.scene ? sceneEl : null, task));
   solveBtn.addEventListener('click', () => { if (!ctx.over && ctx.solveFn) ctx.solveFn(); });
