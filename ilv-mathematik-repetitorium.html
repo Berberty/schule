@@ -996,12 +996,16 @@ Task.match = o => ctx => {
 
 /* Zahl eingeben (auch Brüche wie −7/3), optional mit Einheit */
 function parseNum(s) {
+  const gz = /^\s*([−–-]?)\s*(\d+)\s+(\d+)\s*\/\s*(\d+)\s*$/.exec(String(s)); /* gemischte Zahl 1 1/4 */
+  if (gz && +gz[4]) { const w = +gz[2] + +gz[3] / +gz[4]; return gz[1] ? -w : w; }
   s = String(s).trim().replace(/\s/g, '').replace(/[−–]/g, '-').replace(/,/g, '.').replace(/°$/, '');
   let m = s.match(/^(-?)(\d+\.?\d*|\.\d+)\/(-?)(\d+\.?\d*|\.\d+)$/);
   if (m) { const v = parseFloat(m[2]) / parseFloat(m[4]); return (m[1] === '-') !== (m[3] === '-') ? -v : v; }
   m = s.match(/^-?(\d+\.?\d*|\.\d+)$/);
   return m ? parseFloat(s) : NaN;
 }
+/* Einheiten derselben Größe: Faktor zur Grundeinheit (Gremium 14.12.) */
+const UF = { mm: ['l', .001], cm: ['l', .01], dm: ['l', .1], m: ['l', 1], km: ['l', 1000], mg: ['g', .001], g: ['g', 1], kg: ['g', 1000], t: ['g', 1e6], ct: ['€', .01], '€': ['€', 1], s: ['z', 1], min: ['z', 60], h: ['z', 3600], ml: ['v', 1], 'cm³': ['v', 1], l: ['v', 1000], 'dm³': ['v', 1000], 'm³': ['v', 1e6] };
 Task.num = o => ctx => {
   const id = 'num-' + ctx.step.id, inp = el('input', { type: 'text', inputmode: o.frac ? 'text' : 'decimal', id, autocomplete: 'off', placeholder: o.ph || (o.frac ? 'z. B. −3/4' : '0') });
   let unit = null, tries = 0, over = false;
@@ -1018,7 +1022,9 @@ Task.num = o => ctx => {
     if (o.units && !unit) { ctx.note('info', 'Zur Angabe gehört eine Einheit. Wähle eine aus.'); return; }
     tries++;
     const tol = o.tol != null ? o.tol : 0.011;
-    const hit = (Math.abs(v - o.v) <= tol) && (!o.units || unit === o.unit);
+    const uf = o.units && unit !== o.unit && !o.fixunit && UF[unit] && UF[o.unit] && UF[unit][0] === UF[o.unit][0] ? UF[unit][1] / UF[o.unit][1] : null;
+    const kand = [v].concat(/^\s*[−–-]?\d{1,3}(\.\d{3})+\s*$/.test(inp.value) ? [parseNum(inp.value.replace(/\./g, ''))] : []); /* Tausenderpunkt */
+    const hit = (!o.units || unit === o.unit || uf != null) && kand.some(x => [o.v].concat(o.alt || []).some(w => Math.abs(x * (uf || 1) - w) <= tol));
     if (hit) { over = true; lock(); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else {
       const msg = T((o.diag && o.diag(v, unit)) || 'Dieses Ergebnis stimmt noch nicht.') + ' ';
@@ -1059,8 +1065,8 @@ Task.slots = o => ctx => {
   const check = el('button', { class: 'btn small ghost', type: 'button', text: 'Prüfen', disabled: true });
   check.addEventListener('click', () => {
     cells.forEach(x => { x.dup = false; });
-    (o.distinct || []).forEach(g => { const seen = new Set(); g.forEach(i => { const c = cells[i]; if (c.val != null && seen.has(c.val)) c.dup = true; seen.add(c.val); }); });
-    const gleich = (a, b) => a === b || (chips.has(a) && chips.has(b) && chips.get(a).h === chips.get(b).h), okc = x => x.val != null && x.want.some(w => gleich(w, x.val)) && !x.dup;
+    (o.distinct || []).concat(o.anyorder || []).forEach(g => { const seen = new Set(); g.forEach(i => { const c = cells[i]; if (c.val != null && seen.has(c.val)) c.dup = true; seen.add(c.val); }); });
+    const gleich = (a, b) => a === b || (chips.has(a) && chips.has(b) && chips.get(a).h === chips.get(b).h), okc = x => { if (x.val == null || x.dup) return false; const g = (o.anyorder || []).find(g => g.includes(cells.indexOf(x))); return (g ? g.flatMap(j => cells[j].want) : x.want).some(w => gleich(w, x.val)); }; /* anyorder: Reihenfolge der Lösungen egal */
     const right = cells.filter(okc).length;
     if (first == null) first = right;
     if (right === cells.length) {

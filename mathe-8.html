@@ -1123,12 +1123,16 @@ Task.match = o => ctx => {
 
 /* Zahl eingeben (auch Brüche wie −7/3), optional mit Einheit */
 function parseNum(s) {
+  const gz = /^\s*([−–-]?)\s*(\d+)\s+(\d+)\s*\/\s*(\d+)\s*$/.exec(String(s)); /* gemischte Zahl 1 1/4 */
+  if (gz && +gz[4]) { const w = +gz[2] + +gz[3] / +gz[4]; return gz[1] ? -w : w; }
   s = String(s).trim().replace(/\s/g, '').replace(/[−–]/g, '-').replace(/,/g, '.').replace(/°$/, '');
   let m = s.match(/^(-?)(\d+\.?\d*|\.\d+)\/(-?)(\d+\.?\d*|\.\d+)$/);
   if (m) { const v = parseFloat(m[2]) / parseFloat(m[4]); return (m[1] === '-') !== (m[3] === '-') ? -v : v; }
   m = s.match(/^-?(\d+\.?\d*|\.\d+)$/);
   return m ? parseFloat(s) : NaN;
 }
+/* Einheiten derselben Größe: Faktor zur Grundeinheit (Gremium 14.12.) */
+const UF = { mm: ['l', .001], cm: ['l', .01], dm: ['l', .1], m: ['l', 1], km: ['l', 1000], mg: ['g', .001], g: ['g', 1], kg: ['g', 1000], t: ['g', 1e6], ct: ['€', .01], '€': ['€', 1], s: ['z', 1], min: ['z', 60], h: ['z', 3600], ml: ['v', 1], 'cm³': ['v', 1], l: ['v', 1000], 'dm³': ['v', 1000], 'm³': ['v', 1e6] };
 Task.num = o => ctx => {
   const id = 'num-' + ctx.step.id, inp = el('input', { type: 'text', inputmode: o.frac ? 'text' : 'decimal', id, autocomplete: 'off', placeholder: o.ph || (o.frac ? 'z. B. −3/4' : '0') });
   let unit = null, tries = 0, over = false;
@@ -1146,7 +1150,9 @@ Task.num = o => ctx => {
     if (o.units && !unit) { ctx.note('info', 'Zur Angabe gehört eine Einheit. Wähle eine aus.'); return; }
     tries++;
     const tol = o.tol != null ? o.tol : 0.011;
-    const hit = [o.v].concat(o.alt || []).some(w => Math.abs(v - w) <= tol) && (!o.units || unit === o.unit);
+    const uf = o.units && unit !== o.unit && !o.fixunit && UF[unit] && UF[o.unit] && UF[unit][0] === UF[o.unit][0] ? UF[unit][1] / UF[o.unit][1] : null;
+    const kand = [v].concat(/^\s*[−–-]?\d{1,3}(\.\d{3})+\s*$/.test(inp.value) ? [parseNum(inp.value.replace(/\./g, ''))] : []); /* Tausenderpunkt */
+    const hit = (!o.units || unit === o.unit || uf != null) && kand.some(x => [o.v].concat(o.alt || []).some(w => Math.abs(x * (uf || 1) - w) <= tol));
     if (hit) { over = true; lock(); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else {
       const msg = T((o.diag && o.diag(v, unit)) || 'Dieses Ergebnis stimmt noch nicht.') + ' ';
@@ -1187,8 +1193,8 @@ Task.slots = o => ctx => {
   const check = el('button', { class: 'btn small ghost', type: 'button', text: 'Prüfen', disabled: true });
   check.addEventListener('click', () => {
     cells.forEach(x => { x.dup = false; });
-    (o.distinct || []).forEach(g => { const seen = new Set(); g.forEach(i => { const c = cells[i]; if (c.val != null && seen.has(c.val)) c.dup = true; seen.add(c.val); }); });
-    const gleich = (a, b) => a === b || (chips.has(a) && chips.has(b) && chips.get(a).h === chips.get(b).h), okc = x => x.val != null && x.want.some(w => gleich(w, x.val)) && !x.dup;
+    (o.distinct || []).concat(o.anyorder || []).forEach(g => { const seen = new Set(); g.forEach(i => { const c = cells[i]; if (c.val != null && seen.has(c.val)) c.dup = true; seen.add(c.val); }); });
+    const gleich = (a, b) => a === b || (chips.has(a) && chips.has(b) && chips.get(a).h === chips.get(b).h), okc = x => { if (x.val == null || x.dup) return false; const g = (o.anyorder || []).find(g => g.includes(cells.indexOf(x))); return (g ? g.flatMap(j => cells[j].want) : x.want).some(w => gleich(w, x.val)); }; /* anyorder: Reihenfolge der Lösungen egal */
     const right = cells.filter(okc).length;
     if (first == null) first = right;
     if (right === cells.length) {
@@ -1569,7 +1575,7 @@ function KS(ctx, o) {
 const shiftRefs = (raw, k) => String(raw).replace(/(\$?)([A-Za-z])(\$?)(\d+)/g, (m, d1, c, d2, r) => d1 + c + d2 + (d2 ? r : +r + k));
 function gboard(ctx, cols, rows, u = 34, label) { const w = 420, h = rows * u + 30, x0 = (w - cols * u) / 2, y0 = 15, s = board(ctx, w, h, label); for (let c = 0; c <= cols; c++) s.append(sv('line', { class: 'gr2', x1: x0 + c * u, y1: y0, x2: x0 + c * u, y2: y0 + rows * u })); for (let r = 0; r <= rows; r++) s.append(sv('line', { class: 'gr2', x1: x0, y1: y0 + r * u, x2: x0 + cols * u, y2: y0 + r * u })); const X = c => x0 + c * u, Y = r => y0 + (rows - r) * u; return { s, X, Y, u, cols, rows }; }
 function cyl(s, cx, top, rx, h, col = COL.y, fill = 'rgba(255,196,46,.25)') { const ry = rx * .3; PATH(s, `M${cx - rx} ${top}V${top + h}A${rx} ${ry} 0 0 0 ${cx + rx} ${top + h}V${top}`, col, 2, fill); s.append(sv('ellipse', { cx, cy: top, rx, ry, style: `fill:${fill};stroke:${col};stroke-width:2` })); PATH(s, `M${cx - rx} ${top + h}A${rx} ${ry} 0 0 1 ${cx + rx} ${top + h}`, col, 1.2, 'none', '4 4'); }
-function netZ(ctx, hl) { const s = board(ctx, 420, 230, 'Netz eines Zylinders: Rechteck und zwei Kreise'), u = 12, r = 3 * u, w = 2 * Math.PI * r, x = (420 - w) / 2; s.append(sv('rect', { class: 'gc ' + (hl !== 'k' ? 'y' : ''), x, y: 85, width: w, height: 60 })); [49, 181].forEach(cy => s.append(sv('circle', { cx: 210, cy, r, style: `fill:${hl === 'm' ? '#131f44' : 'rgba(127,176,255,.85)'};stroke:#7fb0ff;stroke-width:2` }))); tx(s, 210, 120, hl === 'a' ? 'Mantel: 93 cm²' : 'Mantel', 'ink sm'); tx(s, x + w + 6, 120, '5 cm', 'sm', 'start'); tx(s, x - 4, 104, 'Breite =', 'sm', 'end'); tx(s, x - 4, 122, 'Umfang', 'sm', 'end'); LN(s, 210, 49, 246, 49, COL.i, 1.5); tx(s, 228, 43, '3 cm', 'sm'); return s; }
+function netZ(ctx, hl) { const s = board(ctx, 420, 230, 'Netz eines Zylinders: Rechteck und zwei Kreise'), u = 12, r = 3 * u, w = 2 * Math.PI * r, x = (420 - w) / 2; s.append(sv('rect', { class: 'gc ' + (hl !== 'k' ? 'y' : ''), x, y: 85, width: w, height: 60 })); [49, 181].forEach(cy => s.append(sv('circle', { cx: 210, cy, r, style: `fill:${hl === 'm' ? '#131f44' : 'rgba(127,176,255,.85)'};stroke:#7fb0ff;stroke-width:2` }))); tx(s, 210, 120, hl === 'a' ? 'Mantel: 90 cm²' : 'Mantel', 'ink sm'); tx(s, x + w + 6, 120, '5 cm', 'sm', 'start'); tx(s, x - 4, 104, 'Breite =', 'sm', 'end'); tx(s, x - 4, 122, 'Umfang', 'sm', 'end'); LN(s, 210, 49, 246, 49, COL.i, 1.5); tx(s, 228, 43, '3 cm', 'sm'); return s; }
 /* ---------- Mini-Tabellenkalkulation ---------- */
 function ssEval(raw, cells, depth = 0) {
   if (raw == null) return ''; raw = String(raw).trim(); if (raw === '') return '';
@@ -1747,7 +1753,7 @@ const COURSE = [
         id: 'b4', pts: 2,
         q: 'Eine Gerade geht durch A(1 | 2) und B(3 | 8). Bestimme ihre Gleichung.',
         scene: ctx => { const K = KS(ctx, { x: [-1, 5], y: [-2, 9], sx: 44, sy: 18, label: 'Die Punkte A(1 | 2) und B(3 | 8)' }); K.pt(1, 2, COL.b); K.pt(3, 8, COL.b); K.lab(1, 2, 'A', 'b', 'end'); K.lab(3, 8, 'B', 'b', 'end'); return K; },
-        ui: Task.slots({ formula: true, html: `${Z('<i>m</i> =')} [[0]] &nbsp; ${Z('<i>t</i> =')} [[1]] &nbsp; ${Z('<i>y</i> = 3<i>x</i> − 1')}`, chips: [C(3), C(-1), C(2), C(6), C(1), C(-3)], want: ['3', '-1'],
+        ui: Task.slots({ formula: true, html: `${Z('<i>m</i> =')} [[0]] &nbsp; ${Z('<i>t</i> =')} [[1]]`, chips: [C(3), C(-1), C(2), C(6), C(1), C(-3)], want: ['3', '-1'],
           ok: `Steigung: ${ZF('<i>m</i> = ', ['8 − 2', '3 − 1'], ' = ', [6, 2], ' = 3')}. Dann A einsetzen: ${Z('2 = 3 · 1 + <i>t</i>')}, also ${Z('<i>t</i> = −1')}. Probe mit B: ${Z('3 · 3 − 1 = 8')}.` }),
         done: ctx => { ctx.scene.curve(x => 3 * x - 1, COL.y); ctx.scene.pt(0, -1, COL.g); }
       },
@@ -2383,7 +2389,7 @@ const COURSE = [
         q: 'Eine zylinderförmige Regentonne hat innen den Durchmesser 60 cm und die Höhe 100 cm. Wie viele Liter fasst sie? Runde auf ganze Liter.',
         how: 'Rechne mit π ≈ 3.',
         scene: ctx => { const s = board(ctx, 420, 210, 'Regentonne mit Durchmesser 60 cm und Höhe 100 cm'); cyl(s, 210, 44, 60, 136, COL.b, 'rgba(127,176,255,.25)'); LN(s, 150, 44, 270, 44, COL.y, 2.5); tx(s, 210, 18, '60 cm = 6 dm', 'y sm'); tx(s, 284, 116, '100 cm = 10 dm', 'sm', 'start'); return s; },
-        ui: Task.num({ sym: 'Fassungsvermögen', v: 270, alt: [279, 282.7], tol: 0.6, show: '270', units: ['l', 'cm³'], unit: 'l', diag: v => Math.abs(v - 1105) < 30 ? 'Gegeben ist der Durchmesser. Der Radius ist 3 dm.' : Math.abs(v - 276000) < 7000 ? 'Das sind Kubikzentimeter. 1000 cm³ sind ein Liter.' : null,
+        ui: Task.num({ fixunit: 1, sym: 'Fassungsvermögen', v: 270, alt: [279, 282.7], tol: 0.6, show: '270', units: ['l', 'cm³'], unit: 'l', diag: v => Math.abs(v - 1105) < 30 ? 'Gegeben ist der Durchmesser. Der Radius ist 3 dm.' : Math.abs(v - 276000) < 7000 ? 'Das sind Kubikzentimeter. 1000 cm³ sind ein Liter.' : null,
           ok: `In Dezimetern: ${Z('<i>r</i> = 3 dm')}, ${Z('<i>h</i> = 10 dm')}. ${Z('<i>V</i> = π · 9 · 10 dm³ ≈ 3 · 90 dm³ = 270 dm³ = 270 l')}. Mit der π-Taste sind es 283 l. Der häufigste Fehler ist, den Durchmesser als Radius einzusetzen: Das ergäbe das Vierfache.` })
       }
     ]
