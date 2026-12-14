@@ -1740,7 +1740,7 @@ const XLINKS = (x, y, x2) => `<rect x="${x - 8}" y="${y - 8}" width="16" height=
 /* SVG-Markup als Gruppe einsetzen; liefert die Gruppe (für veränderliche Teile innerHTML neu setzen) */
 const xg = (s, m) => { const g = sv('g', {}); g.innerHTML = m; s.append(g); return g; };
 /* Bühne mit Laborhintergrund und Tisch; y0/h: sichtbarer Ausschnitt */
-const XBILD = (ctx, label, y0 = 0, h = 440) => { const s = board(ctx, 520, h, label); s.setAttribute('viewBox', `0 ${y0} 520 ${h}`); xg(s, XDEFS + XTISCH()); return s; };
+const XBILD = (ctx, label, y0 = 0, h = 440) => { const s = board(ctx, 520, h, label); s.setAttribute('viewBox', `0 ${y0} 520 ${h}`); s.classList.add('xbild'); xg(s, XDEFS + XTISCH()); return s; };
 /* Digitale Waage (Oberkante Wägeplatte bei y = 372), Anzeige m in g */
 const XWAAGE = (x, m, txt) => `<rect x="${x - 70}" y="374" width="140" height="20" rx="4" fill="url(#x-ru)" stroke="#8a93a6"/><rect x="${x - 60}" y="366" width="120" height="8" rx="2" fill="#c8ccd6" stroke="#8a93a6"/>`
   + `<rect x="${x - 34}" y="378" width="68" height="13" rx="2" fill="#1b2414"/><text x="${x + 30}" y="389" font-size="11" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#7dff9a" text-anchor="end">${txt != null ? txt : m}</text><text x="${x + 46}" y="388" font-size="8" fill="#4a5266">g</text>`;
@@ -1779,6 +1779,20 @@ const XSCHALE = (x, y, r, inhalt) => `<path d="M${x - r} ${y}a${r} ${r * 0.5} 0 
 const XDREIFUSS = (x, y, w) => `<path d="M${x - w / 2 + 6} ${y}L${x - w / 2 - 4} 394M${x + w / 2 - 6} ${y}L${x + w / 2 + 4} 394M${x} ${y}V394" stroke="#7a8296" stroke-width="4"/><rect x="${x - w / 2 - 6}" y="${y - 4}" width="${w + 12}" height="6" rx="2" fill="#9aa2b4"/><path d="M${x - w / 2 + 4} ${y - 4}h${w - 8}" stroke="#d0d6e2" stroke-dasharray="2 2"/>`;
 /* Markierung für angetippte Geräte: m = XMARK(s); m(x, y, w, h) */
 const XMARK = s => { const r = sv('rect', { fill: 'rgba(255,197,46,.08)', stroke: '#ffc52e', 'stroke-width': 3, rx: 12, opacity: 0, style: 'pointer-events:none;transition:opacity .3s' }); s.append(r); return (x, y, w, h) => { [['x', x], ['y', y], ['width', w], ['height', h]].forEach(([k, v]) => r.setAttribute(k, v)); r.setAttribute('opacity', 1); s.append(r); }; };
+
+/* Prüfgremium 14.12.2026: Kein Knopf nur einmal. Ein Knopf, der sich nach seinem Vorgang sperrt, wird danach zu „Noch einmal“ und baut die Szene neu auf.
+   Gesperrte Knöpfe sehen gesperrt aus. Gerätebilder sind am Handy größer, damit die Beschriftung lesbar bleibt. */
+(() => { const st = document.createElement('style'); st.textContent = '.sc-btn:disabled{opacity:.45;cursor:default}.sc-btn:disabled:hover{border-color:#3a4a80}@media (max-width:699px){.scene svg.board.xbild{max-height:46vh;width:100%}}'; document.head.append(st); })();
+function szeneNeu(ctx) {
+  if (typeof cur !== 'undefined' && cur) { cur.timers.forEach(clearTimeout); cur.timers = []; for (const o of cur.objs) { TICK.delete(o); if (o.destroy) o.destroy(); } cur.objs = []; }
+  ctx.sceneEl.innerHTML = ''; ctx.row = null; ctx.scene = ctx.step.scene(ctx); if (typeof refit === 'function') refit();
+}
+function sbtn(ctx, label, fn) {
+  if (!ctx.row) { ctx.row = el('div', { class: 'sc-row' }); ctx.sceneEl.append(ctx.row); }
+  const b = el('button', { class: 'sc-btn', type: 'button', text: label });
+  b.addEventListener('click', () => { if (b.dataset.neu) return szeneNeu(ctx); fn(b); if (b.disabled) ctx.later(() => { if (b.disabled && b.isConnected) { b.disabled = false; b.dataset.neu = '1'; b.textContent = 'Noch einmal'; } }, REDUCED ? 300 : 2600); });
+  ctx.row.append(b); return b;
+}
 BLOCKS = ['Wie Chemiker arbeiten', 'Säuren und Basen', 'Redoxreaktionen', 'Ester, Fette, Seifen, Zucker'];
 
 /* ---------- Bausteine Chemie 10 ---------- */
@@ -1943,7 +1957,7 @@ const ALLCOURSE = [
         q: 'Eine Lösung wird mit Wasser verdünnt. Was ändert sich dabei, was bleibt gleich?',
         how: 'Fülle mit Wasser auf und zähle die Teilchen.',
         scene: ctx => {
-          const s = board(ctx, 420, 210, 'Becherglas mit gelösten Teilchen, das mit Wasser aufgefüllt wird'), G = sv('g', {}); s.append(G); const r0 = RND(9), P = [...Array(12)].map(() => [r0(), r0()]), lab = tx(s, 330, 90, '', 'sm', 'start'), lab2 = tx(s, 330, 116, '', 'y sm', 'start');
+          const s = board(ctx, 420, 210, 'Becherglas mit gelösten Teilchen, das mit Wasser aufgefüllt wird'), G = sv('g', {}); s.append(G); const r0 = RND(9), P = [...Array(12)].map(() => [r0(), r0()]), lab = tx(s, 290, 90, '', 'sm', 'start'), lab2 = tx(s, 290, 116, '', 'y sm', 'start');
           const set = V => { G.innerHTML = ''; const h = 150 * V / 400; G.append(sv('rect', { x: 132, y: 186 - h, width: 116, height: h, fill: '#7fb0ff', opacity: 0.3 }), sv('path', { d: 'M128 30V186H252V30', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 }));
             P.forEach(([a, b]) => G.append(sv('circle', { cx: 140 + a * 100, cy: 186 - h + 6 + b * (h - 12), r: 4, fill: '#ff8a80' }))); lab.textContent = `Volumen: ${V} mL`; lab2.textContent = 'Teilchen: 12'; };
           slider(ctx, { label: 'Volumen', min: 100, max: 400, step: 100, value: 100, fmt: v => v + ' mL', on: v => { set(v); ctx.cap(v > 100 ? 'Gleich viele Teilchen in mehr Volumen.' : ''); } }); set(100); return s;
@@ -2534,12 +2548,13 @@ const ALLCOURSE = [
       {
         id: 'd7', pts: 2,
         q: 'Salzsäure und Essigsäure haben dieselbe Konzentration, 0,1 mol/L. Die Salzsäure hat pH 1, die Essigsäure etwa pH 3. Warum?',
-        how: 'Vergleiche die Teilchen in beiden Lösungen.',
+        how: 'Tippe auf ein Becherglas und zähle die Teilchen.',
         scene: ctx => {
           const s = board(ctx, 420, 220, 'Zwei Bechergläser: Salzsäure mit vielen Oxonium-Ionen, Essigsäure mit wenigen');
           [[40, 'Salzsäure', 10, 0], [240, 'Essigsäure', 1, 9]].forEach(([x, n, ion, mol0], i) => { beaker(s, x, 50, 140, 140, '#7fb0ff', 0.75).setAttribute('opacity', 0.3); const r = RND(3 + i);
             for (let k = 0; k < ion; k++) { s.append(sv('circle', { cx: x + 16 + r() * 108, cy: 100 + r() * 80, r: 5, fill: '#ff8a80' })); } for (let k = 0; k < mol0; k++) s.append(sv('rect', { x: x + 12 + r() * 108, y: 96 + r() * 80, width: 14, height: 8, rx: 3, fill: '#c8ccd8' })); tx(s, x + 70, 212, n, 'sm'); });
           tx(s, 210, 30, 'rot: H₃O⁺   grau: unzerfallene Säuremoleküle', 'dim sm');
+          [[40, 'Salzsäure: 10 Oxonium-Ionen, kein Säuremolekül übrig. Fast jedes HCl-Molekül hat sein Proton abgegeben.'], [240, 'Essigsäure: nur 1 Oxonium-Ion, aber 9 Säuremoleküle. Die meisten behalten ihr Proton.']].forEach(([x, h]) => { const hl = sv('rect', { x: x - 4, y: 46, width: 148, height: 172, rx: 10, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.4, opacity: 0 }), hit = sv('rect', { x, y: 50, width: 140, height: 168, fill: 'transparent' }); s.append(hl, hit); tap(hit, () => { s.querySelectorAll('rect[stroke="#ffc52e"]').forEach(r => r.setAttribute('opacity', 0)); hl.setAttribute('opacity', 1); ctx.cap(h); }, 'Becherglas'); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Essigsäure gibt nur einen kleinen Teil ihrer Protonen an Wasser ab.', ok: 1 }, { t: 'Essigsäure ist stärker verdünnt.', fb: 'Beide haben 0,1 mol/L.' }, { t: 'Essigsäure hat keine Protonen.', fb: 'Sie hat ein abspaltbares Proton in der Carboxygruppe.' }],
@@ -2553,7 +2568,7 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 210, 'Becherglas mit Wasser, darin Natriumhydroxid-Plätzchen');
           beaker(s, 120, 50, 180, 150, '#7fb0ff', 0.75).setAttribute('opacity', 0.3);
           const pl = sv('ellipse', { cx: 210, cy: 186, rx: 14, ry: 5, fill: '#eef2fb', style: 'transition:opacity 1.5s' }); s.append(pl);
-          const I = sv('g', { opacity: 0, style: 'transition:opacity 1.5s' }); const r = RND(9); for (let k = 0; k < 8; k++) { const x = 140 + r() * 140, y = 100 + r() * 80; I.append(sv('circle', { cx: x, cy: y, r: 5, fill: '#c39bff' })); tx(I, x, y - 8, 'Na⁺', 'sm').setAttribute('style', 'font-size:9px'); const x2 = 140 + r() * 140, y2 = 100 + r() * 80; I.append(sv('circle', { cx: x2, cy: y2, r: 6, fill: '#7fb0ff', stroke: '#eef2fb' })); tx(I, x2, y2 - 9, 'OH⁻', 'sm').setAttribute('style', 'font-size:9px'); } s.append(I);
+          const I = sv('g', { opacity: 0, style: 'transition:opacity 1.5s' }); const r = RND(9); for (let k = 0; k < 8; k++) { const c = k % 4, z = Math.floor(k / 4), x = 146 + c * 36 + r() * 6, y = 98 + z * 44 + r() * 6; I.append(sv('circle', { cx: x, cy: y, r: 5, fill: '#c39bff' })); tx(I, x, y - 8, 'Na⁺', 'sm').setAttribute('style', 'font-size:9px'); const x2 = 164 + c * 36 + r() * 6, y2 = 120 + z * 44 + r() * 6; I.append(sv('circle', { cx: x2, cy: y2, r: 6, fill: '#7fb0ff', stroke: '#eef2fb' })); tx(I, x2, y2 - 9, 'OH⁻', 'sm').setAttribute('style', 'font-size:9px'); } s.append(I);
           sbtn(ctx, 'Lösen', b => { b.disabled = true; pl.setAttribute('opacity', 0); I.setAttribute('opacity', 1); ctx.cap('Das Gitter zerfällt in Na⁺- und OH⁻-Ionen.'); });
           return s;
         },
@@ -2647,8 +2662,8 @@ const ALLCOURSE = [
         q: 'Bei der Titration wird der pH-Wert gemessen. Bei welchem Volumen Natronlauge liegt der Äquivalenzpunkt?',
         how: 'Gib Natronlauge zu und beobachte die Kurve.',
         scene: ctx => {
-          const s = board(ctx, 420, 230, 'Titrationskurve: pH-Wert gegen zugegebenes Volumen Natronlauge'), X = v => 50 + v * 11, Y = p => 200 - p * 13, ph = v => v < 15 ? 1 + 1.2 * Math.log10(1 + v / (15.2 - v) * 2) : v === 15 ? 7 : 13 - 1.2 * Math.log10(1 + 2 / (v - 14.8));
-          s.append(sv('path', { d: 'M50 20V200H390', fill: 'none', stroke: '#8f9cc0' })); [0, 5, 10, 15, 20, 25, 30].forEach(v => { s.append(sv('line', { x1: X(v), y1: 200, x2: X(v), y2: 204, stroke: '#8f9cc0' })); tx(s, X(v), 216, v, 'dim sm'); }); tx(s, 390, 228, 'V in mL', 'dim sm', 'end'); [1, 7, 13].forEach(p => tx(s, 44, Y(p) + 4, p, 'dim sm', 'end'));
+          const s = board(ctx, 420, 244, 'Titrationskurve: pH-Wert gegen zugegebenes Volumen Natronlauge'), X = v => 50 + v * 11, Y = p => 200 - p * 13, ph = v => v < 15 ? 1 + 1.2 * Math.log10(1 + v / (15.2 - v) * 2) : v === 15 ? 7 : 13 - 1.2 * Math.log10(1 + 2 / (v - 14.8));
+          s.append(sv('path', { d: 'M50 20V200H390', fill: 'none', stroke: '#8f9cc0' })); [0, 5, 10, 15, 20, 25, 30].forEach(v => { s.append(sv('line', { x1: X(v), y1: 200, x2: X(v), y2: 204, stroke: '#8f9cc0' })); tx(s, X(v), 216, v, 'dim sm'); }); tx(s, 390, 238, 'V in mL', 'dim sm', 'end'); tx(s, 44, 16, 'pH', 'dim sm', 'end'); [1, 7, 13].forEach(p => tx(s, 44, Y(p) + 4, p, 'dim sm', 'end'));
           const g = sv('g', {}); s.append(g);
           const set = n => { g.innerHTML = ''; let d = ''; for (let v = 0; v <= n; v += 0.25) d += (v ? 'L' : 'M') + X(v).toFixed(1) + ' ' + Y(ph(v)).toFixed(1); if (n > 0) g.append(sv('path', { d, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.4 })); ctx.cap(`${dn(n, 1)} mL zugegeben`); };
           slider(ctx, { label: 'Natronlauge', min: 0, max: 30, step: 1, value: 0, fmt: v => v + ' mL', on: set }); set(0);
@@ -2665,7 +2680,7 @@ const ALLCOURSE = [
           const s = XBILD(ctx, 'Becherglas mit Salzsäure und Thermometer am Stativ, daneben ein Messzylinder mit Natronlauge', 90, 350);
           const d = xg(s, ''), rd = tx(s, 470, 160, '', 'y big', 'end'); let T = 20, voll = false;
           const z = () => { d.innerHTML = XSTATIV(50, 100) + XMUFFE(50, 140, 190) + XKLEMME(200, 140, 10) + XBECHER(110, 254, 160, 140, voll ? 0.62 : 0.32, '#c8dcff', 0.5) + XTHERMO(200, 120, 386, 0, 50, T)
-              + (voll ? '' : `<rect x="356" y="386" width="52" height="8" rx="2" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".7"/><rect x="371" y="300" width="22" height="86" fill="#c8dcff" opacity=".5"/><path d="M370 220V386H394V220" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8" stroke-width="1.6"/>` + XL(470, 260, 'Messzylinder', 396, 280, 'Natronlauge'))
+              + (voll ? '' : `<rect x="356" y="386" width="52" height="8" rx="2" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".7"/><rect x="371" y="300" width="22" height="86" fill="#c8dcff" opacity=".5"/><path d="M370 220V386H394V220" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8" stroke-width="1.6"/>` + XL(410, 214, 'Messzylinder', 384, 240, 'Natronlauge'))
               + XL(300, 330, 'Becherglas', 272, 350, voll ? 'Salzsäure + Natronlauge' : 'Salzsäure') + XL(300, 200, 'Thermometer', 206, 210); rd.textContent = T + ' °C'; };
           z();
           sbtn(ctx, 'Zusammengießen', b => { b.disabled = true; voll = true; z(); if (REDUCED) { T = 33; z(); } else { const o = ctx.add({ tick(dt) { T = Math.min(33, T + dt * 6); z(); rd.textContent = Math.round(T) + ' °C'; if (T >= 33) { T = 33; z(); TICK.delete(o); } } }); } ctx.cap('Die Temperatur steigt von 20 °C auf 33 °C.'); });
@@ -2795,7 +2810,8 @@ const ALLCOURSE = [
           const B = [[80, 'Nagel', 'Fe gibt Elektronen an O₂ ab: Rost.', g => g.append(sv('rect', { x: 76, y: 40, width: 8, height: 100, fill: '#a0522d' }), sv('rect', { x: 66, y: 36, width: 28, height: 8, rx: 2, fill: '#a0522d' }))],
             [210, 'Kerze', 'Kohlenstoff und Wasserstoff geben Elektronen an O₂ ab.', g => candle(g, 210, 150)],
             [340, 'Magnesium', 'Mg gibt Elektronen an O₂ ab: grelles Licht.', g => g.append(sv('rect', { x: 300, y: 100, width: 70, height: 6, fill: '#c8ccd8' }), sv('circle', { cx: 370, cy: 102, r: 18, fill: '#ffffff', opacity: 0.9 }))]];
-          B.forEach(([x, n, h, draw]) => { const g = sv('g', {}); g.append(sv('rect', { x: x - 60, y: 20, width: 120, height: 140, fill: 'transparent' })); draw(g); s.append(g); tx(s, x, 176, n, 'sm'); tap(g, () => ctx.cap(h), n); });
+          const V = [g => { const r = g.querySelectorAll('rect'); r.forEach((e, k) => { if (!k) return; e.style.transition = 'fill 2.5s'; e.setAttribute('fill', '#a0522d'); }); }, g => { const t = tx(g, 210, 70, 'CO₂ + H₂O', 'sm'); t.style.transition = 'transform 2s, opacity 2s'; t.setAttribute('opacity', 0); requestAnimationFrame(() => { t.setAttribute('opacity', 1); t.style.transform = 'translateY(-36px)'; }); }, g => { const c = g.querySelector('circle'); c.style.transition = 'opacity .4s, r .4s'; c.setAttribute('opacity', 0.95); c.setAttribute('r', 22); }];
+          B.forEach(([x, n, h, draw], i) => { const g = sv('g', {}); g.append(sv('rect', { x: x - 60, y: 20, width: 120, height: 140, fill: 'transparent' })); draw(g); if (i === 0) g.querySelectorAll('rect').forEach((e, k) => { if (k) e.setAttribute('fill', '#9aa2b4'); }); if (i === 2) g.querySelector('circle').setAttribute('opacity', 0); s.append(g); const o2 = tx(s, x + 34, 44, 'O₂', 'b sm'); o2.setAttribute('opacity', 0); tx(s, x, 176, n, 'sm'); let fertig = false; tap(g, () => { if (!fertig) { fertig = true; o2.style.transition = 'opacity .6s'; o2.setAttribute('opacity', 1); V[i](g); } ctx.cap(h); }, n); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Elektronen gehen auf Sauerstoff über.', ok: 1 }, { t: 'Es entsteht immer eine Flamme.', fb: 'Der Nagel rostet ganz ohne Flamme.' }, { t: 'Es wird Wasser gebildet.', fb: 'Beim Rosten und beim Magnesium entsteht kein Wasser.' }],
@@ -3108,7 +3124,7 @@ const ALLCOURSE = [
           xg(s, XRGST(300, 1, 0) + XRG(300, 230, 160, 50, 0.5, '#eef2fb', 0.25) + XBRENNER(100, 'r') + XL(380, 330, 'Ethanol', 326, 350) + XL(20, 420, 'Gasbrenner', 88, 360, '', 1));
           const wire = sv('g', { style: 'transition:transform 1s' }); const wd = xg(wire, ''); s.append(wire);
           const lab = tx(s, 500, 140, 'Kupferoxid: schwarz', 'dim sm', 'end');
-          const z = c => { wd.innerHTML = `<path d="M300 120V250q-12 4 0 8q12 4 0 8q-12 4 0 8q12 4 0 8" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M300 120L420 100M300 126L420 112" stroke="#9aa2b4" stroke-width="3"/>` + XL(270, 200, 'Kupferdraht', 296, 210) + XL(400, 80, 'Tiegelzange', 410, 104); };
+          const z = c => { wd.innerHTML = `<path d="M300 120V250q-12 4 0 8q12 4 0 8q-12 4 0 8q12 4 0 8" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M300 120L420 100M300 126L420 112" stroke="#9aa2b4" stroke-width="3"/>` + XL(270, 200, 'Kupferdraht', 296, 210) + XL(330, 104, 'Tiegelzange', 362, 112); };
           z('#1a1a1a');
           sbtn(ctx, 'Draht eintauchen', b => { b.disabled = true; wire.style.transform = 'translateY(70px)'; ctx.later(() => { z('#dc8f50'); lab.textContent = 'blankes Kupfer'; lab.setAttribute('class', 't y sm'); ctx.cap('Der Draht wird kupferfarben, es riecht stechend.'); }, 600); }); return s; },
         ui: Task.mc({ opts: [{ t: 'Ethanal, ein Aldehyd', ok: 1 }, { t: 'Ethan, ein Alkan', fb: 'Der Alkohol verliert H-Atome, er wird nicht zum Alkan.' }, { t: 'Kupferethanol', fb: 'Das Kupfer wird reduziert und bleibt als Metall zurück.' }],
@@ -3186,10 +3202,10 @@ const ALLCOURSE = [
       {
         id: 'h7', pts: 2,
         q: 'Welche Oxidationszahl hat das C-Atom mit der funktionellen Gruppe?',
-        how: 'Zähle die Bindungen zu O und zu H.',
+        how: 'Tippe auf eine Regel und zähle dann die Bindungen zu O und zu H.',
         scene: ctx => {
           const s = board(ctx, 420, 150, 'Regel für Oxidationszahlen in organischen Molekülen');
-          tx(s, 210, 50, 'Jede Bindung zu O: +I', 'r'); tx(s, 210, 80, 'Jede Bindung zu H: −I', 'b'); tx(s, 210, 110, 'Bindung zu C: 0', 'dim');
+          [[50, 'Jede Bindung zu O: +I', 'r', 'O ist elektronegativer als C: Das Elektronenpaar wird dem O zugeteilt, dem C fehlt ein Elektron, also +I.'], [80, 'Jede Bindung zu H: −I', 'b', 'C ist elektronegativer als H: Das Elektronenpaar wird dem C zugeteilt, es hat ein Elektron mehr, also −I.'], [110, 'Bindung zu C: 0', 'dim', 'Zwei gleiche Atome: Jedes bekommt ein Elektron des Paars, also 0.']].forEach(([y, t, c, h]) => { const g = sv('g', {}); g.append(sv('rect', { x: 80, y: y - 20, width: 260, height: 28, rx: 8, fill: 'transparent' })); tx(g, 210, y, t, c); s.append(g); tap(g, () => ctx.cap(h), t); });
           return s;
         },
         ui: Task.match({ pairs: [['Ethanol: –CH₂OH', '−I'], ['Ethanal: –CHO', '+I'], ['Ethansäure: –COOH', '+III']],
@@ -3269,9 +3285,9 @@ const ALLCOURSE = [
           const w = 'M125 90V40H295V90', draht = sv('path', { d: w, fill: 'none', stroke: '#8f9cc0', 'stroke-width': 3, 'stroke-dasharray': '8 6' }); s.append(draht);
           const lamp = sv('circle', { cx: 210, cy: 40, r: 13, fill: '#3a4a80', stroke: '#d4dcf0', 'stroke-width': 2 }); s.append(lamp); const E = sv('g', {}); s.append(E);
           const W = sv('g', { opacity: 0, style: 'transition:opacity 2s' }); [[252, 112], [272, 106], [338, 114]].forEach(([x, y]) => W.append(sv('circle', { cx: x, cy: y, r: 5, fill: '#7fb0ff' }))); s.append(W);
-          sbtn(ctx, 'Draht schließen', b => { b.disabled = true; draht.setAttribute('stroke-dasharray', ''); draht.setAttribute('stroke', '#d4dcf0'); lamp.setAttribute('fill', '#ffe68a'); W.setAttribute('opacity', 1);
-            if (!REDUCED) ctx.add({ t: 0, tick(dt) { this.t += dt; E.innerHTML = ''; for (let i = 0; i < 6; i++) { const p = ((this.t * 0.4 + i / 6) % 1), L = 50 + 170 + 50, d = p * L, [x, y] = d < 50 ? [125, 90 - d] : d < 220 ? [125 + (d - 50), 40] : [295, 40 + (d - 220)]; E.append(sv('circle', { cx: x, cy: y, r: 4, fill: '#7fb0ff' })); } } });
-            ctx.cap('Links geben H₂-Moleküle Elektronen ab, rechts nimmt O₂ sie auf. Dazwischen wandern sie durch den Draht.'); });
+          let zu = false; if (!REDUCED) ctx.add({ t: 0, tick(dt) { if (!zu) { E.innerHTML = ''; return; } this.t += dt; E.innerHTML = ''; for (let i = 0; i < 6; i++) { const p = ((this.t * 0.4 + i / 6) % 1), L = 50 + 170 + 50, d = p * L, [x, y] = d < 50 ? [125, 90 - d] : d < 220 ? [125 + (d - 50), 40] : [295, 40 + (d - 220)]; E.append(sv('circle', { cx: x, cy: y, r: 4, fill: '#7fb0ff' })); } } });
+          sbtn(ctx, 'Draht schließen', b => { zu = !zu; draht.setAttribute('stroke-dasharray', zu ? '' : '8 6'); draht.setAttribute('stroke', zu ? '#d4dcf0' : '#8f9cc0'); lamp.setAttribute('fill', zu ? '#ffe68a' : '#3a4a80'); W.setAttribute('opacity', zu ? 1 : 0); b.textContent = zu ? 'Draht öffnen' : 'Draht schließen';
+            ctx.cap(zu ? 'Links geben H₂-Moleküle Elektronen ab, rechts nimmt O₂ sie auf. Dazwischen wandern sie durch den Draht.' : 'Offener Draht: Die Elektronen haben keinen Weg, die Reaktion steht still.'); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Oxidation und Reduktion laufen getrennt ab; die Elektronen müssen den Weg durch den Draht nehmen.', ok: 1 }, { t: 'Die Membran erzeugt den Strom.', fb: 'Die Membran trennt nur die Gase. Woher kommen die Elektronen?' }, { t: 'Der Wasserstoff ist elektrisch geladen.', fb: 'H₂-Moleküle sind ungeladen. Erst bei der Reaktion geben sie Elektronen ab.' }],
@@ -3281,7 +3297,7 @@ const ALLCOURSE = [
         id: 'i1', pts: 2,
         q: 'Was entsteht in der Wasserstoff-Brennstoffzelle?',
         how: 'Leite die Gase ein.',
-        scene: ctx => { const s = board(ctx, 420, 236, 'Brennstoffzelle: Wasserstoff links, Sauerstoff rechts, Membran in der Mitte, Lampe im äußeren Stromkreis'); const bulb = fuelCell(s, false); sbtn(ctx, 'Gase einleiten', b => { b.disabled = true; bulb.setAttribute('fill', '#ffc52e'); ctx.cap('Die Lampe leuchtet.'); }); return s; },
+        scene: ctx => { const s = board(ctx, 420, 236, 'Brennstoffzelle: Wasserstoff links, Sauerstoff rechts, Membran in der Mitte, Lampe im äußeren Stromkreis'); const bulb = fuelCell(s, false); let an = false; sbtn(ctx, 'Gase einleiten', b => { an = !an; bulb.setAttribute('fill', an ? '#ffc52e' : '#22305a'); b.textContent = an ? 'Gaszufuhr stoppen' : 'Gase einleiten'; ctx.cap(an ? 'Die Lampe leuchtet, unten tropft Wasser ab.' : 'Ohne Gase leuchtet nichts.'); }); return s; },
         ui: Task.mc({ opts: [{ t: 'Wasser und elektrische Energie', ok: 1 }, { t: 'Wasserstoff und Sauerstoff', fb: 'Das sind die Ausgangsstoffe.' }, { t: 'Kohlenstoffdioxid', fb: 'Es ist kein Kohlenstoff beteiligt.' }],
           ok: 'Wie bei der Knallgasreaktion entsteht Wasser. Weil Oxidation und Reduktion räumlich getrennt sind, fließen die Elektronen durch den Draht.' })
       },
@@ -3291,7 +3307,7 @@ const ALLCOURSE = [
         how: 'Lass den Strom fließen.',
         scene: ctx => { const s = board(ctx, 420, 236, 'Brennstoffzelle mit Teilgleichungen'); fuelCell(s, true); const W = sv('path', { d: 'M101 80V30H319V80', fill: 'none', stroke: 'none' }); s.append(W); const E = [0, 1, 2, 3, 4, 5].map(() => { const c = sv('circle', { r: 4, fill: '#7fb0ff', stroke: '#0d1630', opacity: 0 }); s.append(c); return c; });
           let run = false, t = 0; ctx.add({ tick(dt) { if (!run) return; t += dt; const L = W.getTotalLength(); E.forEach((c, i) => { const q = W.getPointAtLength(((t * 70 + i * L / 6) % L)); c.setAttribute('cx', q.x); c.setAttribute('cy', q.y); c.setAttribute('opacity', 1); }); } });
-          sbtn(ctx, 'Strom fließen lassen', b => { b.disabled = true; run = true; if (REDUCED) { const L = W.getTotalLength(); E.forEach((c, i) => { const q = W.getPointAtLength(i * L / 6); c.setAttribute('cx', q.x); c.setAttribute('cy', q.y); c.setAttribute('opacity', 1); }); } ctx.cap('Die Elektronen fließen vom Wasserstoff durch den Draht zum Sauerstoff.'); }); return s; },
+          sbtn(ctx, 'Strom fließen lassen', b => { run = !run; b.textContent = run ? 'Stromkreis öffnen' : 'Strom fließen lassen'; if (!run) { E.forEach(c => c.setAttribute('opacity', 0)); ctx.cap(''); return; } if (REDUCED) { const L = W.getTotalLength(); E.forEach((c, i) => { const q = W.getPointAtLength(i * L / 6); c.setAttribute('cx', q.x); c.setAttribute('cy', q.y); c.setAttribute('opacity', 1); }); } ctx.cap('Die Elektronen fließen vom Wasserstoff durch den Draht zum Sauerstoff.'); }); return s; },
         ui: Task.classify({ cats: ['Oxidation', 'Reduktion'],
           items: [{ t: 'H₂ → 2 H⁺ + 2 e⁻', a: 0 }, { t: 'O₂ + 4 e⁻ + 4 H⁺ → 2 H₂O', a: 1 }, { t: 'Zn → Zn²⁺ + 2 e⁻', a: 0 }, { t: 'Cu²⁺ + 2 e⁻ → Cu', a: 1 }],
           ok: 'Die Oxidation findet am Minuspol statt, die Reduktion am Pluspol.' })
@@ -3326,10 +3342,11 @@ const ALLCOURSE = [
       {
         id: 'i4', pts: 2,
         q: 'Wasserstoff kann man im Motor verbrennen oder in einer Brennstoffzelle umsetzen. Warum ist die Brennstoffzelle effizienter?',
-        how: 'Vergleiche, wohin die Energie geht.',
+        how: 'Tippe auf Motor und Brennstoffzelle: Wohin geht die Energie?',
         scene: ctx => {
           const s = board(ctx, 420, 210, 'Zwei Balken: Energieanteile beim Verbrennungsmotor und bei der Brennstoffzelle');
-          [['Motor', 35, 65, 40], ['Brennstoffzelle', 60, 40, 130]].forEach(([n, a, w, y]) => { tx(s, 120, y + 22, n, '', 'end'); s.append(sv('rect', { x: 130, y, width: a * 2.6, height: 34, fill: '#4fd494' }), sv('rect', { x: 130 + a * 2.6, y, width: w * 2.6, height: 34, fill: '#ff8a80' })); tx(s, 130 + a * 1.3, y + 22, a + ' %', 'sm'); tx(s, 130 + a * 2.6 + w * 1.3, y + 22, w + ' %', 'sm'); });
+          [['Motor', 35, 65, 40, 'Motor: Erst entsteht Wärme, nur ein Drittel davon wird Bewegung.'], ['Brennstoffzelle', 60, 40, 130, 'Brennstoffzelle: Die Elektronen fließen direkt durch den Draht, ohne Umweg über Wärme.']].forEach(([n, a, w, y, h]) => { const g = sv('g', {}); g.append(sv('rect', { x: 10, y: y - 6, width: 400, height: 46, fill: 'transparent' })); tx(g, 120, y + 22, n, '', 'end'); const r1 = sv('rect', { x: 130, y, width: 0, height: 34, fill: '#4fd494', style: 'transition:width 1.2s' }), r2 = sv('rect', { x: 130, y, width: 0, height: 34, fill: '#ff8a80', style: 'transition:width 1.2s, x 1.2s' }); g.append(r1, r2); const t1 = tx(g, 130 + a * 1.3, y + 22, a + ' %', 'sm'), t2 = tx(g, 130 + a * 2.6 + w * 1.3, y + 22, w + ' %', 'sm'); [t1, t2].forEach(t => t.setAttribute('opacity', 0)); s.append(g);
+            tap(g, () => { r1.setAttribute('width', a * 2.6); r2.setAttribute('x', 130 + a * 2.6); r2.setAttribute('width', w * 2.6); ctx.later(() => [t1, t2].forEach(t => t.setAttribute('opacity', 1)), REDUCED ? 0 : 1200); ctx.cap(h); }, n); });
           tx(s, 160, 196, 'grün: nutzbare Energie   rot: Abwärme', 'dim sm', 'start');
           return s;
         },
@@ -3497,7 +3514,8 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 190, 'Balken für Säure, Alkohol, Ester und Wasser im Gleichgewicht'), N = ['Säure', 'Alkohol', 'Ester', 'Wasser'], col = ['#ffc52e', '#7fb0ff', '#4fd494', '#8fc8ff'];
           const B = N.map((n, i) => { const x = 60 + i * 96, r = sv('rect', { x: x - 22, width: 44, fill: col[i], style: 'transition:y 1s,height 1s' }); s.append(r); tx(s, x, 178, n, 'sm'); return r; });
           const set = v => v.forEach((h, i) => { B[i].setAttribute('y', 160 - h); B[i].setAttribute('height', h); }); set([40, 40, 80, 80]);
-          sbtn(ctx, 'Alkohol im Überschuss', b => { b.disabled = true; set([12, 100, 108, 108]); ctx.cap('Fast die ganze Säure ist umgesetzt.'); });
+          const M = [['Alkohol im Überschuss', [12, 100, 108, 108], 'Mehr Alkohol: Fast die ganze Säure wird zu Ester.'], ['Ester abdestillieren', [10, 10, 24, 110], 'Der Ester wird laufend entfernt, es bildet sich immer neuer: Fast alle Säure ist umgesetzt.'], ['Wasser binden', [10, 10, 110, 24], 'Das Wasser wird gebunden: Die Rückreaktion fehlt, es entsteht mehr Ester.'], ['Katalysator zugeben', [40, 40, 80, 80], 'Das Gleichgewicht stellt sich schneller ein, die Mengen bleiben aber gleich.'], ['Ausgangslage', [40, 40, 80, 80], '']];
+          M.forEach(([n, v, h]) => sbtn(ctx, n, () => { if (n === 'Katalysator zugeben') { B.forEach(r => r.style.transition = 'y .25s,height .25s'); set([80, 80, 0, 0]); ctx.later(() => set(v), 300); ctx.later(() => B.forEach(r => r.style.transition = 'y 1s,height 1s'), 700); } else set(v); ctx.cap(h); }));
           return s;
         },
         ui: Task.classify({ cats: ['mehr Ester', 'nur schneller'],
@@ -3673,8 +3691,9 @@ const ALLCOURSE = [
         q: 'Ein Fettfleck soll aus dem Stoff. Welche Flüssigkeit löst ihn?',
         how: 'Tippe auf eine Flasche.',
         scene: ctx => {
-          const s = board(ctx, 420, 170, 'Drei Flaschen: Wasser, Waschbenzin, Spülwasser');
-          [['Wasser', '#7fb0ff', 'polar, nur H-Brücken unter sich'], ['Waschbenzin', '#eef2fb', 'unpolar, wie das Fett'], ['Spülwasser', '#a0e0c0', 'Wasser mit Tensiden']].forEach(([n, c, h], i) => { const x = 90 + i * 120, g = sv('g', {}); g.append(sv('rect', { x: x - 24, y: 50, width: 48, height: 80, rx: 8, fill: c, opacity: 0.5, stroke: '#d4dcf0' }), sv('rect', { x: x - 8, y: 30, width: 16, height: 20, fill: '#5b6788' })); s.append(g); tx(s, x, 152, n, 'sm'); tap(g, () => ctx.cap(`${n}: ${h}`), n); });
+          const s = board(ctx, 420, 240, 'Drei Flaschen: Wasser, Waschbenzin, Spülwasser, darunter ein Stoff mit Fettfleck');
+          s.append(sv('rect', { x: 60, y: 172, width: 300, height: 52, rx: 6, fill: '#c8d2e6' })); const fl = sv('ellipse', { cx: 210, cy: 198, rx: 40, ry: 14, fill: '#b08a3a', opacity: 0.8, style: 'transition:opacity 1.2s' }); s.append(fl); const tr = sv('circle', { r: 6, fill: '#7fb0ff', opacity: 0, style: 'transition:transform .7s' }); s.append(tr); tx(s, 210, 236, 'Stoff mit Fettfleck', 'dim sm');
+          [['Wasser', '#7fb0ff', 'polar, nur H-Brücken unter sich'], ['Waschbenzin', '#eef2fb', 'unpolar, wie das Fett'], ['Spülwasser', '#a0e0c0', 'Wasser mit Tensiden']].forEach(([n, c, h], i) => { const x = 90 + i * 120, g = sv('g', {}); g.append(sv('rect', { x: x - 24, y: 50, width: 48, height: 80, rx: 8, fill: c, opacity: 0.5, stroke: '#d4dcf0' }), sv('rect', { x: x - 8, y: 30, width: 16, height: 20, fill: '#5b6788' })); s.append(g); tx(s, x, 152, n, 'sm'); tap(g, () => { fl.style.transition = 'none'; fl.setAttribute('opacity', 0.8); tr.setAttribute('fill', c === '#eef2fb' ? '#c8d2e6' : c); tr.setAttribute('cx', x); tr.setAttribute('cy', 140); tr.setAttribute('opacity', 1); tr.style.transform = ''; requestAnimationFrame(() => { tr.style.transform = `translate(${210 - x}px, 56px)`; }); ctx.later(() => { tr.setAttribute('opacity', 0); fl.style.transition = 'opacity 1.2s'; fl.setAttribute('opacity', i ? 0.08 : 0.8); ctx.cap(`${n}: ${h}. ${i ? 'Der Fleck verschwindet.' : 'Der Fleck bleibt.'}`); }, 750); }, n); });
           return s;
         },
         ui: Task.classify({ cats: ['löst den Fleck', 'löst ihn nicht'],
@@ -3800,6 +3819,7 @@ const ALLCOURSE = [
           for (let i = 0; i < 5; i++) { const x = 226 + i * 44, y1 = 60 - Math.sin(i * 0.9) * 14, y0 = 60 - Math.sin((i - 1) * 0.9) * 14; ring(s, x, y1, 14, 6); if (i) s.append(sv('line', { x1: (x - 44 + 12.1).toFixed(1), y1: (y0 + 7).toFixed(1), x2: (x - 12.1).toFixed(1), y2: (y1 - 7).toFixed(1), stroke: '#eef2fb', 'stroke-width': 2 })); if (i % 2) ringF(x, 126); else ring(s, x, 126, 14, 6); if (i) { const yy = i % 2 ? 133 : 119; s.append(sv('line', { x1: (x - 44 + 12.1).toFixed(1), y1: yy, x2: (x - 12.1).toFixed(1), y2: yy, stroke: '#eef2fb', 'stroke-width': 2 })); } }
           tx(s, 40, 82, 'gewunden', 'dim sm', 'start'); tx(s, 40, 152, 'jeder 2. Ring gedreht', 'dim sm', 'start');
           tx(s, 210, 176, 'gleiche Bausteine, andere Verknüpfung', 'dim sm');
+          sbtn(ctx, 'Verdauungsenzym ansetzen', b => { b.disabled = true; [...s.querySelectorAll('line')].filter(l => +l.getAttribute('y1') < 100).forEach(l => { l.setAttribute('stroke', '#ff8a80'); l.setAttribute('stroke-dasharray', '3 4'); }); ctx.cap('Das Enzym spaltet die Verknüpfungen der Stärke. An der Cellulose findet es keinen Halt: Ihre Verknüpfung passt nicht.'); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Uns fehlt das Enzym, das die Verknüpfung in der Cellulose spaltet.', ok: 1 }, { t: 'Cellulose besteht aus Fructose.', fb: 'Auch Cellulose ist aus Glucose gebaut.' }, { t: 'Cellulose ist giftig.', fb: 'Als Ballaststoff ist sie sogar nützlich.' }],
