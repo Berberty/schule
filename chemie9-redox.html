@@ -1740,7 +1740,7 @@ const XLINKS = (x, y, x2) => `<rect x="${x - 8}" y="${y - 8}" width="16" height=
 /* SVG-Markup als Gruppe einsetzen; liefert die Gruppe (für veränderliche Teile innerHTML neu setzen) */
 const xg = (s, m) => { const g = sv('g', {}); g.innerHTML = m; s.append(g); return g; };
 /* Bühne mit Laborhintergrund und Tisch; y0/h: sichtbarer Ausschnitt */
-const XBILD = (ctx, label, y0 = 0, h = 440) => { const s = board(ctx, 520, h, label); s.setAttribute('viewBox', `0 ${y0} 520 ${h}`); xg(s, XDEFS + XTISCH()); return s; };
+const XBILD = (ctx, label, y0 = 0, h = 440) => { const s = board(ctx, 520, h, label); s.setAttribute('viewBox', `0 ${y0} 520 ${h}`); s.classList.add('xbild'); xg(s, XDEFS + XTISCH()); return s; };
 /* Digitale Waage (Oberkante Wägeplatte bei y = 372), Anzeige m in g */
 const XWAAGE = (x, m, txt) => `<rect x="${x - 70}" y="374" width="140" height="20" rx="4" fill="url(#x-ru)" stroke="#8a93a6"/><rect x="${x - 60}" y="366" width="120" height="8" rx="2" fill="#c8ccd6" stroke="#8a93a6"/>`
   + `<rect x="${x - 34}" y="378" width="68" height="13" rx="2" fill="#1b2414"/><text x="${x + 30}" y="389" font-size="11" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#7dff9a" text-anchor="end">${txt != null ? txt : m}</text><text x="${x + 46}" y="388" font-size="8" fill="#4a5266">g</text>`;
@@ -1779,6 +1779,20 @@ const XSCHALE = (x, y, r, inhalt) => `<path d="M${x - r} ${y}a${r} ${r * 0.5} 0 
 const XDREIFUSS = (x, y, w) => `<path d="M${x - w / 2 + 6} ${y}L${x - w / 2 - 4} 394M${x + w / 2 - 6} ${y}L${x + w / 2 + 4} 394M${x} ${y}V394" stroke="#7a8296" stroke-width="4"/><rect x="${x - w / 2 - 6}" y="${y - 4}" width="${w + 12}" height="6" rx="2" fill="#9aa2b4"/><path d="M${x - w / 2 + 4} ${y - 4}h${w - 8}" stroke="#d0d6e2" stroke-dasharray="2 2"/>`;
 /* Markierung für angetippte Geräte: m = XMARK(s); m(x, y, w, h) */
 const XMARK = s => { const r = sv('rect', { fill: 'rgba(255,197,46,.08)', stroke: '#ffc52e', 'stroke-width': 3, rx: 12, opacity: 0, style: 'pointer-events:none;transition:opacity .3s' }); s.append(r); return (x, y, w, h) => { [['x', x], ['y', y], ['width', w], ['height', h]].forEach(([k, v]) => r.setAttribute(k, v)); r.setAttribute('opacity', 1); s.append(r); }; };
+
+/* Prüfgremium 14.12.2026: Kein Knopf nur einmal. Ein Knopf, der sich nach seinem Vorgang sperrt, wird danach zu „Noch einmal“ und baut die Szene neu auf.
+   Gesperrte Knöpfe sehen gesperrt aus. Gerätebilder sind am Handy größer, damit die Beschriftung lesbar bleibt. */
+(() => { const st = document.createElement('style'); st.textContent = '.sc-btn:disabled{opacity:.45;cursor:default}.sc-btn:disabled:hover{border-color:#3a4a80}@media (max-width:699px){.scene svg.board.xbild{max-height:46vh;width:100%}}'; document.head.append(st); })();
+function szeneNeu(ctx) {
+  if (typeof cur !== 'undefined' && cur) { cur.timers.forEach(clearTimeout); cur.timers = []; for (const o of cur.objs) { TICK.delete(o); if (o.destroy) o.destroy(); } cur.objs = []; }
+  ctx.sceneEl.innerHTML = ''; ctx.row = null; ctx.scene = ctx.step.scene(ctx); if (typeof refit === 'function') refit();
+}
+function sbtn(ctx, label, fn) {
+  if (!ctx.row) { ctx.row = el('div', { class: 'sc-row' }); ctx.sceneEl.append(ctx.row); }
+  const b = el('button', { class: 'sc-btn', type: 'button', text: label });
+  b.addEventListener('click', () => { if (b.dataset.neu) return szeneNeu(ctx); fn(b); if (b.disabled) ctx.later(() => { if (b.disabled && b.isConnected) { b.disabled = false; b.dataset.neu = '1'; b.textContent = 'Noch einmal'; } }, REDUCED ? 300 : 2600); });
+  ctx.row.append(b); return b;
+}
 BLOCKS = ['Wie Chemiker arbeiten', 'Atombau und Periodensystem', 'Elektronenübergänge', 'Moleküle', 'Anziehung zwischen Teilchen'];
 
 /* Bruch statt Doppelpunkt (Norbert): FR('n', 'V') */
@@ -2018,7 +2032,7 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 180, 'Eine Waage mit Prüfgewicht');
           s.append(sv('rect', { x: 110, y: 110, width: 200, height: 12, rx: 3, fill: '#8f9cc0' }), sv('rect', { x: 100, y: 122, width: 220, height: 44, rx: 6, fill: '#16213f', stroke: '#3a4a80' }));
           const d = tx(s, 210, 152, '0,0 g', 'g'); const w = sv('g', { opacity: 0, style: 'transition:opacity .5s' }); w.append(sv('rect', { x: 186, y: 70, width: 48, height: 40, rx: 6, fill: '#c8a060' })); tx(w, 210, 96, '100 g', 'sm'); s.append(w);
-          sbtn(ctx, 'Prüfgewicht auflegen', () => { w.setAttribute('opacity', 1); d.textContent = '100,0 g'; ctx.cap('Die Waage zeigt das Prüfgewicht richtig an.'); });
+          let auf = false; sbtn(ctx, 'Prüfgewicht auflegen', b => { auf = !auf; w.setAttribute('opacity', auf ? 1 : 0); d.textContent = auf ? '100,0 g' : '0,0 g'; b.textContent = auf ? 'Prüfgewicht abnehmen' : 'Prüfgewicht auflegen'; ctx.cap(auf ? 'Die Waage zeigt das Prüfgewicht richtig an.' : 'Ohne Gewicht zeigt sie wieder 0,0 g.'); });
           return s;
         },
         ui: Task.classify({ cats: ['sinnvoll', 'nicht sinnvoll'],
@@ -2187,7 +2201,7 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 180, 'Drei Skelettformeln A, B, C');
           const F = [['A', [[30, 110], [70, 80], [110, 110]], [110, 110, 150, 80]], ['B', [[170, 110], [210, 80], [250, 110]], [210, 80, 210, 40]], ['C', [[300, 110], [340, 80], [380, 110]], null]];
-          F.forEach(([L, P, oh], i) => { const g = sv('g', {}); skel(g, P); if (oh) { g.append(sv('line', { x1: oh[0], y1: oh[1], x2: oh[2], y2: oh[3], stroke: '#eef2fb', 'stroke-width': 3 })); tx(g, oh[2] + (i ? 0 : 14), oh[3] - 6, 'OH', 'y sm'); } else { [336, 344].forEach(x => g.append(sv('line', { x1: x, y1: 78, x2: x, y2: 50, stroke: '#eef2fb', 'stroke-width': 3 }))); tx(g, 340, 44, 'O', 'y sm'); } tx(g, P[1][0], 160, L, 'y big'); s.append(g); tap(g, () => ctx.cap(`${L}: ${['OH am Kettenende', 'OH am mittleren C-Atom', 'Doppelbindung zu O am mittleren C-Atom'][i]}`), 'Formel ' + L); });
+          F.forEach(([L, P, oh], i) => { const g = sv('g', {}); g.append(sv('rect', { x: P[0][0] - 12, y: 30, width: 128, height: 140, fill: 'transparent' })); skel(g, P); if (oh) { g.append(sv('line', { x1: oh[0], y1: oh[1], x2: oh[2], y2: oh[3], stroke: '#eef2fb', 'stroke-width': 3 })); tx(g, oh[2] + (i ? 0 : 14), oh[3] - 6, 'OH', 'y sm'); } else { [336, 344].forEach(x => g.append(sv('line', { x1: x, y1: 78, x2: x, y2: 50, stroke: '#eef2fb', 'stroke-width': 3 }))); tx(g, 340, 44, 'O', 'y sm'); } tx(g, P[1][0], 160, L, 'y big'); s.append(g); tap(g, () => ctx.cap(`${L}: ${['OH am Kettenende', 'OH am mittleren C-Atom', 'Doppelbindung zu O am mittleren C-Atom'][i]}`), 'Formel ' + L); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'B', ok: 1 }, { t: 'A', fb: 'Hier sitzt die OH-Gruppe am C-Atom 1: Propan-1-ol.' }, { t: 'C', fb: 'Das ist ein Keton: Propanon (Aceton).' }],
@@ -2199,7 +2213,7 @@ const ALLCOURSE = [
         how: 'Drehe die Formel im Kopf: Bleibt die Kette gleich?',
         scene: ctx => {
           const s = board(ctx, 420, 170, 'Vier Skelettformeln');
-          [[zig(20, 100, 4, 26, 20), 'gerade Kette, 4 C'], [[[120, 70], [146, 90], [172, 70], [172, 40]], 'geknickt gezeichnet, 4 C in einer Reihe'], [[[220, 100], [246, 80], [272, 100]], 'Kette mit 3 C'], [[[320, 100], [346, 80], [372, 100]], 'Kette mit 3 C und Ast']].forEach(([P, h], i) => { const g = sv('g', {}); skel(g, P); if (i === 3) g.append(sv('line', { x1: 346, y1: 80, x2: 346, y2: 48, stroke: '#eef2fb', 'stroke-width': 3 })); tx(g, [50, 146, 246, 346][i], 140, 'ABCD'[i], 'y'); s.append(g); tap(g, () => ctx.cap(`${'ABCD'[i]}: ${h}`), 'Formel ' + 'ABCD'[i]); });
+          [[zig(20, 100, 4, 26, 20), 'gerade Kette, 4 C'], [[[120, 70], [146, 90], [172, 70], [172, 40]], 'geknickt gezeichnet, 4 C in einer Reihe'], [[[220, 100], [246, 80], [272, 100]], 'Kette mit 3 C'], [[[320, 100], [346, 80], [372, 100]], 'Kette mit 3 C und Ast']].forEach(([P, h], i) => { const g = sv('g', {}); g.append(sv('rect', { x: [10, 110, 210, 310][i], y: 30, width: 96, height: 124, fill: 'transparent' })); skel(g, P); if (i === 3) g.append(sv('line', { x1: 346, y1: 80, x2: 346, y2: 48, stroke: '#eef2fb', 'stroke-width': 3 })); tx(g, [50, 146, 246, 346][i], 140, 'ABCD'[i], 'y'); s.append(g); tap(g, () => ctx.cap(`${'ABCD'[i]}: ${h}`), 'Formel ' + 'ABCD'[i]); });
           return s;
         },
         ui: Task.match({ pairs: [['A und B', 'derselbe Stoff: Butan'], ['A und D', 'Isomere: Butan und Methylpropan'], ['A und C', 'verschiedene Stoffe: Butan und Propan']],
@@ -2528,7 +2542,7 @@ const ALLCOURSE = [
         how: 'Tippe auf ein Atom.',
         scene: ctx => {
           const s = board(ctx, 420, 220, 'Atome von Lithium bis Rubidium, daneben die erste Ionisierungsenergie');
-          [['Li', 520, 2], ['Na', 496, 3], ['K', 419, 4], ['Rb', 403, 5]].forEach(([e, E, n], i) => { const x = 60 + i * 96, g = sv('g', {}); for (let k = 1; k <= n; k++) g.append(sv('circle', { cx: x, cy: 80, r: 8 + k * 8, fill: 'none', stroke: '#3a4a80' })); g.append(sv('circle', { cx: x, cy: 80, r: 5, fill: '#ff8a80' }), sv('circle', { cx: x + 8 + n * 8, cy: 80, r: 4, fill: '#7fb0ff' })); tx(g, x, 150, e, 'y');
+          [['Li', 520, 2], ['Na', 496, 3], ['K', 419, 4], ['Rb', 403, 5]].forEach(([e, E, n], i) => { const x = 60 + i * 96, g = sv('g', {}); g.append(sv('rect', { x: x - 46, y: 20, width: 92, height: 186, fill: 'transparent' })); for (let k = 1; k <= n; k++) g.append(sv('circle', { cx: x, cy: 80, r: 8 + k * 8, fill: 'none', stroke: '#3a4a80' })); g.append(sv('circle', { cx: x, cy: 80, r: 5, fill: '#ff8a80' }), sv('circle', { cx: x + 8 + n * 8, cy: 80, r: 4, fill: '#7fb0ff' })); tx(g, x, 150, e, 'y');
             const bar = sv('rect', { x: x - 20, y: 200 - E / 10, width: 40, height: E / 10, fill: '#ffc52e', opacity: 0 }); g.append(bar); s.append(g); tap(g, () => { bar.setAttribute('opacity', 0.8); ctx.cap(`${e}: ${E} kJ/mol, ${n} besetzte Stufen`); }, e); });
           return s;
         },
@@ -2981,9 +2995,9 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Ein Akku am Ladegerät, eine Anzeige zeigt den Ladestand');
           s.append(sv('rect', { x: 60, y: 60, width: 160, height: 80, rx: 10, fill: 'none', stroke: '#d4dcf0', 'stroke-width': 3 }), sv('rect', { x: 220, y: 86, width: 12, height: 28, rx: 3, fill: '#d4dcf0' }));
-          const lvl = sv('rect', { x: 66, y: 66, width: 20, height: 68, rx: 6, fill: '#4fd494', style: 'transition:width 2s' }); s.append(lvl);
+          const lvl = sv('rect', { x: 66, y: 66, width: 20, height: 68, rx: 6, fill: '#4fd494', style: 'transition:width 2s' }); s.append(lvl); const pct = tx(s, 140, 164, 'Ladestand: 10 %', 'sm');
           s.append(sv('path', { d: 'M232 100H300V60h60', fill: 'none', stroke: '#8f9cc0', 'stroke-width': 3 }), sv('rect', { x: 340, y: 40, width: 50, height: 40, rx: 6, fill: '#3a4a80' })); tx(s, 365, 66, '~', 'big');
-          sbtn(ctx, 'Laden', b => { b.disabled = true; lvl.setAttribute('width', 148); ctx.cap('Der Ladestand steigt.'); });
+          let voll = false; sbtn(ctx, 'Laden', b => { voll = !voll; lvl.setAttribute('width', voll ? 148 : 20); pct.textContent = voll ? 'Ladestand: 100 %' : 'Ladestand: 10 %'; b.textContent = voll ? 'Entladen: Lampe anschließen' : 'Laden'; ctx.cap(voll ? 'Der Ladestand steigt: Das Ladegerät erzwingt die Reaktion.' : 'Beim Entladen läuft die Reaktion von selbst zurück und liefert Strom.'); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'aus der Steckdose, also von außen', ok: 1 }, { t: 'aus dem Akku selbst', fb: 'Der Akku war leer. Die Energie muss von außen kommen.' }, { t: 'aus der Luft', fb: 'Folge dem Kabel.' }],
@@ -3508,7 +3522,7 @@ const ALLCOURSE = [
         how: 'Tippe auf eine Bindung.',
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Drei C–C-Bindungen mit verschiedener Länge'), D = [['C–C', 1, 154, 348], ['C=C', 2, 134, 614], ['C≡C', 3, 120, 839]];
-          D.forEach(([n, k, L, E], i) => { const y = 40 + i * 60, w = L * 1.2, x0 = 210 - w / 2, g = sv('g', {}); g.append(sv('circle', { cx: x0, cy: y, r: 14, fill: '#5b6788' }), sv('circle', { cx: x0 + w, cy: y, r: 14, fill: '#5b6788' }));
+          D.forEach(([n, k, L, E], i) => { const y = 40 + i * 60, w = L * 1.2, x0 = 210 - w / 2, g = sv('g', {}); g.append(sv('rect', { x: 30, y: y - 26, width: 360, height: 52, fill: 'transparent' }), sv('circle', { cx: x0, cy: y, r: 14, fill: '#5b6788' }), sv('circle', { cx: x0 + w, cy: y, r: 14, fill: '#5b6788' }));
             (k === 1 ? [0] : k === 2 ? [-4, 4] : [-6, 0, 6]).forEach(dy => g.append(sv('line', { x1: x0 + 14, y1: y + dy, x2: x0 + w - 14, y2: y + dy, stroke: '#eef2fb', 'stroke-width': 2.4 }))); tx(g, 40, y + 5, n, 'y', 'start'); s.append(g);
             tap(g, () => ctx.cap(`${n}: ${L} pm lang, ${E} kJ/mol nötig, um sie zu spalten`), n); });
           return s;
@@ -3824,8 +3838,8 @@ const ALLCOURSE = [
         q: 'Ersetzt man im Ethan-Molekül ein H-Atom durch eine Hydroxygruppe –OH, entsteht Ethanol. Es ist flüssig und mischt sich mit Wasser, Ethan ist ein Gas. Was bewirkt die neue Gruppe?',
         how: 'Hänge eine Gruppe an.',
         scene: ctx => {
-          const s = board(ctx, 420, 180, 'Ethan-Molekül, an das eine Hydroxygruppe gehängt wird'); const f = ftx(s, 210, 90, 'CH₃–CH₃', 'big'), n = tx(s, 210, 140, 'Ethan: Gas, mischt sich nicht mit Wasser', 'sm'); let on = false;
-          sbtn(ctx, '–OH anhängen', b => { on = !on; f.remove(); ftx(s, 210, 90, on ? 'CH₃–CH₂–OH' : 'CH₃–CH₃', 'big'); n.textContent = on ? 'Ethanol: flüssig, mischt sich mit Wasser' : 'Ethan: Gas, mischt sich nicht mit Wasser'; b.textContent = on ? 'Gruppe wieder entfernen' : '–OH anhängen'; ctx.cap(on ? 'Eine kleine Gruppe, ganz neue Eigenschaften.' : ''); });
+          const s = board(ctx, 420, 180, 'Ethan-Molekül, an das eine Hydroxygruppe gehängt wird'); let f = ftx(s, 210, 90, 'CH₃–CH₃', 'big'); const n = tx(s, 210, 140, 'Ethan: Gas, mischt sich nicht mit Wasser', 'sm'); let on = false;
+          sbtn(ctx, '–OH anhängen', b => { on = !on; f.remove(); f = ftx(s, 210, 90, on ? 'CH₃–CH₂–OH' : 'CH₃–CH₃', 'big'); n.textContent = on ? 'Ethanol: flüssig, mischt sich mit Wasser' : 'Ethan: Gas, mischt sich nicht mit Wasser'; b.textContent = on ? 'Gruppe wieder entfernen' : '–OH anhängen'; ctx.cap(on ? 'Eine kleine Gruppe, ganz neue Eigenschaften.' : ''); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Sie bestimmt die Eigenschaften des Stoffes, er gehört jetzt zu den Alkoholen.', ok: 1 }, { t: 'Nichts, das Molekül ist ja fast gleich.', fb: 'Vergleiche: Gas gegen Flüssigkeit.' }, { t: 'Sie macht das Molekül nur schwerer.', fb: 'Das allein erklärt nicht, warum sich Ethanol mit Wasser mischt.' }],
