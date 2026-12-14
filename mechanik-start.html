@@ -785,6 +785,8 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 let MODE = 'team';
 
 /* Textvarianten: "{du-Form|ihr-Form}" */
+/* Zahl und kurze Einheit nicht trennen (Gremium 14.12.2026) */
+const NBU = s => String(s).replace(/(\d) ([A-Za-zΩµ°%][A-Za-z/²³]{0,3})(?![A-Za-zäöüßÄÖÜ\-="])/g, '$1\u00a0$2');
 function T(s) { return String(s).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (m, a, b) => MODE === 'team' ? b : a); }
 function de(x, d) { let s = Number(x).toFixed(d); if (/^-0[.,]?0*$/.test(s)) s = s.slice(1); return s.replace('.', ','); }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -1100,7 +1102,7 @@ Task.table = o => ctx => { ctx.okText = o.ok;
     if (o.gate && !o.gate(ctx)) { ctx.note('info', T(o.gateMsg)); return; }
     const vals = ins.map(x => parseNum(x.i.value));
     const empty = ins.filter((x, k) => !x.i.disabled && isNaN(vals[k]));
-    if (empty.length) { ctx.note('info', T(n === 1 ? 'Bitte eine Zahl eintragen, zum Beispiel 0,5.' : 'Bitte alle Felder mit einer Zahl ausfüllen, zum Beispiel 0,5.')); empty[0].i.focus(); return; }
+    if (empty.length) { const mitE = empty.some(x => /\d\s*[A-Za-zΩµ°%]/.test(x.i.value)); ctx.note('info', T(mitE ? 'Bitte nur die Zahl eintragen, die Einheit steht schon dahinter.' : n === 1 ? 'Bitte eine Zahl eintragen, zum Beispiel 0,5.' : 'Bitte alle Felder mit einer Zahl ausfüllen, zum Beispiel 0,5.')); empty[0].i.focus(); return; }
     tries++;
     const ok = ins.map((x, k) => numOk(vals[k], ans(x.c), x.c.tol));
     const right = ok.filter(Boolean).length;
@@ -1943,7 +1945,7 @@ const COURSE = [
     { id: 'm1e2', ref: 'Aus Mathematik', pts: 1, ein: 1,
       q: 'Ein Zug fährt gleichmäßig und legt in 2 Stunden 240 km zurück. Wie weit kommt er in 1 Stunde?',
       scene: sc(RueckK, { kopf: 'Mathematik · Schlussrechnung', zeilen: ['2 h → 240 km', '1 h → ?'], frage: 'in 1 h: ?', antwort: 'in 1 h: 120 km' }),
-      ui: rev(Task.table({ list: [{ pre: 'in 1 h:', a: 120, unit: 'km' }], ok: 'Die halbe Zeit, die halbe Strecke: 120 km. Genau so rechnest du gleich die Strecke in einer Sekunde aus.' })) },
+      ui: rev(Task.table({ list: [{ pre: 'in 1 h:', a: 120, unit: 'km' }], ok: 'Die halbe Zeit, die halbe Strecke: 120 km. Genau so {rechnest du|rechnet ihr} gleich die Strecke in einer Sekunde aus.' })) },
     {
       id: 'm1a', ref: 'Geschwindigkeit messen', pts: 2,
       q: 'Lena läuft 100 m in 20 s. Welche Strecke schafft sie in jeder Sekunde?',
@@ -1969,7 +1971,7 @@ const COURSE = [
     },
     {
       id: 'm1d', ref: 'Geschwindigkeiten schätzen', pts: 3,
-      q: 'Schätze: Welche Geschwindigkeit passt zu wem?',
+      q: '{Schätze|Schätzt}: Welche Geschwindigkeit passt zu wem?',
       how: 'Links antippen, dann rechts. Tipp: 1,5 m/s ist ein großer Schritt pro Sekunde.',
       ui: Task.match({ heads: ['Wer?', 'Geschwindigkeit'], pairs: [['Schnecke', '0,001 m/s'], ['Fußgänger', '1,5 m/s'], ['Radfahrerin', '5 m/s'], ['Auto auf der Autobahn', '35 m/s']],
         ok: 'Die Schnecke kriecht etwa 1 mm pro Sekunde. 1,5 m/s sind 5,4 km/h, 5 m/s sind 18 km/h und 35 m/s sind 126 km/h.' })
@@ -2028,7 +2030,7 @@ const COURSE = [
   title: 'Kraft ändert die Bewegung', sub: 'Station 3 · Der Puck auf dem Eis', min: 6, acc: '#0b7285', acc2: '#dcf1f4',
   steps: [
     { id: 'm3e1', ref: 'Aus Klasse 7', pts: 1, ein: 1,
-      q: 'Aus Klasse 7 kennt ihr Magnete. Eine Eisenkugel liegt ruhig auf dem Tisch, ein Magnet wird in die Nähe gebracht. Was geschieht mit der Kugel?',
+      q: 'Aus Klasse 7 {kennst du|kennt ihr} Magnete. Eine Eisenkugel liegt ruhig auf dem Tisch, ein Magnet wird in die Nähe gebracht. Was geschieht mit der Kugel?',
       scene: sc(RueckK, { kopf: 'Klasse 7 · Magnete, Station 1', zeilen: ['Magnet zieht Eisen an', 'Kraft ohne Berührung'], frage: 'ruhende Kugel: ?', antwort: 'Sie rollt zum Magneten' }),
       ui: rev(Task.mc({ opts: [{ t: 'Sie setzt sich in Bewegung, zum Magneten hin', ok: 1 }, { t: 'Sie bleibt liegen, weil sie niemand berührt', fb: 'Der Magnet zieht Eisen auch ohne Berührung an.' }, { t: 'Sie rollt vom Magneten weg', fb: 'Ein Magnet zieht Eisen an; abstoßen können sich nur zwei Magnete.' }],
         ok: 'Die Kraft des Magneten bringt die Kugel in Bewegung. In dieser Station geht es darum, was Kräfte mit Bewegungen machen. Nachlesen: <a href="magnete.html#st=1">Magnete (Klasse 7, Station 1)</a>.' })) },
@@ -2075,10 +2077,10 @@ const COURSE = [
   title: 'Masse und Trägheit', sub: 'Station 4 · Wagen und Bus', min: 5, acc: '#5f3dc4', acc2: '#ece6fb',
   steps: [
     { id: 'm4e1', ref: 'Folie', pts: 1, ein: 1,
-      q: 'Du schiebst einmal einen leeren und einmal einen voll beladenen Einkaufswagen gleich kräftig an. Welcher wird schneller?',
+      q: '{Du schiebst|Ihr schiebt} einmal einen leeren und einmal einen voll beladenen Einkaufswagen gleich kräftig an. Welcher wird schneller?',
       scene: sc(RueckK, { kopf: 'Gleich kräftig angeschoben', zeilen: ['leerer Wagen', 'voll beladener Wagen'], frage: 'schneller: ?', antwort: 'der leere Wagen' }),
       ui: rev(Task.mc({ opts: [{ t: 'der leere Wagen', ok: 1 }, { t: 'der volle Wagen', fb: 'Den vollen Wagen bringt man nur mühsam in Schwung.' }, { t: 'beide gleich', fb: 'Die Kraft ist gleich, die Massen sind verschieden.' }],
-        ok: 'Je größer die Masse, desto schwerer lässt sich ein Körper in Bewegung bringen. Das heißt Trägheit.' })) },
+        ok: 'Je größer die Masse, desto mühsamer lässt sich ein Körper in Bewegung bringen. Das heißt Trägheit.' })) },
     {
       id: 'm4a', ref: 'Gleiche Kraft, verschiedene Massen', pts: 2,
       q: 'Zwei Wagen werden mit der gleichen Kraft gleich lange angeschoben. Der 1-kg-Wagen wird 2 m/s schnell. Wie schnell wird der 2-kg-Wagen?',
@@ -2119,7 +2121,7 @@ const COURSE = [
   title: 'Masse und Gewichtskraft', sub: 'Station 5 · Erde und Mond', min: 4, acc: '#2b8a3e', acc2: '#e2f3e5',
   steps: [
     { id: 'm5e1', ref: 'Aus Klasse 7', pts: 1, ein: 1,
-      q: 'Bei der Dichte habt ihr Massen mit der Waage bestimmt: 1 Liter Wasser hat die Masse 1 kg. Welche Masse haben 3 Liter Wasser?',
+      q: 'Bei der Dichte {hast du|habt ihr} Massen mit der Waage bestimmt: 1 Liter Wasser hat die Masse 1 kg. Welche Masse haben 3 Liter Wasser?',
       scene: sc(RueckK, { kopf: 'Klasse 7 · Dichte, Station 4', zeilen: ['1 l Wasser: 1 kg', 'Masse in kg, mit der Waage'], frage: '3 l Wasser: ?', antwort: '3 l Wasser: 3 kg' }),
       ui: rev(Task.table({ list: [{ pre: '<i>m</i> =', a: 3, unit: 'kg' }], ok: 'Dreifaches Volumen, dreifache Masse: 3 kg. Gleich geht es um die Frage, ob sich die Masse auf dem Mond ändert. Nachlesen: <a href="dichte.html#station-4">Dichte (Klasse 7, Station 4)</a>.' })) },
     {
@@ -2161,9 +2163,9 @@ const COURSE = [
   steps: [
     { id: 'm6e1', ref: 'Folie', pts: 1, ein: 1,
       q: 'Ein Buch liegt ruhig auf dem Tisch. Die Gewichtskraft zieht es nach unten. Warum fällt es trotzdem nicht?',
-      scene: sc(RueckK, { kopf: 'Ein Buch auf dem Tisch', zeilen: ['Gewichtskraft nach unten', 'Das Buch bleibt in Ruhe'], frage: 'Was hält es?', antwort: 'Der Tisch drückt gleich stark nach oben' }),
-      ui: rev(Task.mc({ opts: [{ t: 'Der Tisch drückt mit gleich großer Kraft nach oben', ok: 1 }, { t: 'Auf ein liegendes Buch wirkt keine Gewichtskraft', fb: 'Die Gewichtskraft wirkt immer. Nimm den Tisch weg, und das Buch fällt.' }, { t: 'Das Buch ist zu leicht zum Fallen', fb: 'Auch eine Feder fällt, wenn nichts sie hält.' }],
-        ok: 'Zwei gleich große, entgegengesetzte Kräfte heben sich auf: Kräftegleichgewicht. Darum geht es in dieser Station.' })) },
+      scene: sc(RueckK, { kopf: 'Ein Buch auf dem Tisch', zeilen: ['Gewichtskraft nach unten', 'Das Buch bleibt in Ruhe'], frage: 'Was hält es?', antwort: 'Der Tisch drückt nach oben' }),
+      ui: rev(Task.mc({ opts: [{ t: 'Der Tisch übt eine Kraft nach oben aus', ok: 1 }, { t: 'Auf ein liegendes Buch wirkt keine Gewichtskraft', fb: 'Die Gewichtskraft wirkt immer. Nimm den Tisch weg, und das Buch fällt.' }, { t: 'Die Luft unter dem Buch trägt es', fb: 'Lass das Buch neben dem Tisch los: Die Luft trägt es nicht.' }],
+        ok: 'Der Tisch drückt nach oben. Wie stark, damit das Buch genau in Ruhe bleibt? Darum geht es in dieser Station.' })) },
     {
       id: 'm6a', ref: 'Kräftegleichgewicht', pts: 2,
       q: 'Beide Mannschaften ziehen mit 400 N. Was passiert mit dem Seil?',
@@ -2273,7 +2275,7 @@ function etPl(z) { return `${z} ${ETW}${z === 1 ? '' : 'n'}`; }
 function etAlle() { return etZahl(COURSE.map((c, i) => i)); }
 function folRest() {
   if (S.view !== 'step') return;
-  const e = $('#fol-rest'), r = COURSE[S.st].steps.filter(s => !S.res[s.id]).length; if (e) e.textContent = r ? ` · noch ${r} offen` : ' · alle bearbeitet';
+  const e = $('#fol-rest'), r = COURSE[S.st].steps.filter(s => !S.res[s.id]).length; if (e) e.textContent = r ? ` · noch\u00a0${r}\u00a0offen` : ' · alle bearbeitet';
   const g = $('#etap-rest'), A = etAlle(); if (g) g.textContent = A.rest ? ` · noch ${etPl(A.rest)} bis zum Ziel` : ' · Ziel erreicht';
 }
 function etNoch() { const A = etAlle(), s = COURSE.filter((c, i) => !stScore(i).all).length; return !A.rest ? '. Alles geschafft!' : s ? `. Noch ${s} ${s === 1 ? ETS[0] : ETS[1]} mit ${etPl(A.rest)}.` : `. Noch ${etPl(A.rest)}.`; }
@@ -2301,7 +2303,7 @@ function teardown() {
   for (const o of cur.objs) { TICK.delete(o); if (o.destroy) o.destroy(); }
   cur = null;
 }
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove('show'), 3200); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.id); const weg = () => t.classList.remove('show'); toast.id = setTimeout(weg, 2400); ['pointerdown', 'scroll'].forEach(e => addEventListener(e, weg, { capture: true, once: true, passive: true })); }   /* verschwindet bei der ersten Berührung (Gremium 14.12.2026) */
 
 function renderTop() {
   const chain = $('#chain'); chain.innerHTML = '';
@@ -2452,7 +2454,7 @@ function showStep(si, pi) {
   const locked = !!S.res[step.id] && !redo;
   const nextLabel = next.textContent; next.disabled = !(locked || S.free || W);
   const skipBtn = el('button', { class: 'btn plain small skip', type: 'button', text: step.ein ? 'Kann ich schon' : 'Überspringen' }); skipBtn.hidden = locked || !!S.free || TEACHER || !step.pts || !!W; let skipArmed = false;
-  const setFb = (kind, html) => { fb.hidden = false; fb.className = 'fb ' + kind; fb.firstChild.textContent = kind === 'ok' ? '✓' : kind === 'no' ? '✗' : kind === 'warn' ? '!' : 'i'; fb.lastChild.innerHTML = html; };
+  const setFb = (kind, html) => { fb.hidden = false; fb.className = 'fb ' + kind; fb.firstChild.textContent = kind === 'ok' ? '✓' : kind === 'no' ? '✗' : kind === 'warn' ? '!' : 'i'; fb.lastChild.innerHTML = T(html); };
   let capEl = null, hintBtn = null;
   const ctx = {
     step, max: step.pts, sceneEl, ui, locked, over: false, penalty: 0, scene: null,
@@ -2463,7 +2465,7 @@ function showStep(si, pi) {
     note(kind, html) { if (!ctx.over) setFb(kind, html); },
     clearNote() { if (!ctx.over) fb.hidden = true; },
     hint(html) {
-      const box = el('div', { class: 'fb warn' }, el('span', { class: 'fb-i', text: 'i' }), el('div', { html })); box.hidden = true;
+      const box = el('div', { class: 'fb warn' }, el('span', { class: 'fb-i', text: 'i' }), el('div', { html: T(html) })); box.hidden = true;
       hintBtn = el('button', { class: 'btn plain small', type: 'button', text: 'Hinweis anzeigen', style: 'align-self:flex-start' });
       hintBtn.addEventListener('click', () => { box.hidden = false; hintBtn.remove(); hintBtn = null; });
       hintHost.append(hintBtn, box);
@@ -2482,8 +2484,8 @@ function showStep(si, pi) {
     }
   };
   const task = el('div', { class: 'task' },
-    el('div', { class: 'task-meta' }, el('span', {}, W ? `Noch einmal · Aufgabe ${W.k + 1} von ${W.q.length}` : `${step.ref || 'Aufgabe'} · ${pi + 1} von ${st.steps.length}`, el('span', { id: 'fol-rest' })), el('span', { text: step.ein && locked && S.res[step.id].skip ? 'Einstieg · ausgelassen' : (step.ein ? 'Einstieg · ' : '') + (!step.pts ? 'ohne Wertung' : locked ? (S.res[step.id].skip ? 'übersprungen · 0 Punkte' : `gewertet: ${S.res[step.id].p} von ${step.pts}`) : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}`) })),
-    el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveB, skipBtn, next));
+    el('div', { class: 'task-meta' }, el('span', {}, W ? `Noch einmal · Aufgabe ${W.k + 1}\u00a0von\u00a0${W.q.length}` : `${step.ref || 'Aufgabe'} · ${pi + 1}\u00a0von\u00a0${st.steps.length}`, el('span', { id: 'fol-rest' })), el('span', { text: step.ein && locked && S.res[step.id].skip ? 'Einstieg · ausgelassen' : (step.ein ? 'Einstieg · ' : '') + (!step.pts ? 'ohne Wertung' : locked ? (S.res[step.id].skip ? 'übersprungen · 0 Punkte' : `gewertet: ${S.res[step.id].p} von ${step.pts}`) : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}`) })),
+    el('p', { class: 'q', html: NBU(T(step.q)) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveB, skipBtn, next));
   /* Weg zurück, in jeder Station sichtbar: zur Klassenseite und zur Übersicht der Stationen */
   const kl = typeof CH !== 'undefined' && CH.home ? CH : { home: 'physik8.html', back: '← Physik 8' }, zuSt = el('button', { class: 'eyebrow', type: 'button', text: 'Stationen' });
   zuSt.addEventListener('click', showStart);
@@ -2658,16 +2660,17 @@ function satParam(q) {
 function satKap(d, n) { return d.kap.findIndex(c => c.st.some(s => s[0] === n)); }
 function satPlan(P) {
   const d = P.d, ks = [...new Set(P.t.map(n => satKap(d, n)))].sort((a, b) => a - b), out = [];
-  if (P.v) ks.forEach(c => out.push({ typ: 'v', c, name: 'Vorwissen: ' + d.kap[c].t, hash: '#kap=' + P.k + '-' + (c + 1), seite: d.kompass }));
+  /* Physik 11–13: Vorwissen aus dem eigenen Kompass-Kapitel (vw: Kapitel im Physik-Kompass, null = keins, jedes nur einmal), Abschluss auf eigener Seite (abs) */
+  if (P.v) ks.forEach(c => { const h = d.f !== 'm' && d.vw ? d.vw[c] : P.k + '-' + (c + 1); if (h && !out.some(x => x.hash === '#kap=' + h)) out.push({ typ: 'v', c, name: 'Vorwissen: ' + d.kap[c].t, hash: '#kap=' + h, seite: d.kompass }); });
   P.t.slice().sort((a, b) => a - b).forEach(n => { const c = satKap(d, n), s = d.kap[c].st.find(x => x[0] === n);
     out.push({ typ: 's', c, n, name: (d.kap[c].eng === 's' ? d.kap[c].t + ': ' : 'Station ' + s[2] + ': ') + s[1], hash: (d.kap[c].hf || '#st=') + s[2], seite: d.kap[c].seite }); });
-  if (!d.osa) ks.forEach(c => out.push({ typ: 'a', c, name: 'Schulaufgabe vorbereiten: ' + d.kap[c].t, hash: '#sa=' + P.k + '-' + (c + 1), seite: d.kompass }));
+  if (!d.osa) ks.forEach(c => out.push({ typ: 'a', c, name: 'Schulaufgabe vorbereiten: ' + d.kap[c].t, hash: '#sa=' + (d.sak || P.k) + '-' + (c + 1), seite: d.abs || d.kompass }));
   if (P.w) { const vb = []; ks.forEach(c => { const b = d.kap[c].vb; if (!vb.includes(b)) { vb.push(b); out.push({ typ: 'w', c, name: 'Vertiefen: ' + d.vbn[b - 1], hash: '#lb' + b, seite: d.vertiefung }); } }); }
   return out;
 }
 /* Aufgabenzahlen und Sitzungen (Norbert, 12.12.2026): „etwa 3 mal 5 Aufgaben am Stück“ – je Sitzung etwa 15 Aufgaben, dann Pause.
    Station: Aufgaben laut Lernpfad · Vorwissen: zwei je Fertigkeit im Kompass · Abschluss: 12 · Vertiefen: im Trainer 5 (Physik) */
-const SAT_A = {"m5":{"v":[8,6,18,16],"s":[7,5,9,9,9,5,5,6,5,9,8,8,7,8,8,7]},"m6":{"v":[24,10,16],"s":[7,9,5,9,8,9,9,7,5,7,9,5,8]},"m7":{"v":[20,6,14,0],"s":[9,5,7,9,9,7,3,8,9,8,8,5,5,7,4]},"m8":{"v":[20,12,12,10],"s":[9,9,9,9,9,9,8,7,9,9,9]},"m9":{"v":[8,12,10,10],"s":[9,9,9,9,9,6,8,8,8,8,11]},"m10":{"v":[10,8,10,8],"s":[9,9,9,7,9,9,9,9,9]},"m11":{"v":[10,12,8,10],"s":[10,10,8,11,10,8,6,6,6,8,10,8,6]},"m12":{"v":[10,10,8,8],"s":[5,8,6,8,8,8,6,8,6,6,6,6,10,6,6]},"m13":{"v":[10,8,8,10],"s":[7,6,8,6,6,8,10,6,6,10,10]},"ph8":{"v":[8,10,12,6,12,8,10],"s":[3,5,5,2,2,7,6,8,7,4,5,6,6,7,6,7,5,7,5,7,6,4,5,5,6,4,4,8,5,6,5,5,5,5,5,7,5,8,8,7,4,4,3,5,5]},"ph9":{"v":[12,10,6,2,10],"s":[5,5,6,5,5,5,5,5,5,5,5,5,5,4,5,6,4,4,4,4,5,4,3,5,3,4,6,4]},"ph10":{"v":[10,10,8,12,12],"s":[7,4,3,6,6,6,5,4,4,4,6,3,7,4,4,4,3,5,5,4,4,4,4,5,5,4,4,4,4]}}, SAT_WN = { ph: 5 }, SAT_SITZ = 15;
+const SAT_A = {"m5":{"v":[8,6,18,16],"s":[7,5,9,9,9,5,5,6,5,9,8,8,7,8,8,7]},"m6":{"v":[24,10,16],"s":[7,9,5,9,8,9,9,7,5,7,9,5,8]},"m7":{"v":[20,6,14,0],"s":[9,5,7,9,9,7,3,8,9,8,8,5,5,7,4]},"m8":{"v":[20,12,12,10],"s":[9,9,9,9,9,9,8,7,9,9,9]},"m9":{"v":[8,12,10,10],"s":[9,9,9,9,9,6,8,8,8,8,11]},"m10":{"v":[10,8,10,8],"s":[9,9,9,7,9,9,9,9,9]},"m11":{"v":[10,12,8,10],"s":[10,10,8,11,10,8,6,6,6,8,10,8,6]},"m12":{"v":[10,10,8,8],"s":[5,8,6,8,8,8,6,8,6,6,6,6,10,6,6]},"m13":{"v":[10,8,8,10],"s":[7,6,8,6,6,8,10,6,6,10,10]},"ph8":{"v":[8,10,12,6,12,8,10],"s":[3,5,5,2,2,7,6,8,7,4,5,6,6,7,6,7,5,7,5,7,6,4,5,5,6,4,4,8,5,6,5,5,5,5,5,7,5,8,8,7,4,4,3,5,5]},"ph9":{"v":[12,10,6,2,10],"s":[5,5,6,5,5,5,5,5,5,5,5,5,5,4,5,6,4,4,4,4,5,4,3,5,3,4,6,4]},"ph10":{"v":[10,10,8,12,12],"s":[7,4,3,6,6,6,5,4,4,4,6,3,7,4,4,4,3,5,5,4,4,4,4,5,5,4,4,4,4]},"ph11":{"v":[16,16,16,16,10],"s":[7,7,7,4,7,6,8,6,7,4,10,6,9,7,9,6,6,4,5,6,6,6,8,5,5,6,6,5,6,8,6,6,8,7,7,7,6,7,8,7,7,5,6,5,4,6,6,6]},"ph12":{"v":[14,12,12,12],"s":[6,3,5,3,6,4,4,6,6,4,6,3,5,2,7,5,4,4,5,6]},"ph13":{"v":[12,10,8,10,12],"s":[5,4,5,3,4,5,5,3,4,4,4,4,4,3,3,3,5,4,4,4,4,5,3,4,4]},"as13":{"v":[0,10,6,6,0],"s":[6,4,5,5,5,6,4,5,5,6,5,6,5,6,6,6,6,5,4,5,4,6,4,6,4,4,5,5,6,5]}}, SAT_WN = { ph: 5 }, SAT_SITZ = 15;
 /* Abschluss: Physik und Astrophysik 10 Aufgaben (Norbert 12.12.2026), Mathematik 12 */
 function satAN(d) { return d.f === 'm' ? 12 : 10; }
 function satAnz(d, s) { const A = SAT_A[d.f + d.k] || {}; if (s.typ === 's') return (A.s || [])[s.n - 1] || 0; if (s.typ === 'a') return satAN(d); if (s.typ === 'v') return (A.v || [])[s.c] || 0; if (s.typ === 'w') return SAT_WN[d.f] || 0; return 0; }
