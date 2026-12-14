@@ -1123,12 +1123,16 @@ Task.match = o => ctx => {
 
 /* Zahl eingeben (auch Brüche wie −7/3), optional mit Einheit */
 function parseNum(s) {
+  const gz = /^\s*([−–-]?)\s*(\d+)\s+(\d+)\s*\/\s*(\d+)\s*$/.exec(String(s)); /* gemischte Zahl 1 1/4 */
+  if (gz && +gz[4]) { const w = +gz[2] + +gz[3] / +gz[4]; return gz[1] ? -w : w; }
   s = String(s).trim().replace(/\s/g, '').replace(/[−–]/g, '-').replace(/,/g, '.').replace(/°$/, '');
   let m = s.match(/^(-?)(\d+\.?\d*|\.\d+)\/(-?)(\d+\.?\d*|\.\d+)$/);
   if (m) { const v = parseFloat(m[2]) / parseFloat(m[4]); return (m[1] === '-') !== (m[3] === '-') ? -v : v; }
   m = s.match(/^-?(\d+\.?\d*|\.\d+)$/);
   return m ? parseFloat(s) : NaN;
 }
+/* Einheiten derselben Größe: Faktor zur Grundeinheit (Gremium 14.12.) */
+const UF = { mm: ['l', .001], cm: ['l', .01], dm: ['l', .1], m: ['l', 1], km: ['l', 1000], mg: ['g', .001], g: ['g', 1], kg: ['g', 1000], t: ['g', 1e6], ct: ['€', .01], '€': ['€', 1], s: ['z', 1], min: ['z', 60], h: ['z', 3600], ml: ['v', 1], 'cm³': ['v', 1], l: ['v', 1000], 'dm³': ['v', 1000], 'm³': ['v', 1e6] };
 Task.num = o => ctx => {
   const id = 'num-' + ctx.step.id, inp = el('input', { type: 'text', inputmode: o.frac ? 'text' : 'decimal', id, autocomplete: 'off', placeholder: o.ph || (o.frac ? 'z. B. −3/4' : '0') });
   let unit = null, tries = 0, over = false;
@@ -1146,7 +1150,9 @@ Task.num = o => ctx => {
     if (o.units && !unit) { ctx.note('info', 'Zur Angabe gehört eine Einheit. Wähle eine aus.'); return; }
     tries++;
     const tol = o.tol != null ? o.tol : 0.011;
-    const hit = (Math.abs(v - o.v) <= tol) && (!o.units || unit === o.unit);
+    const uf = o.units && unit !== o.unit && !o.fixunit && UF[unit] && UF[o.unit] && UF[unit][0] === UF[o.unit][0] ? UF[unit][1] / UF[o.unit][1] : null;
+    const kand = [v].concat(/^\s*[−–-]?\d{1,3}(\.\d{3})+\s*$/.test(inp.value) ? [parseNum(inp.value.replace(/\./g, ''))] : []); /* Tausenderpunkt */
+    const hit = (!o.units || unit === o.unit || uf != null) && kand.some(x => [o.v].concat(o.alt || []).some(w => Math.abs(x * (uf || 1) - w) <= tol));
     if (hit) { over = true; lock(); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else {
       const msg = T((o.diag && o.diag(v, unit)) || 'Dieses Ergebnis stimmt noch nicht.') + ' ';
@@ -1187,8 +1193,8 @@ Task.slots = o => ctx => {
   const check = el('button', { class: 'btn small ghost', type: 'button', text: 'Prüfen', disabled: true });
   check.addEventListener('click', () => {
     cells.forEach(x => { x.dup = false; });
-    (o.distinct || []).forEach(g => { const seen = new Set(); g.forEach(i => { const c = cells[i]; if (c.val != null && seen.has(c.val)) c.dup = true; seen.add(c.val); }); });
-    const gleich = (a, b) => a === b || (chips.has(a) && chips.has(b) && chips.get(a).h === chips.get(b).h), okc = x => x.val != null && x.want.some(w => gleich(w, x.val)) && !x.dup;
+    (o.distinct || []).concat(o.anyorder || []).forEach(g => { const seen = new Set(); g.forEach(i => { const c = cells[i]; if (c.val != null && seen.has(c.val)) c.dup = true; seen.add(c.val); }); });
+    const gleich = (a, b) => a === b || (chips.has(a) && chips.has(b) && chips.get(a).h === chips.get(b).h), okc = x => { if (x.val == null || x.dup) return false; const g = (o.anyorder || []).find(g => g.includes(cells.indexOf(x))); return (g ? g.flatMap(j => cells[j].want) : x.want).some(w => gleich(w, x.val)); }; /* anyorder: Reihenfolge der Lösungen egal */
     const right = cells.filter(okc).length;
     if (first == null) first = right;
     if (right === cells.length) {
@@ -1859,7 +1865,7 @@ const COURSE = [
         id: 'd2', pts: 2,
         q: `Löse ${Z(P('<i>x</i>', 2) + ' − 4<i>x</i> = 0')} durch Ausklammern.`,
         scene: ctx => { const K = KS(ctx, { x: [-2, 6], y: [-5, 5], u: 26, label: 'Parabel der Funktion x Quadrat minus 4x' }); K.curve(x => x * x - 4 * x, COL.y); return K; },
-        ui: Task.slots({ formula: true, html: `${Z('<i>x</i> · (<i>x</i> − 4) = 0')} &nbsp; ${Z('<i>x</i><sub>1</sub> =')} [[0]] &nbsp; ${Z('<i>x</i><sub>2</sub> =')} [[1]]`, chips: [C(0), C(4), C(-4), C(2), C(1)], want: ['0', '4'],
+        ui: Task.slots({ anyorder: [[0, 1]], formula: true, html: `${Z('<i>x</i> · (<i>x</i> − 4) = 0')} &nbsp; ${Z('<i>x</i><sub>1</sub> =')} [[0]] &nbsp; ${Z('<i>x</i><sub>2</sub> =')} [[1]]`, chips: [C(0), C(4), C(-4), C(2), C(1)], want: ['0', '4'],
           ok: `Ein Produkt ist genau dann null, wenn einer der Faktoren null ist: ${Z('<i>x</i> = 0')} oder ${Z('<i>x</i> − 4 = 0')}. Wer stattdessen durch ${Z('<i>x</i>')} teilt, verliert die Lösung 0.` }),
         done: ctx => { ctx.scene.pt(0, 0); ctx.scene.pt(4, 0); }
       },
@@ -1873,7 +1879,7 @@ const COURSE = [
         id: 'd3', pts: 2,
         q: `Löse ${Z(P('<i>x</i>', 2) + ' − 5<i>x</i> + 6 = 0')} mit der Lösungsformel.`,
         scene: ctx => chars(ctx, [{ t: 'a = 1   b = −5   c = 6' }, { t: 'D = b² − 4ac', cls: 'dim' }, { t: 'x = (−b ± √D)/(2a)', cls: 'y' }], { lh: 34, cw: 15 }),
-        ui: Task.slots({ formula: true, html: `${Z('<i>D</i> = 25 − 24 =')} [[0]] &nbsp; ${Z('<i>x</i><sub>1</sub> =')} [[1]] &nbsp; ${Z('<i>x</i><sub>2</sub> =')} [[2]]`, chips: [C(1), C(2), C(3), C(-2), C(-3), C(49)], want: ['1', '2', '3'],
+        ui: Task.slots({ anyorder: [[1, 2]], formula: true, html: `${Z('<i>D</i> = 25 − 24 =')} [[0]] &nbsp; ${Z('<i>x</i><sub>1</sub> =')} [[1]] &nbsp; ${Z('<i>x</i><sub>2</sub> =')} [[2]]`, chips: [C(1), C(2), C(3), C(-2), C(-3), C(49)], want: ['1', '2', '3'],
           ok: `${ZF('<i>x</i> = ', ['5 ± ' + W(1), 2])}, also ${Z('<i>x</i><sub>1</sub> = 2')} und ${Z('<i>x</i><sub>2</sub> = 3')}. Probe: ${Z('4 − 10 + 6 = 0')}. Die Formel ${ZF('<i>x</i> = ', ['−<i>b</i> ± ' + W(P('<i>b</i>', 2) + ' − 4<i>ac</i>'), '2<i>a</i>'])} löst jede quadratische Gleichung.` })
       },
       {
@@ -1969,7 +1975,7 @@ const COURSE = [
         id: 'e4', pts: 2,
         q: `Wo schneidet die Gerade ${Z('<i>y</i> = <i>x</i> − 1')} die Hyperbel ${ZF('<i>y</i> = ', [2, '<i>x</i>'])}? Die Bruchgleichung führt auf eine quadratische Gleichung.`,
         scene: ctx => { const K = KS(ctx, { x: [-4, 4], y: [-4, 4], u: 28, label: 'Hyperbel und Gerade' }); K.curve(x => Math.abs(x) < 0.03 ? NaN : 2 / x, COL.y); K.curve(x => x - 1, COL.b); return K; },
-        ui: Task.slots({ formula: true, html: `${Z(P('<i>x</i>', 2) + ' − <i>x</i> − 2 = 0')} &nbsp; ${Z('<i>x</i><sub>1</sub> =')} [[0]] &nbsp; ${Z('<i>x</i><sub>2</sub> =')} [[1]]`, chips: [C(-1), C(2), C(1), C(-2), C(0)], want: ['-1', '2'],
+        ui: Task.slots({ anyorder: [[0, 1]], formula: true, html: `${Z(P('<i>x</i>', 2) + ' − <i>x</i> − 2 = 0')} &nbsp; ${Z('<i>x</i><sub>1</sub> =')} [[0]] &nbsp; ${Z('<i>x</i><sub>2</sub> =')} [[1]]`, chips: [C(-1), C(2), C(1), C(-2), C(0)], want: ['-1', '2'],
           ok: `${ZF('<i>x</i> − 1 = ', [2, '<i>x</i>'])}, mal ${Z('<i>x</i>')}: ${Z(P('<i>x</i>', 2) + ' − <i>x</i> = 2')}. Lösungsformel: ${ZF('<i>x</i> = ', ['1 ± ' + W(9), 2])}, also −1 und 2. Schnittpunkte (−1 | −2) und (2 | 1). Beide Lösungen liegen in der Definitionsmenge, denn keine ist 0.` }),
         done: ctx => { ctx.scene.pt(2, 1); ctx.scene.pt(-1, -2); }
       }
@@ -2298,7 +2304,7 @@ const COURSE = [
         id: 'k3', pts: 2,
         q: `Zu einem Sinuswert gehören zwischen 0° und 360° meist zwei Winkel. Welche Winkel haben ${Z('sin α = 0,5')}?`,
         scene: ctx => { const K = KS(ctx, { x: [-1.5, 1.5], y: [-1.25, 1.25], u: 78, gx: .5, gy: .5, lx: 1, ly: 1, label: 'Einheitskreis mit der Geraden y gleich 0,5' }), O = [K.X(0), K.Y(0)]; CIRC(K.s, O[0], O[1], 78, COL.i, null, 2); K.hline(.5, COL.b); return { K, O }; },
-        ui: Task.slots({ formula: true, html: `${Z('α<sub>1</sub> =')} [[0]] &nbsp; ${Z('α<sub>2</sub> =')} [[1]]`, chips: [C('30', Z('30°')), C('150', Z('150°')), C('210', Z('210°')), C('330', Z('330°')), C('60', Z('60°'))], want: ['30', '150'],
+        ui: Task.slots({ anyorder: [[0, 1]], formula: true, html: `${Z('α<sub>1</sub> =')} [[0]] &nbsp; ${Z('α<sub>2</sub> =')} [[1]]`, chips: [C('30', Z('30°')), C('150', Z('150°')), C('210', Z('210°')), C('330', Z('330°')), C('60', Z('60°'))], want: ['30', '150'],
           ok: `Die Gerade ${Z('<i>y</i> = 0,5')} schneidet den Einheitskreis zweimal: bei 30° und bei ${Z('180° − 30° = 150°')}. Der Taschenrechner nennt nur 30°. Den zweiten Winkel liefert die Symmetrie zur y-Achse.` }),
         done: ctx => [30, 150].forEach(a => { const { K, O } = ctx.scene; LN(K.s, O[0], O[1], K.X(Math.cos(RAD(a))), K.Y(Math.sin(RAD(a))), COL.y, 3); K.pt(Math.cos(RAD(a)), .5, COL.y); })
       },
