@@ -1740,7 +1740,7 @@ const XLINKS = (x, y, x2) => `<rect x="${x - 8}" y="${y - 8}" width="16" height=
 /* SVG-Markup als Gruppe einsetzen; liefert die Gruppe (für veränderliche Teile innerHTML neu setzen) */
 const xg = (s, m) => { const g = sv('g', {}); g.innerHTML = m; s.append(g); return g; };
 /* Bühne mit Laborhintergrund und Tisch; y0/h: sichtbarer Ausschnitt */
-const XBILD = (ctx, label, y0 = 0, h = 440) => { const s = board(ctx, 520, h, label); s.setAttribute('viewBox', `0 ${y0} 520 ${h}`); xg(s, XDEFS + XTISCH()); return s; };
+const XBILD = (ctx, label, y0 = 0, h = 440) => { const s = board(ctx, 520, h, label); s.setAttribute('viewBox', `0 ${y0} 520 ${h}`); s.classList.add('xbild'); xg(s, XDEFS + XTISCH()); return s; };
 /* Digitale Waage (Oberkante Wägeplatte bei y = 372), Anzeige m in g */
 const XWAAGE = (x, m, txt) => `<rect x="${x - 70}" y="374" width="140" height="20" rx="4" fill="url(#x-ru)" stroke="#8a93a6"/><rect x="${x - 60}" y="366" width="120" height="8" rx="2" fill="#c8ccd6" stroke="#8a93a6"/>`
   + `<rect x="${x - 34}" y="378" width="68" height="13" rx="2" fill="#1b2414"/><text x="${x + 30}" y="389" font-size="11" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#7dff9a" text-anchor="end">${txt != null ? txt : m}</text><text x="${x + 46}" y="388" font-size="8" fill="#4a5266">g</text>`;
@@ -1779,6 +1779,20 @@ const XSCHALE = (x, y, r, inhalt) => `<path d="M${x - r} ${y}a${r} ${r * 0.5} 0 
 const XDREIFUSS = (x, y, w) => `<path d="M${x - w / 2 + 6} ${y}L${x - w / 2 - 4} 394M${x + w / 2 - 6} ${y}L${x + w / 2 + 4} 394M${x} ${y}V394" stroke="#7a8296" stroke-width="4"/><rect x="${x - w / 2 - 6}" y="${y - 4}" width="${w + 12}" height="6" rx="2" fill="#9aa2b4"/><path d="M${x - w / 2 + 4} ${y - 4}h${w - 8}" stroke="#d0d6e2" stroke-dasharray="2 2"/>`;
 /* Markierung für angetippte Geräte: m = XMARK(s); m(x, y, w, h) */
 const XMARK = s => { const r = sv('rect', { fill: 'rgba(255,197,46,.08)', stroke: '#ffc52e', 'stroke-width': 3, rx: 12, opacity: 0, style: 'pointer-events:none;transition:opacity .3s' }); s.append(r); return (x, y, w, h) => { [['x', x], ['y', y], ['width', w], ['height', h]].forEach(([k, v]) => r.setAttribute(k, v)); r.setAttribute('opacity', 1); s.append(r); }; };
+
+/* Prüfgremium 14.12.2026: Kein Knopf nur einmal. Ein Knopf, der sich nach seinem Vorgang sperrt, wird danach zu „Noch einmal“ und baut die Szene neu auf.
+   Gesperrte Knöpfe sehen gesperrt aus. Gerätebilder sind am Handy größer, damit die Beschriftung lesbar bleibt. */
+(() => { const st = document.createElement('style'); st.textContent = '.sc-btn:disabled{opacity:.45;cursor:default}.sc-btn:disabled:hover{border-color:#3a4a80}@media (max-width:699px){.scene svg.board.xbild{max-height:46vh;width:100%}}'; document.head.append(st); })();
+function szeneNeu(ctx) {
+  if (typeof cur !== 'undefined' && cur) { cur.timers.forEach(clearTimeout); cur.timers = []; for (const o of cur.objs) { TICK.delete(o); if (o.destroy) o.destroy(); } cur.objs = []; }
+  ctx.sceneEl.innerHTML = ''; ctx.row = null; ctx.scene = ctx.step.scene(ctx); if (typeof refit === 'function') refit();
+}
+function sbtn(ctx, label, fn) {
+  if (!ctx.row) { ctx.row = el('div', { class: 'sc-row' }); ctx.sceneEl.append(ctx.row); }
+  const b = el('button', { class: 'sc-btn', type: 'button', text: label });
+  b.addEventListener('click', () => { if (b.dataset.neu) return szeneNeu(ctx); fn(b); if (b.disabled) ctx.later(() => { if (b.disabled && b.isConnected) { b.disabled = false; b.dataset.neu = '1'; b.textContent = 'Noch einmal'; } }, REDUCED ? 300 : 2600); });
+  ctx.row.append(b); return b;
+}
 BLOCKS = ['Wie Chemiker arbeiten', 'Stoffe und Teilchen', 'Die chemische Reaktion', 'Verbindungen und Atombau'];
 
 /* Bruch statt Doppelpunkt (Norbert): FR('n', 'V') */
@@ -2196,7 +2210,7 @@ const ALLCOURSE = [
           s.append(sv('rect', { x: 10, y: 20, width: 400, height: 160, rx: 8, fill: '#101a3a', stroke: '#3a4a80' }), sv('path', { d: 'M140 140h150q10 0 10 -12q0 -14 -20 -18l-30 -6l-26 -20h-50l-30 24q-14 4 -14 20z', fill: '#e8504a', stroke: '#0d1630', 'stroke-width': 1.6 }), sv('circle', { cx: 170, cy: 142, r: 11, fill: '#16213f' }), sv('circle', { cx: 270, cy: 142, r: 11, fill: '#16213f' }), sv('path', { d: 'M190 86h40l20 18h-74z', fill: '#a8e6ff', opacity: 0.6 }));
           const L = [50, 72, 94, 116].map((y, i) => { const p = sv('path', { d: `M20 ${y}C120 ${y} 150 ${y - 26 + i * 4} 220 ${y - 26 + i * 4}S320 ${y} 400 ${y}`, fill: 'none', stroke: '#7fb0ff', 'stroke-width': 1.6, 'stroke-dasharray': '10 8', opacity: 0 }); s.append(p); return p; });
           let t = 0, on = false; ctx.add({ tick(dt) { if (!on) return; t += dt; L.forEach(p => p.setAttribute('stroke-dashoffset', (REDUCED ? 0 : -t * 60).toFixed(1))); } });
-          sbtn(ctx, 'Wind an', b => { b.disabled = true; on = true; L.forEach(p => p.setAttribute('opacity', 0.9)); ctx.cap('Die Luft strömt um die Form des Autos.'); });
+          sbtn(ctx, 'Wind an', b => { on = !on; L.forEach(p => p.setAttribute('opacity', on ? 0.9 : 0)); b.textContent = on ? 'Wind aus' : 'Wind an'; ctx.cap(on ? 'Die Luft strömt um die Form des Autos.' : ''); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Man kann daran die Form prüfen, nicht aber Motor oder Sitze.', ok: 1 }, { t: 'Es ist ein echtes Auto, nur kleiner, mit allen Teilen.', fb: 'Im Modell fehlen Motor, Sitze, Elektrik. Es zeigt nur die Form.' }, { t: 'Es nützt nichts, weil es nicht fährt.', fb: 'Für die Frage nach dem Luftwiderstand reicht die Form.' }],
@@ -2703,7 +2717,7 @@ const ALLCOURSE = [
           xg(s, XBECHER(60, 214, 160, 180, 0.75, '#7fb0ff', 0.45) + XBECHER(300, 214, 160, 180, 0.75, '#7fb0ff', 0.45) + `<text x="140" y="428" font-size="14" fill="#aeb8d0" text-anchor="middle">Salzwasser</text><text x="380" y="428" font-size="14" fill="#aeb8d0" text-anchor="middle">Sand in Wasser</text>`);
           const r = RND(2); let k = ''; for (let i = 0; i < 34; i++) k += `<circle cx="${(316 + r() * 128).toFixed(1)}" cy="${(368 + r() * 20).toFixed(1)}" r="3.2" fill="#d9b27a"/>`; xg(s, k);
           const zoom = sv('g', { opacity: 0, style: 'transition:opacity .4s' }); s.append(zoom);
-          const lupe = (x, sand) => { const r2 = RND(sand ? 3 : 8); let m = `<circle cx="260" cy="236" r="62" fill="#101a3a" stroke="#c8ccd6" stroke-width="5"/><text x="260" y="162" font-size="12" fill="#aeb8d0" text-anchor="middle">stark vergrößert</text>`; if (sand) { m += `<circle cx="236" cy="258" r="22" fill="#d9b27a" stroke="#a07a48"/><circle cx="284" cy="262" r="18" fill="#cfa26a" stroke="#a07a48"/>`; for (let i = 0; i < 18; i++) m += `<circle cx="${(214 + r2() * 92).toFixed(0)}" cy="${(194 + r2() * 40).toFixed(0)}" r="3" fill="#7fb0ff"/>`; } else { for (let i = 0; i < 30; i++) { const a = r2() * 6.28, d = Math.sqrt(r2()) * 54; m += `<circle cx="${(260 + Math.cos(a) * d).toFixed(0)}" cy="${(236 + Math.sin(a) * d).toFixed(0)}" r="3" fill="${i % 6 ? '#7fb0ff' : '#eef2fb'}"/>`; } } zoom.innerHTML = m + `<path d="M${x} 290L${sand ? 306 : 214} ${sand ? 282 : 282}" stroke="#c8ccd6" stroke-dasharray="4 4"/>`; zoom.setAttribute('opacity', 1); };
+          const lupe = (x, sand) => { const r2 = RND(sand ? 3 : 8); let m = `<circle cx="260" cy="236" r="62" fill="#101a3a" stroke="#c8ccd6" stroke-width="5"/><text x="260" y="316" font-size="12" fill="#aeb8d0" text-anchor="middle">stark vergrößert</text>`; if (sand) { m += `<circle cx="236" cy="258" r="22" fill="#d9b27a" stroke="#a07a48"/><circle cx="284" cy="262" r="18" fill="#cfa26a" stroke="#a07a48"/>`; for (let i = 0; i < 18; i++) m += `<circle cx="${(214 + r2() * 92).toFixed(0)}" cy="${(194 + r2() * 40).toFixed(0)}" r="3" fill="#7fb0ff"/>`; } else { for (let i = 0; i < 30; i++) { const a = r2() * 6.28, d = Math.sqrt(r2()) * 54; m += `<circle cx="${(260 + Math.cos(a) * d).toFixed(0)}" cy="${(236 + Math.sin(a) * d).toFixed(0)}" r="3" fill="${i % 6 ? '#7fb0ff' : '#eef2fb'}"/>`; } } zoom.innerHTML = m + `<path d="M${x} 290L${sand ? 306 : 214} ${sand ? 282 : 282}" stroke="#c8ccd6" stroke-dasharray="4 4"/>`; zoom.setAttribute('opacity', 1); };
           [[140, 'Überall klar und gleich: Die Salzteilchen sind zu klein, um sie zu sehen.', 0], [380, 'Unter der Lupe: Sandkörner und Wasser sind getrennt sichtbar.', 1]].forEach(([x, h, sd]) => { const g = sv('g', {}); xg(g, `<circle cx="${x}" cy="300" r="36" fill="rgba(255,255,255,.07)" stroke="#c8ccd6" stroke-width="5"/><path d="M${x + 25} ${325}l26 26" stroke="#2b2f3a" stroke-width="10" stroke-linecap="round"/>`); s.append(g); tap(g, () => { lupe(x, sd); ctx.cap(h); }, 'Lupe'); });
           return s;
         },
@@ -3522,7 +3536,7 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 210, 'Zwei gleich große Ballons mit Wasserstoff und Sauerstoff');
           [[120, 'H2', '1 L Wasserstoff', 1], [300, 'O2', '1 L Sauerstoff', 0]].forEach(([x, k, n, zeig]) => { s.append(sv('ellipse', { cx: x, cy: 90, rx: 70, ry: 76, fill: 'rgba(127,176,255,.08)', stroke: '#d4dcf0', 'stroke-width': 2 })); tx(s, x, 196, n, 'sm');
-            if (zeig) [[90, 60], [150, 70], [100, 120], [145, 125]].forEach(([a, b]) => mol(s, a, b, k, 12)); else tx(s, x, 96, '?', 'y big'); });
+            if (zeig) { let z = 0; [[90, 60], [150, 70], [100, 120], [145, 125]].forEach(([a, b]) => { const g = sv('g', {}); g.append(sv('circle', { cx: a, cy: b, r: 22, fill: 'transparent' })); mol(g, a, b, k, 12); s.append(g); let n = 0; tap(g, () => { if (n) return; n = ++z; tx(s, a, b - 18, n, 'y sm'); ctx.cap(`gezählt: ${z} Wasserstoff-Moleküle`); }, 'Molekül'); }); } else tx(s, x, 96, '?', 'y big'); });
           return s;
         },
         ui: Task.num({ sym: 'Teilchen', v: 4, tol: 0, nopm: true, diag: v => v === 2 ? 'Sauerstoff-Teilchen sind schwerer, aber nicht weniger.' : null,
@@ -3798,7 +3812,7 @@ const ALLCOURSE = [
           let drift = 0; const cap = tx(s, 210, 196, 'Elektronen schwirren ungeordnet umher.', 'dim sm');
           const step = dt => E.forEach(p => { p.x += (p.vx * 70 + drift) * dt; p.y += p.vy * 70 * dt; if (p.y < by + 6 || p.y > by + bh - 6) p.vy *= -1; if (p.x > bx + bw - 6) p.x = bx + 8; if (p.x < bx + 6) p.x = bx + bw - 8; p.e.setAttribute('cx', p.x.toFixed(1)); p.e.setAttribute('cy', p.y.toFixed(1)); });
           step(0); if (!REDUCED) ctx.add({ tick: step });
-          sbtn(ctx, 'Spannung anlegen', b => { b.disabled = true; drift = 60; cap.textContent = 'Mit Spannung wandern alle Elektronen in eine Richtung.'; cap.setAttribute('class', 't y sm'); });
+          sbtn(ctx, 'Spannung anlegen', b => { drift = drift ? 0 : 60; b.textContent = drift ? 'Spannung abschalten' : 'Spannung anlegen'; cap.textContent = drift ? 'Mit Spannung wandern alle Elektronen in eine Richtung.' : 'Elektronen schwirren ungeordnet umher.'; cap.setAttribute('class', drift ? 't y sm' : 't dim sm'); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Zwischen den Atomrümpfen bewegen sich Elektronen frei.', ok: 1 }, { t: 'Die Atomrümpfe wandern durch das Metall.', fb: 'Die Atomrümpfe bleiben an ihren Plätzen.' }, { t: 'Im Metall ist Wasser gelöst.', fb: 'Trockenes Metall leitet genauso.' }],
@@ -4163,7 +4177,7 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = XBILD(ctx, 'Ein Brenner mit Magnesiastäbchen für die Flammenprobe und ein Reagenzglas mit der Salzlösung im Ständer', 110, 330);
           xg(s, XBRENNER(130, '') + `<path d="M40 190L120 236" stroke="#eef2fb" stroke-width="3" stroke-linecap="round"/><circle cx="122" cy="238" r="4" fill="#f4f6fb"/><text x="130" y="150" font-size="14" fill="#ffc52e" text-anchor="middle">Flammenprobe</text>`
-            + XRGST(380, 1, 0) + XRG(380, 230, 160, 36, 0.45, '#eef6ff', 0.4) + XPIPETTE(380, 214, '#eef2fb') + `<text x="380" y="104" font-size="14" fill="#ffc52e" text-anchor="middle">mit Silbernitrat</text>` + XL(250, 410, 'Gasbrenner', 144, 360) + XL(20, 170, 'Magnesiastäbchen', 60, 200, '', 1) + XL(350, 300, 'Salzlösung', 366, 340));
+            + XRGST(380, 1, 0) + XRG(380, 230, 160, 36, 0.45, '#eef6ff', 0.4) + XPIPETTE(380, 214, '#eef2fb') + `<text x="368" y="150" font-size="14" fill="#ffc52e" text-anchor="end">mit Silbernitrat</text>` + XL(250, 410, 'Gasbrenner', 144, 360) + XL(20, 170, 'Magnesiastäbchen', 60, 200, '', 1) + XL(350, 300, 'Salzlösung', 366, 340));
           const fl = sv('path', { d: flamePath(130, 297, 18, 80), fill: '#7fb0ff', opacity: 0.8, style: 'transition:fill .5s' }); s.append(fl);
           const pr = sv('g', { opacity: 0, style: 'transition:opacity 1.4s' }); for (let i = 0; i < 30; i++) pr.append(sv('circle', { cx: 368 + (i * 7) % 24, cy: 340 + (i * 13) % 44, r: 2.4, fill: '#f4f6fb' })); s.append(pr);
           sbtn(ctx, 'Flammenprobe', b => { b.disabled = true; fl.setAttribute('fill', '#ffd23f'); ctx.cap('Die Flamme leuchtet kräftig gelb.'); });
@@ -4184,7 +4198,8 @@ const ALLCOURSE = [
           const spot = sv('ellipse', { cx: 210, cy: 106, rx: 10, ry: 10, fill: '#8a3cc8', opacity: 0.85 }); s.append(spot, sv('rect', { x: 205, y: 101, width: 10, height: 10, fill: '#3a1060' }));
           let on = false, x = 210;
           ctx.add({ tick(dt) { if (!on) return; x = Math.min(330, x + dt * (REDUCED ? 999 : 18)); spot.setAttribute('cx', ((210 + x) / 2).toFixed(1)); spot.setAttribute('rx', ((x - 210) / 2 + 10).toFixed(1)); } });
-          sbtn(ctx, 'Spannung anlegen', b => { b.disabled = true; on = true; ctx.cap('Die violette Farbe zieht in eine Richtung.'); });
+          sbtn(ctx, 'Spannung anlegen', b => { on = !on; b.textContent = on ? 'Spannung abschalten' : 'Spannung anlegen'; ctx.cap(on ? 'Die violette Farbe zieht in eine Richtung.' : 'Ohne Spannung bleibt die Farbe stehen.'); });
+          sbtn(ctx, 'Fleck neu auftragen', () => { x = 210; spot.setAttribute('cx', 210); spot.setAttribute('rx', 10); ctx.cap(''); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Die violetten Ionen sind negativ geladen.', ok: 1 }, { t: 'Die violetten Ionen sind positiv geladen.', fb: 'Sie wandern zum Pluspol. Ungleiche Ladungen ziehen sich an.' }, { t: 'Die Farbe breitet sich nur aus wie Tinte.', fb: 'Dann liefe sie nach beiden Seiten.' }],
