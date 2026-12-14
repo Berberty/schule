@@ -719,6 +719,8 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 let MODE = 'team';
 
 /* Textvarianten: "{du-Form|ihr-Form}" */
+/* Zahl und kurze Einheit nicht trennen (Gremium 14.12.2026) */
+const NBU = s => String(s).replace(/(\d) ([A-Za-zΩµ°%][A-Za-z/²³]{0,3})(?![A-Za-zäöüßÄÖÜ\-="])/g, '$1\u00a0$2');
 function T(s) { return String(s).replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (m, a, b) => MODE === 'team' ? b : a); }
 function de(x, d) { let s = Number(x).toFixed(d); if (/^-0[.,]?0*$/.test(s)) s = s.slice(1); return s.replace('.', ','); }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -1550,7 +1552,7 @@ class Scope {
 class Plot {
   constructor(host, o = {}) {
     this.o = o = Object.assign({ xmax: 0.35, xstep: 0.05, ymax: 7, ystep: 1 }, o);
-    const W = this.W = 340, H = this.H = 268, m = this.m = { l: 38, r: 22, t: 24, b: 34 };
+    const W = this.W = 340, H = this.H = 272, m = this.m = { l: 38, r: 22, t: 24, b: 40 };
     const svg = this.svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'plot', role: 'img', 'aria-label': 'Diagramm: Spannung U nach oben, Stromstärke I nach rechts' });
     host.append(svg);
     for (let i = 1; i * o.xstep <= o.xmax + 1e-9; i++) { const X = this.px(i * o.xstep); svg.append(sv('line', { x1: X, y1: m.t, x2: X, y2: H - m.b, class: 'gr' }), sv('text', { x: X, y: H - m.b + 14, 'text-anchor': 'middle', text: de(i * o.xstep, 2) })); }
@@ -1558,7 +1560,7 @@ class Plot {
     svg.append(sv('text', { x: m.l - 7, y: H - m.b + 14, 'text-anchor': 'end', text: '0' }),
       sv('path', { d: `M${m.l} ${m.t - 10}V${H - m.b}H${W - m.r + 12}`, class: 'ax' }),
       sv('path', { d: `M${m.l - 4} ${m.t - 6}L${m.l} ${m.t - 14}L${m.l + 4} ${m.t - 6}M${W - m.r + 8} ${H - m.b - 4}L${W - m.r + 16} ${H - m.b}L${W - m.r + 8} ${H - m.b + 4}`, class: 'ax' }),
-      sv('text', { x: m.l + 9, y: m.t - 8, class: 'axt', text: 'U in V' }), sv('text', { x: W - 4, y: H - 6, 'text-anchor': 'end', class: 'axt', text: 'I in A' }));
+      sv('text', { x: m.l + 9, y: m.t - 8, class: 'axt', text: 'U in V' }), sv('text', { x: W - 4, y: H - 3, 'text-anchor': 'end', class: 'axt', text: 'I in A' }));
     this.gC = sv('g'); this.gP = sv('g'); this.gM = sv('g'); this.gL = sv('g'); svg.append(this.gC, this.gP, this.gM, this.gL);
   }
   px(I) { return this.m.l + I / this.o.xmax * (this.W - this.m.l - this.m.r); }
@@ -1809,7 +1811,7 @@ Task.table = o => ctx => { ctx.okText = o.ok;
     if (o.gate && !o.gate(ctx)) { ctx.note('info', T(o.gateMsg)); return; }
     const vals = ins.map(x => parseNum(x.i.value));
     const empty = ins.filter((x, k) => !x.i.disabled && isNaN(vals[k]));
-    if (empty.length) { ctx.note('info', T(n === 1 ? 'Bitte eine Zahl eintragen, zum Beispiel 0,5.' : 'Bitte alle Felder mit einer Zahl ausfüllen, zum Beispiel 0,5.')); empty[0].i.focus(); return; }
+    if (empty.length) { const mitE = empty.some(x => /\d\s*[A-Za-zΩµ°%]/.test(x.i.value)); ctx.note('info', T(mitE ? 'Bitte nur die Zahl eintragen, die Einheit steht schon dahinter.' : n === 1 ? 'Bitte eine Zahl eintragen, zum Beispiel 0,5.' : 'Bitte alle Felder mit einer Zahl ausfüllen, zum Beispiel 0,5.')); empty[0].i.focus(); return; }
     tries++;
     const ok = ins.map((x, k) => numOk(vals[k], ans(x.c), x.c.tol));
     const right = ok.filter(Boolean).length;
@@ -1979,7 +1981,7 @@ const dn = v => fmtNum(v);
 class Chart {
   constructor(host, o = {}) {
     o = this.o = Object.assign({ w: 420, h: 300, imax: 5, umax: 10, gi: 0.5, gu: 1, li: 1, lu: 2 }, o);
-    const m = this.m = Object.assign({ l: 44, r: 34, t: 30, b: 34 }, o.m);
+    const m = this.m = Object.assign({ l: 44, r: 34, t: 30, b: 36 }, o.m);
     this.id = 'ch' + (++Chart.n);
     const svg = this.svg = sv('svg', { viewBox: `0 0 ${o.w} ${o.h}`, class: 'chart', role: 'img', 'aria-label': o.label || 'Diagramm: Spannung U nach oben, Stromstärke I nach rechts' });
     host.append(svg); glowDefs(svg, this.id);
@@ -1994,7 +1996,7 @@ class Chart {
       sv('path', { d: `M${x0} ${y1 - 12}V${y0}H${x1 + 14}`, class: 'cax' }),
       sv('path', { d: `M${x0 - 4.5} ${y1 - 5}L${x0} ${y1 - 15}L${x0 + 4.5} ${y1 - 5}Z M${x1 + 8} ${y0 - 4.5}L${x1 + 18} ${y0}L${x1 + 8} ${y0 + 4.5}Z`, class: 'cax-h' }),
       sv('text', { x: x0 + 9, y: y1 - 8, class: 'cat', html: '<tspan class="it">U</tspan> in V' }),
-      sv('text', { x: o.w - 4, y: y0 + 29, class: 'cat', 'text-anchor': 'end', html: '<tspan class="it">I</tspan> in A' }));
+      sv('text', { x: o.w - 4, y: y0 + 32, class: 'cat', 'text-anchor': 'end', html: '<tspan class="it">I</tspan> in A' }));
     const L = n => { const g = sv('g', { class: n }); svg.append(g); return g; };
     this.gTri = L('g-tri'); this.gAid = L('g-aid'); this.gLn = L('g-ln'); this.gPt = L('g-pt'); this.gLb = L('g-lb'); this.gHov = L('g-hov');
   }
@@ -2388,10 +2390,10 @@ const COURSE = [
     { id: 'b1e1', ref: 'Aus Kapitel 2', pts: 1, ein: 1,
       q: 'Im Höhenmodell hebt eine Pumpe das Wasser an, das fallende Wasser treibt ein Rad an. Was entspricht im Stromkreis dem Höhenunterschied?',
       scene: sc(RueckK, { kopf: 'Kapitel 2 · Das Höhenmodell, Station 1', zeilen: ['Pumpe hebt Wasser an', 'fallendes Wasser treibt das Rad'], frage: 'Höhenunterschied ≙ ?', antwort: 'Höhenunterschied ≙ Spannung' }),
-      ui: rev(Task.mc({ opts: [{ t: 'die Spannung', ok: 1 }, { t: 'die Stromstärke', fb: 'Die Stromstärke entspricht der Wassermenge, die in jeder Sekunde fließt.' }, { t: 'der Widerstand', fb: 'Der Widerstand entspricht dem Rad oder einem engen Rohr, das das Wasser bremst.' }],
-        ok: 'Die Spannung treibt den Strom an wie der Höhenunterschied das Wasser; der Widerstand bremst. Wie die drei Größen zusammenhängen, rechnet ihr jetzt. Nachlesen: <a href="wasserkreis.html#st=1">Höhenmodell (Kapitel 2, Station 1)</a>.' })) },
+      ui: rev(Task.mc({ opts: [{ t: 'die Spannung', ok: 1 }, { t: 'die Stromstärke', fb: 'Die Stromstärke entspricht der Wassermenge, die in jeder Sekunde fließt.' }, { t: 'der Widerstand', fb: 'Der Höhenunterschied treibt das Wasser an. Welche elektrische Größe treibt den Strom an?' }],
+        ok: 'Die Spannung treibt den Strom an wie der Höhenunterschied das Wasser. Was den Strom bremst, {findest du|findet ihr} gleich am Messplatz heraus. Nachlesen: <a href="wasserkreis.html#st=1">Höhenmodell (Kapitel 2, Station 1)</a>.' })) },
     { id: 'w1a', ref: 'Drei Bauteile', pts: 3,
-      q: it('Am Netzgerät liegen 6 V. Schließt nacheinander die Bauteile A, B und C an und lest jeweils die Stromstärke ab.'),
+      q: it('Am Netzgerät liegen 6 V. {Schließe|Schließt} nacheinander die Bauteile A, B und C an und {lies|lest} jeweils die Stromstärke ab.'),
       scene: ctx => messplatz(ctx, { U0: 6, parts: [['A', 10], ['B', 20], ['C', 30]], cap: 'Die Spannung bleibt 6 V, nur das Bauteil wechselt.' }),
       ui: Task.table({
         table: { cols: ['A', 'B', 'C'], rows: [{ h: it('I bei 6 V in A'), c: [{ a: 0.6, l: 'Bauteil A' }, { a: 0.3, l: 'Bauteil B' }, { a: 0.2, l: 'Bauteil C' }] }] },
@@ -2402,13 +2404,13 @@ const COURSE = [
       ui: Task.mc({ opts: [{ t: 'Bauteil C', ok: 1 }, { t: 'Bauteil A', fb: 'Durch A fließt bei 6 V der größte Strom. Es bremst am wenigsten.' }, { t: 'Alle gleich stark', fb: 'Die Stromstärken sind verschieden, obwohl die Spannung gleich ist.' }],
         ok: 'C lässt bei derselben Spannung den kleinsten Strom durch. Man sagt: C hat den größten <b>Widerstand</b>.' }) },
     { id: 'w1c', ref: 'Spannung ändern', pts: 3,
-      q: it('Jetzt bleibt Bauteil B angeschlossen. Stellt am Netzgerät 2 V, 4 V und 6 V ein und lest jeweils die Stromstärke ab.'),
+      q: it('Jetzt bleibt Bauteil B angeschlossen. {Stelle|Stellt} am Netzgerät 2 V, 4 V und 6 V ein und {lies|lest} jeweils die Stromstärke ab.'),
       scene: ctx => messplatz(ctx, { Us: [2, 4, 6], parts: [['B', 20]], dia: 1 }),
       ui: Task.table({
-        table: { cols: ['2 V', '4 V', '6 V'], rows: [{ h: it('I in A'), c: [{ a: 0.1, l: 'bei 2 V' }, { a: 0.2, l: 'bei 4 V' }, { a: 0.3, l: 'bei 6 V' }] }] },
+        table: { cols: ['2\u00a0V', '4\u00a0V', '6\u00a0V'], rows: [{ h: it('I in A'), c: [{ a: 0.1, l: 'bei 2 V' }, { a: 0.2, l: 'bei 4 V' }, { a: 0.3, l: 'bei 6 V' }] }] },
         ok: 'Doppelte Spannung, doppelte Stromstärke; dreifache Spannung, dreifache Stromstärke.' }) },
     { id: 'w1d', ref: 'Der Quotient', pts: 3,
-      q: it('Teilt für Bauteil B jeweils die Spannung durch die Stromstärke. Was kommt heraus?'),
+      q: it('{Teile|Teilt} für Bauteil B jeweils die Spannung durch die Stromstärke. Was kommt heraus?'),
       ui: Task.table({ list: [{ pre: EB('2 V', '0,1 A') + ' =', a: 20, unit: 'V pro A' }, { pre: EB('4 V', '0,2 A') + ' =', a: 20, unit: 'V pro A' }, { pre: EB('6 V', '0,3 A') + ' =', a: 20, unit: 'V pro A' }],
         ok: 'Jedes Mal 20. Der Quotient bleibt gleich und beschreibt das Bauteil: Er heißt <b>Widerstand</b>, <i>R</i> = ' + EB('<i>U</i>', '<i>I</i>') + '. Seine Einheit ist das Ohm: 1 Ω = ' + EB('1 V', '1 A') + '. Bauteil B hat 20 Ω.' }) },
     { id: 'w1e', ref: 'Widerstand berechnen', pts: 2,
@@ -2425,34 +2427,34 @@ const COURSE = [
     { id: 'w2a', ref: 'Kennlinie eines Drahts', pts: 2,
       q: 'An einem Draht wurde bei 2 V, 4 V, 6 V und 8 V gemessen. Was zeigt seine Kennlinie?',
       scene: ctx => { const sc = chart(ctx, { imax: 0.5, umax: 8, gi: 0.05, gu: 1, li: 0.1, lu: 2 }); [[0.1, 2], [0.2, 4], [0.3, 6], [0.4, 8]].forEach(([I, U]) => sc.chart.pt(I, U, { c: 'c1' })); sc.chart.line(20, { c: 'c1', label: 'Draht', still: true }); return sc; },
-      ui: Task.mc({ opts: [{ t: 'Eine Gerade durch den Ursprung: Die Stromstärke ist proportional zur Spannung', ok: 1 }, { t: 'Eine Gerade, die nicht durch den Ursprung geht', fb: 'Ohne Spannung fließt kein Strom: Die Gerade beginnt im Ursprung.' }, { t: 'Eine Kurve, die immer flacher wird', fb: 'Die Punkte liegen genau auf einer Geraden.' }],
-        ok: 'Doppelte Spannung, doppelte Stromstärke. Der Widerstand des Drahts ist überall gleich: ' + EB('8 V', '0,4 A') + ' = 20 Ω.' }) },
+      ui: Task.mc({ opts: [{ t: 'Eine Gerade durch den Ursprung', ok: 1 }, { t: 'Eine Gerade, die die U-Achse oberhalb des Ursprungs schneidet', fb: 'Ohne Spannung fließt kein Strom: Die Gerade beginnt im Ursprung.' }, { t: 'Eine Kurve, die mit wachsender Stromstärke immer flacher wird', fb: 'Die Punkte liegen genau auf einer Geraden.' }],
+        ok: 'Doppelte Spannung, doppelte Stromstärke. Die Stromstärke ist proportional zur Spannung, der Widerstand des Drahts bei jeder Spannung gleich: ' + EB('8 V', '0,4 A') + ' = 20 Ω.' }) },
     { id: 'w2b', ref: 'Das Lämpchen', pts: 3,
-      q: it('Jetzt ein Lämpchen. Stellt 2 V, 4 V und 6 V ein und lest jeweils die Stromstärke ab.'),
+      q: it('Jetzt ein Lämpchen. {Stelle|Stellt} 2 V, 4 V und 6 V ein und {lies|lest} jeweils die Stromstärke ab.'),
       scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6, 8], dia: 1 }),
       ui: Task.table({
-        table: { cols: ['2 V', '4 V', '6 V'], rows: [{ h: it('I in A'), c: [{ a: 0.18, tol: 0.06, l: 'bei 2 V' }, { a: 0.25, tol: 0.05, l: 'bei 4 V' }, { a: 0.3, tol: 0.04, l: 'bei 6 V' }] }] },
+        table: { cols: ['2\u00a0V', '4\u00a0V', '6\u00a0V'], rows: [{ h: it('I in A'), c: [{ a: 0.18, tol: 0.06, l: 'bei 2 V' }, { a: 0.25, tol: 0.05, l: 'bei 4 V' }, { a: 0.3, tol: 0.04, l: 'bei 6 V' }] }] },
         ok: 'Etwa 0,18 A, 0,25 A und 0,3 A. Hier verdoppelt sich die Stromstärke nicht mit der Spannung: Im I-U-Diagramm liegen die Punkte nicht auf einer Ursprungsgeraden.' }) },
     { id: 'w2c', ref: 'Verglichen', pts: 2,
       q: 'Beim Lämpchen steigt die Spannung von 2 V auf 4 V. Wie ändert sich die Stromstärke?',
       scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6, 8], dia: 1 }),
-      ui: Task.mc({ opts: [{ t: 'Sie wächst, aber weniger als auf das Doppelte', ok: 1 }, { t: 'Sie verdoppelt sich genau', fb: 'Vergleicht 0,18 A und 0,25 A.' }, { t: 'Sie bleibt gleich', fb: 'Das Lämpchen leuchtet bei 4 V heller: Es fließt mehr Strom.' }],
+      ui: Task.mc({ opts: [{ t: 'Sie wächst, aber weniger als auf das Doppelte', ok: 1 }, { t: 'Sie verdoppelt sich genau wie die Spannung', fb: '{Vergleiche|Vergleicht} 0,18 A und 0,25 A.' }, { t: 'Sie bleibt gleich', fb: 'Das Lämpchen leuchtet bei 4 V heller: Es fließt mehr Strom.' }],
         ok: 'Von 0,18 A auf 0,25 A: mehr Strom, aber nicht doppelt so viel. Der Widerstand des Lämpchens ist größer geworden.' }) },
     { id: 'w2d', ref: 'Warum?', pts: 2,
       q: 'Warum wächst der Widerstand des Lämpchens, wenn die Spannung steigt?',
       scene: ctx => messplatz(ctx, { comp: 'lamp', Us: [2, 4, 6, 8], dia: 1 }),
-      ui: Task.mc({ opts: [{ t: 'Der Glühdraht wird heißer, und ein heißer Draht hat einen größeren Widerstand', ok: 1 }, { t: 'Das Netzgerät wird schwächer', fb: 'Das Netzgerät liefert die eingestellte Spannung.' }, { t: 'Das Glas des Lämpchens hält den Strom auf', fb: 'Der Strom fließt durch den Glühdraht, nicht durch das Glas.' }],
-        ok: 'Je heißer der Glühdraht, desto heftiger schwingen seine Atomrümpfe, desto stärker werden die Elektronen gebremst.' }) },
+      ui: Task.mc({ opts: [{ t: 'Der Glühdraht wird heißer', ok: 1 }, { t: 'Das Netzgerät wird bei höherer Spannung schwächer', fb: 'Das Netzgerät liefert die eingestellte Spannung.' }, { t: 'Das Glas des Lämpchens hält den Strom auf', fb: 'Der Strom fließt durch den Glühdraht, nicht durch das Glas.' }],
+        ok: 'Je heißer der Glühdraht, desto heftiger schwingen seine Atomrümpfe und desto stärker werden die Elektronen gebremst.' }) },
     { id: 'w2e', ref: 'Das Gesetz von Ohm', pts: 3,
       q: 'Welche Aussage ist richtig?',
-      ui: Task.mc({ opts: [{ t: 'Für jedes Bauteil lässt sich <i>R</i> = ' + EB('<i>U</i>', '<i>I</i>') + ' berechnen. Proportional zur Spannung ist die Stromstärke aber nur, wenn der Widerstand gleich bleibt.', ok: 1 },
-          { t: 'Die Stromstärke ist bei jedem Bauteil proportional zur Spannung.', fb: 'Beim Lämpchen gilt das nicht.' }, { t: 'Für das Lämpchen kann man keinen Widerstand angeben.', fb: 'Bei jeder Spannung lässt sich ' + EB('<i>U</i>', '<i>I</i>') + ' ausrechnen, nur ändert sich der Wert.' }],
-        ok: '<b>Gesetz von Ohm:</b> Bleibt die Temperatur eines Leiters gleich, ist die Stromstärke proportional zur Spannung. Der Widerstand <i>R</i> = ' + EB('<i>U</i>', '<i>I</i>') + ' ist dann konstant. Solche Bauteile heißen Ohm’sche Widerstände.' }) },
+      ui: Task.mc({ opts: [{ t: '<i>R</i> = ' + EB('<i>U</i>', '<i>I</i>') + ' gibt es für jedes Bauteil; proportional sind <i>I</i> und <i>U</i> nur bei gleichem <i>R</i>.', ok: 1 },
+          { t: 'Die Stromstärke ist bei jedem Bauteil, ob Draht oder Lämpchen, proportional zur Spannung.', fb: 'Beim Lämpchen gilt das nicht.' }, { t: 'Für das Lämpchen lässt sich kein Widerstand angeben, weil seine Kennlinie gekrümmt ist.', fb: 'Bei jeder Spannung lässt sich ' + EB('<i>U</i>', '<i>I</i>') + ' ausrechnen, nur ändert sich der Wert.' }],
+        ok: '<b>Gesetz von Ohm:</b> Bleibt die Temperatur eines Leiters gleich, ist die Stromstärke proportional zur Spannung. Der Widerstand <i>R</i> = ' + EB('<i>U</i>', '<i>I</i>') + ' ist dann konstant. Solche Bauteile heißen Ohmsche Widerstände.' }) },
     { id: 'w2f', ref: 'Zwei Kennlinien', pts: 2,
       q: 'Welche Kennlinie gehört zum Lämpchen?',
-      scene: ctx => { const sc = chart(ctx, { imax: 0.5, umax: 8, gi: 0.05, gu: 1, li: 0.1, lu: 2 }); sc.chart.line(20, { c: 'c1', label: 'A', still: true }); lampenKurve(sc.chart, { c: 'c4', label: 'B' }); return sc; },
-      ui: Task.mc({ opts: [{ t: 'Die gekrümmte Kennlinie B', ok: 1 }, { t: 'Die Gerade A', fb: 'Eine Gerade durch den Ursprung bedeutet: gleichbleibender Widerstand. Das passt zum Draht.' }],
-        ok: 'B wird nach oben immer steiler: Bei großer Spannung braucht es für ein bisschen mehr Strom viel mehr Spannung. Der Widerstand wächst. Die Übungsblätter danach rechnen mit Ohm’schen Widerständen.' }) }
+      scene: ctx => { const sc = chart(ctx, { imax: 0.5, umax: 8, gi: 0.05, gu: 1, li: 0.1, lu: 2 }); sc.chart.line(20, { c: 'c1', label: '1', still: true }); lampenKurve(sc.chart, { c: 'c4', label: '2' }); return sc; },
+      ui: Task.mc({ opts: [{ t: 'Die gekrümmte Kennlinie 2', ok: 1 }, { t: 'Die Gerade 1', fb: 'Eine Gerade durch den Ursprung bedeutet: gleichbleibender Widerstand. Das passt zum Draht.' }],
+        ok: 'Kennlinie 2 wird nach oben immer steiler: Bei großer Spannung braucht es für ein bisschen mehr Strom viel mehr Spannung. Der Widerstand wächst. Die Übungsblätter danach rechnen mit Ohmschen Widerständen.' }) }
   ]
 },
 /* ---------------------------------------------------------------- Blatt 1 */
@@ -2707,7 +2709,7 @@ const COURSE = [
       q: 'Bei einer direkt proportionalen Zuordnung gehört zum doppelten <i>x</i>-Wert der doppelte <i>y</i>-Wert. Wie sieht ihr Graph aus?',
       scene: sc(RueckK, { kopf: 'Mathematik · Proportionalität', zeilen: ['doppeltes x → doppeltes y', 'x = 0 → y = 0'], frage: 'Graph: ?', antwort: 'eine Gerade durch den Ursprung' }),
       ui: rev(Task.mc({ opts: [{ t: 'eine Gerade durch den Ursprung', ok: 1 }, { t: 'eine Gerade, die die y-Achse bei 2 schneidet', fb: 'Zu x = 0 gehört bei Proportionalität y = 0.' }, { t: 'eine Kurve, die immer steiler wird', fb: 'Jeder weitere Schritt in x bringt gleich viel y dazu: Das gibt eine Gerade.' }],
-        ok: 'Eine Ursprungsgerade. Gleich tragt ihr Messwerte für Spannung und Stromstärke ein und prüft, ob sie so liegen.' })) },
+        ok: 'Eine Ursprungsgerade. Gleich {trägst du|tragt ihr} Messwerte für Spannung und Stromstärke ein und {prüfst|prüft}, ob sie so liegen.' })) },
     {
       id: 'b3a', ref: 'Blatt 3 · Aufgabe 1a', pts: 3,
       q: 'An einem Widerstand wurden diese Werte gemessen. Trage die Messwerte als Punkte in das Diagramm ein.',
@@ -3004,7 +3006,7 @@ function etPl(z) { return `${z} ${ETW}${z === 1 ? '' : 'n'}`; }
 function etAlle() { return etZahl(COURSE.map((c, i) => i)); }
 function folRest() {
   if (S.view !== 'step') return;
-  const e = $('#fol-rest'), r = COURSE[S.st].steps.filter(s => !S.res[s.id]).length; if (e) e.textContent = r ? ` · noch ${r} offen` : ' · alle bearbeitet';
+  const e = $('#fol-rest'), r = COURSE[S.st].steps.filter(s => !S.res[s.id]).length; if (e) e.textContent = r ? ` · noch\u00a0${r}\u00a0offen` : ' · alle bearbeitet';
   const g = $('#etap-rest'), A = etAlle(); if (g) g.textContent = A.rest ? ` · noch ${etPl(A.rest)} bis zum Ziel` : ' · Ziel erreicht';
 }
 function etNoch() { const A = etAlle(), s = COURSE.filter((c, i) => !stScore(i).all).length; return !A.rest ? '. Alles geschafft!' : s ? `. Noch ${s} ${s === 1 ? ETS[0] : ETS[1]} mit ${etPl(A.rest)}.` : `. Noch ${etPl(A.rest)}.`; }
@@ -3032,7 +3034,7 @@ function teardown() {
   for (const o of cur.objs) { TICK.delete(o); if (o.destroy) o.destroy(); }
   cur = null;
 }
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove('show'), 3200); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.id); const weg = () => t.classList.remove('show'); toast.id = setTimeout(weg, 2400); ['pointerdown', 'scroll'].forEach(e => addEventListener(e, weg, { capture: true, once: true, passive: true })); }   /* verschwindet bei der ersten Berührung (Gremium 14.12.2026) */
 
 function renderTop() {
   const chain = $('#chain'); chain.innerHTML = '';
@@ -3205,7 +3207,7 @@ function showStep(si, pi) {
   const locked = !!S.res[step.id] && !redo;
   const nextLabel = next.textContent; next.disabled = !(locked || S.free || W);
   const skipBtn = el('button', { class: 'btn plain small skip', type: 'button', text: step.ein ? 'Kann ich schon' : 'Überspringen' }); skipBtn.hidden = locked || !!S.free || TEACHER || !step.pts || !!W; let skipArmed = false;
-  const setFb = (kind, html) => { fb.hidden = false; fb.className = 'fb ' + kind; fb.firstChild.textContent = kind === 'ok' ? '✓' : kind === 'no' ? '✗' : kind === 'warn' ? '!' : 'i'; fb.lastChild.innerHTML = html; };
+  const setFb = (kind, html) => { fb.hidden = false; fb.className = 'fb ' + kind; fb.firstChild.textContent = kind === 'ok' ? '✓' : kind === 'no' ? '✗' : kind === 'warn' ? '!' : 'i'; fb.lastChild.innerHTML = T(html); };
   let capEl = null, hintBtn = null;
   const ctx = {
     step, max: step.pts, sceneEl, ui, locked, over: false, penalty: 0, scene: null,
@@ -3216,7 +3218,7 @@ function showStep(si, pi) {
     note(kind, html) { if (!ctx.over) setFb(kind, html); },
     clearNote() { if (!ctx.over) fb.hidden = true; },
     hint(html) {
-      const box = el('div', { class: 'fb warn' }, el('span', { class: 'fb-i', text: 'i' }), el('div', { html })); box.hidden = true;
+      const box = el('div', { class: 'fb warn' }, el('span', { class: 'fb-i', text: 'i' }), el('div', { html: T(html) })); box.hidden = true;
       hintBtn = el('button', { class: 'btn plain small', type: 'button', text: 'Hinweis anzeigen', style: 'align-self:flex-start' });
       hintBtn.addEventListener('click', () => { box.hidden = false; hintBtn.remove(); hintBtn = null; });
       hintHost.append(hintBtn, box);
@@ -3235,8 +3237,8 @@ function showStep(si, pi) {
     }
   };
   const task = el('div', { class: 'task' },
-    el('div', { class: 'task-meta' }, el('span', {}, W ? `Noch einmal · Aufgabe ${W.k + 1} von ${W.q.length}` : `${step.ref || 'Aufgabe'} · ${pi + 1} von ${st.steps.length}`, el('span', { id: 'fol-rest' })), el('span', { text: step.ein && locked && S.res[step.id].skip ? 'Einstieg · ausgelassen' : (step.ein ? 'Einstieg · ' : '') + (!step.pts ? 'ohne Wertung' : locked ? (S.res[step.id].skip ? 'übersprungen · 0 Punkte' : `gewertet: ${S.res[step.id].p} von ${step.pts}`) : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}`) })),
-    el('p', { class: 'q', html: T(step.q) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveB, skipBtn, next));
+    el('div', { class: 'task-meta' }, el('span', {}, W ? `Noch einmal · Aufgabe ${W.k + 1}\u00a0von\u00a0${W.q.length}` : `${step.ref || 'Aufgabe'} · ${pi + 1}\u00a0von\u00a0${st.steps.length}`, el('span', { id: 'fol-rest' })), el('span', { text: step.ein && locked && S.res[step.id].skip ? 'Einstieg · ausgelassen' : (step.ein ? 'Einstieg · ' : '') + (!step.pts ? 'ohne Wertung' : locked ? (S.res[step.id].skip ? 'übersprungen · 0 Punkte' : `gewertet: ${S.res[step.id].p} von ${step.pts}`) : `${step.pts} Punkt${step.pts > 1 ? 'e' : ''}`) })),
+    el('p', { class: 'q', html: NBU(T(step.q)) }), step.how ? el('p', { class: 'how', html: T(step.how) }) : null, ui, hintHost, fb, el('div', { class: 'nav' }, back, solveB, skipBtn, next));
   /* Weg zurück, in jeder Station sichtbar: zur Klassenseite und zur Übersicht der Stationen */
   const kl = typeof CH !== 'undefined' && CH.home ? CH : { home: 'physik8.html', back: '← Physik 8' }, zuSt = el('button', { class: 'eyebrow', type: 'button', text: 'Stationen' });
   zuSt.addEventListener('click', showStart);
@@ -3411,16 +3413,17 @@ function satParam(q) {
 function satKap(d, n) { return d.kap.findIndex(c => c.st.some(s => s[0] === n)); }
 function satPlan(P) {
   const d = P.d, ks = [...new Set(P.t.map(n => satKap(d, n)))].sort((a, b) => a - b), out = [];
-  if (P.v) ks.forEach(c => out.push({ typ: 'v', c, name: 'Vorwissen: ' + d.kap[c].t, hash: '#kap=' + P.k + '-' + (c + 1), seite: d.kompass }));
+  /* Physik 11–13: Vorwissen aus dem eigenen Kompass-Kapitel (vw: Kapitel im Physik-Kompass, null = keins, jedes nur einmal), Abschluss auf eigener Seite (abs) */
+  if (P.v) ks.forEach(c => { const h = d.f !== 'm' && d.vw ? d.vw[c] : P.k + '-' + (c + 1); if (h && !out.some(x => x.hash === '#kap=' + h)) out.push({ typ: 'v', c, name: 'Vorwissen: ' + d.kap[c].t, hash: '#kap=' + h, seite: d.kompass }); });
   P.t.slice().sort((a, b) => a - b).forEach(n => { const c = satKap(d, n), s = d.kap[c].st.find(x => x[0] === n);
     out.push({ typ: 's', c, n, name: (d.kap[c].eng === 's' ? d.kap[c].t + ': ' : 'Station ' + s[2] + ': ') + s[1], hash: (d.kap[c].hf || '#st=') + s[2], seite: d.kap[c].seite }); });
-  if (!d.osa) ks.forEach(c => out.push({ typ: 'a', c, name: 'Schulaufgabe vorbereiten: ' + d.kap[c].t, hash: '#sa=' + P.k + '-' + (c + 1), seite: d.kompass }));
+  if (!d.osa) ks.forEach(c => out.push({ typ: 'a', c, name: 'Schulaufgabe vorbereiten: ' + d.kap[c].t, hash: '#sa=' + (d.sak || P.k) + '-' + (c + 1), seite: d.abs || d.kompass }));
   if (P.w) { const vb = []; ks.forEach(c => { const b = d.kap[c].vb; if (!vb.includes(b)) { vb.push(b); out.push({ typ: 'w', c, name: 'Vertiefen: ' + d.vbn[b - 1], hash: '#lb' + b, seite: d.vertiefung }); } }); }
   return out;
 }
 /* Aufgabenzahlen und Sitzungen (Norbert, 12.12.2026): „etwa 3 mal 5 Aufgaben am Stück“ – je Sitzung etwa 15 Aufgaben, dann Pause.
    Station: Aufgaben laut Lernpfad · Vorwissen: zwei je Fertigkeit im Kompass · Abschluss: 12 · Vertiefen: im Trainer 5 (Physik) */
-const SAT_A = {"m5":{"v":[8,6,18,16],"s":[7,5,9,9,9,5,5,6,5,9,8,8,7,8,8,7]},"m6":{"v":[24,10,16],"s":[7,9,5,9,8,9,9,7,5,7,9,5,8]},"m7":{"v":[20,6,14,0],"s":[9,5,7,9,9,7,3,8,9,8,8,5,5,7,4]},"m8":{"v":[20,12,12,10],"s":[9,9,9,9,9,9,8,7,9,9,9]},"m9":{"v":[8,12,10,10],"s":[9,9,9,9,9,6,8,8,8,8,11]},"m10":{"v":[10,8,10,8],"s":[9,9,9,7,9,9,9,9,9]},"m11":{"v":[10,12,8,10],"s":[10,10,8,11,10,8,6,6,6,8,10,8,6]},"m12":{"v":[10,10,8,8],"s":[5,8,6,8,8,8,6,8,6,6,6,6,10,6,6]},"m13":{"v":[10,8,8,10],"s":[7,6,8,6,6,8,10,6,6,10,10]},"ph8":{"v":[8,10,12,6,12,8,10],"s":[3,5,5,2,2,7,6,8,7,4,5,6,6,7,6,7,5,7,5,7,6,4,5,5,6,4,4,8,5,6,5,5,5,5,5,7,5,8,8,7,4,4,3,5,5]},"ph9":{"v":[12,10,6,2,10],"s":[5,5,6,5,5,5,5,5,5,5,5,5,5,4,5,6,4,4,4,4,5,4,3,5,3,4,6,4]},"ph10":{"v":[10,10,8,12,12],"s":[7,4,3,6,6,6,5,4,4,4,6,3,7,4,4,4,3,5,5,4,4,4,4,5,5,4,4,4,4]}}, SAT_WN = { ph: 5 }, SAT_SITZ = 15;
+const SAT_A = {"m5":{"v":[8,6,18,16],"s":[7,5,9,9,9,5,5,6,5,9,8,8,7,8,8,7]},"m6":{"v":[24,10,16],"s":[7,9,5,9,8,9,9,7,5,7,9,5,8]},"m7":{"v":[20,6,14,0],"s":[9,5,7,9,9,7,3,8,9,8,8,5,5,7,4]},"m8":{"v":[20,12,12,10],"s":[9,9,9,9,9,9,8,7,9,9,9]},"m9":{"v":[8,12,10,10],"s":[9,9,9,9,9,6,8,8,8,8,11]},"m10":{"v":[10,8,10,8],"s":[9,9,9,7,9,9,9,9,9]},"m11":{"v":[10,12,8,10],"s":[10,10,8,11,10,8,6,6,6,8,10,8,6]},"m12":{"v":[10,10,8,8],"s":[5,8,6,8,8,8,6,8,6,6,6,6,10,6,6]},"m13":{"v":[10,8,8,10],"s":[7,6,8,6,6,8,10,6,6,10,10]},"ph8":{"v":[8,10,12,6,12,8,10],"s":[3,5,5,2,2,7,6,8,7,4,5,6,6,7,6,7,5,7,5,7,6,4,5,5,6,4,4,8,5,6,5,5,5,5,5,7,5,8,8,7,4,4,3,5,5]},"ph9":{"v":[12,10,6,2,10],"s":[5,5,6,5,5,5,5,5,5,5,5,5,5,4,5,6,4,4,4,4,5,4,3,5,3,4,6,4]},"ph10":{"v":[10,10,8,12,12],"s":[7,4,3,6,6,6,5,4,4,4,6,3,7,4,4,4,3,5,5,4,4,4,4,5,5,4,4,4,4]},"ph11":{"v":[16,16,16,16,10],"s":[7,7,7,4,7,6,8,6,7,4,10,6,9,7,9,6,6,4,5,6,6,6,8,5,5,6,6,5,6,8,6,6,8,7,7,7,6,7,8,7,7,5,6,5,4,6,6,6]},"ph12":{"v":[14,12,12,12],"s":[6,3,5,3,6,4,4,6,6,4,6,3,5,2,7,5,4,4,5,6]},"ph13":{"v":[12,10,8,10,12],"s":[5,4,5,3,4,5,5,3,4,4,4,4,4,3,3,3,5,4,4,4,4,5,3,4,4]},"as13":{"v":[0,10,6,6,0],"s":[6,4,5,5,5,6,4,5,5,6,5,6,5,6,6,6,6,5,4,5,4,6,4,6,4,4,5,5,6,5]}}, SAT_WN = { ph: 5 }, SAT_SITZ = 15;
 /* Abschluss: Physik und Astrophysik 10 Aufgaben (Norbert 12.12.2026), Mathematik 12 */
 function satAN(d) { return d.f === 'm' ? 12 : 10; }
 function satAnz(d, s) { const A = SAT_A[d.f + d.k] || {}; if (s.typ === 's') return (A.s || [])[s.n - 1] || 0; if (s.typ === 'a') return satAN(d); if (s.typ === 'v') return (A.v || [])[s.c] || 0; if (s.typ === 'w') return SAT_WN[d.f] || 0; return 0; }
