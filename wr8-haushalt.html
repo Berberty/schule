@@ -1564,65 +1564,6 @@ const IC = {
 };
 function ikon(svg, name, x, y, s = 1, c = WC.ink) { const g = sv('g', { transform: `translate(${x} ${y}) scale(${s})` }); if (IC[name]) IC[name](g, c); svg.append(g); return g; }
 
-/* ---------- Tafel: Kacheln mit Zeichen, erscheinen nacheinander; antippen hebt hervor ---------- */
-class Tafel {
-  constructor(host, o = {}) {
-    this.o = o; this.seen = {}; this.t = 0; this.sel = -1;
-    const n = o.items.length, cols = o.cols || (n <= 3 ? n : n === 4 ? 2 : 3), rows = Math.ceil(n / cols);
-    const need = it => { const L = String(it.t).split('|').length, M = it.sub ? it.sub.split('|').length : 0; return 44 * (it.s || 1) + 10 + L * 17 + (M ? 4 + M * 14 : 0); };
-    const th = o.th || Math.max(rows > 1 ? 96 : 116, Math.max(...o.items.map(need)) + 18);
-    const W = 420, H = (o.titel ? 40 : 16) + rows * (th + 10) + 8;
-    const svg = this.svg = stage(host, W, H, o.alt || o.items.map(i => i.t.replace(/\|/g, ' ')).join(', ')); panel(svg, W, H);
-    if (o.titel) svg.append(wt(W / 2, 30, o.titel, 't2'));
-    const tw = (W - 24 - (cols - 1) * 10) / cols, y0 = o.titel ? 40 : 16;
-    this.k = o.items.map((it, i) => {
-      const x = 12 + (i % cols) * (tw + 10), y = y0 + Math.floor(i / cols) * (th + 10), sz = it.s || 1;
-      const g = sv('g', { transform: `translate(${x} ${y})`, style: 'opacity:0' });
-      const r = sv('rect', { width: tw, height: th, rx: 10, fill: WC.card, stroke: it.c || WC.line, 'stroke-width': 1.4 });
-      g.append(r); let yy = (th - need(it)) / 2;
-      ikon(g, it.ic, tw / 2, yy + 22 * sz, sz, it.c || WC.ink); yy += 44 * sz + 10;
-      String(it.t).split('|').forEach(z => { g.append(wt(tw / 2, yy + 13, z, 't2')); yy += 17; });
-      if (it.sub) { yy += 4; it.sub.split('|').forEach(z => { g.append(wt(tw / 2, yy + 11, z, 't1')); yy += 14; }); }
-      svg.append(g); return { g, r, it };
-    });
-    if (o.tap !== false) benchChips(host, o.lab || 'Ansehen', o.items.map((_, i) => i), -1, i => o.items[i].kurz || o.items[i].t.replace(/\|/g, ' '), i => { this.sel = i; this.seen[i] = 1; this.mark(); });
-    if (o.cap) host.append(el('p', { class: 'sc-cap', html: o.cap }));
-  }
-  mark() { this.k.forEach((k, i) => { k.r.setAttribute('stroke', i === this.sel ? WC.gelb : (k.it.c || WC.line)); k.r.setAttribute('stroke-width', i === this.sel ? 3 : 1.4); }); }
-  fill() { this.all = 1; }
-  tick(dt) { this.t += dt; this.k.forEach((k, i) => { const p = ease((this.t - i * 0.25) / 0.5); k.g.style.opacity = p; k.g.style.transform = ''; }); }
-}
-
-/* ---------- Budget: Einnahmen und Ausgaben als Säulen; Ausgaben an- und abwählen ---------- */
-class Budget {
-  constructor(host, o) {
-    this.o = o; this.seen = {}; this.on = o.aus.map(a => a[3] !== 0); this.h = 0; this.t = 0;
-    const W = 420, H = 270, svg = this.svg = stage(host, W, H, o.alt || 'Einnahmen und Ausgaben eines Monats als zwei Säulen'); panel(svg, W, H);
-    this.sumE = o.ein.reduce((s, e) => s + e[1], 0); this.max = Math.max(this.sumE, o.aus.reduce((s, a) => s + a[1], 0));
-    this.sc = 170 / this.max; this.base = 222;
-    svg.append(wl('M40 222H380', WC.line, 2));
-    svg.append(wt(110, 248, 'Einnahmen', 't2'), wt(250, 248, 'Ausgaben', 't2'));
-    let y = this.base; const cE = ['#3f8a68', '#58b48a', '#7fd3a9'];
-    o.ein.forEach((e, i) => { const hh = e[1] * this.sc; y -= hh; svg.append(sv('rect', { x: 75, y, width: 70, height: hh, fill: cE[i % 3], stroke: '#0a1126', 'stroke-width': 1.5 })); if (hh > 18) svg.append(wt(110, y + hh / 2 + 5, e[0] + ' ' + eur(e[1]), 't1')); });
-    svg.append(wt(110, this.base - this.sumE * this.sc - 8, eur(this.sumE), 't2'));
-    this.g = sv('g'); svg.append(this.g);
-    this.rest = wt(352, 120, '', 't3'); this.restL = wt(352, 96, 'übrig', 't1'); svg.append(this.restL, this.rest);
-    this.chips = benchChips(host, o.lab || 'Ausgaben', o.aus.map((_, i) => i), -2, i => o.aus[i][0] + ' ' + eur(o.aus[i][1]), i => { this.on[i] = !this.on[i]; this.seen[i] = 1; this.draw(); });
-    [...this.chips.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-pressed', String(this.on[i])));
-    this.chips.addEventListener('click', () => [...this.chips.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-pressed', String(this.on[i]))));
-    this.draw();
-  }
-  draw() {
-    this.g.innerHTML = ''; let y = this.base, s = 0; const cA = ['#c0533f', '#e07a5f', '#f2a38a', '#b8456f', '#d9729b'];
-    this.o.aus.forEach((a, i) => { if (!this.on[i]) return; const hh = a[1] * this.sc; y -= hh; s += a[1]; this.g.append(sv('rect', { x: 215, y, width: 70, height: hh, fill: cA[i % 5], stroke: '#0a1126', 'stroke-width': 1.5 })); if (hh > 16) this.g.append(wt(250, y + hh / 2 + 5, a[0], 't1')); });
-    this.g.append(wt(250, y - 8, eur(s), 't2'));
-    const r = this.sumE - s; this.r = r; this.rest.textContent = eur(r); this.rest.style.fill = r < 0 ? WC.rot : r === 0 ? WC.ink : WC.gruen;
-    this.restL.textContent = r < 0 ? 'fehlen' : 'übrig'; if (r < 0) { this.rest.textContent = eur(-r); this.seen.minus = 1; } else this.seen.plus = 1;
-  }
-  fill() { this.all = 1; }
-  tick() {}
-}
-
 /* ---------- Markt: Nachfrage- und Angebotskurve; Preis wählen ---------- */
 class Markt {
   constructor(host, o = {}) {
@@ -1716,7 +1657,7 @@ class Ablauf {
     const per = two ? Math.ceil(n / 2) : n, bw = Math.min(96, (W - 30 - (per - 1) * 16) / per);
     this.pos = o.schritte.map((s, i) => { const r = two ? Math.floor(i / per) : 0, k = two && r === 1 ? per - 1 - (i - per) : i; return { x: 15 + bw / 2 + k * (bw + 16) + (W - 30 - per * bw - (per - 1) * 16) / 2, y: (o.titel ? 56 : 40) + r * 100 + 38 }; });
     this.pos.forEach((p, i) => { if (i) { const q = this.pos[i - 1]; svg.append(q.y === p.y ? wl(`M${q.x + (p.x > q.x ? 1 : -1) * (bw / 2 + 2)} ${p.y}H${p.x - (p.x > q.x ? 1 : -1) * (bw / 2 + 4)}`, WC.ink2, 2) : wl(`M${q.x} ${q.y + 42}V${p.y - 42}`, WC.ink2, 2)); } });
-    this.b = o.schritte.map((s, i) => { const p = this.pos[i], g = sv('g', { transform: `translate(${p.x} ${p.y})` }), r = sv('rect', { x: -bw / 2, y: -40, width: bw, height: 82, rx: 10, fill: WC.card, stroke: WC.line, 'stroke-width': 1.4 }); g.append(r); ikon(g, s.ic, 0, -14, 0.85, s.c || WC.ink); s.t.split('|').forEach((z, k, a) => g.append(wt(0, 22 + k * 14 - (a.length - 1) * 4, z, 't1'))); g.append(sv('circle', { cx: -bw / 2 + 2, cy: -38, r: 10, fill: '#22305e', stroke: WC.ink2 }), wt(-bw / 2 + 2, -34, i + 1 + '', 't1')); svg.append(g); return r; });
+    this.b = o.schritte.map((s, i) => { const p = this.pos[i], g = sv('g', { transform: `translate(${p.x} ${p.y})` }), r = sv('rect', { x: -bw / 2, y: -40, width: bw, height: 82, rx: 10, fill: 'url(#wg-tisch)', stroke: WC.line, 'stroke-width': 1.4 }); g.append(r); ikon(g, s.ic, 0, -14, 0.95, s.c || WC.ink); s.t.split('|').forEach((z, k, a) => g.append(wt(0, 22 + k * 14 - (a.length - 1) * 4, z, 't1'))); g.append(sv('circle', { cx: -bw / 2 + 2, cy: -38, r: 10, fill: '#22305e', stroke: WC.ink2 }), wt(-bw / 2 + 2, -34, i + 1 + '', 't1')); svg.append(g); return r; });
     this.dot = sv('circle', { r: 7, fill: WC.gelb }); svg.append(this.dot);
     const row = el('div', { class: 'sc-row' }); this.btn = benchBtn(row, o.knopf || 'Nächster Schritt', () => this.step()); benchBtn(row, 'Von vorn', () => { this.i = 0; this.p = 0; this.mark(); }); host.append(row);
     if (o.cap) host.append(el('p', { class: 'sc-cap', html: o.cap }));
@@ -1771,30 +1712,6 @@ class Kreis {
   }
 }
 
-/* ---------- Waage: Gründe auf zwei Schalen legen; der Balken neigt sich ---------- */
-class Waage {
-  constructor(host, o) {
-    this.o = o; this.seen = {}; this.on = o.items.map(() => false); this.a = 0; this.at = 0;
-    const W = 420, H = 250, svg = this.svg = stage(host, W, H, o.alt || 'Eine Balkenwaage mit zwei Schalen'); panel(svg, W, H);
-    svg.append(wl('M210 70V222M170 222H250', WC.ink2, 4), sv('circle', { cx: 210, cy: 70, r: 6, fill: WC.gelb }));
-    this.beam = sv('g'); svg.append(this.beam);
-    this.beam.append(wl('M70 0H350', WC.ink, 4));
-    this.panL = sv('g'); this.panR = sv('g'); svg.append(this.panL, this.panR);
-    [this.panL, this.panR].forEach((p, k) => p.append(wl('M-40 -60L-50 0H50L40 -60', WC.ink2, 1.2), sv('path', { d: 'M-55 0H55Q50 12 0 12Q-50 12 -55 0Z', fill: k ? '#3a2a2a' : '#1f3a2e', stroke: k ? WC.rot : WC.gruen, 'stroke-width': 2 })));
-    this.lL = wt(70, 34, o.links, 't2'); this.lR = wt(350, 34, o.rechts, 't2'); this.lL.style.fill = WC.gruen; this.lR.style.fill = WC.rot; svg.append(this.lL, this.lR);
-    this.stL = sv('g'); this.stR = sv('g'); this.panL.append(this.stL); this.panR.append(this.stR);
-    benchChips(host, o.lab || 'Auflegen', o.items.map((_, i) => i), -2, i => o.items[i].t, i => { this.on[i] = !this.on[i]; this.seen[i] = 1; this.stack(); });
-    this.stack();
-  }
-  stack() {
-    this.stL.innerHTML = ''; this.stR.innerHTML = ''; let wl_ = 0, wr = 0, nl = 0, nr = 0;
-    this.o.items.forEach((it, i) => { if (!this.on[i]) return; const L = it.s === 'l', n = L ? nl++ : nr++, h = 10 + 4 * (it.w || 1); const g = L ? this.stL : this.stR; const y = -(L ? wl_ : wr) - h; g.append(sv('rect', { x: -38, y: y - 1, width: 76, height: h, rx: 3, fill: L ? '#3f9a6a' : '#c0533f', stroke: '#0a1126' })); if (L) wl_ += h; else wr += h; });
-    this.at = clamp((wr - wl_) * 0.35, -14, 14); this.seen.diff = Math.abs(wr - wl_) > 0;
-  }
-  fill() { this.all = 1; }
-  tick(dt) { this.a += (this.at - this.a) * Math.min(1, dt * 5); const r = this.a * Math.PI / 180, yl = 70 - Math.sin(r) * 140, yr = 70 + Math.sin(r) * 140; this.beam.setAttribute('transform', `translate(0 70) rotate(${this.a} 210 0)`); this.panL.setAttribute('transform', `translate(${210 - Math.cos(r) * 140} ${yl + 66})`); this.panR.setAttribute('transform', `translate(${210 + Math.cos(r) * 140} ${yr + 66})`); }
-}
-
 /* ---------- Dreieck: Ziele der Geldanlage; Anlageformen wandern an ihren Platz ---------- */
 class Dreieck {
   constructor(host, o = {}) {
@@ -1827,20 +1744,248 @@ class Organ {
   tick() {}
 }
 
-/* ---------- Preisschild: Streichpreis (Ankereffekt) ---------- */
+
+/* ===== Wirtschaft und Recht: plastische Bilder (Licht, Schatten, Bewegung), 15.12.2026 =====
+   Verläufe liegen einmal im Dokument (unsichtbares SVG) und gelten für alle Bilder der Seite. */
+(function wrDefs() {
+  if (document.getElementById('wr-defs')) return;
+  const G = (id, stops, x2 = 0, y2 = 1, x1 = 0, y1 = 0) => `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')}</linearGradient>`;
+  const R = (id, stops, cx = .35, cy = .3, r = .75) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a != null ? ` stop-opacity="${a}"` : ''}/>`).join('')}</radialGradient>`;
+  const d = document.createElement('div');
+  d.innerHTML = `<svg id="wr-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  ${G('wg-gold', [[0, '#fff1b0'], [.45, '#f2c046'], [1, '#a8741a']])}
+  ${R('wg-goldr', [[0, '#fff6c8'], [.55, '#f0bd3e'], [1, '#9a6a14']])}
+  ${R('wg-silber', [[0, '#ffffff'], [.6, '#c9d1de'], [1, '#7d8798']])}
+  ${G('wg-messing', [[0, '#fbe7a2'], [.5, '#d4a23c'], [1, '#8a6218']])}
+  ${G('wg-messingq', [[0, '#8a6218'], [.5, '#f6dc8a'], [1, '#8a6218']], 1, 0)}
+  ${G('wg-holz', [[0, '#a8743f'], [.5, '#7a4f27'], [1, '#5a3819']])}
+  ${G('wg-papier', [[0, '#ffffff'], [1, '#dfe5f1']])}
+  ${G('wg-glas', [[0, '#9fd8ff', .55], [1, '#2a6fb0', .25]])}
+  ${G('wg-schirm', [[0, '#3d7bff'], [.55, '#1b3f9a'], [1, '#0b1f55']], 1, 1)}
+  ${G('wg-dunkel', [[0, '#3a4660'], [1, '#141b2c']])}
+  ${G('wg-gruen', [[0, '#9fe7c1'], [.5, '#4fb486'], [1, '#2c7a57']])}
+  ${G('wg-gruenS', [[0, '#2c7a57'], [1, '#1d5a3f']])}
+  ${G('wg-rot', [[0, '#ffb3a3'], [.5, '#e0644e'], [1, '#9e3425']])}
+  ${G('wg-rotS', [[0, '#9e3425'], [1, '#6f2016']])}
+  ${G('wg-blau', [[0, '#b9d6ff'], [.5, '#5b8fe6'], [1, '#2a4f9e']])}
+  ${G('wg-lila', [[0, '#e0d0ff'], [.5, '#9b7ae6'], [1, '#5a3fa0']])}
+  ${G('wg-orange', [[0, '#ffd9a8'], [.5, '#f29a45'], [1, '#a85a17']])}
+  ${G('wg-pink', [[0, '#ffd3e4'], [.55, '#f08fb4'], [1, '#b04f78']])}
+  ${G('wg-kruste', [[0, '#e9a95c'], [.6, '#b86c2a'], [1, '#7a3f13']])}
+  ${G('wg-krone', [[0, '#8fe0a0'], [.6, '#3fa66a'], [1, '#226b43']])}
+  ${R('wg-meer', [[0, '#5fa8ff'], [.7, '#2457b8'], [1, '#14306e']])}
+  ${G('wg-karte', [[0, '#3b6fd6'], [1, '#1a2f6b']], 1, 1)}
+  ${G('wg-stein', [[0, '#eef1f7'], [1, '#aab3c5']])}
+  ${R('wg-glanz', [[0, '#ffffff', .55], [1, '#ffffff', 0]], .3, .25, .6)}
+  ${R('wg-schatten', [[0, '#000', .45], [1, '#000', 0]], .5, .5, .5)}
+  ${R('wg-tisch', [[0, '#25356a'], [1, '#101a3a']], .5, .2, .9)}
+</defs></svg>`;
+  document.body.prepend(d.firstChild);
+})();
+
+const sch = (g, cx, cy, rx, ry = rx * .22) => g.append(sv('ellipse', { cx, cy, rx, ry, fill: 'url(#wg-schatten)' }));
+const glanz = (g, cx, cy, rx, ry) => g.append(sv('ellipse', { cx, cy, rx, ry, fill: 'url(#wg-glanz)' }));
+
+/* ---------- Gegenstände (Kasten etwa 40 × 40, plastisch) ---------- */
+Object.assign(IC, {
+  muenze: g => { sch(g, 0, 15, 14); g.append(sv('circle', { r: 14, fill: 'url(#wg-goldr)', stroke: '#8a5e12', 'stroke-width': 1.2 }), sv('circle', { r: 9.5, fill: 'url(#wg-silber)', stroke: '#8a93a6', 'stroke-width': .8 }));
+    for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; g.append(sv('circle', { cx: 11.7 * Math.cos(a), cy: 11.7 * Math.sin(a), r: .9, fill: '#fff3c0' })); }
+    g.append(wt(0, 4.5, '2', 't2')); g.lastChild.style.fill = '#3b4252'; glanz(g, -4, -5, 6, 4); },
+  schein: g => { sch(g, 0, 13, 18); g.append(sv('rect', { x: -18, y: -11, width: 36, height: 22, rx: 2, fill: 'url(#wg-rot)', stroke: '#7a2a1d', 'stroke-width': .8 }), sv('rect', { x: -15, y: -8, width: 30, height: 16, rx: 1.5, fill: 'none', stroke: '#ffd9cf', 'stroke-width': .6, opacity: .8 }),
+    sv('path', { d: 'M-3 7V-1A5 5 0 0 1 7 -1V7', fill: '#ffe1d8', opacity: .55 }), sv('circle', { cx: -10, cy: 0, r: 4, fill: '#ffe9e3', opacity: .65 }), wt(12, -2.5, '10', 't1'), sv('rect', { x: 10, y: 2, width: 4, height: 6, fill: 'url(#wg-silber)' })); g.childNodes[5].style.fill = '#fff'; },
+  karte: g => { sch(g, 0, 14, 19); g.append(sv('rect', { x: -19, y: -12, width: 38, height: 24, rx: 3.5, fill: 'url(#wg-karte)', stroke: '#0f1f4d', 'stroke-width': .8 }), sv('rect', { x: -14, y: -5, width: 8, height: 6.5, rx: 1.4, fill: 'url(#wg-gold)' }), wl('M-13 -2h6M-10 -5v6.5', '#8a5e12', .5),
+    wl('M8 -6q3 3 0 6M11 -8q5 5 0 10', '#cfe0ff', 1.1), wl('M-14 7h7M-5 7h7M4 7h7', '#cfe0ff', 1.3)); glanz(g, -6, -8, 16, 5); },
+  handy: g => { sch(g, 0, 19, 12); g.append(sv('rect', { x: -11, y: -18, width: 22, height: 36, rx: 4.5, fill: 'url(#wg-dunkel)', stroke: '#6c7890', 'stroke-width': 1 }), sv('rect', { x: -9, y: -15, width: 18, height: 30, rx: 2.5, fill: 'url(#wg-schirm)' }), sv('rect', { x: -3, y: -14.5, width: 6, height: 1.6, rx: .8, fill: '#0a1126' }));
+    [['#ff8a4c', -6, -9], ['#5fd17a', 0, -9], ['#ffc52e', 6, -9], ['#a58bff', -6, -3], ['#ff6f9f', 0, -3], ['#5cd2ff', 6, -3]].forEach(([c, x, y]) => g.append(sv('rect', { x: x - 2.2, y: y - 2.2, width: 4.4, height: 4.4, rx: 1.2, fill: c })));
+    glanz(g, -4, -8, 7, 12); },
+  brot: g => { sch(g, 0, 13, 19); g.append(sv('path', { d: 'M-18 8C-20 -6 -8 -13 0 -13C10 -13 20 -6 18 8Q0 13 -18 8Z', fill: 'url(#wg-kruste)', stroke: '#6b3510', 'stroke-width': .9 }));
+    [-9, -2, 5].forEach(x => g.append(wl(`M${x} -9q3 4 2 9`, '#f6cf93', 1.6))); glanz(g, -6, -7, 9, 4); },
+  kopfhoerer: g => { sch(g, 0, 17, 17); g.append(wl('M-13 6V-2A13 13 0 0 1 13 -2V6', '#2a3245', 4.5), wl('M-13 6V-2A13 13 0 0 1 13 -2V6', '#8a95ad', 1.2));
+    [-1, 1].forEach(k => g.append(sv('rect', { x: k < 0 ? -19 : 10, y: 0, width: 9, height: 15, rx: 4, fill: 'url(#wg-dunkel)', stroke: '#6c7890' }), sv('rect', { x: k < 0 ? -11.5 : 9, y: 2, width: 2.5, height: 11, rx: 1.2, fill: '#ff8a4c' }))); },
+  ticket: g => { sch(g, 0, 12, 18); g.append(sv('path', { d: 'M-18 -10H18V-3A3 3 0 0 0 18 3V10H-18V3A3 3 0 0 0 -18 -3Z', fill: 'url(#wg-gold)', stroke: '#8a5e12', 'stroke-width': .9 }));
+    const p = wl('M8 -9V9', '#8a5e12', 1, 'none'); p.setAttribute('stroke-dasharray', '1.6 1.6'); g.append(p);
+    const t = wt(-5, 3, 'KINO', 't1'); t.style.fill = '#5a3a08'; t.setAttribute('font-size', '8.5'); t.style.letterSpacing = '.06em'; g.append(t);
+    g.append(sv('path', { d: 'M13 -3l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z', fill: '#8a5e12' })); glanz(g, -6, -6, 10, 3); },
+  stern: g => { sch(g, 0, 16, 13); g.append(sv('path', { d: 'M0 -16L4.7 -5.3L16 -4.9L7.3 2.5L10 14L0 7.7L-10 14L-7.3 2.5L-16 -4.9L-4.7 -5.3Z', fill: 'url(#wg-gold)', stroke: '#8a5e12', 'stroke-width': .9, 'stroke-linejoin': 'round' })); glanz(g, -3, -5, 6, 4); },
+  haken: g => { sch(g, 0, 15, 13); g.append(sv('circle', { r: 14, fill: 'url(#wg-gruen)', stroke: '#1d5a3f' }), wl('M-7 0l5 5l9 -10', '#fff', 3.2)); glanz(g, -4, -6, 8, 5); },
+  kreuz: g => { sch(g, 0, 15, 13); g.append(sv('circle', { r: 14, fill: 'url(#wg-rot)', stroke: '#6f2016' }), wl('M-6 -6l12 12M6 -6l-12 12', '#fff', 3.2)); glanz(g, -4, -6, 8, 5); },
+  baum: g => { sch(g, 0, 18, 14); g.append(sv('path', { d: 'M-2 18L-1 0L-5 -5M1 4L5 -2M1 18L1 2', fill: 'none', stroke: '#6b4320', 'stroke-width': 3.2, 'stroke-linecap': 'round' }));
+    [[-8, -4, 9], [8, -5, 9], [0, -13, 10], [-3, -3, 8], [4, -9, 8]].forEach(([x, y, r]) => g.append(sv('circle', { cx: x, cy: y, r, fill: 'url(#wg-krone)' }))); glanz(g, -3, -12, 7, 4); },
+  globus: g => { sch(g, 0, 19, 12); g.append(wl('M-8 17H8M0 17V13', '#8a6218', 2.6), wl('M-13 -10A16 16 0 0 0 13 12', 'url(#wg-messingq)', 2), sv('circle', { r: 13, fill: 'url(#wg-meer)' }),
+    sv('path', { d: 'M-9 -6q4 -5 9 -1q-1 5 -7 5q-3 0 -2 -4zM2 3q5 -3 8 1q-1 5 -6 6q-3 -2 -2 -7zM-8 5q3 1 3 4q-3 1 -4 -1z', fill: '#5fd17a', opacity: .9 }), wl('M-13 0H13M0 -13V13', '#bfe0ff', .5)); glanz(g, -5, -6, 7, 5); },
+  megafon: g => { sch(g, 0, 15, 15); g.append(sv('path', { d: 'M-15 -5H-7L10 -14V14L-7 5H-15Z', fill: 'url(#wg-orange)', stroke: '#7a3f13', 'stroke-width': .9, 'stroke-linejoin': 'round' }), sv('rect', { x: -12, y: 5, width: 4, height: 8, rx: 1, fill: '#3a4660' }), wl('M14 -6q4 6 0 12M17 -10q7 10 0 20', WC.gelb, 1.8)); glanz(g, 0, -6, 6, 3); },
+  bank: g => { sch(g, 0, 17, 20); g.append(sv('path', { d: 'M-19 -6L0 -17L19 -6Z', fill: 'url(#wg-stein)', stroke: '#7d8798', 'stroke-width': .8, 'stroke-linejoin': 'round' }), sv('rect', { x: -18, y: -6, width: 36, height: 3, fill: '#c4cbd8' }));
+    [-13, -5, 3, 11].forEach(x => g.append(sv('rect', { x: x - 1, y: -3, width: 4.5, height: 14, fill: 'url(#wg-stein)' }))); g.append(sv('rect', { x: -20, y: 11, width: 40, height: 4, fill: '#aab3c5' }), wt(0, -8, '€', 't1')); g.lastChild.setAttribute('font-size', '8'); g.lastChild.style.fill = '#3b4252'; },
+  pc: g => { sch(g, 0, 16, 21); g.append(sv('rect', { x: -15, y: -15, width: 30, height: 21, rx: 2, fill: 'url(#wg-dunkel)', stroke: '#6c7890' }), sv('rect', { x: -12.5, y: -12.5, width: 25, height: 16, fill: 'url(#wg-schirm)' }), sv('path', { d: 'M-20 7H20L17 12H-17Z', fill: 'url(#wg-stein)', stroke: '#7d8798', 'stroke-width': .7 }));
+    [[-9, -9, 10, '#ff8a4c'], [-9, -5, 16, '#cfe0ff'], [-9, -1, 12, '#cfe0ff']].forEach(([x, y, w, c]) => g.append(sv('rect', { x, y, width: w, height: 2, rx: 1, fill: c }))); glanz(g, -5, -8, 9, 5); },
+  vertrag: g => { sch(g, 0, 18, 14); g.append(sv('path', { d: 'M-13 -17H7L13 -11V17H-13Z', fill: 'url(#wg-papier)', stroke: '#9aa7c7', 'stroke-width': .8 }), sv('path', { d: 'M7 -17V-11H13', fill: '#cdd5e6' }), wl('M-8 -9H6M-8 -4H8M-8 1H4', '#7a86a8', 1.4), wl('M-8 10q3 -5 6 0t6 0', '#2b5bd7', 1.6), sv('circle', { cx: 8, cy: 10, r: 4, fill: 'url(#wg-rot)' })); },
+  konsole: g => { sch(g, 0, 15, 19); g.append(sv('path', { d: 'M-17 -5Q-19 12 -10 11L-5 5H5L10 11Q19 12 17 -5Q15 -10 8 -10H-8Q-15 -10 -17 -5Z', fill: 'url(#wg-dunkel)', stroke: '#6c7890' }), wl('M-11 -2h7M-7.5 -5.5v7', '#cfd6e6', 2),
+    sv('circle', { cx: 8, cy: -4, r: 2.2, fill: '#5fd17a' }), sv('circle', { cx: 12, cy: 0, r: 2.2, fill: '#ff6f6f' }), sv('circle', { cx: 4, cy: 0, r: 2.2, fill: '#5cd2ff' }), sv('circle', { cx: 8, cy: 4, r: 2.2, fill: '#ffc52e' })); glanz(g, -6, -7, 9, 3); },
+  uhr: g => { sch(g, 0, 18, 13); g.append(wl('M-10 13l-3 5M10 13l3 5', '#8a6218', 2.4), sv('circle', { cx: -9, cy: -12, r: 5, fill: 'url(#wg-messing)' }), sv('circle', { cx: 9, cy: -12, r: 5, fill: 'url(#wg-messing)' }), sv('circle', { r: 14, fill: 'url(#wg-messing)' }), sv('circle', { r: 11, fill: '#fbfcff' }), wl('M0 -7V0L5 4', '#1a2440', 2)); glanz(g, -4, -6, 6, 4); },
+  schwein: g => { sch(g, 0, 18, 17); g.append(sv('ellipse', { cx: -1, cy: 2, rx: 16, ry: 12, fill: 'url(#wg-pink)', stroke: '#9a3f66', 'stroke-width': .9 }), sv('ellipse', { cx: 15, cy: 3, rx: 3.5, ry: 4.5, fill: '#f6a9c6', stroke: '#9a3f66', 'stroke-width': .8 }),
+    sv('path', { d: 'M5 -8l4 -6l3 8z', fill: '#f08fb4', stroke: '#9a3f66', 'stroke-width': .8 }), wl('M-7 -9h8', '#5a2340', 2), sv('circle', { cx: 8, cy: -1, r: 1.4, fill: '#3b1a2b' }), wl('M-10 12v5M-2 13v5M6 13v5', '#c86e95', 3), wl('M-17 0q-5 -2 -3 -6', '#c86e95', 1.6)); glanz(g, -6, -4, 8, 5); },
+  rucksack: g => { sch(g, 0, 18, 15);
+    g.append(wl('M-6 -15Q0 -22 6 -15', '#1d3a7a', 2.6), sv('rect', { x: -15, y: -6, width: 5, height: 20, rx: 2.5, fill: '#1d3a7a' }), sv('rect', { x: 10, y: -6, width: 5, height: 20, rx: 2.5, fill: '#1d3a7a' }),
+      sv('path', { d: 'M-11 -6Q-11 -16 0 -16Q11 -16 11 -6V15Q11 17 9 17H-9Q-11 17 -11 15Z', fill: 'url(#wg-blau)', stroke: '#1d3a7a', 'stroke-width': .9 }),
+      sv('path', { d: 'M-11 -5Q0 -1 11 -5', fill: 'none', stroke: '#1d3a7a', 'stroke-width': 1 }),
+      sv('rect', { x: -8, y: 3, width: 16, height: 11, rx: 3.5, fill: '#3c64b8', stroke: '#1d3a7a', 'stroke-width': .8 }), wl('M-6 6.5H6', '#ffc52e', 1.1), sv('rect', { x: 4, y: 5.5, width: 2.5, height: 3.5, rx: .8, fill: '#cfd6e6' }));
+    glanz(g, -4, -9, 6, 5); },
+  paket: g => { sch(g, 0, 18, 17); g.append(sv('path', { d: 'M-15 -6L0 -14L15 -6L0 2Z', fill: '#d9a96a' }), sv('path', { d: 'M-15 -6L0 2V18L-15 11Z', fill: '#b9844a' }), sv('path', { d: 'M15 -6L0 2V18L15 11Z', fill: '#9a6a34' }), wl('M-7.5 -10L7.5 -2V5', '#f4e3c4', 2.2)); }
+});
+
+/* ---------- Tafel: Gegenstände auf beleuchteten Kärtchen, wippen leicht ---------- */
+class Tafel {
+  constructor(host, o = {}) {
+    this.o = o; this.seen = {}; this.t = 0; this.sel = -1;
+    const n = o.items.length, cols = o.cols || (n <= 3 ? n : n === 4 ? 2 : 3), rows = Math.ceil(n / cols);
+    const S = it => (it.s || (n > 3 ? 1.15 : 1.35));
+    const need = it => { const L = String(it.t).split('|').length, M = it.sub ? it.sub.split('|').length : 0; return 46 * S(it) + 12 + L * 17 + (M ? 4 + M * 14 : 0); };
+    const th = o.th || Math.max(rows > 1 ? 100 : 124, Math.max(...o.items.map(need)) + 18);
+    const W = 420, H = (o.titel ? 40 : 16) + rows * (th + 10) + 8;
+    const svg = this.svg = stage(host, W, H, o.alt || o.items.map(i => i.t.replace(/\|/g, ' ')).join(', ')); panel(svg, W, H);
+    if (o.titel) svg.append(wt(W / 2, 30, o.titel, 't2'));
+    const tw = (W - 24 - (cols - 1) * 10) / cols, y0 = o.titel ? 40 : 16;
+    this.k = o.items.map((it, i) => {
+      const x = 12 + (i % cols) * (tw + 10), y = y0 + Math.floor(i / cols) * (th + 10), sz = S(it);
+      const g = sv('g', { transform: `translate(${x} ${y})`, style: 'opacity:0' });
+      const r = sv('rect', { width: tw, height: th, rx: 12, fill: 'url(#wg-tisch)', stroke: it.c || WC.line, 'stroke-width': 1.4 });
+      g.append(r, sv('rect', { x: 1, y: 1, width: tw - 2, height: th * .45, rx: 11, fill: '#ffffff', opacity: .035 }));
+      let yy = (th - need(it)) / 2; const obj = sv('g'); ikon(obj, it.ic, tw / 2, yy + 23 * sz, sz, it.c || WC.ink); g.append(obj); yy += 46 * sz + 12;
+      String(it.t).split('|').forEach(z => { g.append(wt(tw / 2, yy + 13, z, 't2')); yy += 17; });
+      if (it.sub) { yy += 4; it.sub.split('|').forEach(z => { const s = wt(tw / 2, yy + 11, z, 't1'); s.style.fill = WC.ink2; g.append(s); yy += 14; }); }
+      svg.append(g); return { g, r, it, obj, ph: Math.random() * 6 };
+    });
+    if (o.tap !== false) benchChips(host, o.lab || 'Ansehen', o.items.map((_, i) => i), -1, i => o.items[i].kurz || o.items[i].t.replace(/\|/g, ' '), i => { this.sel = i; this.seen[i] = 1; this.mark(); this.hop = [i, 0]; });
+    if (o.cap) host.append(el('p', { class: 'sc-cap', html: o.cap }));
+  }
+  mark() { this.k.forEach((k, i) => { k.r.setAttribute('stroke', i === this.sel ? WC.gelb : (k.it.c || WC.line)); k.r.setAttribute('stroke-width', i === this.sel ? 3 : 1.4); }); }
+  fill() { this.all = 1; }
+  tick(dt) {
+    this.t += dt; if (this.hop) this.hop[1] += dt;
+    this.k.forEach((k, i) => {
+      const p = ease((this.t - i * 0.22) / 0.5); k.g.style.opacity = p;
+      let dy = Math.sin(this.t * 1.6 + k.ph) * 1.4 - (1 - p) * 10;
+      if (this.hop && this.hop[0] === i && this.hop[1] < .6) dy -= Math.sin(this.hop[1] / .6 * Math.PI) * 10;
+      k.obj.setAttribute('transform', `translate(0 ${dy.toFixed(2)})`);
+    });
+  }
+}
+
+/* ---------- Budget: Geld als Stapel von Scheinen; Ausgaben fliegen ein und aus ---------- */
+class Budget {
+  constructor(host, o) {
+    this.o = o; this.seen = {}; this.on = o.aus.map(a => a[3] !== 0); this.t = 0;
+    const W = 420, H = 290, svg = this.svg = stage(host, W, H, o.alt || 'Einnahmen und Ausgaben eines Monats als Geldstapel'); panel(svg, W, H);
+    this.sumE = o.ein.reduce((s, e) => s + e[1], 0); const max = Math.max(this.sumE, o.aus.reduce((s, a) => s + a[1], 0));
+    this.sc = 190 / max; this.base = 246;
+    svg.append(sv('path', { d: 'M20 246H400L392 262H28Z', fill: 'url(#wg-holz)' }), sv('rect', { x: 20, y: 244, width: 380, height: 3, fill: '#c08a52' }));
+    svg.append(wt(90, 280, 'Einnahmen', 't2'), wt(256, 280, 'Ausgaben', 't2'));
+    const blk = (g, x, y, h, f, s, lab, ic) => { // Block mit Tiefe
+      g.append(sv('path', { d: `M${x} ${y}h92l10 -7h-92z`, fill: s, opacity: .9 }), sv('path', { d: `M${x + 92} ${y}l10 -7v${h}l-10 7z`, fill: s }), sv('rect', { x, y, width: 92, height: h, fill: f, stroke: '#0a1126', 'stroke-width': .8 }));
+      for (let yy = y + 5; yy < y + h - 1; yy += 5) { const ln = wl(`M${x + 3} ${yy}H${x + 89}`, '#ffffff', .5, 'none'); ln.setAttribute('opacity', '.22'); g.append(ln); }
+      if (h > 15) { const t = wt(x + 46, y + h / 2 + 4, lab, 't1'); t.style.fill = '#0a1126'; t.style.fontWeight = '700'; t.setAttribute('font-size', '10.5'); g.append(t); }
+          };
+    let y = this.base; const gE = sv('g'); svg.append(gE);
+    o.ein.forEach((e, i) => { const hh = e[1] * this.sc; y -= hh; blk(gE, 44, y, hh, i % 2 ? 'url(#wg-gruen)' : '#58b48a', 'url(#wg-gruenS)', e[0] + ' ' + eur(e[1])); });
+    svg.append(wt(90, y - 14, eur(this.sumE), 't2'));
+    this.gA = sv('g'); svg.append(this.gA);
+    this.coin = sv('g', { style: 'opacity:0' }); ikon(this.coin, 'muenze', 0, 0, 1.1); svg.append(this.coin);
+    this.rest = wt(372, 116, '', 't3'); this.restL = wt(372, 92, 'übrig', 't1'); svg.append(this.restL, this.rest);
+    this.cur = o.aus.map((_, i) => this.on[i] ? 1 : 0);
+    this.chips = benchChips(host, o.lab || 'Ausgaben', o.aus.map((_, i) => i), -2, i => o.aus[i][0] + ' ' + eur(o.aus[i][1]), i => { this.on[i] = !this.on[i]; this.seen[i] = 1; this.calc(); this.sync(); });
+    this.sync(); this.calc();
+  }
+  sync() { [...this.chips.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-pressed', String(this.on[i]))); setTimeout(() => [...this.chips.querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-pressed', String(this.on[i]))), 0); }
+  calc() {
+    const s = this.o.aus.reduce((a, x, i) => a + (this.on[i] ? x[1] : 0), 0), r = this.sumE - s; this.r = r;
+    this.rest.textContent = eur(Math.abs(r)); this.rest.style.fill = r < 0 ? WC.rot : r === 0 ? WC.ink : WC.gruen; this.restL.textContent = r < 0 ? 'fehlen' : 'übrig';
+    if (r < 0) this.seen.minus = 1; else this.seen.plus = 1; this.coinT = 0;
+  }
+  draw() {
+    this.gA.innerHTML = ''; let y = this.base, s = 0; const F = [['url(#wg-rot)', 'url(#wg-rotS)'], ['url(#wg-orange)', '#7a3f13'], ['url(#wg-lila)', '#3f2a75'], ['url(#wg-blau)', '#1d3a7a'], ['url(#wg-pink)', '#7a2f50']];
+    this.o.aus.forEach((a, i) => {
+      const c = this.cur[i]; if (c < 0.01) return; const hh = a[1] * this.sc, drop = (1 - c) * 120;
+      const g = sv('g', { transform: `translate(0 ${-drop})`, opacity: Math.min(1, c * 1.5) }); y -= hh; s += a[1];
+      const [f, sd] = F[i % 5]; g.append(sv('path', { d: `M210 ${y}h92l10 -7h-92z`, fill: sd }), sv('path', { d: `M302 ${y}l10 -7v${hh}l-10 7z`, fill: sd }), sv('rect', { x: 210, y, width: 92, height: hh, fill: f, stroke: '#0a1126', 'stroke-width': .8 }));
+      if (hh > 15) { const t = wt(256, y + hh / 2 + 4, a[0] + ' ' + eur(a[1]), 't1'); t.style.fill = '#0a1126'; t.style.fontWeight = '700'; t.setAttribute('font-size', '10.5'); g.append(t); }
+      this.gA.append(g);
+    });
+    this.gA.append(wt(256, y - 14, eur(s), 't2'));
+  }
+  fill() { this.all = 1; }
+  tick(dt) {
+    let ch = 0; this.cur = this.cur.map((c, i) => { const t = this.on[i] ? 1 : 0, n = c + (t - c) * Math.min(1, dt * 7); if (Math.abs(n - c) > 1e-3) ch = 1; return Math.abs(t - n) < 1e-3 ? t : n; });
+    if (ch || !this.drawn) { this.draw(); this.drawn = 1; }
+    if (this.coinT != null) { this.coinT += dt; const p = Math.min(1, this.coinT / .7); this.coin.style.opacity = this.r >= 0 ? 1 - p : 0; this.coin.setAttribute('transform', `translate(372 ${130 + p * 30}) scale(${1 - p * .3})`); }
+  }
+}
+
+/* ---------- Waage: Messingwaage mit Gewichten; schwingt nach ---------- */
+class Waage {
+  constructor(host, o) {
+    this.o = o; this.seen = {}; this.on = o.items.map(() => false); this.a = 0; this.v = 0; this.at = 0; this.drop = o.items.map(() => 0);
+    const W = 420, H = 270, svg = this.svg = stage(host, W, H, o.alt || 'Eine Balkenwaage aus Messing mit zwei Schalen'); panel(svg, W, H);
+    svg.append(sv('path', { d: 'M150 246H270L282 260H138Z', fill: 'url(#wg-holz)' }), sv('rect', { x: 150, y: 242, width: 120, height: 5, rx: 2, fill: '#c08a52' }));
+    svg.append(sv('path', { d: 'M203 242L206 74H214L217 242Z', fill: 'url(#wg-messingq)' }), sv('circle', { cx: 210, cy: 238, r: 14, fill: 'url(#wg-messing)', opacity: .9 }));
+    this.beam = sv('g'); svg.append(this.beam);
+    this.beam.append(sv('path', { d: 'M70 -3Q210 -9 350 -3V3Q210 9 70 3Z', fill: 'url(#wg-messing)', stroke: '#6d4c12', 'stroke-width': .8 }), sv('circle', { cx: 70, r: 4.5, fill: 'url(#wg-goldr)' }), sv('circle', { cx: 350, r: 4.5, fill: 'url(#wg-goldr)' }), sv('path', { d: 'M210 -4L204 -26H216Z', fill: 'url(#wg-messing)' }));
+    svg.append(sv('circle', { cx: 210, cy: 74, r: 6, fill: 'url(#wg-goldr)', stroke: '#6d4c12' }));
+    this.panL = sv('g'); this.panR = sv('g'); svg.append(this.panL, this.panR);
+    [this.panL, this.panR].forEach((p, k) => { p.append(wl('M0 -66L-44 0M0 -66L44 0M0 -66V0', '#c9a24a', 1), sv('path', { d: 'M-54 0H54Q48 16 0 16Q-48 16 -54 0Z', fill: 'url(#wg-messing)', stroke: '#6d4c12', 'stroke-width': .8 }), sv('ellipse', { cx: 0, cy: 0, rx: 54, ry: 4, fill: '#f6dc8a', opacity: .7 })); });
+    this.stL = sv('g'); this.stR = sv('g'); this.panL.append(this.stL); this.panR.append(this.stR);
+    const lL = wt(70, 30, o.links, 't2'), lR = wt(350, 30, o.rechts, 't2'); lL.style.fill = WC.gruen; lR.style.fill = WC.rot; svg.append(lL, lR);
+    benchChips(host, o.lab || 'Auflegen', o.items.map((_, i) => i), -2, i => o.items[i].t, i => { this.on[i] = !this.on[i]; this.seen[i] = 1; if (this.on[i]) this.drop[i] = 1; this.stack(); });
+    this.stack();
+  }
+  stack() {
+    let wl_ = 0, wr = 0; this.o.items.forEach((it, i) => { if (this.on[i]) { if (it.s === 'l') wl_ += it.w || 1; else wr += it.w || 1; } });
+    this.at = clamp((wr - wl_) * 4.5, -13, 13); this.seen.diff = wr !== wl_;
+  }
+  weights() {
+    this.stL.innerHTML = ''; this.stR.innerHTML = ''; const off = { l: 0, r: 0 };
+    this.o.items.forEach((it, i) => {
+      if (!this.on[i]) return; const L = it.s === 'l', w = it.w || 1, h = 17 + 4 * w, bw = 56 + 8 * w, g = L ? this.stL : this.stR, y0 = -off[L ? 'l' : 'r'] - h - this.drop[i] * 70;
+      const q = sv('g', { transform: `translate(0 ${y0})` });
+      q.append(sv('path', { d: `M${-bw / 2} ${h}L${-bw / 2 + 5} 0H${bw / 2 - 5}L${bw / 2} ${h}Z`, fill: L ? 'url(#wg-gruen)' : 'url(#wg-rot)', stroke: '#0a1126', 'stroke-width': .7 }), sv('rect', { x: -4, y: -5, width: 8, height: 6, rx: 3, fill: L ? '#2c7a57' : '#9e3425' }));
+      const t = wt(0, h / 2 + 4, it.t, 't1'); t.style.fill = '#fff'; t.style.fontWeight = '700'; t.setAttribute('font-size', '10'); q.append(t);
+      g.append(q); off[L ? 'l' : 'r'] += h;
+    });
+  }
+  fill() { this.all = 1; }
+  tick(dt) {
+    dt = Math.min(dt, .05); this.v += ((this.at - this.a) * 30 - this.v * 4.5) * dt; this.a += this.v * dt;
+    let ch = 0; this.drop = this.drop.map(d => { const n = Math.max(0, d - dt * 3); if (n !== d) ch = 1; return n; }); if (ch || !this.ww) { this.weights(); this.ww = 1; } if (ch) this.weights();
+    const r = this.a * Math.PI / 180; this.beam.setAttribute('transform', `translate(0 74) rotate(${this.a.toFixed(2)} 210 0)`);
+    this.panL.setAttribute('transform', `translate(${(210 - Math.cos(r) * 140).toFixed(1)} ${(74 - Math.sin(r) * 140 + 70).toFixed(1)})`);
+    this.panR.setAttribute('transform', `translate(${(210 + Math.cos(r) * 140).toFixed(1)} ${(74 + Math.sin(r) * 140 + 70).toFixed(1)})`);
+  }
+}
+
+/* ---------- Anker: Verpackung mit Preisschild an der Schnur; Streichpreis wird durchgestrichen ---------- */
 class Anker {
   constructor(host, o = {}) {
-    this.o = o; this.seen = {}; this.mode = 0; this.t = 0;
-    const W = 420, H = 220, svg = this.svg = stage(host, W, H, 'Zwei Preisschilder für dieselben Kopfhörer'); panel(svg, W, H);
-    ikon(svg, 'kopfhoerer', 210, 70, 2);
-    this.tag = sv('g', { transform: 'translate(210 160)' }); svg.append(this.tag);
-    this.tag.append(sv('path', { d: 'M-90 0L-70 -30H90V30H-70Z', fill: '#f1f4fc', stroke: '#c8d2ea', 'stroke-width': 2 }), sv('circle', { cx: -72, cy: 0, r: 5, fill: '#0a1126' }));
-    this.alt = wt(-10, -6, (o.alt || 99) + ' €', 't2'); this.alt.style.fill = '#7a86a8'; this.str = wl('M-36 -12L22 -2', WC.rot, 3); this.neu = wt(40, 14, (o.neu || 49) + ' €', 't3'); this.neu.style.fill = '#c0392b';
+    this.o = o; this.seen = {}; this.mode = 0; this.t = 0; this.s = 0;
+    const W = 420, H = 240, svg = this.svg = stage(host, W, H, 'Eine Verpackung mit Kopfhörern und einem Preisschild'); panel(svg, W, H);
+    sch(svg, 150, 210, 70, 10);
+    svg.append(sv('path', { d: 'M90 60L110 44H230L210 60Z', fill: '#3a4b8a' }), sv('path', { d: 'M210 60L230 44V196L210 212Z', fill: '#1c2a5e' }), sv('rect', { x: 90, y: 60, width: 120, height: 152, rx: 3, fill: 'url(#wg-karte)', stroke: '#0f1f4d' }));
+    svg.append(sv('rect', { x: 102, y: 74, width: 96, height: 92, rx: 6, fill: 'url(#wg-glas)', stroke: '#9fd8ff', 'stroke-opacity': .4 })); ikon(svg, 'kopfhoerer', 150, 118, 1.9);
+    const tx = wt(150, 190, 'SOUND PRO', 't2'); tx.style.letterSpacing = '.12em'; svg.append(tx);
+    this.tag = sv('g'); svg.append(this.tag);
+    this.tag.append(wl('M0 -22Q-10 -40 -46 -60', '#cfd6e6', 1.2), sv('path', { d: 'M-12 0L4 -22H96V22H4Z', fill: 'url(#wg-papier)', stroke: '#aab3c5', 'stroke-width': 1.2 }), sv('circle', { cx: 4, cy: 0, r: 3.5, fill: '#0a1126' }));
+    this.alt = wt(50, -4, (o.alt || 99) + ' €', 't2'); this.alt.style.fill = '#6b7690';
+    this.str = wl('M28 -9L74 -1', '#e0442e', 3); this.str.setAttribute('stroke-dasharray', '60'); this.str.setAttribute('stroke-dashoffset', '60');
+    this.neu = wt(50, 16, (o.neu || 49) + ' €', 't3'); this.neu.style.fill = '#c0392b';
     this.tag.append(this.alt, this.str, this.neu);
     benchChips(host, 'Schild', [0, 1], 0, v => v ? 'mit Streichpreis' : 'nur der Preis', v => { this.mode = v; this.t = 0; this.seen[v ? 'mit' : 'ohne'] = 1; });
   }
   fill() { this.all = 1; }
-  tick(dt) { this.t = Math.min(1, this.t + dt * 2); const s = this.mode ? ease(this.t) : 0; this.alt.style.opacity = s; this.str.style.opacity = s; this.neu.setAttribute('x', this.mode ? 40 : 10); }
+  tick(dt) {
+    this.t += dt; this.s += ((this.mode ? 1 : 0) - this.s) * Math.min(1, dt * 5);
+    const sw = Math.sin(this.t * 2.2) * 3 * Math.exp(-this.t * .6) + Math.sin(this.t * 1.1) * .8;
+    this.tag.setAttribute('transform', `translate(262 128) rotate(${sw.toFixed(2)} -46 -60)`);
+    this.alt.style.opacity = this.s; this.str.setAttribute('stroke-dashoffset', (60 * (1 - ease((this.t - .25) / .4) * (this.mode ? 1 : 0))).toFixed(1));
+    this.neu.setAttribute('y', (16 - 12 * (1 - this.s)).toFixed(1)); this.neu.setAttribute('font-size', (22 + 6 * (1 - this.s)).toFixed(1));
+  }
 }
 
 /* ===== Wirtschaft und Recht: Stationen, Teil A (WWG 8 und 9) – selbst geschrieben, 15.12.2026 ===== */
@@ -1918,7 +2063,7 @@ const ST_KAUF = ST('Klug einkaufen', 'Nachhaltigkeit, Werbung', 7, ...AC[1], [
     hint: 'Drei der vier Sätze stimmen.' },
   { id: 'h2d', ref: 'Vergleich', pts: 3,
     q: 'Zwei Rucksäcke: A kostet 30&nbsp;€ und hält etwa 2 Jahre, B kostet 60&nbsp;€ und hält etwa 6 Jahre. Was kostet B im Jahr?',
-    scene: sc(Tafel, { items: [{ ic: 'paket', t: 'A: 30 €', sub: 'hält 2 Jahre' }, { ic: 'paket', t: 'B: 60 €', sub: 'hält 6 Jahre', c: WC.gruen }], tap: false }),
+    scene: sc(Tafel, { items: [{ ic: 'rucksack', t: 'A: 30 €', sub: 'hält 2 Jahre' }, { ic: 'rucksack', t: 'B: 60 €', sub: 'hält 6 Jahre', c: WC.gruen }], tap: false }),
     ui: NU('Kosten im Jahr', 10, '€', ['€', 'Jahre'], 'B kostet 60&nbsp;€ / 6 = 10&nbsp;€ im Jahr, A dagegen 30&nbsp;€ / 2 = 15&nbsp;€. Der teurere Rucksack ist auf Dauer günstiger.'),
     hint: 'Teile den Preis durch die Jahre.' }
 ]);
