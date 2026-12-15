@@ -209,14 +209,14 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NS = 'http://www.w3.org/2000/svg';
 
 /* ---------- gemeinsamer Zustand ---------- */
-const S = { on: false, ui: 2, tOn: 0 };
+const S = { on: false, ui: 2, tOn: 0, burnt: false };
 /* Netzgerät 0 bis 12 V; Lämpchen für 12 V (brennt im Regelbereich nicht durch, Norbert 15.12.2026). Strom wächst langsamer als die Spannung (heißer Draht, größerer Widerstand). */
 const US = [0, 1.5, 3, 4.5, 6, 7.5, 9, 10.5, 12];
 const IS = [0, .16, .24, .32, .38, .43, .48, .52, .56];
 const U = () => US[S.ui];
 const fmt = (x, d, e) => x.toFixed(d).replace('.', ',') + e;
 const VOLT = () => fmt(U(), 1, ' V');
-const antrieb = () => S.on && S.ui > 0;   // Trillionen pro Sekunde = I / 0,16 A (1 Trillion · 1,6·10⁻¹⁹ C = 0,16 A)
+const antrieb = () => S.on && !S.burnt && S.ui > 0;   // Trillionen pro Sekunde = I / 0,16 A (1 Trillion · 1,6·10⁻¹⁹ C = 0,16 A)
 
 /* ---------- Stromkreis als Zeichnung ---------- */
 const LOOP = 'M146 222H62Q50 222 50 210V72Q50 60 62 60H338Q350 60 350 72V210Q350 222 338 222H254H146';
@@ -283,6 +283,7 @@ function setCircuit(id, on, bright) {
   if (gl) gl.setAttribute('opacity', b.toFixed(2));
   if (fil) { fil.setAttribute('stroke', b > 0 ? '#fff3c0' : '#8d7b6a'); fil.setAttribute('stroke-width', b > 0 ? 2 : 1.6); }
   if (v) v.textContent = VOLT();
+  if (fil && id === 'mm') { if (S.burnt) { fil.setAttribute('stroke', '#3a3a44'); fil.setAttribute('stroke-dasharray', '5 3 2 40'); } else fil.removeAttribute('stroke-dasharray'); }
 }
 
 /* Elektronen im Überblick: alle im ganzen Kreis, mit Gewimmel */
@@ -392,6 +393,7 @@ function inFil(z) { return z < Z.lampIn ? 0 : z < Z.filIn ? sm((z - Z.lampIn) / 
 /* Elektronendruck (Druckbild der Spannung): im Draht kaum Gefälle, im Glühdraht fast das ganze */
 function druck(z) {
   if (!S.on) return z < Z.sw ? 1 : 0;
+  if (S.burnt) return z < 105 ? 1 : 0;   // Glühdraht gerissen: Unterbrechung mitten im Lämpchen
   if (S.ui === 0) return .5;
   if (z < Z.lampIn) return .97 - .04 * z / Z.lampIn;
   if (z < Z.filIn) return .93 - .02 * (z - Z.lampIn) / 10;
@@ -469,17 +471,23 @@ const HALT = [
   { z: 86, id: 'h4', text: 'Durch die Klamm müssen pro Sekunde genauso viele Elektronen wie durch den breiten Draht, also geht es schneller und wilder. Jeder Stoß bringt die Atomrümpfe stärker zum Schwingen: Der Draht glüht.' },
   { z: Z.lampOut + 2, id: 'h5', zz: true, text: 'Geschafft! Aus dem Glühdraht kommen genauso viele Elektronen heraus, wie hineingehen. Verbraucht wird keines – abgegeben wurde nur Energie.' },
   { z: Z.sw - 2, id: 't2', toast: 'Du fährst durch den Schalter. Ist er offen, fehlt überall im Kreis der Antrieb.' },
-  { z: Z.end, id: 'h6', ende: true, text: 'Am Pluspol nimmt dich das Netzgerät auf und treibt dich zum Minuspol. Die Runde beginnt von vorn.' }
+  { z: Z.end, id: 'h6', ende: true, text: 'Peng! Hinter dir ist der Glühdraht durchgebrannt, der Stromkreis ist unterbrochen. Überall im Kreis bleiben die Elektronen im selben Augenblick stehen. Zeit für die Aufgaben!' }
 ];
 function halt(h) {
   st.done.add(h.id);
   if (h.toast) { toast(h.toast, 6); return; }
-  st.block = h; st.tsZ = .06;
+  st.block = h;
+  // Nach einer Runde brennt das Lämpchen durch (Norbert, 15.12.2026: „Damit man sich wieder auf die Aufgaben konzentriert.“)
+  if (h.ende) { durchbrennen(); setTimeout(() => { if (phase === 'ride') karte(h); }, 2600); return; }
+  karte(h);
+}
+function karte(h) {
+  st.tsZ = .06;
   $('#call-t').textContent = h.text;
   const zz = $('#call-z'); zz.hidden = !h.zz;
   const b = $('#call-b'); b.innerHTML = '';
   if (h.ende) {
-    b.append(knopf('Noch eine Runde', 'btn line', () => { schliessen(); neueRunde(); }), knopf('Zu den Aufgaben →', 'btn gold', () => { schliessen(); phase = 'quiz'; show('s-quiz'); Quiz.start(); }));
+    b.append(knopf('Zu den Aufgaben →', 'btn gold', () => { schliessen(); phase = 'quiz'; show('s-quiz'); Quiz.start(); }));
   } else b.append(knopf('Weiter →', 'btn', schliessen));
   $('#call').classList.add('on');
 }
@@ -487,7 +495,10 @@ function knopf(t, c, f) { const b = document.createElement('button'); b.classNam
 function schliessen() { st.block = null; st.tsZ = 1; $('#call').classList.remove('on'); }
 function toast(t, s, warn) { const e = $('#toast'); e.textContent = t; e.classList.toggle('warn', !!warn); e.classList.add('on'); st.toastT = s; }
 
-function neueRunde() { resetRide(); st.done.add('h1'); toast('Neue Runde: wieder ab dem Minuspol des Netzgeräts.', 3.5); }
+function durchbrennen() {
+  S.burnt = true; st.flash = .9; st.flashC = '255,240,200'; if (!RM) st.shake = 1.4; Ton.stoss(true);
+  toast('Peng! Das Lämpchen ist durchgebrannt.', 2.4, true);
+}
 
 /* Minikarte */
 $('#mm').innerHTML = circuit('mm', { mini: true, dot: true });
@@ -508,6 +519,7 @@ function setOn(on) {
   S.on = on; if (on) S.tOn = performance.now();
   const b = $('#r-schalter'); b.textContent = on ? 'Schalter: an' : 'Schalter: aus'; b.classList.toggle('aus', !on);
   Ton.klick();
+  if (S.burnt) { toast('Das Lämpchen ist durchgebrannt: Es fließt kein Strom mehr.', 3.5, true); return; }
   if (!on) toast('Schalter aus: Überall im Kreis fehlt im selben Augenblick der Antrieb. Das Gewimmel bleibt, vorwärts geht nichts mehr.', 1e9, true);
   else toast('Schalter an: Alle Elektronen setzen sich gleichzeitig wieder in Bewegung.', 3.5);
 }
@@ -516,6 +528,7 @@ document.getElementById('mm-sw').addEventListener('click', () => setOn(!S.on));
 function uZeigen() { const b = $('#u-v'); b.textContent = VOLT(); b.className = U() >= 10.5 ? 'warm' : ''; $('#r-u').value = S.ui; }
 $('#r-u').addEventListener('input', e => { S.ui = +e.target.value; uZeigen(); });
 $('#r-u').addEventListener('change', () => {
+  if (S.burnt) { toast('Das Lämpchen ist durchgebrannt: Es fließt kein Strom mehr.', 3.5, true); return; }
   const u = U();
   toast(u === 0 ? '0 V: kein Antrieb, kein Strom.' : u < 12 ? 'Mehr Spannung: stärkerer Antrieb, mehr Stöße, heißerer Glühdraht.' : '12 V: volle Fahrt! Dafür ist das Lämpchen gebaut, der Glühdraht glüht weiß.', 4);
 });
