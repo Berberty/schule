@@ -69,7 +69,6 @@ h1 span{color:var(--el)}
 .mm{position:relative;min-width:0;min-height:0;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #mm{width:100%;height:100%}
 .mm svg{width:100%;height:100%;max-height:100%}
-.mm .nbtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#2a2410;box-shadow:0 2px 10px rgba(0,0,0,.6);white-space:nowrap}
 .ctl{min-width:0;display:flex;flex-direction:column;gap:.35rem;justify-content:center}
 .ctl .r1{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
 .sbtn{display:inline-flex;align-items:center;gap:.35rem;min-height:2.2rem;padding:.2rem .7rem;border-radius:.6rem;border:1.5px solid var(--ok);background:rgba(95,209,122,.15);font:700 .95rem/1 var(--fd);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
@@ -78,8 +77,6 @@ h1 span{color:var(--el)}
 .reg input{flex:1;min-width:4.5rem;height:2rem;margin:0;accent-color:#ff8a4c}
 .reg b{min-width:3.3rem;text-align:right;font:700 .95rem/1 var(--fb);color:var(--ink)}
 .reg b.warm{color:#ffb347}.reg b.heiss{color:#ff6f6f}
-.nbtn{display:none;min-height:2.2rem;padding:.2rem .7rem;border-radius:.6rem;border:1.5px solid var(--gold);background:rgba(255,197,46,.15);font:700 .95rem/1 var(--fd);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
-.nbtn.on{display:inline-flex;align-items:center}
 .mini{font-size:.78rem;color:var(--ink2);line-height:1.25}
 .ctl .mini,.ctl .tacho{white-space:nowrap}
 .mini b{color:var(--ink);font-weight:600}
@@ -168,7 +165,7 @@ h1 span{color:var(--el)}
   <div class="toast" id="toast"></div>
   <div class="call" id="call" role="dialog" aria-live="polite"><p id="call-t"></p><div class="zz" id="call-z" hidden></div><div class="row" id="call-b"></div></div>
   <div class="panel">
-    <div class="mm"><div id="mm"></div><button class="nbtn" id="r-neu">Neues Lämpchen</button></div>
+    <div class="mm"><div id="mm"></div></div>
     <div class="ctl">
       <div class="r1"><button class="sbtn" id="r-schalter">Schalter: an</button>
         <label class="reg"><span>Spannung</span><input type="range" id="r-u" min="0" max="8" step="1" value="2" aria-label="Spannung am Netzgerät"><b id="u-v">3,0 V</b></label></div>
@@ -213,7 +210,7 @@ const NS = 'http://www.w3.org/2000/svg';
 
 /* ---------- gemeinsamer Zustand ---------- */
 const S = { on: false, ui: 2, tOn: 0, burnt: false };
-/* Netzgerät 0 bis 12 V; Lämpchen für 6 V. Strom wächst langsamer als die Spannung (heißer Draht, größerer Widerstand). */
+/* Netzgerät 0 bis 12 V; Lämpchen für 12 V (brennt im Regelbereich nicht durch, Norbert 15.12.2026). Strom wächst langsamer als die Spannung (heißer Draht, größerer Widerstand). */
 const US = [0, 1.5, 3, 4.5, 6, 7.5, 9, 10.5, 12];
 const IS = [0, .16, .24, .32, .38, .43, .48, .52, .56];
 const U = () => US[S.ui];
@@ -286,7 +283,7 @@ function setCircuit(id, on, bright) {
   if (gl) gl.setAttribute('opacity', b.toFixed(2));
   if (fil) { fil.setAttribute('stroke', b > 0 ? '#fff3c0' : '#8d7b6a'); fil.setAttribute('stroke-width', b > 0 ? 2 : 1.6); }
   if (v) v.textContent = VOLT();
-  if (fil && S.burnt && id === 'mm') { fil.setAttribute('stroke', '#3a3a44'); fil.setAttribute('stroke-dasharray', '5 3 2 40'); } else if (fil) fil.removeAttribute('stroke-dasharray');
+  if (fil && id === 'mm') { if (S.burnt) { fil.setAttribute('stroke', '#3a3a44'); fil.setAttribute('stroke-dasharray', '5 3 2 40'); } else fil.removeAttribute('stroke-dasharray'); }
 }
 
 /* Elektronen im Überblick: alle im ganzen Kreis, mit Gewimmel */
@@ -445,7 +442,7 @@ const ride = { vw: 0, vh: 0, cx0: 0 };
 const st = {};
 function resetRide() {
   Object.assign(st, { x: .45, y: -.3, z: 0, vx: 0, vy: 0, vz: 0, t: 0, ts: 1, tsZ: 1, shake: 0, flash: 0, flashC: '200,220,255', stoesse: 0,
-    heat: 0, over: 0, last: '', cool: 0, flares: new Map(), done: new Set(), block: null, toastT: 0, ende: false, els: [], zickT: 0 });
+    heat: 0, last: '', cool: 0, flares: new Map(), done: new Set(), block: null, toastT: 0, ende: false, els: [], zickT: 0 });
   thermal(1);
   for (let i = 0; i < 70; i++) st.els.push(neuesEl(Math.random() * 15 + .5));
 }
@@ -474,17 +471,23 @@ const HALT = [
   { z: 86, id: 'h4', text: 'Durch die Klamm müssen pro Sekunde genauso viele Elektronen wie durch den breiten Draht, also geht es schneller und wilder. Jeder Stoß bringt die Atomrümpfe stärker zum Schwingen: Der Draht glüht.' },
   { z: Z.lampOut + 2, id: 'h5', zz: true, text: 'Geschafft! Aus dem Glühdraht kommen genauso viele Elektronen heraus, wie hineingehen. Verbraucht wird keines – abgegeben wurde nur Energie.' },
   { z: Z.sw - 2, id: 't2', toast: 'Du fährst durch den Schalter. Ist er offen, fehlt überall im Kreis der Antrieb.' },
-  { z: Z.end, id: 'h6', ende: true, text: 'Am Pluspol nimmt dich das Netzgerät auf und treibt dich zum Minuspol. Die Runde beginnt von vorn.' }
+  { z: Z.end, id: 'h6', ende: true, text: 'Peng! Hinter dir ist der Glühdraht durchgebrannt, der Stromkreis ist unterbrochen. Überall im Kreis bleiben die Elektronen im selben Augenblick stehen. Zeit für die Aufgaben!' }
 ];
 function halt(h) {
   st.done.add(h.id);
   if (h.toast) { toast(h.toast, 6); return; }
-  st.block = h; st.tsZ = .06;
+  st.block = h;
+  // Nach einer Runde brennt das Lämpchen durch (Norbert, 15.12.2026: „Damit man sich wieder auf die Aufgaben konzentriert.“)
+  if (h.ende) { durchbrennen(); setTimeout(() => { if (phase === 'ride') karte(h); }, 2600); return; }
+  karte(h);
+}
+function karte(h) {
+  st.tsZ = .06;
   $('#call-t').textContent = h.text;
   const zz = $('#call-z'); zz.hidden = !h.zz;
   const b = $('#call-b'); b.innerHTML = '';
   if (h.ende) {
-    b.append(knopf('Noch eine Runde', 'btn line', () => { schliessen(); neueRunde(); }), knopf('Zu den Aufgaben →', 'btn gold', () => { schliessen(); phase = 'quiz'; show('s-quiz'); Quiz.start(); }));
+    b.append(knopf('Zu den Aufgaben →', 'btn gold', () => { schliessen(); phase = 'quiz'; show('s-quiz'); Quiz.start(); }));
   } else b.append(knopf('Weiter →', 'btn', schliessen));
   $('#call').classList.add('on');
 }
@@ -492,7 +495,10 @@ function knopf(t, c, f) { const b = document.createElement('button'); b.classNam
 function schliessen() { st.block = null; st.tsZ = 1; $('#call').classList.remove('on'); }
 function toast(t, s, warn) { const e = $('#toast'); e.textContent = t; e.classList.toggle('warn', !!warn); e.classList.add('on'); st.toastT = s; }
 
-function neueRunde() { resetRide(); st.done.add('h1'); toast('Neue Runde: wieder ab dem Minuspol des Netzgeräts.', 3.5); }
+function durchbrennen() {
+  S.burnt = true; st.flash = .9; st.flashC = '255,240,200'; if (!RM) st.shake = 1.4; Ton.stoss(true);
+  toast('Peng! Das Lämpchen ist durchgebrannt.', 2.4, true);
+}
 
 /* Minikarte */
 $('#mm').innerHTML = circuit('mm', { mini: true, dot: true });
@@ -513,24 +519,19 @@ function setOn(on) {
   S.on = on; if (on) S.tOn = performance.now();
   const b = $('#r-schalter'); b.textContent = on ? 'Schalter: an' : 'Schalter: aus'; b.classList.toggle('aus', !on);
   Ton.klick();
+  if (S.burnt) { toast('Das Lämpchen ist durchgebrannt: Es fließt kein Strom mehr.', 3.5, true); return; }
   if (!on) toast('Schalter aus: Überall im Kreis fehlt im selben Augenblick der Antrieb. Das Gewimmel bleibt, vorwärts geht nichts mehr.', 1e9, true);
   else toast('Schalter an: Alle Elektronen setzen sich gleichzeitig wieder in Bewegung.', 3.5);
 }
 $('#r-schalter').onclick = () => setOn(!S.on);
 document.getElementById('mm-sw').addEventListener('click', () => setOn(!S.on));
-function uZeigen() { const b = $('#u-v'); b.textContent = VOLT(); b.className = U() >= 9 ? 'heiss' : U() > 6 ? 'warm' : ''; $('#r-u').value = S.ui; }
+function uZeigen() { const b = $('#u-v'); b.textContent = VOLT(); b.className = U() >= 10.5 ? 'warm' : ''; $('#r-u').value = S.ui; }
 $('#r-u').addEventListener('input', e => { S.ui = +e.target.value; uZeigen(); });
 $('#r-u').addEventListener('change', () => {
-  if (S.burnt) { toast('Das Lämpchen ist durchgebrannt. Erst ein neues einsetzen!', 4, true); return; }
+  if (S.burnt) { toast('Das Lämpchen ist durchgebrannt: Es fließt kein Strom mehr.', 3.5, true); return; }
   const u = U();
-  toast(u === 0 ? '0 V: kein Antrieb, kein Strom.' : u < 6 ? 'Mehr Spannung: stärkerer Antrieb, mehr Stöße, heißerer Glühdraht.' : u === 6 ? '6 V: Dafür ist das Lämpchen gebaut. Es leuchtet hell.' : u === 7.5 ? '7,5 V: mehr, als das Lämpchen verträgt. Der Glühdraht wird weißglühend.' : 'Viel zu viel für ein 6-V-Lämpchen! Gleich brennt der Glühdraht durch.', 4, u >= 9);
+  toast(u === 0 ? '0 V: kein Antrieb, kein Strom.' : u < 12 ? 'Mehr Spannung: stärkerer Antrieb, mehr Stöße, heißerer Glühdraht.' : '12 V: volle Fahrt! Dafür ist das Lämpchen gebaut, der Glühdraht glüht weiß.', 4);
 });
-function durchbrennen() {
-  S.burnt = true; st.over = 0; st.flash = .9; st.flashC = '255,240,200'; if (!RM) st.shake = 1.4; Ton.stoss(true);
-  $('#r-neu').classList.add('on');
-  toast('Durchgebrannt! Der Glühdraht ist gerissen, der Stromkreis unterbrochen. Überall im Kreis fehlt jetzt der Antrieb.', 1e9, true);
-}
-$('#r-neu').onclick = () => { S.burnt = false; S.ui = 4; S.tOn = performance.now(); uZeigen(); $('#r-neu').classList.remove('on'); toast('Neues Lämpchen eingesetzt, Spannung auf 6 V zurückgestellt.', 4); };
 
 let raf = 0, lastT = 0, hudT = 0;
 function startRide() {
@@ -682,8 +683,6 @@ function loop(now) {
   // feine Schritte, damit kein Atomrumpf übersprungen wird
   const n = Math.max(1, Math.ceil(dt / .008)); for (let i = 0; i < n; i++) { st.t += dt / n; physik(dt / n); }
   st.els.forEach(e => elStep(e, dt));
-  // Überlast: ab 9 V brennt das 6-V-Lämpchen nach kurzer Weißglut durch
-  if (antrieb() && U() >= 9 && st.heat > 1.1) { st.over += dt; if (st.over > 2.5) durchbrennen(); } else st.over = 0;
   st.shake = Math.max(0, st.shake - rdt * 3.5); st.flash = Math.max(0, st.flash - rdt * 2.6);
   st.flares.forEach((v, k) => { if (st.t - v > .8) st.flares.delete(k); });
   if (!st.block) for (const h of HALT) if (!st.done.has(h.id) && st.z >= h.z) { halt(h); break; }
