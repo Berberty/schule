@@ -1813,6 +1813,8 @@ function WLC(l) { let r = 0, g = 0, b = 0;
   return `rgb(${Math.round(255 * r)},${Math.round(255 * g)},${Math.round(255 * b)})`; }
 /* Elektronenpfeil im Kästchen */
 function epf(g, x, y, up, col = '#ffc52e') { g.append(sv('path', { d: up ? `M${x} ${y + 22}V${y + 5}M${x - 3.5} ${y + 9}L${x} ${y + 4}L${x + 3.5} ${y + 9}` : `M${x} ${y + 4}V${y + 21}M${x - 3.5} ${y + 17}L${x} ${y + 22}L${x + 3.5} ${y + 17}`, stroke: col, 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); }
+/* Pfeilspitze bei (x, y), Richtung a (Bogenmaß) */
+function spitze(g, x, y, a, col = '#d4dcf0') { g.append(sv('path', { d: `M${x} ${y}L${x - 10 * Math.cos(a - 0.4)} ${y - 10 * Math.sin(a - 0.4)}L${x - 10 * Math.cos(a + 0.4)} ${y - 10 * Math.sin(a + 0.4)}Z`, fill: col })); }
 /* k Orbital-Kästchen ab (x, y), Breite 26; e Elektronen, besetzt nach der Hund'schen Regel */
 function kast(s, x, y, k, e, lab, col) { const g = sv('g', {}); s.append(g);
   for (let i = 0; i < k; i++) { g.append(sv('rect', { x: x + i * 26, y, width: 26, height: 26, fill: 'none', stroke: '#d4dcf0', 'stroke-width': 1.6 }));
@@ -1831,6 +1833,8 @@ function aufbau(ctx, s) { const G = sv('g', {}); s.append(G); s.append(sv('path'
   return Z => { G.innerHTML = ''; const r = konf(Z); UST.forEach(([u, k]) => { const [x, y] = UPOS[u]; kast(G, x, y, k, r[u], u); });
     el1.textContent = Z ? ELS[Z - 1] : '–'; el2.textContent = Z + (Z === 1 ? ' Elektron' : ' Elektronen'); el3.textContent = konfStr(r); }; }
 /* Strukturformel: A = [[x, y, Text, Klasse]], B = [[i, j, Bindungsgrad]] */
+/* größere Knöpfe am Handy */
+if (typeof document !== 'undefined' && !document.getElementById('kn32')) document.head.insertAdjacentHTML('beforeend', '<style id="kn32">@media (max-width:699px){.scene .sc-btn{min-height:32px}}</style>');
 function strukt(G, A, B) { B.forEach(([i, j, n]) => { const [x1, y1] = A[i], [x2, y2] = A[j], L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, a = A[i][2] ? 9 : 0, b = A[j][2] ? 9 : 0;
     (n === 3 ? [-4, 0, 4] : n === 2 ? [-3, 3] : [0]).forEach(d => G.append(sv('line', { x1: x1 + ux * a - uy * d, y1: y1 + uy * a + ux * d, x2: x2 - ux * b - uy * d, y2: y2 - uy * b + ux * d, stroke: '#d4dcf0', 'stroke-width': 1.6 }))); });
   A.forEach(([x, y, e, c]) => { if (e) tx(G, x, y + 5, e, c || 'sm'); }); }
@@ -1866,17 +1870,19 @@ function kolben(ctx, cs) {
 /* Galvanische Zelle aus zwei Halbzellen. L, R: [Elektrode, Lösung, Elektrodenfarbe, Lösungsfarbe]; o.U Spannung in V; o.mess 'U' (Messgerät) oder 'M' (Motor); o.br Salzbrücke anfangs gesteckt */
 const HZ = { Zn: ['Zink', 'Zinksulfat', '#9aa6b8', '#dfe6f2'], Cu: ['Kupfer', 'Kupfersulfat', '#c8743a', '#2a6fd8'], Ag: ['Silber', 'Silbernitrat', '#e3e8f2', '#dfe6f2'], H: ['Platin', 'Salzsäure, 1 mol/L', '#c8ccd6', '#e8eef8'] };
 function zelle(ctx, l, r, o = {}) {
-  const s = XBILD(ctx, `Galvanische Zelle: ${HZ[l][0]} in ${HZ[l][1]} und ${HZ[r][0]} in ${HZ[r][1]}, verbunden durch eine Salzbrücke`, 20, 420), G = xg(s, ''); let br = o.br !== false, an = !!o.an;
+  const s = XBILD(ctx, `Galvanische Zelle: ${HZ[l][0]} in ${HZ[l][1]} und ${HZ[r][0]} in ${HZ[r][1]}, verbunden durch eine Salzbrücke`, 20, 420), G = xg(s, ''); let br = o.br !== false, an = !!o.an, mv = false;
   const draw = () => { const [nl, ll, cl, fl] = HZ[l], [nr, lr, cr, fr] = HZ[r], ok = br && an !== null, U = br ? o.U : 0;
     let m = XBECHER(60, 250, 140, 144, 0.72, fl, l === 'H' ? 0.25 : 0.4) + XBECHER(320, 250, 140, 144, 0.72, fr, 0.5);
-    m += l === 'H' ? `<path d="M118 150V330a12 12 0 0 0 24 0V150Z" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8"/><rect x="124" y="300" width="12" height="40" fill="${cl}"/><path d="M130 150V300" stroke="#c8ccd6" stroke-width="2"/><path d="M142 170h20" stroke="#d6e6ff" stroke-width="4"/>` + (XR0() ? '' : [0, 1, 2].map(i => `<circle cx="${126 + i * 4}" r="2.4" fill="none" stroke="#eef2fb"><animate attributeName="cy" values="338;290" dur="1.6s" begin="${-i * 0.5}s" repeatCount="indefinite"/></circle>`).join('')) + XL(20, 120, 'Wasserstoff', 160, 170, '1013 hPa', 1)
+    m += l === 'H' ? `<path d="M118 324V150H142V324" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8" stroke-width="1.5"/><rect x="124" y="296" width="12" height="46" fill="#3a3c44" stroke="${cl}"/><path d="M130 150V296" stroke="#c8ccd6" stroke-width="2"/><path d="M142 170h20" stroke="#d6e6ff" stroke-width="4"/>` + (XR0() ? '' : [0, 1, 2].map(i => `<circle cx="${147 + i * 3}" r="2.4" fill="none" stroke="#eef2fb"><animate attributeName="cy" values="326;292" dur="1.6s" begin="${-i * 0.5}s" repeatCount="indefinite"/></circle>`).join('')) + XL(20, 120, 'Wasserstoff', 160, 170, '1013 hPa', 1)
       : `<rect x="122" y="176" width="16" height="190" rx="2" fill="${cl}" stroke="#5a6070"/>`;
     m += `<rect x="382" y="176" width="16" height="190" rx="2" fill="${cr}" stroke="#5a6070"/>`;
     if (br) m += `<path d="M170 330V214H350V330" fill="none" stroke="#e8eef8" stroke-opacity=".35" stroke-width="22" stroke-linejoin="round"/><path d="M170 330V214H350V330" fill="none" stroke="#d6e6ff" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="2 4"/>`;
     if (o.mess === 'M') { m += XMOTOR(260, 92, ok && an) + XKABEL(`M130 176V140H248V116`, '#2f6fd6') + XKABEL(`M390 176V140H272V116`, '#e0463b'); if (br && an) m += XELEKTR('M130 176V140H248V116', 4, 2) + XELEKTR('M272 116V140H390V176', 4, 2); }
+    else if (o.mKnopf && !mv) m += XMULTI(220, 20, '– – –', 'V');
     else m += XMULTI(220, 20, MI(U.toFixed(2).replace('.', ',')), 'V') + XKABEL(`M130 ${l === 'H' ? 150 : 176}V146H242V124`, '#2f6fd6') + XKABEL(`M390 176V146H278V124`, '#e0463b');
     m += `<text x="130" y="412" font-size="13" fill="#dfe6f5" text-anchor="middle">${nl} | ${ll}</text><text x="390" y="412" font-size="13" fill="#dfe6f5" text-anchor="middle">${nr} | ${lr}</text>` + (br ? `<text x="260" y="206" font-size="11" fill="#aeb8d0" text-anchor="middle">Salzbrücke</text>` : '');
     G.innerHTML = m; };
+  if (o.mKnopf) sbtn(ctx, 'Messgerät anschließen', b => { mv = !mv; b.textContent = mv ? 'Messgerät abklemmen' : 'Messgerät anschließen'; draw(); ctx.cap(mv ? `Das Messgerät zeigt ${o.U.toFixed(2).replace('.', ',')} V.` : ''); });
   if (o.brKnopf) sbtn(ctx, br ? 'Salzbrücke heraus' : 'Salzbrücke einsetzen', b => { br = !br; b.textContent = br ? 'Salzbrücke heraus' : 'Salzbrücke einsetzen'; draw(); ctx.cap(br ? `Mit Salzbrücke: ${o.U.toFixed(2).replace('.', ',')} V.` : 'Ohne Salzbrücke: 0 V, der Stromkreis ist unterbrochen.'); });
   if (o.wahl) o.wahl.forEach(([k, U]) => sbtn(ctx, HZ[k][0], () => { r = k; o.U = U; draw(); ctx.cap(`${HZ[k][0]} gegen die Wasserstoff-Halbzelle: ${MI(U.toFixed(2).replace('.', ','))} V. ${U < 0 ? 'Das Metall ist der Minuspol.' : 'Das Metall ist der Pluspol.'}`); }));
   if (o.mess === 'M') sbtn(ctx, 'Motor anschließen', b => { an = !an; b.textContent = an ? 'Motor abklemmen' : 'Motor anschließen'; draw(); ctx.cap(an ? 'Blau: Elektronen im Draht. Sie fließen vom Zink zum Kupfer.' : ''); });
@@ -1895,9 +1901,11 @@ const TST = {
 };
 function schrank(ctx, keys, P = PRB) {
   const n = P.length, d = n > 1 ? 95 : 0, x0 = n > 1 ? 70 : 260, s = XBILD(ctx, 'Reagenzgläser mit ' + P.map(p => p[0].replace('|', '')).join(', '), 150, 290), bad = xg(s, ''), G = xg(s, ''); let key = null, ph = 0, gen = 0;
-  xg(s, XRGST(x0, n, d));
-  const draw = () => { const T = key && TST[key];
-    bad.innerHTML = T && T[1] && ph === 2 ? XBECHER(x0 - 50, 300, (n - 1) * d + 100, 94, 0.7, '#7fb0ff', 0.18) : '';
+  const rk = xg(s, XRGST(x0, n, d));
+  /* heißes Wasserbad: Becherglas auf der Heizplatte, Gläser im Drahthalter */
+  const draw = () => { const T = key && TST[key], heiss = T && T[1] && ph === 2; rk.style.display = heiss ? 'none' : '';
+    bad.innerHTML = heiss ? `<rect x="${x0 - 62}" y="380" width="${(n - 1) * d + 124}" height="14" rx="3" fill="#4a5060" stroke="#8a93a6"/><path d="M${x0 - 52} 387H${x0 + (n - 1) * d + 52}" stroke="#ff6a2a" stroke-width="3" stroke-dasharray="8 4"/>` + XBECHER(x0 - 50, 288, (n - 1) * d + 100, 92, 0.7, '#7fb0ff', 0.18)
+      + `<path d="M${x0 - 44} 300H${x0 + (n - 1) * d + 44}" stroke="#c8ccd6" stroke-width="3"/>` + P.map((_, i) => `<path d="M${x0 + i * d - 24} 300v-16M${x0 + i * d + 24} 300v-16" stroke="#c8ccd6" stroke-width="2"/>`).join('') + `<text x="${x0 + (n - 1) * d + 70}" y="376" font-size="11" fill="#aeb8d0">Heizplatte</text>` : '';
     G.innerHTML = P.map(([nm, c], i) => { const x = x0 + i * d, [col, op, bc, sp] = T ? T[2](c, ph) : ['#e8eef8', 0.3];
       return XRG(x, 220, 172, 40, T ? 0.5 : 0.3, col, op, bc ? 0.12 : 0, bc) + (sp ? `<path d="M${x - 18} 300V372a18 18 0 0 0 36 0V300" fill="none" stroke="#e3e8f2" stroke-width="5" opacity=".9"/>` : '')
         + nm.split('|').map((t, k) => `<text x="${x}" y="${416 + k * 14}" font-size="12.5" fill="#dfe6f5" text-anchor="middle">${t}</text>`).join(''); }).join('')
@@ -1939,7 +1947,7 @@ const ALLCOURSE = [
         how: 'Schalte die Röhre ein und stelle das Prisma in den Strahl.',
         scene: ctx => {
           const s = board(ctx, 420, 220, 'Leuchtröhre mit Wasserstoff, Prisma und Schirm'), G = sv('g', {}); s.append(G); let an = false, pr = false;
-          const L = [[656, 112], [486, 146], [434, 160], [410, 168]];
+          const L = [[656, 124], [486, 150], [434, 162], [410, 170]]; /* alle Farben zur Prismenbasis (nach unten) abgelenkt, Rot am wenigsten */
           const draw = () => { G.innerHTML = '';
             G.append(sv('rect', { x: 30, y: 60, width: 24, height: 110, rx: 12, fill: an ? '#ff7ac8' : 'none', opacity: an ? 0.8 : 1, stroke: '#d4dcf0', 'stroke-width': 2 }), sv('rect', { x: 36, y: 48, width: 12, height: 14, fill: '#8a93a6' }), sv('rect', { x: 36, y: 168, width: 12, height: 14, fill: '#8a93a6' }));
             tx(G, 42, 204, 'Wasserstoff', 'sm');
@@ -1948,7 +1956,7 @@ const ALLCOURSE = [
             if (!an) return;
             G.append(sv('path', { d: `M56 115H${pr ? 178 : 330}`, stroke: '#ff9ad6', 'stroke-width': 6, opacity: 0.55 }));
             if (!pr) G.append(sv('rect', { x: 332, y: 106, width: 56, height: 18, fill: '#ff9ad6' }));
-            else L.forEach(([l, y]) => G.append(sv('path', { d: `M178 115L214 ${116 + (y - 112) * 0.3}L330 ${y}`, stroke: WLC(l), 'stroke-width': 2.4, fill: 'none', opacity: 0.85 }), sv('rect', { x: 332, y: y - 3, width: 56, height: 6, fill: WLC(l) })));
+            else L.forEach(([l, y]) => G.append(sv('path', { d: `M178 115L214 ${117 + (y - 112) * 0.3}L330 ${y}`, stroke: WLC(l), 'stroke-width': 2.4, fill: 'none', opacity: 0.85 }), sv('rect', { x: 332, y: y - 3, width: 56, height: 6, fill: WLC(l) })));
             ctx.cap(!pr ? 'Ohne Prisma: ein rosa Fleck.' : 'Vier scharfe Linien, dazwischen ist es dunkel.'); };
           sbtn(ctx, 'Röhre ein', b => { an = !an; b.textContent = an ? 'Röhre aus' : 'Röhre ein'; draw(); });
           sbtn(ctx, 'Prisma hinein', b => { pr = !pr; b.textContent = pr ? 'Prisma heraus' : 'Prisma hinein'; draw(); }); draw(); return s;
@@ -1966,7 +1974,7 @@ const ALLCOURSE = [
           s.append(sv('rect', { x: 20, y: 40, width: 380, height: 60, fill: '#05070f', stroke: '#3a4a80' }));
           for (let l = 400; l <= 700; l += 50) { s.append(sv('line', { x1: X(l), y1: 100, x2: X(l), y2: 106, stroke: '#9fb0d8' })); tx(s, X(l), 120, l, 'dim sm'); } tx(s, 400, 138, 'λ in nm', 'dim sm', 'end');
           const out = tx(s, 210, 28, 'Tippe auf eine Linie.', 'sm');
-          [656, 486, 434, 410].forEach(l => { const r = sv('rect', { x: X(l) - 2, y: 40, width: 4, height: 60, fill: WLC(l) }), hit = sv('rect', { x: X(l) - 9, y: 36, width: 18, height: 68, fill: 'transparent' }); s.append(r, hit);
+          [656, 486, 434, 410].forEach(l => { const r = sv('rect', { x: X(l) - 2, y: 40, width: 4, height: 60, fill: WLC(l) }), hit = sv('rect', { x: X(l) - 15, y: 30, width: 30, height: 80, fill: 'transparent' }); s.append(r, hit);
             tap(hit, () => { out.textContent = `λ = ${l} nm: E = ${String((1240 / l).toFixed(2)).replace('.', ',')} eV`; ctx.cap('Energie eines Lichtteilchens: E = 1240 eV·nm geteilt durch λ.'); }, `Linie bei ${l} nm`); });
           return s;
         },
@@ -2056,7 +2064,7 @@ const ALLCOURSE = [
       },
       {
         id: 'ati', pts: 2,
-        q: 'Einem Magnesiumatom werden die Elektronen nacheinander entrissen. Nach dem wievielten Elektron steigt die nötige Energie sprunghaft an?',
+        q: 'Einem Magnesiumatom werden die Elektronen nacheinander entrissen. Wie viele Elektronen lassen sich leicht entfernen, bevor die nötige Energie sprunghaft ansteigt?',
         how: 'Entferne die Elektronen nacheinander.',
         scene: ctx => {
           const s = board(ctx, 420, 240, 'Ionisierungsenergien des Magnesiums als Balken'), G = sv('g', {}); s.append(G); const W = [7.6, 15, 80, 109, 141], Y = e => 200 - Math.log10(e) / Math.log10(200) * 180; let k = 0;
@@ -2064,7 +2072,7 @@ const ALLCOURSE = [
           const draw = () => { G.innerHTML = ''; for (let i = 0; i < k; i++) { G.append(sv('rect', { x: 70 + i * 64, y: Y(W[i]), width: 44, height: 200 - Y(W[i]), fill: '#7fb0ff' })); tx(G, 92 + i * 64, Y(W[i]) - 6, String(W[i]).replace('.', ','), 'sm'); tx(G, 92 + i * 64, 218, `${i + 1}.`, 'dim sm'); } };
           sbtn(ctx, 'Nächstes Elektron', () => { k = k >= 5 ? 1 : k + 1; draw(); ctx.cap(`${k}. Elektron: ${String(W[k - 1]).replace('.', ',')} eV`); }); draw(); return s;
         },
-        ui: Task.num({ sym: 'nach dem', post: '. Elektron', v: 2, tol: 0, nopm: true, diag: v => v === 3 ? 'Das dritte ist bereits das erste schwer zu entfernende.' : null,
+        ui: Task.num({ sym: 'leicht entfernbare Elektronen', v: 2, tol: 0, nopm: true, diag: v => v === 3 ? 'Das dritte ist bereits das erste schwer zu entfernende.' : null,
           ok: 'Magnesium hat zwei Außenelektronen. Das dritte stammt aus einer inneren, voll besetzten Schale, die viel näher am Kern liegt. Die Sprünge zeigen den Schalenbau der Hülle.' })
       },
       {
@@ -2087,7 +2095,7 @@ const ALLCOURSE = [
       },
       {
         id: 'at5', pts: 2,
-        q: 'Die 2p-Unterstufe hat drei Orbitale. Jedes fasst höchstens zwei Elektronen. Die Elektronen besetzen erst jedes Orbital einzeln, dann paaren sie sich. Warum lässt sich einem Sauerstoffatom leichter ein Elektron entreißen als einem Stickstoffatom?',
+        q: 'Die 2p-Unterstufe hat drei Orbitale. Ein Orbital ist ein Raumbereich, in dem sich höchstens zwei Elektronen aufhalten; im Schema steht es als Kästchen. Die Elektronen besetzen erst jedes Orbital einzeln, dann paaren sie sich. Warum lässt sich einem Sauerstoffatom leichter ein Elektron entreißen als einem Stickstoffatom?',
         how: 'Fülle die 2p-Kästchen von Bor bis Neon.',
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Besetzung der 2p-Orbitale von Bor bis Neon'), G = sv('g', {}); s.append(G); let Z = 5;
@@ -2140,12 +2148,12 @@ const ALLCOURSE = [
         how: 'Tippe auf ein Kästchen im Schema.',
         scene: ctx => {
           const s = board(ctx, 420, 220, 'Energieschema der Schalen 1 bis 3 mit ihren Orbitalen'), NM = ['s', 'p', 'd'], P = [['1s', 1, 0, 60, 186], ['2s', 2, 0, 60, 138], ['2p', 2, 1, 130, 124], ['3s', 3, 0, 60, 84], ['3p', 3, 1, 130, 70], ['3d', 3, 2, 240, 56]];
-          const mk = sv('rect', { width: 26, height: 26, fill: 'rgba(255,197,46,.2)', stroke: '#ffc52e', 'stroke-width': 2, opacity: 0 });
+          const mk = sv('rect', { width: 26, height: 26, fill: 'rgba(255,197,46,.2)', stroke: '#ffc52e', 'stroke-width': 2, opacity: 0, style: 'pointer-events:none' });
           P.forEach(([u, n, l, x, y]) => { tx(s, x - 6, y + 18, u, 'sm', 'end'); for (let i = 0; i <= 2 * l; i++) { const r = sv('rect', { x: x + i * 26, y, width: 26, height: 26, fill: 'transparent', stroke: '#d4dcf0', 'stroke-width': 1.6 }); s.append(r);
             tap(r, () => { mk.setAttribute('x', x + i * 26); mk.setAttribute('y', y); mk.setAttribute('opacity', 1); ctx.cap(`n = ${n}, l = ${l} (${NM[l]}), m = ${MI(i - l)}. In diesem Orbital höchstens zwei Elektronen: Spin +½ und −½.`); }, `Orbital ${u}, m = ${i - l}`); } });
           s.append(mk); return s;
         },
-        ui: Task.match({ pairs: [['Hauptquantenzahl n', 'Schale'], ['Nebenquantenzahl l', 'Unterstufe s, p, d, f'], ['Magnetquantenzahl m', 'einzelnes Orbital der Unterstufe'], ['Spinquantenzahl s', 'eine der zwei Spineinstellungen']],
+        ui: Task.match({ pairs: [['Hauptquantenzahl n', 'Schale'], ['Nebenquantenzahl l', 'Unterstufe s, p, d, f'], ['Magnetquantenzahl m', 'einzelnes Orbital der Unterstufe'], ['Spinquantenzahl mₛ (+½ oder −½)', 'eine der zwei Spineinstellungen']],
           ok: 'Schale, Unterstufe, Orbital, Spin: Kein Elektron eines Atoms stimmt mit einem anderen in allen vier Quantenzahlen überein.' })
       },
       {
@@ -2240,8 +2248,9 @@ const ALLCOURSE = [
         how: 'Fahre die Pfeile Unterstufe für Unterstufe nach.',
         scene: ctx => {
           const s = board(ctx, 420, 250, 'Merkschema für die Reihenfolge der Unterstufen'), R = [['1s'], ['2s', '2p'], ['3s', '3p', '3d'], ['4s', '4p', '4d', '4f'], ['5s', '5p', '5d', '5f'], ['6s', '6p'], ['7s']], X = l => 40 + l * 56, Y = n => 22 + (n - 1) * 30, C = {};
-          R.forEach((row, i) => row.forEach((u, l) => { const t = tx(s, X(l), Y(i + 1) + 5, u, 'sm'); C[u] = t; }));
-          for (let k = 1; k <= 7; k++) { const cells = []; for (let l = 3; l >= 0; l--) { const n = k - l; if (n >= l + 1 && n <= 7 && R[n - 1][l]) cells.push([X(l), Y(n)]); } if (cells.length > 1) { const [a, b] = [cells[0], cells[cells.length - 1]]; const x1 = a[0] + 16, y1 = a[1] - 10, x2 = b[0] - 14, y2 = b[1] + 12, L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L; s.append(sv('path', { d: `M${x1} ${y1}L${x2} ${y2}M${x2 - 7 * ux - 4 * uy} ${y2 - 7 * uy + 4 * ux}L${x2} ${y2}L${x2 - 7 * ux + 4 * uy} ${y2 - 7 * uy - 4 * ux}`, stroke: '#7fb0ff', 'stroke-width': 1.4, fill: 'none', opacity: 0.6 })); } }
+          /* Pfeile zuerst (auch durch 1s und 2s), Beschriftungen mit dunklem Rand darüber, damit sie lesbar bleiben */
+          for (let k = 1; k <= 8; k++) { const cells = []; for (let l = 3; l >= 0; l--) { const n = k - l; if (n >= l + 1 && n <= 7 && R[n - 1][l]) cells.push([X(l), Y(n)]); } if (cells.length) { const [a, b] = [cells[0], cells[cells.length - 1]]; const x1 = a[0] + 18, y1 = a[1] - 12, x2 = b[0] - 16, y2 = b[1] + 14, L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L; s.append(sv('path', { d: `M${x1} ${y1}L${x2} ${y2}M${x2 - 7 * ux - 4 * uy} ${y2 - 7 * uy + 4 * ux}L${x2} ${y2}L${x2 - 7 * ux + 4 * uy} ${y2 - 7 * uy - 4 * ux}`, stroke: '#7fb0ff', 'stroke-width': 1.4, fill: 'none', opacity: 0.6 })); } }
+          R.forEach((row, i) => row.forEach((u, l) => { const t = tx(s, X(l), Y(i + 1) + 5, u, 'sm'); t.style.paintOrder = 'stroke'; t.style.stroke = '#0d1630'; t.style.strokeWidth = '5px'; C[u] = t; }));
           const ORD = ['1s', '2s', '2p', '3s', '3p', '4s', '3d', '4p', '5s', '4d', '5p', '6s', '4f', '5d', '6p', '7s'], KAP = { s: 2, p: 6, d: 10, f: 14 }, lst = tx(s, 410, 236, '', 'sm', 'end'); let k = 0;
           sbtn(ctx, 'Nächste Unterstufe', () => { if (k >= ORD.length) { k = 0; Object.values(C).forEach(t => t.setAttribute('class', 't sm')); }
             const u = ORD[k++]; C[u].setAttribute('class', 't sm y'); const z = ORD.slice(0, k).reduce((a, w) => a + KAP[w[1]], 0);
@@ -2270,7 +2279,7 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 250, 'Energieschema der Unterstufen 1s bis 4p mit Kästchen'), set = aufbau(ctx, s); let Z = 10;
           sbtn(ctx, '− Elektron', () => { if (Z > 1) set(--Z); }); sbtn(ctx, '+ Elektron', () => { if (Z < 36) set(++Z); }); set(Z); return s;
         },
-        ui: Task.num({ sym: 'ungepaart', v: 3, tol: 0, nopm: true, diag: v => v === 1 ? 'Die drei 3p-Elektronen verteilen sich erst auf drei Kästchen.' : v === 5 ? 'Die beiden 3s-Elektronen sind gepaart.' : null,
+        ui: Task.num({ sym: 'ungepaarte Elektronen', v: 3, tol: 0, nopm: true, diag: v => v === 1 ? 'Die drei 3p-Elektronen verteilen sich erst auf drei Kästchen.' : v === 5 ? 'Die beiden 3s-Elektronen sind gepaart.' : null,
           ok: 'Phosphor: [Ne] 3s² 3p³. Jedes der drei 3p-Orbitale hat ein Elektron. Darum bildet Phosphor wie Stickstoff oft drei Bindungen, zum Beispiel im PH₃.' })
       },
       {
@@ -2307,13 +2316,13 @@ const ALLCOURSE = [
           for (let r = 0; r < 2; r++) for (let i = 0; i < 14; i++) cell(X(5) + i * W, 150 + r * H, 'f');
           tx(s, X(5) - 4, 162, 'Lanthanoide', 'dim sm', 'end'); tx(s, X(5) - 4, 179, 'Actinoide', 'dim sm', 'end');
           [['Na', 1, 3], ['Ca', 2, 4], ['C', 14, 2], ['Cl', 17, 3], ['Fe', 8, 4], ['Cu', 11, 4]].forEach(([e, g, p]) => { const t = tx(s, X(g) + W / 2 - 1, Y(p) + 12, e, 'sm'); t.style.fontSize = '10px'; t.style.pointerEvents = 'none'; });
-          const u = tx(s, X(5) + 2 * W + W / 2 - 1, 150 + H + 12, 'U', 'sm'); u.style.fontSize = '10px'; u.style.pointerEvents = 'none';
+          const u = tx(s, X(5) + 3 * W + W / 2 - 1, 150 + 12, 'Nd', 'sm'); u.style.fontSize = '10px'; u.style.pointerEvents = 'none';
           const NAME = { s: 's-Block: zuletzt s besetzt, Gruppen 1 und 2 (und Helium)', p: 'p-Block: zuletzt p besetzt, Hauptgruppen III bis VIII', d: 'd-Block: zuletzt d besetzt, die Nebengruppen', f: 'f-Block: zuletzt f besetzt, Lanthanoide und Actinoide' };
           Object.keys(groups).forEach(b => groups[b].forEach(r => tap(r, () => { Object.keys(groups).forEach(c => groups[c].forEach(q => q.setAttribute('opacity', c === b ? 0.9 : 0.2))); ctx.cap(NAME[b]); }, b + '-Block')));
           return s;
         },
         ui: Task.classify({ cats: ['s-Block', 'p-Block', 'd-Block', 'f-Block'],
-          items: [{ t: 'Natrium: [Ne] 3s¹', a: 0 }, { t: 'Calcium: [Ar] 4s²', a: 0 }, { t: 'Chlor: [Ne] 3s² 3p⁵', a: 1 }, { t: 'Eisen: [Ar] 4s² 3d⁶', a: 2, fb: 'Nach 4s wird 3d besetzt.' }, { t: 'Uran: [Rn] 7s² 5f³ 6d¹', a: 3, fb: 'Kennzeichnend ist die f-Unterstufe; Uran ist ein Actinoid.' }],
+          items: [{ t: 'Natrium: [Ne] 3s¹', a: 0 }, { t: 'Calcium: [Ar] 4s²', a: 0 }, { t: 'Chlor: [Ne] 3s² 3p⁵', a: 1 }, { t: 'Eisen: [Ar] 4s² 3d⁶', a: 2, fb: 'Nach 4s wird 3d besetzt.' }, { t: 'Neodym: [Xe] 6s² 4f⁴', a: 3, fb: 'Nach 6s wird 4f besetzt; Neodym ist ein Lanthanoid.' }],
           ok: 's- und p-Block bilden die Hauptgruppen, der d-Block die Nebengruppen, der f-Block die Lanthanoide und Actinoide.' })
       },
       {
@@ -2392,7 +2401,7 @@ const ALLCOURSE = [
           sbtn(ctx, 'Salzsäure zugeben', b => { b.disabled = true; t = 0; ctx.cap('Es schäumt, Gas perlt durch das Kalkwasser. Es wird milchig trüb.'); }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Kohlenstoffdioxid', ok: 1 }, { t: 'Sauerstoff', fb: 'Sauerstoff weist man mit der Glimmspanprobe nach.' }, { t: 'Wasserstoff', fb: 'Wasserstoff zeigt sich mit der Knallgasprobe.' }],
-          ok: `${Z('CO₂ + Ca²⁺ + 2 OH⁻ → CaCO₃ + H₂O')}. Der weiße Niederschlag ist Calciumcarbonat. Zusammen mit dem Sprudeln ist Carbonat nachgewiesen.` })
+          ok: `${Z('CO₂ + Ca²⁺ + 2 OH⁻ → CaCO₃ + H₂O')}. Der weiße Niederschlag ist Calciumcarbonat. Zusammen mit dem Sprudeln ist Carbonat oder Hydrogencarbonat nachgewiesen.` })
       },
       {
         id: 'an2', pts: 2,
@@ -2459,7 +2468,7 @@ const ALLCOURSE = [
           ctx.add({ tick(dt) { if (an && t < 4) { t += dt; draw(); } } });
           sbtn(ctx, 'Erwärmen', b => { an = !an; if (an) t = 0; b.textContent = an ? 'Brenner aus' : 'Erwärmen'; draw(); ctx.cap(an ? 'Ein stechend riechendes Gas steigt auf, das Papier wird blau.' : ''); }); draw(); return s;
         },
-        ui: Task.slots({ html: 'NH₄⁺ + OH⁻ → [[0]] + [[1]]', chips: [C('NH₃', 'NH₃'), C('H₂O', 'H₂O'), C('N₂', 'N₂'), C('H₂', 'H₂')], want: [['NH₃', 'H₂O'], ['NH₃', 'H₂O']],
+        ui: Task.slots({ html: 'NH₄⁺ + OH⁻ → [[0]] + [[1]]', chips: [C('NH₃', 'NH₃'), C('H₂O', 'H₂O'), C('N₂', 'N₂'), C('H₂', 'H₂')], want: [['NH₃', 'H₂O'], ['NH₃', 'H₂O']], distinct: [[0, 1]],
           ok: 'Die Hydroxid-Ionen nehmen den Ammonium-Ionen ein Proton ab. Ammoniak entweicht und reagiert im feuchten Papier basisch. So ist Ammonium nachgewiesen.' })
       },
       {
@@ -2475,7 +2484,7 @@ const ALLCOURSE = [
           R.forEach(([n, w, i], k) => { const y = 92 + k * 24; t(100, y, n).setAttribute('text-anchor', 'start'); t(320, y, w).setAttribute('text-anchor', 'end'); const h = sv('rect', { x: 90, y: y - 16, width: 240, height: 22, fill: 'transparent' }); s.append(h); tap(h, () => ctx.cap(i), n); });
           return s;
         },
-        ui: Task.match({ pairs: [['Hydrogencarbonat', 'Säure zugeben: Gas trübt Kalkwasser'], ['Chlorid', 'Silbernitrat: weißer Niederschlag'], ['Ammonium', 'Natronlauge, erwärmen: Gas bläut feuchtes Indikatorpapier'], ['Oxonium', 'Universalindikator färbt sich rot']],
+        ui: Task.match({ pairs: [['Hydrogencarbonat', 'Säure zugeben: Gas trübt Kalkwasser'], ['Chlorid', 'Silbernitrat: weißer Niederschlag'], ['Ammonium', 'Natronlauge, erwärmen: Gas bläut feuchtes Indikatorpapier'], ['Oxonium', 'Universalindikator zeigt pH unter 7']],
           ok: 'Jeder Nachweis braucht seine Blindproben. Dann lassen sich Angaben auf Produkten selbst überprüfen.' })
       },
       {
@@ -2595,7 +2604,7 @@ const ALLCOURSE = [
         q: 'Zur Summenformel C₂H₆O passen zwei Moleküle: Ethanol CH₃–CH₂–OH und Dimethylether CH₃–O–CH₃. Eine Probe X reagiert mit Natrium unter Gasentwicklung. Welcher Stoff ist X?' + HW('Natrium reagiert mit einem H-Atom, das an ein O-Atom gebunden ist, zu Wasserstoff.'),
         how: 'Gib je ein Stück Natrium in beide Flüssigkeiten.',
         scene: ctx => reihe(ctx, 'Zwei Reagenzgläser: Probe X und Diethylether, jeweils mit einem Stück Natrium', [['Probe X', ''], ['Diethylether', 'Ether, ohne OH']],
-          [['Natrium zugeben', i => i ? ['#e8eef8', 0.3, '#c8ccd6'] : ['#e8eef8', 0.3, '#c8ccd6', 1], 'Links steigen Gasbläschen auf, rechts liegt das Natrium unverändert.']]),
+          [['Natrium zugeben', i => i ? ['#e8eef8', 0.3, '#c8ccd6'] : ['#e8eef8', 0.3, '#c8ccd6', 1], 'Links steigen Gasbläschen auf, rechts liegt das Natrium unverändert. Zum Vergleich dient Diethylether, ein Ether wie Dimethylether; Dimethylether selbst ist bei Raumtemperatur ein Gas.']]),
         ui: Task.mc({ opts: [{ t: 'Ethanol, denn nur es hat ein H-Atom am O-Atom.', ok: 1 }, { t: 'Dimethylether, denn er hat ein O-Atom.', fb: 'Beide haben ein O-Atom. Entscheidend ist das H-Atom daran.' }, { t: 'Das lässt sich nicht entscheiden, die Summenformel ist gleich.', fb: 'Die Summenformel ist gleich, die Atomgruppen nicht. Darauf zielt der Test.' }],
           ok: `${Z('2 CH₃CH₂OH + 2 Na → 2 CH₃CH₂O⁻ Na⁺ + H₂')}. Ein Nachweis verrät die Atomgruppe und damit die Strukturformel.` })
       },
@@ -2612,8 +2621,8 @@ const ALLCOURSE = [
         q: 'Die Fehling-Probe fällt auch mit Traubenzucker positiv aus. Was bedeutet ein positiver Fehling-Test also?',
         how: 'Erwärme die drei Proben mit Fehling-Lösung.',
         scene: ctx => {
-          const s = XBILD(ctx, 'Drei Reagenzgläser mit Fehling-Lösung im Wasserbad: Propanal, Traubenzucker, Propanon', 150, 290), N = [['Propanal', 1], ['Traubenzucker', 1], ['Propanon', 0]], G = xg(s, ''); let k = 0, an = false;
-          const draw = () => { G.innerHTML = XBECHER(60, 300, 400, 94, 0.7, '#7fb0ff', 0.18) + N.map(([n, p], i) => { const x = 130 + i * 130; return XRG(x, 230, 150, 38, 0.45, p ? XMIX('#2a6fd8', '#b8401c', k) : '#2a6fd8', 0.85, p ? 0.1 * k : 0, '#b8401c') + `<text x="${x}" y="422" font-size="13" fill="#dfe6f5" text-anchor="middle">${n}</text>`; }).join(''); };
+          const s = XBILD(ctx, 'Drei Reagenzgläser mit Fehling-Lösung im Wasserbad auf der Heizplatte: Propanal, Traubenzucker, Propanon', 150, 290), N = [['Propanal', 1], ['Traubenzucker', 1], ['Propanon', 0]], G = xg(s, ''); let k = 0, an = false;
+          const draw = () => { G.innerHTML = `<rect x="48" y="380" width="424" height="14" rx="3" fill="#4a5060" stroke="#8a93a6"/><path d="M58 387H462" stroke="${an ? '#ff6a2a' : '#3a3f4c'}" stroke-width="3" stroke-dasharray="8 4"/>` + XBECHER(60, 288, 400, 92, 0.7, '#7fb0ff', 0.18) + `<path d="M80 300H440" stroke="#c8ccd6" stroke-width="3"/>` + N.map(([n, p], i) => { const x = 130 + i * 130; return XRG(x, 222, 150, 38, 0.45, p ? XMIX('#2a6fd8', '#b8401c', k) : '#2a6fd8', 0.85, p ? 0.1 * k : 0, '#b8401c') + `<text x="${x}" y="422" font-size="13" fill="#dfe6f5" text-anchor="middle">${n}</text>`; }).join(''); };
           ctx.add({ tick(dt) { if (an && k < 1) { k = Math.min(1, k + dt / 2.5); draw(); } } });
           sbtn(ctx, 'Wasserbad heizen', b => { an = !an; if (!an) k = 0; b.textContent = an ? 'Von vorn' : 'Wasserbad heizen'; draw(); ctx.cap(an ? 'Propanal und Traubenzucker färben sich ziegelrot.' : ''); }); draw(); return s;
         },
@@ -2634,7 +2643,7 @@ const ALLCOURSE = [
           const F = ['#fbe8f0', '#f6c8dc', '#ee9cc0', '#e070a0', '#c84a84'], W = [0, 10, 25, 50, 100];
           const draw = () => { G.innerHTML = ''; const t = licht ? 'sepia(.6) saturate(1.4)' : ''; F.forEach((c, i) => { G.append(sv('rect', { x: 150 + i * 50, y: 60, width: 40, height: 40, rx: 4, fill: c, style: `filter:${t}` })); tx(G, 170 + i * 50, 120, W[i], 'dim sm'); }); tx(G, 270, 140, 'Nitrat in mg/L', 'dim sm');
             G.append(sv('rect', { x: 60, y: 20, width: 20, height: 160, rx: 3, fill: '#f1f3f8' }), sv('rect', { x: 60, y: 140, width: 20, height: 20, fill: st ? '#e682b0' : '#f1f3f8', style: `filter:${t}` })); tx(G, 70, 196, licht ? 'Lampenlicht' : 'Tageslicht', 'dim sm'); };
-          sbtn(ctx, 'Eintauchen', () => { st = 1; draw(); ctx.cap('Das Feld liegt zwischen zwei Stufen der Skala.'); }); sbtn(ctx, 'Licht wechseln', () => { licht ^= 1; draw(); ctx.cap(licht ? 'Im gelblichen Lampenlicht sehen alle Farben anders aus.' : ''); }); draw(); return s;
+          sbtn(ctx, 'Eintauchen', b => { st = 1 - st; b.textContent = st ? 'Neuer Streifen' : 'Eintauchen'; draw(); ctx.cap(st ? 'Das Feld liegt zwischen zwei Stufen der Skala.' : ''); }); sbtn(ctx, 'Licht wechseln', () => { licht ^= 1; draw(); ctx.cap(licht ? 'Im gelblichen Lampenlicht sehen alle Farben anders aus.' : ''); }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Bei gutem Licht ablesen, mehrmals messen und die Werte vergleichen', ok: 1 }, { t: 'Einmal ablesen reicht, die Skala ist ja da.', fb: 'Das Feld liegt zwischen zwei Stufen, und das Licht verändert den Eindruck.' }, { t: 'Den höchsten Wert der Skala nehmen, sicher ist sicher.', fb: 'Damit wäre der Wert falsch, nur eben zu hoch.' }],
           ok: 'Jede Messung ist unsicher. Wiederholen, vergleichen und unter gleichen Bedingungen arbeiten macht ein Ergebnis verlässlich.' })
@@ -2687,7 +2696,7 @@ const ALLCOURSE = [
           s.append(M); return s;
         },
         ui: Task.classify({ cats: ['falsch positiv', 'falsch negativ'],
-          items: [{ t: 'Chlorid-Test nach Ansäuern mit Salzsäure', a: 0 }, { t: 'Fehling-Probe mit Fruchtzucker als Beleg für eine Aldehydgruppe', a: 0 }, { t: 'Chlorid unterhalb der Nachweisgrenze', a: 1 }, { t: 'Reagenz zu alt, es reagiert nicht mehr', a: 1 }],
+          items: [{ t: 'Chlorid-Test nach Ansäuern mit Salzsäure', a: 0 }, { t: 'Fruchtzucker hat keine Aldehydgruppe, färbt Fehling-Lösung aber trotzdem ziegelrot. Das Ergebnis wird als Aldehydgruppe gedeutet.', a: 0 }, { t: 'Chlorid unterhalb der Nachweisgrenze', a: 1 }, { t: 'Reagenz zu alt, es reagiert nicht mehr', a: 1 }],
           ok: 'Falsch positiv: Das Reagenz oder ein anderer Stoff täuscht einen Treffer vor. Falsch negativ: Der Test ist zu unempfindlich oder unbrauchbar. Blindproben decken beides auf.' })
       },
       {
@@ -2772,7 +2781,7 @@ const ALLCOURSE = [
           sbtn(ctx, 'Löschen', () => { G.innerHTML = ''; n = 0; ctx.cap(''); }); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Den Raum, in dem das Elektron mit 90 % Wahrscheinlichkeit anzutreffen ist', ok: 1 }, { t: 'Die Bahn, auf der das Elektron um den Kern kreist', fb: 'Eine Bahn gibt es nach der Unbestimmtheitsrelation nicht.' }, { t: 'Alle Orte, an denen das Elektron je sein kann', fb: 'Die Wolke endet nicht, sie wird nur dünner. Darum legt man eine Grenze fest.' }],
-          ok: 'Orbitale sind Lösungen der Wellenfunktion. Gezeichnet wird der Bereich, in dem sich das Elektron mit hoher Wahrscheinlichkeit aufhält; beim 1s-Orbital ist das eine Kugel.' })
+          ok: 'Orbitale sind die Wellenfunktionen des Elektrons im Atom. Gezeichnet wird der Bereich, in dem sich das Elektron mit hoher Wahrscheinlichkeit aufhält; beim 1s-Orbital ist das eine Kugel.' })
       },
       {
         id: 'bd4', pts: 2,
@@ -2781,10 +2790,10 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 240, 'Ein s-Orbital und die drei p-Orbitale an einem Koordinatenkreuz'), cx = 210, cy = 120, L = {};
           const ax = (x2, y2, t) => { s.append(sv('line', { x1: cx - (x2 - cx), y1: cy - (y2 - cy), x2, y2, stroke: '#9fb0d8', 'stroke-dasharray': '3 4' })); tx(s, x2 + (x2 - cx) * 0.08, y2 + (y2 - cy) * 0.08 + 4, t, 'dim sm'); };
-          ax(370, cy, 'x'); ax(cx, 12, 'z'); ax(cx - 110, cy + 80, 'y');
+          ax(370, cy, 'x'); ax(cx, 12, 'z'); ax(cx + 110, cy - 80, 'y'); /* rechtshändig: y zeigt nach hinten */
           const lobe = (k, ang, col) => { const g = L[k]; [0, Math.PI].forEach((d, i) => { const w = ang + d, r = 44; g.append(sv('ellipse', { cx: cx + r * Math.cos(w), cy: cy + r * Math.sin(w), rx: 42, ry: 20, transform: `rotate(${w * 180 / Math.PI} ${cx + r * Math.cos(w)} ${cy + r * Math.sin(w)})`, fill: i ? '#ff8a80' : col, opacity: 0.45, stroke: '#eef2fb', 'stroke-width': 1 })); }); };
           ['s', 'x', 'y', 'z'].forEach(k => { L[k] = sv('g', { opacity: 0, style: 'transition:opacity .4s' }); s.append(L[k]); });
-          L.s.append(sv('circle', { cx, cy, r: 34, fill: '#5fd17a', opacity: 0.45, stroke: '#eef2fb' })); lobe('x', 0, '#7fb0ff'); lobe('z', -Math.PI / 2, '#7fb0ff'); lobe('y', Math.atan2(80, -110), '#7fb0ff');
+          L.s.append(sv('circle', { cx, cy, r: 34, fill: '#5fd17a', opacity: 0.45, stroke: '#eef2fb' })); lobe('x', 0, '#7fb0ff'); lobe('z', -Math.PI / 2, '#7fb0ff'); lobe('y', Math.atan2(-80, 110), '#7fb0ff');
           [['s', 's-Orbital'], ['x', 'p-Orbital x'], ['y', 'p-Orbital y'], ['z', 'p-Orbital z']].forEach(([k, t]) => sbtn(ctx, t, () => { const on = L[k].getAttribute('opacity') === '0'; L[k].setAttribute('opacity', on ? 1 : 0); ctx.cap(on ? (k === 's' ? 'Das s-Orbital ist kugelförmig.' : `Das p-Orbital liegt entlang der ${k}-Achse; die beiden Hälften haben entgegengesetztes Vorzeichen von ψ.`) : ''); }));
           return s;
         },
@@ -2816,7 +2825,7 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 160, 'Zwei Kugeln, durch eine Feder verbunden'), G = sv('g', {}); s.append(G); let d = 140, v = 0;
           const draw = () => { G.innerHTML = ''; const x1 = 210 - d / 2, x2 = 210 + d / 2; let p = `M${x1 + 22} 80`; for (let i = 1; i < 12; i++) p += `L${x1 + 22 + (d - 44) * i / 12} ${i % 2 ? 66 : 94}`; p += `L${x2 - 22} 80`;
-            G.append(sv('path', { d: p, stroke: '#9fb0d8', 'stroke-width': 2, fill: 'none' }), sv('circle', { cx: x1, cy: 80, r: 22, fill: '#7fb0ff' }), sv('circle', { cx: x2, cy: 80, r: 22, fill: '#7fb0ff' }), sv('line', { x1: 140, y1: 130, x2: 280, y2: 130, stroke: '#ffc52e', 'stroke-dasharray': '4 3' })); tx(G, 210, 150, 'Ruhelage: 140', 'dim sm'); };
+            G.append(sv('path', { d: p, stroke: '#9fb0d8', 'stroke-width': 2, fill: 'none' }), sv('circle', { cx: x1, cy: 80, r: 22, fill: '#7fb0ff' }), sv('circle', { cx: x2, cy: 80, r: 22, fill: '#7fb0ff' }), sv('line', { x1: 140, y1: 130, x2: 280, y2: 130, stroke: '#ffc52e', 'stroke-dasharray': '4 3' })); tx(G, 210, 150, 'Ruhelage', 'dim sm'); };
           ctx.add({ tick(dt) { dt = Math.min(dt, 0.04); v += -(d - 140) * 30 * dt - v * 1.2 * dt; d += v * dt; draw(); } });
           sbtn(ctx, 'Zusammendrücken', () => { d = 80; v = 0; }); sbtn(ctx, 'Auseinanderziehen', () => { d = 220; v = 0; }); draw(); return s;
         },
@@ -2830,15 +2839,18 @@ const ALLCOURSE = [
         how: 'Verringere den Abstand der Atome.',
         scene: ctx => {
           const s = board(ctx, 420, 300, 'Zwei Wasserstoffatome nähern sich; darunter das Energieschema der Molekülorbitale'), A = sv('g', {}), D = sv('g', {}); s.append(A, D);
-          const set = d => { A.innerHTML = ''; D.innerHTML = ''; const x1 = 210 - d * 14, x2 = 210 + d * 14, nah = d <= 5;
+          const AB = [300, 150, 100, 74, 50, 30], EN = r => Math.round(436 * (1 - Math.exp(-0.0194 * (r - 74))) ** 2 - 436);
+          /* Abstand in pm, 0,8 px je pm; Orbitalkugel r = 40 px: Überlappung ab etwa 100 pm; Energie nach dem Morse-Potential (Bindungslänge 74 pm, Bindungsenergie 436 kJ/mol) */
+          const set = i => { A.innerHTML = ''; D.innerHTML = ''; const d = AB[i], x1 = 210 - d * 0.4, x2 = 210 + d * 0.4, nah = d <= 100, ov = Math.max(0, 80 - (x2 - x1));
             [x1, x2].forEach(x => A.append(sv('circle', { cx: x, cy: 70, r: 40, fill: '#7fb0ff', opacity: 0.35 }), sv('circle', { cx: x, cy: 70, r: 3, fill: '#ff8a80' })));
-            if (nah) A.append(sv('ellipse', { cx: 210, cy: 70, rx: 30, ry: 26, fill: '#ffc52e', opacity: 0.35 }));
+            if (ov > 0) A.append(sv('ellipse', { cx: 210, cy: 70, rx: ov / 2, ry: Math.min(34, 10 + ov * 0.5), fill: '#ffc52e', opacity: 0.45 }));
+            tx(A, 210, 128, 'Energie: ' + (EN(d) > 0 ? '+' : '−') + Math.abs(EN(d)) + ' kJ/mol', EN(d) > 0 ? 'r sm' : 'sm');
             tx(D, 40, 150, 'E', 'dim sm'); D.append(sv('path', { d: 'M46 286V146', stroke: '#9fb0d8', 'stroke-width': 1.4 }));
             kast(D, 70, 210, 1, nah ? 0 : 1, 'H'); kast(D, 324, 210, 1, nah ? 0 : 1); tx(D, 380, 228, 'H', 'sm');
             kast(D, 197, 250, 1, nah ? 2 : 0, ''); kast(D, 197, 166, 1, 0, ''); tx(D, 240, 268, 'σ', 'sm', 'start'); tx(D, 240, 184, 'σ*', 'sm', 'start');
             [[96, 223, 197, 263], [324, 223, 223, 263], [96, 223, 197, 179], [324, 223, 223, 179]].forEach(([a, b, c, e]) => D.append(sv('line', { x1: a, y1: b, x2: c, y2: e, stroke: '#9fb0d8', 'stroke-dasharray': '3 3' })));
-            ctx.cap(nah ? 'Die Orbitale überlappen. Beide Elektronen besetzen das bindende σ-Orbital mit Elektronendichte zwischen den Kernen.' : 'Getrennte Atome: je ein Elektron im 1s-Orbital.'); };
-          slider(ctx, { label: 'Abstand', min: 3, max: 9, step: 1, value: 9, fmt: v => v * 10 + ' pm', on: v => set(v) }); set(9); return s;
+            ctx.cap(d >= 150 ? 'Die Orbitale berühren sich noch nicht: je ein Elektron im 1s-Orbital jedes Atoms.' : d === 100 ? 'Die Orbitale beginnen zu überlappen. Beide Elektronen gehen in das bindende σ-Orbital, die Energie sinkt.' : d === 74 ? 'Bindungslänge 74 pm: Hier ist die Energie am niedrigsten. Beide Elektronen besetzen σ, die Elektronendichte liegt zwischen den Kernen.' : d === 50 ? 'Noch näher: Die Kerne stoßen sich stärker ab, die Energie steigt wieder.' : 'Viel zu nah: Die Abstoßung der Kerne überwiegt, die Energie liegt über der getrennter Atome.'); };
+          slider(ctx, { label: 'Abstand', min: 0, max: 5, step: 1, value: 0, fmt: i => AB[i] + ' pm', on: v => set(v) }); set(0); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Beide Elektronen sitzen im bindenden Orbital und haben weniger Energie als vorher.', ok: 1 }, { t: 'Die Elektronen sitzen im antibindenden Orbital.', fb: 'σ* liegt höher und bleibt bei H₂ leer.' }, { t: 'Die beiden Kerne ziehen sich an.', fb: 'Kerne stoßen sich ab. Zusammengehalten werden sie von den Elektronen zwischen ihnen.' }],
           ok: 'Das besetzte Orbital mit der höchsten Energie heißt HOMO, das unbesetzte mit der niedrigsten LUMO. Beim H₂ ist σ das HOMO und σ* das LUMO.' })
@@ -2851,7 +2863,7 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 220, 'Energieschema der Molekülorbitale aus zwei 1s-Orbitalen'), G = sv('g', {}); s.append(G);
           const set = (nm, a, b) => { G.innerHTML = ''; kast(G, 197, 170, 1, a, ''); kast(G, 197, 70, 1, b, ''); tx(G, 240, 188, 'σ', 'sm', 'start'); tx(G, 240, 88, 'σ*', 'sm', 'start'); tx(G, 90, 120, nm, 'y big');
             tx(G, 330, 120, `BO = ${FRT(a - b)}`, 'sm'); ctx.cap(`${nm}: ${a} bindende, ${b} antibindende Elektronen.`); };
-          const FRT = n => n % 2 ? `${n}/2` : String(n / 2);
+          const FRT = n => n % 2 ? (n === 1 ? '½' : `${(n - 1) / 2}½`) : String(n / 2);
           sbtn(ctx, 'H₂', () => set('H₂', 2, 0)); sbtn(ctx, 'He₂⁺', () => set('He₂⁺', 2, 1)); sbtn(ctx, 'He₂', () => set('He₂', 2, 2)); set('H₂', 2, 0); return s;
         },
         ui: Task.num({ sym: 'Bindungsordnung', v: 0, tol: 0, nopm: true, diag: v => v === 1 ? 'Bei He₂ sind vier Elektronen unterzubringen: zwei davon antibindend.' : v === 2 ? 'Zähle die antibindenden Elektronen ab.' : null,
@@ -2868,7 +2880,7 @@ const ALLCOURSE = [
           ['x', 'z', 'y'].forEach(k => { L[k] = sv('g', { opacity: 0, style: 'transition:opacity .4s' }); s.append(L[k]); });
           L.x.append(el(x1 - 36, cy, 30, 15, 0, '#ff8a80'), el(x2 + 36, cy, 30, 15, 0, '#ff8a80'), el(210, cy, 34, 18, 0, '#ffc52e'));
           L.z.append(el(210, cy - 42, 82, 16, 0, '#7fb0ff'), el(210, cy + 42, 82, 16, 0, '#ff8a80'));
-          L.y.append(el(185, cy + 22, 80, 13, -28, '#5fd17a'), el(235, cy - 22, 80, 13, -28, '#c39bff'));
+          L.y.append(el(196, cy + 24, 80, 10, 0, '#5fd17a'), el(224, cy - 24, 80, 10, 0, '#c39bff')); /* vor und hinter der Achse: parallel zur Achse, schräg versetzt */
           [x1, x2].forEach(x => { s.append(sv('circle', { cx: x, cy, r: 13, fill: '#7fb0ff' })); tx(s, x, cy + 5, 'N', 'sm'); });
           const T = { x: 'σ-Bindung: Überlappung auf der Kernverbindungsachse.', z: 'π-Bindung: seitliche Überlappung ober- und unterhalb der Achse.', y: 'Noch eine π-Bindung: seitliche Überlappung vor und hinter der Achse.' };
           [['x', 'in Achsenrichtung'], ['z', 'seitlich, oben und unten'], ['y', 'seitlich, vorn und hinten']].forEach(([k, t]) => sbtn(ctx, t, () => { const on = L[k].getAttribute('opacity') === '0'; L[k].setAttribute('opacity', on ? 1 : 0); ctx.cap(on ? T[k] : ''); }));
@@ -2917,9 +2929,10 @@ const ALLCOURSE = [
         how: 'Binde zwei, drei oder vier Ballons zusammen.',
         scene: ctx => {
           const s = board(ctx, 420, 230, 'Zusammengebundene Luftballons'), G = sv('g', {}); s.append(G);
-          const set = n => { G.innerHTML = ''; const R = { 2: [[0, 0, 1], [180, 0, 1]], 3: [[-90, 0, 1], [30, 0, 1], [150, 0, 1]], 4: [[-90, 0, 1], [30, 25, 0.8], [150, 25, 0.8], [90, -40, 0.65]] }[n];
-            R.slice().sort((a, b) => b[1] - a[1]).forEach(([w, z, k]) => { const a = w * Math.PI / 180, L = 70 * k, x = 210 + L * Math.cos(a), y = 120 + L * Math.sin(a); G.append(sv('ellipse', { cx: x, cy: y, rx: 44 * k + 6, ry: 30 * k + 4, transform: `rotate(${w} ${x} ${y})`, fill: ['#ff8a80', '#7fb0ff', '#5fd17a', '#ffc52e'][R.indexOf(R.find(r => r[0] === w))], opacity: 0.85, stroke: '#0b1022' })); });
-            G.append(sv('circle', { cx: 210, cy: 120, r: 5, fill: '#eef2fb' })); ctx.cap(n === 4 ? 'Ein Ballon zeigt nach vorn aus dem Bild heraus.' : ''); };
+          /* [Winkel, Tiefe (positiv = hinten), Abstand, Halbachse längs, Halbachse quer]; der vordere Ballon zeigt auf den Betrachter: kurz, aber voll groß */
+          const set = n => { G.innerHTML = ''; const R = { 2: [[0, 0, 70, 50, 34], [180, 0, 70, 50, 34]], 3: [[-90, 0, 64, 50, 34], [30, 0, 64, 50, 34], [150, 0, 64, 50, 34]], 4: [[-90, 0, 60, 48, 33], [30, 25, 56, 44, 31], [150, 25, 56, 44, 31], [90, -40, 30, 38, 37]] }[n];
+            R.slice().sort((a, b) => b[1] - a[1]).forEach(([w, z, L, rx, ry]) => { const a = w * Math.PI / 180, x = 210 + L * Math.cos(a), y = 124 + L * Math.sin(a); G.append(sv('ellipse', { cx: x, cy: y, rx, ry, transform: `rotate(${w} ${x} ${y})`, fill: ['#ff8a80', '#7fb0ff', '#5fd17a', '#ffc52e'][R.findIndex(r => r[0] === w)], opacity: 0.85, stroke: '#0b1022' })); });
+            G.append(sv('circle', { cx: 210, cy: 124, r: 5, fill: '#eef2fb' })); ctx.cap(n === 4 ? 'Ein Ballon zeigt nach vorn aus dem Bild heraus.' : ''); };
           slider(ctx, { label: 'Ballons', min: 2, max: 4, step: 1, value: 2, on: set }); set(2); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Räumlich, zu den Ecken eines Tetraeders', ok: 1 }, { t: 'Flach, wie ein Kreuz in einer Ebene', fb: 'Im Raum kommen sie noch weiter auseinander als in einer Ebene.' }, { t: 'Alle nebeneinander in eine Richtung', fb: 'Sie stoßen sich ab und verteilen sich.' }],
@@ -2946,12 +2959,18 @@ const ALLCOURSE = [
         q: 'Im Ethen mischt jedes C-Atom das 2s-Orbital nur mit zwei der drei 2p-Orbitale zu drei sp²-Hybridorbitalen. Was geschieht mit dem dritten p-Orbital?',
         how: 'Zeige die p-Orbitale und lass sie überlappen.',
         scene: ctx => {
-          const s = board(ctx, 420, 220, 'Ethenmolekül mit σ-Gerüst; senkrecht dazu je ein p-Orbital an den C-Atomen'), G = sv('g', {}); s.append(G); let st = 0;
-          const A = [[170, 120, 'C'], [250, 120, 'C'], [130, 97, 'H'], [130, 143, 'H'], [290, 97, 'H'], [290, 143, 'H']];
-          const draw = () => { G.innerHTML = '';
-            if (st === 1) [170, 250].forEach(x => [-1, 1].forEach(d => G.append(sv('ellipse', { cx: x, cy: 120 + d * 32, rx: 12, ry: 26, fill: d < 0 ? '#7fb0ff' : '#ff8a80', opacity: 0.45, stroke: '#eef2fb', 'stroke-width': 0.8 }))));
-            if (st === 2) [-1, 1].forEach(d => G.append(sv('ellipse', { cx: 210, cy: 120 + d * 32, rx: 64, ry: 20, fill: d < 0 ? '#7fb0ff' : '#ff8a80', opacity: 0.45, stroke: '#eef2fb', 'stroke-width': 0.8 })));
-            strukt(G, A, [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5]]); tx(G, 210, 210, ['σ-Gerüst: alle Atome in einer Ebene, Winkel 120°', 'An jedem C-Atom ein p-Orbital senkrecht zur Ebene', 'Seitliche Überlappung: π-Bindung'][st], 'sm');
+          const s = board(ctx, 420, 220, 'Ethenmolekül in einer flach liegenden Ebene, schräg von oben gesehen; senkrecht dazu je ein p-Orbital an den C-Atomen'), G = sv('g', {}); s.append(G); let st = 0;
+          /* Molekülebene liegt flach (Blick schräg von oben): P(x, z) projiziert, H im 120°-Winkel; p-Orbitale stehen senkrecht auf der Ebene */
+          const P = (x, z) => [x + 0.3 * z, 128 - 0.4 * z];
+          const A = [[...P(170, 0), 'C'], [...P(250, 0), 'C'], [...P(125, 78), 'H'], [...P(125, -78), 'H'], [...P(295, 78), 'H'], [...P(295, -78), 'H']];
+          const ebene = () => G.append(sv('path', { d: 'M' + [P(90, -100), P(330, -100), P(330, 100), P(90, 100)].map(q => q.join(' ')).join('L') + 'Z', fill: '#5aa2ff', opacity: 0.1, stroke: '#5aa2ff', 'stroke-opacity': 0.4, 'stroke-dasharray': '4 3' }));
+          const keule = (cx, cy, rx, ry, d) => G.append(sv('ellipse', { cx, cy: cy + d * (ry + 4), rx, ry, fill: d < 0 ? '#7fb0ff' : '#ff8a80', opacity: 0.5, stroke: '#eef2fb', 'stroke-width': 0.8 }));
+          const draw = () => { G.innerHTML = ''; ebene();
+            if (st === 1) [170, 250].forEach(x => keule(x, 128, 9, 30, 1));
+            if (st === 2) keule(210, 128, 58, 22, 1);
+            strukt(G, A, [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5]]);
+            if (st === 1) [170, 250].forEach(x => keule(x, 128, 9, 30, -1));
+            if (st === 2) keule(210, 128, 58, 22, -1); tx(G, 210, 210, ['σ-Gerüst: alle Atome in einer Ebene, Winkel 120°', 'An jedem C-Atom ein p-Orbital senkrecht zur Ebene', 'Seitliche Überlappung: π-Bindung'][st], 'sm');
             ctx.cap(st === 2 ? 'σ und π zusammen ergeben die C=C-Doppelbindung.' : ''); };
           sbtn(ctx, 'p-Orbitale zeigen', b => { st = (st + 1) % 3; b.textContent = ['p-Orbitale zeigen', 'π-Bindung bilden', 'nur σ-Gerüst'][st]; draw(); }); draw(); return s;
         },
@@ -2964,11 +2983,13 @@ const ALLCOURSE = [
         how: 'Wähle ein Molekül.',
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Strukturformeln von Methan, Ethen und Ethin mit Bindungswinkel'), G = sv('g', {}); s.append(G);
-          const D = { Methan: [[[210, 100, 'C', 'y'], [210, 40, 'H'], [160, 130, 'H'], [262, 130, 'H'], [236, 150, 'H']], [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1]], 'räumlich, Tetraeder'],
+          const D = { Methan: [[[210, 96, 'C', 'y'], [161, 61, 'H'], [259, 61, 'H'], [182, 152, 'H'], [244, 150, 'H']], [[0, 1, 1], [0, 2, 1]], 'räumlich, Tetraeder: Keil nach vorn, gestrichelt nach hinten'],
             Ethen: [[[180, 100, 'C', 'y'], [240, 100, 'C', 'y'], [150, 48, 'H'], [150, 152, 'H'], [270, 48, 'H'], [270, 152, 'H']], [[0, 1, 2], [0, 2, 1], [0, 3, 1], [1, 4, 1], [1, 5, 1]], 'alle Atome in einer Ebene'],
             Ethin: [[[180, 100, 'C', 'y'], [240, 100, 'C', 'y'], [120, 100, 'H'], [300, 100, 'H']], [[0, 1, 3], [0, 2, 1], [1, 3, 1]], 'alle Atome auf einer Geraden'] };
-          Object.keys(D).forEach(k => sbtn(ctx, k, () => { G.innerHTML = ''; strukt(G, D[k][0], D[k][1]); tx(G, 210, 188, D[k][2], 'dim sm'); }));
-          G.innerHTML = ''; strukt(G, D.Methan[0], D.Methan[1]); tx(G, 210, 188, D.Methan[2], 'dim sm'); return s;
+          const keil = () => { G.append(sv('path', { d: 'M213 104L247 142L239 146Z', fill: '#d4dcf0' }));
+            for (let i = 1; i <= 6; i++) { const t = i / 7, x = 207 - 22 * t, y = 104 + 40 * t, w = 1 + 5 * t; G.append(sv('line', { x1: x - w, y1: y - w * 0.5, x2: x + w, y2: y + w * 0.5, stroke: '#d4dcf0', 'stroke-width': 1.4 })); } };
+          const zeig = k => { G.innerHTML = ''; strukt(G, D[k][0], D[k][1]); if (k === 'Methan') keil(); tx(G, 210, 188, D[k][2], 'dim sm'); };
+          Object.keys(D).forEach(k => sbtn(ctx, k, () => zeig(k))); zeig('Methan'); return s;
         },
         ui: Task.match({ pairs: [['sp³, wie im Methan', '109,5°'], ['sp², wie im Ethen', '120°'], ['sp, wie im Ethin', '180°']],
           ok: 'Die Hybridorbitale weichen einander so weit wie möglich aus, genau wie die Ballons. Die nicht hybridisierten p-Orbitale stehen senkrecht dazu und bilden die π-Bindungen.' })
@@ -2996,7 +3017,7 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 220, 'Zwei C-Atome mit p-Orbitalen; eine Hälfte wird gedreht'), G = sv('g', {}); s.append(G); let dop = true, w = 0;
           const draw = () => { G.innerHTML = ''; const c = Math.cos(w * Math.PI / 180); G.append(sv('line', { x1: 160, y1: 110, x2: 260, y2: 110, stroke: '#d4dcf0', 'stroke-width': 3 }), sv('circle', { cx: 160, cy: 110, r: 12, fill: '#5a5e68' }), sv('circle', { cx: 260, cy: 110, r: 12, fill: '#5a5e68' }));
-            if (dop) { G.append(sv('ellipse', { cx: 160, cy: 72, rx: 12, ry: 30, fill: '#7fb0ff', opacity: 0.5 }), sv('ellipse', { cx: 160, cy: 148, rx: 12, ry: 30, fill: '#7fb0ff', opacity: 0.5 }), sv('ellipse', { cx: 260, cy: 110 - 38 * c, rx: 12 + 18 * (1 - Math.abs(c)), ry: Math.max(12, 30 * Math.abs(c)), fill: '#7fb0ff', opacity: 0.5 }), sv('ellipse', { cx: 260, cy: 110 + 38 * c, rx: 12 + 18 * (1 - Math.abs(c)), ry: Math.max(12, 30 * Math.abs(c)), fill: '#7fb0ff', opacity: 0.5 }));
+            if (dop) { G.append(sv('ellipse', { cx: 160, cy: 72, rx: 12, ry: 30, fill: '#7fb0ff', opacity: 0.5 }), sv('ellipse', { cx: 160, cy: 148, rx: 12, ry: 30, fill: '#7fb0ff', opacity: 0.5 }), sv('ellipse', { cx: 260, cy: 110 - 38 * c, rx: 12, ry: Math.max(12, 30 * Math.abs(c)), fill: '#7fb0ff', opacity: 0.5 }), sv('ellipse', { cx: 260, cy: 110 + 38 * c, rx: 12, ry: Math.max(12, 30 * Math.abs(c)), fill: '#7fb0ff', opacity: 0.5 }));
               if (Math.abs(c) > 0.3) G.append(sv('path', { d: `M160 ${72 - 20}C200 ${60 - 10 * c} 220 ${60 - 10 * c} 260 ${110 - 58 * c}M160 ${148 + 20}C200 ${160 + 10 * c} 220 ${160 + 10 * c} 260 ${110 + 58 * c}`, stroke: '#ffc52e', 'stroke-width': 2, fill: 'none', opacity: Math.abs(c) })); }
             tx(G, 210, 206, dop ? (Math.abs(c) > 0.3 ? 'π-Bindung: die p-Orbitale überlappen seitlich' : 'keine Überlappung: π-Bindung gebrochen') : 'Einfachbindung: Drehung ohne Hindernis', dop && Math.abs(c) <= 0.3 ? 'r sm' : 'sm'); };
           slider(ctx, { label: 'Drehung', min: 0, max: 90, step: 15, value: 0, fmt: v => v + '°', on: v => { w = v; draw(); } });
@@ -3029,7 +3050,7 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 260, 'Drei Kohlenstoffketten mit Doppelbindungen'), G = sv('g', {}); s.append(G); let on = false;
           const M = [['Buta-1,3-dien', 4, [0, 2], []], ['Penta-1,4-dien', 5, [0, 3], []], ['Propadien', 3, [0, 1], [1]]];
-          const draw = () => { G.innerHTML = ''; M.forEach(([n, k, d, sp], r) => { const y0 = 50 + r * 80, P = [...Array(k)].map((_, i) => [140 + i * 44, y0 + (i % 2 ? -12 : 12)]);
+          const draw = () => { G.innerHTML = ''; M.forEach(([n, k, d, sp], r) => { const y0 = 50 + r * 80, P = [...Array(k)].map((_, i) => [140 + i * 44, y0 + (sp.length ? 0 : i % 2 ? -12 : 12)]); /* Propadien: mittleres C sp-hybridisiert, C=C=C linear (180°) */
               for (let i = 0; i < k - 1; i++) strukt(G, [[...P[i], ''], [...P[i + 1], '']], [[0, 1, d.includes(i) ? 2 : 1]]);
               P.forEach(([x, y], i) => { G.append(sv('circle', { cx: x, cy: y, r: 3.5, fill: '#d4dcf0' })); const p2 = d.includes(i) || d.includes(i - 1);
                 if (on && p2) { if (sp.includes(i)) G.append(sv('ellipse', { cx: x, cy: y - 16, rx: 6, ry: 12, fill: '#7fb0ff', opacity: 0.5 }), sv('ellipse', { cx: x, cy: y + 16, rx: 6, ry: 12, fill: '#ff8a80', opacity: 0.5 }), sv('circle', { cx: x + 2, cy: y + 2, r: 8, fill: '#5fd17a', opacity: 0.5 }));
@@ -3089,15 +3110,17 @@ const ALLCOURSE = [
         q: 'Drei Stoffe werden fest und als Schmelze auf elektrische Leitfähigkeit geprüft. Ordne sie ihrem Bindungstyp zu.',
         how: 'Prüfe die Stoffe mit dem Leitfähigkeitsprüfer.',
         scene: ctx => {
-          const s = XBILD(ctx, 'Leitfähigkeitsprüfer: Netzgerät, Lämpchen und zwei Elektroden in einem Tiegel', 120, 320), G = xg(s, '');
+          const s = XBILD(ctx, 'Leitfähigkeitsprüfer: Netzgerät, Lämpchen und zwei Elektroden in einem Tiegel im Tiegelofen', 120, 324), G = xg(s, '');
           const ST = { Cu: ['Kupfer', 1, 1, '#c8743a'], NaCl: ['Kochsalz', 0, 1, '#f1f3f8'], Z: ['Zucker', 0, 0, '#f6efe0'] }; let k = 'Cu', fl = false;
           const draw = () => { const [n, f, sch, col] = ST[k], an = fl ? sch : f;
             G.innerHTML = XNETZ(20, 270, '6,0', an ? '0,30' : '0,00', 1) + XKABEL('M60 362V388H190V280H240V292', '#3a6fd8') + XKABEL('M130 362V250H254', '#d83a3a') + XKABEL('M286 250H360V292', '#d83a3a')
               + `<circle cx="270" cy="250" r="16" fill="${an ? '#ffe680' : '#2a3048'}" stroke="#d6e6ff" stroke-width="1.5"/><path d="M262 254q8 -12 16 0" stroke="${an ? '#fff2b0' : '#8a93a6'}" fill="none" stroke-width="1.5"/>` + (an ? `<circle cx="270" cy="250" r="30" fill="#ffe680" opacity=".25"/>` : '')
               + `<path d="M200 330h200l-12 56H212Z" fill="#e8e1d6" stroke="#b9b0a0"/>` + (fl ? `<path d="M212 340h176l-8 40H220Z" fill="${col}" opacity=".85"/><path d="M216 340h168" stroke="#ff9a3a" stroke-width="3" opacity=".7"/>` : `<rect x="250" y="346" width="100" height="30" rx="3" fill="${col}"/>`)
-              + XELEK(240, 292, 368) + XELEK(360, 292, 368) + XL(430, 310, 'Tiegel', 392, 340) + XL(330, 200, 'Lämpchen', 282, 240, '', 1)
-              + `<text x="300" y="410" font-size="13" fill="#dfe6f5" text-anchor="middle">${n}${fl ? ', geschmolzen' : ', fest'}</text>`;
-            ctx.cap(`${n} ${fl ? 'als Schmelze' : 'fest'}: Das Lämpchen ${an ? 'leuchtet' : 'bleibt dunkel'}.`); };
+              + XELEK(240, 292, 368) + XELEK(360, 292, 368)
+              + `<path d="M188 366h224v34H188Z" fill="#6b5a4a" stroke="#8a93a6"/><path d="M196 392h208" stroke="${fl ? '#ff6a2a' : '#4a3a30'}" stroke-width="4" stroke-dasharray="10 4"/>` + (fl ? `<path d="M196 392h208" stroke="#ffb060" stroke-width="10" opacity=".25"/>` : '')
+              + XL(430, 310, 'Tiegel', 392, 340) + XL(330, 200, 'Lämpchen', 282, 240, '', 1) + XL(450, 400, 'Tiegelofen', 412, 384, 'bis 1200 °C')
+              + `<text x="300" y="424" font-size="13" fill="#dfe6f5" text-anchor="middle">${n}${fl ? ', geschmolzen' : ', fest'}</text>`;
+            ctx.cap(`${n} ${fl ? 'als Schmelze' : 'fest'}: Das Lämpchen ${an ? 'leuchtet' : 'bleibt dunkel'}.` + (fl ? ` Der Tiegelofen heizt über die Schmelztemperatur (${{ Cu: '1085', NaCl: '801', Z: 'Zucker zersetzt sich ab 186' }[k]} °C).` : '')); };
           Object.keys(ST).forEach(c => sbtn(ctx, ST[c][0], () => { k = c; draw(); }));
           sbtn(ctx, 'Schmelzen', b => { fl = !fl; b.textContent = fl ? 'Fest' : 'Schmelzen'; draw(); }); draw(); return s;
         },
@@ -3134,7 +3157,7 @@ const ALLCOURSE = [
               tx(G, x, 176, n, 'sm'); tx(G, x, 194, `Sdp. ${MI(sd)} °C`, 'dim sm'); tx(G, x, 30, T < sm ? 'fest' : T < sd ? 'flüssig' : 'gasförmig', 'y sm'); }); };
           slider(ctx, { label: 'Temperatur', min: -170, max: 80, step: 10, value: 20, fmt: v => MI(v) + ' °C', on: set }); set(20); return s;
         },
-        ui: Task.match({ pairs: [['Methan, Sdp. −162 °C', 'nur London-Kräfte'], ['Chlormethan, Sdp. −24 °C', 'Dipol-Dipol-Kräfte'], ['Methanol, Sdp. 65 °C', 'Wasserstoffbrücken']],
+        ui: Task.match({ pairs: [['Methan, Sdp. −162 °C', 'nur Van-der-Waals-Kräfte'], ['Chlormethan, Sdp. −24 °C', 'Dipol-Dipol-Kräfte'], ['Methanol, Sdp. 65 °C', 'Wasserstoffbrücken']],
           ok: 'Je stärker die Anziehung zwischen den Molekülen, desto höher die Siedetemperatur. Wasserstoffbrücken bilden sich nur, wenn H an O, N oder F gebunden ist.' })
       },
       {
@@ -3165,8 +3188,8 @@ const ALLCOURSE = [
             ctx.cap(on ? 'Am Na⁺ zeigt die O-Seite (δ−) zum Ion, am Cl⁻ die H-Seite (δ+).' : 'Ionengitter: Na⁺ und Cl⁻ im Wechsel.'); };
           sbtn(ctx, 'Wasser zugeben', b => { on = !on; b.textContent = on ? 'Salzgitter' : 'Wasser zugeben'; draw(); }); draw(); return s;
         },
-        ui: Task.mc({ opts: [{ t: 'Ion-Dipol-Kräfte: Die Wassermoleküle richten sich mit dem passenden Pol zum Ion aus.', ok: 1 }, { t: 'Elektronenpaarbindungen zwischen Ion und Wasser', fb: 'Es entstehen keine neuen Bindungen. Die Ionen werden nur umhüllt.' }, { t: 'London-Kräfte', fb: 'Die Anziehung zwischen geladenem Ion und polarem Molekül ist viel stärker.' }],
-          ok: 'Die Ionen werden hydratisiert. Die dabei frei werdende Energie wiegt die Gitterenergie auf, deshalb löst sich das Salz.' })
+        ui: Task.mc({ opts: [{ t: 'Ion-Dipol-Kräfte: Die Wassermoleküle richten sich mit dem passenden Pol zum Ion aus.', ok: 1 }, { t: 'Elektronenpaarbindungen zwischen Ion und Wasser', fb: 'Es entstehen keine neuen Bindungen. Die Ionen werden nur umhüllt.' }, { t: 'Van-der-Waals-Kräfte', fb: 'Die Anziehung zwischen geladenem Ion und polarem Molekül ist viel stärker.' }],
+          ok: 'Jedes Ion wird von einer Hydrathülle umgeben. Die dabei frei werdende Energie wiegt die Gitterenergie auf, also die Energie, die das Ionengitter zusammenhält. Deshalb löst sich das Salz.' })
       },
       {
         id: 'bel', pts: 2,
@@ -3242,7 +3265,7 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 230, 'Entstehungsdauer verschiedener Rohstoffe auf einer logarithmischen Zeitachse'), X = j => 120 + Math.log10(j) / 9 * 280;
           s.append(sv('path', { d: 'M120 200H400', stroke: '#9fb0d8', 'stroke-width': 1.4 })); [[1, '1 Jahr'], [1e3, '1000 Jahre'], [1e6, '1 Mio.'], [1e9, '1 Mrd.']].forEach(([j, t]) => { s.append(sv('line', { x1: X(j), y1: 196, x2: X(j), y2: 204, stroke: '#9fb0d8' })); tx(s, X(j), 220, t, 'dim sm'); });
           const R = [['Rapsöl', 1, 'Raps wächst in einem Jahr.'], ['Biogas', 1, 'Aus Gülle und Pflanzenresten, in Wochen bis Monaten.'], ['Holz', 50, 'Ein Baum wächst einige Jahrzehnte.'], ['Erdgas', 1e8, 'Entstand über viele Millionen Jahre aus Meeresorganismen.'], ['Erdöl', 1e8, 'Entstand über viele Millionen Jahre aus Plankton.'], ['Kohle', 3e8, 'Entstand vor etwa 300 Millionen Jahren aus Pflanzen.']];
-          R.forEach(([n, j, t], i) => { const y = 22 + i * 29, b = sv('rect', { x: 120, y: y - 12, width: Math.max(6, X(j) - 120), height: 16, rx: 3, fill: j > 1e5 ? '#5b6788' : '#5fd17a', opacity: 0.75 }); s.append(b); tx(s, 112, y + 1, n, 'sm', 'end'); tap(b, () => ctx.cap(t), n); });
+          R.forEach(([n, j, t], i) => { const y = 22 + i * 29, b = sv('rect', { x: 120, y: y - 12, width: Math.max(6, X(j) - 120), height: 16, rx: 3, fill: j > 1e5 ? '#5b6788' : '#5fd17a', opacity: 0.75 }); s.append(b); tx(s, 112, y + 1, n, 'sm', 'end'); const z = sv('rect', { x: 0, y: y - 14, width: 420, height: 28, fill: 'transparent' }); s.append(z); tap(z, () => ctx.cap(t), n); }); /* ganze Zeile antippbar */
           return s;
         },
         ui: Task.classify({ cats: ['fossil', 'nachwachsend'],
@@ -3256,10 +3279,11 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = XBILD(ctx, 'Destillationsturm mit Böden, darunter der Röhrenofen', 0, 440), G = xg(s, ''), M = sv('rect', { x: 190, width: 140, height: 50, rx: 6, fill: 'none', stroke: '#ffc52e', 'stroke-width': 3, opacity: 0 });
           const F = [['Gas', 'unter 30 °C', 'Heizgas, Flüssiggas'], ['Benzin', '30 bis 180 °C', 'Kraftstoff, Rohstoff für Kunststoffe'], ['Kerosin', '180 bis 250 °C', 'Flugzeugtreibstoff'], ['Diesel und Heizöl', '250 bis 350 °C', 'Kraftstoff, Heizung'], ['Rückstand', 'über 350 °C', 'Schmieröl, Bitumen für Straßen']];
-          G.innerHTML = `<rect x="200" y="30" width="120" height="290" rx="20" fill="url(#x-ru)" stroke="#8a93a6"/>` + F.map((f, i) => `<path d="M206 ${80 + i * 56}H314" stroke="#6b7590" stroke-width="3"/><path d="M320 ${66 + i * 56}H372" stroke="#8a93a6" stroke-width="6"/><text x="380" y="${70 + i * 56}" font-size="12.5" fill="#dfe6f5">${f[0]}</text>`).join('')
-            + `<rect x="60" y="300" width="90" height="70" rx="6" fill="#5a3a30" stroke="#8a93a6"/><path d="M150 330H200" stroke="#8a93a6" stroke-width="8"/><path d="M80 370q10 -24 20 0q10 -24 20 0" fill="#ff9a3a"/><text x="105" y="292" font-size="12" fill="#aeb8d0" text-anchor="middle">Röhrenofen</text><text x="105" y="390" font-size="12" fill="#aeb8d0" text-anchor="middle">Erdöl, etwa 400 °C</text>`
+          const Y = i => i < 4 ? 66 + i * 56 : 372; /* Abzug der Fraktionen; der Rückstand wird unten aus dem Sumpf abgezogen */
+          G.innerHTML = `<rect x="200" y="30" width="120" height="364" rx="20" fill="url(#x-ru)" stroke="#8a93a6"/><path d="M190 394H330" stroke="#8a93a6" stroke-width="4"/>` + F.map((f, i) => (i < 4 ? `<path d="M206 ${80 + i * 56}H314" stroke="#6b7590" stroke-width="3"/>` : '') + `<path d="M320 ${Y(i)}H372" stroke="#8a93a6" stroke-width="6"/><text x="380" y="${Y(i) + 4}" font-size="12.5" fill="#dfe6f5">${f[0]}</text>`).join('')
+            + `<rect x="60" y="300" width="90" height="70" rx="6" fill="#5a3a30" stroke="#8a93a6"/><path d="M150 330H175V300H200" stroke="#8a93a6" stroke-width="8" fill="none"/><path d="M80 370q10 -24 20 0q10 -24 20 0" fill="#ff9a3a"/><text x="105" y="292" font-size="12" fill="#aeb8d0" text-anchor="middle">Röhrenofen</text><text x="105" y="390" font-size="12" fill="#aeb8d0" text-anchor="middle">Erdöl, etwa 400 °C</text>`
             + `<text x="260" y="22" font-size="12" fill="#aeb8d0" text-anchor="middle">kühl</text><text x="260" y="340" font-size="12" fill="#ff9a3a" text-anchor="middle">heiß</text>`;
-          s.append(M); F.forEach((f, i) => { const h = sv('rect', { x: 196, y: 52 + i * 56, width: 250, height: 50, fill: 'transparent' }); s.append(h); tap(h, () => { M.setAttribute('y', 52 + i * 56); M.setAttribute('opacity', 1); ctx.cap(`${f[0]}: siedet ${f[1]}. Verwendung: ${f[2]}.`); }, f[0]); });
+          s.append(M); F.forEach((f, i) => { const h = sv('rect', { x: 196, y: Y(i) - 14, width: 250, height: 50, fill: 'transparent' }); s.append(h); tap(h, () => { M.setAttribute('y', Y(i) - 14); M.setAttribute('opacity', 1); ctx.cap(`${f[0]}: siedet ${f[1]}. Verwendung: ${f[2]}.`); }, f[0]); });
           return s;
         },
         ui: Task.match({ pairs: [['ganz oben, kühl', 'Gas aus kurzen Molekülen'], ['Mitte oben', 'Benzin'], ['Mitte unten', 'Diesel und Heizöl'], ['ganz unten, heiß', 'Rückstand aus sehr langen Molekülen']],
@@ -3277,7 +3301,7 @@ const ALLCOURSE = [
           slider(ctx, { label: 'C-Atome', min: 1, max: 8, step: 1, value: 1, on: set }); set(1); return s;
         },
         ui: Task.num({ sym: 'C-Atome', v: 5, tol: 0, nopm: true, diag: v => v === 4 ? 'Butan siedet bei −1 °C. Bei 20 °C ist es also gasförmig.' : v === 6 ? 'Schon eines weniger reicht.' : null,
-          ok: 'Pentan siedet bei 36 °C, ist also bei 20 °C flüssig. Längere Ketten haben mehr Berührungsfläche, die London-Kräfte werden stärker.' })
+          ok: 'Pentan siedet bei 36 °C, ist also bei 20 °C flüssig. Längere Ketten haben mehr Berührungsfläche, die Van-der-Waals-Kräfte werden stärker.' })
       },
       {
         id: 'kwc', pts: 2,
@@ -3316,7 +3340,7 @@ const ALLCOURSE = [
         how: 'Schicke Überschussstrom durch die Anlage.',
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Power-to-Gas: Strom, Elektrolyse, Methanisierung, Gasnetz'), B = [[20, 'Ökostrom'], [120, 'Elektrolyse'], [220, 'Methanisierung'], [320, 'Gasnetz']], P = [];
-          B.forEach(([x, n], i) => { s.append(sv('rect', { x: x - 10, y: 70, width: 96, height: 50, rx: 8, fill: '#1c2850', stroke: '#7fb0ff' })); tx(s, x + 38, 100, n, 'sm').style.fontSize = '11.5px'; if (i) { const a = sv('path', { d: `M${x - 16} 95H${x - 11}M${x - 15} 90l4 5l-4 5`, stroke: '#9fb0d8', 'stroke-width': 2, fill: 'none' }); s.append(a); } });
+          B.forEach(([x, n], i) => { s.append(sv('rect', { x: x - 4, y: 70, width: 84, height: 50, rx: 8, fill: '#1c2850', stroke: '#7fb0ff' })); tx(s, x + 38, 100, n, 'sm').style.fontSize = '10.5px'; if (i) { const a = sv('path', { d: `M${x - 19} 95H${x - 8}M${x - 12} 90l5 5l-5 5`, stroke: '#9fb0d8', 'stroke-width': 2, fill: 'none' }); s.append(a); } });
           tx(s, 162, 150, '2 H₂O → 2 H₂ + O₂', 'dim sm'); tx(s, 262, 54, '+ CO₂', 'dim sm'); tx(s, 262, 170, '4 H₂ + CO₂ → CH₄ + 2 H₂O', 'dim sm');
           const lab = [tx(s, 113, 64, '', 'y sm'), tx(s, 213, 64, '', 'y sm'), tx(s, 313, 64, '', 'y sm')]; let on = false, t = 0;
           ctx.add({ tick(dt) { if (!on) return; t += dt; const k = Math.floor(t * 1.2) % 4; lab.forEach((l, i) => l.textContent = i < k ? ['Strom', 'H₂', 'CH₄'][i] : ''); } });
@@ -3381,27 +3405,27 @@ const ALLCOURSE = [
       },
       {
         id: 'enk', pts: 2,
-        q: 'Im Kalorimeter nahm das Wasser 8,4 kJ auf. Dabei verbrannten 0,28 g Ethanol. Wie viel Wärme liefert 1 g Ethanol?',
+        q: 'Im Kalorimeter nahm das Wasser 8,4 kJ auf. Dabei verbrannten 0,35 g Ethanol. Wie viel Wärme liefert 1 g Ethanol?',
         how: 'Wiege den Brenner vorher und nachher.',
         scene: ctx => {
           const s = XBILD(ctx, 'Spiritusbrenner auf einer Waage', 150, 290), G = xg(s, ''); let st = 0;
-          const draw = () => { G.innerHTML = XWAAGE(200, 0, st ? '52,12' : '52,40') + `<path d="M170 366V330h60v36z" fill="#cfe3ff" opacity=".4" stroke="#d6e6ff"/><rect x="194" y="316" width="12" height="16" fill="#8a93a6"/>` + (st === 1 ? `<path d="${flamePath(200, 316, 14, 46)}" fill="#6f8fff" opacity=".7"/>` : '') + XL(330, 280, 'Spiritusbrenner', 228, 340, 'mit Ethanol') + XL(330, 380, 'Waage', 260, 380, ''); };
-          sbtn(ctx, 'Vorher wiegen', () => { st = 0; draw(); ctx.cap('Vorher: 52,40 g'); }); sbtn(ctx, 'Brennen lassen', () => { st = 1; draw(); ctx.cap('Der Brenner erwärmt das Kalorimeter.'); }); sbtn(ctx, 'Nachher wiegen', () => { st = 2; draw(); ctx.cap('Nachher: 52,12 g'); }); draw(); return s;
+          const draw = () => { G.innerHTML = XWAAGE(200, 0, st === 2 ? '52,05' : st === 1 ? '– –,– –' : '52,40') + `<path d="M170 366V330h60v36z" fill="#cfe3ff" opacity=".4" stroke="#d6e6ff"/><rect x="194" y="316" width="12" height="16" fill="#8a93a6"/>` + (st === 1 ? `<path d="${flamePath(200, 316, 14, 46)}" fill="#6f8fff" opacity=".7"/>` : '') + XL(330, 280, 'Spiritusbrenner', 228, 340, 'mit Ethanol') + XL(330, 380, 'Waage', 260, 380, ''); };
+          sbtn(ctx, 'Vorher wiegen', () => { st = 0; draw(); ctx.cap('Vorher: 52,40 g'); }); sbtn(ctx, 'Brennen lassen', () => { st = 1; draw(); ctx.cap('Der Brenner erwärmt das Kalorimeter. Gewogen wird erst danach.'); }); sbtn(ctx, 'Nachher wiegen', () => { st = 2; draw(); ctx.cap('Nachher: 52,05 g'); }); draw(); return s;
         },
-        ui: Task.num({ sym: '<i>Q</i>', post: 'kJ/g', v: 30, tol: 0.5, nopm: true, diag: v => Math.abs(v - 2.35) < 0.1 ? 'Wärme durch Masse, nicht Masse durch Wärme.' : Math.abs(v - 8.4) < 0.1 ? 'Teile noch durch die verbrannte Masse.' : null,
-          ok: `${Z(`${FR('8,4 kJ', '0,28 g')} = 30 kJ/g`)}. Ein Teil der Wärme geht an die Luft verloren, darum liegt der Messwert meist etwas unter dem Tabellenwert.` })
+        ui: Task.num({ sym: '<i>Q</i>', post: 'kJ/g', v: 24, tol: 0.5, nopm: true, diag: v => Math.abs(v - 0.042) < 0.005 ? 'Wärme durch Masse, nicht Masse durch Wärme.' : Math.abs(v - 8.4) < 0.1 ? 'Teile noch durch die verbrannte Masse.' : null,
+          ok: `${Z(`${FR('8,4 kJ', '0,35 g')} = 24 kJ/g`)}. Ein Teil der Wärme geht an die Luft und an das Gefäß verloren, darum liegt der Messwert unter dem Tabellenwert von etwa 30 kJ/g.` })
       },
       {
         id: 'enm', pts: 2,
-        q: 'Ethanol C₂H₅OH hat die molare Masse 46 g/mol. Wie viel Wärme wird bei der Verbrennung von 1 mol Ethanol frei, wenn 1 g 30 kJ liefert?',
+        q: 'Ethanol C₂H₅OH hat die molare Masse 46 g/mol. Wie viel Wärme wird bei der Verbrennung von 1 mol Ethanol frei, wenn 1 g nach der Messung 24 kJ liefert?',
         how: 'Fülle 1 mol Ethanol ab.',
         scene: ctx => {
           const s = board(ctx, 420, 180, 'Gramm für Gramm wird Ethanol abgewogen'), G = sv('g', {}); s.append(G);
-          const set = m => { G.innerHTML = ''; G.append(sv('rect', { x: 40, y: 70, width: 340, height: 30, fill: '#2a3560' }), sv('rect', { x: 40, y: 70, width: 340 * m / 46, height: 30, fill: '#7fb0ff' })); tx(G, 210, 56, `${m} g Ethanol`, 'sm'); tx(G, 380, 124, '46 g = 1 mol', 'dim sm', 'end'); ctx.cap(m < 46 ? `${m} g liefern ${m * 30} kJ.` : 'Rechne selbst.'); };
+          const set = m => { G.innerHTML = ''; G.append(sv('rect', { x: 40, y: 70, width: 340, height: 30, fill: '#2a3560' }), sv('rect', { x: 40, y: 70, width: 340 * m / 46, height: 30, fill: '#7fb0ff' })); tx(G, 210, 56, `${m} g Ethanol`, 'sm'); tx(G, 380, 124, '46 g = 1 mol', 'dim sm', 'end'); ctx.cap(m < 46 ? `${m} g liefern ${m * 24} kJ.` : 'Rechne selbst.'); };
           slider(ctx, { label: 'Masse', min: 1, max: 46, step: 5, value: 1, fmt: v => v + ' g', on: set }); set(1); return s;
         },
-        ui: Task.num({ sym: '|Δ<i>H</i>|', post: 'kJ/mol', v: 1380, tol: 5, nopm: true, diag: v => Math.abs(v - 1.53) < 0.1 ? 'Malnehmen, nicht teilen: 46 g mal 30 kJ/g.' : null,
-          ok: `${Z('30 kJ/g · 46 g/mol = 1380 kJ/mol')}, also ΔH ≈ −1380 kJ/mol. Der Tabellenwert ist −1367 kJ/mol.` })
+        ui: Task.num({ sym: '|Δ<i>H</i>|', post: 'kJ/mol', v: 1104, tol: 5, nopm: true, diag: v => Math.abs(v - 1.92) < 0.1 ? 'Malnehmen, nicht teilen: 46 g mal 24 kJ/g.' : null,
+          ok: `${Z('24 kJ/g · 46 g/mol = 1104 kJ/mol')}, also ΔH ≈ −1100 kJ/mol; negativ, weil die Verbrennung Wärme abgibt. Der Tabellenwert ist −1367 kJ/mol: Rund ein Fünftel der Wärme ging bei der einfachen Messung verloren.` })
       },
       {
         id: 'en3', pts: 2,
@@ -3426,7 +3450,7 @@ const ALLCOURSE = [
         how: 'Vergleiche beide Wege.',
         scene: ctx => {
           const s = board(ctx, 420, 250, 'Energiediagramm: C + O₂, CO + ½ O₂ und CO₂'), Y = h => 30 + (-h) / 393.5 * 180, G = sv('g', {}); s.append(G);
-          [[0, 'C + O₂', 60], [-110.5, 'CO + ½ O₂', 220], [-393.5, 'CO₂', 60]].forEach(([h, n, x]) => { s.append(sv('line', { x1: x, y1: Y(h), x2: x + 140, y2: Y(h), stroke: '#d4dcf0', 'stroke-width': 3 })); tx(s, x + 70, h ? Y(h) + 20 : Y(h) - 8, n, 'sm'); });
+          [[0, 'C + O₂', 60, 300], [-110.5, 'CO + ½ O₂', 220, 140], [-393.5, 'CO₂', 60, 300]].forEach(([h, n, x, w]) => { s.append(sv('line', { x1: x, y1: Y(h), x2: x + w, y2: Y(h), stroke: '#d4dcf0', 'stroke-width': 3 })); tx(s, x + 70, h ? Y(h) + 20 : Y(h) - 8, n, 'sm'); });
           const ar = (x, h1, h2, col, t) => { G.append(sv('path', { d: `M${x} ${Y(h1) + 2}V${Y(h2) - 8}M${x - 6} ${Y(h2) - 14}L${x} ${Y(h2) - 2}L${x + 6} ${Y(h2) - 14}`, stroke: col, 'stroke-width': 2.4, fill: 'none' })); tx(G, x + 8, (Y(h1) + Y(h2)) / 2, t, 'sm', 'start'); };
           sbtn(ctx, 'direkter Weg', () => { G.innerHTML = ''; ar(90, 0, -393.5, '#ff8a80', '−393,5'); ctx.cap('Direkt: ΔH = −393,5 kJ/mol.'); });
           sbtn(ctx, 'Umweg', () => { G.innerHTML = ''; ar(90, 0, -393.5, '#ff8a80', '−393,5'); ar(250, 0, -110.5, '#7fb0ff', '−110,5'); ar(330, -110.5, -393.5, '#ffc52e', '?'); ctx.cap('Beide Wege führen vom selben Anfang zum selben Ende.'); });
@@ -3437,7 +3461,7 @@ const ALLCOURSE = [
       },
       {
         id: 'en5', pts: 2,
-        q: 'Mit Standardbildungsenthalpien berechnet man ΔH einer Reaktion: Summe der Produkte minus Summe der Edukte, jeweils mal Koeffizient. Elemente haben den Wert 0. Berechne ΔH für CH₄ + 2 O₂ → CO₂ + 2 H₂O(l).',
+        q: 'Die Standardbildungsenthalpie ist die Enthalpie für die Bildung von 1 mol eines Stoffes aus den Elementen. Mit ihr berechnet man ΔH einer Reaktion: Summe der Produkte minus Summe der Edukte, jeweils mal Koeffizient. Elemente haben den Wert 0. Berechne ΔH für CH₄ + 2 O₂ → CO₂ + 2 H₂O(l).',
         how: 'Tippe die Stoffe der Gleichung an.',
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Reaktionsgleichung der Methanverbrennung mit Standardbildungsenthalpien'), F = [['CH₄', 1, -75, 0], ['2 O₂', 2, 0, 0], ['CO₂', 1, -394, 1], ['2 H₂O(l)', 2, -286, 1]], used = new Set();
@@ -3460,11 +3484,12 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 262, 'Energiebilanz: Spalten der Bindungen in Methan und Sauerstoff, Bilden der Bindungen in CO₂ und Wasser'), G = sv('g', {}); s.append(G); let st = 0;
           const Y = e => 196 - e / 3500 * 150;
           const draw = () => { G.innerHTML = ''; G.append(sv('path', { d: 'M40 240V20', stroke: '#9fb0d8', 'stroke-width': 1.4 })); tx(G, 34, 16, 'E', 'dim sm');
-            const L = (x, e, t) => { G.append(sv('line', { x1: x, y1: Y(e), x2: x + 100, y2: Y(e), stroke: '#d4dcf0', 'stroke-width': 3 })); tx(G, x + 50, Y(e) - 8, t, 'sm'); };
-            L(60, 0, 'CH₄ + 2 O₂'); if (st >= 1) { L(160, 2648, 'einzelne Atome'); G.append(sv('path', { d: `M140 ${Y(0) - 4}L180 ${Y(2648) + 6}`, stroke: '#7fb0ff', 'stroke-width': 2.4 })); tx(G, 120, Y(1400), '+2648 kJ', 'b sm', 'end'); }
-            if (st >= 2) { L(280, -802, 'CO₂ + 2 H₂O(g)'); G.append(sv('path', { d: `M260 ${Y(2648) + 4}L300 ${Y(-802) - 6}`, stroke: '#ff8a80', 'stroke-width': 2.4 })); tx(G, 300, Y(1000), '−3450 kJ', 'r sm', 'start'); tx(G, 330, 254, 'ΔH ≈ −802 kJ/mol', 'y sm'); } };
+            const L = (x, e, t, u) => { G.append(sv('line', { x1: x, y1: Y(e), x2: x + 100, y2: Y(e), stroke: '#d4dcf0', 'stroke-width': 3 })); tx(G, x + 50, u ? Y(e) + 18 : Y(e) - 8, t, 'sm'); };
+            L(60, 0, 'CH₄ + 2 O₂'); if (st >= 1) { L(160, 2648, 'einzelne Atome'); G.append(sv('path', { d: `M140 ${Y(0) - 4}L180 ${Y(2648) + 6}`, stroke: '#7fb0ff', 'stroke-width': 2.4 })); spitze(G, 182, Y(2648) + 2, Math.atan2(Y(2648) - Y(0), 40), '#7fb0ff'); tx(G, 120, Y(1400), '+2648 kJ', 'b sm', 'end'); }
+            if (st >= 2) { L(280, -802, 'CO₂ + 2 H₂O(g)', 1); G.append(sv('path', { d: `M260 ${Y(2648) + 4}L298 ${Y(-802) - 6}`, stroke: '#ff8a80', 'stroke-width': 2.4 })); spitze(G, 300, Y(-802) - 2, Math.atan2(Y(-802) - Y(2648), 40), '#ff8a80'); tx(G, 300, Y(1000), '−3450 kJ', 'r sm', 'start');
+              G.append(sv('path', { d: `M396 ${Y(0)}V${Y(-802) - 8}`, stroke: '#ffc52e', 'stroke-width': 2, 'stroke-dasharray': '4 3' }), sv('path', { d: `M160 ${Y(0)}H396`, stroke: '#9fb0d8', 'stroke-dasharray': '2 4' })); spitze(G, 396, Y(-802) - 1, Math.PI / 2, '#ffc52e'); tx(G, 390, Y(-400), 'ΔH', 'y sm', 'end'); tx(G, 140, 244, 'ΔH ≈ −802 kJ/mol', 'y sm'); } };
           sbtn(ctx, 'Bindungen spalten', b => { st = (st + 1) % 3; b.textContent = ['Bindungen spalten', 'Neue Bindungen bilden', 'Von vorn'][st]; draw();
-            ctx.cap(['', 'Vier C–H- und zwei O=O-Bindungen spalten kostet 2648 kJ.', 'Zwei C=O- und vier O–H-Bindungen bilden setzt 3450 kJ frei.'][st]); }); draw(); return s;
+            ctx.cap(['', 'Vier C–H- und zwei O=O-Bindungen spalten kostet 2648 kJ.', 'Zwei C=O- und vier O–H-Bindungen bilden setzt 3450 kJ frei. Kondensiert das Wasser noch, kommen 2 · 44 kJ hinzu: −891 kJ/mol wie mit den Bildungsenthalpien.'][st]); }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Die Bindungen in CO₂ und H₂O sind stärker. Ihr Bilden setzt mehr Energie frei, als das Spalten kostet.', ok: 1 }, { t: 'Beim Spalten der Bindungen wird Energie frei.', fb: 'Spalten kostet immer Energie.' }, { t: 'Die Flamme liefert die Energie.', fb: 'Die Flamme ist die Folge der frei werdenden Energie, nicht ihre Quelle.' }],
           ok: 'CO₂ und H₂O sind energiearme Stoffe, Methan und Sauerstoff zusammen energiereich. Mittlere Bindungsenthalpien liefern so eine Abschätzung von ΔH.' })
@@ -3511,7 +3536,8 @@ const ALLCOURSE = [
           const s = XBILD(ctx, 'Zwei Reagenzgläser mit braunem Gemisch, eines unter einer Lampe, eines in einer dunklen Schachtel', 120, 320), G = xg(s, ''); let k = 0, an = false;
           const draw = () => { G.innerHTML = XRGST(150, 2, 220) + XRG(150, 220, 172, 40, 0.45, '#b07030', 0.8) + XRG(370, 220, 172, 40, 0.45, XMIX('#b07030', '#e8eef8', k), 0.8 - 0.5 * k)
               + `<rect x="96" y="200" width="108" height="194" rx="6" fill="#0b1022" opacity=".85"/><text x="150" y="190" font-size="12" fill="#aeb8d0" text-anchor="middle">dunkle Schachtel</text>`
-              + `<path d="M340 140h60l-10 -14h-40z" fill="#8a93a6"/>` + (an ? `<path d="M340 140L320 300H420L400 140Z" fill="#fff3b0" opacity=".08"/><circle cx="370" cy="144" r="8" fill="#fff8c0"/>` : '') + `<text x="370" y="120" font-size="12" fill="#aeb8d0" text-anchor="middle">Lampe</text>`; };
+              + `<rect x="440" y="384" width="76" height="10" rx="2" fill="url(#x-sth)"/><rect x="466" y="120" width="8" height="266" rx="3" fill="url(#x-st)"/><rect x="462" y="120" width="16" height="16" rx="2" fill="#3b4256" stroke="#8a93a6"/><rect x="368" y="125" width="96" height="6" rx="2" fill="url(#x-sth)"/>` + `<path d="M340 140h60l-10 -14h-40z" fill="#8a93a6"/>` + (an ? `<path d="M340 140L320 300H420L400 140Z" fill="#fff3b0" opacity=".08"/><circle cx="370" cy="144" r="8" fill="#fff8c0"/>` : '') + `<text x="320" y="136" font-size="12" fill="#aeb8d0" text-anchor="end">Lampe</text>`
+              + [150, 370].map(x => `<rect x="${x - 13}" y="208" width="26" height="18" rx="3" fill="#8a5a3a" stroke="#5a3a20"/>`).join(''); };
           ctx.add({ tick(dt) { if (an && k < 1) { k = Math.min(1, k + dt / 4); draw(); } } });
           sbtn(ctx, 'Lampe an', b => { an = !an; if (!an) k = 0; b.textContent = an ? 'Lampe aus, neu füllen' : 'Lampe an'; draw(); ctx.cap(an ? 'Im Licht wird die Lösung langsam heller.' : ''); }); draw(); return s;
         },
@@ -3521,7 +3547,7 @@ const ALLCOURSE = [
       /*@/ein*/
       {
         id: 'rm1', pts: 2,
-        q: 'Licht spaltet ein Chlormolekül. Jedes Chloratom behält eines der beiden Bindungselektronen. Wie heißen die entstehenden Teilchen?',
+        q: 'Licht spaltet ein Chlormolekül. Jedes Chloratom behält eines der beiden Bindungselektronen. Was kennzeichnet die entstehenden Teilchen?',
         how: 'Belichte das Molekül, vergleiche mit der anderen Spaltung.',
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Ein Chlormolekül mit bindendem Elektronenpaar wird gespalten'), G = sv('g', {}); s.append(G); let st = 0;
@@ -3533,8 +3559,8 @@ const ALLCOURSE = [
             tx(G, 210, 190, ['Cl–Cl: ein gemeinsames Elektronenpaar', 'Homolyse: symmetrische Spaltung', 'Heterolyse: ein Atom erhält beide Elektronen'][st], 'sm'); };
           sbtn(ctx, 'Belichten', b => { st = (st + 1) % 3; b.textContent = ['Belichten', 'Heterolyse zeigen', 'Von vorn'][st]; draw(); }); draw(); return s;
         },
-        ui: Task.mc({ opts: [{ t: 'Radikale', ok: 1 }, { t: 'Ionen', fb: 'Ionen entstehen bei der Heterolyse, wenn ein Atom beide Elektronen erhält.' }, { t: 'Moleküle', fb: 'Einzelne Chloratome sind keine Moleküle.' }],
-          ok: 'Homolyse liefert Radikale mit je einem ungepaarten Elektron, geschrieben Cl·. Radikale sind sehr reaktionsfreudig.' })
+        ui: Task.mc({ opts: [{ t: 'Sie sind ungeladen und haben je ein ungepaartes Elektron.', ok: 1 }, { t: 'Sie sind entgegengesetzt geladene Ionen.', fb: 'Ionen entstehen bei der Heterolyse, wenn ein Atom beide Elektronen erhält.' }, { t: 'Sie sind wieder Moleküle.', fb: 'Einzelne Chloratome sind keine Moleküle.' }],
+          ok: 'Teilchen mit einem ungepaarten Elektron heißen Radikale, geschrieben Cl·. Die Homolyse liefert Radikale. Sie sind sehr reaktionsfreudig.' })
       },
       {
         id: 'rm2', pts: 2,
@@ -3546,7 +3572,7 @@ const ALLCOURSE = [
           const draw = () => { G.innerHTML = ''; ST.forEach(([n, f], i) => { const on = i <= k; tx(G, 20, 34 + i * 36, n, on ? 'y sm' : 'dim sm', 'start'); tx(G, 110, 34 + i * 36, on ? f : '…', on ? 'sm' : 'dim sm', 'start'); }); if (k === 2) G.append(sv('path', { d: 'M400 106C420 90 420 60 400 52M404 60l-6 -8l10 -2', stroke: '#5fd17a', 'stroke-width': 2, fill: 'none' })); ctx.cap(k >= 0 ? ST[k][2] + (k === 2 ? ' Grün: Es startet wieder Kette 1.' : '') : ''); };
           sbtn(ctx, 'Nächster Schritt', b => { k = k >= 3 ? -1 : k + 1; b.textContent = k >= 3 ? 'Von vorn' : 'Nächster Schritt'; draw(); }); draw(); return s;
         },
-        ui: Task.slots({ keep: true, sym: false, html: 'Start: [[0]]<br>Kette: [[1]]<br>Kette: [[2]]<br>Abbruch: [[3]]', chips: [C('Cl₂ → 2 Cl·', 'Cl₂ → 2 Cl·'), C('Cl· + CH₄ → HCl + ·CH₃', 'Cl· + CH₄ → HCl + ·CH₃'), C('·CH₃ + Cl₂ → CH₃Cl + Cl·', '·CH₃ + Cl₂ → CH₃Cl + Cl·'), C('2 Cl· → Cl₂', '2 Cl· → Cl₂')],
+        ui: Task.slots({ sym: false, html: 'Start: [[0]]<br>Kette: [[1]]<br>Kette: [[2]]<br>Abbruch: [[3]]', chips: [C('Cl₂ → 2 Cl·', 'Cl₂ → 2 Cl·'), C('Cl· + CH₄ → HCl + ·CH₃', 'Cl· + CH₄ → HCl + ·CH₃'), C('·CH₃ + Cl₂ → CH₃Cl + Cl·', '·CH₃ + Cl₂ → CH₃Cl + Cl·'), C('2 Cl· → Cl₂', '2 Cl· → Cl₂')],
           want: ['Cl₂ → 2 Cl·', 'Cl· + CH₄ → HCl + ·CH₃', '·CH₃ + Cl₂ → CH₃Cl + Cl·', '2 Cl· → Cl₂'],
           ok: 'Jedes Cl· aus dem zweiten Kettenschritt startet den ersten erneut. Ein H-Atom wird durch ein Cl-Atom ersetzt: radikalische Substitution.' })
       },
@@ -3569,12 +3595,12 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 220, 'Elektrophile Addition von Brom an Ethen in drei Schritten'), G = sv('g', {}); s.append(G); let k = 0;
           const C1 = [180, 130], C2 = [240, 130];
-          const draw = () => { G.innerHTML = ''; const A = [[...C1, 'C'], [...C2, 'C'], [150, 112, 'H'], [150, 148, 'H'], [270, 112, 'H'], [270, 148, 'H']], B = [[0, 1, k === 0 ? 2 : 1], [0, 2], [0, 3], [1, 4], [1, 5]];
-            if (k === 0) { A.push([210, 70, 'Br', 'r'], [210, 30, 'Br', 'r']); B.push([6, 7]); tx(G, 236, 74, 'δ+', 'y sm', 'start'); tx(G, 236, 34, 'δ−', 'b sm', 'start'); }
-            if (k === 1) { A.push([210, 82, 'Br', 'r']); B.push([0, 6], [1, 6]); tx(G, 236, 82, '+', 'y sm', 'start'); tx(G, 340, 196, 'Br⁻', 'b'); G.append(sv('path', { d: 'M330 186C290 200 240 196 214 160', stroke: '#7fb0ff', 'stroke-width': 1.6, fill: 'none', 'stroke-dasharray': '4 3' })); }
+          const draw = () => { G.innerHTML = ''; const A = [[...C1, 'C'], [...C2, 'C'], [160, 96, 'H'], [160, 164, 'H'], [260, 96, 'H'], [260, 164, 'H']], B = [[0, 1, k === 0 ? 2 : 1], [0, 2], [0, 3], [1, 4], [1, 5]];
+            if (k === 0) { A.push([210, 66, 'Br', 'r'], [210, 26, 'Br', 'r']); B.push([6, 7]); tx(G, 236, 70, 'δ+', 'y sm', 'start'); tx(G, 236, 30, 'δ−', 'b sm', 'start'); }
+            if (k === 1) { A.push([210, 82, 'Br', 'r']); B.push([0, 6], [1, 6]); tx(G, 236, 82, '+', 'y sm', 'start'); tx(G, 344, 196, 'Br⁻', 'b'); G.append(sv('path', { d: 'M326 190C290 204 236 200 213 166', stroke: '#7fb0ff', 'stroke-width': 1.6, fill: 'none', 'stroke-dasharray': '4 3' })); spitze(G, 211, 162, Math.atan2(-34, -23), '#7fb0ff'); }
             if (k === 2) { A.push([180, 92, 'Br', 'r'], [240, 170, 'Br', 'r']); B.push([0, 6], [1, 7]); A[2] = [150, 130, 'H']; A[3] = [180, 168, 'H']; A[4] = [240, 92, 'H']; A[5] = [270, 130, 'H']; }
-            strukt(G, A, B); tx(G, 210, 212, ['Annäherung: Br₂ wird polarisiert', 'Bromonium-Ion und Bromid-Ion', '1,2-Dibromethan'][k], 'sm'); };
-          sbtn(ctx, 'Nächster Schritt', b => { k = (k + 1) % 3; b.textContent = k === 2 ? 'Von vorn' : 'Nächster Schritt'; draw(); ctx.cap(['', 'Die π-Elektronen binden das Br⁺. Br⁻ greift von der Gegenseite an.', 'Die Doppelbindung ist verschwunden: An jedem C-Atom sitzt ein Br-Atom.'][k]); }); draw(); return s;
+            strukt(G, A, B); tx(G, 210, 212, ['Annäherung: Br₂ wird polarisiert', 'Bromonium-Ion und Bromid-Ion', 'Produkt der Addition'][k], 'sm'); };
+          sbtn(ctx, 'Nächster Schritt', b => { k = (k + 1) % 3; b.textContent = k === 2 ? 'Von vorn' : 'Nächster Schritt'; draw(); ctx.cap(['', 'Die π-Elektronen binden das Br⁺. Br⁻ greift von der Gegenseite an.', 'Die Doppelbindung ist verschwunden, das Brom ist angelagert.'][k]); }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Es ist ein Elektrophil: Es wird von den π-Elektronen angezogen.', ok: 1 }, { t: 'Es ist ein Nukleophil.', fb: 'Ein Nukleophil bietet Elektronen an. Das δ+-Br-Atom sucht welche.' }, { t: 'Es ist ein Radikal.', fb: 'Die Br–Br-Bindung bricht hier heterolytisch: Es entstehen Ionen, keine Radikale.' }],
           ok: 'Elektrophile Addition: Erst bindet Br⁺ an die π-Elektronen, dann greift Br⁻ als Nukleophil an. Darum entfärbt Ethen Bromwasser.' })
@@ -3683,7 +3709,7 @@ const ALLCOURSE = [
         how: 'Starte die Reaktion.',
         scene: ctx => kolben(ctx, [1]),
         ui: Task.mc({ opts: [{ t: 'Am Anfang, dort ist die Kurve am steilsten', ok: 1 }, { t: 'Am Ende, dort ist am meisten Gas da', fb: 'Am Ende ist die Kurve flach: Es kommt kaum noch Gas dazu.' }, { t: 'Immer gleich schnell', fb: 'Dann wäre die Kurve eine Gerade.' }],
-          ok: 'Am Anfang sind am meisten Säureteilchen vorhanden. Je mehr verbraucht sind, desto langsamer wird die Reaktion.' })
+          ok: 'Am Anfang ist am meisten Magnesium da, an dessen Oberfläche die Säureteilchen angreifen können. Je mehr Magnesium verbraucht ist, desto langsamer wird die Reaktion.' })
       },
       {
         id: 'rg2', pts: 2,
@@ -3843,11 +3869,11 @@ const ALLCOURSE = [
         how: 'Verändere Teilchenzahl und Temperatur.',
         scene: ctx => {
           const s = board(ctx, 420, 240, 'Teilchen A und B bewegen sich in einem Gefäß und stoßen zusammen'), G = sv('g', {}); s.append(sv('rect', { x: 10, y: 10, width: 260, height: 220, rx: 6, fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2 }), G);
-          const o1 = tx(s, 345, 70, '', 'sm'), o2 = tx(s, 345, 110, '', 'y sm'); tx(s, 345, 40, 'je Sekunde', 'dim sm'); let P = [], N = 12, T = 1, st = 0, ok = 0, acc = 0;
+          const o1 = tx(s, 345, 70, '', 'sm'), o2 = tx(s, 345, 110, '', 'y sm'); tx(s, 345, 40, 'je Sekunde', 'dim sm'); s.append(sv('circle', { cx: 300, cy: 160, r: 6, fill: '#7fb0ff' }), sv('circle', { cx: 300, cy: 184, r: 6, fill: '#ff8a80' }), sv('circle', { cx: 300, cy: 208, r: 6, fill: '#5fd17a' })); tx(s, 312, 164, 'Teilchen A', 'sm', 'start'); tx(s, 312, 188, 'Teilchen B', 'sm', 'start'); tx(s, 312, 212, 'reagiert', 'sm', 'start'); let P = [], N = 12, T = 1, st = 0, ok = 0, acc = 0;
           const mk = () => { G.innerHTML = ''; P = []; for (let i = 0; i < 2 * N; i++) { const c = sv('circle', { r: 6, fill: i % 2 ? '#ff8a80' : '#7fb0ff' }); G.append(c); const a = Math.random() * 6.28, v = (40 + Math.random() * 60) * T; P.push({ x: 20 + Math.random() * 240, y: 20 + Math.random() * 200, vx: v * Math.cos(a), vy: v * Math.sin(a), k: i % 2, c, cd: 0, rx: 0 }); } };
           ctx.add({ tick(dt) { dt = Math.min(dt, 0.05); acc += dt; P.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; if (p.x < 18 || p.x > 262) p.vx *= -1; if (p.y < 18 || p.y > 222) p.vy *= -1; p.x = Math.max(18, Math.min(262, p.x)); p.y = Math.max(18, Math.min(222, p.y)); if (p.cd > 0) p.cd -= dt; if (p.rx > 0) { p.rx -= dt; if (p.rx <= 0) p.c.setAttribute('fill', p.k ? '#ff8a80' : '#7fb0ff'); } });
               for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = P[i], b = P[j]; if (a.cd > 0 || b.cd > 0) continue; const dx = b.x - a.x, dy = b.y - a.y; if (dx * dx + dy * dy < 144) { [a.vx, b.vx] = [b.vx, a.vx]; [a.vy, b.vy] = [b.vy, a.vy]; a.cd = b.cd = 0.15;
-                if (a.k !== b.k) { st++; const e = Math.hypot(a.vx - b.vx, a.vy - b.vy) / T; if (Math.random() < 0.25 * Math.min(1, Math.pow(T, 3)) && e > 50) { ok++; a.rx = b.rx = 0.6; a.c.setAttribute('fill', '#5fd17a'); b.c.setAttribute('fill', '#5fd17a'); } } } }
+                if (a.k !== b.k) { st++; const e = Math.hypot(a.vx - b.vx, a.vy - b.vy); if (Math.random() < 0.5 && e > 170) { /* feste Mindestenergie, Ausrichtung passt in der Hälfte der Fälle */ ok++; a.rx = b.rx = 0.6; a.c.setAttribute('fill', '#5fd17a'); b.c.setAttribute('fill', '#5fd17a'); } } } }
               P.forEach(p => { p.c.setAttribute('cx', p.x); p.c.setAttribute('cy', p.y); });
               if (acc > 2) { o1.textContent = `Stöße A mit B: ${(st / acc).toFixed(1).replace('.', ',')}`; o2.textContent = `erfolgreich: ${(ok / acc).toFixed(1).replace('.', ',')}`; acc = st = ok = 0; } } });
           slider(ctx, { label: 'Teilchen je Sorte', min: 4, max: 20, step: 4, value: 12, on: v => { N = v; mk(); } });
@@ -3885,12 +3911,12 @@ const ALLCOURSE = [
           const f = (e, T) => 2 * Math.sqrt(e / Math.PI) * Math.pow(T, -1.5) * Math.exp(-e / T);
           s.append(sv('path', { d: 'M50 20V196H410', stroke: '#9fb0d8', 'stroke-width': 1.4, fill: 'none' })); tx(s, 410, 214, 'Energie', 'dim sm', 'end'); tx(s, 54, 16, 'Anteil der Teilchen', 'dim sm', 'start');
           s.append(sv('line', { x1: X(EA), y1: 30, x2: X(EA), y2: 196, stroke: '#ffc52e', 'stroke-dasharray': '5 4' })); tx(s, X(EA) + 6, 40, 'E', 'y sm', 'start'); tx(s, X(EA) + 14, 44, 'A', 'y sm', 'start').style.fontSize = '9px';
-          const cur = (T, col, fill) => { const P = [], F = [`${X(EA)},196`]; let A = 0; for (let e = 0.02; e <= 7.8; e += 0.06) { const v = f(e, T); P.push(`${X(e)},${Y(v)}`); if (e >= EA) { F.push(`${X(e)},${Y(v)}`); A += v * 0.06; } } F.push(`${X(7.8)},196`);
+          const cur = (T, col, fill) => { const P = [], F = [`${X(EA)},196`]; let A = 0; for (let e = 0; e <= 7.8; e += 0.06) { const v = f(e, T); P.push(`${X(e)},${Y(v)}`); if (e >= EA) { F.push(`${X(e)},${Y(v)}`); A += v * 0.06; } } F.push(`${X(7.8)},196`);
             if (fill) G.append(sv('polygon', { points: F.join(' '), fill: col, opacity: 0.35 })); G.append(sv('polyline', { points: P.join(' '), fill: 'none', stroke: col, 'stroke-width': 2 })); return A; };
-          const set = k => { G.innerHTML = ''; const a0 = cur(1, '#7fb0ff', k === 0), T = 1 + k * 0.12; if (k) { const a1 = cur(T, '#ff8a80', true); ctx.cap(`Etwas wärmer: Die Fläche rechts von E<sub>A</sub> ist ${(a1 / a0).toFixed(1).replace('.', ',')}-mal so groß (schematisch).`); } else ctx.cap('Blau: Ausgangstemperatur. Nur die Teilchen rechts von E<sub>A</sub> können reagieren.'); };
+          const set = k => { G.innerHTML = ''; const a0 = cur(1, '#7fb0ff', k === 0), T = 1 + k * 0.12; if (k) { const a1 = cur(T, '#ff8a80', true); ctx.cap(`${k === 1 ? 'Etwas' : 'Deutlich'} wärmer: Die Fläche rechts von E<sub>A</sub> ist ${(a1 / a0).toFixed(1).replace('.', ',')}-mal so groß (schematisch).`); } else ctx.cap('Blau: Ausgangstemperatur. Nur die Teilchen rechts von E<sub>A</sub> können reagieren.'); };
           slider(ctx, { label: 'Erwärmung', min: 0, max: 2, step: 1, value: 0, fmt: v => ['keine', 'etwas', 'mehr'][v], on: set }); set(0); return s;
         },
-        ui: Task.mc({ opts: [{ t: 'Der Anteil der Teilchen mit genug Energie für die Reaktion wächst stark.', ok: 1 }, { t: 'Die Aktivierungsenergie sinkt.', fb: 'E<sub>A</sub> bleibt gleich; die Kurve verschiebt sich.' }, { t: 'Alle Teilchen bekommen jetzt genug Energie.', fb: 'Die meisten liegen immer noch links von E_A.' }],
+        ui: Task.mc({ opts: [{ t: 'Der Anteil der Teilchen mit genug Energie für die Reaktion wächst stark.', ok: 1 }, { t: 'Die Aktivierungsenergie sinkt.', fb: 'E<sub>A</sub> bleibt gleich; die Kurve verschiebt sich.' }, { t: 'Alle Teilchen bekommen jetzt genug Energie.', fb: 'Die meisten liegen immer noch links von E<sub>A</sub>.' }],
           ok: 'Die Verteilung (Maxwell-Boltzmann-Verteilung) wird breiter und flacher. Am Rand rechts von E<sub>A</sub> wächst der Anteil sehr stark. Daher die RGT-Regel.' })
       },
       {
@@ -3903,12 +3929,12 @@ const ALLCOURSE = [
           [0, 50, 100, 150, 200].forEach(h => { s.append(sv('path', { d: `M56 ${Y(h)}H62`, stroke: '#9fb0d8' })); tx(s, 52, Y(h) + 4, h, 'dim sm', 'end'); });
           s.append(sv('path', { d: ecurve(70, 330, Y(100), Y(40), Y(180)), fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.6 }), G);
           [[110, 100, 'Edukte'], [235, 180, 'Übergangszustand'], [370, 40, 'Produkte']].forEach(([x, h, n]) => { const g = sv('g', {}), lab = sv('g', { opacity: 0 }), c = sv('circle', { cx: x, cy: Y(h), r: 9, fill: '#ffc52e', opacity: 0.85 });
-            lab.append(sv('path', { d: `M${x} ${Y(h)}H60`, stroke: '#ffc52e', 'stroke-dasharray': '4 4' })); tx(lab, x, Y(h) - 14, `${n}: ${h} kJ/mol`, 'y sm'); g.append(lab, c); G.append(g);
-            tap(c, () => { const v = lab.getAttribute('opacity') === '1'; lab.setAttribute('opacity', v ? 0 : 1); }, n); });
+            lab.append(sv('path', { d: `M${x} ${Y(h)}H60`, stroke: '#ffc52e', 'stroke-dasharray': '4 4' })); tx(lab, x, Y(h) - 14, `${n}: ${h} kJ/mol`, 'y sm'); const hit = sv('circle', { cx: x, cy: Y(h), r: 22, fill: 'transparent' }); g.append(lab, c, hit); G.append(g);
+            tap(hit, () => { const v = lab.getAttribute('opacity') === '1'; lab.setAttribute('opacity', v ? 0 : 1); }, n); });
           ctx.cap('Gelbe Punkte antippen: Wert ein- und ausblenden.'); return s;
         },
         ui: Task.num({ sym: '<i>E</i><sub>A</sub>', post: 'kJ/mol', v: 80, tol: 0, nopm: true, diag: v => v === 180 ? 'Das ist die Lage des Gipfels. Gesucht ist der Abstand von den Edukten bis dorthin.' : v === 140 ? 'Das ist der Abstand von den Produkten bis zum Gipfel.' : v === 60 ? 'Das ist der Unterschied zwischen Edukten und Produkten, also ΔH.' : null,
-          ok: `${Z('E_A = 180 kJ/mol − 100 kJ/mol = 80 kJ/mol')}. Die Reaktionsenthalpie ist ${Z('ΔH = 40 kJ/mol − 100 kJ/mol = −60 kJ/mol')}: Die Reaktion ist exotherm.` })
+          ok: `${Z('E<sub>A</sub> = 180 kJ/mol − 100 kJ/mol = 80 kJ/mol')}. Die Reaktionsenthalpie ist ${Z('ΔH = 40 kJ/mol − 100 kJ/mol = −60 kJ/mol')}: Die Reaktion ist exotherm.` })
       },
       {
         id: 'stk', pts: 2,
@@ -3971,7 +3997,7 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 220, 'Energiediagramm einer Reaktion mit und ohne Katalysator'), G = sv('g', {}); s.append(G); let kat = false;
           const draw = () => { G.innerHTML = ''; G.append(sv('path', { d: 'M40 200V20', stroke: '#9fb0d8', 'stroke-width': 1.4 })); tx(G, 34, 16, 'H', 'dim sm');
             G.append(sv('path', { d: ecurve(60, 330, 120, 170, 40), fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 })); if (kat) G.append(sv('path', { d: ecurve(60, 330, 120, 170, 90), fill: 'none', stroke: '#5fd17a', 'stroke-width': 2.4 }));
-            G.append(sv('path', { d: `M110 120V${kat ? 96 : 46}M104 ${kat ? 102 : 52}L110 ${kat ? 92 : 42}L116 ${kat ? 102 : 52}`, stroke: '#ffc52e', 'stroke-width': 2, fill: 'none' })); tx(G, 104, 84, 'E', 'y sm', 'end');
+            G.append(sv('path', { d: `M110 120V${kat ? 96 : 46}M104 ${kat ? 102 : 52}L110 ${kat ? 92 : 42}L116 ${kat ? 102 : 52}`, stroke: '#ffc52e', 'stroke-width': 2, fill: 'none' }), sv('path', { d: `M104 ${kat ? 90 : 40}H225M126 120H376`, stroke: '#9fb0d8', 'stroke-dasharray': '3 4', fill: 'none' })); tx(G, 100, 84, 'E', 'y sm', 'end'); tx(G, 101, 88, 'A', 'y sm', 'start').style.fontSize = '9px';
             G.append(sv('path', { d: 'M370 120V162M364 156L370 166L376 156', stroke: '#ff8a80', 'stroke-width': 2, fill: 'none' })); tx(G, 380, 146, 'ΔH', 'r sm', 'start'); tx(G, 62, 142, 'Edukte', 'dim sm', 'start'); tx(G, 390, 190, 'Produkte', 'dim sm', 'end'); };
           sbtn(ctx, 'mit Katalysator', b => { kat = !kat; b.textContent = kat ? 'ohne Katalysator' : 'mit Katalysator'; draw(); ctx.cap(kat ? 'Grün: der Weg über den Katalysator. Die Schwelle ist niedriger.' : ''); }); draw(); return s;
         },
@@ -3999,7 +4025,7 @@ const ALLCOURSE = [
       },
       {
         id: 'st4', pts: 2,
-        q: 'Liegen Katalysator und Edukte in derselben Phase vor, spricht man von homogener Katalyse, sonst von heterogener. Ordne zu.',
+        q: 'Liegen Katalysator und Edukte in derselben Phase vor, spricht man von homogener Katalyse, sonst von heterogener. Ordne zu.' + HW('Phase: ein einheitlicher Bereich eines Stoffgemischs, zum Beispiel ein Feststoff, eine Lösung oder ein Gas.'),
         how: 'Gib die beiden Katalysatoren zu Wasserstoffperoxid-Lösung.',
         scene: ctx => {
           const s = XBILD(ctx, 'Zwei Standzylinder mit Wasserstoffperoxid-Lösung; Braunstein-Pulver und Kaliumiodid-Lösung als Katalysatoren', 120, 320), G = xg(s, ''); let k = [0, 0];
@@ -4062,7 +4088,7 @@ const ALLCOURSE = [
           for (let y = 70; y <= 160; y += 10) s.append(sv('rect', { x: 120, y: y - 2, width: 180, height: 4, fill: '#cbb894' }));
           for (let i = 0; i < 60; i++) s.append(sv('circle', { cx: 124 + (i * 37) % 172, cy: 70 + 10 * (i % 10) + (i % 2 ? 2.4 : -2.4), r: 1.1, fill: '#4a4e58' }));
           s.append(sv('circle', { cx: 372, cy: 44, r: 30, fill: '#e8dcc0', stroke: '#8a93a6', 'stroke-width': 4 })); for (let k = -24; k <= 24; k += 8) s.append(sv('path', { d: `M${372 + k} ${44 - Math.sqrt(900 - k * k)}V${44 + Math.sqrt(900 - k * k)}M${372 - Math.sqrt(900 - k * k)} ${44 + k}H${372 + Math.sqrt(900 - k * k)}`, stroke: '#cbb894', 'stroke-width': 1.6 })); tx(s, 372, 92, 'Querschnitt', 'dim sm');
-          s.append(D); tx(s, 210, 196, 'Rot: CO, NO, Kohlenwasserstoffe   Grün: CO₂, N₂, H₂O', 'dim sm'); tx(s, 70, 96, 'Abgas', 'dim sm'); tx(s, 360, 146, 'zum Auspuff', 'dim sm');
+          s.append(D); tx(s, 210, 190, 'Rot: CO, NO, Kohlenwasserstoffe', 'dim sm'); tx(s, 210, 206, 'Grün: CO₂, N₂, H₂O', 'dim sm'); tx(s, 70, 96, 'Abgas', 'dim sm'); tx(s, 360, 146, 'zum Auspuff', 'dim sm');
           for (let i = 0; i < 28; i++) { const c = sv('circle', { r: 3, fill: '#ff8a80' }); D.append(c); P.push({ x: 20 + (i * 53) % 380, y: 0, c, ok: false }); }
           const lane = p => { p.y = p.x < 120 || p.x > 300 ? 106 + Math.random() * 18 : 75 + 10 * Math.floor(Math.random() * 9); };
           P.forEach(p => { lane(p); p.ok = p.x > 220 && T; });
@@ -4168,19 +4194,19 @@ const ALLCOURSE = [
       },
       {
         id: 'gg1', pts: 2,
-        q: 'Wasserstoff und Iod reagieren zu Iodwasserstoff, Iodwasserstoff zerfällt zugleich wieder: H₂ + I₂ ⇌ 2 HI. Was gilt, wenn sich nichts mehr ändert?',
-        how: 'Starte mit H₂ und I₂, dann mit HI allein.',
+        q: 'Ein Stoff A wandelt sich in einen Stoff B um, und B wandelt sich zugleich wieder in A zurück: A ⇌ B. Was gilt, wenn sich nichts mehr ändert?',
+        how: 'Starte mit A allein, dann mit B allein.',
         scene: ctx => {
-          const s = board(ctx, 420, 240, 'Geschwindigkeit von Hin- und Rückreaktion im Lauf der Zeit'), G = sv('g', {}); s.append(G); const X = t => 50 + t * 70; let m = 1; const Y = v => 196 - v / m * 160;
+          const s = board(ctx, 420, 240, 'Geschwindigkeit von Hin- und Rückreaktion A ⇌ B im Lauf der Zeit'), G = sv('g', {}); s.append(G); const X = t => 50 + t * 70; let m = 1; const Y = v => 196 - v / m * 160;
           s.append(sv('path', { d: 'M50 24V196H410', stroke: '#9fb0d8', fill: 'none' })); tx(s, 410, 214, 'Zeit', 'dim sm', 'end'); tx(s, 54, 18, 'Geschwindigkeit', 'dim sm', 'start');
-          const run = (h, hi) => { G.innerHTML = ''; let a = h, c = hi; m = Math.max(h * h, hi * hi / 64); const P1 = [], P2 = [], dt = 0.01; for (let t = 0; t <= 5; t += dt) { const v1 = a * a, v2 = c * c / 64; P1.push(`${X(t)},${Y(v1)}`); P2.push(`${X(t)},${Y(v2)}`); a += (v2 - v1) * dt * 3; c += 2 * (v1 - v2) * dt * 3; }
+          const run = (h, hi) => { G.innerHTML = ''; let a = h, c = hi; m = Math.max(h, hi / 2); const P1 = [], P2 = [], dt = 0.01; for (let t = 0; t <= 5; t += dt) { const v1 = a, v2 = c / 2; P1.push(`${X(t)},${Y(v1)}`); P2.push(`${X(t)},${Y(v2)}`); a += (v2 - v1) * dt * 1.5; c += (v1 - v2) * dt * 1.5; } /* v(hin) = 1 · c(A), v(rück) = 0,5 · c(B) */
             const p1 = sv('polyline', { points: P1.join(' '), fill: 'none', stroke: '#ff8a80', 'stroke-width': 2.4 }), p2 = sv('polyline', { points: P2.join(' '), fill: 'none', stroke: '#7fb0ff', 'stroke-width': 2.4 }); G.append(p1, p2);
             [p1, p2].forEach(p => { const L = 2000; p.style.strokeDasharray = L; p.style.strokeDashoffset = REDUCED ? 0 : L; p.style.transition = 'stroke-dashoffset 2.5s linear'; requestAnimationFrame(() => requestAnimationFrame(() => p.style.strokeDashoffset = 0)); });
-            tx(G, 400, Y(0.04) - 10, 'Hin = Rück', 'y sm', 'end'); tx(G, 60, h ? 50 : 50, h ? 'Hinreaktion' : 'Rückreaktion', h ? 'r sm' : 'b sm', 'start');
-            ctx.cap(`Am Ende: c(H₂) = c(I₂) = ${a.toFixed(2).replace('.', ',')} mol/L, c(HI) = ${c.toFixed(2).replace('.', ',')} mol/L.`); };
-          sbtn(ctx, 'Start mit H₂ und I₂', () => run(1, 0)); sbtn(ctx, 'Start mit HI', () => run(0, 2)); return s;
+            tx(G, 400, Y(1 / 3) - 10, 'Hin = Rück', 'y sm', 'end'); tx(G, 60, h ? 50 : 50, h ? 'Hinreaktion' : 'Rückreaktion', h ? 'r sm' : 'b sm', 'start');
+            ctx.cap(`Am Ende: c(A) = ${a.toFixed(2).replace('.', ',')} mol/L, c(B) = ${c.toFixed(2).replace('.', ',')} mol/L.`); };
+          sbtn(ctx, 'Start mit A', () => run(1, 0)); sbtn(ctx, 'Start mit B', () => run(0, 1)); return s;
         },
-        ui: Task.mc({ opts: [{ t: 'Hin- und Rückreaktion laufen gleich schnell; die Konzentrationen bleiben konstant.', ok: 1 }, { t: 'Beide Reaktionen sind zum Stillstand gekommen.', fb: 'Die Kurven enden nicht bei null: Beide Reaktionen laufen weiter.' }, { t: 'Es liegen gleich viele Edukt- und Produktteilchen vor.', fb: 'Konstant heißt nicht gleich. Hier überwiegt HI deutlich.' }],
+        ui: Task.mc({ opts: [{ t: 'Hin- und Rückreaktion laufen gleich schnell; die Konzentrationen bleiben konstant.', ok: 1 }, { t: 'Beide Reaktionen sind zum Stillstand gekommen.', fb: 'Die Kurven enden nicht bei null: Beide Reaktionen laufen weiter.' }, { t: 'Es liegen gleich viele Edukt- und Produktteilchen vor.', fb: 'Konstant heißt nicht gleich. Hier liegt doppelt so viel B wie A vor.' }],
           ok: 'Dynamisches Gleichgewicht: v(hin) = v(rück). Von beiden Seiten aus stellt sich dieselbe Zusammensetzung ein.' })
       },
       {
@@ -4222,13 +4248,15 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 230, 'Becherglas mit gesättigter Lösung und festem Salz am Boden'), G = sv('g', {}); s.append(sv('path', { d: 'M100 30V200H320V30', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 }), sv('rect', { x: 102, y: 60, width: 216, height: 138, fill: '#7fb0ff', opacity: 0.15 }), G);
           const K = [], L = []; let on = false, acc = 0;
-          for (let i = 0; i < 40; i++) K.push({ x: 130 + (i % 10) * 16, y: 190 - Math.floor(i / 10) * 14, m: 0 });
-          const r = RND(7); for (let i = 0; i < 14; i++) L.push({ x: 110 + r() * 200, y: 70 + r() * 70, m: 0 });
-          const draw = () => { G.innerHTML = ''; K.forEach(k => G.append(sv('rect', { x: k.x - 6, y: k.y - 6, width: 12, height: 12, fill: k.m ? '#ffc52e' : '#eef2fb' }))); L.forEach(l => G.append(sv('circle', { cx: l.x, cy: l.y, r: 5, fill: l.m ? '#ffc52e' : '#eef2fb' })));
-            tx(G, 210, 222, `festes Salz: ${K.length} Teilchen, davon markiert: ${K.filter(k => k.m).length}`, 'dim sm'); };
+          /* Ionengitter aus Na⁺ (klein, hell) und Cl⁻ (groß, grün) im Wechsel; in der Lösung beide Ionensorten */
+          for (let i = 0; i < 40; i++) K.push({ x: 130 + (i % 10) * 16, y: 190 - Math.floor(i / 10) * 14, m: 0, cl: (i % 10 + Math.floor(i / 10)) % 2 });
+          const r = RND(7); for (let i = 0; i < 24; i++) L.push({ x: 110 + r() * 200, y: 70 + r() * 70, m: 0, cl: i % 2 });
+          const ion = (o, cx, cy) => G.append(o.cl ? sv('circle', { cx, cy, r: 7, fill: '#5fd17a', opacity: 0.85 }) : sv('circle', { cx, cy, r: 4.5, fill: o.m ? '#ffc52e' : '#eef2fb' }));
+          const draw = () => { G.innerHTML = ''; K.forEach(k => ion(k, k.x, k.y)); L.forEach(l => ion(l, l.x, l.y));
+            tx(G, 210, 222, `festes Salz: ${K.filter(k => !k.cl).length} Na⁺, davon markiert: ${K.filter(k => k.m).length}`, 'dim sm'); tx(G, 330, 60, 'hell: Na⁺', 'sm', 'start'); tx(G, 330, 80, 'grün: Cl⁻', 'sm', 'start'); tx(G, 330, 100, 'gelb: markiert', 'y sm', 'start'); };
           ctx.add({ tick(dt) { if (!on) return; acc += dt; L.forEach(l => { l.x = Math.max(108, Math.min(312, l.x + (Math.random() - 0.5) * 60 * dt)); l.y = Math.max(66, Math.min(150, l.y + (Math.random() - 0.5) * 60 * dt)); });
-              if (acc > 0.5) { acc = 0; const top = K.filter(k => k.y < 160), a = top[Math.floor(Math.random() * top.length)], b = L[Math.floor(Math.random() * L.length)]; [a.m, b.m] = [b.m, a.m]; } draw(); } });
-          sbtn(ctx, 'Markierte Ionen zugeben', () => { K.forEach(k => k.m = 0); L.forEach((l, i) => l.m = i < 8 ? 1 : 0); on = true; draw(); ctx.cap('Gelb: markierte Ionen.'); });
+              if (acc > 0.5) { acc = 0; const top = K.filter(k => k.y < 160 && !k.cl), na = L.filter(l => !l.cl), a = top[Math.floor(Math.random() * top.length)], b = na[Math.floor(Math.random() * na.length)]; [a.m, b.m] = [b.m, a.m]; } draw(); } });
+          sbtn(ctx, 'Markierte Ionen zugeben', () => { K.forEach(k => k.m = 0); L.forEach((l, i) => l.m = !l.cl && i < 16 ? 1 : 0); on = true; draw(); ctx.cap('Gelb: markierte Natrium-Ionen.'); });
           sbtn(ctx, 'Anhalten', b => { on = !on; b.textContent = on ? 'Anhalten' : 'Weiter'; }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Auch im Gleichgewicht lösen sich ständig Ionen, andere lagern sich wieder an.', ok: 1 }, { t: 'Es löst sich mehr Salz als vorher.', fb: 'Die Menge des festen Salzes bleibt gleich.' }, { t: 'Die markierten Ionen sind schwerer und sinken ab.', fb: 'Sie werden im Kristall eingebaut, während gleich viele andere in Lösung gehen.' }],
@@ -4278,11 +4306,12 @@ const ALLCOURSE = [
         how: 'Stelle das Wasserbad auf verschiedene Temperaturen.',
         scene: ctx => {
           const s = XBILD(ctx, 'Verschlossener Rundkolben mit braunem Gas in einem Wasserbad', 100, 340), G = xg(s, '');
-          const set = k => { const [T, a, n, bc] = [[0, 0.22, 3, '#d8ecff'], [25, 0.5, 6, '#7fb0ff'], [80, 0.85, 10, '#ff9a7a']][k];
+          const set = k => { const [T, a, n, p, bc] = [[0, 0.22, 4, 7, '#d8ecff'], [25, 0.5, 8, 5, '#7fb0ff'], [80, 0.85, 14, 2, '#ff9a7a']][k]; /* immer 18 NO₂-Einheiten: n + 2p = 18 */
             let m = XBECHER(150, 250, 220, 144, 0.6, bc, 0.3) + XRUND(260, 260, 64, 150, 1, '#a0461c', a, 'nk') + `<rect x="248" y="150" width="24" height="56" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8"/><rect x="246" y="140" width="28" height="14" rx="2" fill="#7a4a3a"/>`;
-            const r = RND(5); for (let i = 0; i < 12; i++) { const x = 220 + r() * 80, y = 230 + r() * 70; m += i < n ? `<circle cx="${x}" cy="${y}" r="4" fill="#ffb07a"/>` : `<circle cx="${x - 4}" cy="${y}" r="4" fill="#eef2fb"/><circle cx="${x + 4}" cy="${y}" r="4" fill="#eef2fb"/>`; }
+            const r = RND(5), pos = []; let t = 0; while (pos.length < n + p && t++ < 4000) { const x = 216 + r() * 88, y = 222 + r() * 82; if (Math.hypot(x - 260, y - 260) < 56 && pos.every(([u, v]) => Math.hypot(u - x, v - y) > 17)) pos.push([x, y]); }
+            pos.forEach(([x, y], i) => { m += i < n ? `<circle cx="${x}" cy="${y}" r="4" fill="#ffb07a"/>` : `<circle cx="${x - 4}" cy="${y}" r="4" fill="#eef2fb"/><circle cx="${x + 4}" cy="${y}" r="4" fill="#eef2fb"/>`; });
             G.innerHTML = m + `<text x="80" y="200" font-size="22" fill="#ffc52e" text-anchor="middle">${T} °C</text>` + XL(420, 180, 'Rundkolben', 316, 230, 'NO₂ und N₂O₄') + XL(420, 330, 'Wasserbad', 368, 340);
-            ctx.cap(`Orange: NO₂, weiße Paare: N₂O₄. ${T === 0 ? 'Im Eiswasser wird das Gas heller.' : T === 80 ? 'Im heißen Wasser wird es dunkler.' : ''}`); };
+            ctx.cap(`Orange: NO₂, weiße Paare: N₂O₄ (${n} NO₂ und ${p} N₂O₄). ${T === 0 ? 'Im Eiswasser wird das Gas heller.' : T === 80 ? 'Im heißen Wasser wird es dunkler.' : ''}`); };
           slider(ctx, { label: 'Wasserbad', min: 0, max: 2, step: 1, value: 1, fmt: k => ['Eiswasser, 0 °C', 'Raumtemperatur', 'heiß, 80 °C'][k], on: set }); set(1); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Das Gas wird heller: Es bildet sich mehr N₂O₄, dabei wird Wärme frei.', ok: 1 }, { t: 'Das Gas wird dunkler: Kälte bildet NO₂.', fb: 'Dunkler wird es im heißen Wasser.' }, { t: 'Nichts, die Teilchen sind ja eingeschlossen.', fb: 'Die Zusammensetzung im Kolben ändert sich sehr wohl.' }],
@@ -4294,14 +4323,14 @@ const ALLCOURSE = [
         how: 'Drücke den Kolben hinein und lass ihn wieder los.',
         scene: ctx => {
           const s = board(ctx, 420, 180, 'Kunststoffspritze mit braunem Gasgemisch und beweglichem Kolben'), gas = sv('rect', { x: 60, y: 60, height: 60, fill: '#a0461c' }), P = sv('g', {}), lab = tx(s, 210, 160, '', 'y sm'); s.append(gas, P); let L = 240, a = 0.4, ziel = 0.4, druck = false;
-          s.append(sv('path', { d: 'M40 76H60V56H330M40 104H60V124H330', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 }));
+          s.append(sv('path', { d: 'M40 76H60V56H330M40 104H60V124H330', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 }), sv('rect', { x: 24, y: 72, width: 18, height: 36, rx: 4, fill: '#c0392b', stroke: '#7a2a20' })); tx(s, 33, 136, 'Kappe', 'dim sm'); /* Spritze vorn dicht verschlossen */
           const draw = () => { gas.setAttribute('width', L); gas.setAttribute('opacity', a.toFixed(2)); P.innerHTML = ''; P.append(sv('rect', { x: 60 + L, y: 58, width: 8, height: 64, fill: '#8a93a6' }), sv('rect', { x: 68 + L, y: 86, width: 400 - L, height: 8, fill: '#8a93a6' })); };
           ctx.add({ tick(dt) { const Lz = druck ? 120 : 240; if (Math.abs(L - Lz) > 1) { const f = L; L += (Lz - L) * Math.min(1, dt * 8); a *= f / L; } else if (Math.abs(a - ziel) > 0.003) a += (ziel - a) * Math.min(1, dt * 1.2); draw(); } });
           sbtn(ctx, 'Hineindrücken', b => { druck = !druck; ziel = druck ? 0.62 : 0.4; b.textContent = druck ? 'Loslassen' : 'Hineindrücken'; lab.textContent = druck ? 'halbes Volumen' : 'Ausgangsvolumen'; ctx.cap(druck ? 'Erst dunkler, weil dieselben Teilchen enger stehen. Dann etwas heller.' : 'Beim Loslassen: erst heller, dann wieder etwas dunkler.'); });
           lab.textContent = 'Ausgangsvolumen'; draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Zum N₂O₄, weil dabei aus zwei Gasteilchen eines wird', ok: 1 }, { t: 'Zum NO₂, weil das Gas zuerst dunkler wird', fb: 'Das erste Dunkelwerden kommt vom Zusammendrücken allein.' }, { t: 'Gar nicht, Druck wirkt nur auf Flüssigkeiten', fb: 'Gerade auf Gase wirkt Druck stark.' }],
-          ok: 'Druckerhöhung verschiebt ein Gasgleichgewicht zur Seite mit weniger Gasteilchen. Haben beide Seiten gleich viele, wirkt Druck nicht.' })
+          ok: 'Druckerhöhung verschiebt ein Gasgleichgewicht zur Seite mit weniger Gasteilchen.' })
       },
       {
         id: 'lcd', pts: 2,
@@ -4312,7 +4341,7 @@ const ALLCOURSE = [
           for (let i = 0; i < 14; i++) P.push({ x: r(), y: r(), k: i < 2 ? 'H' : i < 4 ? 'I' : 'HI' });
           const draw = () => { G.innerHTML = ''; const L = 300 - 140 * p; G.append(sv('rect', { x: 40, y: 60, width: 330, height: 80, rx: 4, fill: XMIX('#2a1440', '#6a2a8a', p), opacity: 0.35, stroke: '#d6e6ff' }), sv('rect', { x: 40 + L, y: 62, width: 8, height: 76, fill: '#8a93a6' }), sv('rect', { x: 48 + L, y: 94, width: 380 - L, height: 12, fill: '#8a93a6' }));
             P.forEach(q => { const x = 50 + q.x * (L - 20), y = 72 + q.y * 56; if (q.k === 'HI') { G.append(sv('circle', { cx: x - 5, cy: y, r: 4, fill: '#eef2fb' }), sv('circle', { cx: x + 5, cy: y, r: 7, fill: '#b07cff' })); } else G.append(sv('circle', { cx: x - 5, cy: y, r: q.k === 'H' ? 4 : 7, fill: q.k === 'H' ? '#eef2fb' : '#b07cff' }), sv('circle', { cx: x + (q.k === 'H' ? 3 : 8), cy: y, r: q.k === 'H' ? 4 : 7, fill: q.k === 'H' ? '#eef2fb' : '#b07cff' })); });
-            tx(G, 210, 170, 'links: 1 H₂ + 1 I₂ = 2 Gasteilchen    rechts: 2 HI = 2 Gasteilchen', 'dim sm'); };
+            tx(G, 210, 168, 'links: 1 H₂ + 1 I₂ = 2 Gasteilchen', 'dim sm'); tx(G, 210, 186, 'rechts: 2 HI = 2 Gasteilchen', 'dim sm'); };
           ctx.add({ tick(dt) { if (Math.abs(p - ziel) > 0.001) { p += Math.sign(ziel - p) * Math.min(Math.abs(ziel - p), dt); draw(); } } });
           sbtn(ctx, 'Kolben hineindrücken', b => { ziel = ziel ? 0 : 1; b.textContent = ziel ? 'Kolben herausziehen' : 'Kolben hineindrücken'; ctx.cap(ziel ? 'Das Gas wird dunkler, weil das Iod dichter gepackt ist. Danach ändert sich nichts mehr.' : ''); }); draw(); return s;
         },
@@ -4392,7 +4421,9 @@ const ALLCOURSE = [
           s.append(sv('path', { d: 'M60 20V210H400', stroke: '#9fb0d8', 'stroke-width': 1.4, fill: 'none' })); tx(s, 400, 244, 'p in bar', 'dim sm', 'end'); tx(s, 64, 16, 'Anteil NH₃ in %', 'dim sm', 'start');
           [0, 100, 200, 300].forEach(p => tx(s, X(p), 226, p, 'dim sm')); for (let v = 0; v <= 80; v += 10) { s.append(sv('path', { d: `M60 ${Y(v)}H400`, stroke: '#2a3560', 'stroke-width': 0.6 })); tx(s, 54, Y(v) + 4, v, 'dim sm', 'end'); }
           const D = { 300: [52, 63, 71], 400: [25, 36, 47], 500: [11, 18, 26] }, C = { 300: '#7fb0ff', 400: '#ffc52e', 500: '#ff8a80' }; s.append(G, H); let T = 400, P = 100;
-          const draw = () => { G.innerHTML = ''; Object.entries(D).forEach(([t, v]) => { const pts = [[0, 0], [100, v[0]], [200, v[1]], [300, v[2]]]; let d = `M${X(0)} ${Y(0)}`; for (let i = 1; i < 4; i++) d += `L${X(pts[i][0])} ${Y(pts[i][1])}`;
+          const draw = () => { G.innerHTML = ''; Object.entries(D).forEach(([t, v]) => { const Q = [[0, 0], [100, v[0]], [200, v[1]], [300, v[2]]], h = 100, dd = [0, 1, 2].map(i => (Q[i + 1][1] - Q[i][1]) / h); /* glatte, konkave Kurve: monotone kubische Interpolation */
+              const m = [(3 * dd[0] - dd[1]) / 2, 2 * dd[0] * dd[1] / (dd[0] + dd[1]), 2 * dd[1] * dd[2] / (dd[1] + dd[2]), (3 * dd[2] - dd[1]) / 2];
+              let d = `M${X(0)} ${Y(0)}`; for (let i = 0; i < 3; i++) d += `C${X(Q[i][0] + h / 3)} ${Y(Q[i][1] + m[i] * h / 3)} ${X(Q[i + 1][0] - h / 3)} ${Y(Q[i + 1][1] - m[i + 1] * h / 3)} ${X(Q[i + 1][0])} ${Y(Q[i + 1][1])}`;
               G.append(sv('path', { d, fill: 'none', stroke: C[t], 'stroke-width': +t === T ? 3 : 1.2, opacity: +t === T ? 1 : 0.45 })); tx(G, X(300) - 4, Y(v[2]) - 8, t + ' °C', 'sm', 'end').style.fill = C[t]; });
             H.innerHTML = ''; H.append(sv('line', { x1: X(P), y1: 20, x2: X(P), y2: 210, stroke: '#eef2fb', 'stroke-dasharray': '4 4' })); };
           slider(ctx, { label: 'Temperatur', min: 300, max: 500, step: 100, value: 400, fmt: v => v + ' °C', on: v => { T = v; draw(); } });
@@ -4443,17 +4474,17 @@ const ALLCOURSE = [
           D.forEach(([n, c, col], i) => { const x = 120 + i * 100, r = sv('rect', { x: x - 26, y: 170 - c * 170, width: 52, height: c * 170, fill: col, opacity: 0.75 }); s.append(r); tx(s, x, 190, n, 'sm'); tap(r, () => ctx.cap(`c(${n}) = ${String(c).replace('.', ',')} mol/L`), n); });
           return s;
         },
-        ui: Task.num({ sym: '<i>K</i><sub>c</sub>', v: 64, tol: 0.5, nopm: true, diag: v => Math.abs(v - 8) < 0.1 ? 'c(HI) muss quadriert werden.' : Math.abs(v - 80) < 0.5 ? 'Im Nenner steht c(H₂) · c(I₂) = 0,01.' : null,
+        ui: Task.num({ sym: '<i>K</i><sub>c</sub>', v: 64, tol: 0.5, nopm: true, diag: v => Math.abs(v - 80) < 0.5 ? 'c(HI) muss quadriert werden: 0,8² = 0,64.' : Math.abs(v - 6.4) < 0.1 ? 'Im Nenner steht c(H₂) · c(I₂) = 0,01.' : Math.abs(v - 8) < 0.1 ? 'Quadriere c(HI), und im Nenner steht c(H₂) · c(I₂) = 0,01.' : null,
           ok: `${Z(`<i>K</i><sub>c</sub> = ${FR('0,8²', '0,1 · 0,1')} = ${FR('0,64', '0,01')} = 64`)}. Ein großes K<sub>c</sub> heißt: Das Gleichgewicht liegt auf der Seite der Produkte.` })
       },
       {
         id: 'mwc', pts: 2,
         q: `Für H₂ + I₂ ⇌ 2 HI gilt bei einer Temperatur K<sub>c</sub> = 64. Im Gleichgewicht sind c(H₂) = 0,4 mol/L und c(I₂) = 0,1 mol/L. Wie groß ist c(HI)?`,
-        how: 'Verändere c(HI), bis Q gleich K wird.',
+        how: 'Verändere c(HI), bis der Bruch den Wert K annimmt.',
         scene: ctx => {
-          const s = board(ctx, 420, 220, 'Balken für die Konzentrationen von H₂, I₂ und HI mit dem Massenwirkungsquotienten Q'), G = sv('g', {}); s.append(G);
+          const s = board(ctx, 420, 220, 'Balken für die Konzentrationen von H₂, I₂ und HI mit dem Wert des Bruchs aus dem Massenwirkungsgesetz'), G = sv('g', {}); s.append(G);
           const set = v => { G.innerHTML = ''; [[0.4, '#eef2fb', 'H₂'], [0.1, '#b07cff', 'I₂'], [v, '#ffc52e', 'HI']].forEach(([c, f, n], i) => { const x = 50 + i * 90; G.append(sv('rect', { x, y: 180 - c * 80, width: 60, height: c * 80, fill: f, opacity: 0.8 })); tx(G, x + 30, 200, n, 'sm'); tx(G, x + 30, 172 - c * 80, c.toFixed(1).replace('.', ','), 'dim sm'); });
-            const Q = v * v / 0.04; tx(G, 340, 80, 'Q =', 'dim sm'); tx(G, 340, 110, Q.toFixed(0), Math.abs(Q - 64) < 0.5 ? 'y big' : 'big'); tx(G, 340, 140, 'K = 64', 'dim sm'); };
+            const Q = v * v / 0.04; tx(G, 340, 80, 'Wert des Bruchs:', 'dim sm'); tx(G, 340, 110, Q.toFixed(0), Math.abs(Q - 64) < 0.5 ? 'y big' : 'big'); tx(G, 340, 140, 'K = 64', 'dim sm'); };
           slider(ctx, { label: 'c(HI) in mol/L', min: 0.4, max: 2, step: 0.2, value: 0.8, fmt: v => v.toFixed(1).replace('.', ','), on: set }); set(0.8); return s;
         },
         ui: Task.num({ sym: 'c(HI)', post: 'mol/L', v: 1.6, tol: 0.01, nopm: true, diag: v => Math.abs(v - 2.56) < 0.01 ? 'Das ist c²(HI). Ziehe noch die Wurzel.' : Math.abs(v - 0.8) < 0.01 ? 'Rechne mit c(H₂) = 0,4 mol/L, nicht 0,1 mol/L.' : null,
@@ -4536,14 +4567,16 @@ const ALLCOURSE = [
         how: 'Tippe die Teile der Anlage an.',
         scene: ctx => {
           const s = board(ctx, 420, 240, 'Fließbild der Ammoniaksynthese mit Verdichter, Reaktor, Kühler und Rückführung'), M = sv('rect', { rx: 8, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.4, opacity: 0 });
-          s.append(sv('path', { d: 'M20 120H60M120 120H170M230 120H280M340 120H400', stroke: '#9fb0d8', 'stroke-width': 3, fill: 'none' }), sv('path', { d: 'M310 150V200H90V150', stroke: '#7fb0ff', 'stroke-width': 3, fill: 'none', 'stroke-dasharray': '6 4' }));
-          s.append(sv('path', { d: 'M400 120l-8 -5v10z', fill: '#9fb0d8' })); tx(s, 40, 168, 'N₂ + 3 H₂', 'dim sm'); tx(s, 405, 145, 'NH₃', 'y sm', 'end'); tx(s, 200, 222, 'Rückführung', 'b sm');
-          const T = [[60, 95, 60, 50, 'Verdichter', 'Er presst das Gas auf etwa 200 bar.'], [170, 70, 60, 100, 'Reaktor', 'Bei etwa 450 °C am Eisen-Katalysator reagiert ein Teil des Gases.'], [280, 95, 60, 50, 'Kühler', 'Ammoniak wird flüssig und läuft ab. Stickstoff und Wasserstoff bleiben gasförmig.']];
+          /* Gas oben zurück zum Verdichter, flüssiges Ammoniak unten aus dem Kühler */
+          s.append(sv('path', { d: 'M14 120H48M128 120H156M224 120H256', stroke: '#9fb0d8', 'stroke-width': 3, fill: 'none' }), sv('path', { d: 'M296 95V40H90V88', stroke: '#7fb0ff', 'stroke-width': 3, fill: 'none', 'stroke-dasharray': '6 4' }), sv('path', { d: 'M296 145V196', stroke: '#ffc52e', 'stroke-width': 3, fill: 'none' }));
+          [[52, 120, 0], [160, 120, 0], [260, 120, 0]].forEach(([x, y]) => s.append(sv('path', { d: `M${x} ${y}l-9 -5v10z`, fill: '#9fb0d8' }))); s.append(sv('path', { d: 'M90 94l-5 -9h10z', fill: '#7fb0ff' }), sv('path', { d: 'M296 202l-5 -9h10z', fill: '#ffc52e' }));
+          tx(s, 30, 104, 'N₂ + 3 H₂', 'dim sm'); tx(s, 296, 222, 'NH₃ flüssig', 'y sm'); tx(s, 190, 32, 'Rückführung: N₂ und H₂', 'b sm');
+          const T = [[48, 95, 80, 50, 'Verdichter', 'Er presst das Gas auf etwa 200 bar.'], [160, 70, 64, 100, 'Reaktor', 'Bei etwa 450 °C am Eisen-Katalysator reagiert ein Teil des Gases.'], [260, 95, 72, 50, 'Kühler', 'Ammoniak wird flüssig und läuft unten ab. Stickstoff und Wasserstoff bleiben gasförmig und strömen oben zurück.']];
           T.forEach(([x, y, w, h, n, c]) => { const g = sv('g', {}); g.append(sv('rect', { x, y, width: w, height: h, rx: 6, fill: '#3b4256', stroke: '#8a93a6' })); tx(g, x + w / 2, y + h / 2 + 4, n, 'sm'); s.append(g); tap(g, () => { [['x', x - 4], ['y', y - 4], ['width', w + 8], ['height', h + 8]].forEach(([k, v]) => M.setAttribute(k, v)); M.setAttribute('opacity', 1); ctx.cap(`${n}: ${c}`); }, n); });
           s.append(M); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Ammoniak wird als Flüssigkeit abgetrennt; das übrige Gas reagiert im nächsten Durchgang.', ok: 1 }, { t: 'Kälte verschiebt das Gleichgewicht im Reaktor.', fb: 'Gekühlt wird erst hinter dem Reaktor, zum Abtrennen.' }, { t: 'Das Gas soll sich im Kreis abkühlen, damit der Reaktor nicht überhitzt.', fb: 'Es geht um das Abtrennen des Produkts und um das Ausnutzen der Edukte.' }],
-          ok: 'Das Produkt wird laufend entfernt, die Edukte kreisen, bis fast alles umgesetzt ist. So holt man trotz eines Gleichgewichtsanteils von nur etwa 20 % beinahe alles heraus.' })
+          ok: 'Das Produkt wird laufend entfernt, die Edukte kreisen, bis fast alles umgesetzt ist. So holt man beinahe alles heraus, obwohl pro Durchgang nur etwa 15 bis 20 % umgesetzt werden.' })
       },
       {
         id: 'mwn', pts: 2,
@@ -4629,20 +4662,20 @@ const ALLCOURSE = [
       },
       {
         id: 'ecs', pts: 2,
-        q: 'Kupfer hat E° = +0,34 V, Silber E° = +0,80 V. Welche Spannung liefert eine Zelle aus einer Kupfer- und einer Silberhalbzelle? Welcher Pol ist das Kupfer?',
+        q: 'Kupfer hat E° = +0,34 V, Silber E° = +0,80 V. Welche Spannung liefert eine Zelle aus einer Kupfer- und einer Silberhalbzelle? Rechne zuerst, dann miss.',
         how: 'Miss die Spannung.',
-        scene: ctx => zelle(ctx, 'Cu', 'Ag', { U: 0.46 }),
-        ui: Task.num({ sym: 'Δ<i>E</i>', post: 'V', v: 0.46, tol: 0.005, nopm: true, diag: v => Math.abs(v - 1.14) < 0.01 ? 'Die Potentiale werden voneinander abgezogen, nicht addiert.' : null,
-          ok: `${Z('ΔE = E°(Kathode) − E°(Anode) = 0,80 V − 0,34 V = 0,46 V')}. Hier ist Kupfer der Minuspol: Es hat das kleinere Potential und gibt Elektronen ab.` })
+        scene: ctx => zelle(ctx, 'Cu', 'Ag', { U: 0.46, mKnopf: 1 }),
+        ui: Task.num({ sym: '<i>U</i>', post: 'V', v: 0.46, tol: 0.005, nopm: true, diag: v => Math.abs(v - 1.14) < 0.01 ? 'Die Potentiale werden voneinander abgezogen, nicht addiert.' : null,
+          ok: `${Z('U = E°(Pluspol) − E°(Minuspol) = 0,80 V − 0,34 V = 0,46 V')}. Hier ist Kupfer der Minuspol: Es hat das kleinere Potential und gibt Elektronen ab.` })
       },
       {
         id: 'ec4', pts: 2,
         q: 'Ordnet man die Redoxpaare nach ihren Standardpotentialen, erhält man die elektrochemische Spannungsreihe. Ein Metall gibt Elektronen an die Ionen eines Paares mit höherem Potential ab. Läuft die Reaktion ab?',
         how: 'Tippe zwei Paare an und vergleiche.',
         scene: ctx => {
-          const s = board(ctx, 420, 260, 'Elektrochemische Spannungsreihe von Zink bis Gold'), P = [['Zn/Zn²⁺', -0.76], ['Fe/Fe²⁺', -0.41], ['Pb/Pb²⁺', -0.13], ['H₂/2 H⁺', 0], ['Cu/Cu²⁺', 0.34], ['Ag/Ag⁺', 0.8], ['Au/Au³⁺', 1.5]], Y = e => 220 - P.findIndex(p => p[1] === e) * 32, sel = [];
-          s.append(sv('path', { d: 'M150 230V8', stroke: '#9fb0d8', 'stroke-width': 1.4 })); tx(s, 140, 18, 'E° in V', 'dim sm', 'end');
-          const T = P.map(([n, e]) => { const y = Y(e); s.append(sv('line', { x1: 144, y1: y, x2: 156, y2: y, stroke: '#9fb0d8' })); tx(s, 138, y + 4, MI(String(e.toFixed(2)).replace('.', ',')), 'dim sm', 'end'); const t = tx(s, 168, y + 4, n, 'sm', 'start'); const r = sv('rect', { x: 162, y: y - 12, width: 90, height: 20, fill: 'transparent' }); s.append(r); return [t, r]; });
+          const s = board(ctx, 420, 260, 'Elektrochemische Spannungsreihe von Zink bis Gold'), P = [['Zn/Zn²⁺', -0.76], ['Fe/Fe²⁺', -0.44], ['Pb/Pb²⁺', -0.13], ['H₂/H⁺', 0], ['Cu/Cu²⁺', 0.34], ['Ag/Ag⁺', 0.8], ['Au/Au³⁺', 1.5]], Y = e => 220 - P.findIndex(p => p[1] === e) * 32, sel = [];
+          s.append(sv('path', { d: 'M150 230V8', stroke: '#9fb0d8', 'stroke-width': 1.4 })); tx(s, 140, 18, 'E° in V', 'dim sm', 'end'); tx(s, 150, 248, 'nach steigendem Potential geordnet, nicht maßstäblich', 'dim sm').style.fontSize = '10px';
+          const T = P.map(([n, e]) => { const y = Y(e); s.append(sv('circle', { cx: 150, cy: y, r: 3, fill: '#9fb0d8' })); tx(s, 138, y + 4, MI(String(e.toFixed(2)).replace('.', ',')), 'dim sm', 'end'); const t = tx(s, 168, y + 4, n, 'sm', 'start'); const r = sv('rect', { x: 120, y: y - 15, width: 150, height: 30, fill: 'transparent' }); s.append(r); return [t, r]; });
           const out = tx(s, 400, 130, '', 'y sm', 'end');
           T.forEach(([t, r], i) => tap(r, () => { if (sel.length === 2) sel.length = 0; sel.push(i); T.forEach(([u], k) => u.setAttribute('class', 't sm' + (sel.includes(k) ? ' y' : '')));
             if (sel.length === 2) { const [a, b] = sel[0] < sel[1] ? sel : [sel[1], sel[0]]; out.textContent = `${P[a][0].split('/')[0]} gibt e⁻ an ${P[b][0].split('/')[1]}`; ctx.cap(`Das Paar weiter unten (${P[a][0]}) liefert die Elektronen, das obere (${P[b][0]}) nimmt sie auf.`); } else out.textContent = ''; }, P[i][0]));
@@ -4667,7 +4700,7 @@ const ALLCOURSE = [
           return s;
         },
         ui: Task.classify({ cats: ['läuft ab', 'läuft nicht ab'],
-          items: [{ t: 'Eisennagel in Kupfersulfatlösung', a: 0 }, { t: 'Kupferblech in Zinksulfatlösung', a: 1 }, { t: 'Zink in Salzsäure', a: 0 }, { t: 'Kupfer in Salzsäure', a: 1 }, { t: 'Silberdraht in Kupfersulfatlösung', a: 1 }],
+          items: [{ t: 'Eisen in Salzsäure', a: 0 }, { t: 'Gold in Salzsäure', a: 1 }, { t: 'Zink in Eisen(II)-sulfatlösung', a: 0 }, { t: 'Eisen in Zinksulfatlösung', a: 1, fb: 'Zink steht tiefer als Eisen: Zn²⁺ nimmt vom Eisen keine Elektronen.' }, { t: 'Silberdraht in Kupfersulfatlösung', a: 1 }],
           ok: 'Unedle Metalle mit negativem Potential lösen sich in Säure und scheiden edlere Metalle aus deren Salzlösungen ab. Edle Metalle tun das nicht.' })
       },
       {
@@ -4725,9 +4758,11 @@ const ALLCOURSE = [
         how: 'Tippe die Teile im Schnittbild an.',
         scene: ctx => {
           const s = board(ctx, 420, 240, 'Schnittbild einer Alkali-Mangan-Batterie'), M = sv('rect', { rx: 6, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.4, opacity: 0 });
-          const T = [['Stahlbecher mit Braunstein', 'Pluspol: Braunstein MnO₂ nimmt Elektronen auf und wird reduziert.', 140, 40, 140, 180, '#3a3430'], ['Separator mit Kalilauge', 'Er trennt die Elektroden und lässt nur Ionen durch.', 170, 50, 80, 160, '#e8eef8'], ['Zinkpulver-Gel', 'Minuspol: Zink gibt Elektronen ab und wird oxidiert.', 178, 56, 64, 148, '#9aa6b8'], ['Ableiter', 'Ein Messingstift führt die Elektronen vom Zink zum Minuspol unten.', 206, 60, 8, 166, '#d8b040']];
+          const T = [['Stahlbecher mit Braunstein', 'Pluspol: Braunstein MnO₂ nimmt Elektronen auf und wird reduziert.', 140, 40, 140, 180, '#3a3430'], ['Separator', 'Er trennt die Elektroden, damit sie sich nicht berühren. Er ist mit Kalilauge getränkt, dem Elektrolyten: einer Lösung, die den Strom nur durch Ionen leitet.', 170, 50, 80, 160, '#e8eef8'], ['Zinkpulver-Gel', 'Minuspol: Zink gibt Elektronen ab und wird oxidiert.', 178, 56, 64, 148, '#9aa6b8'], ['Ableiter', 'Ein Messingstift führt die Elektronen vom Zink zum Minuspol unten.', 206, 60, 8, 166, '#d8b040']];
           s.append(sv('rect', { x: 196, y: 18, width: 28, height: 22, fill: '#c8ccd6' }), sv('rect', { x: 150, y: 222, width: 120, height: 8, fill: '#c8ccd6' })); tx(s, 236, 32, '+ (Becher)', 'sm', 'start'); tx(s, 280, 232, '− (Boden)', 'sm', 'start');
-          T.forEach(([n, c, x, y, w, h, f]) => { const r = sv('rect', { x, y, width: w, height: h, rx: 6, fill: f, opacity: 0.85, stroke: '#0b1022' }); s.append(r); tap(r, () => { [['x', x - 3], ['y', y - 3], ['width', w + 6], ['height', h + 6]].forEach(([k, v]) => M.setAttribute(k, v)); M.setAttribute('opacity', 1); ctx.cap(`${n}: ${c}`); }, n); });
+          /* zusätzlich große Beschriftungen links, die man antippen kann (schmale Teile sind am Handy schwer zu treffen) */
+          T.forEach(([n, c, x, y, w, h, f], i) => { const r = sv('rect', { x, y, width: w, height: h, rx: 6, fill: f, opacity: 0.85, stroke: '#0b1022' }); s.append(r); const ly = 60 + i * 44, L = sv('g', {}); L.append(sv('rect', { x: 4, y: ly - 16, width: 126, height: 30, rx: 6, fill: '#2a3560', stroke: f })); const t = tx(L, 67, ly + 4, n.split(' ')[0], 'sm'); t.style.fontSize = '11px'; L.append(sv('path', { d: `M130 ${ly}L${x + w / 2} ${y + 20 + i * 30}`, stroke: '#9fb0d8', 'stroke-width': 1, 'stroke-dasharray': '3 3' })); s.append(L);
+            const wahl = () => { [['x', x - 3], ['y', y - 3], ['width', w + 6], ['height', h + 6]].forEach(([k, v]) => M.setAttribute(k, v)); M.setAttribute('opacity', 1); ctx.cap(`${n}: ${c}`); }; tap(r, wahl, n); tap(L, wahl, n); });
           s.append(M); return s;
         },
         ui: Task.match({ pairs: [['Zink', 'Minuspol, wird oxidiert'], ['Braunstein MnO₂', 'Pluspol, wird reduziert'], ['Kalilauge', 'Elektrolyt, leitet Ionen'], ['Separator', 'verhindert den direkten Kontakt der Elektroden']],
@@ -4738,10 +4773,14 @@ const ALLCOURSE = [
         q: 'Im Bleiakku eines Autos reagieren beim Entladen beide Elektroden zu Bleisulfat. Dabei wird Schwefelsäure verbraucht und Wasser gebildet. Woran erkennt man den Ladezustand?',
         how: 'Entlade den Akku.',
         scene: ctx => {
-          const s = XBILD(ctx, 'Bleiakku-Zelle mit zwei Plattenelektroden in Schwefelsäure, daneben ein Aräometer', 120, 320), G = xg(s, '');
+          const s = XBILD(ctx, 'Bleiakku-Zelle mit zwei Plattenelektroden in Schwefelsäure, daneben ein Aräometer, das in einer Probe der Säure schwimmt', 120, 310), G = xg(s, '');
           const set = q => { const d = 1.10 + 0.18 * q; G.innerHTML = XBECHER(80, 200, 200, 192, 0.8, XMIX('#9aa6c4', '#cfe3ff', 1 - q), 0.4) + `<rect x="120" y="160" width="28" height="210" fill="${XMIX('#e8e8e8', '#6a3a2a', q)}"/><rect x="212" y="160" width="28" height="210" fill="${XMIX('#e8e8e8', '#8a8e96', q)}"/>`
               + `<text x="134" y="152" font-size="12" fill="#dfe6f5" text-anchor="middle">PbO₂</text><text x="226" y="152" font-size="12" fill="#dfe6f5" text-anchor="middle">Pb</text>`
-              + `<rect x="380" y="${220 + (1.28 - d) * 200}" width="16" height="150" rx="8" fill="url(#x-gl)" stroke="#d6e6ff"/><text x="420" y="300" font-size="14" fill="#dfe6f5">${d.toFixed(2).replace('.', ',')} g/mL</text>` + XL(400, 200, 'Aräometer', 392, 236, 'misst die Dichte'); ctx.cap(q < 0.15 ? 'Weißes Bleisulfat bedeckt beide Platten.' : ''); };
+              + (() => { const yb = 384 - (d - 1.10) * 160, top = yb - 168; /* Aräometer schwimmt im Messzylinder mit Säure aus der Zelle: je dichter die Säure, desto höher */
+                return XZYL(352, 220, 76, 172, 0.92, XMIX('#9aa6c4', '#cfe3ff', 1 - q)) + `<path d="M390 ${yb - 52}V${top}" stroke="#eef2fb" stroke-width="7" stroke-linecap="round" opacity=".9"/>` + [0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M387 ${top + 10 + i * 12}h6" stroke="#2a3048" stroke-width="1.2"/>`).join('')
+                  + `<ellipse cx="390" cy="${yb - 28}" rx="11" ry="26" fill="url(#x-gl)" stroke="#d6e6ff"/><ellipse cx="390" cy="${yb - 8}" rx="7" ry="7" fill="#6b7590"/>`; })()
+              + `<text x="436" y="300" font-size="14" fill="#ffc52e">${d.toFixed(2).replace('.', ',')} g/mL</text>` + XL(420, 160, 'Aräometer', 396, 196, 'im Messzylinder')
+              + `<text x="390" y="414" font-size="11" fill="#aeb8d0" text-anchor="middle">Säure aus der Zelle</text>`; ctx.cap(q < 0.15 ? 'Weißes Bleisulfat bedeckt beide Platten.' : ''); };
           slider(ctx, { label: 'Ladezustand', min: 0, max: 1, step: 0.25, value: 1, fmt: v => Math.round(v * 100) + ' %', on: set }); set(1); return s;
         },
         ui: Task.mc({ opts: [{ t: 'An der Dichte der Säure: Sie sinkt beim Entladen, weil Schwefelsäure verbraucht wird.', ok: 1 }, { t: 'Am Gewicht des ganzen Akkus', fb: 'Die Stoffe bleiben im Akku. Das Gewicht ändert sich nicht.' }, { t: 'An der Farbe des Gehäuses', fb: 'Das Gehäuse bleibt, wie es ist.' }],
@@ -4774,7 +4813,7 @@ const ALLCOURSE = [
           sbtn(ctx, 'Umrechnen', b => { const k = b.textContent === 'Umrechnen'; set(k); b.textContent = k ? 'Zurück' : 'Umrechnen'; }); set(0); return s;
         },
         ui: Task.num({ sym: '<i>E</i>', post: 'Wh', v: 11.1, tol: 0.05, nopm: true, diag: v => Math.abs(v - 11100) < 1 ? 'Rechne erst mAh in Ah um.' : null,
-          ok: `${Z('E = 3,7 V · 3 Ah = 11,1 Wh')}. Ein Auto-Akku speichert mit etwa 60 kWh rund 5000-mal so viel.` })
+          ok: `${Z('E = 3,7 V · 3 Ah = 11,1 Wh')}. Der Akku eines Elektroautos speichert mit etwa 60 kWh rund 5400-mal so viel.` })
       },
       {
         id: 'ba2', pts: 2,
@@ -4797,9 +4836,13 @@ const ALLCOURSE = [
         q: 'Eine Brennstoffzelle aus Wasserstoff und Sauerstoff liefert höchstens 1,23 V. Umgekehrt soll Wasser durch Elektrolyse zerlegt werden. Ab welcher Spannung ist das mindestens möglich?',
         how: 'Erhöhe die Spannung.',
         scene: ctx => {
-          const s = board(ctx, 420, 230, 'Zwei Elektroden in verdünnter Schwefelsäure, darüber Gasbläschen'), G = sv('g', {}), B = []; s.append(sv('path', { d: 'M100 60V200H320V60', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 }), sv('rect', { x: 102, y: 90, width: 216, height: 108, fill: '#7fb0ff', opacity: 0.2 }), sv('rect', { x: 150, y: 70, width: 12, height: 110, fill: '#c8ccd6' }), sv('rect', { x: 258, y: 70, width: 12, height: 110, fill: '#c8ccd6' }), G); let U = 0;
+          const s = board(ctx, 420, 230, 'Zwei Elektroden in verdünnter Schwefelsäure, an eine regelbare Spannungsquelle angeschlossen'), G = sv('g', {}), B = []; s.append(sv('path', { d: 'M100 60V200H320V60', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 }), sv('rect', { x: 102, y: 90, width: 216, height: 108, fill: '#7fb0ff', opacity: 0.2 }), sv('rect', { x: 150, y: 70, width: 12, height: 110, fill: '#c8ccd6' }), sv('rect', { x: 258, y: 70, width: 12, height: 110, fill: '#c8ccd6' }), G); let U = 0;
+          /* Spannungsquelle mit Polen: links Pluspol (Sauerstoff), rechts Minuspol (Wasserstoff) */
+          s.append(sv('path', { d: 'M156 70V26H176M264 70V26H244', fill: 'none', stroke: '#e0463b', 'stroke-width': 2.4 }), sv('rect', { x: 176, y: 10, width: 68, height: 34, rx: 5, fill: '#2a3048', stroke: '#8a93a6' }));
+          s.lastChild.previousSibling.setAttribute('d', 'M156 70V26H176'); s.append(sv('path', { d: 'M264 70V26H244', fill: 'none', stroke: '#2f6fd6', 'stroke-width': 2.4 }));
+          const anz = tx(s, 210, 33, '0,0 V', 'y sm'); tx(s, 140, 40, '+', 'r', 'end'); tx(s, 280, 40, '−', 'b', 'start');
           ctx.add({ tick(dt) { const r = U > 1.7 ? (U - 1.7) * 6 : 0; [156, 264].forEach((x, i) => { if (Math.random() < dt * r * (i ? 2 : 1)) { const b = sv('circle', { cx: x - 8 + Math.random() * 16, cy: 175, r: 2.2, fill: 'none', stroke: '#eef2fb' }); G.append(b); B.push(b); } }); B.forEach(b => b.setAttribute('cy', +b.getAttribute('cy') - dt * 50)); while (B.length && +B[0].getAttribute('cy') < 92) B.shift().remove(); } });
-          slider(ctx, { label: 'Spannung', min: 0, max: 3, step: 0.5, value: 0, fmt: v => v.toFixed(1).replace('.', ',') + ' V', on: v => { U = v; ctx.cap(v > 1.7 ? 'Es perlt: links Sauerstoff, rechts doppelt so viel Wasserstoff.' : 'Keine Gasentwicklung zu sehen.'); } }); return s;
+          slider(ctx, { label: 'Spannung', min: 0, max: 3, step: 0.5, value: 0, fmt: v => v.toFixed(1).replace('.', ',') + ' V', on: v => { U = v; anz.textContent = v.toFixed(1).replace('.', ',') + ' V'; ctx.cap(v > 1.7 ? 'Es perlt: links am Pluspol Sauerstoff, rechts am Minuspol doppelt so viel Wasserstoff.' : 'Keine Gasentwicklung zu sehen.'); } }); return s;
         },
         ui: Task.num({ sym: '<i>U</i>', post: 'V', v: 1.23, tol: 0.01, nopm: true, diag: v => Math.abs(v - 1.7) < 0.3 ? 'Ab dieser Spannung sieht man Bläschen. Gefragt ist das theoretische Minimum, das die Brennstoffzelle verrät.' : null,
           ok: 'Elektrolyse ist die Umkehrung der Brennstoffzellen-Reaktion: Mindestens 1,23 V sind nötig. In der Praxis braucht man etwa 1,7 V oder mehr. Die Differenz geht als Wärme verloren.' })
@@ -4812,7 +4855,8 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 180, 'Drei Symbole: Einwegbatterie, Akku mit Ladekreis, Brennstoffzelle mit Tank'), G = sv('g', {}); s.append(G);
           [['Primärzelle', 'einmal entladen, fertig'], ['Sekundärzelle', 'laden und entladen'], ['Brennstoffzelle', 'Brennstoff strömt laufend nach']].forEach(([n, c], i) => { const x = 70 + i * 140, g = sv('g', {}); g.append(sv('rect', { x: x - 40, y: 40, width: 80, height: 70, rx: 8, fill: '#2a3560', stroke: '#8a93a6' }));
             if (i === 1) g.append(sv('path', { d: `M${x - 20} 75a20 20 0 1 1 40 0`, stroke: '#5fd17a', 'stroke-width': 2.4, fill: 'none' }), sv('path', { d: `M${x + 20} 75l-5 -6m5 6l5 -6`, stroke: '#5fd17a', 'stroke-width': 2.4 }));
-            if (i === 2) g.append(sv('path', { d: `M${x - 60} 75H${x - 40}`, stroke: '#7fb0ff', 'stroke-width': 4 }), sv('path', { d: `M${x + 40} 75H${x + 60}`, stroke: '#7fb0ff', 'stroke-width': 4 })); tx(g, x, 132, n, 'sm'); s.append(g); tap(g, () => ctx.cap(`${n}: ${c}.`), n); });
+            if (i === 0) g.append(sv('rect', { x: x - 12, y: 50, width: 24, height: 46, rx: 3, fill: '#c8ccd6' }), sv('rect', { x: x - 5, y: 45, width: 10, height: 6, fill: '#c8ccd6' }), sv('rect', { x: x - 12, y: 50, width: 24, height: 14, fill: '#e0463b' })); if (i === 0) { tx(g, x + 22, 62, '+', 'r sm'); tx(g, x + 22, 98, '−', 'b sm'); }
+            if (i === 2) { g.append(sv('path', { d: `M${x - 60} 75H${x - 40}`, stroke: '#7fb0ff', 'stroke-width': 4 }), sv('path', { d: `M${x + 40} 75H${x + 60}`, stroke: '#7fb0ff', 'stroke-width': 4 }), sv('rect', { x: x - 66, y: 22, width: 18, height: 40, rx: 9, fill: '#5a6a8a', stroke: '#8a93a6' }), sv('path', { d: `M${x - 57} 62V75`, stroke: '#7fb0ff', 'stroke-width': 3 }), sv('path', { d: `M${x - 20} 60h40M${x - 20} 75h40M${x - 20} 90h40`, stroke: '#8a93a6', 'stroke-width': 2 })); tx(g, x - 57, 16, 'Tank', 'dim sm').style.fontSize = '10px'; } tx(g, x, 132, n, 'sm'); s.append(g); tap(g, () => ctx.cap(`${n}: ${c}.`), n); });
           return s;
         },
         ui: Task.classify({ cats: ['Primärzelle', 'Sekundärzelle', 'Brennstoffzelle'],
@@ -4856,12 +4900,18 @@ const ALLCOURSE = [
         q: 'Die Entropie S beschreibt, wie weit Energie und Teilchen verteilt sind. Je mehr Möglichkeiten der Verteilung, desto größer S. Nimmt die Entropie bei diesen Vorgängen zu oder ab?',
         how: 'Wechsle den Zustand der Teilchen.',
         scene: ctx => {
-          const s = board(ctx, 420, 200, 'Teilchen als Feststoff, Flüssigkeit und Gas'), G = sv('g', {}); s.append(G); let z = 0, t = 0; const N = 20;
+          const s = board(ctx, 420, 200, 'Teilchen als Feststoff, Flüssigkeit und Gas'), G = sv('g', {}); s.append(G); let z = 0; const N = 20, P = [];
+          /* Teilchen durchdringen sich nicht: Mindestabstand 15 px; flüssig dicht ungeordnet am Boden, gasförmig frei fliegend */
+          const frei = (x, y, i) => P.every((q, k) => k === i || Math.hypot(q.x - x, q.y - y) >= 15);
+          const neu = () => { P.length = 0; const r = RND(11); for (let i = 0; i < N; i++) { if (z === 0) P.push({ x: 166 + (i % 5) * 22, y: 96 + Math.floor(i / 5) * 18, vx: 0, vy: 0 }); else { let x, y, n = 0; do { x = 120 + r() * 180; y = z === 1 ? 118 + r() * 44 : 30 + r() * 130; } while (!frei(x, y, -1) && n++ < 400); const w = r() * 6.28; P.push({ x, y, vx: 70 * Math.cos(w), vy: 70 * Math.sin(w) }); } } };
           const draw = () => { G.innerHTML = ''; G.append(sv('rect', { x: 110, y: 20, width: 200, height: 150, fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2 }));
-            for (let i = 0; i < N; i++) { let x, y; if (z === 0) { x = 160 + (i % 5) * 22; y = 100 + Math.floor(i / 5) * 18; } else if (z === 1) { x = 128 + ((i * 37 + t * 20 * (i % 3 + 1)) % 164); y = 112 + ((i * 13) % 4) * 14; } else { x = 120 + ((i * 53 + t * 60 * (i % 4 + 1)) % 180); y = 30 + ((i * 29 + t * 40 * ((i + 1) % 3 + 1)) % 130); } G.append(sv('circle', { cx: x, cy: y, r: 7, fill: '#7fb0ff' })); }
-            tx(G, 210, 192, ['fest: S klein', 'flüssig: S größer', 'gasförmig: S sehr groß'][z], 'y sm'); };
-          ctx.add({ tick(dt) { t += dt; if (z) draw(); } });
-          sbtn(ctx, 'Zustand wechseln', () => { z = (z + 1) % 3; draw(); }); draw(); return s;
+            P.forEach(q => G.append(sv('circle', { cx: q.x, cy: q.y, r: 7, fill: '#7fb0ff' }))); tx(G, 210, 192, ['fest: S klein', 'flüssig: S größer', 'gasförmig: S sehr groß'][z], 'y sm'); };
+          ctx.add({ tick(dt) { if (!z) return; dt = Math.min(dt, 0.04); P.forEach((q, i) => { let nx, ny;
+              if (z === 1) { nx = q.x + (Math.random() - 0.5) * 40 * dt; ny = q.y + (Math.random() - 0.5) * 40 * dt; nx = Math.max(118, Math.min(302, nx)); ny = Math.max(112, Math.min(162, ny)); }
+              else { nx = q.x + q.vx * dt; ny = q.y + q.vy * dt; if (nx < 118 || nx > 302) { q.vx *= -1; nx = Math.max(118, Math.min(302, nx)); } if (ny < 28 || ny > 162) { q.vy *= -1; ny = Math.max(28, Math.min(162, ny)); } }
+              if (frei(nx, ny, i)) { q.x = nx; q.y = ny; } else if (z === 2) { q.vx *= -1; q.vy *= -1; } }); draw(); } });
+          neu();
+          sbtn(ctx, 'Zustand wechseln', () => { z = (z + 1) % 3; neu(); draw(); }); draw(); return s;
         },
         ui: Task.classify({ cats: ['S nimmt zu', 'S nimmt ab'],
           items: [{ t: 'Eis schmilzt.', a: 0 }, { t: 'Wasserdampf kondensiert.', a: 1 }, { t: 'Kalk zerfällt in festen Branntkalk und gasförmiges CO₂.', a: 0 }, { t: '2 H₂(g) + O₂(g) → 2 H₂O(l)', a: 1, fb: 'Aus drei Gasteilchen werden zwei Teilchen einer Flüssigkeit.' }, { t: 'Zucker löst sich in Wasser.', a: 0 }],
@@ -4869,10 +4919,10 @@ const ALLCOURSE = [
       },
       {
         id: 'eek', pts: 2,
-        q: 'Mit ΔG = ΔH − T · ΔS lässt sich vorhersagen, wann ein Vorgang freiwillig abläuft (ΔG negativ). Ordne die Fälle zu.',
+        q: 'Die freie Enthalpie ΔG = ΔH − T · ΔS verbindet Enthalpie und Entropie. Ist ΔG negativ, läuft ein Vorgang freiwillig ab. Ordne die Fälle zu.',
         how: 'Wähle die Vorzeichen von ΔH und ΔS und verändere die Temperatur.',
         scene: ctx => {
-          const s = board(ctx, 420, 230, 'ΔG gegen die Temperatur für vier Vorzeichen-Fälle'), X = T => 60 + T * 3.2, Y = g => 115 - g * 0.8, G = sv('g', {}); s.append(G); let k = 0;
+          const s = board(ctx, 420, 230, 'ΔG gegen die Temperatur für vier Vorzeichen-Fälle'), X = T => 60 + T * 3.2, Y = g => 115 - g * 0.55, G = sv('g', {}); s.append(G); let k = 0;
           const F = [[-60, 0.1, 'ΔH < 0, ΔS > 0'], [60, -0.1, 'ΔH > 0, ΔS < 0'], [60, 0.12, 'ΔH > 0, ΔS > 0'], [-60, -0.12, 'ΔH < 0, ΔS < 0']];
           const draw = () => { G.innerHTML = ''; G.append(sv('path', { d: 'M60 20V210M60 115H400', stroke: '#9fb0d8', fill: 'none' }), sv('rect', { x: 60, y: 115, width: 340, height: 95, fill: '#5fd17a', opacity: 0.08 })); tx(G, 64, 16, 'ΔG', 'dim sm', 'start'); tx(G, 400, 130, 'T', 'dim sm', 'end'); tx(G, 396, 200, 'freiwillig', 'sm', 'end').style.fill = '#5fd17a';
             const [h, sS, n] = F[k], P = []; for (let T = 0; T <= 100; T += 2) P.push(`${X(T)},${Y(h - T * 10 * sS)}`); G.append(sv('polyline', { points: P.join(' '), fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.6 })); tx(G, 230, 36, n, 'y sm'); };
@@ -4880,53 +4930,57 @@ const ALLCOURSE = [
         },
         ui: Task.classify({ cats: ['immer freiwillig', 'nie freiwillig', 'nur bei hoher Temperatur', 'nur bei tiefer Temperatur'],
           items: [{ t: 'ΔH < 0, ΔS > 0', a: 0 }, { t: 'ΔH > 0, ΔS < 0', a: 1 }, { t: 'ΔH > 0, ΔS > 0', a: 2 }, { t: 'ΔH < 0, ΔS < 0', a: 3 }],
-          ok: 'Haben ΔH und ΔS dasselbe Vorzeichen, entscheidet die Temperatur. T · ΔS gewinnt bei hoher Temperatur die Oberhand.' })
+          ok: 'Haben ΔH und ΔS dasselbe Vorzeichen, entscheidet die Temperatur.' })
       },
       {
         id: 'ee3', pts: 2,
-        q: 'Ob ein Vorgang freiwillig abläuft, entscheidet die freie Enthalpie ΔG = ΔH − T · ΔS. Ist ΔG negativ, läuft er freiwillig ab. Kalkbrennen: ΔH = +178 kJ/mol, ΔS = +0,16 kJ/(mol·K). Warum gelingt das nur bei hoher Temperatur?',
+        q: 'Ob ein Vorgang freiwillig abläuft, entscheidet die freie Enthalpie ΔG = ΔH − T · ΔS. Ist ΔG negativ, läuft er freiwillig ab. Kalkbrennen: ΔH = +176 kJ/mol, ΔS = +0,16 kJ/(mol·K). Warum gelingt das nur bei hoher Temperatur?',
         how: 'Verändere die Temperatur.',
         scene: ctx => {
           const s = board(ctx, 420, 220, 'Balken für ΔH, T·ΔS und ΔG beim Kalkbrennen'), G = sv('g', {}); s.append(G); const Y0 = 120;
-          const set = T => { G.innerHTML = ''; const TS = 0.16 * T, dG = 178 - TS; G.append(sv('line', { x1: 40, y1: Y0, x2: 400, y2: Y0, stroke: '#9fb0d8' }));
-            [[90, 178, 'ΔH', '#ff8a80'], [210, TS, 'T · ΔS', '#7fb0ff'], [330, dG, 'ΔG', dG < 0 ? '#5fd17a' : '#ffc52e']].forEach(([x, v, n, c]) => { const h = v * 0.38; G.append(sv('rect', { x: x - 30, y: h > 0 ? Y0 - h : Y0, width: 60, height: Math.abs(h), fill: c, opacity: 0.75 })); tx(G, x, h > 0 ? Y0 - h - 8 : Y0 - h + 16, `${MI(Math.round(v))} kJ/mol`, 'sm'); tx(G, x, 212, n, 'sm'); });
+          const set = T => { G.innerHTML = ''; const TS = 0.16 * T, dG = 176 - TS; G.append(sv('line', { x1: 40, y1: Y0, x2: 400, y2: Y0, stroke: '#9fb0d8' }));
+            [[90, 176, 'ΔH', '#ff8a80'], [210, TS, 'T · ΔS', '#7fb0ff'], [330, dG, 'ΔG', dG < 0 ? '#5fd17a' : '#ffc52e']].forEach(([x, v, n, c]) => { const h = v * 0.38; G.append(sv('rect', { x: x - 30, y: h > 0 ? Y0 - h : Y0, width: 60, height: Math.abs(h), fill: c, opacity: 0.75 })); tx(G, x, h > 0 ? Y0 - h - 8 : Y0 - h + 16, `${MI(Math.round(v))} kJ/mol`, 'sm'); tx(G, x, 212, n, 'sm'); });
             ctx.cap(dG < 0 ? `Bei ${T} K (${T - 273} °C) ist ΔG negativ: Der Kalk zerfällt freiwillig.` : `Bei ${T} K ist ΔG positiv: kein freiwilliger Zerfall.`); };
           slider(ctx, { label: 'Temperatur', min: 300, max: 1500, step: 200, value: 300, fmt: v => v + ' K', on: set }); set(300); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Erst bei hoher Temperatur ist T · ΔS größer als ΔH; dann wird ΔG negativ.', ok: 1 }, { t: 'Bei hoher Temperatur wird ΔH negativ.', fb: 'ΔH bleibt etwa gleich. Was wächst mit T?' }, { t: 'Hitze senkt nur die Aktivierungsenergie.', fb: 'Das betrifft das Tempo. Hier geht es darum, ob die Reaktion überhaupt freiwillig läuft.' }],
-          ok: `Die Grenze liegt bei ${Z(`T = ${FR('178 kJ/mol', '0,16 kJ/(mol·K)')} ≈ 1100 K`)}, also etwa 830 °C. Endotherme Vorgänge können freiwillig laufen, wenn die Entropie stark genug zunimmt.` })
+          ok: 'Mit steigender Temperatur wächst T · ΔS, ΔH bleibt etwa gleich. Oberhalb einer Grenztemperatur ist ΔG negativ. Endotherme Vorgänge können freiwillig laufen, wenn die Entropie stark genug zunimmt.' })
       },
       {
         id: 'eeg', pts: 2,
-        q: 'Kalkbrennen: ΔH = +178 kJ/mol, ΔS = +0,16 kJ/(mol·K). Ab welcher Temperatur wird ΔG negativ?' + HW('Bei der gesuchten Temperatur ist ΔG = 0, also ΔH = T · ΔS.'),
+        q: 'Kalkbrennen: ΔH = +176 kJ/mol, ΔS = +0,16 kJ/(mol·K). Ab welcher Temperatur zerfällt der Kalk freiwillig?' + HW('An der Grenze ist ΔG = 0: Die beiden Balken sind gleich lang.'),
         how: 'Erhöhe die Temperatur und beobachte ΔG.',
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Balken für ΔH und T · ΔS bei verschiedenen Temperaturen'), G = sv('g', {}); s.append(G);
-          const set = T => { G.innerHTML = ''; const ts = T * 0.16, g = 178 - ts; G.append(sv('rect', { x: 60, y: 40, width: 178 * 1.3, height: 30, fill: '#ff8a80', opacity: 0.8 }), sv('rect', { x: 60, y: 90, width: ts * 1.3, height: 30, fill: '#7fb0ff', opacity: 0.8 }));
+          const set = T => { G.innerHTML = ''; const ts = T * 0.16, g = 176 - ts; G.append(sv('rect', { x: 60, y: 40, width: 176 * 1.3, height: 30, fill: '#ff8a80', opacity: 0.8 }), sv('rect', { x: 60, y: 90, width: ts * 1.3, height: 30, fill: '#7fb0ff', opacity: 0.8 }));
             tx(G, 54, 60, 'ΔH', 'sm', 'end'); tx(G, 54, 110, 'T·ΔS', 'sm', 'end'); tx(G, 210, 160, `ΔG = ${MI(g.toFixed(0))} kJ/mol`, g < 0 ? 'y sm' : 'sm'); };
-          slider(ctx, { label: 'T', min: 300, max: 1500, step: 300, value: 300, fmt: v => v + ' K', on: set }); set(300); return s;
+          slider(ctx, { label: 'T', min: 300, max: 1500, step: 100, value: 300, fmt: v => v + ' K', on: set }); set(300); return s;
         },
-        ui: Task.num({ sym: '<i>T</i>', post: 'K', v: 1112, tol: 15, nopm: true, diag: v => Math.abs(v - 28.5) < 1 ? 'Teile ΔH durch ΔS, nicht malnehmen.' : Math.abs(v - 839) < 15 ? 'Das ist die Temperatur in °C. Gefragt ist Kelvin.' : null,
-          ok: `${Z(`T = ${FR('178 kJ/mol', '0,16 kJ/(mol·K)')} ≈ 1110 K`)}, also rund 840 °C. Kalköfen arbeiten deshalb bei etwa 900 bis 1000 °C.` })
+        ui: Task.mc({ opts: [{ t: 'Ab etwa 1100 K, also rund 830 °C', ok: 1 }, { t: 'Schon bei Raumtemperatur, etwa 300 K', fb: 'Bei 300 K ist T · ΔS viel kleiner als ΔH: ΔG ist positiv.' }, { t: 'Erst ab etwa 2000 K', fb: 'Schieb den Regler: Schon vorher ist T · ΔS so groß wie ΔH.' }],
+          ok: 'Bei 1100 K sind ΔH und T · ΔS gleich groß, darüber ist ΔG negativ. Kalköfen arbeiten deshalb bei etwa 900 bis 1000 °C.' })
       },
       {
         id: 'eef', pts: 2,
-        q: 'Die Spannung einer galvanischen Zelle hängt mit ΔG zusammen: ΔG = −z · F · ΔE. Für die Zink-Kupfer-Zelle ist z = 2, F = 96 500 C/mol und ΔE = 1,10 V. Berechne ΔG in kJ/mol.' + HW('1 C · 1 V = 1 J'),
-        how: 'Messe die Spannung.',
-        scene: ctx => zelle(ctx, 'Zn', 'Cu', { U: 1.10 }),
-        ui: Task.num({ sym: 'Δ<i>G</i>', post: 'kJ/mol', v: -212, tol: 1.5, diag: v => Math.abs(v - 212) < 2 ? 'Die Reaktion läuft freiwillig: ΔG ist negativ.' : Math.abs(v + 106) < 2 ? 'Pro Formelumsatz wandern 2 Elektronen: z = 2.' : null,
-          ok: `${Z('ΔG = −2 · 96 500 C/mol · 1,10 V ≈ −212 000 J/mol = −212 kJ/mol')}. Je größer die Zellspannung, desto mehr Arbeit liefert die Reaktion.` })
+        q: 'Eine Zink-Kupfer-Zelle liefert ohne äußeren Antrieb eine Spannung und kann einen Motor antreiben: Die Zellreaktion läuft freiwillig ab. Welches Vorzeichen hat ΔG dieser Reaktion?',
+        how: 'Miss die Spannung.',
+        scene: ctx => zelle(ctx, 'Zn', 'Cu', { U: 1.10, mKnopf: 1 }),
+        ui: Task.mc({ opts: [{ t: 'ΔG ist negativ: Die Reaktion gibt Energie als elektrische Arbeit ab.', ok: 1 }, { t: 'ΔG ist positiv.', fb: 'Positives ΔG heißt: läuft nicht freiwillig. Die Zelle liefert aber von selbst Strom.' }, { t: 'ΔG ist null.', fb: 'Bei ΔG = 0 herrscht Gleichgewicht, die Spannung wäre 0 V. Eine leere Batterie ist in diesem Zustand.' }],
+          ok: 'Eine galvanische Zelle wandelt die freie Enthalpie einer freiwilligen Redoxreaktion in elektrische Arbeit um. Je größer die Zellspannung, desto mehr Arbeit liefert die Reaktion.' })
       },
       {
         id: 'ee4', pts: 2,
-        q: 'Die Zerlegung von Wasser in Wasserstoff und Sauerstoff ist endergon: ΔG ist positiv. Bei der Elektrolyse gelingt sie trotzdem. Wie?',
+        q: 'Die Zerlegung von Wasser in Wasserstoff und Sauerstoff ist endergon: ΔG ist positiv (bei einem exergonen Vorgang ist ΔG negativ). Bei der Elektrolyse gelingt sie trotzdem. Wie?',
         how: 'Schalte die Spannungsquelle ein.',
         scene: ctx => {
           const s = XBILD(ctx, 'Elektrolyse von Wasser in einem Hofmann-Apparat, angeschlossen an ein Netzgerät', 20, 420), G = xg(s, ''); let an = false, k = 0;
-          const draw = () => { G.innerHTML = XNETZ(20, 270, an ? '6,0' : '0,0', an ? '0,40' : '0,00', an) + `<path d="M300 60V360M380 60V360" stroke="#d6e6ff" stroke-opacity=".7" stroke-width="22" stroke-linecap="round"/><path d="M300 360H380" stroke="#d6e6ff" stroke-opacity=".7" stroke-width="22"/>`
-              + `<path d="M300 ${70 + 90 * k}V360H380V${70 + 45 * k}" stroke="#a8c8ff" stroke-opacity=".55" stroke-width="16" fill="none"/><rect x="295" y="320" width="10" height="34" fill="#c8ccd6"/><rect x="375" y="320" width="10" height="34" fill="#c8ccd6"/>`
-              + XKABEL('M60 362V400H300V354', '#2f6fd6') + XKABEL('M130 362V392H380V354', '#e0463b') + `<text x="300" y="48" font-size="13" fill="#7fb0ff" text-anchor="middle">H₂</text><text x="380" y="48" font-size="13" fill="#ff8a80" text-anchor="middle">O₂</text>`
-              + XL(410, 150, 'Wasser', 392, 200, 'mit Natriumsulfat'); };
+          /* Hofmann-Apparat: zwei Schenkel mit Hähnen, Mittelrohr mit Vorratskugel; die verdrängte Flüssigkeit steigt im Mittelrohr */
+          const kugel = L => { if (L >= 96) return ''; const dy = L - 70, w = Math.sqrt(Math.max(0, 676 - dy * dy)); return `<path d="M${340 - w} ${L}A26 26 0 ${L < 70 ? 1 : 0} 0 ${340 + w} ${L}Z" fill="#a8c8ff" opacity=".55"/>`; };
+          const draw = () => { const L = 124 - 70 * k; G.innerHTML = XNETZ(20, 270, an ? '6,0' : '0,0', an ? '0,40' : '0,00', an) + `<path d="M300 60V360M380 60V360M340 96V360" stroke="#d6e6ff" stroke-opacity=".7" stroke-width="22" stroke-linecap="round"/><path d="M300 360H380" stroke="#d6e6ff" stroke-opacity=".7" stroke-width="22"/><circle cx="340" cy="70" r="27" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8"/><path d="M340 43V30" stroke="#d6e6ff" stroke-opacity=".7" stroke-width="8"/>`
+              + `<path d="M300 ${70 + 90 * k}V360H380V${70 + 45 * k}" stroke="#a8c8ff" stroke-opacity=".55" stroke-width="16" fill="none"/><path d="M340 ${Math.max(L, 96)}V360" stroke="#a8c8ff" stroke-opacity=".55" stroke-width="12"/>` + kugel(L)
+              + [300, 380].map(x => `<rect x="${x - 9}" y="50" width="18" height="10" rx="2" fill="#8a93a6"/><rect x="${x - 3}" y="40" width="6" height="12" fill="#c8ccd6"/><path d="M${x - 10} 44h20" stroke="#c8ccd6" stroke-width="4" stroke-linecap="round"/>`).join('')
+              + `<rect x="295" y="320" width="10" height="34" fill="#c8ccd6"/><rect x="375" y="320" width="10" height="34" fill="#c8ccd6"/>`
+              + XKABEL('M60 362V400H300V354', '#2f6fd6') + XKABEL('M130 362V392H380V354', '#e0463b') + `<text x="276" y="80" font-size="13" fill="#7fb0ff" text-anchor="end">H₂</text><text x="404" y="80" font-size="13" fill="#ff8a80">O₂</text>`
+              + XL(410, 210, 'Wasser', 392, 230, 'mit Natriumsulfat') + XL(410, 130, 'Vorratskugel', 368, 82) + XL(410, 30, 'Hahn', 390, 44); };
           ctx.add({ tick(dt) { if (an && k < 1) { k = Math.min(1, k + dt / 6); draw(); } } });
           sbtn(ctx, 'Spannung an', b => { an = !an; if (!an) k = 0; b.textContent = an ? 'Spannung aus, neu' : 'Spannung an'; draw(); ctx.cap(an ? 'Links doppelt so viel Wasserstoff wie rechts Sauerstoff.' : ''); }); draw(); return s;
         },
