@@ -1812,6 +1812,10 @@ function WLC(l) { let r = 0, g = 0, b = 0;
   if (l < 440) { r = (440 - l) / 60; b = 1; } else if (l < 490) { g = (l - 440) / 50; b = 1; } else if (l < 510) { g = 1; b = (510 - l) / 20; } else if (l < 580) { r = (l - 510) / 70; g = 1; } else if (l < 645) { r = 1; g = (645 - l) / 65; } else r = 1;
   return `rgb(${Math.round(255 * r)},${Math.round(255 * g)},${Math.round(255 * b)})`; }
 /* Strukturformel: A = [[x, y, Text, Klasse]], B = [[i, j, Bindungsgrad]] */
+/* Pfeilspitze bei (x, y), Richtung a (Bogenmaß) */
+function spitze(g, x, y, a, col = '#d4dcf0') { g.append(sv('path', { d: `M${x} ${y}L${x - 10 * Math.cos(a - 0.4)} ${y - 10 * Math.sin(a - 0.4)}L${x - 10 * Math.cos(a + 0.4)} ${y - 10 * Math.sin(a + 0.4)}Z`, fill: col })); }
+/* größere Knöpfe am Handy */
+if (typeof document !== 'undefined' && !document.getElementById('kn32')) document.head.insertAdjacentHTML('beforeend', '<style id="kn32">@media (max-width:699px){.scene .sc-btn{min-height:32px}}</style>');
 function strukt(G, A, B) { B.forEach(([i, j, n]) => { const [x1, y1] = A[i], [x2, y2] = A[j], L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, a = A[i][2] ? 9 : 0, b = A[j][2] ? 9 : 0;
     (n === 3 ? [-4, 0, 4] : n === 2 ? [-3, 3] : [0]).forEach(d => G.append(sv('line', { x1: x1 + ux * a - uy * d, y1: y1 + uy * a + ux * d, x2: x2 - ux * b - uy * d, y2: y2 - uy * b + ux * d, stroke: '#d4dcf0', 'stroke-width': 1.6 }))); });
   A.forEach(([x, y, e, c]) => { if (e) tx(G, x, y + 5, e, c || 'sm'); }); }
@@ -1847,17 +1851,19 @@ function kolben(ctx, cs) {
 /* Galvanische Zelle aus zwei Halbzellen. L, R: [Elektrode, Lösung, Elektrodenfarbe, Lösungsfarbe]; o.U Spannung in V; o.mess 'U' (Messgerät) oder 'M' (Motor); o.br Salzbrücke anfangs gesteckt */
 const HZ = { Zn: ['Zink', 'Zinksulfat', '#9aa6b8', '#dfe6f2'], Cu: ['Kupfer', 'Kupfersulfat', '#c8743a', '#2a6fd8'], Ag: ['Silber', 'Silbernitrat', '#e3e8f2', '#dfe6f2'], H: ['Platin', 'Salzsäure, 1 mol/L', '#c8ccd6', '#e8eef8'] };
 function zelle(ctx, l, r, o = {}) {
-  const s = XBILD(ctx, `Galvanische Zelle: ${HZ[l][0]} in ${HZ[l][1]} und ${HZ[r][0]} in ${HZ[r][1]}, verbunden durch eine Salzbrücke`, 20, 420), G = xg(s, ''); let br = o.br !== false, an = !!o.an;
+  const s = XBILD(ctx, `Galvanische Zelle: ${HZ[l][0]} in ${HZ[l][1]} und ${HZ[r][0]} in ${HZ[r][1]}, verbunden durch eine Salzbrücke`, 20, 420), G = xg(s, ''); let br = o.br !== false, an = !!o.an, mv = false;
   const draw = () => { const [nl, ll, cl, fl] = HZ[l], [nr, lr, cr, fr] = HZ[r], ok = br && an !== null, U = br ? o.U : 0;
     let m = XBECHER(60, 250, 140, 144, 0.72, fl, l === 'H' ? 0.25 : 0.4) + XBECHER(320, 250, 140, 144, 0.72, fr, 0.5);
-    m += l === 'H' ? `<path d="M118 150V330a12 12 0 0 0 24 0V150Z" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8"/><rect x="124" y="300" width="12" height="40" fill="${cl}"/><path d="M130 150V300" stroke="#c8ccd6" stroke-width="2"/><path d="M142 170h20" stroke="#d6e6ff" stroke-width="4"/>` + (XR0() ? '' : [0, 1, 2].map(i => `<circle cx="${126 + i * 4}" r="2.4" fill="none" stroke="#eef2fb"><animate attributeName="cy" values="338;290" dur="1.6s" begin="${-i * 0.5}s" repeatCount="indefinite"/></circle>`).join('')) + XL(20, 120, 'Wasserstoff', 160, 170, '1013 hPa', 1)
+    m += l === 'H' ? `<path d="M118 324V150H142V324" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".8" stroke-width="1.5"/><rect x="124" y="296" width="12" height="46" fill="#3a3c44" stroke="${cl}"/><path d="M130 150V296" stroke="#c8ccd6" stroke-width="2"/><path d="M142 170h20" stroke="#d6e6ff" stroke-width="4"/>` + (XR0() ? '' : [0, 1, 2].map(i => `<circle cx="${147 + i * 3}" r="2.4" fill="none" stroke="#eef2fb"><animate attributeName="cy" values="326;292" dur="1.6s" begin="${-i * 0.5}s" repeatCount="indefinite"/></circle>`).join('')) + XL(20, 120, 'Wasserstoff', 160, 170, '1013 hPa', 1)
       : `<rect x="122" y="176" width="16" height="190" rx="2" fill="${cl}" stroke="#5a6070"/>`;
     m += `<rect x="382" y="176" width="16" height="190" rx="2" fill="${cr}" stroke="#5a6070"/>`;
     if (br) m += `<path d="M170 330V214H350V330" fill="none" stroke="#e8eef8" stroke-opacity=".35" stroke-width="22" stroke-linejoin="round"/><path d="M170 330V214H350V330" fill="none" stroke="#d6e6ff" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="2 4"/>`;
     if (o.mess === 'M') { m += XMOTOR(260, 92, ok && an) + XKABEL(`M130 176V140H248V116`, '#2f6fd6') + XKABEL(`M390 176V140H272V116`, '#e0463b'); if (br && an) m += XELEKTR('M130 176V140H248V116', 4, 2) + XELEKTR('M272 116V140H390V176', 4, 2); }
+    else if (o.mKnopf && !mv) m += XMULTI(220, 20, '– – –', 'V');
     else m += XMULTI(220, 20, MI(U.toFixed(2).replace('.', ',')), 'V') + XKABEL(`M130 ${l === 'H' ? 150 : 176}V146H242V124`, '#2f6fd6') + XKABEL(`M390 176V146H278V124`, '#e0463b');
     m += `<text x="130" y="412" font-size="13" fill="#dfe6f5" text-anchor="middle">${nl} | ${ll}</text><text x="390" y="412" font-size="13" fill="#dfe6f5" text-anchor="middle">${nr} | ${lr}</text>` + (br ? `<text x="260" y="206" font-size="11" fill="#aeb8d0" text-anchor="middle">Salzbrücke</text>` : '');
     G.innerHTML = m; };
+  if (o.mKnopf) sbtn(ctx, 'Messgerät anschließen', b => { mv = !mv; b.textContent = mv ? 'Messgerät abklemmen' : 'Messgerät anschließen'; draw(); ctx.cap(mv ? `Das Messgerät zeigt ${o.U.toFixed(2).replace('.', ',')} V.` : ''); });
   if (o.brKnopf) sbtn(ctx, br ? 'Salzbrücke heraus' : 'Salzbrücke einsetzen', b => { br = !br; b.textContent = br ? 'Salzbrücke heraus' : 'Salzbrücke einsetzen'; draw(); ctx.cap(br ? `Mit Salzbrücke: ${o.U.toFixed(2).replace('.', ',')} V.` : 'Ohne Salzbrücke: 0 V, der Stromkreis ist unterbrochen.'); });
   if (o.wahl) o.wahl.forEach(([k, U]) => sbtn(ctx, HZ[k][0], () => { r = k; o.U = U; draw(); ctx.cap(`${HZ[k][0]} gegen die Wasserstoff-Halbzelle: ${MI(U.toFixed(2).replace('.', ','))} V. ${U < 0 ? 'Das Metall ist der Minuspol.' : 'Das Metall ist der Pluspol.'}`); }));
   if (o.mess === 'M') sbtn(ctx, 'Motor anschließen', b => { an = !an; b.textContent = an ? 'Motor abklemmen' : 'Motor anschließen'; draw(); ctx.cap(an ? 'Blau: Elektronen im Draht. Sie fließen vom Zink zum Kupfer.' : ''); });
@@ -1871,12 +1877,14 @@ const IND = [['Methylorange', 3.1, 4.4, '#ff8a4c'], ['Bromthymolblau', 6.0, 7.6,
 function titr(ctx, f, o = {}) {
   const s = board(ctx, 420, 250, 'Bürette über einem Erlenmeyerkolben und Titrationskurve: pH-Wert gegen zugegebene Natronlauge'), X = v => 150 + v * 12.5, Y = p => 214 - p * 14, G = sv('g', {}), B = sv('g', {}), K = sv('g', {}); let on = {};
   s.append(B); s.append(sv('path', { d: 'M150 18V214H404', stroke: '#9fb0d8', fill: 'none' })); for (let p = 0; p <= 14; p += 2) tx(s, 144, Y(p) + 4, p, 'dim sm', 'end'); for (let v = 0; v <= 20; v += 5) tx(s, X(v), 230, v, 'dim sm'); tx(s, 404, 246, 'V(Natronlauge) in mL', 'dim sm', 'end'); tx(s, 154, 14, 'pH', 'dim sm', 'start');
-  s.append(sv('rect', { x: 50, y: 10, width: 14, height: 110, rx: 2, fill: 'none', stroke: '#d6e6ff' }), sv('path', { d: 'M57 120v14', stroke: '#d6e6ff', 'stroke-width': 2 }), K, G);
+  /* Bürette mit Skala, Hahn und Auslaufspitze am Stativ; Kolben nur unten gefüllt */
+  s.append(sv('path', { d: 'M24 214V8M24 60H50', stroke: '#9aa2b4', 'stroke-width': 4, fill: 'none' }), sv('rect', { x: 50, y: 10, width: 14, height: 110, rx: 2, fill: 'none', stroke: '#d6e6ff' }), sv('path', { d: 'M54 120V128H60V120M57 128V140', stroke: '#d6e6ff', 'stroke-width': 2, fill: 'none' }), sv('rect', { x: 46, y: 122, width: 22, height: 5, rx: 2, fill: '#8a93a6' }), K, G);
+  for (let v = 0; v <= 20; v += 1) s.append(sv('path', { d: `M50 ${12 + v * 5.3}h${v % 5 ? 3 : 6}`, stroke: '#d6e6ff', 'stroke-width': 1 }));
   const lab = tx(s, 57, 236, '', 'y sm');
   const set = V => { G.innerHTML = ''; K.innerHTML = ''; const P = []; for (let v = 0; v <= V + 1e-9; v += 0.1) P.push(`${X(v).toFixed(1)},${Y(Math.min(14, Math.max(0, f(v)))).toFixed(1)}`);
     G.append(sv('polyline', { points: P.join(' '), fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.4 })); const p = f(V); G.append(sv('circle', { cx: X(V), cy: Y(p), r: 4, fill: '#ffc52e' }));
     const ind = Object.keys(on).find(k => on[k]), I = ind && IND.find(i => i[0] === ind); let col = '#e8eef8'; if (I) { const k = Math.max(0, Math.min(1, (p - I[1]) / (I[2] - I[1]))); col = I[0] === 'Methylorange' ? XMIX('#e8243b', '#f5c518', k) : I[0] === 'Bromthymolblau' ? XMIX('#e8d23a', '#2a6fd8', k) : XMIX('#f4f0f4', '#e84a9a', k); }
-    K.append(sv('rect', { x: 51, y: 12 + V * 5.3, width: 12, height: Math.max(0, 106 - V * 5.3), fill: '#cfe3ff', opacity: 0.5 }), sv('path', { d: 'M48 150h18M50 150v12L30 200h54L64 162v-12', fill: col, 'fill-opacity': 0.5, stroke: '#d6e6ff', 'stroke-width': 1.6 }));
+    K.append(sv('rect', { x: 51, y: 12 + V * 5.3, width: 12, height: Math.max(0, 106 - V * 5.3), fill: '#cfe3ff', opacity: 0.5 }), sv('path', { d: 'M40.5 180H73.5L84 200H30Z', fill: col, 'fill-opacity': 0.6 }), sv('path', { d: 'M48 150h18M50 150v12L30 200h54L64 162v-12', fill: 'none', stroke: '#d6e6ff', 'stroke-width': 1.6 }));
     lab.textContent = `pH ${p.toFixed(1).replace('.', ',')}`; if (o.mark) o.mark(G, X, Y); };
   slider(ctx, { label: 'Natronlauge', min: 0, max: 20, step: 0.5, value: 0, fmt: v => String(v).replace('.', ',') + ' mL', on: v => { slider.cur = v; set(v); } });
   if (o.ind) IND.forEach(([n, a, b, c]) => sbtn(ctx, n, () => { on = { [n]: !on[n] }; B.innerHTML = ''; if (on[n]) B.append(sv('rect', { x: 150, y: Y(b), width: 254, height: Y(a) - Y(b), fill: c, opacity: 0.25 })); set(+ctx.sliders[0].v); ctx.cap(on[n] ? `${n}: Farbumschlag zwischen pH ${String(a).replace('.', ',')} und ${String(b).replace('.', ',')}.` : ''); }));
@@ -1888,7 +1896,7 @@ function epf(g, x, y, up, col = '#ffc52e') { g.append(sv('path', { d: up ? `M${x
 function reihe(ctx, label, N, T, o = {}) {
   const n = N.length, d = n > 3 ? 105 : 150, x0 = 260 - (n - 1) * d / 2, s = XBILD(ctx, label, 150, 290), G = xg(s, ''), B = []; let st = null;
   xg(s, XRGST(x0, n, d));
-  const draw = () => { G.innerHTML = N.map(([nm, z], i) => { const x = x0 + i * d, [c, op, bc] = st ? st(i) : ['#cfe3ff', 0.3]; return XRG(x, 220, 172, 40, 0.45, c, op, bc ? 0.1 : 0, bc || '#fff') + `<text x="${x}" y="418" font-size="13" fill="#dfe6f5" text-anchor="middle">${nm}</text>` + (z ? `<text x="${x}" y="434" font-size="12" fill="#aeb8d0" text-anchor="middle">${z}</text>` : ''); }).join(''); };
+  const draw = () => { G.innerHTML = N.map(([nm, z], i) => { const x = x0 + i * d, [c, op, bc] = st ? st(i) : ['#cfe3ff', 0.3]; return XRG(x, 220, 172, 40, o.fill ? o.fill[i] : 0.45, c, op, bc ? 0.1 : 0, bc || '#fff') + (o.extra ? o.extra(i, x, !!st) : '') + `<text x="${x}" y="418" font-size="13" fill="#dfe6f5" text-anchor="middle">${nm}</text>` + (z ? `<text x="${x}" y="434" font-size="12" fill="#aeb8d0" text-anchor="middle">${z}</text>` : ''); }).join(''); };
   ctx.add({ tick(dt) { if (st) N.forEach((_, i) => { const r = st(i)[3]; if (r && Math.random() < dt * 14 * r) { const b = sv('circle', { cx: x0 + i * d - 12 + Math.random() * 24, cy: 384, r: 1.8, fill: 'none', stroke: '#eef2fb' }); s.append(b); B.push(b); } });
     B.forEach(b => b.setAttribute('cy', +b.getAttribute('cy') - dt * 50)); while (B.length && +B[0].getAttribute('cy') < 318) B.shift().remove(); } });
   T.forEach(([k, f, t]) => sbtn(ctx, k, () => { st = f; draw(); ctx.cap(t || ''); }));
@@ -1971,8 +1979,8 @@ const ALLCOURSE = [
           s.append(sv('path', { d: 'M30 30V170H300', stroke: '#9fb0d8', fill: 'none' })); tx(s, 34, 24, 'Absorption', 'dim sm', 'start'); s.append(G);
           const K = [[435, 'Gelbgrün', '#c8e030'], [480, 'Gelb', '#f0e040'], [490, 'Orange', '#ff9a30'], [500, 'Rot', '#e83030'], [560, 'Purpur', '#c02ac0'], [580, 'Violett', '#8a3ae0'], [595, 'Blau', '#3a5ae8'], [605, 'Grünblau', '#2aa0c0'], [750, 'Blaugrün', '#2ac0a0']];
           const set = m => { G.innerHTML = ''; const P = []; for (let l = 400; l <= 700; l += 3) P.push(`${X(l)},${Y(Math.exp(-Math.pow((l - m) / 32, 2)))}`); G.append(sv('polyline', { points: P.join(' '), fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.4 }));
-            const k = K.find(q => m < q[0]); G.append(sv('path', { d: 'M330 70V170a10 10 0 0 0 10 10H390a10 10 0 0 0 10 -10V70', fill: 'none', stroke: '#d6e6ff', 'stroke-width': 2 }), sv('rect', { x: 332, y: 100, width: 66, height: 78, rx: 6, fill: k[2], opacity: 0.85 }));
-            tx(G, 365, 210, k[1], 'y sm'); ctx.cap(`Maximum bei ${m} nm: verschluckt wird ${WLN(m)}, die Lösung erscheint ${k[1].toLowerCase()}.`); };
+            const k = K.find(q => m < q[0]); G.append(sv('path', { d: 'M330 70V170a10 10 0 0 0 10 10H390a10 10 0 0 0 10 -10V70', fill: 'none', stroke: '#d6e6ff', 'stroke-width': 2 }), sv('rect', { x: 332, y: 100, width: 66, height: 78, rx: 6, fill: m === 590 ? '#3a4256' : k[2], opacity: 0.85 })); /* der gefragte Wert bleibt verdeckt */
+            tx(G, 365, 210, m === 590 ? '?' : k[1], 'y sm'); ctx.cap(m === 590 ? 'Maximum bei 590 nm: Welche Farbe hat die Lösung? Schließe aus den Nachbarwerten.' : `Maximum bei ${m} nm: verschluckt wird ${WLN(m)}, die Lösung erscheint ${k[1].toLowerCase()}.`); };
           const WLN = l => l < 435 ? 'Violett' : l < 480 ? 'Blau' : l < 490 ? 'Grünblau' : l < 500 ? 'Blaugrün' : l < 560 ? 'Grün' : l < 580 ? 'Gelbgrün' : l < 595 ? 'Gelb' : l < 605 ? 'Orange' : 'Rot';
           slider(ctx, { label: 'Absorptionsmaximum', min: 420, max: 650, step: 10, value: 420, fmt: v => v + ' nm', on: set }); set(420); return s;
         },
@@ -2086,17 +2094,18 @@ const ALLCOURSE = [
       /*@/ein*/
       {
         id: 'fs1', pts: 2,
-        q: 'Licht wird absorbiert, wenn seine Energie genau dem Abstand zwischen HOMO und LUMO entspricht. Je mehr Doppelbindungen konjugiert sind, desto über mehr Atome sind die π-Elektronen verteilt, und desto kleiner wird dieser Abstand. Wie ändert sich die absorbierte Wellenlänge?',
+        q: 'Licht wird absorbiert, wenn seine Energie genau dem Abstand zwischen HOMO und LUMO entspricht. Je mehr Doppelbindungen konjugiert sind, über desto mehr Atome sind die π-Elektronen verteilt, und desto kleiner wird dieser Abstand. Wie ändert sich die absorbierte Wellenlänge?',
         how: 'Verlängere das konjugierte System.',
         scene: ctx => {
           const s = board(ctx, 420, 240, 'HOMO-LUMO-Abstand und absorbierte Wellenlänge bei wachsender Zahl konjugierter Doppelbindungen'), G = sv('g', {}); s.append(G);
-          const L = { 1: 165, 2: 217, 3: 258, 4: 290, 6: 350, 8: 400, 11: 450 }, N = [1, 2, 3, 4, 6, 8, 11];
+          const L = { 1: 170, 2: 217, 3: 258, 4: 290, 6: 350, 8: 400, 11: 450 }, N = [1, 2, 3, 4, 6, 8, 11];
           const set = i => { const n = N[i], l = L[n], E = 1240 / l; G.innerHTML = ''; const y1 = 200, y2 = 200 - E * 16;
             G.append(sv('line', { x1: 60, y1, x2: 140, y2: y1, stroke: '#d4dcf0', 'stroke-width': 3 }), sv('line', { x1: 60, y1: y2, x2: 140, y2, stroke: '#d4dcf0', 'stroke-width': 3, 'stroke-dasharray': '6 4' }), sv('path', { d: `M100 ${y1 - 4}V${y2 + 8}M94 ${y2 + 14}L100 ${y2 + 4}L106 ${y2 + 14}`, stroke: l > 380 ? WLC(l) : '#9fb0d8', 'stroke-width': 2.4, fill: 'none' }));
             tx(G, 150, y1 + 4, 'HOMO', 'sm', 'start'); tx(G, 150, y2 + 4, 'LUMO', 'sm', 'start');
-            for (let k = 0; k < Math.min(n, 11); k++) { const x = 220 + k * 17; G.append(sv('line', { x1: x, y1: 60 + (k % 2) * 10, x2: x + 17, y2: 70 - (k % 2) * 10, stroke: '#ffc52e', 'stroke-width': 2 })); }
-            tx(G, 310, 110, `${n} konjugierte Doppelbindung${n > 1 ? 'en' : ''}`, 'sm'); tx(G, 310, 140, `λ ≈ ${l} nm`, 'y'); tx(G, 310, 166, l < 400 ? 'UV: unsichtbar, Stoff farblos' : 'sichtbar: Blau wird absorbiert', l < 400 ? 'dim sm' : 'sm');
-            if (l >= 400) G.append(sv('rect', { x: 290, y: 180, width: 40, height: 30, rx: 4, fill: '#ff8a1c' })); ctx.cap(n === 11 ? 'β-Carotin aus Karotten: elf konjugierte Doppelbindungen, die Lösung ist orange.' : ''); };
+            const m = 2 * n, d = Math.min(26, 180 / m), Q = Array.from({ length: m }, (_, j) => [220 + j * d, 70 + (j % 2 ? -10 : 0)]); /* Kette mit abwechselnd Doppel- und Einfachbindungen */
+            for (let j = 0; j < m - 1; j++) { G.append(sv('line', { x1: Q[j][0], y1: Q[j][1], x2: Q[j + 1][0], y2: Q[j + 1][1], stroke: '#ffc52e', 'stroke-width': 1.8 })); if (j % 2 === 0) G.append(sv('line', { x1: Q[j][0] + 2, y1: Q[j][1] + 5, x2: Q[j + 1][0] - 2, y2: Q[j + 1][1] + 5, stroke: '#ffc52e', 'stroke-width': 1.8 })); }
+            tx(G, 310, 110, `${n} konjugierte Doppelbindung${n > 1 ? 'en' : ''}`, 'sm'); tx(G, 310, 140, `λ ≈ ${l} nm`, 'y'); const FB = l < 400 ? null : l < 435 ? ['Violett', 'gelbgrün', '#c8e030'] : ['Blau', 'orange', '#ff8a1c']; tx(G, 310, 166, FB ? `sichtbar: ${FB[0]} wird absorbiert` : 'UV: unsichtbar, Stoff farblos', FB ? 'sm' : 'dim sm');
+            if (FB) { G.append(sv('rect', { x: 250, y: 180, width: 40, height: 30, rx: 4, fill: FB[2] })); tx(G, 300, 200, `Stoff ${FB[1]}`, 'sm', 'start'); } ctx.cap(n === 11 ? 'β-Carotin aus Karotten: elf konjugierte Doppelbindungen, die Lösung ist orange.' : ''); };
           slider(ctx, { label: 'Doppelbindungen', min: 0, max: 6, step: 1, value: 0, fmt: i => N[i], on: set }); set(0); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Sie wird größer; bei langen Ketten liegt sie im sichtbaren Bereich.', ok: 1 }, { t: 'Sie wird kleiner.', fb: 'Kleinerer Energieabstand bedeutet energieärmeres Licht, also größere Wellenlänge.' }, { t: 'Sie bleibt gleich.', fb: 'Vergleiche Ethen mit β-Carotin.' }],
@@ -2111,7 +2120,7 @@ const ALLCOURSE = [
           const set = i => { const k = [1, 2, 3, 4, 5, 6, 8, 11][i], l = LM[k]; G.innerHTML = ''; const n = 2 * k, d = Math.min(26, 360 / n), P = Array.from({ length: n }, (_, j) => [30 + j * d, 70 + (j % 2 ? -10 : 0)]);
               for (let j = 0; j < n - 1; j++) { G.append(sv('line', { x1: P[j][0], y1: P[j][1], x2: P[j + 1][0], y2: P[j + 1][1], stroke: '#d4dcf0', 'stroke-width': 1.8 })); if (j % 2 === 0) G.append(sv('line', { x1: P[j][0] + 2, y1: P[j][1] + 5, x2: P[j + 1][0] - 2, y2: P[j + 1][1] + 5, stroke: '#d4dcf0', 'stroke-width': 1.8 })); }
               const X = v => 40 + (v - 150) / 600 * 340; G.append(sv('rect', { x: X(150), y: 140, width: X(380) - X(150), height: 16, fill: '#3a2a60' })); for (let v = 380; v <= 750; v += 4) G.append(sv('rect', { x: X(v), y: 140, width: 2.4, height: 16, fill: WLC(v) }));
-              G.append(sv('path', { d: `M${X(l)} 132l-6 -10h12z`, fill: '#eef2fb' })); tx(G, X(l), 116, `${l} nm`, 'sm'); tx(G, X(260), 176, 'UV, unsichtbar', 'dim sm'); tx(G, X(560), 176, 'sichtbar', 'dim sm'); ctx.cap(`${k} konjugierte Doppelbindung${k > 1 ? 'en' : ''}: ${l < 400 ? 'absorbiert im UV, der Stoff ist farblos' : 'absorbiert Blau, der Stoff ist orange'}`); };
+              G.append(sv('path', { d: `M${X(l)} 132l-6 -10h12z`, fill: '#eef2fb' })); tx(G, X(l), 116, `${l} nm`, 'sm'); tx(G, X(260), 176, 'UV, unsichtbar', 'dim sm'); tx(G, X(560), 176, 'sichtbar', 'dim sm'); ctx.cap(`${k} konjugierte Doppelbindung${k > 1 ? 'en' : ''}: ${l < 400 ? 'absorbiert im UV, der Stoff ist farblos' : l < 435 ? 'absorbiert Violett, der Stoff ist gelbgrün' : 'absorbiert Blau, der Stoff ist orange'}`); };
           slider(ctx, { label: 'Doppelbindungen', min: 0, max: 7, step: 1, value: 0, fmt: v => String([1, 2, 3, 4, 5, 6, 8, 11][v]), on: set }); set(0); return s;
         },
         ui: Task.classify({ cats: ['farblos', 'farbig'],
@@ -2161,7 +2170,7 @@ const ALLCOURSE = [
         q: 'Phenolphthalein ist in saurer Lösung farblos, in Lauge pink. Was ändert sich am Molekül?',
         how: 'Gib Säure und Lauge zu.',
         scene: ctx => reihe(ctx, 'Zwei Reagenzgläser mit Phenolphthalein', [['Phenolphthalein', 'mit Säure'], ['Phenolphthalein', 'mit Lauge']],
-          [['Zutropfen', i => i ? ['#e84a9a', 0.85] : ['#e8eef8', 0.3], 'Links farblos, rechts pink.']]),
+          [['Zutropfen', i => i ? ['#e84a9a', 0.85] : ['#e8eef8', 0.3], 'Links farblos: Das Molekül absorbiert nur UV. Rechts pink: In der Lauge hat es Protonen abgegeben, und seine Absorption ist ins Sichtbare gerückt.']]),
         ui: Task.mc({ opts: [{ t: 'In Lauge entsteht ein Molekül-Ion, dessen konjugiertes System sich über das ganze Molekül erstreckt.', ok: 1 }, { t: 'Die Lauge ist selbst pink.', fb: 'Natronlauge ist farblos.' }, { t: 'In der Säure zerfällt der Farbstoff.', fb: 'Gibt man wieder Lauge zu, kehrt das Pink zurück. Es ist ein Gleichgewicht.' }],
           ok: 'Viele Indikatoren sind Säure-Base-Paare: Die Abgabe eines Protons verändert die Bindungen so, dass ein größeres konjugiertes System entsteht. Die Absorption rückt ins Sichtbare.' })
       },
@@ -2217,7 +2226,7 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 240, 'Chromatogramm mit Startlinie, Fließmittelfront und drei Flecken, daneben ein Lineal'), Y = cm => 210 - cm * 28, out = tx(s, 330, 120, '', 'sm');
           s.append(sv('rect', { x: 150, y: 20, width: 90, height: 200, fill: '#f4f1ea' }), sv('line', { x1: 150, y1: Y(0), x2: 240, y2: Y(0), stroke: '#5a5e68', 'stroke-dasharray': '4 3' }), sv('line', { x1: 150, y1: Y(6), x2: 240, y2: Y(6), stroke: '#3a7fe0', 'stroke-width': 1.6 }));
           s.append(sv('rect', { x: 100, y: Y(6.6), width: 30, height: Y(0) - Y(6.6) + 8, fill: '#e8dcc0' })); for (let c = 0; c <= 6; c++) { s.append(sv('path', { d: `M130 ${Y(c)}h-10`, stroke: '#3b4256' })); tx(s, 112, Y(c) + 4, c, 'sm', 'end').style.fill = '#3b4256'; }
-          [['rot', 1.8, '#d0306a'], ['blau', 3, '#3a60d0'], ['gelb', 4.8, '#e8c440'], ['Fließmittelfront', 6, '#3a7fe0'], ['Startlinie', 0, '#5a5e68']].forEach(([n, c, f]) => { const g = sv('g', {}); g.append(c && n.length < 6 ? sv('ellipse', { cx: 195, cy: Y(c), rx: 12, ry: 7, fill: f }) : sv('rect', { x: 150, y: Y(c) - 5, width: 90, height: 10, fill: 'transparent' })); s.append(g); tap(g, () => { out.textContent = `${n}: ${String(c).replace('.', ',')} cm über der Startlinie`; }, n); });
+          [['rot', 1.8, '#d0306a'], ['blau', 3, '#3a60d0'], ['gelb', 4.8, '#e8c440'], ['Fließmittelfront', 6, '#3a7fe0'], ['Startlinie', 0, '#5a5e68']].forEach(([n, c, f]) => { const g = sv('g', {}); g.append(c && n.length < 6 ? sv('ellipse', { cx: 195, cy: Y(c), rx: 12, ry: 7, fill: f }) : sv('rect', { x: 150, y: Y(c) - 12, width: 90, height: 24, fill: 'transparent' })); if (c && n.length < 6) g.append(sv('rect', { x: 175, y: Y(c) - 12, width: 40, height: 24, fill: 'transparent' })); s.append(g); tap(g, () => { out.textContent = `${n}: ${String(c).replace('.', ',')} cm über der Startlinie`; }, n); });
           tx(s, 115, 232, 'Lineal in cm', 'dim sm'); return s;
         },
         ui: Task.num({ sym: '<i>R</i><sub>f</sub>', v: 0.5, tol: 0.01, nopm: true, diag: v => v === 2 ? 'Fleck durch Front, nicht umgekehrt.' : v === 3 ? 'Teile noch durch die Laufstrecke der Front.' : null,
@@ -2243,7 +2252,7 @@ const ALLCOURSE = [
         q: 'Lebensmittelfarbstoffe stehen als E-Nummern auf der Packung. Ordne zu: aus der Natur oder synthetisch hergestellt?',
         how: 'Tippe die Etiketten an.',
         scene: ctx => {
-          const s = board(ctx, 420, 180, 'Fünf Etiketten mit E-Nummern'), D = [['E 160a', 'Carotin, orange'], ['E 162', 'Rote-Bete-Rot'], ['E 102', 'Tartrazin, gelb'], ['E 133', 'Brillantblau'], ['E 140', 'Chlorophyll, grün']];
+          const s = board(ctx, 420, 180, 'Fünf Etiketten mit E-Nummern'), D = [['E 160a', 'Carotin, orange, aus Karotten oder Algen gewonnen'], ['E 162', 'Rote-Bete-Rot, aus dem Saft der Roten Bete'], ['E 102', 'Tartrazin, gelb, ein im Labor hergestellter Azofarbstoff'], ['E 133', 'Brillantblau, ein im Labor aus Erdölprodukten hergestellter Farbstoff'], ['E 140', 'Chlorophyll, grün, aus grünen Pflanzen gewonnen']];
           D.forEach(([e, n], i) => { const x = 50 + i * 80, g = sv('g', {}); g.append(sv('rect', { x: x - 34, y: 50, width: 68, height: 60, rx: 8, fill: '#16213f', stroke: '#3a4a80' })); tx(g, x, 86, e, 'sm'); s.append(g); tap(g, () => ctx.cap(`${e}: ${n}`), e); });
           return s;
         },
@@ -2379,7 +2388,8 @@ const ALLCOURSE = [
         how: 'Vergleiche Konzentration und pH-Wert.',
         scene: ctx => {
           const s = board(ctx, 420, 170, 'pH-Skala mit den zugehörigen Oxonium-Konzentrationen'), X = p => 30 + p * 26;
-          for (let p = 0; p <= 14; p++) { s.append(sv('rect', { x: X(p) - 12, y: 50, width: 24, height: 30, fill: XMIX(XMIX('#e8243b', '#5fd17a', Math.min(1, p / 7)), '#3a40c0', Math.max(0, (p - 7) / 7)) })); tx(s, X(p), 100, p, 'sm'); }
+          const DZ = p => p === 0 ? '1' : '0,' + '0'.repeat(p - 1) + '1'; /* Tipp: Konzentration als Dezimalzahl; pH 2 bleibt verdeckt */
+          for (let p = 0; p <= 14; p++) { const r = sv('rect', { x: X(p) - 12, y: 50, width: 24, height: 30, fill: XMIX(XMIX('#e8243b', '#5fd17a', Math.min(1, p / 7)), '#3a40c0', Math.max(0, (p - 7) / 7)) }); s.append(r); tx(s, X(p), 100, p, 'sm'); tap(r, () => ctx.cap(p === 2 ? 'pH 2: Rechne selbst.' : `pH ${p}: c(H₃O⁺) = 10<sup>${p ? '−' + p : 0}</sup> mol/L = ${DZ(p)} mol/L`), 'pH ' + p); }
           tx(s, 30, 34, 'pH', 'dim sm', 'start'); [[1, '0,1'], [3, '0,001'], [7, '0,000 000 1']].forEach(([p, c]) => tx(s, X(p), 128, c, 'dim sm')); tx(s, 210, 156, 'c(H₃O⁺) in mol/L', 'dim sm'); return s;
         },
         ui: Task.num({ sym: 'pH', v: 2, tol: 0, nopm: true, diag: v => v === 0.01 ? 'Gesucht ist der pH-Wert, nicht die Konzentration.' : v === -2 ? 'Der pH ist der negative Logarithmus.' : null,
@@ -2412,12 +2422,12 @@ const ALLCOURSE = [
           sbtn(ctx, 'pH messen', b => { on = !on; b.textContent = on ? 'Anzeige aus' : 'pH messen'; draw(); }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Die Salzsäure', ok: 1 }, { t: 'Die Essigsäure', fb: 'Vergleiche die Anzeigen: 1,0 und 2,9.' }, { t: 'Beide gleich, die Konzentration ist ja gleich', fb: 'Gleiche Konzentration heißt nicht gleich viele Oxonium-Ionen.' }],
-          ok: 'Chlorwasserstoff gibt praktisch alle Protonen ab: eine starke Säure. Essigsäure nur etwa jedes hundertste Molekül: eine schwache Säure. Sie steht im Gleichgewicht.' })
+          ok: 'Chlorwasserstoff gibt praktisch alle Protonen ab: eine starke Säure. Essigsäure nur ein kleiner Teil ihrer Moleküle: eine schwache Säure. Sie steht im Gleichgewicht.' })
       },
       /*@/ein*/
       {
         id: 'sb1', pts: 2,
-        q: 'Auch reines Wasser enthält Ionen: 2 H₂O ⇌ H₃O⁺ + OH⁻ (Autoprotolyse). Bei 25 °C gilt c(H₃O⁺) · c(OH⁻) = 10⁻¹⁴ mol²/L², daraus folgt pH + pOH = 14. Welchen pOH-Wert hat eine Lösung mit pH = 3?',
+        q: 'Auch reines Wasser enthält Ionen: 2 H₂O ⇌ H₃O⁺ + OH⁻ (Autoprotolyse). Bei 25 °C gilt c(H₃O⁺) · c(OH⁻) = 10⁻¹⁴ mol²/L², Mit pOH = −lg c(OH⁻), analog zum pH-Wert, folgt daraus pH + pOH = 14. Welchen pOH-Wert hat eine Lösung mit pH = 3?',
         how: 'Verändere den pH-Wert und vergleiche die Ionen.',
         scene: ctx => {
           const s = board(ctx, 420, 220, 'Konzentrationen von Oxonium- und Hydroxid-Ionen bei verschiedenen pH-Werten'), G = sv('g', {}); s.append(G);
@@ -2442,33 +2452,6 @@ const ALLCOURSE = [
           ok: 'pOH = 2, also pH = 14 − 2 = 12.' })
       },
       {
-        id: 'sb2', pts: 2,
-        q: `Für HA + H₂O ⇌ H₃O⁺ + A⁻ gilt ${Z(`<i>K</i><sub>S</sub> = ${FR('c(H₃O⁺) · c(A⁻)', 'c(HA)')}`)} und pK<sub>S</sub> = −lg K<sub>S</sub>. Je kleiner der pK<sub>S</sub>-Wert, desto stärker die Säure. Ordne von der stärksten zur schwächsten.`,
-        how: 'Tippe auf die Säulen.',
-        scene: ctx => {
-          const s = board(ctx, 420, 220, 'Anteil der Moleküle, die bei 0,1 mol/L ein Proton abgeben'), D = [['Salzsäure', -6, 100], ['Ameisensäure', 3.75, 4.2], ['Essigsäure', 4.75, 1.3], ['Ammonium-Ion', 9.25, 0.01]];
-          s.append(sv('path', { d: 'M40 20V180H400', stroke: '#9fb0d8', fill: 'none' })); tx(s, 44, 16, 'Anteil, der ein Proton abgibt (0,1 mol/L)', 'dim sm', 'start');
-          D.forEach(([n, pk, a], i) => { const x = 90 + i * 90, h = Math.max(2, Math.log10(a * 100 + 1) / 4 * 150), r = sv('rect', { x: x - 26, y: 180 - h, width: 52, height: h, fill: '#ff8a80', opacity: 0.7 }); s.append(r); tx(s, x, 198, n, 'sm'); tap(r, () => ctx.cap(`${n}: pK<sub>S</sub> = ${MI(String(pk).replace('.', ','))}, etwa ${String(a).replace('.', ',')} % der Teilchen geben ein Proton ab.`), n); });
-          return s;
-        },
-        ui: Task.slots({ keep: true, sym: false, html: '1. [[0]]<br>2. [[1]]<br>3. [[2]]<br>4. [[3]]', chips: [C('Essigsäure, pKs 4,75', 'Essigsäure, pK<sub>S</sub> 4,75'), C('Ammonium-Ion, pKs 9,25', 'Ammonium-Ion, pK<sub>S</sub> 9,25'), C('Salzsäure, pKs −6', 'Salzsäure, pK<sub>S</sub> −6'), C('Ameisensäure, pKs 3,75', 'Ameisensäure, pK<sub>S</sub> 3,75')],
-          want: ['Salzsäure, pKs −6', 'Ameisensäure, pKs 3,75', 'Essigsäure, pKs 4,75', 'Ammonium-Ion, pKs 9,25'],
-          ok: 'Je größer K<sub>S</sub>, desto weiter liegt das Gleichgewicht bei den Ionen. Für Basen gilt entsprechend pK<sub>B</sub>; für ein Säure-Base-Paar ist pK<sub>S</sub> + pK<sub>B</sub> = 14.' })
-      },
-      {
-        id: 'sbk', pts: 2,
-        q: 'Für ein korrespondierendes Säure-Base-Paar gilt pK<sub>S</sub> + pK<sub>B</sub> = 14. Das Ammonium-Ion hat pK<sub>S</sub> = 9,25. Wie groß ist pK<sub>B</sub> von Ammoniak?',
-        how: 'Verschiebe die Säure auf der Skala.',
-        scene: ctx => {
-          const s = board(ctx, 420, 160, 'Zwei gegenläufige Skalen für pKS und pKB'), X = p => 30 + p * 26, G = sv('g', {}); s.append(G);
-          for (let p = 0; p <= 14; p += 2) { tx(s, X(p), 50, p, 'sm'); tx(s, X(p), 110, 14 - p, 'dim sm'); } tx(s, 210, 24, 'pKS der Säure', 'y sm'); tx(s, 210, 140, 'pKB der korrespondierenden Base', 'dim sm');
-          const set = p => { G.innerHTML = ''; G.append(sv('line', { x1: X(p), y1: 60, x2: X(p), y2: 96, stroke: '#ffc52e', 'stroke-width': 2.4 })); ctx.cap(p === 9.25 ? '' : `pKS = ${String(p).replace('.', ',')}: pKB = ${String(14 - p).replace('.', ',')}`); };
-          slider(ctx, { label: 'pKS', min: 1.25, max: 13.25, step: 2, value: 3.25, fmt: v => String(v).replace('.', ','), on: set }); set(3.25); return s;
-        },
-        ui: Task.num({ sym: 'pK<sub>B</sub>', v: 4.75, tol: 0.01, nopm: true, diag: v => Math.abs(v - 9.25) < 0.01 ? 'Das ist pKS des Ammonium-Ions.' : null,
-          ok: 'pKB = 14 − 9,25 = 4,75. Je schwächer die Säure, desto stärker ihre korrespondierende Base.' })
-      },
-      {
         id: 'sbg', pts: 2,
         q: 'In Essigsäure mit 0,1 mol/L beträgt c(H₃O⁺) nur etwa 0,0013 mol/L. Welcher Anteil der Essigsäure-Moleküle hat sein Proton abgegeben?',
         how: 'Vergleiche 100 Säureteilchen.',
@@ -2481,16 +2464,45 @@ const ALLCOURSE = [
           ok: `${Z(`${FR('0,0013', '0,1')} ≈ 0,013`)}, also gut 1 %. Die übrigen Moleküle bleiben unverändert. Darum ist der pH der Essigsäure viel höher als der einer gleich konzentrierten Salzsäure.` })
       },
       {
+        id: 'sb2', pts: 2,
+        q: `Für HA + H₂O ⇌ H₃O⁺ + A⁻ gilt ${Z(`<i>K</i><sub>S</sub> = ${FR('c(H₃O⁺) · c(A⁻)', 'c(HA)')}`)} und pK<sub>S</sub> = −lg K<sub>S</sub>. Je kleiner der pK<sub>S</sub>-Wert, desto stärker die Säure. Ordne von der stärksten zur schwächsten.`,
+        how: 'Tippe auf die Säulen.',
+        scene: ctx => {
+          const s = board(ctx, 420, 220, 'Anteil der Moleküle, die bei 0,1 mol/L ein Proton abgeben'), D = [['Salzsäure', -6, 100], ['Ameisensäure', 3.75, 4.2], ['Essigsäure', 4.75, 1.3], ['Ammonium-Ion', 9.25, 0.01]];
+          s.append(sv('path', { d: 'M40 20V180H400', stroke: '#9fb0d8', fill: 'none' })); tx(s, 44, 16, 'Anteil, der ein Proton abgibt (0,1 mol/L), logarithmisch', 'dim sm', 'start');
+          /* logarithmische Achse von 0,01 % bis 100 % */
+          [['0,01 %', -2], ['0,1 %', -1], ['1 %', 0], ['10 %', 1], ['100 %', 2]].forEach(([t, e]) => { const y = 176 - (e + 2) / 4 * 150; s.append(sv('path', { d: `M36 ${y}H400`, stroke: '#2a3560', 'stroke-width': 0.8 })); tx(s, 34, y + 4, t, 'dim sm', 'end').style.fontSize = '10px'; });
+          D.forEach(([n, pk, a], i) => { const x = 100 + i * 84, h = Math.max(4, (Math.log10(a) + 2) / 4 * 150 + 4), r = sv('rect', { x: x - 26, y: 180 - h, width: 52, height: h, fill: '#ff8a80', opacity: 0.7 }); s.append(r); tx(s, x, 198, n, 'sm'); const z = sv('rect', { x: x - 40, y: 20, width: 80, height: 168, fill: 'transparent' }); s.append(z); tap(z, () => ctx.cap(`${n}: pK<sub>S</sub> = ${MI(String(pk).replace('.', ','))}, etwa ${String(a).replace('.', ',')} % der Teilchen geben ein Proton ab.`), n); });
+          return s;
+        },
+        ui: Task.slots({ keep: true, sym: false, html: '1. [[0]]<br>2. [[1]]<br>3. [[2]]<br>4. [[3]]', chips: [C('Essigsäure, pKs 4,75', 'Essigsäure, pK<sub>S</sub> 4,75'), C('Ammonium-Ion, pKs 9,25', 'Ammonium-Ion, pK<sub>S</sub> 9,25'), C('Salzsäure, pKs −6', 'Salzsäure, pK<sub>S</sub> −6'), C('Ameisensäure, pKs 3,75', 'Ameisensäure, pK<sub>S</sub> 3,75')],
+          want: ['Salzsäure, pKs −6', 'Ameisensäure, pKs 3,75', 'Essigsäure, pKs 4,75', 'Ammonium-Ion, pKs 9,25'],
+          ok: 'Je größer K<sub>S</sub>, desto weiter liegt das Gleichgewicht bei den Ionen. Für Basen gilt entsprechend pK<sub>B</sub>; für ein Säure-Base-Paar ist pK<sub>S</sub> + pK<sub>B</sub> = 14.' })
+      },
+      {
+        id: 'sbk', pts: 2,
+        q: 'Für ein korrespondierendes Säure-Base-Paar gilt pK<sub>S</sub> + pK<sub>B</sub> = 14. Das Ammonium-Ion hat pK<sub>S</sub> = 9,25. Wie groß ist pK<sub>B</sub> von Ammoniak?',
+        how: 'Verschiebe die Säure auf der Skala.',
+        scene: ctx => {
+          const s = board(ctx, 420, 160, 'Zwei gegenläufige Skalen für pKs und pKb'), X = p => 30 + p * 26, G = sv('g', {}); s.append(G);
+          for (let p = 0; p <= 14; p += 2) { tx(s, X(p), 50, p, 'sm'); tx(s, X(p), 110, 14 - p, 'dim sm'); } tx(s, 210, 24, '', 'y sm').innerHTML = 'pK<tspan baseline-shift="sub" font-size="75%">S</tspan> der Säure'; tx(s, 210, 140, '', 'dim sm').innerHTML = 'pK<tspan baseline-shift="sub" font-size="75%">B</tspan> der korrespondierenden Base';
+          const set = p => { G.innerHTML = ''; G.append(sv('line', { x1: X(p), y1: 60, x2: X(p), y2: 96, stroke: '#ffc52e', 'stroke-width': 2.4 })); ctx.cap(p === 9.25 ? '' : `pK<sub>S</sub> = ${String(p).replace('.', ',')}: pK<sub>B</sub> = ${String(14 - p).replace('.', ',')}`); };
+          slider(ctx, { label: 'pK<sub>S</sub>', min: 1.25, max: 13.25, step: 2, value: 3.25, fmt: v => String(v).replace('.', ','), on: set }); set(3.25); return s;
+        },
+        ui: Task.num({ sym: 'pK<sub>B</sub>', v: 4.75, tol: 0.01, nopm: true, diag: v => Math.abs(v - 9.25) < 0.01 ? 'Das ist pK<sub>S</sub> des Ammonium-Ions.' : null,
+          ok: 'pK<sub>B</sub> = 14 − 9,25 = 4,75. Je schwächer die Säure, desto stärker ihre korrespondierende Base.' })
+      },
+      {
         id: 'sbl', pts: 2,
         q: 'Salzsäure und Essigsäure gleicher Konzentration werden auf Leitfähigkeit geprüft. Die Lampe leuchtet bei Salzsäure hell, bei Essigsäure schwach. Warum?',
         how: 'Prüfe beide Lösungen.',
         scene: ctx => {
-          const s = board(ctx, 420, 200, 'Zwei Bechergläser mit Elektroden und je einer Lampe'), G = sv('g', {}); s.append(G); let on = false;
-          const draw = () => { G.innerHTML = ''; [[110, 'Salzsäure', 1], [310, 'Essigsäure', 0.18]].forEach(([x, n, h]) => { G.append(sv('path', { d: `M${x - 50} 90V180H${x + 50}V90`, fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2 }), sv('rect', { x: x - 48, y: 110, width: 96, height: 68, fill: '#cfe3ff', opacity: 0.3 }), sv('rect', { x: x - 22, y: 70, width: 6, height: 90, fill: '#2a2c32' }), sv('rect', { x: x + 16, y: 70, width: 6, height: 90, fill: '#2a2c32' }), sv('path', { d: `M${x - 19} 70V40H${x - 12}M${x + 19} 70V40H${x + 12}`, stroke: '#c8ccd6', fill: 'none', 'stroke-width': 2 }), sv('circle', { cx: x, cy: 36, r: 12, fill: on ? '#ffe680' : '#3a4256', opacity: on ? 0.25 + 0.75 * h : 1 })); tx(G, x, 196, n, 'sm'); }); };
+          const s = board(ctx, 420, 200, 'Zwei Bechergläser mit Elektroden, je einer Batterie und einer Lampe im Stromkreis'), G = sv('g', {}); s.append(G); let on = false;
+          const draw = () => { G.innerHTML = ''; [[110, 'Salzsäure', 1], [310, 'Essigsäure', 0.18]].forEach(([x, n, h]) => { G.append(sv('path', { d: `M${x - 50} 90V180H${x + 50}V90`, fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2 }), sv('rect', { x: x - 48, y: 110, width: 96, height: 68, fill: '#cfe3ff', opacity: 0.3 }), sv('rect', { x: x - 22, y: 70, width: 6, height: 90, fill: '#2a2c32' }), sv('rect', { x: x + 16, y: 70, width: 6, height: 90, fill: '#2a2c32' }), sv('path', { d: `M${x - 19} 70V58H${x - 44}V49M${x - 44} 39V36H${x - 12}M${x + 19} 70V36H${x + 12}`, stroke: '#c8ccd6', fill: 'none', 'stroke-width': 2 }), sv('path', { d: `M${x - 56} 49H${x - 32}`, stroke: '#eef2fb', 'stroke-width': 2 }), sv('path', { d: `M${x - 50} 39H${x - 38}`, stroke: '#eef2fb', 'stroke-width': 5 }), sv('circle', { cx: x, cy: 36, r: 12, fill: on ? '#ffe680' : '#3a4256', opacity: on ? 0.25 + 0.75 * h : 1 })); tx(G, x, 196, n, 'sm'); }); };
           sbtn(ctx, 'Strom an', b => { on = !on; b.textContent = on ? 'Strom aus' : 'Strom an'; draw(); }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'In der Salzsäure liegen viel mehr Ionen vor.', ok: 1 }, { t: 'Essigsäure ist stärker verdünnt.', fb: 'Beide haben dieselbe Konzentration.' }, { t: 'Essigsäure-Ionen sind größer und leiten nicht.', fb: 'Acetat-Ionen leiten auch. Es sind nur viel weniger da.' }],
-          ok: 'Starke Säuren protolysieren fast vollständig, schwache nur zu einem kleinen Teil. Die Leitfähigkeit zeigt, wie viele Ionen in der Lösung sind.' })
+          ok: 'Starke Säuren geben fast alle ihr Proton an Wasser ab, schwache nur zu einem kleinen Teil. Die Leitfähigkeit zeigt, wie viele Ionen in der Lösung sind.' })
       },
       {
         id: 'sb3', pts: 2,
@@ -2498,7 +2510,7 @@ const ALLCOURSE = [
         how: 'Vergleiche starke und schwache Säure bei verschiedenen Konzentrationen.',
         scene: ctx => {
           const s = board(ctx, 420, 180, 'pH-Werte einer starken und einer schwachen Säure bei einstellbarer Konzentration'), G = sv('g', {}); s.append(G);
-          const set = k => { const c = Math.pow(10, -k); G.innerHTML = ''; [[110, 'starke Säure', k], [310, 'Essigsäure', 0.5 * (4.75 + k)]].forEach(([x, n, p]) => { G.append(sv('rect', { x: x - 70, y: 50, width: 140, height: 70, rx: 8, fill: '#1c2850', stroke: '#7fb0ff' })); tx(G, x, 76, n, 'dim sm'); tx(G, x, 104, `pH ${p.toFixed(2).replace('.', ',')}`, x > 200 && k === 1 ? 'y' : 'sm'); });
+          const set = k => { const c = Math.pow(10, -k); G.innerHTML = ''; [[110, 'starke Säure', k], [310, 'Essigsäure', 0.5 * (4.75 + k)]].forEach(([x, n, p]) => { G.append(sv('rect', { x: x - 70, y: 50, width: 140, height: 70, rx: 8, fill: '#1c2850', stroke: '#7fb0ff' })); tx(G, x, 76, n, 'dim sm'); tx(G, x, 104, x > 200 && k === 1 ? 'pH = ? (rechne selbst)' : `pH ${p.toFixed(2).replace('.', ',')}`, x > 200 && k === 1 ? 'y sm' : 'sm'); });
             tx(G, 210, 30, `c₀ = ${String(c).replace('.', ',')} mol/L, lg c₀ = ${MI(-k)}`, 'sm'); };
           slider(ctx, { label: 'Konzentration c₀', min: 1, max: 3, step: 1, value: 2, fmt: k => String(Math.pow(10, -k)).replace('.', ',') + ' mol/L', on: set }); set(2); return s;
         },
@@ -2562,7 +2574,7 @@ const ALLCOURSE = [
         how: 'Lies die Bürette ab.',
         scene: ctx => {
           const s = board(ctx, 420, 220, 'Bürette mit Skala vor und nach der Titration'), G = sv('g', {}); s.append(G); let v = 0;
-          const draw = () => { G.innerHTML = ''; G.append(sv('rect', { x: 190, y: 20, width: 24, height: 180, fill: 'none', stroke: '#d6e6ff' }), sv('rect', { x: 192, y: 20 + v * 7, width: 20, height: 180 - v * 7, fill: '#cfe3ff', opacity: 0.4 })); for (let m = 0; m <= 25; m += 5) { G.append(sv('path', { d: `M214 ${20 + m * 7}h10`, stroke: '#eef3ff' })); tx(G, 230, 24 + m * 7, m, 'dim sm', 'start'); } tx(G, 150, 210, 'Bürette, Skala in mL', 'dim sm'); };
+          const draw = () => { G.innerHTML = ''; G.append(sv('rect', { x: 190, y: 12, width: 24, height: 186, fill: 'none', stroke: '#d6e6ff' }), sv('rect', { x: 192, y: 20 + v * 7, width: 20, height: 178 - v * 7, fill: '#cfe3ff', opacity: 0.4 }), sv('path', { d: 'M196 198V206H208V198M202 206V218', stroke: '#d6e6ff', 'stroke-width': 2, fill: 'none' }), sv('rect', { x: 186, y: 200, width: 32, height: 6, rx: 2, fill: '#8a93a6' })); tx(G, 170, 205, 'Hahn', 'dim sm', 'end'); for (let m = 0; m <= 25; m += 5) { G.append(sv('path', { d: `M214 ${20 + m * 7}h10`, stroke: '#eef3ff' })); tx(G, 230, 24 + m * 7, m, 'dim sm', 'start'); } tx(G, 120, 110, 'Bürette, Skala in mL', 'dim sm'); };
           sbtn(ctx, 'Titrieren', b => { v = v ? 0 : 16; b.textContent = v ? 'Neu füllen' : 'Titrieren'; draw(); ctx.cap(v ? 'Umschlag bei 16 mL.' : 'Start bei 0 mL.'); }); draw(); return s;
         },
         ui: Task.num({ sym: '<i>c</i>', post: 'mol/L', v: 0.8, tol: 0.01, nopm: true, diag: v => Math.abs(v - 1.25) < 0.01 ? 'Säure: n = 0,016 mol. Teile durch 0,020 L, nicht umgekehrt.' : Math.abs(v - 16) < 0.1 ? 'Rechne mit Litern: 16 mL = 0,016 L.' : null,
@@ -2573,8 +2585,8 @@ const ALLCOURSE = [
         q: 'Jetzt wird Essigsäure titriert. Am Halbtitrationspunkt ist genau die Hälfte der Säure in Acetat umgewandelt. Welchen pH-Wert zeigt die Kurve dort?',
         how: 'Lass Natronlauge zulaufen und lies den Wert ab.',
         scene: ctx => titr(ctx, phSchwach, { mark: (G, X, Y) => { G.append(sv('circle', { cx: X(5), cy: Y(4.75), r: 5, fill: 'none', stroke: '#5fd17a', 'stroke-width': 2 })); tx(G, X(5) + 8, Y(4.75) + 18, 'halbe Menge', 'g sm', 'start'); } }),
-        ui: Task.num({ sym: 'pH', v: 4.75, tol: 0.1, nopm: true, diag: v => Math.abs(v - 7) < 0.1 ? 'Neutral ist es erst nach dem Äquivalenzpunkt nahe. Lies bei 5 mL ab.' : Math.abs(v - 8.7) < 0.2 ? 'Das ist der Äquivalenzpunkt bei 10 mL.' : null,
-          ok: `Am Halbtitrationspunkt ist c(HA) = c(A⁻), also ${Z('pH = pK<sub>S</sub> = 4,75')}. So bestimmt man pK<sub>S</sub>-Werte. Der Äquivalenzpunkt liegt hier im Basischen, bei etwa pH 8,7, weil Acetat eine schwache Base ist.` })
+        ui: Task.num({ sym: 'pH', v: 4.75, tol: 0.1, nopm: true, diag: v => Math.abs(v - 7) < 0.1 ? 'pH 7 wird erst kurz vor dem Äquivalenzpunkt erreicht. Lies bei 5 mL ab.' : Math.abs(v - 8.7) < 0.2 ? 'Das ist der Äquivalenzpunkt bei 10 mL.' : null,
+          ok: `Am Halbtitrationspunkt ist c(HA) = c(A⁻), also ${Z('pH = pK<sub>S</sub> = 4,75')}. So bestimmt man pK<sub>S</sub>-Werte.` })
       },
       {
         id: 'tiv', pts: 2,
@@ -2625,7 +2637,8 @@ const ALLCOURSE = [
         how: 'Gib Salzsäure zu.',
         scene: ctx => {
           const s = board(ctx, 420, 230, 'pH-Wert eines Puffers gegen die zugegebene Salzsäure'), X = v => 60 + v * 32, Y = p => 200 - p * 26, G = sv('g', {}); s.append(sv('path', { d: 'M60 20V200H400', stroke: '#9fb0d8', fill: 'none' })); tx(s, 64, 16, 'pH', 'dim sm', 'start'); tx(s, 400, 220, 'Salzsäure in mmol', 'dim sm', 'end'); [2, 4, 6].forEach(p => tx(s, 54, Y(p) + 4, p, 'dim sm', 'end')); s.append(G);
-          const pH = v => { const a = 5 + v, b = 5 - v; return b > 0.05 ? 4.75 + Math.log10(b / a) : Math.max(1, -Math.log10((v - 5 + 0.01) / 100)); };
+          /* exakt aus der Ladungsbilanz: 5 mmol Essigsäure + 5 mmol Natriumacetat in 100 mL, v mmol HCl; c(H₃O⁺) + c(Na⁺) = c(Ac⁻) + c(Cl⁻) */
+          const pH = v => { const Ka = Math.pow(10, -4.75), cT = 0.1, na = 0.05, cl = v / 100; let lo = 0, hi = 14; for (let i = 0; i < 60; i++) { const p = (lo + hi) / 2, h = Math.pow(10, -p), f = h + na - cT * Ka / (Ka + h) - cl - 1e-14 / h; if (f > 0) lo = p; else hi = p; } return (lo + hi) / 2; };
           const set = V => { G.innerHTML = ''; const P = []; for (let v = 0; v <= V; v += 0.05) P.push(`${X(v)},${Y(pH(v))}`); G.append(sv('polyline', { points: P.join(' '), fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.4 })); ctx.cap(`${V} mmol Salzsäure: pH ${pH(V).toFixed(1).replace('.', ',')}`); };
           slider(ctx, { label: 'Salzsäure', min: 0, max: 10, step: 1, value: 0, fmt: v => v + ' mmol', on: set }); set(0); return s;
         },
@@ -2651,7 +2664,8 @@ const ALLCOURSE = [
         how: 'Vergleiche die Konzentrationen.',
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Oxonium-Konzentration im Meer bei pH 8,2 und pH 8,1'), G = sv('g', {}); s.append(G);
-          const set = p => { G.innerHTML = ''; [[8.2, 110], [p, 310]].forEach(([q, x]) => { const c = Math.pow(10, 8.2 - q); G.append(sv('rect', { x: x - 40, y: 170 - 100 * c, width: 80, height: 100 * c, fill: '#3a7fe0', opacity: 0.7 })); tx(G, x, 190, `pH ${String(q).replace('.', ',')}`, 'sm'); }); };
+          const set = p => { G.innerHTML = ''; G.append(sv('path', { d: 'M50 10V170H400', stroke: '#9fb0d8', fill: 'none' })); [[1, '1'], [2, '2']].forEach(([v, t]) => { const y = 170 - 70 * v; G.append(sv('path', { d: `M46 ${y}H400`, stroke: '#2a3560', 'stroke-dasharray': '3 4' })); tx(G, 42, y + 4, t, 'dim sm', 'end'); }); tx(G, 54, 14, 'c(H₃O⁺), bezogen auf pH 8,2', 'dim sm', 'start');
+            [[8.2, 130], [p, 310]].forEach(([q, x]) => { const c = Math.pow(10, 8.2 - q); G.append(sv('rect', { x: x - 40, y: 170 - 70 * c, width: 80, height: 70 * c, fill: '#3a7fe0', opacity: 0.7 })); tx(G, x, 190, `pH ${String(q).replace('.', ',')}`, 'sm'); }); };
           slider(ctx, { label: 'pH heute', min: 7.9, max: 8.2, step: 0.1, value: 8.2, fmt: v => v.toFixed(1).replace('.', ','), on: set }); set(8.2); return s;
         },
         ui: Task.num({ sym: 'Zunahme', post: '%', v: 26, tol: 2, nopm: true, diag: v => Math.abs(v - 10) < 1 ? 'Der pH ist logarithmisch: 0,1 Stufen sind nicht 10 %.' : Math.abs(v - 126) < 2 ? 'Das ist der neue Wert in Prozent des alten. Gefragt ist die Zunahme.' : null,
@@ -2683,13 +2697,15 @@ const ALLCOURSE = [
         q: 'Glycin, H₂N–CH₂–COOH, ist die einfachste Aminosäure. In Wasser gibt die Carboxygruppe ein Proton an die Aminogruppe ab. Welches Teilchen entsteht?',
         how: 'Lass das Proton wandern.',
         scene: ctx => {
-          const s = board(ctx, 420, 160, 'Glycin-Molekül; ein Proton wandert von der Carboxygruppe zur Aminogruppe'), G = sv('g', {}), H = sv('circle', { r: 6, fill: '#ffc52e', style: 'transition:transform 1.2s' }); s.append(G, H); let z = false;
-          const draw = () => { G.innerHTML = ''; tx(G, 110, 84, z ? 'H₃N⁺' : 'H₂N', 'sm'); tx(G, 150, 84, '–', 'sm'); tx(G, 200, 84, 'CH₂', 'sm'); tx(G, 240, 84, '–', 'sm'); tx(G, 290, 84, z ? 'COO⁻' : 'COOH', 'sm'); tx(G, 210, 140, z ? 'Zwitter-Ion: insgesamt ungeladen' : 'Glycin-Molekül', 'y sm'); };
-          H.setAttribute('cx', 318); H.setAttribute('cy', 60);
-          sbtn(ctx, 'Proton wandern lassen', b => { z = !z; H.style.transform = z ? 'translate(-210px,0)' : 'none'; b.textContent = z ? 'Proton zurück' : 'Proton wandern lassen'; ctx.later(draw, REDUCED ? 0 : 1200); }); draw(); return s;
+          const s = board(ctx, 420, 160, 'Glycin-Molekül; ein Proton wandert von der Carboxygruppe zur Aminogruppe'), G = sv('g', {}); s.append(G); let z = false, unterwegs = false;
+          /* das wandernde Proton ist gelb und wird nur einmal gezählt */
+          const draw = () => { G.innerHTML = ''; const t = tx(G, 210, 88, '', 'sm'); t.style.fontSize = '18px'; t.innerHTML = unterwegs ? 'H₂N–CH₂–COO' : z ? 'H<tspan fill="#ffc52e">₃</tspan>N<tspan fill="#ffc52e">⁺</tspan>–CH₂–COO⁻' : 'H₂N–CH₂–COO<tspan fill="#ffc52e">H</tspan>';
+            if (unterwegs) { G.append(sv('path', { d: z ? 'M290 70Q210 20 130 70' : 'M130 70Q210 20 290 70', fill: 'none', stroke: '#ffc52e', 'stroke-width': 2, 'stroke-dasharray': '5 4' })); spitze(G, z ? 130 : 290, 70, z ? Math.PI * 0.8 : Math.PI * 0.2, '#ffc52e'); }
+            tx(G, 210, 140, z && !unterwegs ? 'Zwitter-Ion: insgesamt ungeladen' : 'Glycin-Molekül', 'y sm'); };
+          sbtn(ctx, 'Proton wandern lassen', b => { z = !z; unterwegs = true; draw(); b.textContent = z ? 'Proton zurück' : 'Proton wandern lassen'; ctx.later(() => { unterwegs = false; draw(); }, REDUCED ? 0 : 1200); }); draw(); return s;
         },
         ui: Task.slots({ html: '[[0]]–CH₂–[[1]]', chips: [C('H₃N⁺', 'H₃N⁺'), C('H₂N', 'H₂N'), C('COO⁻', 'COO⁻'), C('COOH', 'COOH')], want: ['H₃N⁺', 'COO⁻'],
-          ok: 'Aminosäuren liegen als Zwitter-Ionen vor. Sie können Protonen abgeben und aufnehmen: Sie sind Ampholyte. Darum sind sie fest, schmelzen erst sehr hoch und lösen sich gut in Wasser.' })
+          ok: 'Aminosäuren liegen als Zwitter-Ionen vor. Sie können Protonen abgeben und aufnehmen: Sie sind Ampholyte.' })
       },
       {
         id: 'am2', pts: 2,
@@ -2703,14 +2719,14 @@ const ALLCOURSE = [
             tx(G, 210, 180, `pH ${p}: ${Q[p][0]}`, 'sm'); };
           ctx.add({ tick(dt) { if (!on) return; const q = Q[p][1]; if (q && x > 70 && x < 350) { x -= q * dt * 40; draw(); } } });
           slider(ctx, { label: 'pH-Wert', min: 0, max: 2, step: 1, value: 0, fmt: k => [1, 6, 12][k], on: k => { p = [1, 6, 12][k]; x = 210; on = false; draw(); ctx.cap(''); } });
-          sbtn(ctx, 'Spannung an', () => { x = 210; on = true; ctx.cap(Q[p][1] > 0 ? 'Das Kation wandert zum Minuspol.' : Q[p][1] < 0 ? 'Das Anion wandert zum Pluspol.' : 'Am isoelektrischen Punkt bleibt Glycin am Start.'); }); draw(); return s;
+          sbtn(ctx, 'Spannung an', () => { x = 210; on = true; ctx.cap(Q[p][1] > 0 ? 'Das Kation wandert zum Minuspol.' : Q[p][1] < 0 ? 'Das Anion wandert zum Pluspol.' : 'Als Zwitter-Ion ist Glycin insgesamt ungeladen und bleibt am Start. Diesen pH-Wert nennt man isoelektrischen Punkt.'); }); draw(); return s;
         },
-        ui: Task.mc({ opts: [{ t: 'Zum Minuspol', ok: 1 }, { t: 'Zum Pluspol', fb: 'Positiv geladene Teilchen werden vom Minuspol angezogen.' }, { t: 'Es bleibt am Start.', fb: 'Das gilt nur am isoelektrischen Punkt, bei Glycin um pH 6.' }],
+        ui: Task.mc({ opts: [{ t: 'Zum Minuspol', ok: 1 }, { t: 'Zum Pluspol', fb: 'Positiv geladene Teilchen werden vom Minuspol angezogen.' }, { t: 'Es bleibt am Start.', fb: 'Am Start bleibt Glycin nur, wenn es als ungeladenes Zwitter-Ion vorliegt, bei Glycin um pH 6.' }],
           ok: 'Am isoelektrischen Punkt liegt die Aminosäure als Zwitter-Ion vor und wandert nicht. Verschiedene Aminosäuren haben verschiedene isoelektrische Punkte; so lassen sie sich trennen.' })
       },
       {
         id: 'amp', pts: 2,
-        q: 'Glycin ist ein kleines Molekül, kleiner als Ethanol. Trotzdem ist es bei Raumtemperatur fest und zersetzt sich erst bei etwa 230 °C. Warum?',
+        q: 'Glycin ist ein kleines Molekül, kaum größer als Ethanol. Trotzdem ist es bei Raumtemperatur fest und zersetzt sich erst bei etwa 230 °C. Warum?',
         how: 'Vergleiche die Teilchen im Feststoff.',
         scene: ctx => {
           const s = board(ctx, 420, 210, 'Zwitterionen von Glycin im Kristall, daneben Ethanolmoleküle'), G = sv('g', {}); s.append(G); let z = true;
@@ -2728,8 +2744,8 @@ const ALLCOURSE = [
         how: 'Nummeriere die C-Atome.',
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Strukturformeln von Alanin und Glycin'), G = sv('g', {}); s.append(G); let n = false;
-          const draw = () => { G.innerHTML = ''; [[40, 1, 'Alanin'], [240, 0, 'Glycin']].forEach(([x, ala, nm]) => { const A = [[x + 110, 90, 'C'], [x + 150, 66, 'O', 'r'], [x + 150, 114, 'OH', 'r'], [x + 70, 90, 'C'], [x + 70, 50, 'NH₂', 'b'], [x + 70, 130, 'H']]; const B = [[0, 1, 2], [0, 2], [0, 3], [3, 4], [3, 5]];
-              if (ala) { A.push([x + 30, 90, 'CH₃']); B.push([3, 6]); } else { A.push([x + 30, 90, 'H']); B.push([3, 6]); }
+          const draw = () => { G.innerHTML = ''; [[40, 1, 'Alanin'], [240, 0, 'Glycin']].forEach(([x, ala, nm]) => { const A = [[x + 110, 90, 'C'], [x + 150, 66, 'O', 'r'], [x + 150, 114, 'OH', 'r'], [x + 70, 90, 'C'], [x + 70, 50, ' '], [x + 70, 130, 'H']]; tx(G, x + 79, 55, 'NH₂', 'b'); /* Bindung endet am N */ const B = [[0, 1, 2], [0, 2], [0, 3], [3, 4], [3, 5]];
+              if (ala) { A.push([x + 30, 90, ' ']); B.push([3, 6]); tx(G, x + 22, 95, 'H₃C'); } else { A.push([x + 30, 90, 'H']); B.push([3, 6]); }
               strukt(G, A, B); tx(G, x + 90, 180, nm, 'sm'); if (n) { tx(G, x + 110, 76, '1', 'y sm'); tx(G, x + 84, 106, '2', 'y sm'); if (ala) tx(G, x + 30, 76, '3', 'y sm'); } }); };
           sbtn(ctx, 'Nummerieren', b => { n = !n; b.textContent = n ? 'Nummern aus' : 'Nummerieren'; draw(); ctx.cap(n ? 'Alanin: drei C-Atome, Stammname Propansäure. Glycin: zwei C-Atome.' : ''); }); draw(); return s;
         },
@@ -2743,7 +2759,7 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 180, 'Allgemeine Aminosäure mit austauschbarem Rest R'), G = sv('g', {}); s.append(G);
           const R = [['Alanin', '–CH₃', 'unpolar', '#9aa6c4'], ['Serin', '–CH₂–OH', 'polar: OH-Gruppe', '#7fb0ff'], ['Asparaginsäure', '–CH₂–COOH', 'sauer: Carboxygruppe', '#ff8a80'], ['Lysin', '–(CH₂)₄–NH₂', 'basisch: Aminogruppe', '#5fd17a']];
-          const set = k => { G.innerHTML = ''; tx(G, 150, 70, 'H₂N–CH–COOH', 'sm'); G.append(sv('line', { x1: 150, y1: 76, x2: 150, y2: 96, stroke: '#d4dcf0' })); const [n, r, t, c] = R[k]; G.append(sv('rect', { x: 92, y: 98, width: 116, height: 30, rx: 8, fill: c, opacity: 0.35 })); tx(G, 150, 118, r, 'sm'); tx(G, 320, 90, n, 'y'); tx(G, 320, 116, t, 'sm'); };
+          const set = k => { G.innerHTML = ''; tx(G, 150, 70, 'C', 'sm'); tx(G, 142, 70, 'H₂N–', 'sm', 'end'); tx(G, 158, 70, '–COOH', 'sm', 'start'); tx(G, 150, 36, 'H', 'sm'); G.append(sv('line', { x1: 150, y1: 42, x2: 150, y2: 56, stroke: '#d4dcf0' }), sv('line', { x1: 150, y1: 76, x2: 150, y2: 96, stroke: '#d4dcf0' })); const [n, r, t, c] = R[k]; G.append(sv('rect', { x: 92, y: 98, width: 116, height: 30, rx: 8, fill: c, opacity: 0.35 })); tx(G, 150, 118, r.replace(/^–/, ''), 'sm'); tx(G, 320, 90, n, 'y'); tx(G, 320, 116, t, 'sm'); };
           R.forEach((r, k) => sbtn(ctx, r[0], () => set(k))); set(0); return s;
         },
         ui: Task.classify({ cats: ['unpolar', 'polar', 'sauer', 'basisch'],
@@ -2752,13 +2768,13 @@ const ALLCOURSE = [
       },
       {
         id: 'am5', pts: 2,
-        q: 'Mit drei Nachweisen lassen sich Aminosäuren und Proteine erkennen. Ordne zu.',
+        q: 'Mit drei Nachweisen lassen sich Aminosäuren und Proteine erkennen. Ordne zu.' + HW('Peptidbindung: die Gruppe –CO–NH–, die in Proteinen Aminosäuren verknüpft. Aromatischer Rest: ein Rest mit Benzolring, dessen π-Elektronen über den Ring verteilt sind.'),
         how: 'Prüfe Milch mit allen drei Reagenzien.',
         scene: ctx => {
           const s = XBILD(ctx, 'Drei Reagenzgläser mit Milch für Ninhydrin, Biuret und Xanthoprotein', 150, 290), G = xg(s, ''); const R = [['Ninhydrin', '#7a2ac0'], ['Biuret', '#9a5ad8'], ['Xanthoprotein', '#e8c020']], on = [0, 0, 0];
           xg(s, XRGST(110, 3, 150));
           const draw = () => { G.innerHTML = R.map(([n, c], i) => { const x = 110 + i * 150; return XRG(x, 220, 172, 40, 0.45, on[i] ? c : '#f4f4f0', on[i] ? 0.8 : 0.6) + `<text x="${x}" y="420" font-size="13" fill="#dfe6f5" text-anchor="middle">${n}</text>`; }).join(''); };
-          R.forEach(([n], i) => sbtn(ctx, n, () => { on[i] = 1 - on[i]; draw(); ctx.cap(on[i] ? ['Ninhydrin, erwärmt: violett.', 'Kupfersulfat in Natronlauge: violett.', 'Konzentrierte Salpetersäure, Lehrerversuch: gelb.'][i] : ''); })); draw(); return s;
+          R.forEach(([n], i) => sbtn(ctx, n, () => { on[i] = 1 - on[i]; draw(); ctx.cap(on[i] ? ['Ninhydrin, erwärmt, reagiert mit freien Aminogruppen: violett.', 'Kupfersulfat in Natronlauge: Die Kupfer-Ionen lagern sich an mehrere Peptidbindungen an: violett.', 'Konzentrierte Salpetersäure, Lehrerversuch, greift Benzolringe an: gelb.'][i] : ''); })); draw(); return s;
         },
         ui: Task.match({ pairs: [['Ninhydrin-Nachweis', 'violett: freie Aminogruppen'], ['Biuret-Probe', 'violett mit Kupfer-Ionen: Peptidbindungen'], ['Xanthoprotein-Reaktion', 'gelb: aromatische Reste']],
           ok: 'Milch zeigt alle drei: Sie enthält Proteine mit Peptidbindungen, freien Aminogruppen und aromatischen Resten. Die Biuret-Probe spricht erst ab drei verknüpften Aminosäuren an.' })
@@ -2813,8 +2829,9 @@ const ALLCOURSE = [
         how: 'Wechsle zwischen den beiden Schreibweisen.',
         scene: ctx => {
           const s = board(ctx, 420, 180, 'Peptidgruppe in zwei mesomeren Grenzformeln'), G = sv('g', {}); s.append(G); let k = 0;
-          const draw = () => { G.innerHTML = ''; const A = [[150, 100, 'C'], [150, 56, 'O', 'r'], [210, 100, 'N', 'b'], [210, 140, 'H'], [100, 124, ''], [260, 124, '']]; strukt(G, A, [[0, 1, k ? 1 : 2], [0, 2, k ? 2 : 1], [2, 3], [0, 4], [2, 5]]);
-            if (k) { tx(G, 166, 52, '−', 'r sm', 'start'); tx(G, 226, 92, '+', 'b sm', 'start'); } else G.append(sv('circle', { cx: 222, cy: 84, r: 2.5, fill: '#ffc52e' }), sv('circle', { cx: 229, cy: 90, r: 2.5, fill: '#ffc52e' }));
+          const draw = () => { G.innerHTML = ''; /* trans-Peptidgruppe, alle Winkel 120°: O und H auf entgegengesetzten Seiten */
+            const A = [[170, 100, 'C'], [145, 57, 'O', 'r'], [220, 100, 'N', 'b'], [245, 143, 'H'], [145, 143, 'Cα', 'dim'], [245, 57, 'Cα', 'dim']]; strukt(G, A, [[0, 1, k ? 1 : 2], [0, 2, k ? 2 : 1], [2, 3], [0, 4], [2, 5]]);
+            if (k) { tx(G, 158, 50, '−', 'r sm', 'start'); tx(G, 232, 108, '+', 'b sm', 'start'); } else G.append(sv('circle', { cx: 206, cy: 116, r: 2.5, fill: '#ffc52e' }), sv('circle', { cx: 212, cy: 120, r: 2.5, fill: '#ffc52e' }));
             tx(G, 330, 100, k ? 'Grenzformel 2' : 'Grenzformel 1', 'y sm'); ctx.cap(k ? 'Das freie Elektronenpaar des N bildet eine C=N-Doppelbindung, das O trägt die negative Ladung.' : 'Gelb: freies Elektronenpaar am N-Atom.'); };
           sbtn(ctx, 'Andere Grenzformel', () => { k = 1 - k; draw(); }); draw(); return s;
         },
@@ -2846,8 +2863,8 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 200, 'Gefaltete Proteinkette, die je nach Behandlung entfaltet wird'), G = sv('g', {}); s.append(G); let auf = false, t = '';
           const draw = () => { G.innerHTML = ''; const P = [], r = RND(2); for (let i = 0; i < 36; i++) P.push(auf ? `${40 + i * 10},${100 + (r() * 40 - 20)}` : `${210 + 50 * Math.cos(i * 0.7) * (0.5 + r() * 0.5)},${100 + 50 * Math.sin(i * 0.9) * (0.5 + r() * 0.5)}`);
             G.append(sv('polyline', { points: P.join(' '), fill: 'none', stroke: '#7fb0ff', 'stroke-width': 3, 'stroke-linejoin': 'round' })); tx(G, 210, 190, t, 'y sm'); };
-          [['Erhitzen', 1], ['Säure', 1], ['Kupfersulfat', 1], ['Kühlen', 0]].forEach(([n, d]) => sbtn(ctx, n, () => { auf = !!d; t = d ? `${n}: Die Faltung bricht auf.` : 'Kühlen: Die Faltung bleibt erhalten.'; draw(); }));
-          draw(); return s;
+          [['Erhitzen', 1], ['Säure', 1], ['Kupfersulfat', 1], ['Kühlen', 0]].forEach(([n, d]) => sbtn(ctx, n, () => { if (d) { auf = true; t = `${n}: Die Faltung bricht auf.`; } else t = auf ? 'Kühlen: Die Kette bleibt entfaltet. Die Denaturierung ist nicht umkehrbar.' : 'Kühlen: Die Faltung bleibt erhalten.'; draw(); }));
+          sbtn(ctx, 'Frisches Protein', () => { auf = false; t = ''; draw(); }); draw(); return s;
         },
         ui: Task.classify({ cats: ['denaturiert', 'denaturiert nicht'],
           items: [{ t: 'Ein Ei kocht in Wasser.', a: 0 }, { t: 'Milch gerinnt mit Zitronensaft.', a: 0 }, { t: 'Eiklar wird mit Kupfersulfatlösung versetzt.', a: 0, fb: 'Schwermetall-Ionen binden an die Reste und zerstören die Faltung.' }, { t: 'Eiklar steht im Kühlschrank.', a: 1 }, { t: 'Eiklar wird mit etwas Wasser verdünnt.', a: 1 }],
@@ -2855,14 +2872,14 @@ const ALLCOURSE = [
       },
       {
         id: 'pen', pts: 2,
-        q: 'Im Magen spaltet das Enzym Pepsin Proteine. Dabei wird an der Peptidbindung Wasser angelagert (Hydrolyse). Was entsteht?',
+        q: 'Im Magen spaltet das Enzym Pepsin Proteine, im Dünndarm setzen weitere Enzyme die Spaltung fort. Dabei wird an der Peptidbindung Wasser angelagert (Hydrolyse). Was entsteht am Ende der Verdauung?',
         how: 'Lass das Enzym arbeiten.',
         scene: ctx => {
           const s = board(ctx, 420, 150, 'Peptidkette, die Stück für Stück gespalten wird'), G = sv('g', {}); s.append(G); let k = 0;
           const draw = () => { G.innerHTML = ''; const sz = [8, 4, 2, 1][k]; for (let i = 0; i < 8; i++) { const x = 40 + i * 38 + Math.floor(i / sz) * 14; G.append(sv('circle', { cx: x, cy: 60, r: 14, fill: '#7fb0ff' })); if (i % sz) G.append(sv('rect', { x: x - 22, y: 57, width: 6, height: 6, fill: '#ffc52e' })); } tx(G, 210, 120, ['ein Protein', 'zwei Bruchstücke', 'Dipeptide', 'einzelne Aminosäuren'][k], 'sm'); };
           sbtn(ctx, 'Spalten', () => { k = (k + 1) % 4; draw(); }); draw(); return s;
         },
-        ui: Task.mc({ opts: [{ t: 'Kürzere Peptide und schließlich einzelne Aminosäuren', ok: 1 }, { t: 'Zucker', fb: 'Proteine bestehen aus Aminosäuren, nicht aus Zuckerbausteinen.' }, { t: 'Kohlenstoffdioxid und Wasser', fb: 'Das ist das Ergebnis einer Verbrennung, nicht der Verdauung.' }],
+        ui: Task.mc({ opts: [{ t: 'Im Magen kürzere Peptide, im Dünndarm schließlich einzelne Aminosäuren', ok: 1 }, { t: 'Zucker', fb: 'Proteine bestehen aus Aminosäuren, nicht aus Zuckerbausteinen.' }, { t: 'Kohlenstoffdioxid und Wasser', fb: 'Das ist das Ergebnis einer Verbrennung, nicht der Verdauung.' }],
           ok: 'Hydrolyse ist die Umkehrung der Kondensation. Aus den Aminosäuren baut der Körper seine eigenen Proteine.' })
       },
       {
@@ -2873,8 +2890,7 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 220, 'Enzym mit aktivem Zentrum und drei verschieden geformte Moleküle'), G = sv('g', {}); s.append(G); let k = -1, t = 0;
           const F = [['Dreieck', 'M0 0L18 -28L36 0Z', 1], ['Quadrat', 'M0 0V-28H28V0Z', 0], ['Kreis', 'M0 -14a14 14 0 1 0 0.1 0Z', 0]];
           const draw = () => { G.innerHTML = ''; G.append(sv('path', { d: 'M120 200V130H192L210 102L228 130H300V200Z', fill: '#5fd17a', opacity: 0.55, stroke: '#d4dcf0' })); tx(G, 210, 180, 'Enzym', 'sm');
-            F.forEach(([n, d], i) => { const sel = i === k, x = sel ? 192 : 60 + i * 140, y = sel ? (F[i][2] ? 130 - 0 : 96) : 50; G.append(sv('path', { d, transform: `translate(${x} ${y})`, fill: '#ffc52e', opacity: sel && F[i][2] && t > 1 ? 0.3 : 0.85 })); });
-            if (k >= 0 && F[k][2] && t > 1) tx(G, 330, 110, 'gespalten', 'y sm'); };
+            F.forEach(([n, d], i) => { const sel = i === k, x = sel ? 192 : 60 + i * 140, y = sel ? (F[i][2] ? 130 - 0 : 96) : 50; if (sel && F[i][2] && t > 1) { G.append(sv('path', { d: 'M0 0L18 -28L18 0Z', transform: 'translate(150 80)', fill: '#ffc52e', opacity: 0.85 }), sv('path', { d: 'M18 0L18 -28L36 0Z', transform: 'translate(240 80)', fill: '#ffc52e', opacity: 0.85 })); tx(G, 214, 40, 'zwei Spaltprodukte verlassen das Enzym', 'y sm'); } else G.append(sv('path', { d, transform: `translate(${x} ${y})`, fill: '#ffc52e', opacity: 0.85 })); }); };
           F.forEach(([n], i) => sbtn(ctx, n, () => { k = i; t = 0; draw(); ctx.cap(F[i][2] ? 'Passt genau ins aktive Zentrum und wird umgesetzt.' : 'Passt nicht ins aktive Zentrum: keine Reaktion.'); ctx.later(() => { t = 2; draw(); }, REDUCED ? 0 : 900); })); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Nur ein Molekül mit passender Form und passenden Bindungsstellen passt in das aktive Zentrum.', ok: 1 }, { t: 'Das Enzym ist so groß, dass nur Harnstoff hineinpasst.', fb: 'Entscheidend ist die Form des aktiven Zentrums, nicht die Größe des Enzyms.' }, { t: 'Harnstoff ist das einzige Molekül in der Zelle.', fb: 'Zellen enthalten Tausende verschiedener Stoffe.' }],
@@ -2901,7 +2917,7 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 220, 'Flächenbedarf für 100 g Protein aus verschiedenen Lebensmitteln'), D = [['Rindfleisch', 164], ['Käse', 40], ['Schwein', 11], ['Geflügel', 7], ['Erbsen', 3], ['Tofu', 2]];
           s.append(sv('path', { d: 'M110 20V196', stroke: '#9fb0d8' })); tx(s, 410, 214, 'm² je 100 g Protein, Mittelwerte nach Poore und Nemecek 2018', 'dim sm', 'end');
-          D.forEach(([n, a], i) => { const y = 34 + i * 28, r = sv('rect', { x: 112, y: y - 11, width: Math.max(3, a * 1.7), height: 18, fill: a > 20 ? '#ff8a80' : '#5fd17a', opacity: 0.75 }); s.append(r); tx(s, 104, y + 3, n, 'sm', 'end'); tap(r, () => ctx.cap(`${n}: etwa ${a} m² Fläche für 100 g Protein.`), n); });
+          D.forEach(([n, a], i) => { const y = 34 + i * 28, r = sv('rect', { x: 112, y: y - 11, width: Math.max(3, a * 1.7), height: 18, fill: a > 20 ? '#ff8a80' : '#5fd17a', opacity: 0.75 }); s.append(r); tx(s, 104, y + 3, n, 'sm', 'end'); const z = sv('rect', { x: 0, y: y - 13, width: 420, height: 26, fill: 'transparent' }); s.append(z); tap(z, () => ctx.cap(`${n}: etwa ${a} m² Fläche für 100 g Protein.`), n); });
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Pflanzliche Proteinquellen brauchen meist viel weniger Fläche; bei der Entscheidung zählen aber auch Gesundheit, Kosten und Tierwohl.', ok: 1 }, { t: 'Tierische Proteine brauchen weniger Fläche, weil Tiere das Futter vollständig umwandeln.', fb: 'Tiere verbrauchen den größten Teil der Futterenergie selbst.' }, { t: 'Der Flächenbedarf ist bei allen Quellen gleich.', fb: 'Vergleiche Rindfleisch und Tofu.' }],
@@ -2954,7 +2970,7 @@ const ALLCOURSE = [
           const draw = () => { G.innerHTML = ''; ST.forEach(([n, f], i) => { const on = i <= k; tx(G, 20, 34 + i * 36, n, on ? 'y sm' : 'dim sm', 'start'); tx(G, 110, 34 + i * 36, on ? f : '…', on ? 'sm' : 'dim sm', 'start'); }); ctx.cap(k >= 0 ? ST[k][2] : ''); };
           sbtn(ctx, 'Nächster Schritt', b => { k = k >= 3 ? -1 : k + 1; b.textContent = k >= 3 ? 'Von vorn' : 'Nächster Schritt'; draw(); }); draw(); return s;
         },
-        ui: Task.slots({ keep: true, sym: false, html: 'Start: [[0]]<br>Kettenwachstum: [[1]]<br>Abbruch: [[2]]', chips: [C('R· + CH₂=CH₂ → R–CH₂–CH₂·', 'R· + CH₂=CH₂ → R–CH₂–CH₂·'), C('R–CH₂–CH₂· + CH₂=CH₂ → R–(CH₂)₄·', 'R–CH₂–CH₂· + CH₂=CH₂ → R–(CH₂)₄·'), C('2 Radikale verbinden sich', '2 Radikale verbinden sich'), C('CH₂=CH₂ → 2 CH₂·', 'CH₂=CH₂ → 2 CH₂·')],
+        ui: Task.slots({ sym: false, html: 'Start: [[0]]<br>Kettenwachstum: [[1]]<br>Abbruch: [[2]]', chips: [C('R· + CH₂=CH₂ → R–CH₂–CH₂·', 'R· + CH₂=CH₂ → R–CH₂–CH₂·'), C('R–CH₂–CH₂· + CH₂=CH₂ → R–(CH₂)₄·', 'R–CH₂–CH₂· + CH₂=CH₂ → R–(CH₂)₄·'), C('2 Radikale verbinden sich', '2 Radikale verbinden sich'), C('CH₂=CH₂ → 2 CH₂·', 'CH₂=CH₂ → 2 CH₂·')],
           want: ['R· + CH₂=CH₂ → R–CH₂–CH₂·', 'R–CH₂–CH₂· + CH₂=CH₂ → R–(CH₂)₄·', '2 Radikale verbinden sich'],
           ok: 'Monomere mit C=C-Doppelbindung lassen sich so verknüpfen: Ethen zu Polyethen, Propen zu Polypropen, Styrol zu Polystyrol. Aus verschiedenen Monomeren entstehen Copolymere.' })
       },
@@ -2964,7 +2980,9 @@ const ALLCOURSE = [
         how: 'Verknüpfe Monomere zur Kette.',
         scene: ctx => {
           const s = board(ctx, 420, 180, 'Monomere mit Doppelbindung werden zu einer Kette verknüpft'), G = sv('g', {}); s.append(G); let p = false;
-          const draw = () => { G.innerHTML = ''; for (let i = 0; i < 4; i++) { const x = 60 + i * 90; if (!p) { tx(G, x, 80, 'C=C', 'sm'); tx(G, x + 8, 104, 'Cl', 'r sm'); } else { G.append(sv('line', { x1: x - 30, y1: 76, x2: x + 60, y2: 76, stroke: '#d4dcf0', 'stroke-width': 2 })); tx(G, x, 104, 'Cl', 'r sm'); } } tx(G, 210, 160, p ? 'Polyvinylchlorid, PVC' : 'Vinylchlorid, CH₂=CHCl', 'sm'); };
+          const draw = () => { G.innerHTML = ''; for (let i = 0; i < 4; i++) { const x = 60 + i * 90, d = p ? 22 : 16, A = [[x - d, 76, 'C'], [x + d, 76, 'C'], [x - d, 44, 'H'], [x - d, 108, 'H'], [x + d, 44, 'H'], [x + d, 108, 'Cl', 'r']], B = [[0, 1, p ? 1 : 2], [0, 2], [0, 3], [1, 4], [1, 5]];
+              if (p) { A.push([i ? x - 68 : x - 50, 76, i ? 'C' : ''], [x + 50, 76, '']); B.push([0, 6]); if (i === 3) B.push([1, 7]); } strukt(G, A, B); }
+            if (p) { tx(G, 14, 80, '…', 'sm'); tx(G, 404, 80, '…', 'sm'); } tx(G, 210, 160, p ? 'Polyvinylchlorid, PVC' : 'Vinylchlorid, CH₂=CHCl', 'sm'); };
           sbtn(ctx, 'Polymerisieren', b => { p = !p; b.textContent = p ? 'Zurück' : 'Polymerisieren'; draw(); }); draw(); return s;
         },
         ui: Task.match({ pairs: [['Polyethen, PE', 'Ethen'], ['Polyvinylchlorid, PVC', 'Vinylchlorid'], ['Polystyrol, PS', 'Styrol'], ['Polyethylenterephthalat, PET', 'Ethandiol und Terephthalsäure']],
@@ -2978,9 +2996,9 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 180, 'Kette aus abwechselnd Diol und Dicarbonsäure'), G = sv('g', {}); s.append(G); let n = 1, ein = false;
           const draw = () => { G.innerHTML = ''; for (let i = 0; i < n; i++) { const x = 30 + i * 52, d = i % 2 === 0; G.append(sv('rect', { x, y: 70, width: 40, height: 30, rx: 6, fill: d ? '#7fb0ff' : '#ff8a80', opacity: 0.7 })); tx(G, x + 20, 90, d ? 'Diol' : 'Säure', 'sm').style.fontSize = '10px';
               if (i) G.append(sv('line', { x1: x - 12, y1: 85, x2: x, y2: 85, stroke: '#ffc52e', 'stroke-width': 3 })); if (i) tx(G, x - 6, 130, 'H₂O', 'dim sm'); }
-            if (ein && n > 1) tx(G, 210, 160, 'Ein Monomer mit nur einer Gruppe: Die Kette endet.', 'r sm'); else tx(G, 210, 160, `${n} Bausteine`, 'y sm'); };
-          sbtn(ctx, 'Baustein anhängen', () => { if (ein && n > 1) return; if (n < 7) n++; draw(); });
-          sbtn(ctx, 'Baustein mit nur einer Gruppe', () => { ein = true; draw(); });
+            if (ein) { const x = 30 + n * 52; G.append(sv('line', { x1: x - 12, y1: 85, x2: x, y2: 85, stroke: '#ffc52e', 'stroke-width': 3 }), sv('rect', { x, y: 70, width: 40, height: 30, rx: 6, fill: '#c8ccd6', opacity: 0.8 })); tx(G, x + 20, 90, '1 Gruppe', 'sm').style.fontSize = '9.5px'; tx(G, x + 46, 90, '✕', 'r sm', 'start'); tx(G, 210, 160, 'Ein Monomer mit nur einer Gruppe: Die Kette endet.', 'r sm'); } else tx(G, 210, 160, `${n} Bausteine`, 'y sm'); };
+          sbtn(ctx, 'Baustein anhängen', () => { if (ein) { ctx.cap('Am Endbaustein lässt sich nichts mehr anhängen.'); return; } if (n < 6) n++; draw(); });
+          sbtn(ctx, 'Baustein mit nur einer Gruppe', () => { if (n > 5) n = 5; ein = true; draw(); });
           sbtn(ctx, 'Neu', () => { n = 1; ein = false; draw(); }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Jeder Baustein muss nach beiden Seiten verknüpfen können; mit nur einer Gruppe endet die Kette.', ok: 1 }, { t: 'Zwei Gruppen machen das Monomer wasserlöslich.', fb: 'Es geht um die Verknüpfung, nicht um die Löslichkeit.' }, { t: 'Eine Gruppe reagiert, die andere bleibt immer frei.', fb: 'In der Kette sind beide Gruppen verknüpft.' }],
@@ -3197,8 +3215,11 @@ const ALLCOURSE = [
       { id: 'ko0e1', pts: 1, ein: 1,
         q: 'Vier Eisennägel liegen eine Woche lang: in trockener Luft, in Leitungswasser, in Salzwasser und in abgekochtem Wasser unter einer Ölschicht. Welche rosten?',
         how: 'Lass eine Woche vergehen.',
-        scene: ctx => reihe(ctx, 'Vier Reagenzgläser mit je einem Eisennagel', [['trockene Luft', ''], ['Leitungswasser', ''], ['Salzwasser', ''], ['ohne Luft', 'Öl darüber']],
-          [['Eine Woche später', i => [['#e8eef8', '#c8a080', '#a8502a', '#cfe3ff'][i], [0.1, 0.5, 0.75, 0.35][i], i === 1 || i === 2 ? '#8a3a1a' : null], 'Leitungswasser: Rost. Salzwasser: viel Rost. Trockene Luft und ohne Luft: kaum.']]),
+        scene: ctx => reihe(ctx, 'Vier Reagenzgläser mit je einem Eisennagel', [['trockene Luft', 'mit Trockenmittel'], ['Leitungswasser', ''], ['Salzwasser', ''], ['ohne Luft', 'Öl darüber']],
+          [['Eine Woche später', i => [['#e8eef8', '#c8a080', '#a8502a', '#cfe3ff'][i], [0.1, 0.5, 0.75, 0.35][i], i === 1 || i === 2 ? '#8a3a1a' : null], 'Leitungswasser: Rost. Salzwasser: viel Rost. Trockene Luft und ohne Luft: kaum.']],
+          { fill: [0, 0.45, 0.45, 0.45], extra: (i, x, spaeter) => { const rost = spaeter && (i === 1 || i === 2); /* Nagel in jedem Glas; trockenes Glas mit Trockenmittel, Ölschicht über abgekochtem Wasser */
+            return `<rect x="${x - 3}" y="292" width="6" height="84" rx="1" fill="${rost ? (i === 2 ? '#8a3a1a' : '#a0602a') : '#9aa0aa'}"/><rect x="${x - 8}" y="288" width="16" height="5" rx="1" fill="${rost ? '#8a4a2a' : '#9aa0aa'}"/><path d="M${x - 3} 376l3 8l3 -8z" fill="#9aa0aa"/>`
+              + (i === 0 ? `<path d="M${x - 16} 384h32" stroke="#f1f3f8" stroke-width="6" stroke-dasharray="3 2"/>` : '') + (i === 3 ? `<rect x="${x - 17}" y="305" width="34" height="10" fill="#e8c84a" opacity=".7"/>` : ''); } }),
         ui: Task.mc({ opts: [{ t: 'Nur die Nägel, die Wasser und Sauerstoff zugleich haben', ok: 1 }, { t: 'Alle vier', fb: 'In trockener Luft und unter Öl bleibt der Nagel blank.' }, { t: 'Nur der Nagel in trockener Luft', fb: 'Ohne Wasser rostet Eisen kaum.' }],
           ok: 'Rosten braucht Wasser und Sauerstoff. Salz beschleunigt es. Warum, zeigen die nächsten Folien.' })
       },
@@ -3210,12 +3231,12 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 220, 'Schnitt durch einen Wassertropfen auf einem Eisenblech'), G = sv('g', {}); s.append(G);
           const set = k => { G.innerHTML = ''; G.append(sv('rect', { x: 20, y: 150, width: 380, height: 40, fill: '#8a93a6' }), sv('path', { d: 'M80 150C110 60 310 60 340 150Z', fill: '#7fb0ff', opacity: 0.35 }));
-            if (k) { G.append(sv('path', { d: `M180 150q30 ${12 * k} 60 0`, fill: '#3a3f4a' })); tx(G, 210, 120, 'Fe → Fe²⁺ + 2 e⁻', 'sm'); [100, 320].forEach(x => G.append(sv('ellipse', { cx: x, cy: 146, rx: 18, ry: 5 * k, fill: '#b8501c' }))); tx(G, 92, 200, 'O₂ + 2 H₂O + 4 e⁻ → 4 OH⁻', 'sm', 'start'); G.append(sv('path', { d: 'M200 172H110M118 166l-8 6l8 6', stroke: '#7fb0ff', 'stroke-width': 2, fill: 'none' })); }
+            if (k) { G.append(sv('path', { d: `M180 150q30 ${12 * k} 60 0`, fill: '#3a3f4a' })); tx(G, 210, 120, 'Oxidation: Eisen gibt Elektronen ab', 'sm'); [100, 320].forEach(x => G.append(sv('ellipse', { cx: x, cy: 146, rx: 18, ry: 5 * k, fill: '#b8501c' }))); tx(G, 14, 96, 'Reduktion: O₂ nimmt Elektronen auf', 'sm', 'start'); G.append(sv('path', { d: 'M70 102L98 142', stroke: '#9fb0d8', 'stroke-width': 1.2 })); tx(G, 14, 80, 'am Tropfenrand:', 'dim sm', 'start'); G.append(sv('path', { d: 'M200 172H110M118 166l-8 6l8 6', stroke: '#7fb0ff', 'stroke-width': 2, fill: 'none' })); }
             tx(G, 210, 30, ['Anfang', 'nach einem Tag', 'nach einer Woche'][k], 'y sm'); };
           slider(ctx, { label: 'Zeit', min: 0, max: 2, step: 1, value: 0, fmt: k => ['Anfang', '1 Tag', '1 Woche'][k], on: k => { set(k); ctx.cap(k ? 'Am Rand gelangt viel Sauerstoff hin. Die Elektronen fließen durch das Metall dorthin.' : ''); } }); set(0); return s;
         },
         ui: Task.mc({ opts: [{ t: 'In der Mitte wird Eisen oxidiert, am Rand, wo viel Sauerstoff hinkommt, wird Sauerstoff reduziert.', ok: 1 }, { t: 'Am Rand wird Eisen oxidiert, in der Mitte Sauerstoff reduziert.', fb: 'Angefressen ist die Mitte: Dort geht Eisen in Lösung.' }, { t: 'Überall gleichmäßig', fb: 'Beobachte, wo das Metall verschwindet und wo Rost entsteht.' }],
-          ok: 'Sauerstoffkorrosion: Fe²⁺ und OH⁻ bilden Eisenhydroxid, das mit weiterem Sauerstoff zu Rost wird. In saurer Lösung nimmt H⁺ die Elektronen auf: Säurekorrosion, dabei entsteht Wasserstoff.' })
+          ok: 'Tropfenmitte und Tropfenrand bilden zusammen eine galvanische Zelle. Sauerstoffkorrosion: Fe²⁺ und OH⁻ bilden Eisenhydroxid, das mit weiterem Sauerstoff zu Rost wird. In saurer Lösung nimmt H⁺ die Elektronen auf: Säurekorrosion, dabei entsteht Wasserstoff.' })
       },
       {
         id: 'kor', pts: 2,
@@ -3238,7 +3259,7 @@ const ALLCOURSE = [
           const set = k => { G.innerHTML = ''; G.append(sv('rect', { x: 60, y: 140 - 20 - 80 * k, width: 70, height: 20 + 80 * k, fill: '#ffc52e' }), sv('rect', { x: 260, y: 140 - 20 - 70 * k, width: 70, height: 20 + 70 * k, fill: '#a8502a' })); tx(G, 95, 162, 'Leitfähigkeit', 'sm'); tx(G, 295, 162, 'Rost nach einer Woche', 'sm'); };
           slider(ctx, { label: 'Salz', min: 0, max: 1, step: 0.5, value: 0, fmt: v => ['kein', 'wenig', 'viel'][v * 2], on: set }); set(0); return s;
         },
-        ui: Task.mc({ opts: [{ t: 'Salzwasser leitet besser: Die Ionen schließen den Stromkreis des galvanischen Elements.', ok: 1 }, { t: 'Salz ist selbst ein Oxidationsmittel.', fb: 'Na⁺ und Cl⁻ nehmen hier keine Elektronen auf. Sie leiten den Strom.' }, { t: 'Salz macht das Wasser wärmer.', fb: 'Salzwasser gefriert sogar erst bei tieferer Temperatur.' }],
+        ui: Task.mc({ opts: [{ t: 'Salzwasser leitet besser: Die Ionen schließen den Stromkreis der galvanischen Zelle.', ok: 1 }, { t: 'Salz ist selbst ein Oxidationsmittel.', fb: 'Na⁺ und Cl⁻ nehmen hier keine Elektronen auf. Sie leiten den Strom.' }, { t: 'Salz macht das Wasser wärmer.', fb: 'Salzwasser gefriert sogar erst bei tieferer Temperatur.' }],
           ok: 'Korrosion ist ein kurzgeschlossenes galvanisches Element. Je besser der Elektrolyt leitet, desto schneller läuft sie.' })
       },
       {
@@ -3249,7 +3270,7 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 200, 'Eisenblech mit Kupferniete in Salzwasser'), G = sv('g', {}); s.append(G); let v = false;
           const draw = () => { G.innerHTML = ''; G.append(sv('rect', { x: 20, y: 70, width: 380, height: 110, fill: '#7fb0ff', opacity: 0.18 }), sv('rect', { x: 60, y: 110, width: 220, height: 24, fill: '#8a93a6' }), sv('rect', { x: v ? 280 : 320, y: 104, width: 40, height: 36, rx: 6, fill: '#c8743a' }));
             tx(G, 170, 160, 'Eisen', 'sm'); tx(G, v ? 300 : 340, 160, 'Kupfer', 'sm');
-            if (v) { G.innerHTML += XELEKTR('M120 122H300', 4, 1.6); tx(G, 120, 94, 'Fe → Fe²⁺ + 2 e⁻', 'sm'); tx(G, 330, 60, 'O₂ + 2 H₂O + 4 e⁻ → 4 OH⁻', 'sm'); [90, 140, 200].forEach(x => G.append(sv('circle', { cx: x, cy: 108, r: 4, fill: '#b8501c' }))); } };
+            if (v) { G.innerHTML += XELEKTR('M120 122H300', 4, 1.6); tx(G, 120, 94, 'Fe → Fe²⁺ + 2 e⁻', 'sm'); tx(G, 300, 90, 'O₂ + 2 H₂O + 4 e⁻ → 4 OH⁻', 'sm'); [90, 140, 200].forEach(x => G.append(sv('circle', { cx: x, cy: 108, r: 4, fill: '#b8501c' }))); } };
           sbtn(ctx, 'Verbinden', b => { v = !v; b.textContent = v ? 'Trennen' : 'Verbinden'; draw(); ctx.cap(v ? 'Blau: Elektronen fließen vom Eisen zum Kupfer.' : ''); }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Das Eisen. Als unedleres Metall gibt es Elektronen an das Kupfer ab, an dessen Oberfläche Sauerstoff leicht reduziert wird.', ok: 1 }, { t: 'Das Kupfer, weil es edler ist.', fb: 'Edle Metalle geben schwerer Elektronen ab.' }, { t: 'Keines, Salzwasser greift Metalle nicht an.', fb: 'Salzwasser leitet und beschleunigt die Korrosion.' }],
@@ -3261,10 +3282,16 @@ const ALLCOURSE = [
         how: 'Kratze die Schutzschicht an.',
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Eisen mit Zinkschicht und Eisen mit Zinnschicht, jeweils mit einem Kratzer'), G = sv('g', {}); s.append(G); let kr = false;
-          const draw = () => { G.innerHTML = ''; [[110, 'Zink', '#b8c0cc', 1], [310, 'Zinn', '#e3e8f2', 0]].forEach(([x, n, c, opf]) => { G.append(sv('rect', { x: x - 80, y: 100, width: 160, height: 30, fill: '#8a93a6' }), sv('rect', { x: x - 80, y: 92, width: 160, height: 8, fill: c }));
-              if (kr) { G.append(sv('rect', { x: x - 8, y: 92, width: 16, height: 14, fill: opf ? '#8a93a6' : '#b8501c' })); G.append(sv('path', { d: `M${opf ? x - 40 : x + 2} 86${opf ? `L${x - 6} 96` : `L${x + 2} 98`}`, stroke: '#7fb0ff', 'stroke-width': 2 })); tx(G, x, 160, opf ? 'Zink löst sich, Eisen bleibt' : 'Eisen löst sich unter dem Zinn', opf ? 'g sm' : 'r sm'); }
-              tx(G, x, 70, `Eisen, ${n === 'Zink' ? 'verzinkt' : 'verzinnt'}`, 'sm'); }); };
-          sbtn(ctx, 'Kratzer', b => { kr = !kr; b.textContent = kr ? 'unversehrt' : 'Kratzer'; draw(); }); draw(); return s;
+          let t = 0; /* Wassertropfen über dem Kratzer; Zink löst sich und weicht zurück, beim Zinn rostet das Eisen unter der Schicht */
+          const draw = () => { G.innerHTML = ''; [[110, 'Zink', '#b8c0cc', 1], [310, 'Zinn', '#e3e8f2', 0]].forEach(([x, n, c, opf]) => { const w = kr ? (opf ? 8 + 18 * t : 8) : 0, r = kr && !opf ? 6 + 22 * t : 0;
+              G.append(sv('rect', { x: x - 80, y: 100, width: 160, height: 30, fill: '#8a93a6' }), sv('rect', { x: x - 80, y: 92, width: 80 - w, height: 8, fill: c }), sv('rect', { x: x + w, y: 92, width: 80 - w, height: 8, fill: c }));
+              if (kr) { G.append(sv('path', { d: `M${x - 30} 92Q${x - 28} 62 ${x} 60Q${x + 28} 62 ${x + 30} 92Z`, fill: '#7fb0ff', opacity: 0.3, stroke: '#7fb0ff', 'stroke-opacity': 0.6 }), sv('rect', { x: x - 8, y: 100, width: 16, height: 3, fill: '#5a6070' }));
+                if (r) G.append(sv('ellipse', { cx: x, cy: 104, rx: r, ry: 4 + 6 * t, fill: '#b8501c' }));
+                const [x1, x2] = opf ? [x - w - 14, x - 4] : [x - 4, x - r - 16]; G.append(sv('path', { d: `M${x1} 120H${x2}`, stroke: '#ffc52e', 'stroke-width': 2 })); spitze(G, x2, 120, x2 > x1 ? 0 : Math.PI, '#ffc52e'); tx(G, (x1 + x2) / 2, 140, 'e⁻', 'y sm');
+                tx(G, x, 166, opf ? 'Zink löst sich' : 'Eisen rostet', opf ? 'g sm' : 'r sm'); tx(G, x + 40, 58, 'Wasser', 'dim sm', 'start'); }
+              tx(G, x, 30, `Eisen, ${n === 'Zink' ? 'verzinkt' : 'verzinnt'}`, 'sm'); }); };
+          ctx.add({ tick(dt) { if (kr && t < 1) { t = Math.min(1, t + dt / 4); draw(); } } });
+          sbtn(ctx, 'Kratzer', b => { kr = !kr; t = 0; b.textContent = kr ? 'unversehrt' : 'Kratzer'; draw(); }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Zink ist unedler als Eisen und löst sich an seiner Stelle auf. Zinn ist edler, dann löst sich das Eisen auf.', ok: 1 }, { t: 'Zink ist härter als Zinn.', fb: 'Auf die Härte kommt es nach dem Kratzer nicht mehr an.' }, { t: 'Zinn reagiert mit Eisen zu Rost.', fb: 'Rost ist Eisenoxid, Zinn ist daran nicht beteiligt.' }],
           ok: 'Eine Zinkschicht schützt passiv als Überzug und aktiv als Opferanode. Schiffe und Rohrleitungen tragen Blöcke aus Magnesium oder Zink, die sich statt des Stahls auflösen.' })
@@ -3276,7 +3303,7 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = XBILD(ctx, 'Becherglas mit Zinksulfatlösung, eine Zinkelektrode und ein Eisenteil, verbunden mit einem Netzgerät', 20, 420), G = xg(s, ''); let pol = 0, t = 0;
           const draw = () => { G.innerHTML = XBECHER(120, 220, 280, 172, 0.7, '#dfe6f2', 0.4) + XNETZ(185, 24, '3,0', pol ? '0,50' : '0,00', !!pol) + `<rect x="160" y="200" width="16" height="170" fill="#9aa6b8"/><rect x="340" y="200" width="24" height="150" fill="${pol === 1 ? XMIX('#5a5e68', '#c8ccd6', Math.min(1, t)) : '#5a5e68'}"/>`
-              + (pol === 1 ? XKABEL('M168 200V150H295V116', '#e0463b') + XKABEL('M352 200V164H225V116', '#2f6fd6') : pol === 2 ? XKABEL('M168 200V150H225V116', '#2f6fd6') + XKABEL('M352 200V164H295V116', '#e0463b') : '') + `<text x="168" y="412" font-size="12.5" fill="#dfe6f5" text-anchor="middle">Zink</text><text x="352" y="412" font-size="12.5" fill="#dfe6f5" text-anchor="middle">Eisenteil</text>`; };
+              + (pol === 1 ? XKABEL('M168 200V150H295V122', '#e0463b') + XKABEL('M352 200V164H225V122', '#2f6fd6') : pol === 2 ? XKABEL('M168 200V150H225V122', '#2f6fd6') + XKABEL('M352 200V164H295V122', '#e0463b') : '') + `<text x="208" y="122" font-size="16" fill="#7fb0ff" text-anchor="end">−</text><text x="312" y="122" font-size="16" fill="#ff8a80">+</text>` + `<text x="168" y="412" font-size="12.5" fill="#dfe6f5" text-anchor="middle">Zink</text><text x="352" y="412" font-size="12.5" fill="#dfe6f5" text-anchor="middle">Eisenteil</text>`; };
           ctx.add({ tick(dt) { if (pol === 1 && t < 1) { t += dt / 3; draw(); } } });
           sbtn(ctx, 'Eisen an den Minuspol', () => { pol = 1; t = 0; draw(); ctx.cap('Auf dem Eisen wächst eine silbrige Zinkschicht.'); }); sbtn(ctx, 'Eisen an den Pluspol', () => { pol = 2; t = 0; draw(); ctx.cap('Das Eisen würde sich jetzt auflösen.'); }); draw(); return s;
         },
@@ -3317,7 +3344,7 @@ const ALLCOURSE = [
         how: 'Schalte die Spannung ein.',
         scene: ctx => {
           const s = board(ctx, 420, 200, 'Rohrleitung im Erdreich, Spannungsquelle und Hilfselektrode'), G = sv('g', {}); s.append(sv('rect', { x: 0, y: 60, width: 420, height: 140, fill: '#5a4a3a' }), G); let an = false;
-          const draw = () => { G.innerHTML = ''; G.append(sv('rect', { x: 20, y: 140, width: 260, height: 24, rx: 12, fill: '#8a8e96' }), sv('rect', { x: 340, y: 110, width: 24, height: 60, fill: '#5a5e68' }), sv('rect', { x: 170, y: 14, width: 80, height: 34, rx: 6, fill: '#3b4256' })); tx(G, 210, 36, an ? 'an' : 'aus', 'sm'); G.innerHTML += XKABEL('M190 48V140', '#2f6fd6') + XKABEL('M230 48V80H352V110', '#e0463b'); if (an) G.innerHTML += XELEKTR('M190 60V140', 3, 1.2); tx(G, 150, 190, 'Rohrleitung', 'sm'); tx(G, 352, 190, 'Hilfselektrode', 'sm'); };
+          const draw = () => { G.innerHTML = ''; G.append(sv('rect', { x: 20, y: 140, width: 260, height: 24, rx: 12, fill: '#8a8e96' }), sv('rect', { x: 340, y: 110, width: 24, height: 60, fill: '#5a5e68' }), sv('rect', { x: 170, y: 14, width: 80, height: 34, rx: 6, fill: '#3b4256' })); tx(G, 210, 36, an ? 'an' : 'aus', 'sm'); G.innerHTML += XKABEL('M190 48V140', '#2f6fd6') + XKABEL('M230 48V80H352V110', '#e0463b') + `<text x="182" y="66" font-size="16" fill="#7fb0ff" text-anchor="end">−</text><text x="238" y="66" font-size="16" fill="#ff8a80">+</text>`; if (an) G.innerHTML += XELEKTR('M190 60V140', 3, 1.2); tx(G, 150, 190, 'Rohrleitung', 'sm'); tx(G, 352, 190, 'Hilfselektrode', 'sm'); };
           sbtn(ctx, 'Spannung an', b => { an = !an; b.textContent = an ? 'Spannung aus' : 'Spannung an'; draw(); ctx.cap(an ? 'Blau: Elektronen strömen in die Leitung.' : ''); }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Die Leitung erhält ständig Elektronen, sodass Eisen nicht oxidiert wird.', ok: 1 }, { t: 'Der Strom heizt die Leitung, damit sie trocken bleibt.', fb: 'Die Ströme sind klein. Es geht um die Richtung der Elektronen.' }, { t: 'Der Strom stößt das Wasser ab.', fb: 'Die Elektronen machen das Eisen zur Kathode, an der nur reduziert wird.' }],
@@ -3329,7 +3356,7 @@ const ALLCOURSE = [
         how: 'Tippe auf die Beispiele.',
         scene: ctx => {
           const s = board(ctx, 420, 180, 'Beispiele für Korrosionsschutz'), P = [['Lack', 'Eine Farbschicht hält Wasser und Sauerstoff fern.'], ['Opferanode', 'Ein Magnesiumblock am Schiff löst sich anstelle des Stahls auf.'], ['Kunststoff', 'Eine Kunststoffschicht umhüllt das Rohr.'], ['Fremdstrom', 'Eine Spannungsquelle liefert dem Stahl Elektronen, er wird nicht oxidiert.']];
-          P.forEach(([n, t], i) => { const x = 60 + i * 100, r = sv('rect', { x: x - 40, y: 50, width: 80, height: 70, rx: 10, fill: '#1c2850', stroke: '#7fb0ff' }); s.append(r); tx(s, x, 90, n, 'sm').style.fontSize = '11px'; tap(r, () => ctx.cap(t), n); });
+          P.forEach(([n, t], i) => { const x = 60 + i * 100, r = sv('rect', { x: x - 40, y: 50, width: 80, height: 70, rx: 10, fill: '#1c2850', stroke: '#7fb0ff' }); s.append(r); const w = tx(s, x, 90, n, 'sm'); w.style.fontSize = '11px'; w.style.pointerEvents = 'none'; tap(r, () => ctx.cap(t), n); });
           return s;
         },
         ui: Task.classify({ cats: ['passiv', 'aktiv'],
@@ -3419,13 +3446,17 @@ const ALLCOURSE = [
       {
         id: 'kre', pts: 2,
         q: 'Ordne die Wege, mit Abfall umzugehen, vom besten zum schlechtesten.',
-        how: 'Schau dir die Abfallpyramide an.',
+        how: 'Tippe die Wege an und vergleiche, was erhalten bleibt.',
         scene: ctx => {
-          const s = board(ctx, 420, 200, 'Abfallpyramide mit fünf Stufen'), G = sv('g', {}); s.append(G); let k = 0;
-          const draw = () => { G.innerHTML = ''; for (let i = 0; i < 5; i++) { const w = 80 + i * 60, y = 20 + i * 34; G.append(sv('rect', { x: 210 - w / 2, y, width: w, height: 30, rx: 4, fill: i < k ? '#5fd17a' : '#2a3560', opacity: 0.8 })); } tx(G, 210, 196, 'oben: am besten', 'dim sm'); };
-          sbtn(ctx, 'Stufe aufdecken', () => { k = (k + 1) % 6; draw(); }); draw(); return s;
+          const s = board(ctx, 420, 210, 'Fünf Wege mit Abfall und was jeweils erhalten bleibt: Gegenstand, Material, Energie'), G = sv('g', {}); s.append(G);
+          /* Was bleibt erhalten? Daraus ergibt sich die Rangfolge, ohne dass das Bild sie vorgibt */
+          const W = [['Recyceln', [0, 1, 0], 'Das Material wird neu verarbeitet; dafür braucht man Energie.'], ['Deponie', [0, 0, 0], 'Alles geht verloren, der Abfall belegt Fläche.'], ['Vermeiden', [1, 1, 1], 'Es entsteht gar kein Abfall: Nichts muss hergestellt werden.'], ['Verbrennen mit Energienutzung', [0, 0, 1], 'Nur ein Teil der Energie wird als Wärme oder Strom zurückgewonnen.'], ['Wiederverwenden', [1, 1, 0], 'Der Gegenstand selbst wird noch einmal benutzt, etwa eine Pfandflasche.']], Z3 = ['Gegenstand', 'Material', 'Energie'];
+          let k = -1; const draw = () => { G.innerHTML = ''; W.forEach(([n], i) => { const x = 46 + i * 82, r = sv('rect', { x: x - 38, y: 14, width: 76, height: 40, rx: 6, fill: i === k ? '#3b4a7a' : '#2a3560', stroke: i === k ? '#ffc52e' : '#8a93a6' }); G.append(r); const t = tx(G, x, 38, n.split(' ')[0], 'sm'); t.style.fontSize = n.length > 12 ? '9px' : '10.5px'; tap(r, () => { k = i; draw(); ctx.cap(`${n}: ${W[i][2]}`); }, n); });
+            Z3.forEach((z, j) => { const y = 90 + j * 36; tx(G, 20, y + 5, z, 'dim sm', 'start'); if (k >= 0) { const ja = W[k][1][j]; G.append(sv('rect', { x: 130, y: y - 12, width: ja ? 240 : 30, height: 22, rx: 4, fill: ja ? '#5fd17a' : '#ff8a80', opacity: 0.7 })); tx(G, ja ? 250 : 180, y + 5, ja ? 'bleibt erhalten' : 'geht verloren', 'sm', ja ? 'middle' : 'start'); } });
+            tx(G, 210, 204, k < 0 ? 'Tippe einen Weg an.' : 'Je mehr erhalten bleibt, desto besser.', 'dim sm'); };
+          draw(); return s;
         },
-        ui: Task.slots({ keep: true, sym: false, html: '1. [[0]]<br>2. [[1]]<br>3. [[2]]<br>4. [[3]]', chips: [C('Vermeiden', 'Vermeiden'), C('Wiederverwenden', 'Wiederverwenden'), C('Recyceln', 'Recyceln'), C('Verbrennen mit Energienutzung', 'Verbrennen mit Energienutzung')], want: ['Vermeiden', 'Wiederverwenden', 'Recyceln', 'Verbrennen mit Energienutzung'],
+        ui: Task.slots({ sym: false, html: '1. [[0]]<br>2. [[1]]<br>3. [[2]]<br>4. [[3]]', chips: [C('Vermeiden', 'Vermeiden'), C('Wiederverwenden', 'Wiederverwenden'), C('Recyceln', 'Recyceln'), C('Verbrennen mit Energienutzung', 'Verbrennen mit Energienutzung')], want: ['Vermeiden', 'Wiederverwenden', 'Recyceln', 'Verbrennen mit Energienutzung'],
           ok: 'Am besten entsteht Abfall gar nicht. Ganz unten steht das Ablagern auf der Deponie.' })
       },
       {
