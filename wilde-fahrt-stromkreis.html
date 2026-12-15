@@ -66,15 +66,20 @@ h1 span{color:var(--el)}
 .druck .pfeil{position:absolute;left:100%;width:0;height:0;border:.4rem solid transparent;border-right-color:#fff;transform:translateY(50%);margin-left:.1rem}
 .panel{position:absolute;left:0;right:0;bottom:0;height:var(--ph);display:grid;grid-template-columns:minmax(7.5rem,min(38%,15rem)) minmax(0,1fr);justify-content:center;gap:.6rem;padding:.45rem .6rem calc(.45rem + env(safe-area-inset-bottom));background:rgba(10,17,38,.93);border-top:1px solid var(--line)}
 #s-ride{--ph:9.6rem}
-.mm{min-width:0;min-height:0;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.mm{position:relative;min-width:0;min-height:0;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#mm{width:100%;height:100%}
 .mm svg{width:100%;height:100%;max-height:100%}
+.mm .nbtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#2a2410;box-shadow:0 2px 10px rgba(0,0,0,.6);white-space:nowrap}
 .ctl{min-width:0;display:flex;flex-direction:column;gap:.35rem;justify-content:center}
 .ctl .r1{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
 .sbtn{display:inline-flex;align-items:center;gap:.35rem;min-height:2.2rem;padding:.2rem .7rem;border-radius:.6rem;border:1.5px solid var(--ok);background:rgba(95,209,122,.15);font:700 .95rem/1 var(--fd);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .sbtn.aus{border-color:var(--no);background:rgba(255,111,111,.12)}
-.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:.6rem;overflow:hidden}
-.seg button{min-height:2.2rem;padding:.15rem .5rem;border:0;background:none;font:600 .85rem/1 var(--fb);cursor:pointer;white-space:nowrap}
-.seg button[aria-pressed="true"]{background:var(--el);color:#0a1126}
+.reg{flex:1 1 9rem;display:flex;align-items:center;gap:.4rem;min-width:0;font-size:.78rem;color:var(--ink2)}
+.reg input{flex:1;min-width:4.5rem;height:2rem;margin:0;accent-color:#ff8a4c}
+.reg b{min-width:3.3rem;text-align:right;font:700 .95rem/1 var(--fb);color:var(--ink)}
+.reg b.warm{color:#ffb347}.reg b.heiss{color:#ff6f6f}
+.nbtn{display:none;min-height:2.2rem;padding:.2rem .7rem;border-radius:.6rem;border:1.5px solid var(--gold);background:rgba(255,197,46,.15);font:700 .95rem/1 var(--fd);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.nbtn.on{display:inline-flex;align-items:center}
 .mini{font-size:.78rem;color:var(--ink2);line-height:1.25}
 .ctl .mini,.ctl .tacho{white-space:nowrap}
 .mini b{color:var(--ink);font-weight:600}
@@ -163,10 +168,10 @@ h1 span{color:var(--el)}
   <div class="toast" id="toast"></div>
   <div class="call" id="call" role="dialog" aria-live="polite"><p id="call-t"></p><div class="zz" id="call-z" hidden></div><div class="row" id="call-b"></div></div>
   <div class="panel">
-    <div class="mm" id="mm"></div>
+    <div class="mm"><div id="mm"></div><button class="nbtn" id="r-neu">Neues Lämpchen</button></div>
     <div class="ctl">
       <div class="r1"><button class="sbtn" id="r-schalter">Schalter: an</button>
-        <span class="seg" role="group" aria-label="Spannung am Netzgerät"><button data-l="0">1,5 V</button><button data-l="1" aria-pressed="true">3 V</button><button data-l="2">4,5 V</button></span></div>
+        <label class="reg"><span>Spannung</span><input type="range" id="r-u" min="0" max="8" step="1" value="2" aria-label="Spannung am Netzgerät"><b id="u-v">3,0 V</b></label></div>
       <div class="tacho"><span>Zickzack</span><b id="t-zz">über 1000 km/s</b><span>Vorwärts</span><b id="t-vw">unter 1 mm/s</b></div>
       <div class="mini"><b id="t-st">0</b> Stöße · Stromstärke <b id="t-i">0,24 A</b></div>
     </div>
@@ -207,10 +212,14 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NS = 'http://www.w3.org/2000/svg';
 
 /* ---------- gemeinsamer Zustand ---------- */
-const S = { on: false, lvl: 1, tOn: 0 };
-const STROM = ['0,16 A', '0,24 A', '0,32 A'];   // Lämpchen: Strom wächst langsamer als die Spannung
-const TRILL = [1, 1.5, 2];                      // Trillionen Elektronen pro Sekunde (1 Trillion · 1,6·10⁻¹⁹ C = 0,16 A)
-const VOLT = ['1,5 V', '3,0 V', '4,5 V'];
+const S = { on: false, ui: 2, tOn: 0, burnt: false };
+/* Netzgerät 0 bis 12 V; Lämpchen für 6 V. Strom wächst langsamer als die Spannung (heißer Draht, größerer Widerstand). */
+const US = [0, 1.5, 3, 4.5, 6, 7.5, 9, 10.5, 12];
+const IS = [0, .16, .24, .32, .38, .43, .48, .52, .56];
+const U = () => US[S.ui];
+const fmt = (x, d, e) => x.toFixed(d).replace('.', ',') + e;
+const VOLT = () => fmt(U(), 1, ' V');
+const antrieb = () => S.on && !S.burnt && S.ui > 0;   // Trillionen pro Sekunde = I / 0,16 A (1 Trillion · 1,6·10⁻¹⁹ C = 0,16 A)
 
 /* ---------- Stromkreis als Zeichnung ---------- */
 const LOOP = 'M146 222H62Q50 222 50 210V72Q50 60 62 60H338Q350 60 350 72V210Q350 222 338 222H254H146';
@@ -254,7 +263,7 @@ function circuit(id, o = {}) {
 <g>
  <rect x="138" y="192" width="124" height="56" rx="7" fill="url(#${id}-n)" stroke="#46538a" stroke-width="1.5"/>
  <rect x="170" y="199" width="60" height="22" rx="3" fill="#07170f" stroke="#2c4b3a"/>
- <text id="${id}-v" x="200" y="215" text-anchor="middle" style="font:700 15px ui-monospace,Menlo,Consolas,monospace;fill:#7dffa8">${VOLT[S.lvl]}</text>
+ <text id="${id}-v" x="200" y="215" text-anchor="middle" style="font:700 15px ui-monospace,Menlo,Consolas,monospace;fill:#7dffa8">${VOLT()}</text>
  <circle cx="146" cy="222" r="6.5" fill="#1b1b1f" stroke="#5c6a9e" stroke-width="1.5"/><circle cx="254" cy="222" r="6.5" fill="#c0392b" stroke="#ff9a8a" stroke-width="1.5"/>
  <text x="160" y="241" text-anchor="middle" style="font:700 14px var(--fb);fill:#eef2fb">−</text><text x="240" y="241" text-anchor="middle" style="font:700 14px var(--fb);fill:#eef2fb">+</text>
  ${mini ? '' : '<text x="200" y="240" text-anchor="middle" style="font:600 10px var(--fb);fill:#9aa7c7">Netzgerät</text>'}
@@ -275,8 +284,9 @@ function setCircuit(id, on, bright) {
   if (lev) lev.setAttribute('transform', on ? 'rotate(0 350 170)' : 'rotate(32 350 170)');
   const b = on ? (bright == null ? .85 : bright) : 0;
   if (gl) gl.setAttribute('opacity', b.toFixed(2));
-  if (fil) { fil.setAttribute('stroke', on ? '#fff3c0' : '#8d7b6a'); fil.setAttribute('stroke-width', on ? 2 : 1.6); }
-  if (v) v.textContent = VOLT[S.lvl];
+  if (fil) { fil.setAttribute('stroke', b > 0 ? '#fff3c0' : '#8d7b6a'); fil.setAttribute('stroke-width', b > 0 ? 2 : 1.6); }
+  if (v) v.textContent = VOLT();
+  if (fil && S.burnt && id === 'mm') { fil.setAttribute('stroke', '#3a3a44'); fil.setAttribute('stroke-dasharray', '5 3 2 40'); } else if (fil) fil.removeAttribute('stroke-dasharray');
 }
 
 /* Elektronen im Überblick: alle im ganzen Kreis, mit Gewimmel */
@@ -386,6 +396,8 @@ function inFil(z) { return z < Z.lampIn ? 0 : z < Z.filIn ? sm((z - Z.lampIn) / 
 /* Elektronendruck (Druckbild der Spannung): im Draht kaum Gefälle, im Glühdraht fast das ganze */
 function druck(z) {
   if (!S.on) return z < Z.sw ? 1 : 0;
+  if (S.burnt) return z < 105 ? 1 : 0;   // Glühdraht gerissen: Unterbrechung mitten im Lämpchen
+  if (S.ui === 0) return .5;
   if (z < Z.lampIn) return .97 - .04 * z / Z.lampIn;
   if (z < Z.filIn) return .93 - .02 * (z - Z.lampIn) / 10;
   if (z < Z.filOut) return .91 - .78 * (z - Z.filIn) / (Z.filOut - Z.filIn);
@@ -433,7 +445,7 @@ const ride = { vw: 0, vh: 0, cx0: 0 };
 const st = {};
 function resetRide() {
   Object.assign(st, { x: .45, y: -.3, z: 0, vx: 0, vy: 0, vz: 0, t: 0, ts: 1, tsZ: 1, shake: 0, flash: 0, flashC: '200,220,255', stoesse: 0,
-    heat: 0, last: '', cool: 0, flares: new Map(), done: new Set(), block: null, toastT: 0, ende: false, els: [], zickT: 0 });
+    heat: 0, over: 0, last: '', cool: 0, flares: new Map(), done: new Set(), block: null, toastT: 0, ende: false, els: [], zickT: 0 });
   thermal(1);
   for (let i = 0; i < 70; i++) st.els.push(neuesEl(Math.random() * 15 + .5));
 }
@@ -506,10 +518,19 @@ function setOn(on) {
 }
 $('#r-schalter').onclick = () => setOn(!S.on);
 document.getElementById('mm-sw').addEventListener('click', () => setOn(!S.on));
-document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
-  S.lvl = +b.dataset.l; document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  toast(['1,5 V: wenig Antrieb, das Lämpchen glimmt nur.', '3 V: das Lämpchen leuchtet.', '4,5 V: starker Antrieb – mehr Stöße, der Glühdraht wird heißer.'][S.lvl], 3.5);
+function uZeigen() { const b = $('#u-v'); b.textContent = VOLT(); b.className = U() >= 9 ? 'heiss' : U() > 6 ? 'warm' : ''; $('#r-u').value = S.ui; }
+$('#r-u').addEventListener('input', e => { S.ui = +e.target.value; uZeigen(); });
+$('#r-u').addEventListener('change', () => {
+  if (S.burnt) { toast('Das Lämpchen ist durchgebrannt. Erst ein neues einsetzen!', 4, true); return; }
+  const u = U();
+  toast(u === 0 ? '0 V: kein Antrieb, kein Strom.' : u < 6 ? 'Mehr Spannung: stärkerer Antrieb, mehr Stöße, heißerer Glühdraht.' : u === 6 ? '6 V: Dafür ist das Lämpchen gebaut. Es leuchtet hell.' : u === 7.5 ? '7,5 V: mehr, als das Lämpchen verträgt. Der Glühdraht wird weißglühend.' : 'Viel zu viel für ein 6-V-Lämpchen! Gleich brennt der Glühdraht durch.', 4, u >= 9);
 });
+function durchbrennen() {
+  S.burnt = true; st.over = 0; st.flash = .9; st.flashC = '255,240,200'; if (!RM) st.shake = 1.4; Ton.stoss(true);
+  $('#r-neu').classList.add('on');
+  toast('Durchgebrannt! Der Glühdraht ist gerissen, der Stromkreis unterbrochen. Überall im Kreis fehlt jetzt der Antrieb.', 1e9, true);
+}
+$('#r-neu').onclick = () => { S.burnt = false; S.ui = 4; S.tOn = performance.now(); uZeigen(); $('#r-neu').classList.remove('on'); toast('Neues Lämpchen eingesetzt, Spannung auf 6 V zurückgestellt.', 4); };
 
 let raf = 0, lastT = 0, hudT = 0;
 function startRide() {
@@ -522,12 +543,12 @@ function startRide() {
 function physik(dt) {
   const t = st.t, fz = inFil(st.z);
   // Heizung des Glühdrahts
-  const ziel = S.on ? [.35, .62, .9][S.lvl] : 0;
+  const ziel = antrieb() ? .25 + .1 * U() : 0;
   st.heat += (ziel - st.heat) * Math.min(1, dt * (ziel > st.heat ? .9 : .5));
   // Antrieb: im Glühdraht ist das Druckgefälle viel steiler
-  const a = S.on ? (5 + 50 * fz) * [.6, 1, 1.45][S.lvl] : 0;
+  const a = antrieb() ? (5 + 50 * fz) * (.35 + .22 * U()) : 0;
   st.vz += a * dt;
-  const vmax = 9 + 9 * fz; if (st.vz > vmax) st.vz = vmax;
+  const vmax = (9 + 9 * fz) * Math.max(1, .65 + .12 * U()); if (st.vz > vmax) st.vz = vmax;
   st.x += st.vx * dt; st.y += st.vy * dt; st.z += st.vz * dt;
   // Rand des Drahts
   const rb = R(st.z) - .42, rr = Math.hypot(st.x, st.y);
@@ -557,8 +578,9 @@ function elStep(e, dt) {
   const fz = inFil(e.z);
   e.nt -= dt;
   if (e.nt < 0) { const [p, q, w] = rnd3(); e.vx = p * 2.4; e.vy = q * 2.4; e.vz = w * 1.2; e.nt = .3 + Math.random() * (1 - .6 * fz); }
-  const a = S.on ? (5 + 50 * fz) * [.6, 1, 1.45][S.lvl] * .55 : 0;
-  e.vz += a * dt; if (e.vz > 9 + 9 * fz) e.vz = 9 + 9 * fz;
+  const a = antrieb() ? (5 + 50 * fz) * (.35 + .22 * U()) * .55 : 0;
+  const vm = (9 + 9 * fz) * Math.max(1, .65 + .12 * U());
+  e.vz += a * dt; if (e.vz > vm) e.vz = vm;
   e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt;
   const rb = R(e.z) - .3, rr = Math.hypot(e.x, e.y);
   if (rr > rb) { const nx = e.x / rr, ny = e.y / rr, vr = e.vx * nx + e.vy * ny; if (vr > 0) { e.vx -= 2 * vr * nx; e.vy -= 2 * vr * ny; } e.x = nx * rb; e.y = ny * rb; }
@@ -635,18 +657,18 @@ function zeichnen() {
 function hud(dt) {
   const z = st.z, fz = inFil(z);
   $('#ort').textContent = z < Z.lampIn ? 'Kupferdraht' : z < Z.filIn ? 'Eingang Lämpchen' : z < Z.filOut ? 'Glühdraht' : z < Z.lampOut ? 'Ausgang Lämpchen' : z < Z.sw + 3 && z > Z.sw - 3 ? 'Schalter' : 'Kupferdraht';
-  $('#t-vw').textContent = !S.on ? 'nichts – der Antrieb fehlt' : fz > .5 ? 'viel schneller als im Draht' : 'unter 1 mm/s';
+  $('#t-vw').textContent = !antrieb() ? 'nichts – der Antrieb fehlt' : fz > .5 ? 'viel schneller als im Draht' : 'unter 1 mm/s';
   $('#t-st').textContent = st.stoesse;
-  $('#t-i').textContent = S.on ? STROM[S.lvl] : '0 A';
+  $('#t-i').textContent = antrieb() ? fmt(IS[S.ui], 2, ' A') : '0 A';
   const p = druck(z);
   $('#d-fill').style.height = (p * 100).toFixed(1) + '%';
   $('#d-pf').style.bottom = (p * 100).toFixed(1) + '%';
-  $('#d-tx').textContent = !S.on ? 'überall gleich' : fz > .5 ? 'fällt steil' : p > .5 ? 'hoch' : 'niedrig';
+  $('#d-tx').textContent = !antrieb() ? 'überall gleich' : fz > .5 ? 'fällt steil' : p > .5 ? 'hoch' : 'niedrig';
   // Minikarte
   const q = mmPos(z); document.getElementById('mm-du').setAttribute('transform', `translate(${q[0]},${q[1]})`);
-  setCircuit('mm', S.on, S.on ? [.45, .8, 1][S.lvl] : 0);
+  setCircuit('mm', S.on, antrieb() ? Math.min(1, .25 + .12 * U()) : 0);
   if (st.block && st.block.zz) {
-    const n = S.on ? (performance.now() - S.tOn) / 1000 * TRILL[S.lvl] : 0, txt = n.toFixed(1).replace('.', ',') + ' Trillionen';
+    const n = antrieb() ? (performance.now() - S.tOn) / 1000 * IS[S.ui] / .16 : 0, txt = n.toFixed(1).replace('.', ',') + ' Trillionen';
     $('#call-z').innerHTML = `<div>hinein<b>${txt}</b></div><div>heraus<b>${txt}</b></div>`;
   }
   Ton.set(.3 + .7 * Math.min(1, Math.abs(st.vz) / 12), fz * st.heat + .25);
@@ -660,6 +682,8 @@ function loop(now) {
   // feine Schritte, damit kein Atomrumpf übersprungen wird
   const n = Math.max(1, Math.ceil(dt / .008)); for (let i = 0; i < n; i++) { st.t += dt / n; physik(dt / n); }
   st.els.forEach(e => elStep(e, dt));
+  // Überlast: ab 9 V brennt das 6-V-Lämpchen nach kurzer Weißglut durch
+  if (antrieb() && U() >= 9 && st.heat > 1.1) { st.over += dt; if (st.over > 2.5) durchbrennen(); } else st.over = 0;
   st.shake = Math.max(0, st.shake - rdt * 3.5); st.flash = Math.max(0, st.flash - rdt * 2.6);
   st.flares.forEach((v, k) => { if (st.t - v > .8) st.flares.delete(k); });
   if (!st.block) for (const h of HALT) if (!st.done.has(h.id) && st.z >= h.z) { halt(h); break; }
