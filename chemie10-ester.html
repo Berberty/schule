@@ -1793,6 +1793,13 @@ function sbtn(ctx, label, fn) {
   b.addEventListener('click', () => { if (b.dataset.neu) return szeneNeu(ctx); fn(b); if (b.disabled) ctx.later(() => { if (b.disabled && b.isConnected) { b.disabled = false; b.dataset.neu = '1'; b.textContent = 'Noch einmal'; } }, REDUCED ? 300 : 2600); });
   ctx.row.append(b); return b;
 }
+
+/* Norbert 15.12.2026: Gruppe am Ende einer Bindung (x1,y1)→(x2,y2). Das erste Atom (O) sitzt unmittelbar am Bindungsende.
+   Zeigt die Bindung nach links, steht die Gruppe gespiegelt da (OH → HO), damit das O an der Bindung bleibt. */
+function grp(s, x1, y1, x2, y2, t = 'OH', cls = 'y sm', links) { const fs = /big/.test(cls) ? 24 : /sm/.test(cls) ? 13 : 15, w = /big/.test(cls) ? 0.3 : 0.37, L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L, cx = x2 + ux * fs * (w + 0.1), cy = y2 + uy * fs * 0.48 + fs * 0.35;
+  return ux < -0.35 ? tx(s, cx + fs * w, cy, links || [...t].reverse().join(''), cls, 'end') : tx(s, cx - fs * w, cy, t, cls, 'start'); }
+/* Ladungszeichen direkt am Atom mit dem Ladungsüberschuss: Atom bei (x, y), Richtung w in Grad, Abstand d */
+function lad(s, x, y, q, w = -135, d = 18, cls = 'y') { const a = w * Math.PI / 180; return tx(s, x + d * Math.cos(a), y + d * Math.sin(a) + 5, q, cls); }
 BLOCKS = ['Wie Chemiker arbeiten', 'Säuren und Basen', 'Redoxreaktionen', 'Ester, Fette, Seifen, Zucker'];
 
 /* ---------- Bausteine Chemie 10 ---------- */
@@ -2510,7 +2517,7 @@ const ALLCOURSE = [
           ftx(s, 110, 30, 'CH3–CH2–OH', ''); tx(s, 110, 54, 'pH ≈ 7', 'g sm'); ftx(s, 310, 30, 'CH3–COOH', ''); tx(s, 310, 54, 'pH ≈ 3', 'r sm');
           const ion = (cx, k) => { const A = [[cx, 140, 'C'], [cx + 22, 108, 'O'], [cx + 22, 172, 'O']]; tx(G, cx - 44, 146, 'H₃C', ''); G.append(sv('line', { x1: cx - 26, y1: 140, x2: cx - 10, y2: 140, stroke: '#eef2fb', 'stroke-width': 2.2 }));
             const lp = []; [1, 2].forEach(i => { const b = Math.atan2(A[0][1] - A[i][1], A[0][0] - A[i][0]) * 180 / Math.PI + 180; (i === k ? [b - 60, b + 60] : [b - 90, b, b + 90]).forEach(a => lp.push([i, a])); });
-            lewis(G, A, [[0, 1, k === 1 ? 2 : 1], [0, 2, k === 2 ? 2 : 1]], lp, o); tx(G, cx + 50, k === 1 ? 190 : 104, '−', 'y'); };
+            lewis(G, A, [[0, 1, k === 1 ? 2 : 1], [0, 2, k === 2 ? 2 : 1]], lp, o); { const ci = k === 1 ? 2 : 1, [ox, oy] = A[ci], an = [Math.atan2(A[0][1] - oy, A[0][0] - ox) * 180 / Math.PI, ...lp.filter(p => p[0] === ci).map(p => p[1])].map(a => (a % 360 + 360) % 360).sort((a, b) => a - b); let best = 0, bd = 999; an.forEach((a, i) => { const nx = i + 1 < an.length ? an[i + 1] : an[0] + 360, m = (a + nx) / 2, dd = Math.abs(((m - 300) % 360 + 540) % 360 - 180); if (nx - a >= 80 && dd < bd) { bd = dd; best = m; } }); lad(G, ox, oy, '−', best, 21, ''); } };
           ion(130, 1); ion(300, 2); tx(G, 222, 146, '↔', 'big'); s.append(G);
           const M = sv('g', { opacity: 0, style: 'transition:opacity .5s' }); tx(M, 190, 146, 'H₃C', ''); M.append(sv('line', { x1: 194, y1: 140, x2: 210, y2: 140, stroke: '#eef2fb', 'stroke-width': 2.2 })); lewis(M, [[220, 140, 'C'], [242, 108, 'O'], [242, 172, 'O']], [[0, 1, 1], [0, 2, 1]], [], o); [[242, 108], [242, 172]].forEach(([ox, oy]) => { const dx = ox - 220, dy = oy - 140, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, px = (dy < 0 ? 1 : -1) * -uy * 5, py = (dy < 0 ? 1 : -1) * ux * 5; M.append(sv('line', { x1: 220 + ux * 12 + px, y1: 140 + uy * 12 + py, x2: ox - ux * 12 + px, y2: oy - uy * 12 + py, stroke: '#eef2fb', 'stroke-width': 2, 'stroke-dasharray': '3 3' })); }); tx(M, 266, 104, '½−', 'y sm'); tx(M, 266, 184, '½−', 'y sm'); s.append(M);
           tx(s, 210, 214, 'Ethanoat-Ion', 'dim sm'); let on = false;
@@ -3141,7 +3148,7 @@ const ALLCOURSE = [
           const name = tx(s, 210, 20, '', 'sm'), info = tx(s, 210, 210, '', 'y sm');
           const zeig = k => { g.replaceChildren(); const [n, N, h] = T[k]; name.textContent = n; info.textContent = h;
             N.forEach((t, i) => { const [x, y, x2, y2] = P[i], c = t === 'H' ? '' : 'b'; g.append(i ? sv('line', { x1: x2, y1: y2, x2: x, y2: i === 1 ? y + 12 : y - 18, stroke: '#d4dcf0', 'stroke-width': 2.5 }) : sv('line', { x1: 152, y1: 110, x2: 196, y2: 110, stroke: '#d4dcf0', 'stroke-width': 2.5 })); tx(g, x, y + 7, t, c); });
-            tx(g, 210, 118, 'C', 'big'); g.append(sv('line', { x1: 226, y1: 110, x2: 268, y2: 110, stroke: '#ffc52e', 'stroke-width': 2.5 })); tx(g, 292, 118, 'OH', 'y big'); };
+            tx(g, 210, 118, 'C', 'big'); g.append(sv('line', { x1: 226, y1: 110, x2: 268, y2: 110, stroke: '#ffc52e', 'stroke-width': 2.5 })); grp(g, 226, 110, 268, 110, 'OH', 'y big'); };
           let k = 0; zeig(0); sbtn(ctx, 'nächster Alkohol', () => { k = (k + 1) % 3; zeig(k); });
           return s;
         },
@@ -3165,7 +3172,7 @@ const ALLCOURSE = [
             tx(g, 210, 118, 'C', 'big');
             if (ox && k < 2) { g.append(sv('line', { x1: 226, y1: 105, x2: 268, y2: 105, stroke: '#ffc52e', 'stroke-width': 2.5 }), sv('line', { x1: 226, y1: 115, x2: 268, y2: 115, stroke: '#ffc52e', 'stroke-width': 2.5 })); tx(g, 284, 118, 'O', 'y big');
               tx(g, 360, 60, '2 H', 'g'); tx(g, 360, 80, 'gehen an das', 'dim sm'); tx(g, 360, 96, 'Oxidationsmittel', 'dim sm'); }
-            else { g.append(sv('line', { x1: 226, y1: 110, x2: 268, y2: 110, stroke: '#ffc52e', 'stroke-width': 2.5 })); tx(g, 292, 118, 'OH', 'y big'); } };
+            else { g.append(sv('line', { x1: 226, y1: 110, x2: 268, y2: 110, stroke: '#ffc52e', 'stroke-width': 2.5 })); grp(g, 226, 110, 268, 110, 'OH', 'y big'); } };
           zeig();
           sbtn(ctx, 'oxidieren', () => { ox = true; zeig(); if (k === 2) ctx.cap('Am C-Atom sitzt kein H-Atom, das abgegeben werden könnte.'); });
           sbtn(ctx, 'nächster Alkohol', () => { k = (k + 1) % 3; ox = false; zeig(); ctx.cap(''); });
@@ -3179,9 +3186,9 @@ const ALLCOURSE = [
         q: 'Was entsteht bei der Oxidation?',
         how: 'Tippe auf einen Alkohol.',
         scene: ctx => { const s = board(ctx, 420, 200, 'Primärer, sekundärer und tertiärer Alkohol als Skelettformel'), add = (x, c, n) => { const g = sv('g', {}), r = sv('circle', { cx: x, cy: c, r: 12, fill: 'none', stroke: '#7fb0ff', 'stroke-width': 2, opacity: 0 }); g.append(sv('rect', { x: x - 64, y: 30, width: 128, height: 130, fill: 'transparent' }), r); s.append(g); tap(g, () => { r.setAttribute('opacity', 1); ctx.cap(`Am C-Atom mit der OH-Gruppe ${n === 1 ? 'sitzt 1 H-Atom' : n ? 'sitzen ' + n + ' H-Atome' : 'sitzt kein H-Atom'}.`); }, 'Alkohol'); };
-          skel(s, [[40, 90], [70, 70], [100, 90]]); s.append(sv('line', { x1: 100, y1: 90, x2: 128, y2: 74, stroke: '#ffc52e', 'stroke-width': 3 })); tx(s, 132, 72, 'OH', 'y sm', 'start'); tx(s, 80, 150, 'A primär', '');
-          skel(s, [[180, 100], [210, 80], [240, 100]]); s.append(sv('line', { x1: 210, y1: 80, x2: 210, y2: 50, stroke: '#ffc52e', 'stroke-width': 3 })); tx(s, 210, 44, 'OH', 'y sm'); tx(s, 210, 150, 'B sekundär', '');
-          skel(s, [[310, 100], [340, 80], [370, 100]]); skel(s, [[340, 80], [340, 116]]); s.append(sv('line', { x1: 340, y1: 80, x2: 340, y2: 50, stroke: '#ffc52e', 'stroke-width': 3 })); tx(s, 340, 44, 'OH', 'y sm'); tx(s, 340, 150, 'C tertiär', '');
+          skel(s, [[40, 90], [70, 70], [100, 90]]); s.append(sv('line', { x1: 100, y1: 90, x2: 128, y2: 74, stroke: '#ffc52e', 'stroke-width': 3 })); grp(s, 100, 90, 128, 74, 'OH', 'y sm'); tx(s, 80, 150, 'A primär', '');
+          skel(s, [[180, 100], [210, 80], [240, 100]]); s.append(sv('line', { x1: 210, y1: 80, x2: 210, y2: 50, stroke: '#ffc52e', 'stroke-width': 3 })); grp(s, 210, 80, 210, 50, 'OH', 'y sm'); tx(s, 210, 150, 'B sekundär', '');
+          skel(s, [[310, 100], [340, 80], [370, 100]]); skel(s, [[340, 80], [340, 116]]); s.append(sv('line', { x1: 340, y1: 80, x2: 340, y2: 50, stroke: '#ffc52e', 'stroke-width': 3 })); grp(s, 340, 80, 340, 50, 'OH', 'y sm'); tx(s, 340, 150, 'C tertiär', '');
           add(100, 90, 2); add(210, 80, 1); add(340, 80, 0); return s; },
         ui: Task.match({ pairs: [['A primärer Alkohol', 'Aldehyd'], ['B sekundärer Alkohol', 'Keton'], ['C tertiärer Alkohol', 'keine Oxidation']],
           ok: 'Primär: Zwei H-Atome am C-Atom mit der OH-Gruppe, eines geht ab, es bleibt eines: Aldehyd. Sekundär: Das einzige H geht ab, C=O sitzt mitten in der Kette: Keton. Tertiär: Kein H-Atom am C-Atom, also keine Doppelbindung und keine Oxidation.' })
@@ -3746,8 +3753,8 @@ const ALLCOURSE = [
           const PG = poly(G, 130, 95, 40, 6, -Math.PI / 2); G.append(sv('polygon', { points: PG.map(p => p.join(',')).join(' '), fill: 'rgba(127,176,255,.1)', stroke: '#eef2fb', 'stroke-width': 2.4 })); ringO(G, PG[1]); tx(G, 130, 164, 'Glucose', 'y sm');
           const PF = poly(F, 300, 100, 34, 5, -Math.PI / 2); F.append(sv('polygon', { points: PF.map(p => p.join(',')).join(' '), fill: 'rgba(127,176,255,.1)', stroke: '#eef2fb', 'stroke-width': 2.4 })); ringO(F, PF[0]); tx(F, 300, 164, 'Fructose', 'y sm');
           const c1 = PG[2], c2 = PF[4], oh = sv('g', { style: 'transition:opacity .6s' }), ho = sv('g', { style: 'transition:opacity .6s' }); s.append(oh); F.append(ho);
-          oh.append(sv('line', { x1: c1[0], y1: c1[1], x2: c1[0] + 16, y2: c1[1] + 10, stroke: '#eef2fb', 'stroke-width': 2.4 })); tx(oh, c1[0] + 18, c1[1] + 18, 'OH', 'sm', 'start');
-          ho.append(sv('line', { x1: c2[0], y1: c2[1], x2: c2[0] - 16, y2: c2[1] + 4, stroke: '#eef2fb', 'stroke-width': 2.4 })); tx(ho, c2[0] - 18, c2[1] + 10, 'HO', 'sm', 'end');
+          oh.append(sv('line', { x1: c1[0], y1: c1[1], x2: c1[0] + 16, y2: c1[1] + 10, stroke: '#eef2fb', 'stroke-width': 2.4 })); grp(oh, c1[0], c1[1], c1[0] + 16, c1[1] + 10, 'OH', 'sm');
+          ho.append(sv('line', { x1: c2[0], y1: c2[1], x2: c2[0] - 16, y2: c2[1] + 4, stroke: '#eef2fb', 'stroke-width': 2.4 })); grp(ho, c2[0], c2[1], c2[0] - 16, c2[1] + 4, 'OH', 'sm');
           tx(s, c1[0] - 8, c1[1] - 4, 'C1', 'dim sm', 'end'); tx(F, c2[0] + 8, c2[1] + 18, 'C2', 'dim sm', 'start');
           const B = sv('g', { opacity: 0, style: 'transition:opacity .8s' }), w = tx(s, 210, 186, '', 'b sm'); s.append(B);
           const c2n = [c2[0] - 40, c2[1]], om = [(c1[0] + c2n[0]) / 2, (c1[1] + c2n[1]) / 2 + 8];
@@ -3862,7 +3869,7 @@ const ALLCOURSE = [
         how: 'Tippe auf ein Molekül.',
         scene: ctx => {
           const s = board(ctx, 420, 170, 'Glucose-Ring mit OH-Gruppen, daneben eine lange Fettsäurekette');
-          const g1 = sv('g', {}); ring(g1, 110, 86, 34, 6); [[139, 103, 160, 115, 'OH', 174, 122], [110, 120, 110, 142, 'OH', 110, 158], [81, 103, 60, 115, 'OH', 46, 122], [81, 69, 60, 57, 'OH', 46, 57], [110, 52, 110, 34, 'CH₂OH', 110, 28]].forEach(([x1, y1, x2, y2, t, x, y]) => { g1.append(sv('line', { x1, y1, x2, y2, stroke: '#eef2fb', 'stroke-width': 2 })); tx(g1, x, y, t, 'r sm'); }); g1.append(sv('rect', { x: 26, y: 14, width: 170, height: 150, fill: 'transparent' })); s.append(g1); tap(g1, () => ctx.cap('Glucose: fünf OH-Gruppen, vier am Ring und eine in der CH₂OH-Gruppe'), 'Glucose');
+          const g1 = sv('g', {}); ring(g1, 110, 86, 34, 6); [[139, 103, 160, 115, 'OH', 174, 122], [110, 120, 110, 142, 'OH', 110, 158], [81, 103, 60, 115, 'OH', 46, 122], [81, 69, 60, 57, 'OH', 46, 57], [110, 52, 110, 34, 'CH₂OH', 110, 28]].forEach(([x1, y1, x2, y2, t, x, y]) => { g1.append(sv('line', { x1, y1, x2, y2, stroke: '#eef2fb', 'stroke-width': 2 })); grp(g1, x1, y1, x2, y2, t, 'r sm', t === 'CH₂OH' ? 'HOH₂C' : undefined); }); g1.append(sv('rect', { x: 26, y: 14, width: 170, height: 150, fill: 'transparent' })); s.append(g1); tap(g1, () => ctx.cap('Glucose: fünf OH-Gruppen, vier am Ring und eine in der CH₂OH-Gruppe'), 'Glucose');
           const g2 = sv('g', {}); skel(g2, zig(240, 86, 10, 16, 8), '#ffc52e', 3); s.append(g2); tap(g2, () => ctx.cap('Fettsäure-Rest: lange unpolare Kette'), 'Fett');
           return s;
         },
