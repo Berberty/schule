@@ -675,6 +675,12 @@ const EXPS = [
       return { ok, z: [`Periodendauer: ${M(`T = ${D(v.t)} <x-b><x-z>s</x-z><x-n>10</x-n></x-b> = ${D(T, 3)} s`)}.`, `Aus ${M('T = 2π · √(<x-b><x-z>l</x-z><x-n>g</x-n></x-b>)')} folgt ${M('g = <x-b><x-z>4π² · l</x-z><x-n>T²</x-n></x-b>')}.`, `${M(`g = 4π² · ${D(l)} m : (${D(T, 3)} s)² ≈ ${D(g)} m/s²`)}.`],
         t: ok ? `Der Wert für Mitteleuropa ist 9,81 m/s²; du liegst ${D(proz(g, 9.81), 1)} % daneben. Das Pendel ist eines der genauesten Messgeräte, die man aus einem Faden bauen kann.` : `Erwartet werden etwa 9,8 m/s².`, h }; },
     test: [{ v: { l: 50, t: 14.2 }, ok: true }, { v: { l: 50, t: 7.1 }, ok: false }, { v: { l: 50, t: 16 }, ok: false }],
+    reihe: { kopf: 'Messreihe und Linearisierung', min: 3, xsym: 'l', xein: 'm', ysym: 'T²', yein: 's²', x: v => v.l / 100, y: v => (v.t / 10) * (v.t / 10), titel: 'Quadrat der Periodendauer über der Pendellänge mit Ursprungsgerade und Steigungsdreieck',
+      leer: 'Miss bei mindestens drei verschiedenen Längen, werte jeweils aus und übernimm die Messung.',
+      text: `Eine einzelne Messung kann einen Zufallsfehler enthalten. Genauer wird es mit einer Messreihe: Aus ${M('T = 2π · √(<x-b><x-z>l</x-z><x-n>g</x-n></x-b>)')} folgt ${M('T² = <x-b><x-z>4π²</x-z><x-n>g</x-n></x-b> · l')}. Trägt man ${M('T²')} über ${M('l')} auf, liegen die Punkte auf einer Ursprungsgeraden mit der Steigung ${M('k = <x-b><x-z>4π²</x-z><x-n>g</x-n></x-b>')}.`,
+      auswert: (k, dl) => { const g = 4 * Math.PI * Math.PI / k, ok = g >= 9.3 && g <= 10.3;
+        return { ok, z: [`Steigung aus dem Dreieck: ${M(`k = <x-b><x-z>ΔT²</x-z><x-n>Δl</x-n></x-b> = <x-b><x-z>${D(k * dl, 2)} s²</x-z><x-n>${D(dl, 2)} m</x-n></x-b> ≈ ${D(k, 2)} s²/m`)}.`, `Daraus ${M(`g = <x-b><x-z>4π²</x-z><x-n>k</x-n></x-b> = <x-b><x-z>39,5</x-z><x-n>${D(k, 2)} s²/m</x-n></x-b> ≈ ${D(g)} m/s²`)}.`],
+          t: ok ? `Der Wert für Mitteleuropa ist 9,81 m/s²; du liegst ${D(proz(g, 9.81), 1)} % daneben. Die Gerade nutzt alle Messungen zugleich, deshalb ist dieser Wert verlässlicher als jeder einzelne.` : 'Erwartet werden etwa 9,8 m/s². Liegt ein Punkt deutlich neben der Geraden, wiederhole diese Messung.' }; } },
     dahinter: `Die Periodendauer eines Fadenpendels hängt nur von der Länge und von g ab, nicht von der Masse und bei kleinen Ausschlägen auch nicht von der Amplitude. Mit Pendeln wurde g weltweit vermessen.`, pfad: { name: 'Mechanische Schwingungen', href: 'schwingungenUndWellen.html' } },
   { id: 'e2', titel: 'Die Salatschleuder als Karussell', h1: 'Salatschleuder als Karussell', lb: '1', dauer: 'etwa 20 Minuten', app: 'ja',
     frage: `Stimmt ${M('a = ω² · r')}? Dein Handy fährt Karussell und misst beides gleichzeitig.`,
@@ -1156,6 +1162,7 @@ function viewExp(e) {
     <div class="mw">${e.ein.map(f => `<label for="in-${f.k}">${f.lab}</label><input id="in-${f.k}" inputmode="decimal" autocomplete="off" placeholder="${f.ph || ''}" aria-label="${f.lab.replace(/<[^>]+>/g, '')}"><b>${f.unit}</b>`).join('')}</div>
     <div class="row"><button class="btn" id="ausw" type="button">Auswerten</button></div>
     <div id="erg" aria-live="polite"></div></div>
+  ${e.reihe ? `<div class="card" id="rh"><h2>${e.reihe.kopf}</h2><p style="margin:0 0 .5rem">${e.reihe.text}</p><div id="rht"></div><div id="rhd" style="max-width:34rem"></div><div id="rhe" aria-live="polite"></div></div>` : ''}
   <div class="card"><h2>${typeof RECH !== 'undefined' && RECH[e.id] ? 'Aus dem Gedächtnis: Was steckt dahinter?' : 'Was steckt dahinter?'}</h2>${typeof RECH !== 'undefined' && RECH[e.id] ? '<div id="rec"></div>' : `<p style="margin:0 0 .6rem">${brk(e.dahinter)}</p>`}<div class="row"><a class="link" href="${e.pfad.href}">Grundlagen: ${e.pfad.name}</a></div></div>
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a>${EXPS.length > 1 ? `<a class="btn alt" href="#${EXPS[(i + 1) % EXPS.length].id}">Anderes Experiment</a>` : ''}</div>`;
   /* Zwei Wege zum selben Ergebnis: erst am Bildschirm, dann in Wirklichkeit. Die Auswertung ist dieselbe. */
@@ -1199,8 +1206,29 @@ function viewExp(e) {
     erg.innerHTML = `<div class="fb ${r.ok ? 'ok' : 'tp'} erg" style="margin-top:.8rem"><b class="h">${r.ok ? 'Deine Auswertung' : 'Deine Auswertung · bitte prüfen'}</b>${r.z.map(x => `<p>${brk(BRUCHM(x))}</p>`).join('')}${r.bild || ''}<p>${brk(BRUCHM(r.t))}</p>${!r.ok && r.h && r.h.length ? `<p style="margin-bottom:.1rem"><b>Woran es liegen kann:</b></p><ul>${r.h.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}</div>`
       + (dg && modus === 'd' && r.ok ? `<div class="fb tp wirk"><b class="h">Und in Wirklichkeit?</b>Am Bildschirm sind die Werte gerechnet. Ob es bei dir zu Hause genauso herauskommt, zeigt nur die Messung.<div class="row" style="margin-top:.6rem"><button type="button" class="btn alt" id="zuR">In Wirklichkeit überprüfen</button></div></div>` : '');
     const zr = $('#zuR'); if (zr) zr.addEventListener('click', () => { setM('r'); app.querySelector('.modus').scrollIntoView({ block: 'start' }); });
+    if (e.reihe) { const b = document.createElement('div'); b.className = 'row'; b.style.marginTop = '.6rem'; b.innerHTML = '<button type="button" class="btn alt" id="rhu">In die Messreihe übernehmen</button>'; erg.append(b);
+      $('#rhu').addEventListener('click', () => { REIHE.push(Object.assign({}, v)); reihe(); $('#rhu').disabled = true; $('#rhu').textContent = 'Übernommen'; $('#rh').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); }
     erg.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
+  /* Messreihe für die Linearisierung (17.12.2026): mehrere Messungen sammeln, Quadrat der Periodendauer über der Länge auftragen,
+     Ursprungsgerade durch die Punkte, Steigungsdreieck, daraus die gesuchte Größe. Nur im Speicher der Seite, nichts wird dauerhaft gespeichert. */
+  const REIHE = [], FX = z => z.toFixed(2).replace('.', ',');   /* feste zwei Nachkommastellen in der Tabelle */
+  const reihe = () => { if (!e.reihe) return; const R = e.reihe, P = REIHE.map(v => [R.x(v), R.y(v)]).sort((a, b) => a[0] - b[0]);
+    $('#rht').innerHTML = P.length ? `<table class="mt"><tr><th>${M(R.xsym)} in ${R.xein}</th><th>${M('T')} in s</th><th>${M(R.ysym)} in ${R.yein}</th></tr>${P.map(([x, y]) => `<tr><td>${FX(x)}</td><td>${FX(Math.sqrt(y))}</td><td>${FX(y)}</td></tr>`).join('')}</table><div class="row" style="margin:.3rem 0 .5rem"><button type="button" class="link" id="rhl">Messreihe leeren</button></div>` : `<p class="sm dim" style="margin:0">Noch keine Messung übernommen. ${R.leer}</p>`;
+    const l = $('#rhl'); if (l) l.addEventListener('click', () => { REIHE.length = 0; reihe(); });
+    if (P.length < R.min) { $('#rhd').innerHTML = ''; $('#rhe').innerHTML = P.length ? `<p class="sm" style="margin:.3rem 0 0">Noch ${R.min - P.length} ${R.min - P.length === 1 ? 'Messung' : 'Messungen'} mit anderer Länge, dann entsteht das Diagramm.</p>` : ''; return; }
+    const nett = v => { const s = [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10].find(s => v / s <= 6) || 10; return [Math.ceil(v / s - 1e-9) * s, s]; };
+    const [xm, xt] = nett(Math.max(...P.map(q => q[0])) * 1.1), [ym, yt] = nett(Math.max(...P.map(q => q[1])) * 1.1), X = h => 44 + h * 258 / xm, Y = w => 210 - w * 180 / ym; let s = '';
+    for (let x = 0; x <= xm + 1e-9; x += xt) s += LN(X(x), Y(0), X(x), Y(ym), '#22305a', 1) + TX(X(x), 226, D(Math.round(x * 100) / 100, 2), 'middle', 'currentColor', 11);
+    for (let y = 0; y <= ym + 1e-9; y += yt) s += LN(X(0), Y(y), X(xm), Y(y), '#22305a', 1) + TX(38, Y(y) + 4, D(Math.round(y * 100) / 100, 2), 'end', 'currentColor', 11);
+    s += LN(X(0), Y(0), X(xm) + 8, Y(0), CL, 1.8) + LN(X(0), Y(0), X(0), Y(ym) - 8, CL, 1.8) + TX(X(xm) + 6, 242, SVGT(`${R.xsym} in ${R.xein}`), 'end', 'currentColor', 11) + TX(8, 14, SVGT(`${R.ysym} in ${R.yein}`), 'start', 'currentColor', 11);
+    const k = P.reduce((a, q) => a + q[0] * q[1], 0) / P.reduce((a, q) => a + q[0] * q[0], 0), x1 = P[0][0], x2 = P[P.length - 1][0], xe = Math.min(xm, ym / k);
+    s += LN(X(0), Y(0), X(xe), Y(k * xe), CY, 1.6, 'stroke-dasharray="6 4"') + `<path d="M${X(x1).toFixed(1)} ${Y(k * x1).toFixed(1)}H${X(x2).toFixed(1)}V${Y(k * x2).toFixed(1)}" fill="none" stroke="${CB}" stroke-width="1.4"/>`
+      + TX((X(x1) + X(x2)) / 2, Y(k * x1) + 13, SVGT(`Δ${R.xsym} = ${D(x2 - x1, 2)} ${R.xein}`), 'middle', CB, 10.5) + TX(Math.min(X(x2) + 4, 250), (Y(k * x1) + Y(k * x2)) / 2 + 4, SVGT(`Δ${R.ysym} = ${D(k * (x2 - x1), 2)} ${R.yein}`), 'start', CB, 10.5);
+    P.forEach(([x, y]) => { s += `<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="4.6" fill="${CY}" stroke="#0b1022"/>`; });
+    $('#rhd').innerHTML = SK(s, 320, 250, R.titel); const a = R.auswert(k, x2 - x1);
+    $('#rhe').innerHTML = `<div class="fb ${a.ok ? 'ok' : 'tp'} erg" style="margin-top:.6rem"><b class="h">Auswertung der Geraden</b>${a.z.map(x => `<p>${brk(BRUCHM(x))}</p>`).join('')}<p>${brk(BRUCHM(a.t))}</p></div>`; };
+  reihe();
   $('#ausw').addEventListener('click', go);
   app.querySelectorAll('.mw input').forEach(inp => inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); }));
 }
