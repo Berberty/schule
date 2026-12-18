@@ -635,7 +635,7 @@ function gegenfeldLab(root,opts){
   '<button type="button" class="btn small" id="'+id+'dn">− 0,01 V</button><button type="button" class="btn small" id="'+id+'up">+ 0,01 V</button></div>'+
   '</div><div class="gfb"><canvas id="'+id+'k" height="170" role="img" aria-label="Kennlinie: Photostrom über der Gegenspannung"></canvas>'+
   '<p class="hint">Die Kennlinie zeichnet jeden eingestellten Messpunkt ein. Ein Wechsel der Linie oder der Intensität beginnt eine neue Kennlinie.</p>';
-  if(opts.record)h+='<div class="simctl"><button type="button" class="btn small" id="'+id+'r">Messwert für diese Linie übernehmen</button></div><div id="'+id+'msg"></div><div class="tw" id="'+id+'t"></div>';
+  if(opts.record)h+='<div class="simctl"><button type="button" class="btn small" id="'+id+'r">Messwert für diese Linie übernehmen</button><button type="button" class="btn small" id="'+id+'a">Messreihe automatisch aufnehmen</button></div><div id="'+id+'msg"></div><div class="tw" id="'+id+'t"></div>';
   h+='</div></div>';root.innerHTML=h;
   function q(s){return root.querySelector('#'+id+s);}
   var sel=q('s'),u=q('u'),n=q('n'),m=q('m'),cv=q('c'),kv=q('k');
@@ -663,8 +663,13 @@ function gegenfeldLab(root,opts){
     /* Photozelle */
     var gg=c.createRadialGradient(w/2,cy-10,10,w/2,cy,w*0.44);gg.addColorStop(0,'rgba(120,170,255,.10)');gg.addColorStop(1,'rgba(120,170,255,.02)');c.fillStyle=gg;c.beginPath();c.ellipse(w/2,cy,w*0.44,(yB-yT)/2+14,0,0,6.2832);c.fill();
     c.strokeStyle='rgba(175,225,255,.55)';c.lineWidth=2;c.stroke();c.strokeStyle='rgba(255,255,255,.18)';c.lineWidth=3;c.beginPath();c.ellipse(w/2,cy,w*0.44-6,(yB-yT)/2+8,0,Math.PI*1.15,Math.PI*1.45);c.stroke();
-    c.strokeStyle=col;c.lineWidth=2;
-    for(k=0;k<3;k++){c.beginPath();var sx=x0+70+k*16,sy=22;for(t=0;t<=1;t+=0.02){var px=sx+(x0+10-sx)*t,py=sy+(yT+20+k*22-sy)*t,o=Math.sin(t*28)*3;if(t===0)c.moveTo(px+o,py);else c.lineTo(px+o,py);}c.stroke();}
+    /* Licht: laufende Wellenzüge mit Leuchten und je einem Lichtpaket (Norbert, 18.12.2026: kaum zu sehen, bitte animieren) */
+    var zeit=performance.now()/1000,strahl=function(k,tt){var sx=x0+70+k*16,sy=22;return [sx+(x0+10-sx)*tt,sy+(yT+20+k*22-sy)*tt];};
+    c.save();c.lineCap='round';
+    for(k=0;k<3;k++){for(var lage=0;lage<2;lage++){c.beginPath();for(t=0;t<=1;t+=0.01){var P=strahl(k,t),o=Math.sin(t*28-zeit*10)*4.5;if(t===0)c.moveTo(P[0]+o,P[1]);else c.lineTo(P[0]+o,P[1]);}
+      if(lage===0){c.strokeStyle=col;c.lineWidth=4;c.shadowColor=col;c.shadowBlur=12;}else{c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=1.2;c.shadowBlur=0;}c.stroke();}
+      var f=(zeit*0.7+k/3)%1,Q=strahl(k,f),g2=c.createRadialGradient(Q[0],Q[1],0,Q[0],Q[1],9);g2.addColorStop(0,'rgba(255,255,255,.95)');g2.addColorStop(.35,col);g2.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g2;c.beginPath();c.arc(Q[0],Q[1],9,0,6.2832);c.fill();}
+    c.restore();
     c.strokeStyle='#c9d2e3';c.lineWidth=6;c.beginPath();c.arc(x0+60,cy,62,Math.PI*0.78,Math.PI*1.22);c.stroke();c.strokeStyle='#7d889f';c.lineWidth=2;c.beginPath();c.arc(x0+57,cy,62,Math.PI*0.80,Math.PI*1.20);c.stroke();
     c.strokeStyle='#dc8f50';c.lineWidth=3;c.beginPath();c.ellipse(x1,cy,7,46,0,0,6.2832);c.stroke();
     if(flash>0){c.strokeStyle=accent;c.globalAlpha=Math.min(1,flash);c.lineWidth=5;c.beginPath();c.ellipse(x1,cy,7,46,0,0,6.2832);c.stroke();c.globalAlpha=1;}
@@ -717,7 +722,16 @@ function drawCurve(){
     if(cur()>0){msg.className='fb bad';msg.innerHTML='Es kommen noch Elektronen an der Anode an. Erhöht die Gegenspannung weiter.';return;}
     if(U>EK()+0.03){msg.className='fb bad';msg.innerHTML='Der Photostrom ist schon bei kleinerer Gegenspannung null. Gesucht ist die kleinste Spannung, bei der kein Elektron mehr ankommt.';return;}
     state.meas[sel.value]=Math.round(U*100)/100;save();table();msg.className='fb good';msg.innerHTML='Übernommen: U<sub>G</sub> = '+de(U,2)+' V für die Linie mit '+sel.value+' nm.';
-    measChanged();});table();}
+    measChanged();});table();
+    /* Automatische Messreihe (Norbert, 18.12.2026): je Linie die Gegenspannung in Schritten von 0,01 V erhöhen, bis der Photostrom null ist, dann übernehmen */
+    var auto=null,ab=q('a'),abText='Messreihe automatisch aufnehmen';
+    ab.addEventListener('click',function(){if(auto){auto=null;ab.textContent=abText;return;}auto={li:0};ab.textContent='Automatik anhalten';var A=auto,msg=q('msg');
+      var naechste=function(){if(auto!==A||!root.isConnected)return;if(A.li>=5){auto=null;ab.textContent=abText;msg.className='fb good';msg.innerHTML='Alle fünf Linien gemessen: Für jede Linie stieg die Gegenspannung in Schritten von 0,01 V, bis kein Elektron mehr an der Anode ankam.';return;}
+        sel.value=HG[A.li][0];u.value=0;els=[];update();msg.className='fb';msg.innerHTML='Automatik: Linie '+HG[A.li][1]+' ('+HG[A.li][0]+' nm) …';
+        var schritt=function(){if(auto!==A||!root.isConnected)return;if(cur()>0&&parseFloat(u.value)<2){step(0.01);setTimeout(schritt,20);return;}
+          var U=parseFloat(u.value);state.meas[sel.value]=Math.round(U*100)/100;save();table();msg.className='fb good';msg.innerHTML='Automatisch übernommen: U<sub>G</sub> = '+de(U,2)+' V für die Linie mit '+sel.value+' nm.';measChanged();A.li++;setTimeout(naechste,900);};
+        setTimeout(schritt,400);};
+      naechste();});}
   function frame(t){
     if(!root.isConnected)return;
     var dt=last?Math.min(0.05,(t-last)/1000):0;last=t;
