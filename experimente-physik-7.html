@@ -817,7 +817,10 @@ const EMAG = { teile: [['A', 'Spule mit 100 Windungen'], ['B', 'Spule mit 200 Wi
 function FLUEGEL(root) {
   const MK = 20, VK = 19, MH = .2, VH = .2, RL = .0012, LMAX = 3, MUND = 1.39, st = { mit: true, L: 3, y: null, d: [], frei: false, neu: null };
   const werte = s => { const m = MK + (s.mit ? MH + RL * s.L : 0), V = VK + (s.mit ? VH + s.L : 0); return { m, V, r: m / V, aus: Math.max(0, V - m) }; };
-  const ziel = w => w.r > 1 + 1e-9 ? 146 : 70 - Math.min(w.aus, 2) * 15;   /* bei 2 L außerhalb liegt das Kinn an der Oberfläche (Kopf rund 28 px hoch) */
+  /* Kind maßstäblich: Scheitel bis Fußsohle = Wassertiefe (Norbert, 18.12.2026). Ein Kind mit 20 kg ist etwa 1,10 m groß. */
+  const WY = 88, TIEF = 180, K = TIEF / 125.5;   /* Zeichnung des Kindes: Scheitel bei −1, Fußsohle bei 124,5 */
+  const SINK = WY + K;   /* steht das Kind auf dem Boden, liegt der Scheitel genau an der Oberfläche */
+  const ziel = w => w.r > 1 + 1e-9 ? SINK : WY - Math.min(w.aus, 2) * 15 * K;
   const kind = (y, s) => { const f = s.mit ? s.L / LMAX : 0, ax = 6 + 2 * f, ay = 5 + 9 * f; let g = '';
     g += `<path d="M152 ${y + 64}q-4 30 -10 56M168 ${y + 64}q4 30 10 56" stroke="#f0c29a" stroke-width="9" stroke-linecap="round" fill="none"/>`;
     g += `<path d="M146 ${y + 30}q-22 6 -30 30M174 ${y + 30}q22 6 30 30" stroke="#f0c29a" stroke-width="8" stroke-linecap="round" fill="none"/>`;
@@ -827,16 +830,16 @@ function FLUEGEL(root) {
     /* Schwimmflügel als Ring um den Oberarm, quer zum Arm aufgeblasen (Norbert, 18.12.2026) */
     if (s.mit) for (const [x, wi] of [[134, 147], [186, 33]]) g += `<g transform="translate(${x} ${y + 35}) rotate(${wi})"><ellipse rx="${ax.toFixed(1)}" ry="${ay.toFixed(1)}" fill="#ff8a2a" stroke="#c45a10" stroke-width="1.4"/><path d="M${(-ax * .6).toFixed(1)} ${(-ay * .55).toFixed(1)}h${(ax * .9).toFixed(1)}" stroke="#ffd0a0" stroke-width="${(1 + ay * .12).toFixed(1)}" stroke-linecap="round" opacity=".75"/></g>`;
     return g; };
-  const szene = s => { const w = werte(s), y = s.y, t = JETZT() / 1000, wy = 70;
-    let g = `<rect x="20" y="40" width="280" height="230" rx="6" fill="#16213e"/><rect x="26" y="${wy}" width="268" height="194" fill="url(#rWasser)"/>`;
-    for (let i = 0; i < 9; i++) g += `<path d="M${26 + i * 30} 264v-194" stroke="#ffffff" stroke-opacity=".05"/>`;
-    g += kind(y + (w.r <= 1 ? Math.sin(t * 2.2) * 1.5 : 0), s);
-    g += `<rect x="26" y="${wy}" width="268" height="194" fill="#3d8be0" opacity=".22"/><path d="M26 ${wy}` + Array.from({ length: 28 }, (_, i) => `L${26 + (i + 1) * 268 / 28} ${(wy + Math.sin(i * .9 + t * 3) * 1.2).toFixed(1)}`).join('') + `" stroke="#bfe0ff" stroke-width="1.6" fill="none"/>`;
-    if (w.r > 1 && s.y < 140) for (let i = 0; i < 4; i++) { const by = s.y + 10 - ((t * 40 + i * 25) % 60); g += `<circle cx="${158 + 6 * Math.sin(i * 2 + t * 4)}" cy="${by.toFixed(1)}" r="2.2" fill="none" stroke="#d6ecff" stroke-opacity=".7"/>`; }
+  const szene = s => { const w = werte(s), y = s.y, t = JETZT() / 1000, wy = WY, bo = WY + TIEF;
+    let g = `<rect x="20" y="44" width="280" height="${bo + 6 - 44}" rx="6" fill="#16213e"/><rect x="26" y="${wy}" width="268" height="${TIEF}" fill="url(#rWasser)"/>`;
+    for (let i = 0; i < 9; i++) g += `<path d="M${26 + i * 30} ${bo}V${wy}" stroke="#ffffff" stroke-opacity=".05"/>`;
+    g += `<g transform="translate(160 ${(y + (w.r <= 1 ? Math.sin(t * 2.2) * 1.5 : 0)).toFixed(2)}) scale(${K.toFixed(4)}) translate(-160 0)">` + kind(0, s) + `</g>`;
+    g += `<rect x="26" y="${wy}" width="268" height="${TIEF}" fill="#3d8be0" opacity=".22"/><path d="M26 ${wy}` + Array.from({ length: 28 }, (_, i) => `L${26 + (i + 1) * 268 / 28} ${(wy + Math.sin(i * .9 + t * 3) * 1.2).toFixed(1)}`).join('') + `" stroke="#bfe0ff" stroke-width="1.6" fill="none"/>`;
+    if (w.r > 1 && s.y < SINK - 2) for (let i = 0; i < 4; i++) { const by = s.y + 20 * K - ((t * 40 + i * 25) % 60); g += `<circle cx="${158 + 6 * Math.sin(i * 2 + t * 4)}" cy="${by.toFixed(1)}" r="2.2" fill="none" stroke="#d6ecff" stroke-opacity=".7"/>`; }
     /* Rotes Warnschild, solange der Mund unter Wasser ist (Norbert, 18.12.2026); der Mund ist frei, wenn mindestens 1,4 L herausragen */
     if (w.r > 1 || w.aus < MUND) g += `<g><rect x="12" y="1" width="296" height="40" rx="7" fill="#c0281e" stroke="#ffd2cc" stroke-width="1.6"/>` + TX(160, 17, '⚠ WARNUNG: LEBENSGEFÄHRLICH', 'middle', '#ffffff', 12.5) + TX(160, 33, w.r > 1 ? 'Das Kind geht unter.' : 'Mund unter Wasser: Die Flügel sind zu schwach aufgeblasen.', 'middle', '#ffe2de', 9.5) + `</g>`;
     else g += `<g><rect x="12" y="1" width="296" height="40" rx="7" fill="#e07a10" stroke="#ffe0b8" stroke-width="1.6"/>` + TX(160, 17, '⚠ ACHTUNG: ZU TIEF FÜR NICHTSCHWIMMER', 'middle', '#ffffff', 12) + TX(160, 33, 'Auch mit Flügeln nur ins Wasser, in dem man stehen kann.', 'middle', '#fff1de', 9.5) + `</g>`;
-    g += TX(288, 262, 'Wassertiefe 1,8 m', 'end', '#d6ecff', 9) + `<path d="M292 72V262" stroke="#d6ecff" stroke-opacity=".6" stroke-dasharray="3 3"/>`;   /* Becken tiefer als das Kind groß ist */
+    g += TX(284, bo - 20, 'Wassertiefe 1,10 m', 'end', '#d6ecff', 9.5) + TX(284, bo - 8, '= Größe des Kindes', 'end', '#d6ecff', 9.5) + `<path d="M290 ${wy}V${bo}M286 ${wy}h8M286 ${bo}h8" stroke="#d6ecff" stroke-opacity=".7"/>`;   /* Becken genau so tief, wie das Kind groß ist */
     /* Gesamtdichte groß, darunter Masse und Volumen klein */
     const fd = w.r > 1 ? CR : CG;
     g += `<g class="anz"><rect x="16" y="292" width="288" height="56" rx="9" fill="#04101c" stroke="${fd}" stroke-width="2"/>` + TX(160, 334, D(w.r, 3) + ' g/cm³', 'middle', fd, 32) + TX(160, 287, 'Gesamtdichte ϱ', 'middle', 'currentColor', 13) + `</g>`;
