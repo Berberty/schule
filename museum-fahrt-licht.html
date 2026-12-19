@@ -78,7 +78,10 @@ function brich(d, N, n1, n2) { // N: Normale zur Seite, aus der das Licht kommt
 const grad = r => r * 180 / Math.PI;
 
 /* ---------- Prisma ---------- */
-const P = { A: [520, 160], B: [365, 430], C: [675, 430], wand: 960, glas: 'kron', farbe: 'gruen', hoehe: 300 };
+const P = { A: [520, 160], B: [365, 430], C: [675, 430], wand: 960, glas: 'kron', farbe: 'gruen', alpha: 55 };
+/* Lampe zielt auf die Mitte der linken Fläche, unter dem Einfallswinkel alpha zum Lot */
+function lampe() { const T = [(P.A[0] + P.B[0]) / 2, (P.A[1] + P.B[1]) / 2], Na = normaleAussen(P.A, P.B), a = P.alpha * Math.PI / 180, ni = [-Na[0], -Na[1]];
+  const d = [ni[0] * Math.cos(a) + ni[1] * Math.sin(a), -ni[0] * Math.sin(a) + ni[1] * Math.cos(a)]; return { T, d, s: [T[0] - d[0] * 330, T[1] - d[1] * 330] }; }
 const kanten = () => [[P.A, P.B], [P.A, P.C], [P.B, P.C]];
 function schnitt(p, q, a, b) { const r = [q[0] - p[0], q[1] - p[1]], s = [b[0] - a[0], b[1] - a[1]], den = r[0] * s[1] - r[1] * s[0]; if (Math.abs(den) < 1e-9) return null;
   const t = ((a[0] - p[0]) * s[1] - (a[1] - p[1]) * s[0]) / den, u = ((a[0] - p[0]) * r[1] - (a[1] - p[1]) * r[0]) / den;
@@ -87,7 +90,7 @@ function normaleAussen(a, b) { const m = [(P.A[0] + P.B[0] + P.C[0]) / 3, (P.A[1
   if (dot(N, [a[0] - m[0], a[1] - m[1]]) < 0) N = [-N[0], -N[1]]; return N; }
 function startPrisma() { teil = []; spuren = []; flecken = []; ereignis = null; fertig = false; zeit = 0;
   const L = P.farbe === 'weiss' ? WEISS : [FARBEN[P.farbe].l];
-  L.forEach(l => teil.push({ p: [70, P.hoehe], d: [1, 0], n: 1, l, col: farbe(l), lebt: true, rein: 0, spur: [[70, P.hoehe]] }));
+  const La = lampe(); L.forEach(l => teil.push({ p: [...La.s], d: [...La.d], n: 1, l, col: farbe(l), lebt: true, rein: 0, spur: [[...La.s]] }));
   mit = P.farbe !== 'weiss'; sicht(); info(P.farbe === 'weiss' ? '<h3>Weißes Licht</h3><p>Acht Lichtteilchen in acht Farben starten gleichzeitig am selben Ort. Schau, wo sie auf der Wand landen.</p>'
     : `<h3>Los geht’s!</h3><p>Du bist ein ${FARBEN[P.farbe].name.toLowerCase()}es Lichtteilchen und fliegst mit 300 000 km/s durch die Luft auf das Prisma zu.</p>`); }
 function schrittPrisma(t, dt) {
@@ -100,8 +103,9 @@ function schrittPrisma(t, dt) {
     if (teil.length === 1) { t.rein++; ereignis = { p: [...t.p], N, alt, neu: t.d, alpha, beta, innen, tot: r.tot, n: nG(t.l, P.glas) }; zeigeEreignis(); }
     t.p = [t.p[0] + t.d[0] * .01, t.p[1] + t.d[1] * .01]; return; }
   t.p = q; if (zeit % .05 < dt) t.spur.push([...t.p]);
-  if (t.p[0] >= P.wand) { t.p[0] = P.wand; t.lebt = false; t.spur.push([...t.p]); flecken.push({ y: t.p[1], col: t.col, l: t.l }); }
-  if (t.p[0] < 0 || t.p[1] < 0 || t.p[1] > H) t.lebt = false; }
+  if (t.p[0] >= P.wand && t.p[1] < 470) { t.p[0] = P.wand; t.lebt = false; t.spur.push([...t.p]); flecken.push({ x: P.wand, y: t.p[1], col: t.col, l: t.l }); }
+  else if (t.p[1] >= 470 && t.n === 1) { t.p[1] = 470; t.lebt = false; t.spur.push([...t.p]); flecken.push({ x: t.p[0], y: 470, col: t.col, l: t.l }); }
+  if (t.p[0] < -50 || t.p[0] > W + 50 || t.p[1] < 0) t.lebt = false; }
 function zeigeEreignis() { pause = true; const e = ereignis, n = nf(e.n, 3);
   let h;
   if (e.tot) h = `<h3>Zurückgeworfen!</h3><p>Du triffst von innen so flach auf die Glasoberfläche (Einfallswinkel ${nf(e.alpha)}°), dass du nicht hinauskommst: Totalreflexion.</p>`;
@@ -109,9 +113,9 @@ function zeigeEreignis() { pause = true; const e = ereignis, n = nf(e.n, 3);
   else h = `<h3>Hinaus in die Luft</h3><p>Beim Austritt wirst du wieder schneller und knickst vom Lot weg: innen ${nf(e.alpha)}°, außen ${nf(e.beta)}°. Rotes Licht knickt weniger ab als violettes – deshalb fächert weißes Licht auf.</p>`;
   info(h + '<button type="button" class="los weiter" id="wt">Weiter fliegen</button>'); $('#wt').onclick = () => { pause = false; ereignis = null; info('<p>Weiter geht’s …</p>'); }; }
 function endePrisma() { fertig = true;
-  if (teil.length > 1) { const ys = flecken.map(f => f.y), sp = Math.max(...ys) - Math.min(...ys);
-    info(`<h3>Ein Regenbogen auf der Wand</h3><p>Alle acht Farben sind am selben Ort gestartet. Das violette Teilchen wurde am stärksten abgelenkt, das rote am wenigsten – das Farbband ist hier ${nf(sp)} Einheiten breit. Probiere Flintglas: Es fächert das Licht viel stärker auf.</p><p><b>Ehrlich gesagt:</b> Licht ist zugleich Teilchen und Welle. Den Weg der Lichtteilchen beschreibt man gut mit Strahlen – genau das siehst du hier.</p>`); }
-  else { const f = flecken[0]; info(`<h3>Angekommen</h3><p>Du bist auf der Wand gelandet${f ? '' : ' – nein, du hast die Wand verfehlt'}. Starte noch einmal mit einer anderen Farbe und vergleiche, wo du landest – oder schick weißes Licht los.</p>`); }
+  if (teil.length > 1) { const ok = flecken.length > 1;
+    info(ok ? `<h3>Ein Regenbogen</h3><p>Alle acht Farben sind am selben Ort gestartet. Das violette Teilchen wurde am stärksten abgelenkt, das rote am wenigsten – so fächert sich weißes Licht in alle Farben auf. ${P.glas === 'kron' ? 'Probiere Flintglas: Es fächert das Licht viel stärker auf.' : 'Flintglas fächert das Licht viel stärker auf als Kronglas.'}</p>` : `<h3>Gefangen im Glas</h3><p>Bei diesem Einfallswinkel treffen die Lichtteilchen innen so flach auf die zweite Fläche, dass sie zurückgeworfen werden. Stell einen größeren Einfallswinkel ein.</p>`) + (ok ? `<p><b>Ehrlich gesagt:</b> Licht ist zugleich Teilchen und Welle. Den Weg der Lichtteilchen beschreibt man gut mit Strahlen – genau das siehst du hier.</p>` : ''); }
+  else { const f = flecken[0]; info(f ? `<h3>Angekommen</h3><p>Du bist ${f.x >= P.wand ? 'auf der Wand' : 'auf dem Boden'} gelandet. Starte noch einmal mit einer anderen Farbe und vergleiche, wo du landest – oder schick weißes Licht los.</p>` : '<h3>Verflogen</h3><p>Du hast die Wand verfehlt. Versuch einen anderen Einfallswinkel.</p>'); }
   frage(); }
 
 /* ---------- Wasserstrahl ---------- */
@@ -167,11 +171,11 @@ function steuer() { const s = $('#steuer'); $('#frage').innerHTML = '';
   if (modus === 'prisma') {
     s.innerHTML = `<div class="reihe"><span class="lb">Farbe</span><span class="wahl" id="wf">${Object.entries(FARBEN).map(([k, f]) => `<button type="button" data-f="${k}" class="${k === P.farbe ? 'an' : ''}">${f.name}</button>`).join(' ')}</span></div>
     <div class="reihe"><span class="lb">Glas</span><span class="wahl" id="wg">${Object.entries(GLAS).map(([k, f]) => `<button type="button" data-g="${k}" class="${k === P.glas ? 'an' : ''}">${f.name}</button>`).join(' ')}</span></div>
-    <div class="reihe"><span class="lb">Lampe</span><input type="range" id="hoehe" min="250" max="400" value="${P.hoehe}" aria-label="Höhe der Lampe"></div>
+    <div class="reihe"><span class="lb">Winkel</span><input type="range" id="hoehe" min="40" max="75" value="${P.alpha}" aria-label="Einfallswinkel"><b id="az">${P.alpha}°</b></div>
     <div class="reihe"><button type="button" class="los" id="los">Losfliegen</button></div>`;
     s.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { P.farbe = b.dataset.f; steuer(); });
     s.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { P.glas = b.dataset.g; steuer(); });
-    $('#hoehe').oninput = e => { P.hoehe = +e.target.value; if (!teil.some(t => t.lebt)) bereit(); };
+    $('#hoehe').oninput = e => { P.alpha = +e.target.value; $('#az').textContent = P.alpha + '°'; if (!teil.some(t => t.lebt)) { teil = []; flecken = []; } };
     $('#los').onclick = () => { pause = false; startPrisma(); };
     if (!teil.length || fertig) bereit();
   } else {
@@ -181,7 +185,7 @@ function steuer() { const s = $('#steuer'); $('#frage').innerHTML = '';
     $('#los').onclick = () => { pause = false; startWasser(false); }; $('#viele').onclick = () => { pause = false; startWasser(true); };
     bereit(); } }
 function bereit() { teil = []; flecken = []; ereignis = null; fertig = false; pause = false; mit = false; sicht();
-  info(modus === 'prisma' ? '<h3>Durch das Prisma</h3><p>Wähle deine Farbe und die Glassorte, stell die Höhe der Lampe ein – dann flieg los. An jeder Glasfläche hältst du kurz an und siehst, wie stark du abknickst.</p>'
+  info(modus === 'prisma' ? '<h3>Durch das Prisma</h3><p>Wähle deine Farbe und die Glassorte, stell den Einfallswinkel der Lampe ein – dann flieg los. An jeder Glasfläche hältst du kurz an und siehst, wie stark du abknickst.</p>'
     : '<h3>Durch den Wasserstrahl</h3><p>Ein Laser leuchtet durch das Wasser genau in das Loch, aus dem der Strahl schießt. Stell ein, wie schräg du in den Strahl fliegst – bleibst du gefangen oder entkommst du?</p>'); }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('an', x === b)); modus = b.dataset.m; teil = []; flecken = []; steuer(); });
 
@@ -203,15 +207,21 @@ function zeichnePrisma() {
   g.fillStyle = '#0b1430'; g.fillRect(-2000, -2000, 5000, 5000);
   g.fillStyle = '#121d40'; g.fillRect(0, 470, W, 200); // Boden
   // Lampe
-  g.fillStyle = '#39456b'; g.fillRect(30, P.hoehe - 22, 44, 44); g.fillStyle = '#cfd7ee'; g.fillRect(70, P.hoehe - 6, 8, 12); g.fillStyle = '#39456b'; g.fillRect(46, P.hoehe + 22, 12, 470 - P.hoehe - 22);
+  const La = lampe(); g.fillStyle = '#39456b'; g.fillRect(La.s[0] - 6, La.s[1], 12, 470 - La.s[1]); g.save(); g.translate(La.s[0], La.s[1]); g.rotate(Math.atan2(La.d[1], La.d[0])); g.fillRect(-40, -18, 44, 36); g.fillStyle = '#cfd7ee'; g.fillRect(2, -6, 8, 12); g.restore();
   // Prisma
   g.beginPath(); g.moveTo(...P.A); g.lineTo(...P.B); g.lineTo(...P.C); g.closePath(); g.fillStyle = 'rgba(170,220,255,.13)'; g.fill(); g.strokeStyle = 'rgba(200,235,255,.75)'; g.lineWidth = 2; g.stroke();
   g.fillStyle = '#39456b'; g.fillRect(500, 430, 40, 40);
   // Wand
   g.fillStyle = '#d9deea'; g.fillRect(P.wand, 80, 14, 390);
-  flecken.forEach(f => { glow(P.wand, f.y, 14, f.col); g.fillStyle = f.col; g.fillRect(P.wand - 2, f.y - 3, 5, 6); });
-  if (!teil.length) { g.strokeStyle = '#ffffff55'; g.setLineDash([5, 6]); g.beginPath(); g.moveTo(78, P.hoehe); g.lineTo(P.wand, P.hoehe); g.stroke(); g.setLineDash([]); }
-  zeichneSpuren(); zeichneLot(ereignis); }
+  flecken.forEach(f => { glow(f.x, f.y, 14, f.col); g.fillStyle = f.col; g.fillRect(f.x - 2, f.y - 3, 5, 6); });
+  if (!teil.length) { g.strokeStyle = '#ffffff55'; g.setLineDash([5, 6]); g.beginPath(); g.moveTo(La.s[0], La.s[1]); g.lineTo(La.T[0], La.T[1]); g.stroke(); g.setLineDash([]); }
+  zeichneSpuren(); zeichneLot(ereignis);
+  // Lupe: das Farbband vergrößert, damit man es auch bei Kronglas gut sieht
+  if (flecken.length > 1 && !teil.some(q => q.lebt)) { const k = P.glas === 'kron' ? 8 : 2, xs = flecken.map(f => f.x + (470 - f.y)), m = (Math.max(...xs) + Math.min(...xs)) / 2;
+    g.fillStyle = '#0d1630'; g.strokeStyle = '#ffc52e'; g.lineWidth = 1.5; g.fillRect(640, 84, 300, 70); g.strokeRect(640, 84, 300, 70);
+    flecken.forEach((f, i) => { const u = 790 + (xs[i] - m) * k; g.fillStyle = f.col; g.fillRect(u - 4, 100, 8, 40); });
+    g.fillStyle = '#ffc52e'; g.font = '600 13px Barlow, sans-serif'; g.fillText(`Lupe: Farbband ${k}-fach vergrößert`, 646, 78); }
+}
 function zeichneWasser() {
   g.fillStyle = '#0b1430'; g.fillRect(-2000, -2000, 5000, 5000);
   g.fillStyle = '#121d40'; g.fillRect(0, 560, W, 200);
