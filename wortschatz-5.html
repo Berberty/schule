@@ -1532,18 +1532,38 @@ function meterstabScene(ctx) {
   Task.slots = o => { const plain = !/=/.test(o.html) && !/<br| &nbsp; /.test(o.html), run = _slots(plain ? o : Object.assign({}, o, { html: wrap(o.html) })); return ctx => { const r = run(ctx); requestAnimationFrame(fit); setTimeout(fit, 60); return r; }; };
   window.addEventListener('resize', () => { document.querySelectorAll('.nwx').forEach(e => e.classList.replace('nwx', 'nw')); fit(); }); }
 
+const TON = {"A bird is singing in the tree.":"c006fdb6de46","A monster lived in the labyrinth.":"d0bb218f3c81","A mouse is under the table!":"e8bb05f9457a","Ariadne gave Theseus a ball of thread.":"4040bb92d988","Brush your teeth!":"dd95de26826d","Can I have some water, please?":"ea12480873f3","Can I have your pencil, please?":"ff0f453de9ed","Can you swim?":"7d0862164c6b","Close the door, please.":"bc8b40c58d1b","Daedalus made wings so they could fly.":"3fef5b88c224","Emma has got long hair.":"ad4f200aaea8","Fish live in water.":"9b2131fea9ac","Grandma drinks tea with milk.":"f7391ac089d1","Happy birthday, Emma!":"870aa5069c87","Have you got a pet?":"7d59ddd50dd9","How old are you?":"bc7bc1f93c5b","I do my homework after lunch.":"c528fc253128","I drink milk every morning.":"f56cc9d1cb73","I eat an apple every day.":"679782c0ed00","I get up at seven in the morning.":"262ef753edc5","I go to bed at nine.":"4ff1b3a6b2fb","I have breakfast at seven.":"b09763539dea","I like to read in bed.":"c8fed6ae4216","I listen to music.":"6687f5ba043e","I need a ruler.":"c04a7340d297","I ride my bike to school.":"9d07827c1db2","Icarus lost his feathers one by one.":"9f9998eb56a2","Icarus wanted to fly to the sun.":"e932e7d76b5d","In summer it is hot.":"5d4370f80605","In winter it is very cold in the Alps.":"95d7a968b486","I’m hungry!":"3d3587aa2f80","I’ve got a cheese sandwich.":"ff024f8d8b0f","I’ve got a new hat.":"7611707fc60e","Let’s play in the garden!":"82f438f84990","Lisa can dance very well.":"2829216b512e","Look at the board, please.":"548e6f2b1505","Look, snow!":"a94e44caa280","Mice love cheese.":"e3c0bcddb898","Mum is in the kitchen.":"8e08fd949eac","My bedroom is small.":"e9371728de68","My brother has got a cat.":"f8f7048d7820","My cat has got green eyes.":"df63d2179471","My dad cooks on Sundays.":"a6c199246912","My dog is very big.":"ea5d693755c5","My feet are cold.":"0da680c1c069","My grandma makes the best cake.":"8224f488c191","My grandpa is funny.":"8e285dd212ba","My head hurts.":"9ac51315e64d","My mum is a doctor.":"a4119af969b7","My rabbit is white.":"5297aad08e76","My schoolbag is very heavy.":"24cb84a59cd0","My sister has got a horse.":"f00b170b50e7","My sister is ten.":"7189f97ce53d","On Monday I go swimming.":"bb82bf7e3f8c","Open the window, please.":"9b333b982b57","Open your book, please.":"d495786ec70f","Our classroom is big.":"719a738a32a1","Our teacher is very nice.":"3b181fa5dbfe","Put on your jacket. It’s cold!":"d9a8bdaa83a0","Rabbits have got long ears.":"ca4eb7a525d8","Saturday is the day of Saturn.":"a2c970c819b4","School starts at eight o’clock.":"229c51657e25","See you tomorrow!":"cb287ea43ff9","Take your jacket. It’s raining.":"701bd3fcb022","Tell me the story of the wooden horse.":"953fb1b4fe9d","The bee flies from flower to flower.":"3a4507019599","The cat is under the bed.":"d27184446731","The cat sleeps on my chair.":"128aecafcf69","The cow gives milk.":"e70c18b31833","The dog is in the garden.":"80126079fd55","The keys are on the table.":"aa9857b94329","The sun is high in the sky.":"96bf299d0cc8","The sun is shining.":"cf3fd71fb1ef","The test is easy!":"5feccb50cf85","Theseus was a brave hero.":"e3ef296b2ea8","This game is fun!":"26a790db07f9","Today is my birthday!":"5de66e690f87","Tom is my best friend.":"83731ad2506d","Wash your hands, please.":"1e0fb43b8a79","We have dinner at six.":"e32105431a85","We live in a small house.":"d7705955fb0a","We need some bread.":"a7192f97fcb3","We play football in the break.":"7b8128d79604","We play football on Saturdays.":"aa4ad83ae40f","We sing a song.":"7730711e7e3a","What do you do at the weekend?":"f0615e575e10","What’s your name?":"724a355a6349","Where are my shoes?":"72e6cdefbc79","Where is the bathroom?":"0ff8736ba92e","Zeus was the king of the gods.":"14309ee0102b"};
 /* ===================== Englisch: Sprachausgabe, Satzbau, Hören ===================== */
 const W = v => ({ v, h: v });
-function say(t) {
+/* Sprachausgabe (19.12.2026): Alle festen Texte sind vorab mit Kokoro aufgenommen (Apache-2.0, britische Stimme,
+   Dateien im gemeinsamen Ordner englisch-ton/, Zuordnung TON: Text → Dateiname). Nur was dort fehlt, spricht die
+   Gerätestimme – dann die beste vorhandene englische Stimme, möglichst eine natürliche, auf dem Gerät laufende. */
+const TON_DIR = 'englisch-ton/';
+let TON_AKT = null;
+const sayKey = t => String(t).replace(/\s+/g, ' ').trim();
+const hasTon = t => typeof TON !== 'undefined' && !!TON[sayKey(t)];
+function sayStop() { try { if (TON_AKT) { TON_AKT.pause(); TON_AKT = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* nichts */ } }
+function sayDevice(s) {
   try {
     if (!('speechSynthesis' in window)) return false;
-    const u = new SpeechSynthesisUtterance(t), vs = speechSynthesis.getVoices();
-    u.lang = 'en-GB'; u.rate = 0.85;
-    const v = vs.find(v => /^en[-_]GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)); if (v) u.voice = v;
-    speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    const u = new SpeechSynthesisUtterance(s), vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    const score = v => (/^en[-_]GB/i.test(v.lang) ? 4 : 0) + (/natural|neural|premium|enhanced|siri|serena|daniel|kate/i.test(v.name) ? 3 : 0) + (v.localService ? 2 : 0) - (/compact|eloquence|espeak/i.test(v.name) ? 5 : 0);
+    const v = vs.sort((a, b) => score(b) - score(a))[0];
+    u.lang = v ? v.lang : 'en-GB'; if (v) u.voice = v; u.rate = 0.9;
+    speechSynthesis.speak(u); return true;
   } catch (e) { return false; }
 }
+function say(t) {
+  const s = sayKey(t), f = typeof TON !== 'undefined' && TON[s];
+  sayStop();
+  if (f) {
+    try { const a = new Audio(TON_DIR + f + '.mp3'); TON_AKT = a; const p = a.play(); if (p && p.catch) p.catch(() => { if (TON_AKT === a) sayDevice(s); }); return true; }
+    catch (e) { /* weiter mit der Gerätestimme */ }
+  }
+  return sayDevice(s);
+}
 try { if ('speechSynthesis' in window) speechSynthesis.getVoices(); } catch (e) { /* ohne Sprachausgabe */ }
+const canSay = t => hasTon(t) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 function hear(ctx, words) { words.forEach(w => sbtn(ctx, '🔊 ' + w, () => say(w))); }
 
 /* Satz bauen: Wortkarten der Reihe nach antippen */
@@ -1600,7 +1620,7 @@ Task.mark = o => ctx => {
 Task.listen = o => ctx => {
   const n = o.rounds.length, box = el('div', { class: 'listen' });
   let k = 0, right = 0;
-  if (!('speechSynthesis' in window)) {
+  if (!o.rounds.every(r => r.every(canSay))) {
     box.append(el('p', { class: 'how', text: 'Dieses Gerät hat keine Sprachausgabe. Die Folie lässt sich ohne Wertung überspringen.' }));
     ctx.ui.append(box); ctx.finish(0, T(o.ok), 'info'); return;
   }
@@ -3357,7 +3377,7 @@ const WS_WORDS = [
    Karte je Stufe: 0 Lücke mit deutschem Satz · 1 Satz bauen aus dem Deutschen · 2 Hören und Lücke (ohne Sprachausgabe: Lücke ohne Hilfe) · 3 Wiederholung: Lücke ohne Hilfe.
    Gespeichert wird nur im Tab (sessionStorage), nie dauerhaft. */
 const WS_KEY = 'wortschatz-' + WS_GRADE + '-v1';
-const SPEAK = (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
+const SPEAK = (typeof TON !== 'undefined' && Object.keys(TON).length > 0) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 const IDX = WS_WORDS.map((w, i) => ({ i, th: w[0], word: w[1], en: w[2], de: w[3], alt: w[4] || [], br: w[5] || '' }));
 let LV = {};
 try { LV = JSON.parse(sessionStorage.getItem(WS_KEY) || '{}') || {}; } catch (e) { LV = {}; }

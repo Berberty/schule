@@ -1532,18 +1532,38 @@ function meterstabScene(ctx) {
   Task.slots = o => { const plain = !/=/.test(o.html) && !/<br| &nbsp; /.test(o.html), run = _slots(plain ? o : Object.assign({}, o, { html: wrap(o.html) })); return ctx => { const r = run(ctx); requestAnimationFrame(fit); setTimeout(fit, 60); return r; }; };
   window.addEventListener('resize', () => { document.querySelectorAll('.nwx').forEach(e => e.classList.replace('nwx', 'nw')); fit(); }); }
 
+const TON = {"Baby Bear’s bowl is the smallest.":"0411c126f2cd","Can I pay with a card?":"ed8047fe6a65","Can I try it on?":"2fb2d04f1441","Cows stand in the field.":"ae11803682d8","Don’t be angry with me.":"ab34927b8fa8","Don’t be sad if you lose.":"71a8dd2dbe55","Frogs lay their eggs in the pond.":"0c4fa27926e1","Go straight on.":"e18005ddeae0","Have a nice trip!":"4641024b7552","Hot lava comes out of the volcano.":"2052f878f016","How high can you jump?":"de881a792e01","I can run very fast.":"816eeb94cf4d","I feel better now.":"06a5da56e073","I get books from the library.":"86d191271cdc","I go to the dentist twice a year.":"9c6881b6c7de","I haven’t got any money.":"7c9befb60eef","I hope you can come.":"c636822ed354","I send Grandma a postcard.":"197e74928342","I wait at the bus stop.":"37255e17e269","I want to buy a present.":"f1f110dd8fa3","I want to invite you to my party.":"4d098b42771a","In the future I want to be a vet.":"cd320b4792ff","It costs five pounds.":"189e97dbf9ae","I’ll call you later.":"a2d1a517f72e","I’m bored. Let’s play a game.":"d2e9f575223f","I’m ill. I can’t go to school.":"59b4a75d258f","I’m so happy today!":"a9725dde8ffc","I’m tired. I want to sleep.":"1e43b599fb66","I’ve got a bad cough.":"64752e0e18f8","I’ve got a headache.":"9599620ffe8a","King Midas loved gold more than anything.":"a5087bfdcbc2","Let’s look at the map.":"f25bdab7f23a","Maybe it will rain.":"59397d75486c","Mum is worried about Grandpa.":"67daa249c81e","My dog is afraid of cats.":"04ed16f1bdbf","My leg hurts.":"210da05470b2","My suitcase is too heavy.":"e66753731b34","Our team won the match!":"6ce2da329cc4","Pandora opened the box.":"c348d6ba95eb","Pandora was very curious.":"f0d985d5d7df","See you next week!":"aaa45d7801d7","See you soon!":"5f94db34094f","She picks flowers for Mum.":"7f46b6df182a","Stay in bed and rest.":"1dbfa9bb97d0","Take this medicine twice a day.":"5609298dd434","The baby starts to cry.":"163433d9db60","The bank is on the right.":"b0563ab84456","The beach is full of people.":"bae10cde606d","The café is on the corner.":"abb1b967b4c4","The fox could not reach the grapes.":"da10f6dba6af","The hare fell asleep under a tree.":"e76a22fa4bcb","The match starts at three.":"9af796c317d1","The mountain is very high.":"ab002ecb947f","The plane lands at six.":"b41385e139cb","The porridge is too hot.":"5d6c447c5096","The river is deep.":"2c96197da1de","The sea is cold in Cornwall.":"eb1339aba2bc","The shoes are too expensive.":"8461823edd72","The shop opens at nine.":"22767b9344fb","The tortoise is slow, but it never stops.":"ce370d0d73fe","The train leaves at ten.":"26cb9c934c89","There are deer in the forest.":"d0cbf9b7d01e","They sell fresh bread.":"05de66817367","This T-shirt is cheap.":"d3539b799be4","This tree is very old.":"1bc44024733d","Throw the ball to me!":"c375dc00f776","Turn left at the church.":"1c933612f287","Two tickets to London, please.":"bc6150e66c8d","Walk over the bridge.":"2fa35b5a53a0","We are on holiday in Cornwall.":"1d635b86da9e","We buy fruit at the market.":"89a23d19dd72","We climb a mountain in the Alps.":"646a14d4d35f","We live in a quiet street.":"038348d8d41b","We practise every Tuesday.":"fce603ebbe9a","We sleep in a tent.":"ac23904f7c49","We swim in the lake.":"5c6219fc1d1d","We take a boat to the island.":"be0ed963ba4f","We visit our aunt in York.":"abb0677807d0","We want to win the cup.":"0b8bfa855a2e","We’re excited about the trip!":"cc1f6c73ca05","What a great goal!":"9485ee2441ac","What are you doing tonight?":"1afef2a74670","What size are you?":"3c1c991575fc","What’s the plan for Saturday?":"a0c18c1f7b32","Where is the station?":"a81f40729949","Who won the race?":"990935b57d2f","Why are you sad?":"00de90d984da","You should see a doctor.":"3e029b00bd87","Your jokes make me laugh.":"60f82f2408d3","You’ve got a temperature.":"6c9237d4a55d"};
 /* ===================== Englisch: Sprachausgabe, Satzbau, Hören ===================== */
 const W = v => ({ v, h: v });
-function say(t) {
+/* Sprachausgabe (19.12.2026): Alle festen Texte sind vorab mit Kokoro aufgenommen (Apache-2.0, britische Stimme,
+   Dateien im gemeinsamen Ordner englisch-ton/, Zuordnung TON: Text → Dateiname). Nur was dort fehlt, spricht die
+   Gerätestimme – dann die beste vorhandene englische Stimme, möglichst eine natürliche, auf dem Gerät laufende. */
+const TON_DIR = 'englisch-ton/';
+let TON_AKT = null;
+const sayKey = t => String(t).replace(/\s+/g, ' ').trim();
+const hasTon = t => typeof TON !== 'undefined' && !!TON[sayKey(t)];
+function sayStop() { try { if (TON_AKT) { TON_AKT.pause(); TON_AKT = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* nichts */ } }
+function sayDevice(s) {
   try {
     if (!('speechSynthesis' in window)) return false;
-    const u = new SpeechSynthesisUtterance(t), vs = speechSynthesis.getVoices();
-    u.lang = 'en-GB'; u.rate = 0.85;
-    const v = vs.find(v => /^en[-_]GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)); if (v) u.voice = v;
-    speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    const u = new SpeechSynthesisUtterance(s), vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    const score = v => (/^en[-_]GB/i.test(v.lang) ? 4 : 0) + (/natural|neural|premium|enhanced|siri|serena|daniel|kate/i.test(v.name) ? 3 : 0) + (v.localService ? 2 : 0) - (/compact|eloquence|espeak/i.test(v.name) ? 5 : 0);
+    const v = vs.sort((a, b) => score(b) - score(a))[0];
+    u.lang = v ? v.lang : 'en-GB'; if (v) u.voice = v; u.rate = 0.9;
+    speechSynthesis.speak(u); return true;
   } catch (e) { return false; }
 }
+function say(t) {
+  const s = sayKey(t), f = typeof TON !== 'undefined' && TON[s];
+  sayStop();
+  if (f) {
+    try { const a = new Audio(TON_DIR + f + '.mp3'); TON_AKT = a; const p = a.play(); if (p && p.catch) p.catch(() => { if (TON_AKT === a) sayDevice(s); }); return true; }
+    catch (e) { /* weiter mit der Gerätestimme */ }
+  }
+  return sayDevice(s);
+}
 try { if ('speechSynthesis' in window) speechSynthesis.getVoices(); } catch (e) { /* ohne Sprachausgabe */ }
+const canSay = t => hasTon(t) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 function hear(ctx, words) { words.forEach(w => sbtn(ctx, '🔊 ' + w, () => say(w))); }
 
 /* Satz bauen: Wortkarten der Reihe nach antippen */
@@ -1600,7 +1620,7 @@ Task.mark = o => ctx => {
 Task.listen = o => ctx => {
   const n = o.rounds.length, box = el('div', { class: 'listen' });
   let k = 0, right = 0;
-  if (!('speechSynthesis' in window)) {
+  if (!o.rounds.every(r => r.every(canSay))) {
     box.append(el('p', { class: 'how', text: 'Dieses Gerät hat keine Sprachausgabe. Die Folie lässt sich ohne Wertung überspringen.' }));
     ctx.ui.append(box); ctx.finish(0, T(o.ok), 'info'); return;
   }
@@ -3356,7 +3376,7 @@ const WS_WORDS = [
    Karte je Stufe: 0 Lücke mit deutschem Satz · 1 Satz bauen aus dem Deutschen · 2 Hören und Lücke (ohne Sprachausgabe: Lücke ohne Hilfe) · 3 Wiederholung: Lücke ohne Hilfe.
    Gespeichert wird nur im Tab (sessionStorage), nie dauerhaft. */
 const WS_KEY = 'wortschatz-' + WS_GRADE + '-v1';
-const SPEAK = (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
+const SPEAK = (typeof TON !== 'undefined' && Object.keys(TON).length > 0) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 const IDX = WS_WORDS.map((w, i) => ({ i, th: w[0], word: w[1], en: w[2], de: w[3], alt: w[4] || [], br: w[5] || '' }));
 let LV = {};
 try { LV = JSON.parse(sessionStorage.getItem(WS_KEY) || '{}') || {}; } catch (e) { LV = {}; }
