@@ -1544,18 +1544,38 @@ function meterstabScene(ctx) {
   const fit = () => document.querySelectorAll('.nw').forEach(e => { e.style.fontSize = ''; const p = e.parentElement; if (!p) return; const cs = getComputedStyle(p), w = e.getBoundingClientRect().width, pw = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2; if (w <= pw) return; const r = pw / w; if (r >= .8) e.style.fontSize = Math.floor(r * 98) + '%'; else e.classList.replace('nw', 'nwx'); });
   Task.slots = o => { const plain = !/=/.test(o.html) && !/<br| &nbsp; /.test(o.html), run = _slots(plain ? o : Object.assign({}, o, { html: wrap(o.html) })); return ctx => { const r = run(ctx); requestAnimationFrame(fit); setTimeout(fit, 60); return r; }; };
   window.addEventListener('resize', () => { document.querySelectorAll('.nwx').forEach(e => e.classList.replace('nwx', 'nw')); fit(); }); }
+const TON = {"I have lost my keys!":"3e240968e0b9","It’s a lovely day, isn’t it?":"8f8c7dc7d6b4","It’s a nice dog, isn’t it?":"b9158ffd54a1","It’s cold, isn’t it?":"1add567970af","Surf’s up!. Last summer Ben and his parents went to Cornwall. They stayed in a small hotel near the sea. Ben learned to surf, and on the last day he caught a really big wave! Since then he has wanted to go back. “I’ve already saved fifty pounds for a new surfboard,” he says.":"3e9c68fd85f0","Where are my keys?":"8894de7d6824","Who has seen the wind? Neither I nor you: But when the leaves hang trembling, The wind is passing through. Who has seen the wind? Neither you nor I: But when the trees bow down their heads, The wind is passing by.":"719cb309a490"};
 /* ===================== Englisch: Sprachausgabe, Satzbau, Hören ===================== */
 const W = v => ({ v, h: v });
-function say(t) {
+/* Sprachausgabe (19.12.2026): Alle festen Texte sind vorab mit Kokoro aufgenommen (Apache-2.0, britische Stimme,
+   Dateien im gemeinsamen Ordner englisch-ton/, Zuordnung TON: Text → Dateiname). Nur was dort fehlt, spricht die
+   Gerätestimme – dann die beste vorhandene englische Stimme, möglichst eine natürliche, auf dem Gerät laufende. */
+const TON_DIR = 'englisch-ton/';
+let TON_AKT = null;
+const sayKey = t => String(t).replace(/\s+/g, ' ').trim();
+const hasTon = t => typeof TON !== 'undefined' && !!TON[sayKey(t)];
+function sayStop() { try { if (TON_AKT) { TON_AKT.pause(); TON_AKT = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* nichts */ } }
+function sayDevice(s) {
   try {
     if (!('speechSynthesis' in window)) return false;
-    const u = new SpeechSynthesisUtterance(t), vs = speechSynthesis.getVoices();
-    u.lang = 'en-GB'; u.rate = 0.85;
-    const v = vs.find(v => /^en[-_]GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)); if (v) u.voice = v;
-    speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    const u = new SpeechSynthesisUtterance(s), vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    const score = v => (/^en[-_]GB/i.test(v.lang) ? 4 : 0) + (/natural|neural|premium|enhanced|siri|serena|daniel|kate/i.test(v.name) ? 3 : 0) + (v.localService ? 2 : 0) - (/compact|eloquence|espeak/i.test(v.name) ? 5 : 0);
+    const v = vs.sort((a, b) => score(b) - score(a))[0];
+    u.lang = v ? v.lang : 'en-GB'; if (v) u.voice = v; u.rate = 0.9;
+    speechSynthesis.speak(u); return true;
   } catch (e) { return false; }
 }
+function say(t) {
+  const s = sayKey(t), f = typeof TON !== 'undefined' && TON[s];
+  sayStop();
+  if (f) {
+    try { const a = new Audio(TON_DIR + f + '.mp3'); TON_AKT = a; const p = a.play(); if (p && p.catch) p.catch(() => { if (TON_AKT === a) sayDevice(s); }); return true; }
+    catch (e) { /* weiter mit der Gerätestimme */ }
+  }
+  return sayDevice(s);
+}
 try { if ('speechSynthesis' in window) speechSynthesis.getVoices(); } catch (e) { /* ohne Sprachausgabe */ }
+const canSay = t => hasTon(t) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 function hear(ctx, words) { words.forEach(w => sbtn(ctx, '🔊 ' + w, () => say(w))); }
 
 /* Satz bauen: Wortkarten der Reihe nach antippen */
@@ -1612,7 +1632,7 @@ Task.mark = o => ctx => {
 Task.listen = o => ctx => {
   const n = o.rounds.length, box = el('div', { class: 'listen' });
   let k = 0, right = 0;
-  if (!('speechSynthesis' in window)) {
+  if (!o.rounds.every(r => r.every(canSay))) {
     box.append(el('p', { class: 'how', text: 'Dieses Gerät hat keine Sprachausgabe. Die Folie lässt sich ohne Wertung überspringen.' }));
     ctx.ui.append(box); ctx.finish(0, T(o.ok), 'info'); return;
   }
@@ -4445,7 +4465,7 @@ function showStart() {
   teardown(); S.view = 'start'; renderTop();
   const main = $('#main'); main.innerHTML = ''; window.scrollTo(0, 0);
   cur = { timers: [], objs: [] };
-  const D = {"eye": "Gymnasium · Jahrgangsstufe 6", "zahl": "6", "lead": "Perfekt, Verlaufsform und Zukunft, Steigern und Bedingungen, dazu Reisen in Britannien und die Römer.", "kap": [{"name": "Kommuni­kative Kompe­tenzen", "alt": "Ein Schlüssel", "pic": "<circle cx=\"30\" cy=\"40\" r=\"16\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"40\" r=\"5\" fill=\"#ffc52e\"/><path d=\"M42 50l34 34M62 70l8-8M70 78l8-8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "frage": "Die Tür bleibt zu, der Schlüssel ist weg: „I lost“ oder „I have lost my keys“?", "klein": "Perfekt, Verlaufsform, Zukunft, Steigerung, Relativsätze", "ex": []}, {"name": "Inter­kulturelle Kompe­tenzen", "alt": "Münzen mit Pfundzeichen", "pic": "<ellipse cx=\"40\" cy=\"70\" rx=\"26\" ry=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M14 70v-10M66 70v-10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><ellipse cx=\"40\" cy=\"60\" rx=\"26\" ry=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"62\" cy=\"38\" r=\"22\" fill=\"#0d1630\" stroke=\"var(--acc)\" stroke-width=\"4\"/><text x=\"62\" y=\"47\" text-anchor=\"middle\" style=\"font:700 26px var(--fd);fill:var(--acc)\">£</text>", "frage": "Tee 1,50 £, Scone 2 £, Saft 1,50 £: Was zahlst du im Café?", "klein": "Unterwegs in Großbritannien", "ex": []}, {"name": "Text- und Medien­kompe­tenzen", "alt": "Ein Surfbrett vor einer Welle", "pic": "<path d=\"M8 78q14-10 28 0t28 0t24 0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M30 70C34 40 52 14 70 12c4 14-10 44-30 62z\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M40 70l14-44\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "frage": "Ben will wieder surfen gehen. Wie viel hat er dafür schon gespart?", "klein": "Lesen und Hören", "ex": []}, {"name": "Methodische Kompe­tenzen", "alt": "Ein Wörterbuch", "pic": "<path d=\"M20 14h52a4 4 0 0 1 4 4v66H24a6 6 0 0 1-6-6V18a4 4 0 0 1 2-4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M18 76a6 6 0 0 1 6-6h52\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"48\" y=\"50\" text-anchor=\"middle\" style=\"font:700 22px var(--fd);fill:var(--acc)\">A–Z</text>", "frage": "Was steht im Wörterbuch zuerst: „bread“ oder „butter“?", "klein": "Mit dem Wörterbuch arbeiten", "ex": []}, {"name": "Themen­gebiete", "alt": "Ein Ortsschild", "pic": "<rect x=\"8\" y=\"26\" width=\"80\" height=\"34\" rx=\"4\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"4\"/><path d=\"M30 60v26M66 60v26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"48\" y=\"49\" text-anchor=\"middle\" style=\"font:700 18px var(--fd);fill:currentColor\">…chester</text>", "frage": "Warum enden so viele englische Städte auf „‑chester“?", "klein": "Römer in Britannien, Urlaubsregionen in UK und USA", "ex": []}], "ws": {"href": "wortschatz-6.html", "n": 90, "t": 9}};
+  const D = {"eye": "Gymnasium · Jahrgangsstufe 6", "zahl": "6", "lead": "Perfekt, Verlaufsform und Zukunft, Steigern und Bedingungen, dazu Reisen in Britannien und die Römer.", "kap": [{"name": "Kommuni­kative Kompe­tenzen", "alt": "Ein Schlüssel", "pic": "<circle cx=\"30\" cy=\"40\" r=\"16\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"40\" r=\"5\" fill=\"#ffc52e\"/><path d=\"M42 50l34 34M62 70l8-8M70 78l8-8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "frage": "Die Tür bleibt zu, der Schlüssel ist weg: „I lost“ oder „I have lost my keys“?", "klein": "Perfekt, Verlaufsform, Zukunft, Steigerung, Relativsätze", "ex": []}, {"name": "Inter­kulturelle Kompe­tenzen", "alt": "Münzen mit Pfundzeichen", "pic": "<ellipse cx=\"40\" cy=\"70\" rx=\"26\" ry=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M14 70v-10M66 70v-10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><ellipse cx=\"40\" cy=\"60\" rx=\"26\" ry=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"62\" cy=\"38\" r=\"22\" fill=\"#0d1630\" stroke=\"var(--acc)\" stroke-width=\"4\"/><text x=\"62\" y=\"47\" text-anchor=\"middle\" style=\"font:700 26px var(--fd);fill:var(--acc)\">£</text>", "frage": "Tee 1,50 £, Scone 2 £, Saft 1,50 £: Was zahlst du im Café?", "klein": "Unterwegs in Großbritannien", "ex": []}, {"name": "Text- und Medien­kompe­tenzen", "alt": "Ein Surfbrett vor einer Welle", "pic": "<path d=\"M8 78q14-10 28 0t28 0t24 0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M30 70C34 40 52 14 70 12c4 14-10 44-30 62z\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M40 70l14-44\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "frage": "Ben will wieder surfen gehen. Wie viel hat er dafür schon gespart?", "klein": "Lesen und Hören", "ex": []}, {"name": "Methodische Kompe­tenzen", "alt": "Ein Wörterbuch", "pic": "<path d=\"M20 14h52a4 4 0 0 1 4 4v66H24a6 6 0 0 1-6-6V18a4 4 0 0 1 2-4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M18 76a6 6 0 0 1 6-6h52\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"48\" y=\"50\" text-anchor=\"middle\" style=\"font:700 22px var(--fd);fill:var(--acc)\">A–Z</text>", "frage": "Was steht im Wörterbuch zuerst: „bread“ oder „butter“?", "klein": "Mit dem Wörterbuch arbeiten", "ex": []}, {"name": "Themen­gebiete", "alt": "Ein Ortsschild", "pic": "<rect x=\"8\" y=\"26\" width=\"80\" height=\"34\" rx=\"4\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"4\"/><path d=\"M30 60v26M66 60v26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><text x=\"48\" y=\"49\" text-anchor=\"middle\" style=\"font:700 18px var(--fd);fill:currentColor\">…chester</text>", "frage": "Warum enden so viele englische Städte auf „‑chester“?", "klein": "Römer in Britannien, Urlaubsregionen in UK und USA", "ex": []}], "ws": {"href": "wortschatz-6.html", "n": 90, "t": 9}, "mus": {"href": "museum.html#welt"}};
   const ACC = ['#ff8a4c', '#5aa2ff', '#a58bff', '#ff6f9f', '#5fd17a'];
   const KOLBEN = '<svg class="ks-kb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 15.5h8.8l2 3.6a.6.6 0 0 1-.5.9H6.1a.6.6 0 0 1-.5-.9z" fill="currentColor"/></svg>';
   const GIPFEL = '<svg viewBox="0 0 56 48" aria-hidden="true"><path d="M3 44L22 14L31 27L37 19L53 44Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M22 14V3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M22 3L33 6.5L22 10Z" fill="currentColor"/></svg>';
@@ -4478,10 +4498,11 @@ function showStart() {
     h += '</div>';
   });
   h += '</section>';
-  if (D.exp || D.wg || D.gs || D.ws) {
+  if (D.exp || D.wg || D.gs || D.ws || D.mus) {
     h += '<div class="ks-h2 ks-klein"><b>Außerdem</b></div><section class="ks-plus" aria-label="Zusätze">';
     if (D.exp) h += `<a class="ks-mini ks-ex" href="${D.exp.href}"><b>${KOLBEN}Experimente</b><small>alle ${D.exp.n} auf einen Blick</small><span class="ks-pille">Ansehen</span></a>`;
     if (D.ws) h += `<a class="ks-mini ks-ws" href="${D.ws.href}"><b><svg class="ks-kb" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2" transform="rotate(-8 10 11)"/><rect x="8" y="9" width="14" height="10" rx="2" fill="currentColor"/></svg>Wortschatz üben</b><small>${D.ws.n}&nbsp;Wörter in ${D.ws.t}&nbsp;Themen, immer im ganzen Satz</small><span class="ks-pille">Üben</span></a>`;
+    if (D.mus) h += `<a class="ks-mini ks-ws ks-welt" href="${D.mus.href}"><b><svg class="ks-kb" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c-3 3-3 15 0 18M12 3c3 3 3 15 0 18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Weltreise im Museum</b><small>14 Orte der englischsprachigen Welt in 360°, mit Gesprächen und Aussprache</small><span class="ks-pille">Losfliegen</span></a>`;
     if (D.wg) h += `<a class="ks-mini ks-wg" href="${D.wg.href}"><b><span class="ks-gipfel">${GIPFEL}</span>Weiter gedacht</b><small>über das Grundwissen hinaus · ${D.wg.n}&nbsp;Aufgabenarten</small><span class="ks-pille">Ansehen</span></a>`;
     if (D.gs) h += '<div class="ks-mini ks-gs"><b>Aus der Grundschule</b><small>Jahrgangsstufe 1 bis 4</small><span class="ks-gsl">' + D.gs.map(g => `<a class="ks-pille" href="${g[0]}">${g[1]}</a>`).join('') + '</span></div>';
     h += '</section>';

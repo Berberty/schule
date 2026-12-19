@@ -1532,18 +1532,38 @@ function meterstabScene(ctx) {
   Task.slots = o => { const plain = !/=/.test(o.html) && !/<br| &nbsp; /.test(o.html), run = _slots(plain ? o : Object.assign({}, o, { html: wrap(o.html) })); return ctx => { const r = run(ctx); requestAnimationFrame(fit); setTimeout(fit, 60); return r; }; };
   window.addEventListener('resize', () => { document.querySelectorAll('.nwx').forEach(e => e.classList.replace('nwx', 'nw')); fit(); }); }
 
+const TON = {"A bear is looking for food.":"e37cbd111b27","A maple leaf is on Canada’s flag.":"6c1dc07f6823","Achilles was only weak at his heel.":"c90c6573c85f","Are you interested in art?":"a1b50323ccf5","At 18 you can vote.":"a3cbbfb24722","Bears hunt fish in the river.":"5c574e11df7f","Bikes are good for the environment.":"7c90b0432218","Caesar was killed in 44 BC.":"dcda80e276b9","Can I borrow your bike?":"e1c4279e269b","Can you keep a secret?":"5ca8ed108f42","Canada has long, snowy winters.":"a034c026f3f3","Canada is a huge country.":"cf7643f31b1a","Children have rights too.":"0b1127589c1d","Cycling keeps you fit.":"bb1bcb4cc83b","Dad picks us up at the airport.":"928128ca05c7","Do you play an instrument?":"ba8e9ccb6e2f","Don’t forget your passport!":"97436e915aeb","Don’t touch the paint!":"b5e5b82820b2","Don’t waste water.":"467bec92e051","Eating fruit is healthy.":"44a94d9f39d9","Friends support each other.":"8f5913adc847","Have you ever been abroad?":"a4f5c0927b11","He tried to warn Caesar.":"50a3cc21b902","He’s jealous of his brother.":"13087b7a9408","His wish became a curse.":"28f6d58d91b6","I can’t hear you. It’s too loud.":"346c72ee3897","I can’t see without my glasses.":"0a9aef24fea1","I enjoy reading in the evening.":"7256482977e9","I hate getting up early.":"9e27538c0e97","I promise I’ll be there.":"4422f5d00e31","I trust you.":"3bc353b9c39b","I want to apologize.":"ef9d55ae9e59","I was so embarrassed!":"36a61acf12a7","In a free country you can say what you think.":"2389db3d43b1","In the mountains you can hear an echo.":"222709d5cdd5","I’m a member of the drama club.":"f2f2cc43e412","I’m nervous before tests.":"a2251b783c70","I’m proud of you!":"0d06715637f9","Let’s take the underground.":"5b43a2343909","Many children worked in factories.":"fbfcc832ed0a","My uncle collects stamps.":"fa1e475087d3","Narcissus loved his reflection in the water.":"d1afe1fc3028","Never make a fire in the forest.":"9d2f24e2ea69","Ottawa is the capital of Canada.":"863552b7a538","Our guide speaks French and English.":"34284d13555e","Our luggage is in the car.":"bbed30c739dc","Our street is very noisy.":"43b1d69503bc","Oxford Street is always busy.":"5f0b6c5a3851","Pollution is bad for our health.":"38dafdd2888d","Put it in the bin.":"a09f454d0fe5","Save energy: turn off the light.":"2943c64f73d0","She became a British citizen.":"c8e95fa1c378","She felt lonely at the new school.":"611e3004f77d","She’s good at drawing.":"3c4e4dca0b65","Smoking is bad for you.":"5a7781eb3395","Soldiers were hidden inside the horse.":"1afbbc19cb6b","Something smells good!":"b517f5903acc","Teenagers need a lot of sleep.":"6e32f7f19ad4","The Greeks built a wooden horse.":"b18cb1f370ce","The Prime Minister lives in Downing Street.":"bac88cc26b1d","The Tube is crowded in the morning.":"c5c9a7914c7e","The air in the city is dirty.":"968703407d00","The bridge was built in 1894.":"33841f62037a","The climate is changing.":"d76a0f380163","The election is in May.":"d80301f79aa7","The flag is red and white.":"88e039ee7246","The flight has a delay of two hours.":"f0c4145e212f","The government is in London.":"eb04487dd537","The ice on the lake is thick.":"a6d6713b4396","The journey takes six hours.":"c3fc1f1f4dd9","The lemon tastes sour.":"1cccf1dc8980","The play was performed at the Globe.":"d7c09de554c8","The thief was caught.":"afeba5a45884","There is a lot of traffic today.":"9223e945aa5b","There’s a law against it.":"212c407bac66","This building is very tall.":"3128119db7ce","Troy was taken by a trick.":"c2da593605e5","We booked a room by the sea.":"b50510dc5690","We crossed the border into Canada.":"6c3cf2ba09e7","We must protect the forests.":"819ccc9daa26","We only have one planet.":"52462f43e2fe","We paddled across the lake in a canoe.":"808b4990a948","We recycle bottles and paper.":"013ef30eed1c","We saw a play at the theatre.":"a0d04d6f6d03","We saw all the sights of London.":"c1a65c295ca0","We sometimes argue, but we’re still friends.":"2a617e630949","We went to a great concert.":"7ea6195658e9","When does the train arrive?":"ae596c090835","Wild animals can be dangerous.":"41467997c85f","Wolves live in groups.":"3470342858f7"};
 /* ===================== Englisch: Sprachausgabe, Satzbau, Hören ===================== */
 const W = v => ({ v, h: v });
-function say(t) {
+/* Sprachausgabe (19.12.2026): Alle festen Texte sind vorab mit Kokoro aufgenommen (Apache-2.0, britische Stimme,
+   Dateien im gemeinsamen Ordner englisch-ton/, Zuordnung TON: Text → Dateiname). Nur was dort fehlt, spricht die
+   Gerätestimme – dann die beste vorhandene englische Stimme, möglichst eine natürliche, auf dem Gerät laufende. */
+const TON_DIR = 'englisch-ton/';
+let TON_AKT = null;
+const sayKey = t => String(t).replace(/\s+/g, ' ').trim();
+const hasTon = t => typeof TON !== 'undefined' && !!TON[sayKey(t)];
+function sayStop() { try { if (TON_AKT) { TON_AKT.pause(); TON_AKT = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* nichts */ } }
+function sayDevice(s) {
   try {
     if (!('speechSynthesis' in window)) return false;
-    const u = new SpeechSynthesisUtterance(t), vs = speechSynthesis.getVoices();
-    u.lang = 'en-GB'; u.rate = 0.85;
-    const v = vs.find(v => /^en[-_]GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)); if (v) u.voice = v;
-    speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    const u = new SpeechSynthesisUtterance(s), vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    const score = v => (/^en[-_]GB/i.test(v.lang) ? 4 : 0) + (/natural|neural|premium|enhanced|siri|serena|daniel|kate/i.test(v.name) ? 3 : 0) + (v.localService ? 2 : 0) - (/compact|eloquence|espeak/i.test(v.name) ? 5 : 0);
+    const v = vs.sort((a, b) => score(b) - score(a))[0];
+    u.lang = v ? v.lang : 'en-GB'; if (v) u.voice = v; u.rate = 0.9;
+    speechSynthesis.speak(u); return true;
   } catch (e) { return false; }
 }
+function say(t) {
+  const s = sayKey(t), f = typeof TON !== 'undefined' && TON[s];
+  sayStop();
+  if (f) {
+    try { const a = new Audio(TON_DIR + f + '.mp3'); TON_AKT = a; const p = a.play(); if (p && p.catch) p.catch(() => { if (TON_AKT === a) sayDevice(s); }); return true; }
+    catch (e) { /* weiter mit der Gerätestimme */ }
+  }
+  return sayDevice(s);
+}
 try { if ('speechSynthesis' in window) speechSynthesis.getVoices(); } catch (e) { /* ohne Sprachausgabe */ }
+const canSay = t => hasTon(t) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 function hear(ctx, words) { words.forEach(w => sbtn(ctx, '🔊 ' + w, () => say(w))); }
 
 /* Satz bauen: Wortkarten der Reihe nach antippen */
@@ -1600,7 +1620,7 @@ Task.mark = o => ctx => {
 Task.listen = o => ctx => {
   const n = o.rounds.length, box = el('div', { class: 'listen' });
   let k = 0, right = 0;
-  if (!('speechSynthesis' in window)) {
+  if (!o.rounds.every(r => r.every(canSay))) {
     box.append(el('p', { class: 'how', text: 'Dieses Gerät hat keine Sprachausgabe. Die Folie lässt sich ohne Wertung überspringen.' }));
     ctx.ui.append(box); ctx.finish(0, T(o.ok), 'info'); return;
   }
@@ -3356,7 +3376,7 @@ const WS_WORDS = [
    Karte je Stufe: 0 Lücke mit deutschem Satz · 1 Satz bauen aus dem Deutschen · 2 Hören und Lücke (ohne Sprachausgabe: Lücke ohne Hilfe) · 3 Wiederholung: Lücke ohne Hilfe.
    Gespeichert wird nur im Tab (sessionStorage), nie dauerhaft. */
 const WS_KEY = 'wortschatz-' + WS_GRADE + '-v1';
-const SPEAK = (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
+const SPEAK = (typeof TON !== 'undefined' && Object.keys(TON).length > 0) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 const IDX = WS_WORDS.map((w, i) => ({ i, th: w[0], word: w[1], en: w[2], de: w[3], alt: w[4] || [], br: w[5] || '' }));
 let LV = {};
 try { LV = JSON.parse(sessionStorage.getItem(WS_KEY) || '{}') || {}; } catch (e) { LV = {}; }

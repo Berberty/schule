@@ -1532,18 +1532,38 @@ function meterstabScene(ctx) {
   Task.slots = o => { const plain = !/=/.test(o.html) && !/<br| &nbsp; /.test(o.html), run = _slots(plain ? o : Object.assign({}, o, { html: wrap(o.html) })); return ctx => { const r = run(ctx); requestAnimationFrame(fit); setTimeout(fit, 60); return r; }; };
   window.addEventListener('resize', () => { document.querySelectorAll('.nwx').forEach(e => e.classList.replace('nwx', 'nw')); fit(); }); }
 
+const TON = {"A fairy lives in the forest.":"5363931e5623","Are you ready to order?":"a1ad2675d9d7","Arthur pulled the sword out of the stone.":"e61da8a4ec49","At Easter we look for eggs.":"975dcf9a9948","Ben is shy at first.":"bcde34bf0301","Blow out the candles!":"e39bab10490c","Call me when you get home.":"4fa0dffa119b","Can I ask a question?":"868e4838502b","Can I help you?":"78c3b090df54","Can I see the menu, please?":"25839f2edea0","Can I use your phone?":"2c02edd3265e","Can we have the bill, please?":"5846522a210e","Can you explain it again?":"7ba6500e7157","Can you send me the photo?":"79bb64cba931","Can you take out the rubbish?":"25930678ca45","Dad and I cook pasta.":"2854306e13df","Did you hear the news?":"4bef01f06cb9","Do you know the answer?":"03e7404653b4","Don’t be lazy! Help me!":"92b1935ed80e","Don’t forget your homework!":"6a585de62989","Don’t look at a screen all day.":"311df63f3951","Eat your vegetables!":"607749698840","Follow the path to the lake.":"f37c446160da","He gave the money to the poor.":"a6700e6c479f","I don’t eat meat.":"bb945be9f31c","I feed the cat every morning.":"07630b48d721","I got a good mark in maths.":"dfbe39da7015","I need to charge my phone.":"6501f1ef5c41","I sent you a message.":"426d05e817bb","I wash up after dinner.":"8d273cf1b18c","Ice cream for dessert, please.":"18bcd79d33cb","In the past, people had no electricity.":"02d1aaeb96b4","Is the curry spicy?":"a16dfc78d4e3","It happened in the 11th century.":"c623c2e1dce1","It’s hot and dry in the desert.":"314564b22abf","It’s polite to say thank you.":"386dd0228f6e","It’s very quiet here.":"228bcba42d01","I’m thirsty.":"d3b50b539a7f","Lay the table, please.":"25dc2c41c12d","Let’s decorate the tree.":"2d6b6f6747cd","Look at the timetable.":"9c166246e615","Merry Christmas!":"22eff7bef465","My aunt’s wedding was beautiful.":"5952cd33bb56","My battery is almost empty.":"498ece8cce17","My brother is taller than me.":"035a4fdc440d","My favourite subject is art.":"3baa77c0c6a7","My grandparents live in a small village.":"910914e826f5","My shadow is very long in the evening.":"3ada251ad457","My shoes are dirty.":"efdb87744609","Never tell anyone your password.":"437c685e8f46","Our neighbour has a big dog.":"323c641af60e","Our neighbours are very friendly.":"9fc4788db281","Please be honest with me.":"5cc32513a480","Please tidy your room.":"68357746fea7","Pork comes from pigs.":"ac4638851414","Robin Hood shot an arrow.":"0bcf89ab19c5","Search for it on the internet.":"30f7ea9bbf84","Shakespeare is a famous writer.":"539d89cba21c","Sorry, I’m late!":"2e788d83cb4b","Thank you for the present!":"60d60142bf3f","Thanks for the invitation.":"b340bcb35ae5","That’s very kind of you.":"bb46ba19a77c","The actor forgot his words.":"724658a33955","The battle of Hastings was in 1066.":"994a0f2a0f56","The firefighter was very brave.":"ef2f41e14637","The king lived in a big castle.":"d8900136b508","The knight rode a white horse.":"1a65285f9a5c","The new king wore a golden crown.":"fea9c49bf978","The queen wore a gold crown.":"de86806cb75c","The sign is in English and Welsh.":"9089d11f5be9","The soldier had a sword.":"df76e872c8af","The valley is green.":"4cc7808ba52e","The waiter brings our drinks.":"1bd93dfae8f0","The war lasted for years.":"424460292ffa","There are sheep on the farm.":"7fa8bc930dd6","They whispered through a hole in the wall.":"ce829787e1d5","This castle is 900 years old.":"2803819343bd","This soup is delicious!":"f3cca738a7f6","Wales has a beautiful coast.":"716dd46f3874","We celebrate Christmas with the family.":"89b4b4ac1062","We clean the windows on Saturday.":"7b00d08dea44","We had beef for dinner.":"583f8d7f1778","We have ten guests tonight.":"09016416cd47","We learn ten new words a week.":"3bb15bfa6039","We walk up the hill.":"56544c58966c","We watch the fireworks at midnight.":"273787861bb6","We wear a school uniform.":"85e2d1b095e2","Who invented the telephone?":"4450c87c107d","Your bag is on the floor.":"662a99e77d76","You’re so clever!":"78e73620eb26"};
 /* ===================== Englisch: Sprachausgabe, Satzbau, Hören ===================== */
 const W = v => ({ v, h: v });
-function say(t) {
+/* Sprachausgabe (19.12.2026): Alle festen Texte sind vorab mit Kokoro aufgenommen (Apache-2.0, britische Stimme,
+   Dateien im gemeinsamen Ordner englisch-ton/, Zuordnung TON: Text → Dateiname). Nur was dort fehlt, spricht die
+   Gerätestimme – dann die beste vorhandene englische Stimme, möglichst eine natürliche, auf dem Gerät laufende. */
+const TON_DIR = 'englisch-ton/';
+let TON_AKT = null;
+const sayKey = t => String(t).replace(/\s+/g, ' ').trim();
+const hasTon = t => typeof TON !== 'undefined' && !!TON[sayKey(t)];
+function sayStop() { try { if (TON_AKT) { TON_AKT.pause(); TON_AKT = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* nichts */ } }
+function sayDevice(s) {
   try {
     if (!('speechSynthesis' in window)) return false;
-    const u = new SpeechSynthesisUtterance(t), vs = speechSynthesis.getVoices();
-    u.lang = 'en-GB'; u.rate = 0.85;
-    const v = vs.find(v => /^en[-_]GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)); if (v) u.voice = v;
-    speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    const u = new SpeechSynthesisUtterance(s), vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    const score = v => (/^en[-_]GB/i.test(v.lang) ? 4 : 0) + (/natural|neural|premium|enhanced|siri|serena|daniel|kate/i.test(v.name) ? 3 : 0) + (v.localService ? 2 : 0) - (/compact|eloquence|espeak/i.test(v.name) ? 5 : 0);
+    const v = vs.sort((a, b) => score(b) - score(a))[0];
+    u.lang = v ? v.lang : 'en-GB'; if (v) u.voice = v; u.rate = 0.9;
+    speechSynthesis.speak(u); return true;
   } catch (e) { return false; }
 }
+function say(t) {
+  const s = sayKey(t), f = typeof TON !== 'undefined' && TON[s];
+  sayStop();
+  if (f) {
+    try { const a = new Audio(TON_DIR + f + '.mp3'); TON_AKT = a; const p = a.play(); if (p && p.catch) p.catch(() => { if (TON_AKT === a) sayDevice(s); }); return true; }
+    catch (e) { /* weiter mit der Gerätestimme */ }
+  }
+  return sayDevice(s);
+}
 try { if ('speechSynthesis' in window) speechSynthesis.getVoices(); } catch (e) { /* ohne Sprachausgabe */ }
+const canSay = t => hasTon(t) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 function hear(ctx, words) { words.forEach(w => sbtn(ctx, '🔊 ' + w, () => say(w))); }
 
 /* Satz bauen: Wortkarten der Reihe nach antippen */
@@ -1600,7 +1620,7 @@ Task.mark = o => ctx => {
 Task.listen = o => ctx => {
   const n = o.rounds.length, box = el('div', { class: 'listen' });
   let k = 0, right = 0;
-  if (!('speechSynthesis' in window)) {
+  if (!o.rounds.every(r => r.every(canSay))) {
     box.append(el('p', { class: 'how', text: 'Dieses Gerät hat keine Sprachausgabe. Die Folie lässt sich ohne Wertung überspringen.' }));
     ctx.ui.append(box); ctx.finish(0, T(o.ok), 'info'); return;
   }
@@ -3356,7 +3376,7 @@ const WS_WORDS = [
    Karte je Stufe: 0 Lücke mit deutschem Satz · 1 Satz bauen aus dem Deutschen · 2 Hören und Lücke (ohne Sprachausgabe: Lücke ohne Hilfe) · 3 Wiederholung: Lücke ohne Hilfe.
    Gespeichert wird nur im Tab (sessionStorage), nie dauerhaft. */
 const WS_KEY = 'wortschatz-' + WS_GRADE + '-v1';
-const SPEAK = (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
+const SPEAK = (typeof TON !== 'undefined' && Object.keys(TON).length > 0) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 const IDX = WS_WORDS.map((w, i) => ({ i, th: w[0], word: w[1], en: w[2], de: w[3], alt: w[4] || [], br: w[5] || '' }));
 let LV = {};
 try { LV = JSON.parse(sessionStorage.getItem(WS_KEY) || '{}') || {}; } catch (e) { LV = {}; }
