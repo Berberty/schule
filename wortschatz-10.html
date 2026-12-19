@@ -1532,18 +1532,38 @@ function meterstabScene(ctx) {
   Task.slots = o => { const plain = !/=/.test(o.html) && !/<br| &nbsp; /.test(o.html), run = _slots(plain ? o : Object.assign({}, o, { html: wrap(o.html) })); return ctx => { const r = run(ctx); requestAnimationFrame(fit); setTimeout(fit, 60); return r; }; };
   window.addEventListener('resize', () => { document.querySelectorAll('.nwx').forEach(e => e.classList.replace('nwx', 'nw')); fit(); }); }
 
+const TON = {"A storm is coming.":"d73087ed9770","All people are equal.":"afe04264be6d","Always check the source.":"4dde67804877","Astronauts live in space for months.":"047ced41170a","Be confident in the interview.":"077bb1df5fd1","Can you hear the bagpipes?":"3b1ec977fb26","Can you prove it?":"95d5e5b01c90","Can you quote a line by Shakespeare?":"3b78b4e2c643","Can you translate this poem into German?":"fbbc3a5913dc","Don’t share everything online.":"f41e3ab561f1","Every myth tells us something about people.":"96c590dba545","Fair trade helps farmers.":"9a3338c09e4b","Few people live in the Highlands.":"e6727e089829","Firstly, it is too dangerous.":"df366981f81a","Freedom of speech is important.":"179840f879dc","Good poems outlive their poets.":"13ee3797e5ba","Homer was a Greek poet.":"18f24e565fcd","I can recommend this book.":"986cf671bd1a","I did an internship at a bank.":"4aaac4d7e74f","I don’t like the adverts on TV.":"0a92d4079bd5","I love her Scottish accent.":"ae8b5e16bdbc","I read an article about bees.":"241aee904e6d","I suggest we take the train.":"bb4e67b9c1b5","I wrote a review of the film.":"00c28445744d","In conclusion, I am against it.":"7890754dead2","Is this website reliable?":"14ea5bdc68fc","It’s foggy this morning.":"99a516f1b253","It’s important to listen.":"866c8fb6e0f4","I’m available from July.":"4615ff2a2060","I’m responsible and hard-working.":"c7d8896ce7dd","Let’s compare the two ideas.":"6e67769dd4ce","Malaria is a dangerous disease.":"f571e5a2720b","Martin Luther King gave a famous speech.":"5a1647cf8a4f","Millions of people suffer from hunger.":"6320b628c6f4","My aunt is a scientist.":"10cb0cf9cc17","Odysseus made a long voyage home.":"d4337dd189c9","Old myths inspired many modern writers.":"fc59e98587fd","On the other hand, it’s very expensive.":"e0dbf92db155","One advantage is the price.":"d5023b21e355","Please contact me by email.":"e24e136e2d80","Poverty is a big problem in many countries.":"6c642ea1580f","Protect your privacy online.":"86184b0c71af","Racism hurts people.":"cccbbbf67dd3","Scientists do research on the climate.":"454690423630","Scotland earns money with oil.":"b818c3cdf63f","Send us your CV.":"1a37a15136ac","She gives money to charity.":"a315a2dfcaa8","She’s my favourite singer.":"b46f63f795c0","Slavery ended in the USA in 1865.":"729264a5526c","Social media can influence us.":"2f1849792273","Solar panels turn sunlight into electricity.":"0ed5a1ac5162","Some Scots want independence.":"b9f8f38bc5e3","Thank you for your application.":"8a329926be3c","That rule is unfair.":"d811591c7009","That story is fake.":"f668f7b77a7f","That’s a good point.":"dbce16d1de05","The audience loved the show.":"966b82981c8e","The band is on stage.":"ff6add8a9780","The biggest disadvantage is the noise.":"e813db27563d","The deadline is next Friday.":"aea277585215","The ending is very exciting.":"5fb073faef19","The headline is very short.":"3b6f09c8da54","The lyrics are about love.":"b9472ba3f853","The main character is a girl from Glasgow.":"70685f8f7475","The march was peaceful.":"5ec01c876b37","The refugees found a new home.":"82badcc84a7b","The report says it is safe.":"74a58a1133df","The results were surprising.":"344d7a5a4324","The salary is good.":"7dca3a9e6553","The statue is made of marble.":"bedbbfa15c7a","The weather changes quickly.":"4e02a13a4d7f","The world’s population is growing.":"039b9b875321","There’s a legend about a monster.":"ac0a5395a84c","They fought for their rights.":"537cbf162c9b","They marched to Washington.":"5739cf4af8b5","They recorded the album in London.":"5e1066bc9b0e","This song is on the radio all the time.":"ce309b3aba6d","Thousands joined the protest.":"708bf89eb33c","Ulysses is a famous novel by James Joyce.":"975ed06d3bbd","Vaccines protect us from diseases.":"4260dc785e9c","We all want peace.":"be72e8e52de5","We need a solution.":"04ae7236a314","We should strive to do our best.":"b385b676dcdc","We visited the ruins of an old castle.":"033711d48a9e","We want justice!":"396b5dc9058d","What qualifications do you have?":"593f53c57566","Who discovered penicillin?":"6ee19522228d","Will robots replace teachers?":"12554668f4d4","You can’t convince me.":"0250211dfc91","Your data is valuable.":"080b4c729bfc"};
 /* ===================== Englisch: Sprachausgabe, Satzbau, Hören ===================== */
 const W = v => ({ v, h: v });
-function say(t) {
+/* Sprachausgabe (19.12.2026): Alle festen Texte sind vorab mit Kokoro aufgenommen (Apache-2.0, britische Stimme,
+   Dateien im gemeinsamen Ordner englisch-ton/, Zuordnung TON: Text → Dateiname). Nur was dort fehlt, spricht die
+   Gerätestimme – dann die beste vorhandene englische Stimme, möglichst eine natürliche, auf dem Gerät laufende. */
+const TON_DIR = 'englisch-ton/';
+let TON_AKT = null;
+const sayKey = t => String(t).replace(/\s+/g, ' ').trim();
+const hasTon = t => typeof TON !== 'undefined' && !!TON[sayKey(t)];
+function sayStop() { try { if (TON_AKT) { TON_AKT.pause(); TON_AKT = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* nichts */ } }
+function sayDevice(s) {
   try {
     if (!('speechSynthesis' in window)) return false;
-    const u = new SpeechSynthesisUtterance(t), vs = speechSynthesis.getVoices();
-    u.lang = 'en-GB'; u.rate = 0.85;
-    const v = vs.find(v => /^en[-_]GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)); if (v) u.voice = v;
-    speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    const u = new SpeechSynthesisUtterance(s), vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    const score = v => (/^en[-_]GB/i.test(v.lang) ? 4 : 0) + (/natural|neural|premium|enhanced|siri|serena|daniel|kate/i.test(v.name) ? 3 : 0) + (v.localService ? 2 : 0) - (/compact|eloquence|espeak/i.test(v.name) ? 5 : 0);
+    const v = vs.sort((a, b) => score(b) - score(a))[0];
+    u.lang = v ? v.lang : 'en-GB'; if (v) u.voice = v; u.rate = 0.9;
+    speechSynthesis.speak(u); return true;
   } catch (e) { return false; }
 }
+function say(t) {
+  const s = sayKey(t), f = typeof TON !== 'undefined' && TON[s];
+  sayStop();
+  if (f) {
+    try { const a = new Audio(TON_DIR + f + '.mp3'); TON_AKT = a; const p = a.play(); if (p && p.catch) p.catch(() => { if (TON_AKT === a) sayDevice(s); }); return true; }
+    catch (e) { /* weiter mit der Gerätestimme */ }
+  }
+  return sayDevice(s);
+}
 try { if ('speechSynthesis' in window) speechSynthesis.getVoices(); } catch (e) { /* ohne Sprachausgabe */ }
+const canSay = t => hasTon(t) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 function hear(ctx, words) { words.forEach(w => sbtn(ctx, '🔊 ' + w, () => say(w))); }
 
 /* Satz bauen: Wortkarten der Reihe nach antippen */
@@ -1600,7 +1620,7 @@ Task.mark = o => ctx => {
 Task.listen = o => ctx => {
   const n = o.rounds.length, box = el('div', { class: 'listen' });
   let k = 0, right = 0;
-  if (!('speechSynthesis' in window)) {
+  if (!o.rounds.every(r => r.every(canSay))) {
     box.append(el('p', { class: 'how', text: 'Dieses Gerät hat keine Sprachausgabe. Die Folie lässt sich ohne Wertung überspringen.' }));
     ctx.ui.append(box); ctx.finish(0, T(o.ok), 'info'); return;
   }
@@ -3356,7 +3376,7 @@ const WS_WORDS = [
    Karte je Stufe: 0 Lücke mit deutschem Satz · 1 Satz bauen aus dem Deutschen · 2 Hören und Lücke (ohne Sprachausgabe: Lücke ohne Hilfe) · 3 Wiederholung: Lücke ohne Hilfe.
    Gespeichert wird nur im Tab (sessionStorage), nie dauerhaft. */
 const WS_KEY = 'wortschatz-' + WS_GRADE + '-v1';
-const SPEAK = (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
+const SPEAK = (typeof TON !== 'undefined' && Object.keys(TON).length > 0) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 const IDX = WS_WORDS.map((w, i) => ({ i, th: w[0], word: w[1], en: w[2], de: w[3], alt: w[4] || [], br: w[5] || '' }));
 let LV = {};
 try { LV = JSON.parse(sessionStorage.getItem(WS_KEY) || '{}') || {}; } catch (e) { LV = {}; }

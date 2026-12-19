@@ -1544,18 +1544,38 @@ function meterstabScene(ctx) {
   const fit = () => document.querySelectorAll('.nw').forEach(e => { e.style.fontSize = ''; const p = e.parentElement; if (!p) return; const cs = getComputedStyle(p), w = e.getBoundingClientRect().width, pw = p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2; if (w <= pw) return; const r = pw / w; if (r >= .8) e.style.fontSize = Math.floor(r * 98) + '%'; else e.classList.replace('nw', 'nwx'); });
   Task.slots = o => { const plain = !/=/.test(o.html) && !/<br| &nbsp; /.test(o.html), run = _slots(plain ? o : Object.assign({}, o, { html: wrap(o.html) })); return ctx => { const r = run(ctx); requestAnimationFrame(fit); setTimeout(fit, 60); return r; }; };
   window.addEventListener('resize', () => { document.querySelectorAll('.nwx').forEach(e => e.classList.replace('nwx', 'nw')); fit(); }); }
+const TON = {"For oft, when on my couch I lie In vacant or in pensive mood, They flash upon that inward eye Which is the bliss of solitude; And then my heart with pleasure fills, And dances with the daffodils.":"3905ce4b0745","Hi from Sydney!. I’ve been here for three weeks now, and I love it! My host family lives near Bondi Beach, so I go swimming before school. At first I used to get lost on the buses, but now I know my way around. Yesterday my host mum asked me if I wanted to stay for another month. Guess what I said! Love, Lena":"6a4e84181248","I used to play football.":"a4f3e26232bb","I wandered lonely as a cloud That floats on high o’er vales and hills, When all at once I saw a crowd, A host, of golden daffodils; Beside the lake, beneath the trees, Fluttering and dancing in the breeze.":"58610b62801a","I’m tired.":"168c130a2246"};
 /* ===================== Englisch: Sprachausgabe, Satzbau, Hören ===================== */
 const W = v => ({ v, h: v });
-function say(t) {
+/* Sprachausgabe (19.12.2026): Alle festen Texte sind vorab mit Kokoro aufgenommen (Apache-2.0, britische Stimme,
+   Dateien im gemeinsamen Ordner englisch-ton/, Zuordnung TON: Text → Dateiname). Nur was dort fehlt, spricht die
+   Gerätestimme – dann die beste vorhandene englische Stimme, möglichst eine natürliche, auf dem Gerät laufende. */
+const TON_DIR = 'englisch-ton/';
+let TON_AKT = null;
+const sayKey = t => String(t).replace(/\s+/g, ' ').trim();
+const hasTon = t => typeof TON !== 'undefined' && !!TON[sayKey(t)];
+function sayStop() { try { if (TON_AKT) { TON_AKT.pause(); TON_AKT = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* nichts */ } }
+function sayDevice(s) {
   try {
     if (!('speechSynthesis' in window)) return false;
-    const u = new SpeechSynthesisUtterance(t), vs = speechSynthesis.getVoices();
-    u.lang = 'en-GB'; u.rate = 0.85;
-    const v = vs.find(v => /^en[-_]GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)); if (v) u.voice = v;
-    speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    const u = new SpeechSynthesisUtterance(s), vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    const score = v => (/^en[-_]GB/i.test(v.lang) ? 4 : 0) + (/natural|neural|premium|enhanced|siri|serena|daniel|kate/i.test(v.name) ? 3 : 0) + (v.localService ? 2 : 0) - (/compact|eloquence|espeak/i.test(v.name) ? 5 : 0);
+    const v = vs.sort((a, b) => score(b) - score(a))[0];
+    u.lang = v ? v.lang : 'en-GB'; if (v) u.voice = v; u.rate = 0.9;
+    speechSynthesis.speak(u); return true;
   } catch (e) { return false; }
 }
+function say(t) {
+  const s = sayKey(t), f = typeof TON !== 'undefined' && TON[s];
+  sayStop();
+  if (f) {
+    try { const a = new Audio(TON_DIR + f + '.mp3'); TON_AKT = a; const p = a.play(); if (p && p.catch) p.catch(() => { if (TON_AKT === a) sayDevice(s); }); return true; }
+    catch (e) { /* weiter mit der Gerätestimme */ }
+  }
+  return sayDevice(s);
+}
 try { if ('speechSynthesis' in window) speechSynthesis.getVoices(); } catch (e) { /* ohne Sprachausgabe */ }
+const canSay = t => hasTon(t) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
 function hear(ctx, words) { words.forEach(w => sbtn(ctx, '🔊 ' + w, () => say(w))); }
 
 /* Satz bauen: Wortkarten der Reihe nach antippen */
@@ -1612,7 +1632,7 @@ Task.mark = o => ctx => {
 Task.listen = o => ctx => {
   const n = o.rounds.length, box = el('div', { class: 'listen' });
   let k = 0, right = 0;
-  if (!('speechSynthesis' in window)) {
+  if (!o.rounds.every(r => r.every(canSay))) {
     box.append(el('p', { class: 'how', text: 'Dieses Gerät hat keine Sprachausgabe. Die Folie lässt sich ohne Wertung überspringen.' }));
     ctx.ui.append(box); ctx.finish(0, T(o.ok), 'info'); return;
   }
@@ -4348,7 +4368,7 @@ function showStart() {
   teardown(); S.view = 'start'; renderTop();
   const main = $('#main'); main.innerHTML = ''; window.scrollTo(0, 0);
   cur = { timers: [], objs: [] };
-  const D = {"eye": "Gymnasium · Jahrgangsstufe 9", "zahl": "9", "lead": "Partizipien, alle Zeiten und die indirekte Rede, dazu Bewerbung, Schule und Australien.", "kap": [{"name": "Kommuni­kative Kompe­tenzen", "alt": "Ein Tennisschläger mit Ball", "pic": "<ellipse cx=\"44\" cy=\"36\" rx=\"22\" ry=\"27\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" transform=\"rotate(-30 44 36)\"/><path d=\"M34 22l22 26M28 34l22 24M44 16l18 22\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M58 60l20 24\" stroke=\"currentColor\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"22\" r=\"7\" fill=\"#ffc52e\"/>", "frage": "„I used to play tennis.“ Spielt die Person heute noch Tennis?", "klein": "Relativsätze, Partizipien, Zeiten, indirekte Rede", "ex": []}, {"name": "Inter­kulturelle Kompe­tenzen", "alt": "Ein Namensschild", "pic": "<rect x=\"8\" y=\"24\" width=\"80\" height=\"52\" rx=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"8\" y=\"24\" width=\"80\" height=\"18\" rx=\"6\" fill=\"var(--acc)\"/><text x=\"48\" y=\"38\" text-anchor=\"middle\" style=\"font:700 13px var(--fd);fill:#0a1126\">HELLO</text><path d=\"M22 60h52\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>", "frage": "Im Vorstellungsgespräch heißt es „Tell me about yourself.“ Was sagst du?", "klein": "Bewerbungsgespräch, Lebenslauf", "ex": []}, {"name": "Text- und Medien­kompe­tenzen", "alt": "Eine Postkarte mit Briefmarke", "pic": "<rect x=\"8\" y=\"22\" width=\"80\" height=\"52\" rx=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M48 30v36M14 40h26M14 50h26M14 60h18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"60\" y=\"30\" width=\"20\" height=\"22\" rx=\"2\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M56 58h24M56 66h24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "frage": "Lena schreibt aus Sydney: „I love it!“ Wie erzählst du das weiter?", "klein": "Lesen und Hören: eine Postkarte", "ex": []}, {"name": "Methodische Kompe­tenzen", "alt": "Ein Schraubenzieher", "pic": "<path d=\"M16 80l14-14\" stroke=\"var(--acc)\" stroke-width=\"12\" stroke-linecap=\"round\"/><path d=\"M30 66l40-40M70 26l10-6-4 10z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "frage": "Dir fällt „Schraubenzieher“ nicht ein. Wie hilfst du dir?", "klein": "Umschreiben", "ex": []}, {"name": "Themen­gebiete", "alt": "Ein Kalenderblatt Dezember mit Sonne", "pic": "<rect x=\"12\" y=\"18\" width=\"62\" height=\"66\" rx=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"12\" y=\"18\" width=\"62\" height=\"18\" rx=\"5\" fill=\"var(--acc)\"/><text x=\"43\" y=\"32\" text-anchor=\"middle\" style=\"font:700 13px var(--fd);fill:#0a1126\">DEC</text><text x=\"43\" y=\"66\" text-anchor=\"middle\" style=\"font:700 22px var(--fd);fill:currentColor\">24</text><circle cx=\"78\" cy=\"22\" r=\"10\" fill=\"#ffc52e\"/>", "frage": "Warum ist in Australien im Dezember Sommer?", "klein": "Australien, Schule und Beruf", "ex": []}], "ws": {"href": "wortschatz-9.html", "n": 90, "t": 9}};
+  const D = {"eye": "Gymnasium · Jahrgangsstufe 9", "zahl": "9", "lead": "Partizipien, alle Zeiten und die indirekte Rede, dazu Bewerbung, Schule und Australien.", "kap": [{"name": "Kommuni­kative Kompe­tenzen", "alt": "Ein Tennisschläger mit Ball", "pic": "<ellipse cx=\"44\" cy=\"36\" rx=\"22\" ry=\"27\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" transform=\"rotate(-30 44 36)\"/><path d=\"M34 22l22 26M28 34l22 24M44 16l18 22\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M58 60l20 24\" stroke=\"currentColor\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"78\" cy=\"22\" r=\"7\" fill=\"#ffc52e\"/>", "frage": "„I used to play tennis.“ Spielt die Person heute noch Tennis?", "klein": "Relativsätze, Partizipien, Zeiten, indirekte Rede", "ex": []}, {"name": "Inter­kulturelle Kompe­tenzen", "alt": "Ein Namensschild", "pic": "<rect x=\"8\" y=\"24\" width=\"80\" height=\"52\" rx=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"8\" y=\"24\" width=\"80\" height=\"18\" rx=\"6\" fill=\"var(--acc)\"/><text x=\"48\" y=\"38\" text-anchor=\"middle\" style=\"font:700 13px var(--fd);fill:#0a1126\">HELLO</text><path d=\"M22 60h52\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\"/>", "frage": "Im Vorstellungsgespräch heißt es „Tell me about yourself.“ Was sagst du?", "klein": "Bewerbungsgespräch, Lebenslauf", "ex": []}, {"name": "Text- und Medien­kompe­tenzen", "alt": "Eine Postkarte mit Briefmarke", "pic": "<rect x=\"8\" y=\"22\" width=\"80\" height=\"52\" rx=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M48 30v36M14 40h26M14 50h26M14 60h18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"60\" y=\"30\" width=\"20\" height=\"22\" rx=\"2\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M56 58h24M56 66h24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "frage": "Lena schreibt aus Sydney: „I love it!“ Wie erzählst du das weiter?", "klein": "Lesen und Hören: eine Postkarte", "ex": []}, {"name": "Methodische Kompe­tenzen", "alt": "Ein Schraubenzieher", "pic": "<path d=\"M16 80l14-14\" stroke=\"var(--acc)\" stroke-width=\"12\" stroke-linecap=\"round\"/><path d=\"M30 66l40-40M70 26l10-6-4 10z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "frage": "Dir fällt „Schraubenzieher“ nicht ein. Wie hilfst du dir?", "klein": "Umschreiben", "ex": []}, {"name": "Themen­gebiete", "alt": "Ein Kalenderblatt Dezember mit Sonne", "pic": "<rect x=\"12\" y=\"18\" width=\"62\" height=\"66\" rx=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"12\" y=\"18\" width=\"62\" height=\"18\" rx=\"5\" fill=\"var(--acc)\"/><text x=\"43\" y=\"32\" text-anchor=\"middle\" style=\"font:700 13px var(--fd);fill:#0a1126\">DEC</text><text x=\"43\" y=\"66\" text-anchor=\"middle\" style=\"font:700 22px var(--fd);fill:currentColor\">24</text><circle cx=\"78\" cy=\"22\" r=\"10\" fill=\"#ffc52e\"/>", "frage": "Warum ist in Australien im Dezember Sommer?", "klein": "Australien, Schule und Beruf", "ex": []}], "ws": {"href": "wortschatz-9.html", "n": 90, "t": 9}, "mus": {"href": "museum.html#welt"}};
   const ACC = ['#ff8a4c', '#5aa2ff', '#a58bff', '#ff6f9f', '#5fd17a'];
   const KOLBEN = '<svg class="ks-kb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.2L4.6 18.6A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.4-2.4L14 9.2V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 15.5h8.8l2 3.6a.6.6 0 0 1-.5.9H6.1a.6.6 0 0 1-.5-.9z" fill="currentColor"/></svg>';
   const GIPFEL = '<svg viewBox="0 0 56 48" aria-hidden="true"><path d="M3 44L22 14L31 27L37 19L53 44Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M22 14V3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M22 3L33 6.5L22 10Z" fill="currentColor"/></svg>';
@@ -4381,10 +4401,11 @@ function showStart() {
     h += '</div>';
   });
   h += '</section>';
-  if (D.exp || D.wg || D.gs || D.ws) {
+  if (D.exp || D.wg || D.gs || D.ws || D.mus) {
     h += '<div class="ks-h2 ks-klein"><b>Außerdem</b></div><section class="ks-plus" aria-label="Zusätze">';
     if (D.exp) h += `<a class="ks-mini ks-ex" href="${D.exp.href}"><b>${KOLBEN}Experimente</b><small>alle ${D.exp.n} auf einen Blick</small><span class="ks-pille">Ansehen</span></a>`;
     if (D.ws) h += `<a class="ks-mini ks-ws" href="${D.ws.href}"><b><svg class="ks-kb" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2" transform="rotate(-8 10 11)"/><rect x="8" y="9" width="14" height="10" rx="2" fill="currentColor"/></svg>Wortschatz üben</b><small>${D.ws.n}&nbsp;Wörter in ${D.ws.t}&nbsp;Themen, immer im ganzen Satz</small><span class="ks-pille">Üben</span></a>`;
+    if (D.mus) h += `<a class="ks-mini ks-ws ks-welt" href="${D.mus.href}"><b><svg class="ks-kb" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c-3 3-3 15 0 18M12 3c3 3 3 15 0 18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Weltreise im Museum</b><small>14 Orte der englischsprachigen Welt in 360°, mit Gesprächen und Aussprache</small><span class="ks-pille">Losfliegen</span></a>`;
     if (D.wg) h += `<a class="ks-mini ks-wg" href="${D.wg.href}"><b><span class="ks-gipfel">${GIPFEL}</span>Weiter gedacht</b><small>über das Grundwissen hinaus · ${D.wg.n}&nbsp;Aufgabenarten</small><span class="ks-pille">Ansehen</span></a>`;
     if (D.gs) h += '<div class="ks-mini ks-gs"><b>Aus der Grundschule</b><small>Jahrgangsstufe 1 bis 4</small><span class="ks-gsl">' + D.gs.map(g => `<a class="ks-pille" href="${g[0]}">${g[1]}</a>`).join('') + '</span></div>';
     h += '</section>';
