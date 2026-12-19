@@ -298,7 +298,9 @@ table.bt td:last-child{font-weight:600}
 'use strict';
 /* ---------- Experimente Mathematik: Rahmen wie experimente-physik-8.html ---------- */
 const $ = (s, r = document) => r.querySelector(s);
-const M = h => `<span class="m">${h}</span>`;
+/* Einfache Brüche (Zähler eine Zahl, Nenner Zahl oder ein Buchstabe) stehen mit Bruchstrich; FR(z, n) setzt jeden anderen Bruch */
+const FR = (z, n) => `<span class="fr"><span>${z}</span><span>${n}</span></span>`;
+const M = h => `<span class="m">${String(h).replace(/(^|[\s(=·+−≈])(\d+)\/(\d+|[a-zA-Z])(?=$|[\s)=·+−≈,.;<])/g, (m, v, z, n) => v + FR(z, n))}</span>`;
 const NB = '&#8239;';
 /* Zahl mit Dezimalkomma, höchstens n Nachkommastellen; große Zahlen gegliedert */
 const D = (v, n = 2) => { const r = Math.round(v * Math.pow(10, n)) / Math.pow(10, n); const [g, k] = String(Math.abs(r)).split('.'); return (r < 0 ? '−' : '') + (g.length > 4 ? g.replace(/\B(?=(\d{3})+(?!\d))/g, NB) : g) + (k ? ',' + k : ''); };
@@ -658,17 +660,19 @@ const SECHS = { teile: [['1', '60 Durchgänge', '60 Durchgänge'], ['2', '600 Du
   punkt: st => ({ X: st.x, Y: Math.round((WS[st.c].h[st.x] || 0) / WS[st.c].n * 1000) / 10 }),
   szene: (st, p) => { const w = WS[st.c], k = st.x, g = 16; let s = '';
     /* echte Würfel: zuerst Würfe ohne Sechs (wechselnde Augenzahlen), dann die Sechs mit gelbem Rahmen */
+    let da = 0; for (const j in w.h) if (+j >= k) da += w.h[j];   /* so viele Durchgänge sind beim k-ten Wurf noch dabei */
+    const tr = w.h[k] || 0;
     s += MBESCHR(14 + g / 2, 84, 30, 66, 'Spielwürfel');
     for (let i = 0; i < k; i++) { const x = 14 + i * 19.6, y = 84, six = i === k - 1, n = six ? 6 : 1 + (i * 3 + 2) % 5; s += MWUERFEL(x, y, g, n) + (six ? `<rect x="${(x - 2.5).toFixed(1)}" y="${y - 2.5}" width="${g + 5}" height="${g + 5}" rx="4.5" fill="none" stroke="${CY}" stroke-width="2"/>` : ''); }
-    s += TX(14, 128, k === 1 ? 'Die Sechs fällt gleich im ersten Wurf.' : `${k - 1} ${k === 2 ? 'Wurf' : 'Würfe'} ohne Sechs, dann die Sechs.`, 'start', 'currentColor', 11) + TX(14, 146, `Längste Wartezeit in dieser Reihe: ${w.mx} Würfe.`, 'start', 'currentColor', 11);
-    s += ANZ(14, 30, 130, `${w.h[k] || 0} von ${w.n}`, 'so oft kam das vor') + ANZ(166, 30, 140, `${D(w.m, 2)} Würfe`, 'Mittelwert aller Wartezeiten');
-    return SZ(s, 320, 186, `Erste Sechs im ${k}. Wurf: ${w.h[k] || 0} von ${w.n} Durchgängen`, 'Eine Reihe von Würfeln: zuerst Würfe ohne Sechs, am Ende die Sechs'); },
+    s += TX(14, 126, k === 1 ? 'Die Sechs fällt gleich im ersten Wurf.' : `${k - 1} ${k === 2 ? 'Wurf' : 'Würfe'} ohne Sechs, dann die Sechs.`, 'start', 'currentColor', 11) + TX(14, 143, `Mittelwert aller Wartezeiten: ${D(w.m, 2)} Würfe`, 'start', CG, 11) + TX(14, 160, `Längste Wartezeit in dieser Reihe: ${w.mx} Würfe`, 'start', 'currentColor', 11);
+    s += ANZ(10, 30, 140, `${da} von ${w.n}`, `noch dabei beim ${k}. Wurf`) + ANZ(166, 30, 144, da ? `${tr} von ${da}` : '–', da ? `davon jetzt die Sechs (${D(tr / da * 100, 0)} %)` : 'davon jetzt die Sechs');
+    return SZ(s, 320, 200, `Erste Sechs im ${k}. Wurf: ${tr} von ${w.n} Durchgängen`, 'Eine Reihe von Würfeln: zuerst Würfe ohne Sechs, am Ende die Sechs. Darüber steht, wie viele Durchgänge bei diesem Wurf noch dabei sind und in wie vielen davon jetzt die Sechs fällt.'); },
   dia: { kopf: 'Anteil über der Wartezeit', titel: 'Anteil der Durchgänge über der Zahl der Würfe bis zur ersten Sechs', xmax: 15, xt: 3, ymax: 25, yt: 5 }, fit: { 1: { art: 'linie' }, 2: { art: 'linie' } },
   minText: 'Für die Auswertung brauchst du je Versuchsreihe die Anteile von mindestens acht Wartezeiten.',
   fragen: [
-    { q: 'Welche Wartezeit kommt am häufigsten vor?', opt: [['Ein Wurf: Die Sechs fällt sofort.', null], ['Sechs Würfe.', 'Sechs ist der Mittelwert, nicht der häufigste Wert. Vergleiche die Anteile in deiner Tabelle.'], ['Drei oder vier Würfe.', 'Vergleiche die Anteile in deiner Tabelle: Wo steht der größte?']], ok: 'Jede längere Wartezeit setzt voraus, dass vorher keine Sechs fiel. Deshalb ist die kürzeste immer die wahrscheinlichste, obwohl man im Mittel viel länger wartet.' },
-    { q: 'Wie groß ist die Wahrscheinlichkeit, dass die erste Sechs genau im zweiten Wurf fällt?', opt: [[M('5/6 · 1/6 ≈ 13,9 %'), null], [M('1/6 ≈ 16,7 %'), 'Das gilt für den ersten Wurf. Für den zweiten darf im ersten keine Sechs gefallen sein.'], [M('2/6 ≈ 33,3 %'), 'Wahrscheinlichkeiten entlang eines Pfades werden multipliziert, nicht addiert.']], ok: `Allgemein ist ${M('P(X = k) = (5/6)<sup>k − 1</sup> · 1/6')}. Jeder Anteil ist fünf Sechstel des vorigen.` },
-    { q: 'Wie viele Würfe braucht man im Mittel bis zur ersten Sechs? Gesucht ist der Erwartungswert.', num: 6, tol: 0.01, unit: 'Würfe', tip: 'Sieh auf den Mittelwert der 600 Durchgänge in der Anzeige: Er liegt nahe bei einer ganzen Zahl.', ok: `${M('E(X) = 1 : 1/6 = 6')}. Der Erwartungswert liegt weit über dem häufigsten Wert, weil einzelne sehr lange Wartezeiten den Mittelwert nach oben ziehen.`, no: [[1, 'Ein Wurf ist der häufigste Wert. Gefragt ist der Mittelwert auf lange Sicht.'], [3.5, '3,5 ist der Erwartungswert der Augenzahl. Gefragt ist die mittlere Zahl der Würfe.']] },
+    { q: 'Welche Wartezeit kommt am häufigsten vor?', opt: [['Ein Wurf: Die Sechs fällt sofort.', null], ['Sechs Würfe.', 'Sechs ist der Mittelwert, nicht der häufigste Wert. Vergleiche die Anteile in deiner Tabelle.'], ['Drei oder vier Würfe.', 'Vergleiche die Anteile in deiner Tabelle: Wo steht der größte?']], ok: 'Beim ersten Wurf sind alle Durchgänge dabei, beim zweiten nur noch etwa fünf Sechstel, dann immer weniger. Jedes Mal fällt bei etwa einem Sechstel davon die Sechs. Deshalb ist die kürzeste Wartezeit die häufigste. Der Mittelwert liegt trotzdem bei sechs Würfen, weil einige Durchgänge sehr lange dauern.' },
+    { q: 'Wie groß ist die Wahrscheinlichkeit, dass die erste Sechs genau im zweiten Wurf fällt?', opt: [[M('5/6 · 1/6 ≈ 13,9 %'), null], [M('1/6 ≈ 16,7 %'), 'Das gilt für den ersten Wurf. Zum zweiten Wurf kommt es nur, wenn im ersten keine Sechs fiel.'], [M('2/6 ≈ 33,3 %'), 'Wahrscheinlichkeiten entlang eines Pfades werden multipliziert, nicht addiert.']], ok: `Erst keine Sechs, dann die Sechs: ${M('5/6 · 1/6')}. Allgemein ist ${M('P(X = k) = (5/6)<sup>k − 1</sup> · 1/6')}. Jeder Anteil ist fünf Sechstel des vorigen.` },
+    { q: 'Wie viele Würfe braucht man im Mittel bis zur ersten Sechs? Gesucht ist der Erwartungswert.', num: 6, tol: 0.01, unit: 'Würfe', tip: 'Sieh auf den Mittelwert der 600 Durchgänge im Bild: Er liegt nahe bei einer ganzen Zahl.', ok: `Im Mittel fällt die Sechs bei jedem sechsten Wurf: ${M('E(X) = 6')}, der Kehrwert von ${M('1/6')}. Der Erwartungswert liegt weit über dem häufigsten Wert, weil einzelne sehr lange Wartezeiten den Mittelwert nach oben ziehen.`, no: [[1, 'Ein Wurf ist der häufigste Wert. Gefragt ist der Mittelwert auf lange Sicht.'], [3.5, '3,5 ist der Erwartungswert der Augenzahl. Gefragt ist die mittlere Zahl der Würfe.']] },
     { q: 'Wie groß ist die Wahrscheinlichkeit, nach sechs Würfen noch keine Sechs zu haben? Gib sie in Prozent an.', num: 33.5, tol: 0.6, unit: '%', tip: `Sechsmal hintereinander keine Sechs: ${M('(5/6)<sup>6</sup>')}.`, ok: `${M('(5/6)<sup>6</sup> ≈ 0,335')}. In einem Drittel aller Fälle wartet man also länger als den Erwartungswert. Wer nach sechs Würfen „jetzt muss sie kommen“ denkt, irrt: Der Würfel hat kein Gedächtnis.`, no: [[0, 'Sicher ist die Sechs nach sechs Würfen keineswegs. Rechne mit dem Gegenereignis in jedem Wurf.'], [16.7, 'Das ist die Wahrscheinlichkeit für eine Sechs in einem einzelnen Wurf.']] },
   ],
   echt: { intro: 'Ein Würfel und eine Strichliste genügen.', mat: ['einen Würfel', 'Papier und Stift für eine Strichliste'],
@@ -712,8 +716,8 @@ const DIAG = { teile: [['Q', 'Quader']], min: 5,
 
 LABS.push(
   { id: 'sechs', titel: 'Warten auf die Sechs', frage: 'Wie lange muss man im Mittel würfeln, bis die erste Sechs fällt?', lb: 'Lernbereich 3 · Zufallsgrößen', cfg: SECHS,
-    wozu: 'Wie lange hält ein Bauteil, bis es ausfällt? Wie viele Anrufe braucht es bis zum ersten Abschluss? Wartezeiten bis zum ersten Treffer sind Zufallsgrößen mit einer eigentümlichen Verteilung: Der häufigste Wert und der Erwartungswert liegen weit auseinander.',
-    los: ['Wähle eine Versuchsreihe und stelle mit dem Regler eine Wartezeit ein.', 'Lies ab, in wie vielen Durchgängen genau diese Wartezeit vorkam, und trage den Anteil ein.', 'Miss mindestens acht Wartezeiten, dann dasselbe mit der anderen Versuchsreihe.'],
+    wozu: 'Wie lange hält ein Bauteil, bis es ausfällt? Wie viele Anrufe braucht es bis zum ersten Abschluss? Wartezeiten bis zum ersten Treffer haben eine überraschende Eigenschaft: Der häufigste Wert und der Mittelwert liegen weit auseinander.',
+    los: ['Wähle eine Versuchsreihe und stelle mit dem Regler eine Wartezeit ein.', 'Das Bild zeigt, wie viele Durchgänge bei diesem Wurf noch dabei sind und in wie vielen davon jetzt die Sechs fällt. Trage den Messwert ein.', 'Miss mindestens acht Wartezeiten, dann dasselbe mit der anderen Versuchsreihe.'],
     dahinter: `Die Zufallsgröße ${M('X')} zählt die Würfe bis zur ersten Sechs. Es gilt ${M('P(X = k) = (5/6)<sup>k − 1</sup> · 1/6')}: erst ${M('k − 1')} Würfe ohne Sechs, dann die Sechs. Der Erwartungswert ist ${M('E(X) = 6')}, der Kehrwert der Trefferwahrscheinlichkeit. Die Würfe am Bildschirm sind einmal ausgelost und bei jedem Besuch dieselben.` },
   { id: 'diag', titel: 'Wann stehen die Diagonalen senkrecht?', frage: 'Unter welchem Winkel schneiden sich die Raumdiagonalen eines Quaders?', lb: 'Lernbereich 4 · Vektoren: Skalarprodukt', cfg: DIAG,
     wozu: 'Winkel im Raum lassen sich schlecht messen und noch schlechter zeichnen. Statiker, Kristallographen und Spieleentwickler berechnen sie deshalb mit dem Skalarprodukt: Drei Multiplikationen und zwei Additionen entscheiden, ob zwei Richtungen senkrecht stehen.',
@@ -737,9 +741,9 @@ function viewLab(l) {
   const i = LABS.indexOf(l), nx = LABS[(i + 1) % LABS.length];
   app.innerHTML = kopf() + `<div class="eyebrow">Experiment ${i + 1} · ${l.lb}</div><h1>${l.titel}</h1>
   <p class="lead">${l.frage}</p>
-  <div class="fb tp"><b class="h">Wozu das gut ist</b>${l.wozu}</div>
-  <div class="card"><h2>So geht es</h2><ol>${l.los.map(x => `<li>${x}</li>`).join('')}</ol></div>
   <div id="lab"></div>
+  <div class="card"><h2>Zum Nachlesen: So geht es</h2><ol>${l.los.map(x => `<li>${x}</li>`).join('')}</ol></div>
+  <div class="fb tp"><b class="h">Wozu das gut ist</b>${l.wozu}</div>
   <div class="card"><h2>Was steckt dahinter?</h2><p style="margin:0 0 .6rem">${brk(l.dahinter)}</p><div class="row"><a class="link" href="${KLASSE.pfad}">Grundlagen: Lernpfad Mathematik ${KLASSE.nr}</a></div></div>
   <div class="row" style="margin-top:.2rem"><a class="btn ghost" href="#">Zur Übersicht</a>${LABS.length > 1 ? `<a class="btn alt" href="#${nx.id}">Nächstes Experiment</a>` : ''}</div>`;
   window.scrollTo(0, 0); MLAB($('#lab'), l.cfg);
