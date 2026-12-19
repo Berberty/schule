@@ -198,7 +198,7 @@ function uebersicht() {
     const a = H('a', { class: 'kachel', href: '#' + s.id, style: '--acc:' + s.farbe }, gr);
     const ic = H('span', { class: 'ki' }, a); ic.innerHTML = s.icon;
     const tx = H('span', { class: 'kt' }, a);
-    H('small', null, tx, 'Kapitel ' + s.kap + ' · ' + s.kt);
+    H('small', null, tx, (/^\d/.test(s.kap) ? 'Kapitel ' + s.kap : s.kap) + ' · ' + s.kt);
     H('b', null, tx, s.titel);
     H('span', { class: 'kq' }, tx, s.frage);
     const n = (GELOEST[s.id] || []).filter(Boolean).length;
@@ -215,7 +215,7 @@ function ansicht(id) {
   H('a', { class: 'zur', href: '#' }, top, '← Übersicht');
   H('a', { class: 'zur r', href: KLASSE.seite }, top, KLASSE.name);
   const kopf = H('div', { class: 'skopf', style: '--acc:' + s.farbe }, app);
-  H('div', { class: 'eb' }, kopf, 'Kapitel ' + s.kap + ' · ' + s.kt);
+  H('div', { class: 'eb' }, kopf, (/^\d/.test(s.kap) ? 'Kapitel ' + s.kap : s.kap) + ' · ' + s.kt);
   H('h1', null, kopf, s.titel);
   H('p', { class: 'frage' }, kopf, s.frage);
   const sim = H('div', { class: 'sim' }, app);
@@ -284,6 +284,15 @@ function alpen(p, w, base, hmax, seed, farbe, schnee) {
   S('path', { d: 'M0,' + base + pts.map(q => 'L' + q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('') + 'L' + w + ',' + base + 'Z', fill: farbe }, g);
   if (schnee) pts.forEach((q, i) => { if (i === 0 || i === pts.length - 1) return; const hh = base - q[1]; if (hh < hmax * .62) return; const a = pts[i - 1], b = pts[i + 1], k = .22; S('path', { d: `M${lerp(q[0], a[0], k)},${lerp(q[1], a[1], k)}L${q[0]},${q[1]}L${lerp(q[0], b[0], k)},${lerp(q[1], b[1], k)}L${lerp(q[0], b[0], k * .5)},${lerp(q[1], b[1], k * .7)}L${q[0]},${q[1] + hh * .12}L${lerp(q[0], a[0], k * .5)},${lerp(q[1], a[1], k * .7)}Z`, fill: schnee }, g); });
   return g;
+}
+/* Ziehen mit Maus oder Finger: el ist ein SVG-Element, ruf(x, y) bekommt Bühnenkoordinaten */
+function ziehbar(svg, el, ruf) {
+  let an = false; el.style.cursor = 'grab'; el.style.touchAction = 'none';
+  const pkt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  el.addEventListener('pointerdown', e => { an = true; el.setPointerCapture(e.pointerId); const q = pkt(e); ruf(q.x, q.y, 'start'); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (!an) return; const q = pkt(e); ruf(q.x, q.y, 'zug'); });
+  const ende = e => { if (!an) return; an = false; ruf(null, null, 'ende'); };
+  el.addEventListener('pointerup', ende); el.addEventListener('pointercancel', ende);
 }
 
 /* Figurenbausteine wortgleich aus bio5-mensch.html (Berberty/schule), siehe claude/menschenfiguren-anleitung.md */
@@ -2016,6 +2025,252 @@ SIMS.push({
       zk.textContent = gel ? 'Aufsetzen mit 5 m/s ≈ Sprung aus 1,3 m' : (Math.abs(FL - FG) < FG * .03 && lauf ? 'Gleichgewicht: v bleibt gleich' : (FL > FG * 1.03 ? 'Luftwiderstand überwiegt: langsamer' : (lauf ? 'Gewichtskraft überwiegt: schneller' : '')));
       msg.textContent = !lauf && !gel ? 'Bereit in 4000 m Höhe' : (auf >= 0 && auf < 2.5 ? 'Der Schirm öffnet sich' : (gel ? 'Gelandet!' : ''));
       kS.disabled = !lauf || auf >= 0; kA.textContent = gel || lauf ? 'Neu abspringen' : 'Abspringen';
+    };
+  }
+});
+
+/* ===== 8/NTG · Der Solarbrunnen im Garten ===== */
+SIMS.push({
+  id: 'a11', kap: 'NTG-Kapitel', kt: 'Elektrische Quellen', farbe: '#e8a400',
+  titel: 'Der Solarbrunnen im Garten',
+  frage: 'Der kleine Springbrunnen im Gartenteich läuft nur mit Sonnenlicht. Warum hört er auf, sobald ein einziges Blatt auf das Solarmodul fällt?',
+  icon: '<svg viewBox="0 0 48 48"><rect x="4" y="22" width="20" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="3"/><path d="M11 22v14M17 22v14M4 29h20" stroke="currentColor" stroke-width="2"/><path d="M36 38V14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M36 14c-5 2-7 8-8 14M36 14c5 2 7 8 8 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M26 42h20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+  dahinter: 'Eine Solarzelle aus Silizium liefert nur etwa 0,5 V. Für die Pumpe sind deshalb zwölf Zellen in Reihe geschaltet: Ihre Spannungen addieren sich. Weil es nur einen Weg gibt, fließt durch alle Zellen derselbe Strom – und den bestimmt die schwächste Zelle. Ein einziges Blatt kann so das ganze Modul lahmlegen. Wie viel Strom eine Zelle liefert, hängt vom Licht ab: von den Wolken und davon, wie schräg das Licht auftrifft.',
+  fragen: [
+    { q: 'Ein Blatt bedeckt eine einzige der zwölf Zellen. Was macht der Brunnen?', opts: ['Er hört fast ganz auf zu sprudeln.', 'Er sprudelt ein Zwölftel schwächer.', 'Nichts, elf Zellen sind ja frei.'], ok: 0, warum: 'Die Zellen sind in Reihe geschaltet. Durch alle fließt derselbe Strom, und die beschattete Zelle lässt kaum Strom durch.', tipp: 'Noch nicht. Zieht das Blatt auf eine Zelle des Moduls und beobachtet die Fontäne.' },
+    { q: 'Die Sonne steht 35° hoch. Bei welcher Neigung des Moduls spritzt die Fontäne am höchsten?', opts: ['etwa 55°', 'etwa 35°', '0°, also flach'], ok: 0, warum: 'Am meisten Licht bekommt das Modul, wenn die Strahlen senkrecht auftreffen: 35° + 55° = 90°.', tipp: 'Noch nicht. Dreht die Neigung, bis die Fontäne am höchsten ist, und schaut auf die Seitenansicht.' }
+  ],
+  bau(box, bed) {
+    const svg = buehne(box, 'Garten mit Sonne, einem Solarmodul aus zwölf Zellen, einem Blatt zum Verschieben und einem Teich mit Springbrunnen');
+    const himmel = S('rect', { width: 640, height: 230, fill: verlauf(svg, 'b1h', [[0, '#2f6fc0'], [1, '#9cc8ef']]) }, svg);
+    const grau = S('rect', { width: 640, height: 230, fill: verlauf(svg, 'b1g', [[0, '#5d6878'], [1, '#a7b0bd']]), opacity: 0 }, svg);
+    /* Sonne */
+    const so = S('g', { transform: 'translate(70,52)' }, svg);
+    S('circle', { r: 46, fill: '#fff3b0', opacity: .35, filter: weich(svg, 'b1sw', 12) }, so);
+    const strahl = []; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; strahl.push(S('line', { x1: 30 * Math.cos(a), y1: 30 * Math.sin(a), x2: 40 * Math.cos(a), y2: 40 * Math.sin(a), stroke: '#ffe680', 'stroke-width': 3, 'stroke-linecap': 'round' }, so)); }
+    S('circle', { r: 22, fill: verlauf(svg, 'b1so', [[0, '#fff8d0'], [1, '#ffc93a']], { r: 1 }) }, so);
+    /* Wolken */
+    const wolke = (x, y, s) => { const g = S('g', { opacity: 0 }, svg); [[0, 0, 26], [24, -10, 22], [46, 2, 24], [20, 8, 22]].forEach(([a, b, r]) => S('circle', { cx: x + a * s, cy: y + b * s, r: r * s, fill: '#eef2f8' }, g)); return { g, x0: x }; };
+    const W = [wolke(40, 60, 1.1), wolke(260, 40, .9), wolke(470, 70, 1.2), wolke(150, 95, .8)];
+    /* Hügel, Hecke, Rasen */
+    S('path', { d: 'M0,200 C120,170 240,190 360,176 C470,164 560,186 640,172 V240 H0Z', fill: '#3f7a46' }, svg);
+    for (let x = -10; x < 650; x += 26) S('circle', { cx: x, cy: 206 + (x * 7 % 9), r: 22, fill: x % 52 ? '#2d6338' : '#346d3f' }, svg);
+    S('rect', { y: 222, width: 640, height: 138, fill: verlauf(svg, 'b1r', [[0, '#5aa654'], [1, '#3b7f3c']]) }, svg);
+    for (let i = 0; i < 70; i++) { const x = (i * 97) % 640, y = 236 + (i * 53) % 120; S('path', { d: `M${x},${y} q-3,-5 -5,-9 M${x},${y} q0,-6 1,-10 M${x},${y} q3,-4 6,-7`, fill: 'none', stroke: '#2f6e33', 'stroke-width': 1.3, opacity: .7 }, svg); }
+    /* Teich mit Brunnen */
+    const TX = 508, TY = 304;
+    S('ellipse', { cx: TX, cy: TY + 4, rx: 118, ry: 34, fill: '#6f6a60' }, svg);
+    for (let k = 0; k < 18; k++) { const a = k / 18 * 2 * Math.PI; S('ellipse', { cx: TX + 114 * Math.cos(a), cy: TY + 2 + 31 * Math.sin(a), rx: 13, ry: 7, fill: k % 2 ? '#8a8476' : '#9e978a' }, svg); }
+    S('ellipse', { cx: TX, cy: TY, rx: 104, ry: 26, fill: verlauf(svg, 'b1t', [[0, '#1f5d8a'], [1, '#2f7fb0']]) }, svg);
+    const wellen = [0, 1, 2].map(() => S('ellipse', { cx: TX, cy: TY, rx: 10, ry: 3, fill: 'none', stroke: '#bfe4ff', 'stroke-width': 1.4, opacity: 0 }, svg));
+    S('path', { d: `M${TX - 12},${TY + 2} Q${TX},${TY - 14} ${TX + 12},${TY + 2} Z`, fill: '#8a8476' }, svg);
+    S('rect', { x: TX - 3, y: TY - 14, width: 6, height: 8, rx: 2, fill: '#4a4f5c' }, svg);
+    const strahlW = S('path', { fill: 'none', stroke: '#d8f0ff', 'stroke-width': 4, 'stroke-linecap': 'round', opacity: .9 }, svg);
+    const tropfen = []; for (let i = 0; i < 46; i++) tropfen.push({ c: S('circle', { r: 2.2, fill: '#e6f6ff', opacity: 0 }, svg), t: Math.random(), a: (Math.random() - .5) * 1.6 });
+    T(svg, TX + 80, TY + 46, 'Pumpe im Teich', { 'text-anchor': 'middle', class: 'sv', fill: '#e7ecf8', 'font-size': 10.5 });
+    /* Kabel */
+    S('path', { d: `M300,262 C340,330 420,336 ${TX - 30},${TY + 14}`, fill: 'none', stroke: '#1b1f28', 'stroke-width': 4, 'stroke-linecap': 'round' }, svg);
+    /* Solarmodul (Draufsicht) */
+    const MX = 150, MY = 100, CW = 28, CH = 50, sh = schatten(svg, 'b1s');
+    S('rect', { x: MX + 26, y: MY + 110, width: 8, height: 58, fill: '#59606e' }, svg); S('rect', { x: MX + 146, y: MY + 110, width: 8, height: 58, fill: '#59606e' }, svg);
+    S('rect', { x: MX + 10, y: MY + 164, width: 160, height: 8, rx: 3, fill: '#4a505c' }, svg);
+    const mod = S('g', { filter: sh }, svg);
+    S('rect', { x: MX - 6, y: MY - 6, width: 6 * CW + 12, height: 2 * CH + 12, rx: 4, fill: '#c9ced8' }, mod);
+    const zelle = [], glanz = verlauf(svg, 'b1z', [[0, '#3a5bb0'], [.5, '#203a80'], [1, '#162b63']], { attr: { x1: 0, y1: 0, x2: 1, y2: 1 } });
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) {
+      const x = MX + c * CW, y = MY + r * CH, g = S('g', null, mod);
+      S('rect', { x: x + 1, y: y + 1, width: CW - 2, height: CH - 2, fill: glanz }, g);
+      [.33, .66].forEach(f => S('line', { x1: x + 1, x2: x + CW - 1, y1: y + CH * f, y2: y + CH * f, stroke: '#9fb4e6', 'stroke-opacity': .45, 'stroke-width': .8 }, g));
+      S('line', { x1: x + CW / 2, x2: x + CW / 2, y1: y + 2, y2: y + CH - 2, stroke: '#9fb4e6', 'stroke-opacity': .5, 'stroke-width': 1.2 }, g);
+      const licht = S('rect', { x: x + 1, y: y + 1, width: CW - 2, height: CH - 2, fill: '#dfe9ff', opacity: 0 }, g);
+      zelle.push({ x, y, licht });
+    }
+    /* Reihenschaltung andeuten: Verbinder wie ein U */
+    S('path', { d: `M${MX + 4},${MY + CH * 2 + 4} H${MX + 6 * CW - 4}`, stroke: '#7b8496', 'stroke-width': 1.2 }, mod);
+    T(svg, MX + 3 * CW, MY - 12, '12 Zellen in Reihe', { 'text-anchor': 'middle', class: 'sv b', fill: '#0a1126', 'font-size': 11 });
+    const mk = S('rect', { x: MX + 3 * CW - 72, y: MY + 2 * CH + 9, width: 144, height: 19, rx: 9.5, fill: '#0a1126', 'fill-opacity': .82, opacity: 0 }, svg);
+    const marke = T(svg, MX + 3 * CW, MY + 2 * CH + 22, '', { 'text-anchor': 'middle', class: 'sv b', fill: '#ffd447', 'font-size': 10.5 });
+    /* Seitenansicht */
+    const sv0 = tafel(svg, 10, 232, 128, 118);
+    T(sv0, 10, 16, 'Seitenansicht', { class: 'sv b', fill: '#c5cee6', 'font-size': 10.5 });
+    S('line', { x1: 10, x2: 118, y1: 96, y2: 96, stroke: '#5aa654', 'stroke-width': 3 }, sv0);
+    const sRay = [0, 1, 2].map(() => S('line', { stroke: '#ffd447', 'stroke-width': 1.6, 'stroke-dasharray': '4 3' }, sv0));
+    const sPan = S('line', { stroke: '#7fa2ff', 'stroke-width': 6, 'stroke-linecap': 'round' }, sv0);
+    const sBog = S('path', { fill: 'none', stroke: '#e7ecf8', 'stroke-width': 1.2 }, sv0);
+    const sTxt = T(sv0, 116, 88, '', { 'text-anchor': 'end', class: 'sv b', fill: '#e7ecf8', 'font-size': 11 });
+    T(sv0, 10, 112, 'Sonne 35° hoch', { class: 'sv', fill: '#ffd447', 'font-size': 9.5 });
+    /* Anzeige */
+    const tf = tafel(svg, 420, 12, 208, 104);
+    T(tf, 12, 18, 'Am Modul gemessen', { class: 'sv', fill: '#9aa6c4', 'font-size': 10.5 });
+    const zU = T(tf, 12, 42, '', { class: 'svd', fill: '#e7ecf8', 'font-size': 17 }), zI = T(tf, 110, 42, '', { class: 'svd', fill: '#e7ecf8', 'font-size': 17 });
+    const zP = T(tf, 12, 66, '', { class: 'sv b', fill: '#ffd447', 'font-size': 12.5 });
+    const zH = T(tf, 12, 90, '', { class: 'sv b', fill: '#8fd0ff', 'font-size': 12.5 });
+    /* Blatt */
+    const LX0 = 372, LY0 = 330;
+    const blatt = S('g', { filter: sh }, svg);
+    S('path', { d: 'M-22,0 C-12,-16 10,-18 24,-2 C10,14 -12,14 -22,0 Z', fill: verlauf(svg, 'b1b', [[0, '#d98a2b'], [1, '#a0561c']], { attr: { x1: 0, y1: 0, x2: 1, y2: 1 } }) }, blatt);
+    S('path', { d: 'M-26,2 L24,-2 M-6,0 L2,-9 M6,-1 L13,-9 M-6,0 L2,8 M6,-1 L13,7', stroke: '#6e3a12', 'stroke-width': 1.3, fill: 'none' }, blatt);
+    const blH = T(svg, LX0, LY0 + 24, 'Blatt verschieben', { 'text-anchor': 'middle', class: 'sv', fill: '#0a1126', 'font-size': 10 });
+    let BX = LX0, BY = LY0, schatt = -1;
+    const setzeBlatt = () => {
+      blatt.setAttribute('transform', `translate(${BX},${BY}) rotate(-24)`);
+      schatt = zelle.findIndex(z => BX > z.x && BX < z.x + CW && BY > z.y && BY < z.y + CH);
+    };
+    ziehbar(svg, blatt, (x, y, art) => { if (art === 'ende') { if (schatt >= 0) { const z = zelle[schatt]; BX = z.x + CW / 2; BY = z.y + CH / 2; } setzeBlatt(); return; } BX = clamp(x, 10, 630); BY = clamp(y, 90, 350); setzeBlatt(); blH.setAttribute('opacity', 0); });
+    setzeBlatt();
+
+    /* Modell: Zelle 0,5 V Leerlauf bei voller Sonne, 1,2 A Kurzschluss; Pumpe wie ein Widerstand von 4,5 Ω, läuft ab 2,5 V */
+    const VT = .034, ISC = 1.2, I0 = ISC / (Math.exp(.5 / VT) - 1), RP = 4.5;
+    let neig = 20, wolk = 0;
+    const rN = regler(bed, { name: 'Neigung des Moduls', min: 0, max: 90, step: 1, wert: 20, fmt: v => v + '°', ein: v => { neig = v; } });
+    const rW = regler(bed, { name: 'Bewölkung', min: 0, max: 100, step: 5, wert: 0, fmt: v => v + ' %', ein: v => { wolk = v; } });
+    knopf(zeile(bed), 'Blatt zurück auf den Rasen', () => { BX = LX0; BY = LY0; setzeBlatt(); });
+    let H = 0, tt = 0;
+    return (dt) => {
+      tt += dt;
+      const G = 1000 * (1 - .85 * wolk / 100), cosw = Math.max(0, Math.cos((neig - 55) * Math.PI / 180));
+      const isc = zelle.map((z, i) => ISC * G / 1000 * cosw * (i === schatt ? .08 : 1));
+      const imax = Math.min(...isc);
+      const Uv = I => isc.reduce((s, ic) => s + VT * Math.log(Math.max(1e-12, (ic - I) / I0 + 1)), 0);
+      let lo = 0, hi = imax; for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (Uv(m) > m * RP) lo = m; else hi = m; }
+      let I = lo, U = I * RP; const P = U * I;
+      const hZiel = U >= 2.5 ? 11 * P : 0; H += (hZiel - H) * Math.min(1, dt * 3);
+      /* Himmel */
+      grau.setAttribute('opacity', wolk / 100 * .8); W.forEach((w, i) => { w.g.setAttribute('opacity', clamp(wolk / 100 * 1.6 - i * .2, 0, .95)); w.g.setAttribute('transform', `translate(${((tt * (6 + i * 2)) % 700) - 60 - w.x0 * .2},0)`); });
+      strahl.forEach((s, k) => s.setAttribute('opacity', (1 - wolk / 100) * (.6 + .4 * Math.sin(tt * 3 + k))));
+      zelle.forEach((z, i) => z.licht.setAttribute('opacity', .14 * isc[i] / ISC));
+      marke.textContent = schatt >= 0 ? 'Eine Zelle im Schatten!' : ''; mk.setAttribute('opacity', schatt >= 0 ? 1 : 0);
+      /* Seitenansicht */
+      const px = 40, py = 96, L = 56, a = neig * Math.PI / 180, ex = px + L * Math.cos(a), ey = py - L * Math.sin(a);
+      sPan.setAttribute('x1', px); sPan.setAttribute('y1', py); sPan.setAttribute('x2', ex); sPan.setAttribute('y2', ey);
+      sBog.setAttribute('d', neig > 2 ? `M${px + 18},${py} A18,18 0 0 0 ${px + 18 * Math.cos(a)},${py - 18 * Math.sin(a)}` : '');
+      sTxt.textContent = neig + '°';
+      const sa = 35 * Math.PI / 180; sRay.forEach((r, k) => { const u = .35 + k * .28, ox = px + L * u * Math.cos(a), oy = py - L * u * Math.sin(a); r.setAttribute('x1', ox - 70 * Math.cos(sa)); r.setAttribute('y1', oy - 70 * Math.sin(sa)); r.setAttribute('x2', ox); r.setAttribute('y2', oy); r.setAttribute('opacity', 1 - wolk / 130); });
+      /* Brunnen */
+      const hp = H * 2.1;
+      strahlW.setAttribute('d', hp > 2 ? `M${TX},${TY - 14} L${TX},${TY - 14 - hp}` : ''); strahlW.setAttribute('stroke-width', 2 + Math.min(4, hp / 30));
+      tropfen.forEach(d => { d.t += dt * (0.6 + hp / 140); if (d.t > 1) { d.t -= 1; d.a = (Math.random() - .5) * 1.6; }
+        if (hp < 3) { d.c.setAttribute('opacity', 0); return; }
+        const t = d.t; d.c.setAttribute('cx', TX + d.a * hp * .55 * t); d.c.setAttribute('cy', TY - 14 - hp * (1 - t * t)); d.c.setAttribute('opacity', .85 * (1 - t * .5)); });
+      wellen.forEach((w, k) => { const ph = (tt * .6 + k / 3) % 1; w.setAttribute('rx', 12 + ph * 70); w.setAttribute('ry', 3 + ph * 16); w.setAttribute('opacity', hp > 3 ? (1 - ph) * .7 : 0); });
+      zU.textContent = f(U, 1) + ' V'; zI.textContent = f(I, 2) + ' A';
+      zP.textContent = 'Leistung: ' + f(P, 1) + ' W';
+      zH.textContent = U >= 2.5 ? 'Fontäne: ' + f(Math.round(H), 0) + ' cm hoch' : 'Die Pumpe steht still';
+    };
+  }
+});
+
+/* ===== 8/NTG · Die Autobatterie im Winter ===== */
+SIMS.push({
+  id: 'a12', kap: 'NTG-Kapitel', kt: 'Elektrische Quellen', farbe: '#e8a400',
+  titel: 'Die Autobatterie im Winter',
+  frage: 'Beim Starten werden die Scheinwerfer kurz dunkler. Und an kalten Morgen springt manches Auto gar nicht an, obwohl die Batterie voll ist. Warum?',
+  icon: '<svg viewBox="0 0 48 48"><rect x="6" y="16" width="36" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="11" y="10" width="7" height="6" rx="1" fill="currentColor"/><rect x="30" y="10" width="7" height="6" rx="1" fill="currentColor"/><path d="M11 26h7M14.5 22.5v7M30 26h7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  dahinter: 'Jede Batterie hat innen einen kleinen Widerstand. Solange kaum Strom fließt, misst man an den Anschlüssen, den Klemmen, fast die volle Spannung von 12,6 V. Der Anlasser braucht aber fast 200 A. Dann fällt schon an wenigen tausendstel Ohm ein Teil der Spannung in der Batterie selbst ab, an den Klemmen bleibt weniger übrig: Klemmenspannung = Leerlaufspannung − Innenwiderstand · Stromstärke. Darum werden die Scheinwerfer beim Starten dunkler. Kälte und Alter vergrößern den Innenwiderstand. Sinkt die Klemmenspannung unter etwa 9 V, dreht der Anlasser zu langsam, und der Motor springt nicht an.',
+  fragen: [
+    { q: 'Beim Starten sinkt die Spannung an den Klemmen der Batterie von 12,6 V auf knapp 11 V. Warum?', opts: ['Ein Teil der Spannung fällt am Innenwiderstand der Batterie ab.', 'Die Batterie ist in diesem Moment leer.', 'Der Anlasser verbraucht die Spannung.'], ok: 0, warum: 'Der große Strom des Anlassers erzeugt am Innenwiderstand einen Spannungsabfall in der Batterie selbst. Sobald der Anlasser aufhört, ist die volle Spannung wieder da.', tipp: 'Noch nicht. Startet den Motor und beobachtet die Spannung, bevor, während und nachdem der Anlasser dreht.' },
+    { q: 'Es hat −10 °C. Mit welcher Batterie springt das Auto nicht an?', opts: ['mit der sechs Jahre alten', 'mit der neuen', 'mit beiden nicht'], ok: 0, warum: 'Kälte und Alter vergrößern den Innenwiderstand. Bei der alten Batterie bricht die Klemmenspannung unter 9 V ein, der Anlasser dreht zu langsam.', tipp: 'Noch nicht. Stellt −10 °C ein und probiert beide Batterien aus.' }
+  ],
+  bau(box, bed) {
+    const svg = buehne(box, 'Auto an einem Wintermorgen vor einem Haus; eingeblendet die Batterie mit einem Spannungsmessgerät an den Klemmen und ein Schreiber, der die Spannung beim Starten aufzeichnet');
+    S('rect', { width: 640, height: 360, fill: verlauf(svg, 'c1h', [[0, '#0b1230'], [.6, '#243a6a'], [1, '#43608f']]) }, svg);
+    for (let i = 0; i < 40; i++) S('circle', { cx: (i * 151) % 640, cy: (i * 37) % 150, r: i % 5 ? .8 : 1.3, fill: '#e7ecf8', opacity: .5 }, svg);
+    /* Haus */
+    const hs = S('g', null, svg);
+    S('path', { d: 'M20,250 V150 L92,104 L164,150 V250 Z', fill: '#1c2645' }, hs);
+    S('path', { d: 'M12,154 L92,100 L172,154', fill: 'none', stroke: '#e9eef8', 'stroke-width': 7, 'stroke-linejoin': 'round' }, hs);
+    S('rect', { x: 40, y: 172, width: 34, height: 30, fill: '#ffcf6a' }, hs); S('path', { d: 'M57,172V202M40,187H74', stroke: '#1c2645', 'stroke-width': 3 }, hs);
+    S('rect', { x: 110, y: 186, width: 32, height: 64, fill: '#2c3760' }, hs);
+    S('circle', { cx: 57, cy: 187, r: 40, fill: '#ffcf6a', opacity: .12, filter: weich(svg, 'c1f', 10) }, hs);
+    /* Boden mit Schnee */
+    S('path', { d: 'M0,248 C160,240 400,252 640,244 V360 H0Z', fill: verlauf(svg, 'c1b', [[0, '#dfe8f5'], [1, '#aebfd8']]) }, svg);
+    const gras = S('path', { d: 'M0,248 C160,240 400,252 640,244 V360 H0Z', fill: verlauf(svg, 'c1g', [[0, '#3f5f4a'], [1, '#2c4436']]), opacity: 0 }, svg);
+    S('rect', { y: 300, width: 640, height: 60, fill: '#5d6680' }, svg);
+    S('rect', { y: 298, width: 640, height: 4, fill: '#e3ebf6' }, svg);
+    /* Thermometer */
+    const th = S('g', { transform: 'translate(186,120)' }, svg);
+    S('rect', { x: -8, y: -6, width: 16, height: 98, rx: 8, fill: '#e7ecf8' }, th); S('circle', { cy: 96, r: 12, fill: '#e7ecf8' }, th);
+    S('rect', { x: -3.5, y: 0, width: 7, height: 92, rx: 3.5, fill: '#1c2645' }, th);
+    const thS = S('rect', { x: -3.5, width: 7, rx: 3.5, fill: '#e2463a' }, th); S('circle', { cy: 96, r: 8, fill: '#e2463a' }, th);
+    const thT = T(th, 18, 8, '', { class: 'svd', fill: '#e7ecf8', 'font-size': 15 });
+    /* Lichtkegel */
+    const kegel = S('path', { d: 'M560,232 L640,196 L640,292 Z', fill: verlauf(svg, 'c1k', [[0, '#fff6c8', .75], [1, '#fff6c8', 0]], { attr: { x1: 0, y1: 0, x2: 1, y2: 0 } }) }, svg);
+    const fleck = S('ellipse', { cx: 620, cy: 296, rx: 40, ry: 6, fill: '#fff6c8', opacity: .4, filter: weich(svg, 'c1fl', 4) }, svg);
+    /* Auto (Front rechts) */
+    const auto = S('g', null, svg), sh = schatten(svg, 'c1s');
+    S('ellipse', { cx: 420, cy: 300, rx: 150, ry: 7, fill: '#000', opacity: .35 }, svg);
+    const kar = S('g', { filter: sh }, auto);
+    const lack = verlauf(svg, 'c1l', [[0, '#d2453b'], [.55, '#a52a24'], [1, '#6e1a17']]);
+    S('path', { d: 'M282,288 L278,250 Q280,234 300,230 L350,226 L384,196 Q392,188 408,188 L486,188 Q500,188 510,198 L540,226 L566,232 Q580,236 580,252 L578,288 Z', fill: lack }, kar);
+    S('path', { d: 'M392,226 L408,198 L448,198 L448,226 Z', fill: '#9fc3ea', opacity: .85 }, kar);
+    S('path', { d: 'M456,226 L456,198 L494,198 Q502,198 506,204 L524,226 Z', fill: '#9fc3ea', opacity: .85 }, kar);
+    S('path', { d: 'M300,236 L566,238', stroke: '#ffffff', 'stroke-opacity': .25, 'stroke-width': 2 }, kar);
+    S('path', { d: 'M452,198 V286', stroke: '#5a1512', 'stroke-width': 1.5 }, kar);
+    S('rect', { x: 468, y: 240, width: 16, height: 4, rx: 2, fill: '#5a1512' }, kar);
+    S('path', { d: 'M384,196 Q392,188 408,188 L486,188 Q500,188 510,198', fill: 'none', stroke: '#e9eef8', 'stroke-width': 4, 'stroke-linecap': 'round' }, kar);
+    S('rect', { x: 556, y: 240, width: 22, height: 12, rx: 4, fill: '#fff6c8' }, kar);
+    const lampe = S('rect', { x: 556, y: 240, width: 22, height: 12, rx: 4, fill: '#ffffff', filter: weich(svg, 'c1lw', 3) }, kar);
+    S('rect', { x: 280, y: 242, width: 10, height: 10, rx: 3, fill: '#ff4a3a' }, kar);
+    S('rect', { x: 268, y: 274, width: 22, height: 10, rx: 3, fill: '#2a2f3c' }, kar); S('rect', { x: 566, y: 274, width: 18, height: 10, rx: 3, fill: '#2a2f3c' }, kar);
+    const rad = (x) => { const g = S('g', { transform: `translate(${x},290)` }, auto); S('circle', { r: 22, fill: '#16181f' }, g); S('circle', { r: 12, fill: '#aeb6c6' }, g); const sp = S('g', null, g); for (let k = 0; k < 5; k++) S('rect', { x: -2, y: -11, width: 4, height: 9, rx: 1.5, fill: '#6a7286', transform: `rotate(${k * 72})` }, sp); S('circle', { r: 3, fill: '#4a5266' }, g); return sp; };
+    rad(330); rad(526);
+    const dach = S('path', { d: 'M388,192 Q394,180 410,180 L486,180 Q502,181 512,194 L506,196 Q498,188 486,188 L408,188 Q396,189 392,196 Z M300,232 Q330,226 352,228 L352,232 Z', fill: '#f4f8ff' }, auto);
+    /* Abgaswolken */
+    const puff = [0, 1, 2, 3].map(() => S('circle', { r: 6, fill: '#e7ecf8', opacity: 0 }, svg));
+    /* Schnee */
+    const flocken = []; for (let i = 0; i < 60; i++) flocken.push({ c: S('circle', { r: 1 + (i % 3) * .6, fill: '#ffffff', opacity: .85 }, svg), x: (i * 97) % 640, y: (i * 61) % 360, v: 14 + (i % 5) * 6 });
+    /* Batterie mit Messgerät */
+    const bt = tafel(svg, 12, 12, 220, 96);
+    T(bt, 10, 16, 'Unter der Motorhaube', { class: 'sv', fill: '#9aa6c4', 'font-size': 10.5 });
+    S('rect', { x: 12, y: 32, width: 84, height: 52, rx: 5, fill: '#23262f', stroke: '#4a5266' }, bt);
+    S('rect', { x: 18, y: 24, width: 14, height: 9, rx: 2, fill: '#d63a2f' }, bt); S('rect', { x: 76, y: 24, width: 14, height: 9, rx: 2, fill: '#4a5266' }, bt);
+    T(bt, 25, 50, '+', { 'text-anchor': 'middle', class: 'svd', fill: '#ff8a80', 'font-size': 14 }); T(bt, 83, 50, '−', { 'text-anchor': 'middle', class: 'svd', fill: '#c5cee6', 'font-size': 14 });
+    const btT = T(bt, 54, 74, '', { 'text-anchor': 'middle', class: 'sv b', fill: '#c5cee6', 'font-size': 9.5 });
+    S('path', { d: 'M25,24 C25,19 112,19 130,32', fill: 'none', stroke: '#d63a2f', 'stroke-width': 2 }, bt);
+    S('path', { d: 'M83,24 C83,22 124,22 140,32', fill: 'none', stroke: '#1b1f28', 'stroke-width': 2 }, bt);
+    S('rect', { x: 118, y: 30, width: 92, height: 56, rx: 7, fill: '#e3c840' }, bt); S('rect', { x: 124, y: 36, width: 80, height: 30, rx: 3, fill: '#c8d6b4' }, bt);
+    const vmT = T(bt, 200, 59, '', { 'text-anchor': 'end', class: 'svd', fill: '#1b2416', 'font-size': 21 });
+    T(bt, 164, 80, 'Spannung an den Klemmen', { 'text-anchor': 'middle', class: 'sv', fill: '#3a3410', 'font-size': 7.5 });
+    /* Schreiber */
+    const d = diagramm(svg, { x: 430, y: 30, w: 176, h: 70, xmax: 4, ymax: 14, xs: 1, ys: 3, xl: 't in s', yl: 'U in V' });
+    S('line', { x1: d.X(0), x2: d.X(4), y1: d.Y(9), y2: d.Y(9), stroke: '#ff6b5a', 'stroke-dasharray': '4 3', 'stroke-width': 1.2 }, svg);
+    T(svg, d.X(4) + 4, d.Y(9) + 3, '9 V', { class: 'sv', fill: '#ff8a80', 'font-size': 9 });
+    const spur = S('path', { fill: 'none', stroke: '#ffd447', 'stroke-width': 2.2 }, svg);
+    /* Meldung */
+    const mb = S('rect', { x: 196, y: 318, width: 248, height: 30, rx: 15, fill: '#0a1126', 'fill-opacity': .86, stroke: '#2c3b68' }, svg);
+    const mT = T(svg, 320, 338, '', { 'text-anchor': 'middle', class: 'sv b', fill: '#e7ecf8', 'font-size': 12 });
+
+    /* Modell */
+    let TC = 20, alt = 0, phase = 0, pt = 0, lauf = false, pts = [], ziel = null;
+    const werte = () => { const k = Math.max(0, 20 - TC); return { U0: 12.6 - .006 * k, Ri: (alt ? .017 : .01) * (1 + k / 40), RA: .06 }; };
+    const rT = regler(bed, { name: 'Außentemperatur', min: -20, max: 30, step: 1, wert: 20, fmt: v => f(v, 0) + ' °C', ein: v => { TC = v; } });
+    wahl(bed, { name: 'Batterie', opts: ['neu', 'sechs Jahre alt'], wert: 0, ein: i => { alt = i; } });
+    const kn = knopf(zeile(bed), 'Zündschlüssel drehen', () => { if (phase === 1) return; phase = 1; pt = 0; pts = []; lauf = false; });
+    let tt = 0, U = 12.6;
+    return (dt) => {
+      tt += dt; const w = werte();
+      const Il = 10; let I = Il;
+      if (phase === 1) { pt += dt; I = w.U0 / (w.Ri + w.RA) + Il; }
+      U = w.U0 - w.Ri * I;
+      if (phase === 1) {
+        pts.push([pt, U]);
+        if (pt > 1.2 && U >= 9 && !lauf) { lauf = true; }
+        if (pt > (lauf ? 1.6 : 3.2)) { phase = 2; pt = 0; }
+      } else if (phase === 2) { pt += dt; if (pts.length && pts[pts.length - 1][0] < 4) pts.push([pts[pts.length - 1][0] + dt, U]); }
+      /* Darstellung */
+      const hell = clamp(Math.pow(U / 12.6, 3.4), 0, 1);
+      kegel.setAttribute('opacity', hell); fleck.setAttribute('opacity', .4 * hell); lampe.setAttribute('opacity', hell);
+      const wack = phase === 1 ? Math.sin(tt * (U >= 9 ? 60 : 20)) * .8 : lauf ? Math.sin(tt * 45) * .35 : 0;
+      auto.setAttribute('transform', `translate(0,${wack})`);
+      puff.forEach((p, k) => { if (!lauf) { p.setAttribute('opacity', 0); return; } const ph = (tt * .8 + k / 4) % 1; p.setAttribute('cx', 266 - ph * 60); p.setAttribute('cy', 282 - ph * 18); p.setAttribute('r', 4 + ph * 12); p.setAttribute('opacity', .45 * (1 - ph)); });
+      flocken.forEach(s => { s.y += s.v * dt; s.x += Math.sin(tt + s.v) * 6 * dt; if (s.y > 360) { s.y = -4; } s.c.setAttribute('cx', s.x); s.c.setAttribute('cy', s.y); s.c.setAttribute('opacity', TC <= 0 ? .85 : 0); });
+      thS.setAttribute('y', 92 - (TC + 25) / 60 * 92); thS.setAttribute('height', (TC + 25) / 60 * 92 + 4); thT.textContent = f(TC, 0) + ' °C';
+      btT.textContent = alt ? 'sechs Jahre alt' : 'neu';
+      vmT.textContent = f(U, 1) + ' V';
+      spur.setAttribute('d', pts.filter(p => p[0] <= 4).map((p, i) => (i ? 'L' : 'M') + d.X(p[0]).toFixed(1) + ',' + d.Y(clamp(p[1], 0, 14)).toFixed(1)).join(''));
+      const txt = phase === 1 ? (U >= 9 ? 'Der Anlasser dreht den Motor …' : 'Der Anlasser dreht nur mühsam …') : phase === 2 ? (lauf ? 'Der Motor läuft.' : 'Der Motor springt nicht an.') : 'Licht an – bereit zum Starten';
+      mT.textContent = txt; mT.setAttribute('fill', phase === 2 ? (lauf ? '#5fd17a' : '#ff8a80') : '#e7ecf8');
+      dach.setAttribute('opacity', TC <= 0 ? 1 : 0); gras.setAttribute('opacity', clamp((TC - 2) / 6, 0, 1));
     };
   }
 });
