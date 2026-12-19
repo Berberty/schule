@@ -1629,6 +1629,7 @@ function card(ctx, title, lines, label) {
 }
 
 /* ===================== Deutsch: Markieren, Lücken zwischen Wörtern ===================== */
+const DTON = {"Der Schnee fällt leise auf das Land, er deckt das Dach, den Zaun, die Wand. Die Amsel sitzt im kahlen Baum, man hört von ihr den Atem kaum. Am Fenster glänzt ein Eiskristall, im Ofen knackt das Holz, es klingt wie leiser Glockenhall, der Kater schnurrt voll Stolz.":"a58566805214","Ein Rabe saß mit einem Stück Käse auf einem Ast. Ein Fuchs rief: „Wie schön du bist! Singst du so schön, wie du aussiehst, bist du der König der Vögel.“ Stolz öffnete der Rabe den Schnabel, um zu singen – und der Käse fiel hinunter. Der Fuchs schnappte ihn und lachte: „Laut ist deine Stimme, klein dein Verstand.“":"91da53e0d7c7"};
 /* Text zerlegen: {k:Wortgruppe} ist ein Ziel der Kategorie k, [Wortgruppe] eine Gruppe ohne Ziel, sonst jedes Wort für sich */
 function tokens(s) {
   const out = [], re = /\{(?:(\d):)?([^}]+)\}|\[([^\]]+)\]|([^\s{}\[\]]+)|(\s+)/g; let m;
@@ -1787,8 +1788,36 @@ function rows(ctx, list, label) {
   });
   return s;
 }
-function hearDe(ctx, words) { if (!('speechSynthesis' in window)) return; words.forEach(w => sbtn(ctx, '🔊 ' + w, () => say(w))); }
-function readAloud(ctx, text, label) { if (!('speechSynthesis' in window)) return; sbtn(ctx, '🔊 ' + (label || 'Vorlesen'), () => say(text)); }
+/* Sprachausgabe (19.12.2026): Alle festen Texte sind vorab in Norberts Stimme aufgenommen (Chatterbox Multilingual,
+   MIT-Lizenz, lokal erzeugt; Dateien im gemeinsamen Ordner deutsch-ton/, Zuordnung DTON: Text → Dateiname).
+   Nur was dort fehlt, spricht die Gerätestimme – dann die beste vorhandene deutsche Stimme. */
+const DTON_DIR = 'deutsch-ton/';
+let dTonAkt = null;
+const dSayKey = t => String(t).replace(/\s+/g, ' ').trim();
+const dHasTon = t => typeof DTON !== 'undefined' && !!DTON[dSayKey(t)];
+const dCanSay = t => dHasTon(t) || (() => { try { return 'speechSynthesis' in window; } catch (e) { return false; } })();
+function dSayStop() { try { if (dTonAkt) { dTonAkt.pause(); dTonAkt = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* nichts */ } }
+function dSayDevice(s) {
+  try {
+    if (!('speechSynthesis' in window)) return false;
+    const u = new SpeechSynthesisUtterance(s), vs = speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang));
+    const score = v => (/^de[-_]DE/i.test(v.lang) ? 4 : 0) + (/natural|neural|premium|enhanced|siri|anna|petra|markus|helena|katja|conrad/i.test(v.name) ? 3 : 0) + (v.localService ? 2 : 0) - (/compact|eloquence|espeak/i.test(v.name) ? 5 : 0);
+    const v = vs.sort((a, b) => score(b) - score(a))[0];
+    u.lang = v ? v.lang : 'de-DE'; if (v) u.voice = v; u.rate = 0.9;
+    speechSynthesis.speak(u); return true;
+  } catch (e) { return false; }
+}
+function say(t) {
+  const s = dSayKey(t), f = typeof DTON !== 'undefined' && DTON[s];
+  dSayStop();
+  if (f) {
+    try { const a = new Audio(DTON_DIR + f + '.mp3'); dTonAkt = a; const p = a.play(); if (p && p.catch) p.catch(() => { if (dTonAkt === a) dSayDevice(s); }); return true; }
+    catch (e) { /* weiter mit der Gerätestimme */ }
+  }
+  return dSayDevice(s);
+}
+function hearDe(ctx, words) { if (!words.every(dCanSay)) return; words.forEach(w => sbtn(ctx, '🔊 ' + w, () => say(w))); }
+function readAloud(ctx, text, label) { if (!dCanSay(text)) return; sbtn(ctx, '🔊 ' + (label || 'Vorlesen'), () => say(text)); }
 function table(s, x0) { s.append(sv('rect', { class: 'fill-cu', x: x0 + 30, y: 74, width: 126, height: 9, rx: 3 }), sv('rect', { class: 'fill-cu', x: x0 + 38, y: 83, width: 8, height: 68 }), sv('rect', { class: 'fill-cu', x: x0 + 140, y: 83, width: 8, height: 68 })); s.append(sv('line', { class: 'ax', x1: x0 + 6, y1: 152, x2: x0 + 186, y2: 152 })); }
 function foxHead(s, x, y, k = 1) {
   poly(s, [[x - 26 * k, y - 8 * k], [x - 20 * k, y - 38 * k], [x - 6 * k, y - 18 * k], [x + 6 * k, y - 18 * k], [x + 20 * k, y - 38 * k], [x + 26 * k, y - 8 * k], [x, y + 22 * k]], 'fill-cu');
