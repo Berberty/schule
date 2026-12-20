@@ -819,6 +819,8 @@ html.par-on main{padding-bottom:calc(clamp(9px,1.1vw,16px) + .75rem)}
 .pb-r.klein{min-height:1.4rem;padding:.06rem .6rem;margin:.07rem 0;font-size:.76rem;opacity:.82}
 .pb-r.klein .pb-sel{font-size:.72rem;padding:0 .2rem}
 .pb-c > .pb-r.f.klein{min-height:.9rem;font-size:.62rem}
+.pb-keys{font-size:.72rem;color:#8f9cc0;margin-top:.35rem;line-height:1.35}
+@media (pointer:coarse){.pb-keys{display:none}}
 </style>
 <style id="uhr-ruhig">#time,#pts{font-variant-numeric:tabular-nums}#readout{flex:none;min-width:2.9rem}</style>
 <style id="npm-stil">.npm{display:inline-flex;align-items:center;gap:.3rem;color:#8592b3;text-decoration:none;font:500 .66rem/1 "Barlow",system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap}.npm svg{width:1.15rem;height:1.15rem;flex:none;fill:currentColor}.npm:hover,.npm:focus-visible{color:#eef2fb}.npm-zeile{flex:0 0 auto;display:flex;justify-content:flex-end;align-items:center;gap:.75rem;padding:.3rem .6rem 0;width:100%;box-sizing:border-box}.npm-start{display:none!important}body.at-start .npm-start{display:flex!important}.top .npm{margin-left:.15rem}.top .npm span{display:none}@media (min-width:700px){.top .npm span{display:inline}}.npm-l{color:#8592b3;text-decoration:none;font:500 .66rem/1 "Barlow",system-ui,sans-serif;letter-spacing:.02em}.npm-l:hover,.npm-l:focus-visible{color:#eef2fb}.npm-kopf{display:inline-flex;align-items:center;gap:.6rem;margin-left:.15rem;position:relative;flex:none}.npm-breit{display:none}@media (min-width:1000px){.npm-breit{display:inline}}.npm-m{position:relative}.npm-m>summary{list-style:none;cursor:pointer}.npm-m>summary::-webkit-details-marker{display:none}.npm-pop{position:absolute;right:0;top:calc(100% + .45rem);z-index:1000;display:flex;flex-direction:column;min-width:11.5rem;padding:.35rem;background:#121a36;border:1px solid #27335a;border-radius:.6rem;box-shadow:0 6px 18px rgba(0,0,0,.45)}.npm-pop a{display:block;padding:.6rem .75rem;color:#eef2fb;text-decoration:none;font:500 .88rem/1.2 "Barlow",system-ui,sans-serif;border-radius:.4rem;white-space:nowrap}.npm-pop a:hover,.npm-pop a:focus-visible{background:#1b2650}.npm-fuss{display:flex;justify-content:flex-end;align-items:center;width:100%;box-sizing:border-box;padding:1.4rem .9rem 1.1rem;clear:both}.npm-i{display:inline-flex;align-items:center;justify-content:center;width:1.7rem;height:1.7rem;border:1.2px solid #3a4a7a;border-radius:50%;color:#9aa7c7;font:italic 700 .95rem/1 Georgia,"Times New Roman",serif;cursor:pointer;list-style:none}.npm-i::-webkit-details-marker{display:none}.npm-i:hover,.npm-i:focus-visible{color:#eef2fb;border-color:#6ea0ff}.npm-home{display:inline-flex;align-items:center;gap:.35rem;min-height:1.9rem;padding:.2rem .6rem;border:1.2px solid #3a4a7a;border-radius:1rem;color:#c3cde6;text-decoration:none;font:600 .78rem/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}.npm-home svg{width:1rem;height:1rem;flex:none}.npm-home span{display:none}@media (min-width:700px){.npm-home span{display:inline}}.npm-home:hover,.npm-home:focus-visible{color:#eef2fb;border-color:#6ea0ff}@media print{.npm,.npm-l,.npm-home,.npm-kopf,.npm-fuss{display:none}}</style></head>
@@ -3968,7 +3970,7 @@ function parBlocks(host, L, st, opt = {}) {
     s.addEventListener('change', () => { snap(); n.n = +s.value; changed(); });
     return s;
   };
-  const row = (cls, kids, n, p) => { const r = el('div', { class: 'pb-r ' + cls, role: 'listitem', tabindex: opt.ro ? -1 : 0 }, ...kids);
+  const row = (cls, kids, n, p) => { const r = el('div', { class: 'pb-r ' + cls, role: 'listitem', tabindex: opt.ro ? -1 : 0 }, ...kids); r.__sel = { n, p };
     if (!rows.has(n)) rows.set(n, {}); rows.get(n)[p] = r;
     if (!opt.ro) { r.addEventListener('click', e => { setSel(n, p, e.target.tagName !== 'SELECT'); }); r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(n, p, true); } }); }
     return r; };
@@ -4039,10 +4041,26 @@ function parBlocks(host, L, st, opt = {}) {
   const tools = () => { const none = sel.n === 'start'; bUp.disabled = bDn.disabled = bDel.disabled = none; bUndo.disabled = !hist.length; };
   const pal = el('div', { class: 'pb-pal', 'aria-label': 'Blöcke zum Einfügen' }), neu = parNeu(L);
   PAR_PAL.slice(0, L.tools).forEach((t, i) => { const b = el('button', { type: 'button', class: 'pb-p ' + t.cls }, t.t); if (neu && i === neu - 1) b.append(el('span', { class: 'pb-neu', text: 'neu' })); b.addEventListener('click', () => add(t)); pal.append(b); });
+  /* Tastatur (Norbert 20.12.): ↑ ↓ wählen, Alt + ↑ ↓ verschieben, Entf löschen, Strg+Z rückgängig, Buchstaben fügen Blöcke ein, + − ändern die Anzahl */
+  const geh = d => { const all = [...prog.querySelectorAll('.pb-r')], e = prog.querySelector('.pb-r.sel'); let k = all.indexOf(e) + d; if (k < 0) k = 0; if (k >= all.length) k = all.length - 1; const t = all[k]; if (t && t.__sel) { sel = t.__sel; markSel(); } };
+  const TASTE = { s: 0, l: 1, r: 2, a: 3, w: 4, o: 5, i: 6, e: 7 };
+  const taste = ev => {
+    const k = ev.key, alt = ev.altKey, ctrl = ev.ctrlKey || ev.metaKey;
+    if (k === 'ArrowUp' || k === 'ArrowDown') { const d = k === 'ArrowUp' ? -1 : 1; if (alt) move(d); else geh(d); return true; }
+    if (k === 'Delete' || k === 'Backspace') { del(); return true; }
+    if (ctrl && (k === 'z' || k === 'Z')) { undo(); return true; }
+    if (ctrl || alt) return false;
+    if ((k === '+' || k === '-') && sel.n !== 'start' && sel.n.k === 'rep') { snap(); sel.n.n = Math.max(1, Math.min(99, sel.n.n + (k === '+' ? 1 : -1))); changed(); return true; }
+    const t = TASTE[k.toLowerCase()];
+    if (t != null && t < L.tools) { add(PAR_PAL[t]); return true; }
+    return false;
+  };
+  if (!opt.ro) PAR_TASTE.ed = { prog, taste };
   let onChange = () => {};
   const changed = () => { render(); onChange(); };
+  const tipp = el('div', { class: 'pb-keys', text: 'Tastatur: ↑ ↓ wählen · Alt + ↑ ↓ verschieben · Entf löschen · Strg + Z zurück · ' + ['S schritt', 'L links', 'R rechts', 'A aufheben', 'W wiederhole', 'O solange', 'I wenn', 'E wenn … sonst'].slice(0, L.tools).join(' · ') + (L.tools >= 5 ? ' · + − Anzahl' : '') });
   if (opt.ro) { render(); host.append(prog); }
-  else { host.append(prog, tb, pal); render(); }
+  else { host.append(prog, tb, pal, tipp); render(); }
   return {
     el: prog, render,
     onChange(fn) { onChange = fn; },
@@ -4056,6 +4074,15 @@ function parBlocks(host, L, st, opt = {}) {
     }
   };
 }
+
+const PAR_TASTE = { ed: null };
+document.addEventListener('keydown', e => {
+  const E = PAR_TASTE.ed; if (!E || !E.prog.isConnected) return;
+  const tg = e.target && e.target.tagName; if (/^(INPUT|TEXTAREA|SELECT)$/.test(tg || '')) return;
+  const sh = document.getElementById('sheet'); if (sh && !sh.hidden) return;
+  if (tg === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
+  if (E.taste(e)) e.preventDefault();
+});
 
 /* ---------- Aufgabe: Parcours-Level ---------- */
 function parUi(ctx, L) {
