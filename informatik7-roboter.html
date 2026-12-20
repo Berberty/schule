@@ -3698,7 +3698,7 @@ const PAR_SENS = { vor_wand: ['vor Wand', 'vorWand'], am_ziel: ['am Ziel', 'amZi
 const PAR_CMD = ['schritt', 'links', 'rechts', 'aufheben'];
 const PAR_HALLE = 'ABCDE';
 
-/* Halle aus Textzeilen: # Wand (gemauert), P Paket, Z Ziel, > v < ^ Roboter mit Blickrichtung, . frei */
+/* Halle aus Textzeilen: # Wand (gelb-schwarzer Rand), P Paket, Z Ziel, > v < ^ Roboter mit Blickrichtung, . frei */
 function parWelt(rows, ex = {}) {
   const w = { cols: rows[0].length, rows: rows.length, walls: [], marks: [], goal: null, start: [0, 0, 0] };
   rows.forEach((r, y) => [...r].forEach((ch, x) => {
@@ -3720,7 +3720,7 @@ const LV = [
     hints: ['Zähle die Felder zwischen F und dem Ziel.', 'Jeder Block schritt bringt F genau ein Feld weiter. Du brauchst so viele Blöcke, wie Felder dazwischen liegen, das Zielfeld mitgezählt.'],
     ok: 'Ein Programm ist eine Folge von Befehlen, die F der Reihe nach ausführt.' },
   { id: 'l2', title: 'Um die Ecke', tools: 2, conds: [],
-    q: 'Das Ziel liegt hinter einer Ecke. Die gemauerten Felder sind Wände, da kommt F nicht durch.',
+    q: 'Das Ziel liegt hinter einer Ecke. Alles mit gelb-schwarzem Rand ist gesperrt: die Wände und der Rand der Halle. Da kommt F nicht durch.',
     info: '<b>links</b> dreht F auf der Stelle um eine Vierteldrehung nach links. Er fährt dabei kein Feld weiter.',
     halls: [parWelt(['###Z', '###.', '>...'])], need: { goal: 1 },
     hints: ['Fahre zuerst bis zur Ecke. Wohin schaut F dort, und wohin soll er schauen?', 'An der Ecke muss F nach oben schauen. Von seiner Blickrichtung aus ist das links.'],
@@ -3780,10 +3780,10 @@ const LV = [
     hints: ['Der Auftrag hat drei Teile: bis zur Wand fahren, abbiegen, bis ins Ziel fahren.', 'Zum Abbiegen: wenn links frei, dann links, sonst rechts.'],
     ok: 'Mit wenn … sonst wählt das Programm einen von zwei Wegen. Ein Programm, viele Hallen.' },
   { id: 'l12', title: 'Hürdenlauf', tools: 8, conds: ['vor_wand', 'am_ziel', 'auf_paket', 'links_frei', 'rechts_frei'],
-    q: 'Auf dem Weg stehen einzelne Mauerstücke. F weicht jeweils über die obere Spur aus und fährt danach unten weiter.',
+    q: 'Auf dem Weg liegen einzelne Sperrfelder. F weicht jeweils über die obere Spur aus und fährt danach unten weiter.',
     info: 'In einem wenn-Block oder sonst-Teil dürfen beliebig viele Blöcke stecken, auch eine ganze Ausweich-Fahrt.',
     halls: [parWelt(['.........', '>..#...#Z']), parWelt(['..........', '>.#..#.#.Z']), parWelt(['.......', '>.....Z'])], need: { goal: 1 },
-    hints: ['Überlege zuerst, wie F um ein einziges Mauerstück herumkommt. Wie viele Blöcke braucht das?', 'Solange F nicht am Ziel ist: wenn vor ihm eine Wand ist, ausweichen (links, schritt, rechts, zwei schritt, rechts, schritt, links), sonst ein schritt.'],
+    hints: ['Überlege zuerst, wie F um ein einziges Sperrfeld herumkommt. Wie viele Blöcke braucht das?', 'Solange F nicht am Ziel ist: wenn vor ihm eine Wand ist, ausweichen (links, schritt, rechts, zwei schritt, rechts, schritt, links), sonst ein schritt.'],
     ok: 'Erst ein Teilproblem lösen, dann in die Schleife setzen: So entstehen auch große Programme.' },
   { id: 'l13', title: 'Rundgang', tools: 8, conds: ['vor_wand', 'am_ziel', 'auf_paket', 'links_frei', 'rechts_frei'],
     q: 'In jeder Ecke der Halle liegt ein Paket, auch auf dem Startfeld. F fährt einmal an den Wänden entlang, sammelt alle vier ein und endet am Start.',
@@ -3930,17 +3930,18 @@ function parStand(L) {
   return st;
 }
 
-/* Wände: leeres Regal im Stil der Lagerhalle, ohne Kartons darauf (Norbert 20.12.: Kistenstapel sahen aus wie Pakete, Mauerwerk war nicht schön) */
+/* Wände und Hallenrand mit schmalem gelb-schwarzem Streifenrand (Norbert 20.12., Vorschlag C2):
+   alles, was F nicht befahren kann, trägt dasselbe Muster */
+let PAR_SP = 0;
 function parMauern(g, walls) {
-  if (!walls || !walls.length) return;
-  const { x0, y0, u } = g.geo, grp = sv('g', { 'aria-hidden': 'true' });
-  walls.forEach(([i, j]) => {
-    const x = x0 + i * u + 2, y = y0 + j * u + 2, w = u - 4, p = u * .1;
-    grp.append(sv('rect', { x: x + 2, y: y + 3, width: w, height: w, rx: 2, fill: '#000', opacity: .3 }));
-    grp.append(sv('rect', { x, y, width: w, height: w, rx: 2, fill: '#2b3344', stroke: '#45506a', 'stroke-width': 1 }));
-    [.36, .64].forEach(f => grp.append(sv('rect', { x: x + p, y: y + w * f - p * .35, width: w - 2 * p, height: p * .7, rx: 1, fill: '#3b4660' })));
-    grp.append(sv('rect', { x, y: y + p * .3, width: w, height: p * .7, fill: '#e8892a' }), sv('rect', { x, y: y + w - p, width: w, height: p * .7, fill: '#e8892a' }));
-    [[x, y], [x + w - p, y], [x, y + w - p], [x + w - p, y + w - p]].forEach(([a2, b2]) => grp.append(sv('rect', { x: a2, y: b2, width: p, height: p, fill: '#3f6fd8' })));
+  const { x0, y0, u } = g.geo, W = g.world.cols * u, H = g.world.rows * u, id = 'parsp' + (++PAR_SP), grp = sv('g', { 'aria-hidden': 'true' });
+  const d = sv('defs'); d.innerHTML = `<pattern id="${id}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#1f2430"/><rect width="4" height="8" fill="#f2b705"/></pattern>`;
+  grp.append(d);
+  const r = 3, f = `url(#${id})`;
+  grp.append(sv('path', { d: `M${x0 - r} ${y0 - r}H${x0 + W + r}V${y0 + H + r}H${x0 - r}Z M${x0} ${y0}V${y0 + H}H${x0 + W}V${y0}Z`, fill: f, 'fill-rule': 'evenodd', opacity: .85 }));
+  (walls || []).forEach(([i, j]) => {
+    const x = x0 + i * u + 3, y = y0 + j * u + 3, q = u - 6, k = q * .09;
+    grp.append(sv('rect', { x: x + 2, y: y + 3, width: q, height: q, rx: 3, fill: '#000', opacity: .3 }), sv('rect', { x, y, width: q, height: q, rx: 3, fill: f, opacity: .85 }), sv('rect', { x: x + k, y: y + k, width: q - 2 * k, height: q - 2 * k, rx: 2, fill: '#2b3344', stroke: '#45506a' }));
   });
   g.append(grp);
 }
@@ -4240,7 +4241,7 @@ function parToast(si) { const n = LV.filter(l => S.res[l.id]).length; return si 
 function HERO(host) {
   const box0 = el('div'); host.append(box0);
   const w = Object.assign({ quiet: 1 }, parWelt(['......', '>PPPPZ', '......']));
-  const ctx = { sceneEl: box0 }, g = robotGrid(ctx, w);
+  const ctx = { sceneEl: box0 }, g = robotGrid(ctx, w); parMauern(g, []);
   const demo = [{ k: 'rep', n: 4, b: [{ k: 'cmd', c: 'schritt' }, { k: 'cmd', c: 'aufheben' }] }, { k: 'cmd', c: 'schritt' }];
   const pb = el('div', { class: 'par-hero-b' }); host.append(pb);
   const b = parBlocks(pb, LV[4], { b: demo }, { ro: 1 }), G = parGen(demo, JAVA);
