@@ -3698,7 +3698,7 @@ const PAR_SENS = { vor_wand: ['vor Wand', 'vorWand'], am_ziel: ['am Ziel', 'amZi
 const PAR_CMD = ['schritt', 'links', 'rechts', 'aufheben'];
 const PAR_HALLE = 'ABCDE';
 
-/* Halle aus Textzeilen: # Wand (gelb-schwarzer Rand), P Paket, Z Ziel, > v < ^ Roboter mit Blickrichtung, . frei */
+/* Halle aus Textzeilen: # Wand (Regal), P Paket, Z Ziel, > v < ^ Roboter mit Blickrichtung, . frei */
 function parWelt(rows, ex = {}) {
   const w = { cols: rows[0].length, rows: rows.length, walls: [], marks: [], goal: null, start: [0, 0, 0] };
   rows.forEach((r, y) => [...r].forEach((ch, x) => {
@@ -3720,7 +3720,7 @@ const LV = [
     hints: ['Zähle die Felder zwischen F und dem Ziel.', 'Jeder Block schritt bringt F genau ein Feld weiter. Du brauchst so viele Blöcke, wie Felder dazwischen liegen, das Zielfeld mitgezählt.'],
     ok: 'Ein Programm ist eine Folge von Befehlen, die F der Reihe nach ausführt.' },
   { id: 'l2', title: 'Um die Ecke', tools: 2, conds: [],
-    q: 'Das Ziel liegt hinter einer Ecke. Alles mit gelb-schwarzem Rand ist gesperrt: die Wände und der Rand der Halle. Da kommt F nicht durch.',
+    q: 'Das Ziel liegt hinter einer Ecke. Alles mit gelb-schwarzem Rand ist gesperrt: die Regale und der Rand der Halle. Da kommt F nicht durch.',
     info: '<b>links</b> dreht F auf der Stelle um eine Vierteldrehung nach links. Er fährt dabei kein Feld weiter.',
     halls: [parWelt(['###Z', '###.', '>...'])], need: { goal: 1 },
     hints: ['Fahre zuerst bis zur Ecke. Wohin schaut F dort, und wohin soll er schauen?', 'An der Ecke muss F nach oben schauen. Von seiner Blickrichtung aus ist das links.'],
@@ -3780,10 +3780,10 @@ const LV = [
     hints: ['Der Auftrag hat drei Teile: bis zur Wand fahren, abbiegen, bis ins Ziel fahren.', 'Zum Abbiegen: wenn links frei, dann links, sonst rechts.'],
     ok: 'Mit wenn … sonst wählt das Programm einen von zwei Wegen. Ein Programm, viele Hallen.' },
   { id: 'l12', title: 'Hürdenlauf', tools: 8, conds: ['vor_wand', 'am_ziel', 'auf_paket', 'links_frei', 'rechts_frei'],
-    q: 'Auf dem Weg liegen einzelne Sperrfelder. F weicht jeweils über die obere Spur aus und fährt danach unten weiter.',
+    q: 'Auf dem Weg stehen einzelne Regale. F weicht jeweils über die obere Spur aus und fährt danach unten weiter.',
     info: 'In einem wenn-Block oder sonst-Teil dürfen beliebig viele Blöcke stecken, auch eine ganze Ausweich-Fahrt.',
     halls: [parWelt(['.........', '>..#...#Z']), parWelt(['..........', '>.#..#.#.Z']), parWelt(['.......', '>.....Z'])], need: { goal: 1 },
-    hints: ['Überlege zuerst, wie F um ein einziges Sperrfeld herumkommt. Wie viele Blöcke braucht das?', 'Solange F nicht am Ziel ist: wenn vor ihm eine Wand ist, ausweichen (links, schritt, rechts, zwei schritt, rechts, schritt, links), sonst ein schritt.'],
+    hints: ['Überlege zuerst, wie F um ein einziges Regal herumkommt. Wie viele Blöcke braucht das?', 'Solange F nicht am Ziel ist: wenn vor ihm eine Wand ist, ausweichen (links, schritt, rechts, zwei schritt, rechts, schritt, links), sonst ein schritt.'],
     ok: 'Erst ein Teilproblem lösen, dann in die Schleife setzen: So entstehen auch große Programme.' },
   { id: 'l13', title: 'Rundgang', tools: 8, conds: ['vor_wand', 'am_ziel', 'auf_paket', 'links_frei', 'rechts_frei'],
     q: 'In jeder Ecke der Halle liegt ein Paket, auch auf dem Startfeld. F fährt einmal an den Wänden entlang, sammelt alle vier ein und endet am Start.',
@@ -3911,7 +3911,7 @@ function parRobot(src, w) {
 /* Urteil für eine Halle: true oder eine freundliche Erklärung */
 function parUrteil(res, L, w) {
   if (res.err) {
-    if (res.bump) return res.edge ? 'F fährt gegen den Hallenrand.' : 'F fährt gegen eine Wand.';
+    if (res.bump) return res.edge ? 'F fährt gegen den Hallenrand.' : 'F fährt gegen ein Regal.';
     if (/zu lange/.test(res.err.msg)) return 'F wird nicht fertig: Das Programm läuft immer weiter. Ändert sich in jeder solange-Schleife etwas, damit die Bedingung irgendwann nicht mehr stimmt?';
     return `Zeile ${res.err.line + 1}: ${res.err.msg}.`;
   }
@@ -3930,8 +3930,8 @@ function parStand(L) {
   return st;
 }
 
-/* Wände und Hallenrand mit schmalem gelb-schwarzem Streifenrand (Norbert 20.12., Vorschlag C2):
-   alles, was F nicht befahren kann, trägt dasselbe Muster */
+/* Regale wie in den Werkstätten (Kartonstapel mit gelb-schwarzem Rand); dazu derselbe schmale gelb-schwarze Rand um die ganze Halle (Norbert 20.12.).
+   parMauern(g, walls) zeichnet den Hallenrand und, falls übergeben, schlichte Sperrfelder. */
 let PAR_SP = 0;
 function parMauern(g, walls) {
   const { x0, y0, u } = g.geo, W = g.world.cols * u, H = g.world.rows * u, id = 'parsp' + (++PAR_SP), grp = sv('g', { 'aria-hidden': 'true' });
@@ -3961,8 +3961,8 @@ function parScene(ctx, L) {
   P.show = i => {
     P.objs.forEach(o => TICK.delete(o)); P.objs = []; box.innerHTML = ''; P.hall = i;
     const c2 = { sceneEl: box, later: ctx.later, add: o => { P.objs.push(o); TICK.add(o); return o; } };
-    P.grid = robotGrid(c2, Object.assign({ quiet: 1, label: `Lagerhalle ${L.halls.length > 1 ? PAR_HALLE[i] : ''} mit Roboter F` }, L.halls[i], { walls: [] }));
-    parMauern(P.grid, L.halls[i].walls);
+    P.grid = robotGrid(c2, Object.assign({ quiet: 1, label: `Lagerhalle ${L.halls.length > 1 ? PAR_HALLE[i] : ''} mit Roboter F` }, L.halls[i]));
+    parMauern(P.grid, []);
     P.drawTabs(); P.setStatus(''); if (typeof refit === 'function') refit();
   };
   ctx.add({ tick() {}, destroy() { P.objs.forEach(o => TICK.delete(o)); } });
