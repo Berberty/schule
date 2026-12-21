@@ -296,6 +296,43 @@ function ziehbar(svg, el, ruf) {
 }
 
 /* Figurenbausteine wortgleich aus bio5-mensch.html (Berberty/schule), siehe claude/menschenfiguren-anleitung.md */
+/* Menschen im schlichten Stil (Norbert, 21.12.2026: „Ich finde diesen Style der Menschen gar nicht so schlecht.“ – Vorbild: Kind mit Schwimmflügeln).
+   Seitenansicht, Blick nach rechts. Fußsohle bei y = 0, Scheitel bei y = −101; Schnittstelle wie FIG.personSide: pose({ ankleF, ankleB, wristF, wristB }) → { S, H, wristF, tipF }. */
+function personFlach(c, o = {}) {
+  const NS = 'http://www.w3.org/2000/svg', E = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+  const sk = o.skin || '#f0c29a', ha = o.hairC || '#6b4226', pa = o.pants || '#3d5283', sh = o.shoe || '#1a1d26';
+  const dk = (h, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
+  const g = E('g', {}), S = [0, -74], H = [0, -48], OB = 22.8, UB = 22.2, OA = 17.5, UA = 15.5, f = v => v.toFixed(2);
+  const bein = far => ({ p: E('path', { stroke: far ? dk(pa, .78) : pa, 'stroke-width': 8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' }, g),
+    s: E('path', { fill: far ? dk(sh, .85) : sh }, g) });
+  const arm = far => ({ o: E('path', { stroke: far ? dk(sk, .86) : sk, 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' }, g),
+    a: E('path', { stroke: far ? dk(c, .8) : c, 'stroke-width': 7.2, 'stroke-linecap': 'round', fill: 'none' }, g) });
+  const aB = arm(true), bB = bein(true), bF = bein(false);
+  E('rect', { x: -8.5, y: -79, width: 17, height: 34, rx: 7, fill: c }, g);                       // Rumpf
+  E('path', { d: 'M-8.5 -48.5h17', stroke: pa, 'stroke-width': 7 }, g);                              // Hosenbund
+  E('path', { d: 'M0 -83v6', stroke: sk, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);        // Hals
+  const kopf = E('g', { transform: 'translate(1 -91)' }, g);
+  E('circle', { r: 10.5, fill: sk }, kopf);
+  E('path', { d: 'M-10.6 1C-11.6 -9 -4 -13 2 -12.4C7.6 -11.8 10.8 -8.4 10.4 -4.2C6 -7.6 1 -7.8 -2.4 -6.2C-4.6 -2.6 -5.6 1.6 -8.6 4.8Z', fill: ha }, kopf);   // Haar
+  E('circle', { cx: -2.6, cy: 0.6, r: 2.2, fill: dk(sk, .88) }, kopf);                              // Ohr
+  E('circle', { cx: 6, cy: -1.2, r: 1.25, fill: '#1b2030' }, kopf);                                 // Auge
+  E('path', { d: 'M6.4 5.2q1.8 .9 3.2 -.4', stroke: '#8a3a2a', 'stroke-width': 1, fill: 'none', 'stroke-linecap': 'round' }, kopf);   // Mund
+  const aF = arm(false);
+  const ik = (A, B, l1, l2, knick) => { const dx = B[0] - A[0], dy = B[1] - A[1], d = Math.min(Math.hypot(dx, dy), l1 + l2 - .01), w = Math.atan2(dy, dx),
+    a = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))) * knick, e = [A[0] + l1 * Math.cos(w + a), A[1] + l1 * Math.sin(w + a)];
+    const u = Math.atan2(dy, dx); return [e, [A[0] + d * Math.cos(u), A[1] + d * Math.sin(u)]]; };
+  const setzeBein = (b, x) => { const [K, F] = ik(H, [x, -3.5], OB, UB, -1);   // Knie nach vorn
+    b.p.setAttribute('d', `M${f(H[0])} ${f(H[1])}L${f(K[0])} ${f(K[1])}L${f(F[0])} ${f(F[1])}`);
+    b.s.setAttribute('d', `M${f(F[0] - 4.5)} ${f(F[1] + 4)}q0 -6 5 -6q4 0 8 3q2 1.5 2 3z`); };
+  const setzeArm = (a, W) => { const [L, Wx] = ik(S, W, OA, UA, 1);            // Ellbogen nach hinten
+    a.o.setAttribute('d', `M${f(S[0])} ${f(S[1])}L${f(L[0])} ${f(L[1])}L${f(Wx[0])} ${f(Wx[1])}`);
+    const m = [S[0] + (L[0] - S[0]) * .5, S[1] + (L[1] - S[1]) * .5]; a.a.setAttribute('d', `M${f(S[0])} ${f(S[1])}L${f(m[0])} ${f(m[1])}`);   // kurzer Ärmel
+    const u = Math.atan2(Wx[1] - L[1], Wx[0] - L[0]); return { W: Wx, tip: [Wx[0] + 4.5 * Math.cos(u), Wx[1] + 4.5 * Math.sin(u)] }; };
+  g.pose = (q = {}) => { setzeBein(bB, q.ankleB ?? -2); setzeBein(bF, q.ankleF ?? 2);
+    const b = setzeArm(aB, q.wristB || [S[0] - 1, S[1] + 31.5]), v = setzeArm(aF, q.wristF || [S[0] + 2, S[1] + 31.5]);
+    return { S: S.slice(), H: H.slice(), wristF: v.W, tipF: v.tip, wristB: b.W }; };
+  g.pose({}); return g;
+}
 const FIG = (() => {
 const SVGNS = 'http://www.w3.org/2000/svg';
 function setAttrs(e, a) {
@@ -1293,7 +1330,7 @@ SIMS.push({
     S('line', { x1: 0, x2: 640, y1: GB + 18, y2: GB + 18, stroke: '#e8ebf2', 'stroke-width': 2, opacity: .5 }, svg);
     const strahl = S('g', null, svg);
     /* Spieler */
-    const sc = HS * PM / 101, fig = FIG.personSide('#2a63c9', { pants: '#f2f4f8', hairC: '#3a2410', shoe: '#1a1d26' });
+    const sc = HS * PM / 101, fig = personFlach('#2a63c9', { pants: '#f2f4f8', hairC: '#3a2410', shoe: '#1a1d26' });
     const fg = S('g', null, svg); fg.appendChild(fig); fig.pose({ ankleF: 3, ankleB: -2 });
     /* Masten */
     const M = [0, 1].map(i => { const g = S('g', { style: 'cursor:grab' }, svg); const halo = S('circle', { r: 26, fill: verlauf(svg, uid('b5g'), [[0, '#fffbe0', .9], [1, '#fffbe0', 0]], { r: 1 }) }, g); const mast = S('rect', { x: -3, width: 6, fill: '#7a8196' }, g); S('rect', { x: -14, y: -6, width: 28, height: 12, rx: 3, fill: '#d9dfe9' }, g); S('rect', { x: -12, y: -4, width: 24, height: 8, rx: 2, fill: '#fffbe0' }, g); S('rect', { x: -20, y: -20, width: 40, height: 30, fill: 'transparent' }, g); const t = T(g, 0, -28, 'Lampe ' + (i + 1), { 'text-anchor': 'middle', class: 'sv b', fill: '#e7ecf8', 'font-size': 11 }); return { g, mast, x: i ? 590 : 50 }; });
@@ -1425,7 +1462,7 @@ SIMS.push({
     S('path', { d: `M${DX - 17},${HY} H${DX - 56} Q${DX - 62},${HY} ${DX - 62},${HY + 6}`, fill: 'none', stroke: verlauf(svg, 'b7k', [[0, '#f2f4f8'], [1, '#8a93a6']]), 'stroke-width': 7, 'stroke-linecap': 'round' }, svg);
     T(svg, DX - 50, HY - 32, 'Klinke aus Metall', { 'text-anchor': 'middle', class: 'sv', fill: '#e7ecf8', 'font-size': 10.5 });
     /* Person */
-    const sc = 1.6 * PM / 101, fig = FIG.personSide('#5a7ad8', { pants: '#2e3446', hairC: '#7a4a24', shoe: '#e8eef8' });
+    const sc = 1.6 * PM / 101, fig = personFlach('#5a7ad8', { pants: '#2e3446', hairC: '#7a4a24', shoe: '#e8eef8' });
     const fg = S('g', null, svg); fg.appendChild(fig);
     const minus = S('g', null, svg);
     const funke = S('path', { fill: 'none', stroke: '#fffbe0', 'stroke-width': 2.5, 'stroke-linejoin': 'round', opacity: 0, filter: weich(svg, 'b7f', 1.2) }, svg);
