@@ -4291,6 +4291,34 @@ function showSum() {
   if (typeof fit === 'function') fit();
 }
 
+/* ---------- Anpassung an die Fensterhöhe sparsam (Norbert 21.12.: Tippen in Python ruckelte) ----------
+   Der Editor ruft bei jeder Taste refit(); die volle Anpassung probiert bis zu 30 Schriftgrößen durch und braucht
+   auf dieser Seite gut 0,3 s. Jetzt: Passt die Seite noch, geschieht nichts. Läuft sie über, wird die Schrift in
+   kleinen Stufen verkleinert. Die volle Anpassung bleibt für Folienwechsel und neue Fenstergröße. */
+let PAR_FW = null;
+const parFit0 = fit;
+fit = function () { parFit0(); PAR_FW = [innerWidth, innerHeight]; };
+const parPasst = f => {
+  const root = document.documentElement, main = $('#main'); root.style.fontSize = f.toFixed(2) + 'px';
+  const avail = innerHeight - $('.top').offsetHeight, cs = getComputedStyle(main), head = main.querySelector('.st-head');
+  const hh = head ? head.offsetHeight + parseFloat(getComputedStyle(head).marginBottom) : 0;
+  main.style.setProperty('--workH', Math.max(150, avail - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - hh) + 'px');
+  return root.scrollHeight <= innerHeight;
+};
+refit = function () {
+  if (FIT.raf) return;
+  FIT.raf = requestAnimationFrame(() => {
+    FIT.raf = 0;
+    const root = document.documentElement;
+    if (!root.classList.contains('fit') || !PAR_FW || PAR_FW[0] !== innerWidth || PAR_FW[1] !== innerHeight || !FIT.f) return fit();
+    if (root.scrollHeight <= innerHeight) return;
+    let f = FIT.f;
+    if (f <= 10.5) return;   /* kleiner geht es ohnehin nicht: die Seite darf dann scrollen */
+    for (let i = 0; i < 8 && f > 10.5; i++) { f *= .97; if (parPasst(f)) { FIT.f = f; return; } }
+    fit();
+  });
+};
+
 /* ---------- Kurs: sechs Abschnitte zu je drei Leveln ---------- */
 const PAR_ABSCHNITT = [['Erste Fahrten', 'Befehle der Reihe nach'], ['Pakete und Wiederholungen', 'aufheben und wiederhole'], ['Mit Sensoren', 'solange'], ['Entscheiden', 'wenn und sonst'], ['Meisterstücke', 'Blöcke schachteln'], ['Zusatzlevel', 'für alle, die noch Zeit haben']];
 const COURSE = PAR_ABSCHNITT.map(([title, sub], b) => ({
