@@ -2383,6 +2383,7 @@ function pyVal(v, objs) {
 }
 /* Wert neben dem Namen kürzen, bis beide in die Karte passen (gemessen, falls die Schrift breiter ist als geschätzt) */
 function pyPasst(n, t, voll, platz) { try { if (!t.getComputedTextLength()) return; let k = t.textContent.length; while (k > 2 && n.getComputedTextLength() + t.getComputedTextLength() + 10 > platz) { k--; t.textContent = voll.slice(0, k - 1) + '…'; } } catch (e) {} }
+function pySchmal(t, platz) { try { let f = parseFloat(getComputedStyle(t).fontSize); if (!t.getComputedTextLength()) return; while (f > 9.2 && t.getComputedTextLength() > platz) { f -= .4; t.style.fontSize = f + 'px'; } let v = t.textContent, k = v.length; while (k > 3 && t.getComputedTextLength() > platz) t.textContent = v.slice(0, --k) + '…'; } catch (e) {} }
 function pyStage(ctx, src, opt = {}) {
   const lines = src.split('\n'), r = PY.run(src);
   const panel = code(ctx, lines, { lh: opt.lh || 18, fs: opt.fs || 13, label: PRGL });
@@ -2390,13 +2391,13 @@ function pyStage(ctx, src, opt = {}) {
   const W = 420, objsAll = r.steps.reduce((m, s) => Math.max(m, s.objs.length), 0), outMax = Math.max(1, r.out.length + (r.err ? 1 : 0));
   const varsMax = r.steps.reduce((m, s) => Math.max(m, Object.keys(s.g).length), 0);
   const attrsMax = r.steps.reduce((m, s) => Math.max(m, ...s.objs.map(o => Object.keys(o.a).length), 0), 0);
-  const rowH = 22, cardH = 26 + attrsMax * rowH, cols = objsAll > 2 ? 2 : 1, cardW = cols === 2 ? 128 : 190, cardsH = Math.ceil(objsAll / cols) * (cardH + 10);
+  const rowH = 22, cardH = 26 + attrsMax * rowH, cols = objsAll > 2 ? 2 : 1, breit = cols === 1 && r.steps.some(s => s.objs.some(o => Object.entries(o.a).some(([k, v]) => { const p = pyVal(v, s.objs); return !p.ref && k.length + p.t.length > 21; }))), objX = cols === 2 || breit ? 150 : 206, cardW = cols === 2 ? 128 : breit ? 254 : 190, cardsH = Math.ceil(objsAll / cols) * (cardH + 10);
   const memH = opt.mem === false ? 0 : Math.max(varsMax * 30 + (opt.types ? varsMax * 12 : 0), cardsH) + 46;
   const H = memH + 30 + outMax * 18 + 10;
   const s = board(ctx, W, H, 'Speicher und Ausgabe des Programms');
   s.append(sv('rect', { x: 4, y: 2, width: W - 8, height: H - 4, rx: 10, fill: '#0b1330', stroke: GX.room, 'stroke-width': 1.2 }));
   const lab = (x, y, t) => { const e = sv('text', { x, y, style: 'font:600 10.5px var(--f-display,sans-serif);letter-spacing:.12em', fill: PYC.dim }); e.textContent = t; s.append(e); return e; };
-  if (memH) { lab(14, 18, 'VARIABLEN'); if (objsAll) lab(cols === 2 ? 150 : 206, 18, 'OBJEKTE'); }
+  if (memH) { lab(14, 18, 'VARIABLEN'); if (objsAll) lab(objX, 18, 'OBJEKTE'); }
   const frameT = sv('text', { x: 14, y: memH - 10, style: `font:600 11.5px ${MONO}`, fill: PYC.val }); s.append(frameT);
   s.append(sv('line', { x1: 10, y1: memH + 4, x2: W - 10, y2: memH + 4, stroke: GX.grid, 'stroke-width': 1 })); lab(14, memH + 20, 'AUSGABE');
   const G = sv('g'); s.append(G); const O = sv('g'); s.append(O);
@@ -2405,7 +2406,7 @@ function pyStage(ctx, src, opt = {}) {
     G.innerHTML = ''; O.innerHTML = '';
     const pos = {};
     if (memH) {
-      st.objs.forEach((o, i) => { const cx = (cols === 2 ? 150 : 206) + (i % cols) * (cardW + 8), cy = 28 + Math.floor(i / cols) * (cardH + 10); pos[o.id] = [cx, cy];
+      st.objs.forEach((o, i) => { const cx = objX + (i % cols) * (cardW + 8), cy = 28 + Math.floor(i / cols) * (cardH + 10); pos[o.id] = [cx, cy];
         const g = sv('g'); const isNew = anim && prev && !prev.objs.some(q => q.id === o.id);
         g.append(sv('rect', { x: cx, y: cy, width: cardW, height: cardH, rx: 8, fill: PYC.card, stroke: PYC.line, 'stroke-width': 1.5 }), sv('rect', { x: cx, y: cy, width: cardW, height: 22, rx: 8, fill: PYC.head }), sv('rect', { x: cx, y: cy + 14, width: cardW, height: 8, fill: PYC.head }));
         const h = sv('text', { x: cx + 10, y: cy + 16, style: 'font:700 12px var(--f-display,sans-serif);letter-spacing:.06em', fill: '#eef2fb' }); h.textContent = `${o.cls}-Objekt`; g.append(h);
@@ -2414,7 +2415,7 @@ function pyStage(ctx, src, opt = {}) {
           if (ch) g.append(sv('rect', { class: 'py-flash', x: cx + 3, y: y + 1, width: cardW - 6, height: rowH - 2, rx: 4, fill: PYC.flash }));
           const t = sv('text', { x: cx + 10, y: y + 15, style: `font:500 12px ${MONO}`, fill: PYC.txt }); t.textContent = k; g.append(t);
           const t2 = sv('text', { x: cx + cardW - 10, y: y + 15, 'text-anchor': 'end', style: `font:700 12px ${MONO}`, fill: PYC.val }); t2.textContent = pv.ref ? '●' : pv.t; g.append(t2); });
-        if (isNew) g.setAttribute('class', 'py-new'); O.append(g); });
+        if (isNew) g.setAttribute('class', 'py-new'); O.append(g); [...g.querySelectorAll('text[text-anchor=end]')].forEach(t => pySchmal(t, cardW - 26 - t.previousElementSibling.getComputedTextLength())); });
       Object.entries(st.g).forEach(([k, v], i) => { const y = 28 + i * (30 + (opt.types ? 12 : 0)); const pv = pyVal(v, st.objs);
         const ch = anim && prev && JSON.stringify(prev.g[k]) !== JSON.stringify(v);
         const g = sv('g'); if (anim && prev && !(k in prev.g)) g.setAttribute('class', 'py-new');
@@ -2427,7 +2428,7 @@ function pyStage(ctx, src, opt = {}) {
           if (opt.types) { const ty = sv('text', { x: vW + 4, y: y + 36, 'text-anchor': 'end', style: `font:700 11px var(--f-display,sans-serif);letter-spacing:.1em`, fill: '#8fb8ff' }); ty.textContent = pv.ty; g.append(ty); } }
         G.append(g); });
     }
-    frameT.textContent = st.loc ? `in ${st.fn}: ` + Object.entries(st.loc).filter(([k]) => k !== 'self' && k !== 'this').map(([k, v]) => `${k} = ${pyVal(v, st.objs).t}`).join(', ') : '';
+    frameT.textContent = memH && st.loc ? `in ${st.fn}: ` + Object.entries(st.loc).filter(([k]) => k !== 'self' && k !== 'this').map(([k, v]) => `${k} = ${pyVal(v, st.objs).t}`).join(', ') : ''; frameT.style.fontSize = '11.5px'; pySchmal(frameT, W - 28);
     st.out.forEach((l, i) => { const t = sv('text', { x: 14, y: memH + 38 + i * 18, style: `font:600 13px ${MONO}`, fill: PYC.out }); t.textContent = l; if (anim && prev && i >= prev.out.length) t.setAttribute('class', 'py-new'); G.append(t); });
     if (st.err) { const t = sv('text', { x: 14, y: memH + 38 + st.out.length * 18, style: `font:600 12px ${MONO}`, fill: PYC.err }); t.textContent = 'Fehler: ' + st.err; G.append(t); }
     panel.mark(st.line, st.err ? 'Fehler' : st.check === true ? 'wahr' : st.check === false ? 'falsch' : st.loop ? st.loop : st.ret ? '→ ' + st.ret : '', st.err ? 'no' : st.check === true ? 'ok' : st.check === false ? 'no' : '');
@@ -3604,7 +3605,7 @@ const reveal = ctx => ctx.py && ctx.py.reveal();
 const bsp = (src, sag, o = {}) => ctx => pyStage(ctx, src, Object.assign({ lh: 18, fs: 13, sag: sagNach(sag) }, o));
 const FOR = (fertig, satz) => ['for', st => st.check === false ? fertig : satz(st)];
 function arr(ctx, vals, o = {}) {
-  const n = vals.length, u = o.u || 56, x0 = (420 - n * u) / 2, s = board(ctx, 420, 96, o.label || 'Feld mit Index und Element');
+  const n = vals.length, u = o.u || 56, x0 = Math.max((420 - n * u) / 2, o.name ? o.name.length * 9 + 16 : 0), s = board(ctx, 420, 96, o.label || 'Feld mit Index und Element');
   if (o.name) mtx(s, x0 - 10, 52, o.name, 'y', 'end', 15);
   vals.forEach((v, i) => { box(s, x0 + i * u, 26, u, 40, (o.hl || []).includes(i) ? 'tile on' : 'tile', 0); tx(s, x0 + i * u + u / 2, 52, v == null ? '' : String(v), v == null ? 'dim' : ''); tx(s, x0 + i * u + u / 2, 86, String(i), 'dim sm'); });
   tx(s, x0 + n * u + 8, 86, 'Index', 'dim sm', 'start');
@@ -3968,7 +3969,7 @@ const COURSE = [
       {
         id: 'f11b', pts: 2,
         q: 'Familie überschreibt beitrag(), Senior nicht. Welche Fassung läuft beim Aufruf?',
-        scene: ctx => { const s = board(ctx, 420, 170, 'Klassendiagramm: Mitglied mit Unterklassen Jugend, Familie und Senior'); classCard(s, 140, 4, 140, 'Mitglied', [], ['beitrag()']); [['Jugend', 'beitrag()', 10], ['Familie', 'beitrag()', 150], ['Senior', '', 290]].forEach(([n, m, x]) => { classCard(s, x, 100, 120, n, [], m ? [m] : []); arrow(s, x + 60, 100, 210, 62, 'w', 8); }); return s; },
+        scene: ctx => { const s = board(ctx, 420, 190, 'Klassendiagramm: Mitglied mit Unterklassen Jugend, Familie und Senior'); classCard(s, 140, 4, 140, 'Mitglied', [], ['beitrag()']); [['Jugend', 'beitrag()', 10], ['Familie', 'beitrag()', 150], ['Senior', '', 290]].forEach(([n, m, x]) => { classCard(s, x, 110, 120, n, [], m ? [m] : []); arrow(s, x + 60, 110, 180 + (x - 10) * 60 / 280, 80, 'w', 8); }); return s; },
         ui: Task.classify({ cats: ['Mitglied', 'Jugend', 'Familie'],
           items: [{ t: 'Objekt der Klasse Jugend', a: 1 }, { t: 'Objekt der Klasse Senior', a: 0 }, { t: 'Objekt der Klasse Familie', a: 2 }, { t: 'Objekt der Klasse Mitglied', a: 0 }],
           ok: 'Es gilt die Fassung der eigenen Klasse. Überschreibt sie nicht, gilt die geerbte aus der Oberklasse.' })
