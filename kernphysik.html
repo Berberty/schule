@@ -1012,21 +1012,27 @@ function c14Lab(root){
 
 var ALLTAG=[['null','keine Probe (Nullrate)',0,0,0],['dung','Kaliumdünger',0,70,10],['nuss','Paranüsse',0,2,1],['granit','Granitstein',5,10,8],['uglas','Uranglas-Schale',60,120,15],['strumpf','alter Glühstrumpf mit Thorium',400,350,60],['banane','Banane',0,1,0]];
 function alltagLab(root){
+  /* 22.12.2026 (Norbert: „Banane weniger als Nullrate“): Messdauer 1 oder 10 Minuten; abgezogen wird die gemessene Nullrate;
+     liegt der Unterschied unter der doppelten zufälligen Schwankung, steht „im Rauschen“ statt einer (womöglich negativen) Zahl. */
   var m=mkSim(root,'alltag'),rows=[],BG=20;
   var pr=selCtl(m.c,'Probe',ALLTAG.map(function(a){return [a[0],a[1]];}),draw);
   var ab=selCtl(m.c,'Dazwischen',[['0','nichts'],['p','ein Blatt Papier'],['al','3 mm Aluminium']],draw);
-  btnCtl(m.c,'1 Minute messen',function(){var a=ALLTAG.filter(function(q){return q[0]===pr.get();})[0],x=ab.get(),mu=BG+(x==='0'?a[2]+a[3]:x==='p'?a[3]:0)+a[4]*(x==='al'?.9:1);rows.unshift([a[1],x==='0'?'–':x==='p'?'Papier':'Aluminium',poisson(mu)]);if(rows.length>7)rows.pop();draw();},true);
+  var du=selCtl(m.c,'Messdauer',[['1','1 Minute'],['10','10 Minuten']],draw);
+  btnCtl(m.c,'Messen',function(){var a=ALLTAG.filter(function(q){return q[0]===pr.get();})[0],x=ab.get(),T=+du.get(),mu=BG+(x==='0'?a[2]+a[3]:x==='p'?a[3]:0)+a[4]*(x==='al'?.9:1);rows.unshift({p:a[1],nl:a[0]==='null',d:x==='0'?'–':x==='p'?'Papier':'Aluminium',n:poisson(mu*T),T:T});if(rows.length>8)rows.pop();draw();},true);
   btnCtl(m.c,'Tabelle leeren',function(){rows=[];draw();});
   var tb=el('div','tw');m.s.insertBefore(tb,m.o);
   function draw(){var a=ALLTAG.filter(function(q){return q[0]===pr.get();})[0],x=ab.get(),s='';
-    s+=RC(30,40,90,60,'rx="8" fill="var(--bg)" stroke="var(--muted)"')+T(75,120,a[0]==='null'?'leer':a[1].split(' ')[0],{a:'middle',f:11,c:'mut'});
+    s+=RC(30,40,90,60,'rx="8" fill="var(--bg)" stroke="var(--muted)"')+T(75,120,a[0]==='null'?'leer':a[0]==='strumpf'?'Glühstrumpf':a[1].split(' ')[0],{a:'middle',f:11,c:'mut'});
     if(a[0]!=='null')s+=CI(75,70,20,'fill="'+(a[0]==='uglas'?'#b8e04a':a[0]==='banane'?'#f2d24a':'#a7a29a')+'"');
     if(x!=='0')s+=RC(140,34,x==='p'?4:9,72,'fill="'+(x==='p'?'#f3efe2':'#b9c2cb')+'" stroke="var(--muted)"');
     s+=RC(165,56,140,28,'rx="14" fill="var(--surface)" stroke="var(--ink)"')+LN(170,70,300,70,'stroke="#e0475c"')+T(235,108,'Zählrohr',{a:'middle',f:11,c:'mut'});
     s+=T(330,52,'Nullrate',{f:11,c:'mut'})+T(330,72,'etwa '+BG+' pro Minute',{f:12,w:600})+T(330,96,'Beispielwerte, Probe',{f:10.5,c:'mut'})+T(330,110,'direkt am Fenster',{f:10.5,c:'mut'});
     m.v.innerHTML=SV(460,130,s,'Messaufbau für Alltagsproben');
-    tb.innerHTML=rows.length?'<table><thead><tr><th>Probe</th><th>dazwischen</th><th class="n">Impulse/min</th><th class="n">ohne Nullrate</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="n">'+r[2]+'</td><td class="n">'+(r[2]-BG)+'</td></tr>';}).join('')+'</tbody></table>':'';
-    m.o.innerHTML=rows.length?'':'<span>Noch keine Messung</span>';}
+    var nN=0,nT=0;rows.forEach(function(r){if(r.nl){nN+=r.n;nT+=r.T;}});
+    var N0=nT?nN/nT:BG,v0=nT?nN/(nT*nT):0;
+    tb.innerHTML=rows.length?'<table><thead><tr><th>Probe</th><th>dazwischen</th><th class="n">Dauer</th><th class="n">Impulse/min</th><th class="n">ohne Nullrate</th></tr></thead><tbody>'+rows.map(function(r){var q=r.n/r.T,d=q-N0,sg=Math.sqrt(r.n/(r.T*r.T)+v0),w=r.nl?'–':d<2*sg?'im Rauschen':de(d,r.T>1||nT>1?1:0);
+      return '<tr><td>'+r.p+'</td><td>'+r.d+'</td><td class="n">'+r.T+' min</td><td class="n">'+de(q,r.T>1?1:0)+'</td><td class="n">'+w+'</td></tr>';}).join('')+'</tbody></table>':'';
+    m.o.innerHTML=rows.length?(nT?'<span>Nullrate gemessen: <b>'+de(N0,nT>1?1:0)+' pro Minute</b> (aus '+nT+' min)</span>':'<span>Nullrate noch nicht gemessen: abgezogen werden etwa '+BG+' pro Minute.</span>')+'<span>„im Rauschen“: Der Unterschied ist kleiner als die zufällige Schwankung der Zählraten.</span>':'<span>Noch keine Messung</span>';}
   draw();}
 
 function doseLab(root){
@@ -1217,7 +1223,8 @@ var lessons=[
  {t:'Radioaktivität im Alltag',h:['<p>Auch Alltagsdinge strahlen schwach: Kalium, Uran, Thorium.</p>',
   D(['Nullrate messen.','Proben messen.','Mit Papier prüfen.'])],w:alltagLab,
   tasks:[{k:'mc',tag:'Messung',q:'Welche Probe sendet deutlich α-Strahlung aus?',o:['Der Glühstrumpf.','Der Dünger.','Die Banane.'],c:0,e:'Mit Papier dazwischen sinkt die Zählrate stark.'},
-   {k:'mc',tag:'Handeln',q:'Alter Glühstrumpf mit Thorium: Was tun?',o:['Nicht mehr benutzen, Staub vermeiden, Hände waschen, verpackt entsorgen.','Weiter benutzen.','Verbrennen.'],c:0}]},
+   {k:'mc',tag:'Auswertung',q:'Glühstrumpf, je eine Minute: ohne Abschirmung etwa 830, mit Papier etwa 430, mit 3 mm Aluminium etwa 75 Impulse (Nullrate 20). Welche Strahlung sendet er aus?',o:['α, β und γ','nur α und β','nur α','nur γ'],c:0,e:'Papier hält α auf: 400 weniger. Aluminium hält auch β auf: weitere 355 weniger. Die verbleibenden 55 über der Nullrate kommen von γ, die Aluminium kaum schwächt.'},
+   {k:'mc',tag:'Deutung',q:'Eine Minute lang gemessen, zeigt die Banane manchmal weniger Impulse als die Nullrate. Warum?',o:['Zerfälle sind zufällig: Die Zählrate schwankt um etwa √N, das ist mehr als der kleine Beitrag der Banane.','Die Banane schirmt die Strahlung aus der Umgebung ab.','Das Zählrohr ist defekt.'],c:0,e:'Bei 20 Impulsen beträgt die Schwankung etwa ±4,5. Erst lange Messzeiten machen den kleinen Unterschied sichtbar, mit 10 Minuten wird die Schwankung je Minute etwa dreimal kleiner.'}]},
  {t:'Strahlenschutz',h:['<p><b>Energiedosis</b> D in Gy (J/kg)<br><b>Äquivalentdosis</b> H = w<sub>R</sub> · D in Sv</p><p class="hint">w<sub>R</sub> = 1 für β, γ und 20 für α</p>',
   '<p>Im Mittel etwa 3,8 mSv pro Jahr.</p><p><b>Abstand · Abschirmung · kurze Dauer</b></p>',
   D(['Abstand, Zeit und Blei verändern.'])],w:doseLab,
