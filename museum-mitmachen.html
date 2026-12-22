@@ -127,7 +127,7 @@ Lege einen Schuhkarton zur Hälfte mit einem feuchten Küchentuch aus, die ander
 <div class="werte"><div><small>Sinkgeschwindigkeit</small><b id="po-v"></b></div><div><small>Flugweite</small><b id="po-s"></b></div></div>
 </div>
 <div class="quiz" data-q='["Wind 5 m/s, Starthöhe 2 m, das Korn sinkt mit 5 cm/s. Wie weit fliegt es?",["200 m","2 m","20 km"],0]'></div>
-<div class="erkl">Das Korn braucht für 2 m Höhe bei 5 cm/s genau <span class="br"><span>2 m</span><span>0,05 m/s</span></span> = 40 s. In dieser Zeit trägt der Wind es 40 s · 5 m/s = 200 m weit. Allgemein: Flugweite = <span class="br"><span>Höhe · Windgeschwindigkeit</span><span>Sinkgeschwindigkeit</span></span>. Luftsäcke machen das Korn leichter und größer, es sinkt langsamer – und fliegt weiter.</div>
+<div class="erkl">Das Korn braucht für 2 m Höhe bei 5 cm/s genau <span class="br"><span>2 m</span><span>0,05 m/s</span></span> = 40 s. In dieser Zeit trägt der Wind es 40 s · 5 m/s = 200 m weit. Allgemein: Flugweite = <span class="br"><span>Höhe · Windgeschwindigkeit</span><span>Sinkgeschwindigkeit</span></span>. Doppelte Starthöhe heißt doppelte Flugzeit und damit doppelte Flugweite; dasselbe gilt für doppelten Wind. Luftsäcke machen das Korn leichter und größer, es sinkt langsamer – und fliegt weiter. Die hellen Punkte im Bild zeigen, wo deine letzten Körner gelandet sind.</div>
 <p class="ehrlich">Ehrlich gesagt: Das Korn „ohne Luftsäcke“ ist ein Gedankenexperiment zum Vergleich. Echte Sinkgeschwindigkeiten schwanken, und Böen und aufsteigende warme Luft tragen Pollen oft kilometerweit.</p>
 </section>
 
@@ -277,19 +277,28 @@ function stoppeTon() { if (osz) { try { osz.stop(); } catch (e) { } osz = null; 
     s.innerHTML = o; $('#bi-m').classList.toggle('an', !biene); $('#bi-b').classList.toggle('an', biene); }
   $('#bi-m').onclick = () => { biene = false; mal(); }; $('#bi-b').onclick = () => { biene = true; mal(); }; START.bienenaugen = mal; }
 /* ============ Pollenflug ============ */
-{ const c = $('#po-c'), W = $('#po-w'), H = $('#po-h'), VS = [.03, .06]; let typ = 0, flug = null;
-  const weite = () => +H.value * +W.value / VS[typ];
-  function werte() { $('#po-wo').textContent = zahl(+W.value, 1) + ' m/s'; $('#po-ho').textContent = H.value + ' m'; $('#po-v').textContent = zahl(VS[typ] * 100) + ' cm/s'; const s = weite(); $('#po-s').textContent = s >= 1000 ? zahl(s / 1000, 1) + ' km' : zahl(s) + ' m'; }
-  function mal(p) { const [g, w, h] = leinwand(c); const roh = Math.max(40, weite() * 1.25), st = Math.pow(10, Math.floor(Math.log10(roh))), smax = Math.ceil(roh / st) * st, boden = h - 28, hm = (boden - 20) / 20;
-    g.fillStyle = '#1e3a1c'; g.fillRect(0, boden, w, h - boden); g.fillStyle = '#2f6b2a'; g.fillRect(28, boden - +H.value * hm, 8, +H.value * hm);
-    g.fillStyle = '#9aa7c7'; g.font = '600 12px "Barlow Condensed"'; for (let m = 0; m <= smax; m += smax / 4) { const x = 32 + m / smax * (w - 50); g.fillRect(x, boden, 1, 6); g.fillText(m >= 1000 ? zahl(m / 1000, 1) + ' km' : zahl(m) + ' m', x - 10, h - 8); }
-    const s = weite(), xe = 32 + Math.min(1, s / smax) * (w - 50); g.strokeStyle = 'rgba(255,197,46,.6)'; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(32, boden - +H.value * hm); g.lineTo(xe, boden); g.stroke(); g.setLineDash([]);
-    if (s > smax) { g.fillStyle = '#ffc52e'; g.fillText('→ weiter als das Bild', w - 120, boden - 8); }
-    if (p != null) { const x = 32 + Math.min(1, s * p / smax) * (w - 50), y = boden - +H.value * hm * (1 - p); g.fillStyle = '#ffe27a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill();
+{ const c = $('#po-c'), W = $('#po-w'), H = $('#po-h'), VS = [.03, .06]; let typ = 0, flug = null, spuren = [];
+  const weite = () => +H.value * +W.value / VS[typ], txt = m => m >= 1000 ? zahl(m / 1000, m % 1000 ? 1 : 0) + ' km' : zahl(m) + ' m';
+  // Maßstab springt nur in Stufen 1-2-5, damit man sieht, wie die Flugweite mit Höhe und Wind wächst
+  const STUFEN = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  const massstab = () => STUFEN.find(m => m >= Math.max(weite(), ...spuren.map(x => x.s)) * 1.04) || 10000;
+  function werte() { $('#po-wo').textContent = zahl(+W.value, 1) + ' m/s'; $('#po-ho').textContent = H.value + ' m'; $('#po-v').textContent = zahl(VS[typ] * 100) + ' cm/s'; $('#po-s').textContent = txt(weite()); }
+  function mal(p) { const [g, w, h] = leinwand(c), smax = massstab(), boden = h - 28, hm = (boden - 26) / 20, X = m => 40 + Math.min(1, m / smax) * (w - 60);
+    g.font = '600 12px "Barlow Condensed"'; g.fillStyle = '#1e3a1c'; g.fillRect(0, boden, w, h - boden);
+    // Höhenachse 0–20 m (überhöht gezeichnet)
+    g.fillStyle = '#9aa7c7'; for (const m of [0, 10, 20]) { const y = boden - m * hm; g.fillRect(30, y, 5, 1); g.fillText(m + ' m', 2, y + 4); }
+    g.fillRect(34, boden - 20 * hm, 1, 20 * hm);
+    for (let i = 0; i <= 4; i++) { const m = smax * i / 4, x = X(m); g.fillRect(x, boden, 1, 6); g.fillText(txt(m), x - (i ? 12 : 0), h - 8); }
+    g.textAlign = 'right'; g.fillText('HÖHE ÜBERHÖHT GEZEICHNET', w - 8, 14); g.textAlign = 'left';
+    spuren.forEach((sp, i) => { g.fillStyle = 'rgba(255,226,122,.35)'; g.beginPath(); g.arc(X(sp.s), boden - 3, 4, 0, 7); g.fill(); g.fillStyle = 'rgba(255,226,122,.75)'; g.fillRect(X(sp.s), boden - 10 - 16 * i, 1, 8 + 16 * i); g.fillText(txt(sp.s), X(sp.s) + 3, boden - 12 - 16 * i); });
+    const s = weite(), y0 = boden - +H.value * hm; g.fillStyle = '#2f6b2a'; g.fillRect(36, y0, 7, +H.value * hm);
+    g.strokeStyle = 'rgba(255,197,46,.65)'; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(40, y0); g.lineTo(X(s), boden); g.stroke(); g.setLineDash([]);
+    if (p != null) { const x = X(s * p), y = y0 + (boden - y0) * p; g.fillStyle = '#ffe27a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill();
       if (typ === 0) { g.fillStyle = 'rgba(255,226,122,.5)'; g.beginPath(); g.arc(x - 6, y - 2, 4, 0, 7); g.arc(x + 6, y - 2, 4, 0, 7); g.fill(); } } }
   $$('#pollenflug [data-p]').forEach(b => b.onclick = () => { typ = +b.dataset.p; $$('#pollenflug [data-p]').forEach(x => x.classList.toggle('an', x === b)); werte(); mal(); });
   W.oninput = H.oninput = () => { werte(); mal(); };
-  $('#po-los').onclick = () => { const t0 = performance.now(); cancelAnimationFrame(flug); const lauf = () => { const p = Math.min(1, (performance.now() - t0) / 3000); mal(p); if (p < 1 && aktiv === 'pollenflug') flug = requestAnimationFrame(lauf); }; lauf(); };
+  $('#po-los').onclick = () => { const t0 = performance.now(); cancelAnimationFrame(flug); const lauf = () => { const p = Math.min(1, (performance.now() - t0) / 3000); mal(p);
+      if (p < 1 && aktiv === 'pollenflug') flug = requestAnimationFrame(lauf); else if (p >= 1) { spuren.push({ s: weite() }); spuren = spuren.slice(-3); mal(); } }; lauf(); };
   START.pollenflug = () => { werte(); mal(); }; }
 /* ============ Zecke ============ */
 { const SCHRITTE = ['Einem Erwachsenen Bescheid sagen und eine Zeckenzange, Zeckenkarte oder spitze Pinzette holen', 'Die Zecke ganz dicht an der Haut fassen, nicht am vollgesogenen Hinterleib', 'Die Zecke langsam und gerade herausziehen, ohne zu quetschen', 'Die Stelle desinfizieren und die Hände waschen', 'Datum und Körperstelle notieren und die Stelle einige Wochen beobachten'];
