@@ -1502,13 +1502,17 @@ function stw(ctx, n, o = {}) {
 }
 /* Zeichenraster für schriftliche Rechnungen: rows = [{t, id, hide, cls, sm, keep} | {ul:[von, bis], id, hide}] */
 function chars(ctx, rows, o = {}) {
-  const cw = o.cw || 26, lh = o.lh || 36, ncol = Math.max(...rows.map(r => (r.t || '').length)), w = 420;
-  const h = o.h || rows.reduce((a, r) => a + (r.ul ? 8 : r.keep ? 0 : r.sm ? 20 : lh), 0) + 36, s = board(ctx, w, h, o.label || 'Schriftliche Rechnung'), x0 = 210 - ncol * cw / 2, parts = {};
+  const cw = o.cw || 26, lh = o.lh || 36, ncol = Math.max(...rows.map(r => (r.t || '').replace(/⟦([^|]+)\|([^⟧]+)⟧/g, (m, a, b) => a.length > b.length ? a : b).length)), w = 420;
+  const h = o.h || rows.reduce((a, r) => a + (r.ul ? 8 : r.keep ? 0 : r.sm ? 20 : lh) + (/⟦/.test(r.t || '') ? 15 : 0), 0) + 36, s = board(ctx, w, h, o.label || 'Schriftliche Rechnung'), x0 = 210 - ncol * cw / 2, parts = {};
   let y = 12;
   rows.forEach(r => {
     const g = sv('g'); s.append(g); if (r.id) (parts[r.id] = parts[r.id] || []).push(g); if (r.hide) g.style.visibility = 'hidden';
     if (r.ul) { g.append(sv('line', { class: 'ax', x1: x0 + r.ul[0] * cw, y1: y + 4, x2: x0 + (r.ul[1] + 1) * cw, y2: y + 4 })); y += 8; return; }
     if (!r.keep) y += r.sm ? 20 : lh;
+    if (/[⟦^]/.test(r.t)) { let x = x0; if (r.t.includes('⟦')) y += 7;   /* ⟦Zähler|Nenner⟧ mit Bruchstrich, x^n hochgestellt */
+      const setz = (t, X, Y, k) => [...t].forEach((ch, i) => { if (ch !== ' ') g.append(sv('text', { class: 't mono ' + (r.cls || ''), x: X + (i + .5) * cw * k, y: Y, 'text-anchor': 'middle', style: k < 1 ? `font-size:${(cw * k / .6).toFixed(1)}px` : '', text: ch })); });
+      r.t.split(/(⟦[^⟧]+⟧|\^\w+)/).forEach(q => { if (q[0] === '⟦') { const [a, b] = q.slice(1, -1).split('|'), k = .74, B = Math.max(a.length, b.length) * cw * k; setz(a, x + (B - a.length * cw * k) / 2, y - 19, k); setz(b, x + (B - b.length * cw * k) / 2, y + 4, k); g.append(sv('line', { class: 'ax', x1: x, y1: y - 14, x2: x + B, y2: y - 14 })); x += B; } else if (q[0] === '^') { setz(q.slice(1), x, y - 18, .7); x += (q.length - 1) * cw * .7; } else { setz(q, x, y - 8, 1); x += q.length * cw; } });
+      if (r.t.includes('⟦')) y += 8; return; }
     [...r.t].forEach((ch, k) => { if (ch !== ' ') g.append(sv('text', { class: 't mono ' + (r.sm ? 'sm2 ' : '') + (r.cls || ''), x: x0 + k * cw + cw / 2, y: y - (r.sm ? 4 : 8), 'text-anchor': 'middle', text: ch === '-' ? '−' : ch })); });
   });
   return { s, show(...ids) { ids.forEach(i => (parts[i] || []).forEach(g => { g.style.visibility = 'visible'; })); } };
@@ -2248,7 +2252,7 @@ const COURSE = [
       {
         id: 'g4', pts: 2,
         q: `Der Höhenunterschied ${Z('2<i>h</i> + ' + P('<i>h</i>', 2))} wird durch den waagrechten Abstand ${Z('<i>h</i>')} geteilt. Danach geht ${Z('<i>h</i>')} gegen 0.`,
-        scene: ctx => chars(ctx, [{ t: '(2h + h²)/h' }, { t: '= h · (2 + h)/h', cls: 'dim' }, { t: 'h kürzen, dann h → 0', cls: 'y' }], { lh: 34, cw: 14 }),
+        scene: ctx => chars(ctx, [{ t: '⟦2h + h²|h⟧' }, { t: '= ⟦h · (2 + h)|h⟧', cls: 'dim' }, { t: 'h kürzen, dann h → 0', cls: 'y' }], { lh: 34, cw: 14 }),
         ui: Task.slots({ formula: true, html: `${ZF(['2<i>h</i> + ' + P('<i>h</i>', 2), '<i>h</i>'], ' =')} [[0]] &nbsp; ${Z('<span class="lim"><b>lim</b><small><i>h</i> → 0</small></span> =')} [[1]]`, chips: [C('a', Z('2 + <i>h</i>')), C(2), C('c', Z('2<i>h</i>')), C(0), C('e', Z('2 + ' + P('<i>h</i>', 2))), C(1)], want: ['a', '2'],
           ok: `${Z('<i>h</i>')} ausklammern und kürzen: ${Z('2 + <i>h</i>')}. Das ist genau die Steigung, die der Regler gezeigt hat. Für ${Z('<i>h</i> → 0')} bleibt 2. Dieser Grenzwert des Differenzenquotienten heißt Differentialquotient: ${ZF('<i>f</i> ′(1) = <span class="lim"><b>lim</b><small><i>h</i> → 0</small></span> ', ['<i>f</i>(1 + <i>h</i>) − <i>f</i>(1)', '<i>h</i>'], ' = 2')}.` })
       },
