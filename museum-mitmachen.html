@@ -311,21 +311,72 @@ function stoppeTon() { if (osz) { try { osz.stop(); } catch (e) { } osz = null; 
       else { b.classList.remove('wackel'); void b.offsetWidth; b.classList.add('wackel'); $('#ze-r').innerHTML = '<b>Noch nicht.</b> Was kommt vorher?'; } }); }
   $('#ze-neu').onclick = neu; START.zecke = () => { if (!$('#ze-k').children.length) neu(); }; }
 /* ============ Bärtierchen ============ */
-{ const c = $('#ba-c'), sl = $('#ba-w');
+{ const c = $('#ba-c'), sl = $('#ba-w'), KN = $$('#baertierchen [data-t]');
   const ERG = [['Es vertrocknet: Aktive Bärtierchen überleben das Austrocknen nicht.', 'Es übersteht Jahre ohne Wasser. Kommt wieder Wasser, erwacht es nach Minuten bis Stunden.'],
-    ['Darüber ist wenig bekannt – aktive Bärtierchen sind viel empfindlicher.', 'Als Tönnchen übersteht es Kälte bis nahe an den absoluten Nullpunkt (−273 °C).'],
-    ['Es überlebt nicht: Im Vakuum verdunstet sein Wasser sofort.', 'Es übersteht das Vakuum. 2007 flogen Tönnchen zehn Tage außen an einem Satelliten mit, viele erwachten danach wieder.']];
-  const toenn = () => +sl.value < 25;
-  function mal() { const [g, w, h] = leinwand(c), t = toenn(), f = +sl.value / 100; $('#ba-o').textContent = sl.value + ' %';
-    g.fillStyle = `rgb(${30 + 20 * (1 - f)},${60 + 50 * f},${40})`; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(150,200,110,.5)'; g.lineWidth = 6; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(i * w / 8, h); g.quadraticCurveTo(i * w / 8 + 30, h / 2, i * w / 8 - 10, 0); g.stroke(); }
-    if (f > .2) { g.fillStyle = `rgba(110,160,255,${.25 * f})`; g.fillRect(0, 0, w, h); }
-    const cx = w / 2, cy = h / 2; g.fillStyle = '#e9d9b8';
-    if (t) { g.beginPath(); g.ellipse(cx, cy, 34, 22, 0, 0, 7); g.fill(); g.strokeStyle = '#b8a37a'; g.lineWidth = 2; for (let k = -24; k <= 24; k += 12) { g.beginPath(); g.moveTo(cx + k, cy - 20); g.lineTo(cx + k, cy + 20); g.stroke(); } g.fillStyle = '#eef2fb'; g.font = '700 16px "Barlow Condensed"'; g.fillText(w < 520 ? 'TÖNNCHEN' : 'TÖNNCHEN – STOFFWECHSEL FAST NULL', 14, 24); }
-    else { g.beginPath(); g.ellipse(cx, cy, 70, 34, 0, 0, 7); g.fill(); g.strokeStyle = '#e9d9b8'; g.lineWidth = 9; g.lineCap = 'round'; for (let k = 0; k < 4; k++) { const x = cx - 48 + k * 32; g.beginPath(); g.moveTo(x, cy + 24); g.lineTo(x - 4, cy + 48); g.stroke(); }
-      g.fillStyle = '#2b2433'; g.beginPath(); g.arc(cx + 56, cy - 10, 3.5, 0, 7); g.fill(); g.fillStyle = '#eef2fb'; g.font = '700 16px "Barlow Condensed"'; g.fillText('AKTIV – VOLL WASSER', 14, 24); } }
-  sl.oninput = () => { mal(); $('#ba-r').textContent = 'Stell die Feuchtigkeit ein und schick das Bärtierchen auf den Prüfstand.'; };
-  $$('#baertierchen [data-t]').forEach(b => b.onclick = () => { $('#ba-r').innerHTML = `<b>${toenn() ? 'Als Tönnchen' : 'Aktiv'}:</b> ` + ERG[+b.dataset.t][toenn() ? 1 : 0]; });
-  START.baertierchen = mal; }
+    ['Darüber ist wenig bekannt – aktive Bärtierchen sind viel empfindlicher.', 'Als Tönnchen übersteht es Kälte bis nahe an den absoluten Nullpunkt (−273 °C). Nach dem Auftauen und Befeuchten erwacht es.'],
+    ['Es überlebt nicht: Im Vakuum verdunstet sein Wasser sofort.', 'Es übersteht Vakuum und kosmische Strahlung. 2007 flogen Tönnchen zehn Tage außen an einem Satelliten mit; viele erwachten danach wieder und reparierten die Schäden an ihrem Erbgut.']];
+  const D = 8000; let sz = null, anim = null;
+  const toenn = () => +sl.value < 25, mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)), rgb = a => `rgb(${a})`, kl = x => Math.max(0, Math.min(1, x));
+  const rnd = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return x - Math.floor(x); };
+  // Tier: q = 0 Tönnchen … 1 aktiv; tot = grau; schaeden = rote Punkte (Strahlung)
+  function tier(g, cx, cy, q, tot, schaeden, wackel) { const rx = 34 + 36 * q, ry = 22 + 12 * q, farbe = tot ? '#8d8a84' : '#e9d9b8';
+    g.strokeStyle = farbe; g.lineWidth = 9 * q + .01; g.lineCap = 'round';
+    if (q > .15) for (let k = 0; k < 4; k++) { const x = cx - 48 * q + k * 32 * q, sw = tot ? 0 : Math.sin(wackel * 6 + k) * 5 * q; g.beginPath(); g.moveTo(x, cy + ry * .7); g.lineTo(x - 4 + sw, cy + ry * .7 + 24 * q); g.stroke(); }
+    g.fillStyle = farbe; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill();
+    if (q < .6) { g.strokeStyle = tot ? '#6e6b66' : '#b8a37a'; g.lineWidth = 2; for (let k = -2; k <= 2; k++) { const x = cx + k * rx / 3; g.beginPath(); g.moveTo(x, cy - ry * .9); g.lineTo(x, cy + ry * .9); g.stroke(); } }
+    if (tot) { g.strokeStyle = '#5e5b56'; g.lineWidth = 1.5; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(cx - rx * .7 + k * rx * .28, cy - ry * .5); g.lineTo(cx - rx * .6 + k * rx * .28, cy + ry * .5); g.stroke(); } }
+    if (q > .6 && !tot) { g.fillStyle = '#2b2433'; g.beginPath(); g.arc(cx + rx * .8, cy - ry * .3, 3.5, 0, 7); g.fill(); }
+    g.fillStyle = '#ff4d6d'; for (let i = 0; i < schaeden; i++) { g.beginPath(); g.arc(cx + (rnd(i, 1) - .5) * rx * 1.4, cy + (rnd(i, 2) - .5) * ry * 1.2, 2.4, 0, 7); g.fill(); } }
+  function moos(g, w, h, gruen, eis) { const f = mix([92, 70, 38], [40, 108, 44], gruen); g.fillStyle = rgb(mix(f, [150, 190, 215], eis)); g.fillRect(0, 0, w, h);
+    g.strokeStyle = `rgba(${mix([150, 125, 70], [150, 200, 110], gruen)},.55)`; g.lineWidth = 6; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(i * w / 8, h); g.quadraticCurveTo(i * w / 8 + 30, h / 2, i * w / 8 - 10, 0); g.stroke(); }
+    if (eis > .05) { g.strokeStyle = `rgba(240,250,255,${.8 * eis})`; g.lineWidth = 1.4; for (let i = 0; i < 26; i++) { const x = rnd(i, 3) * w, y = rnd(i, 4) * h, r = 6 + 10 * rnd(i, 5); for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; g.beginPath(); g.moveTo(x - r * Math.cos(a), y - r * Math.sin(a)); g.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); g.stroke(); } } } }
+  function tropfen(g, w, h, k) { g.fillStyle = 'rgba(140,190,255,.85)'; for (let i = 0; i < 14; i++) { const x = rnd(i, 6) * w, y = ((k * 1.6 + rnd(i, 7)) % 1) * h; g.beginPath(); g.ellipse(x, y, 3, 5, 0, 0, 7); g.fill(); } }
+  const schrift = (g, t, x, y, gr) => { g.font = `700 ${gr || 16}px "Barlow Condensed"`; g.fillStyle = '#eef2fb'; g.fillText(t, x, y); };
+  function bild(jetzt) { const [g, w, h] = leinwand(c), cx = w / 2, cy = h / 2, f = +sl.value / 100;
+    if (!sz) { moos(g, w, h, .3 + .7 * f, 0); if (f > .2) { g.fillStyle = `rgba(110,160,255,${.22 * f})`; g.fillRect(0, 0, w, h); }
+      tier(g, cx, cy, kl((f - .15) / .2), false, 0, jetzt / 400); schrift(g, toenn() ? 'TÖNNCHEN' : (w < 520 ? 'AKTIV' : 'AKTIV – VOLL WASSER'), 14, 24); return; }
+    const p = kl((jetzt - sz.t0) / D), T = sz.toenn, wk = jetzt / 400, q0 = T ? 0 : 1;
+    if (sz.typ === 0) { // Jahre ohne Wasser
+      const tr = kl(p / .3), nass = kl((p - .72) / .2);
+      moos(g, w, h, Math.max(T ? 0 : 1 - tr, nass) * (T ? 1 : (p < .72 ? 1 - tr : 1)), 0);
+      if (p > .72) tropfen(g, w, h, p);
+      const tot = !T && tr >= 1, q = T ? kl((p - .8) / .18) : 1 - .55 * tr;
+      tier(g, cx, cy, q, tot, 0, wk);
+      if (p > .3 && p < .74) schrift(g, 'JAHR ' + Math.round(kl((p - .3) / .4) * 10), 14, 26, 20);
+      else schrift(g, p <= .3 ? 'DAS MOOS TROCKNET AUS' : 'REGEN', 14, 26); }
+    else if (sz.typ === 1) { // Kälte
+      const ab = kl((p - .08) / .45), auf = kl((p - .7) / .15), eis = ab * (1 - auf);
+      moos(g, w, h, T ? (p > .85 ? kl((p - .85) / .1) : .1) : 1, eis); if (T && p > .85) tropfen(g, w, h, p);
+      tier(g, cx, cy, T ? kl((p - .88) / .1) : 1, false, 0, T ? wk : wk * (1 - eis));
+      const temp = Math.round(20 - 292 * eis); const tx = w - 34, ty0 = 16, th = h - 40;
+      g.fillStyle = 'rgba(10,17,38,.7)'; g.fillRect(tx - 6, ty0 - 6, 24, th + 12); g.fillStyle = '#ff6f6f'; const hh = th * (temp + 273) / 293; g.fillRect(tx, ty0 + th - hh, 12, hh);
+      schrift(g, temp + ' °C', tx - 64, ty0 + th - hh + 6, 15);
+      if (!T && p > .55) { g.font = '700 46px "Barlow Condensed"'; g.fillStyle = '#ffc52e'; g.fillText('?', cx - 10, cy - 34); }
+      schrift(g, p < .7 ? 'ABKÜHLEN BIS FAST −273 °C' : (T ? 'AUFTAUEN UND BEFEUCHTEN' : 'AUFTAUEN'), 14, 26, w < 520 ? 13 : 16); }
+    else { // Weltall: Vakuum und kosmische Strahlung
+      const raus = kl(p / .12), rein = kl((p - .78) / .1), all = raus * (1 - rein);
+      moos(g, w, h, T ? (p > .86 ? kl((p - .86) / .1) : 0) : 1, 0); if (p > .86 && T) tropfen(g, w, h, p);
+      g.fillStyle = `rgba(3,5,14,${all})`; g.fillRect(0, 0, w, h);
+      if (all > .02) { g.globalAlpha = all; g.fillStyle = '#fff'; for (let i = 0; i < 60; i++) g.fillRect(rnd(i, 8) * w, rnd(i, 9) * h, 1.3, 1.3);
+        g.fillStyle = '#1d5fa8'; g.beginPath(); g.arc(w * .2, h * 1.9, h * 1.15, 0, 7); g.fill(); g.strokeStyle = 'rgba(140,200,255,.6)'; g.lineWidth = 3; g.stroke();
+        g.fillStyle = '#4a5578'; g.fillRect(cx - 80, cy + 30, 160, 8); g.globalAlpha = 1; }
+      // kosmische Strahlung: Teilchenspuren, Treffer am Tier
+      let treffer = 0; const tag = kl((p - .12) / .66);
+      if (all > .3) for (let i = 0; i < 9; i++) { const ph = (jetzt / 700 + rnd(i, 10)) % 1, a = rnd(i, 11) * 6.28, x1 = cx + Math.cos(a) * w, y1 = cy + Math.sin(a) * w, tx = cx + (rnd(i, 12) - .5) * 60, ty = cy + (rnd(i, 13) - .5) * 30;
+        const x = x1 + (tx - x1) * ph * 1.6, y = y1 + (ty - y1) * ph * 1.6; g.strokeStyle = 'rgba(160,230,255,.9)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - (tx - x1) * .12, y - (ty - y1) * .12); g.lineTo(x, y); g.stroke();
+        if (Math.abs(ph * 1.6 - 1) < .05) { g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(tx, ty, 7, 0, 7); g.fill(); } }
+      treffer = Math.round(tag * 9 * (1 - kl((p - .9) / .1)));
+      const tot = !T && p > .2, q = T ? kl((p - .9) / .09) : (p > .2 ? .45 : 1 - kl((p - .12) / .08) * .55);
+      if (!T && p > .12 && p < .3) { g.fillStyle = 'rgba(220,235,255,.55)'; for (let i = 0; i < 10; i++) { const k = (jetzt / 600 + rnd(i, 14)) % 1; g.beginPath(); g.arc(cx + (rnd(i, 15) - .5) * 70, cy - 20 - k * 50, 3 + 4 * k, 0, 7); g.fill(); } }
+      tier(g, cx, cy, q, tot, T ? treffer : 0, wk);
+      schrift(g, p < .12 ? 'START INS WELTALL' : p < .78 ? 'TAG ' + Math.max(1, Math.ceil(tag * 10)) + (w < 520 ? '' : ' · VAKUUM UND KOSMISCHE STRAHLUNG') : (T ? 'ZURÜCK · WASSER DAZU' : 'ZURÜCK'), 14, 26, 16);
+      if (p > .2 && p < .78 && T && w >= 520) { g.font = '600 13px "Barlow Condensed"'; g.fillStyle = '#ff8fa3'; g.fillText('ROTE PUNKTE: TREFFER AM ERBGUT', 14, h - 12); } }
+    if (p >= 1 && !sz.fertig) { $('#ba-r').innerHTML = `<b>${T ? 'Als Tönnchen' : 'Aktiv'}:</b> ` + ERG[sz.typ][T ? 1 : 0]; sz.fertig = true; } }
+  function lauf() { bild(performance.now()); if (aktiv === 'baertierchen' && ((sz && !sz.fertig) || (!sz && !toenn()) || (sz && sz.fertig && !sz.toenn && sz.typ === 1))) anim = requestAnimationFrame(lauf); else anim = null; }
+  const start = () => { if (!anim) lauf(); };
+  sl.oninput = () => { if (sz) { sz = null; KN.forEach(k => k.classList.remove('an')); } $('#ba-o').textContent = sl.value + ' %'; $('#ba-r').textContent = 'Stell die Feuchtigkeit ein und schick das Bärtierchen auf den Prüfstand.'; bild(performance.now()); start(); };
+  KN.forEach(b => b.onclick = () => { sz = { typ: +b.dataset.t, t0: performance.now(), toenn: toenn() }; KN.forEach(k => k.classList.toggle('an', k === b)); $('#ba-r').innerHTML = '<b>Der Versuch läuft …</b>'; start(); });
+  START.baertierchen = () => { $('#ba-o').textContent = sl.value + ' %'; bild(performance.now()); start(); }; }
 /* ============ Spaltöffnungen ============ */
 { const s = $('#sp-s'), L = $('#sp-l'), Wa = $('#sp-w');
   function mal() { const l = L.value / 100, w = Wa.value / 100, wf = Math.min(1, Math.max(0, (w - .2) / .5)), o = Math.min(1, l * 1.2) * wf;
