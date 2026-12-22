@@ -280,7 +280,26 @@ const lcm = (a, b) => a / gcd(a, b) * b;
 const red = (n, d) => { const g = gcd(n, d) || 1; return d < 0 ? [-n / g, -d / g] : [n / g, d / g]; };
 const feq = (a, b) => a[0] * b[1] === b[0] * a[1];
 const dz = v => String(Math.round(v * 1e6) / 1e6).replace('.', ',').replace('-', '−');
-const M = h => `<span class="m">${h}</span>`;
+/* ==GETEILT-A== Division als Bruch (Norbert 22.12.2026): „a : b“ in einer Formel wird zu Zähler über Nenner. Bleibt ohne Wirkung, wenn kein „ : “ vorkommt. */
+const GETEILT = (() => {
+  const P = '<span class="fr"><span>', leer = h => h.replace(/^\s+|\s+$/g, '');
+  const teile = h => h.match(/<[^>]*>|&[#\w]+;|[^<&]/g) || [];
+  const zu = t => /^<\//.test(t), auf = t => /^<\w/.test(t) && !/\/>$/.test(t);
+  const halt = (T, i) => /[=≈⇒≤≥;]/.test(T[i]) && T[i].length === 1 || T[i] === '&lt;' || T[i] === '&gt;' || (/[+−±]/.test(T[i]) && T[i - 1] === ' ' && T[i + 1] === ' ') || (T[i] === ',' && T[i + 1] === ' ') || (T[i] === ':' && T[i - 1] === ' ' && T[i + 1] === ' ');
+  const kl = h => { h = leer(h); if (h[0] !== '(' || h[h.length - 1] !== ')') return h; let d = 0; for (let i = 0; i < h.length; i++) { if (h[i] === '(') d++; if (h[i] === ')' && !--d && i < h.length - 1) return h; } return h.slice(1, -1); };
+  const eins = h => { const T = teile(h);
+    for (let i = 1; i < T.length - 1; i++) { if (T[i] !== ':' || T[i - 1] !== ' ' || T[i + 1] !== ' ') continue;
+      let a = i - 1, d = 0; for (; a >= 0; a--) { const t = T[a]; if (t === ')' || zu(t)) d++; else if (t === '(' || auf(t)) { if (!d) break; d--; } else if (!d && halt(T, a)) break; }
+      let b = i + 1; d = 0; for (; b < T.length; b++) { const t = T[b]; if (t === '(' || auf(t)) d++; else if (t === ')' || zu(t)) { if (!d) break; d--; } else if (!d && (halt(T, b) || (t === '·' && T[b - 1] === ' '))) break; }
+      let l = T.slice(a + 1, i).join(''), r = T.slice(i + 1, b).join(''); if (/ : /.test(l + r) || !leer(l) || !leer(r)) continue;
+      const vor = /^\s*/.exec(l)[0], nach = /\s*$/.exec(r)[0]; l = leer(l); let m = (/^[+−] ?/.exec(l) || [''])[0]; l = l.slice(m.length);
+      return T.slice(0, a + 1).join('') + vor + m + P + kl(l) + '</span><span>' + kl(r) + '</span></span>' + nach + T.slice(b).join(''); }
+    return null; };
+  return h => { h = String(h); for (let n = 0, x; n < 12 && / : /.test(h) && (x = eins(h)) !== null; n++) h = x; return h; };
+})();
+/* ==GETEILT-Z== */
+let MDIV = 0;
+const M = h => { h = String(h); const u = MDIV && /^: (.+)$/.exec(h); return u ? 'durch ' + M(u[1]) : `<span class="m">${MDIV ? GETEILT(h) : h}</span>`; };
 const FR = (n, d) => `${n < 0 ? '−' : ''}<span class="fr"><span>${Math.abs(n)}</span><span>${d}</span></span>`;
 const FV = f => { const [n, d] = red(f[0], f[1]); return d === 1 ? String(n).replace('-', '−') : FR(n, d); };
 const copr = (lo, hi, den) => { let n; do n = R(lo, hi); while (gcd(n, den) !== 1); return n; };
@@ -461,7 +480,7 @@ const ALL = [
     merk: `Der Nenner sagt, in wie viele gleiche Teile das Ganze zerlegt ist. Der Zähler sagt, wie viele davon gemeint sind.${bar(5, 3)}Gefärbt sind 3 von 5 gleichen Teilen: ${M(FR(3, 5))}. Für ${M(FR(3, 5))} von 20 teilt man 20 durch 5 und nimmt 3 solche Teile: 12.`,
     gens: [
       () => { const n = pick([4, 5, 6, 8, 10, 12]), k = R(1, n - 1); return { q: 'Welcher Anteil des Streifens ist gefärbt?', pic: bar(n, k), kind: 'frac', ans: [k, n], diag: v => 2 * k !== n && feq(v, [n - k, n]) ? 'Das ist der ungefärbte Anteil.' : v[0] === k && v[1] === n - k ? 'Im Nenner steht die Anzahl aller Teile, nicht nur die der ungefärbten.' : null, sol: `${k} von ${n} gleichen Teilen: ${M(FR(k, n))}${gcd(k, n) > 1 ? ' = ' + M(FV([k, n])) : ''}.` }; },
-      () => { const q = pick([3, 4, 5, 6, 8]), p = R(2, q - 1), m = R(2, 9), G = q * m; return { q: `Wie viel sind ${M(FR(p, q))} von ${G} €?`, kind: 'num', unit: '€', ans: p * m, diag: v => v === m ? `Das ist ein Teil, also ${FR(1, q)}. Gefragt sind ${p} solche Teile.` : v === G * q / p ? 'Hier wurde durch den Bruch geteilt. Gesucht ist ein Teil des Ganzen, das Ergebnis ist kleiner als ' + G + '.' : null, sol: `${G} € : ${q} = ${m} €. ${p} solche Teile: ${p} · ${m} € = ${p * m} €.` }; }] },
+      () => { const q = pick([3, 4, 5, 6, 8]), p = R(2, q - 1), m = R(2, 9), G = q * m; return { q: `Wie viel sind ${M(FR(p, q))} von ${G} €?`, kind: 'num', unit: '€', ans: p * m, diag: v => v === m ? `Das ist ein Teil, also ${FR(1, q)}. Gefragt sind ${p} solche Teile.` : v === G * q / p ? 'Hier wurde durch den Bruch geteilt. Gesucht ist ein Teil des Ganzen, das Ergebnis ist kleiner als ' + G + '.' : null, sol: `${M(FRh(G + ' €', q) + ' = ' + m + ' €')}. ${p} solche Teile: ${p} · ${m} € = ${p * m} €.` }; }] },
   { id: 'B2', name: 'Erweitern und Kürzen', core: 1, needs: ['B1'],
     merk: `Erweitern: Zähler und Nenner mit derselben Zahl multiplizieren. Kürzen: beide durch dieselbe Zahl teilen. Der Wert bleibt gleich, nur die Einteilung wird feiner oder gröber.${bar(3, 2)}${bar(6, 4)}${M(FR(2, 3) + ' = ' + FR(4, 6))}`,
     gens: [
@@ -492,10 +511,10 @@ const ALL = [
       () => { const p = pick([5, 7, 12, 35, 40, 60, 85, 120, 2.5]); return { q: `Schreibe als Prozentsatz: ${M(dz(p / 100))}`, kind: 'num', unit: '%', ans: p, diag: v => Math.abs(v - p / 10) < 1e-9 || Math.abs(v - p * 10) < 1e-9 || Math.abs(v - p / 100) < 1e-9 ? 'Prozent heißt Hundertstel: Das Komma rückt um zwei Stellen.' : null, sol: `${dz(p / 100)} = ${M(p % 1 ? FR(p * 10, 1000) : FR(p, 100))} = ${dz(p)} %.` }; },
       () => { const p = pick([10, 20, 25, 30, 40, 50, 60, 75, 80, 5, 15, 12]); return { q: `Schreibe als vollständig gekürzten Bruch: ${p} %`, kind: 'frac', reduced: 1, ans: red(p, 100), diag: () => null, sol: `${p} % = ${M(FR(p, 100) + ' = ' + FV([p, 100]))}.` }; }] },
   { id: 'B8', name: 'Rechnen mit Dezimalbrüchen', core: 0, needs: ['B7'],
-    merk: `Multiplizieren: ohne Komma rechnen, dann so viele Nachkommastellen setzen, wie beide Faktoren zusammen haben. 0,3 · 0,04 = 0,012. Dividieren: das Komma in beiden Zahlen gleich weit verschieben, bis der Divisor ganz ist. 1,2 : 0,3 = 12 : 3 = 4.`,
+    merk: `Multiplizieren: ohne Komma rechnen, dann so viele Nachkommastellen setzen, wie beide Faktoren zusammen haben. 0,3 · 0,04 = 0,012. Dividieren: das Komma in beiden Zahlen gleich weit verschieben, bis der Divisor ganz ist. ${M(FRh('1,2', '0,3') + ' = ' + FRh(12, 3) + ' = 4')}.`,
     gens: [
       () => { const a = R(2, 9), b = R(2, 9), e1 = pick([1, 1, 2]), e2 = pick([1, 2]), x = a / Math.pow(10, e1), y = b / Math.pow(10, e2), r = a * b / Math.pow(10, e1 + e2); return { q: `Berechne: ${M(dz(x) + ' · ' + dz(y))}`, kind: 'num', ans: r, diag: v => [10, 100, .1, .01].some(f => Math.abs(v - r * f) < 1e-9) ? 'Die Ziffern stimmen. Zähle die Nachkommastellen beider Faktoren zusammen.' : null, sol: `${a} · ${b} = ${a * b}, dazu ${e1 + e2} Nachkommastellen: ${dz(r)}.` }; },
-      () => { const q = R(2, 9), d = pick([2, 3, 4, 5, 6, 8]), x = q * d / 10, y = d / 10; return { q: `Berechne: ${M(dz(x) + ' : ' + dz(y))}`, kind: 'num', ans: q, diag: v => [10, .1, .01].some(f => Math.abs(v - q * f) < 1e-9) ? 'Verschiebe das Komma in beiden Zahlen um eine Stelle: Dann steht eine Division ganzer Zahlen da.' : null, sol: `${dz(x)} : ${dz(y)} = ${q * d} : ${d} = ${q}.` }; },
+      () => { const q = R(2, 9), d = pick([2, 3, 4, 5, 6, 8]), x = q * d / 10, y = d / 10; return { q: `Berechne: ${M(dz(x) + ' : ' + dz(y))}`, kind: 'num', ans: q, diag: v => [10, .1, .01].some(f => Math.abs(v - q * f) < 1e-9) ? 'Verschiebe das Komma in beiden Zahlen um eine Stelle: Dann steht eine Division ganzer Zahlen da.' : null, sol: `${M(FRh(dz(x), dz(y)) + ' = ' + FRh(q * d, d) + ' = ' + q)}.` }; },
       () => { const a = R(11, 99) / 10, b = R(11, 99) / 100, r = Math.round((a + b) * 100) / 100; return { q: `Berechne: ${M(dz(a) + ' + ' + dz(b))}`, kind: 'num', ans: r, diag: v => Math.abs(v - (Math.round(a * 10) + Math.round(b * 100)) / 100) < 1e-9 ? 'Komma unter Komma: Zehntel zu Zehnteln, Hundertstel zu Hundertsteln.' : null, sol: `${dz(a)}0 + ${dz(b)} = ${dz(r)}.` }; }] },
   { id: 'B9', name: 'Negative Brüche, Rechenreihenfolge', core: 1, needs: ['B4', 'B6'],
     merk: `Für negative Brüche gelten dieselben Vorzeichenregeln wie für ganze Zahlen: minus mal minus ist plus, minus mal plus ist minus. Auch mit Brüchen gilt Punkt vor Strich: ${M(FR(1, 2) + ' − ' + FR(1, 2) + ' · ' + FR(1, 3) + ' = ' + FR(1, 2) + ' − ' + FR(1, 6) + ' = ' + FR(1, 3))}.`,
@@ -541,7 +560,7 @@ const ALL = [
     merk: `Der Faktor vor der Klammer wird mit jedem Glied der Klammer multipliziert: ${M('3 · (2x − 5) = 6x − 15')}. Steht ein Minus vor der Klammer, wechselt jedes Vorzeichen in der Klammer: ${M('4x − (2x − 3) = 4x − 2x + 3 = 2x + 3')}.`,
     gens: [
       () => { const a = pick([-1, 1, 1]) * R(2, 6), b = R(1, 5), c = NZ(9), ans = [a * b, a * c];
-        return { q: `Löse die Klammer auf: ${M(mi(a) + ' · (' + TM([[b, 'x'], [c, '']]) + ')')}`, kind: 'slots', parts: [{}, 'x', {}], ans, diag: v => same(v, ans) ? null : v[0] === ans[0] && v[1] === c ? 'Der Faktor vor der Klammer wird mit jedem Glied der Klammer multipliziert.' : Math.abs(v[0]) === Math.abs(ans[0]) && Math.abs(v[1]) === Math.abs(ans[1]) ? 'Die Beträge stimmen. Prüfe die Vorzeichen.' : null, sol: `${M(mi(a) + ' · ' + K(b) + 'x = ' + TM([[a * b, 'x']]))} und ${M(mi(a) + ' · ' + K(c) + ' = ' + mi(a * c))}, zusammen ${M(TM([[a * b, 'x'], [a * c, '']]))}.` }; },
+        return { q: `Löse die Klammer auf: ${M(mi(a) + ' · (' + TM([[b, 'x'], [c, '']]) + ')')}`, kind: 'slots', parts: [{}, 'x', {}], ans, diag: v => same(v, ans) ? null : v[0] === ans[0] && v[1] === c ? 'Der Faktor vor der Klammer wird mit jedem Glied der Klammer multipliziert.' : Math.abs(v[0]) === Math.abs(ans[0]) && Math.abs(v[1]) === Math.abs(ans[1]) ? 'Die Beträge stimmen. Prüfe die Vorzeichen.' : null, sol: `${M(mi(a) + ' · ' + (b === 1 ? 'x' : b === -1 ? '(−x)' : b < 0 ? '(' + mi(b) + 'x)' : b + 'x') + ' = ' + TM([[a * b, 'x']]))} und ${M(mi(a) + ' · ' + K(c) + ' = ' + mi(a * c))}, zusammen ${M(TM([[a * b, 'x'], [a * c, '']]))}.` }; },
       () => { let a, b; do { a = R(2, 9); b = R(1, 6); } while (a === b); const c = NZ(9), ans = [a - b, -c];
         return { q: `Löse die Klammer auf und fasse zusammen: ${M(a + 'x − (' + TM([[b, 'x'], [c, '']]) + ')')}`, kind: 'slots', parts: [{}, 'x', {}], ans, diag: v => same(v, ans) ? null : v[1] === c ? 'Steht ein Minus vor der Klammer, wechselt beim Auflösen jedes Vorzeichen in der Klammer.' : v[0] === a + b ? 'Das Minus vor der Klammer gilt auch für das erste Glied in der Klammer.' : null, sol: `${M(a + 'x' + TM([[-b, 'x'], [-c, '']], 1) + ' = ' + TM([[a - b, 'x'], [-c, '']]))}.` }; },
       () => { const d = R(2, 4), b = R(1, 3), c = NZ(6); let a; do a = R(2, 12); while (a === b * d); const ans = [a - b * d, -c * d];
@@ -567,7 +586,7 @@ const ALL = [
       K8(9, () => { const b = R(2, 9), o = [[`(x + ${b}) · (x − ${b})`, 0], [`(x − ${b})<sup>2</sup>`, 1], [`(x + ${b})<sup>2</sup>`, 1]].sort(() => Math.random() - .5), ans = o.findIndex(e => !e[1]);
         return { q: `Welches Produkt ist gleich ${M(X2 + ' − ' + b * b)}?`, kind: 'choice', opts: o.map(e => M(e[0])), ans, diag: i => i === ans ? null : `Ein Quadrat einer Klammer hat ein gemischtes Glied mit x. ${M(X2 + ' − ' + b * b)} hat keines.`, sol: `Dritte binomische Formel: ${M('(x + ' + b + ') · (x − ' + b + ') = ' + X2 + ' − ' + b * b)}.` }; })] },
   { id: 'T7', name: 'Potenzgesetze', core: 1, needs: [],
-    merk: `Gleiche Basis: Beim Multiplizieren werden die Exponenten addiert, beim Dividieren subtrahiert, beim Potenzieren multipliziert. ${M('a<sup>3</sup> · a<sup>2</sup> = a<sup>5</sup>')}, ${M('a<sup>5</sup> : a<sup>3</sup> = a<sup>2</sup>')}, ${M('(a<sup>3</sup>)<sup>2</sup> = a<sup>6</sup>')}. Ein negativer Exponent bedeutet Kehrwert: ${M('2<sup>−3</sup> = ' + FR(1, 8))}. In ${M('(2x)<sup>3</sup> = 8x<sup>3</sup>')} wird jeder Faktor potenziert.`,
+    merk: `Gleiche Basis: Beim Multiplizieren werden die Exponenten addiert, beim Dividieren subtrahiert, beim Potenzieren multipliziert. ${M('a<sup>3</sup> · a<sup>2</sup> = a<sup>5</sup>')}, ${M(FRh('a<sup>5</sup>', 'a<sup>3</sup>') + ' = a<sup>2</sup>')}, ${M('(a<sup>3</sup>)<sup>2</sup> = a<sup>6</sup>')}. Ein negativer Exponent bedeutet Kehrwert: ${M('2<sup>−3</sup> = ' + FR(1, 8))}. In ${M('(2x)<sup>3</sup> = 8x<sup>3</sup>')} wird jeder Faktor potenziert.`,
     gens: [
       () => { const nat = natExp(); let m, n; do { m = nat ? R(2, 6) : NZ(6); n = nat ? R(2, 6) : NZ(6); } while (m + n === 0 || m + n === m * n); const ans = m + n;
         return { q: `Schreibe als eine Potenz: ${M('a<sup>' + mi(m) + '</sup> · a<sup>' + mi(n) + '</sup>')}`, lab: M('a<sup>?</sup>') + ' mit ? =', kind: 'num', neg: 1, ans, diag: v => v === ans ? null : v === m * n ? 'Beim Multiplizieren von Potenzen mit gleicher Basis werden die Exponenten addiert.' : v === -ans ? 'Der Betrag stimmt. Prüfe das Vorzeichen.' : null, sol: `Exponenten addieren: ${M(K(m) + ' + ' + K(n) + ' = ' + mi(ans))}, also ${M('a<sup>' + mi(ans) + '</sup>')}.` }; },
@@ -742,7 +761,7 @@ const ALL = [
       () => { let r1, r2; do { r1 = NZ(6); r2 = NZ(6); } while (r1 === r2 || r1 === -r2); const p = -(r1 + r2), q = r1 * r2, D = p * p - 4 * q, w = Math.round(Math.sqrt(D)), ans = [r1, r2];
         return { q: `Bestimme die Nullstellen von ${M('f(x) = ' + TM([[1, X2], [p, 'x'], [q, '']]))}.`, kind: 'slots', set: 1, hint0: 1, parts: ['x<sub>1</sub> =', {}, '&nbsp; x<sub>2</sub> =', {}], ans, diag: v => sset(v, ans) ? null : sset(v, [-r1, -r2]) ? 'Die Beträge stimmen. In der Lösungsformel steht −b am Anfang. Die Probe durch Einsetzen zeigt das Vorzeichen.' : v.includes(r1) || v.includes(r2) ? 'Eine Nullstelle stimmt. Die andere ergibt sich mit dem zweiten Rechenzeichen vor der Wurzel.' : null, sol: `${M('D = ' + K(p) + '<sup>2</sup> − 4 · ' + K(q) + ' = ' + D)}, ${M('x = ' + FRh(mi(-p) + ' ± ' + w, '2'))}, also ${M(mi(Math.max(r1, r2)))} und ${M(mi(Math.min(r1, r2)))}.` }; },
       () => { const b = NZ(5), c = R(-6, 9), ans = [-b, c - b * b];
-        return { q: `Bestimme den Scheitel von ${M('f(x) = ' + TM([[1, X2], [2 * b, 'x'], [c, '']]))}.`, kind: 'slots', hint0: 1, parts: ['S (', {}, '|', {}, ')'], ans, diag: v => same(v, ans) ? null : v[0] === b ? `${M('(x ' + (b > 0 ? '+ ' + b : '− ' + -b) + ')<sup>2</sup>')} wird null für ${M('x = ' + mi(-b))}.` : v[0] === -b && v[1] === c ? `Die Ergänzung ${b * b} wird wieder abgezogen: ${M(mi(c) + ' − ' + b * b)}.` : v[0] === -b && v[1] === c + b * b ? `Die Ergänzung ${b * b} wird abgezogen, nicht addiert.` : v[0] === -b ? 'Der x-Wert stimmt. Für y: den x-Wert in den Term einsetzen.' : null, sol: `${M(TM([[1, X2], [2 * b, 'x'], [b * b, '']]) + ' − ' + b * b + (c < 0 ? ' − ' + -c : ' + ' + c))} ${M('= (x ' + (b > 0 ? '+ ' + b : '− ' + -b) + ')<sup>2</sup> ' + (c - b * b < 0 ? '− ' + (b * b - c) : '+ ' + (c - b * b)))}, also ${M('S ' + PT(-b, c - b * b))}.` }; },
+        return { q: `Bestimme den Scheitel von ${M('f(x) = ' + TM([[1, X2], [2 * b, 'x'], [c, '']]))}.`, kind: 'slots', hint0: 1, parts: ['S (', {}, '|', {}, ')'], ans, diag: v => same(v, ans) ? null : v[0] === b ? `${M('(x ' + (b > 0 ? '+ ' + b : '− ' + -b) + ')<sup>2</sup>')} wird null für ${M('x = ' + mi(-b))}.` : v[0] === -b && v[1] === c ? `Die Ergänzung ${b * b} wird wieder abgezogen: ${M(mi(c) + ' − ' + b * b)}.` : v[0] === -b && v[1] === c + b * b ? `Die Ergänzung ${b * b} wird abgezogen, nicht addiert.` : v[0] === -b ? 'Der x-Wert stimmt. Für y: den x-Wert in den Term einsetzen.' : null, sol: `${M(TM([[1, X2], [2 * b, 'x'], [b * b, '']]) + ' − ' + b * b + (c ? (c < 0 ? ' − ' + -c : ' + ' + c) : ''))} ${M('= (x ' + (b > 0 ? '+ ' + b : '− ' + -b) + ')<sup>2</sup> ' + (c - b * b < 0 ? '− ' + (b * b - c) : '+ ' + (c - b * b)))}, also ${M('S ' + PT(-b, c - b * b))}.` }; },
       () => { let r1, r2; do { r1 = R(-6, 6); r2 = R(-6, 6); } while (r1 === r2 || (r1 + r2) % 2 || r1 + r2 === 0); const xs = (r1 + r2) / 2;
         return { q: `Eine Parabel hat die Nullstellen ${M(mi(r1))} und ${M(mi(r2))}. Welchen x-Wert hat ihr Scheitel?`, lab: M('x') + ' =', kind: 'num', neg: 1, ans: xs, diag: v => v === xs ? null : v === r1 + r2 ? 'Die Mitte ist die halbe Summe der beiden Nullstellen.' : v === Math.abs(r1 - r2) / 2 || v === Math.abs(r1 - r2) ? 'Gesucht ist die Stelle in der Mitte, nicht der Abstand.' : null, sol: `Mitte zwischen den Nullstellen: ${M(FRh(mi(r1) + ' + ' + K(r2), '2') + ' = ' + mi(xs))}.` }; }] },
   { id: 'F8', name: 'Exponentialfunktion', core: 1, needs: ['F2'],
@@ -1061,6 +1080,8 @@ let CH = S.ch || 'B', SKILLS = [];
 if (CH[0] === '#' && !/^#\d+-\d+$/.test(CH)) CH = 'B';
 /* Klassenstufe, in der eine Fertigkeit nach LehrplanPLUS (Gymnasium Bayern) erarbeitet wird */
 const KL = { E1: 5, E2: 5, Z1: 5, Z2: 5, Z3: 5, Z4: 5, Z5: 5, Z6: 5, B1: 6, B2: 6, B3: 6, B4: 6, B5: 6, B6: 6, B7: 6, B8: 6, B9: 6, T1: 7, T2: 7, T3: 7, T4: 7, T5: 7, T6: 7, T7: 7, T8: 8, G0: 5, G1: 7, G2: 7, G3: 8, G4: 7, G5: 8, G6: 8, G7: 8, G8: 9, F1: 5, F2: 8, F3: 8, F4: 8, F5: 8, F6: 9, F7: 9, F8: 10, F9: 8, F10: 10, F11: 10, V1: 5, V2: 5, V3: 5, V4: 6, V5: 7, V6: 8, Z7: 5, Z8: 5, W1: 5, W2: 6, W3: 6, W4: 6, W5: 8, W6: 10, D6: 7, D7: 9, D8: 9, D9: 9, P1: 8, P2: 9, P3: 9, P4: 10, D1: 5, D2: 5, D3: 5, D4: 6, D5: 6 };
+/* ab Klasse 6 Division als Bruch */
+{ const mit = f => { MDIV = 1; try { return f(); } finally { MDIV = 0; } }; ALL.forEach(s => { if ((KL[s.id] || 5) < 6 || ['B5', 'B6', 'B7'].includes(s.id)) return; s.gens = s.gens.map(g => Object.assign(() => { const t = mit(g), d = t.diag; if (d) t.diag = v => mit(() => d(v)); return t; }, g)); }); }
 const CHKL = {};   /* erste Klasse der Kapitel, die noch in Vorbereitung sind */
 ALL.forEach(s => { s.kl = KL[s.id]; });
 /* Direkte Voraussetzungen, auch über Kapitelgrenzen */
@@ -2457,5 +2478,32 @@ bar.innerHTML = jagd
     + '<a href="schulaufgabentrainer.html?' + satQ(P, i) + '#plan">Plan</a><a class="sat-w" href="' + satWeiter(P, plan, i + 1) + '">' + (i + 1 >= plan.length ? 'Fertig →' : ende ? 'Sitzung geschafft →' : 'Nächster Schritt →') + '</a>'; })();
 document.body.insertBefore(bar, document.body.firstChild);
 })();</script>
+<script id="satz">
+/* ==SATZ-A== Formelsatz in sichtbarem Text (Norbert 22.12.2026: Bruchstrich statt Schrägstrich, Minus statt Bindestrich).
+   Beobachtet die Seite und setzt „3/5“, „2π/3“, „(5 · 4)/2“, ⟦Zähler|Nenner⟧ mit Bruchstrich, „x^(…)“ hochgestellt, „-3“ mit Minuszeichen; in HTML und in SVG-Beschriftungen.
+   Einheiten (km/h), Eingabehilfen, Tabellenformeln und Jahreszahlen bleiben. */
+(() => {
+  const Z = '(?:\\d+(?:,\\d+)?…?(?:π|[a-z](?![a-zäöü]))?|π|\\((?:[^()]|\\([^()]*\\))*\\))', N = '(?:\\d+(?:,\\d+)?…?π?|√\\d+|π|[a-z][²³]?|e[⁻¹²³]*|\\((?:[^()]|\\([^()]*\\))*\\))';
+  const RX = new RegExp('⟦([^|⟧]+)\\|([^⟧]+)⟧|\\^(\\((?:[^()]|\\([^()]*\\))*\\)|[a-z]\\([^()]*\\)|−?[\\wπ½¼¾]+)|(^|[\\s(\\[=·+−≈±|:;„,>\\u202f])(' + Z + ')/(' + N + ')(?![\\w/²³°])');
+  const nicht = 'script,style,textarea,input,select,code,.fr,[data-satz],.tk,.tabelle', aus = t => /Schrägstrich|eingeben|=.*[A-Z]\d|Klasse|Jahrgang|Mathe(matik)? \d|#DIV/.test(t) || /\d{4}\/\d{2}/.test(t);
+  const kl = h => /^\((?:[^()]|\([^()]*\))*\)$/.test(h) ? h.slice(1, -1) : h;
+  const zerl = s => { const o = []; let m; while ((m = RX.exec(s))) { let i = m.index; if (m[4]) i += m[4].length; if (i) o.push({ t: s.slice(0, i) }); if (m[1]) o.push({ z: m[1], n: m[2] }); else if (m[3]) o.push({ h: kl(m[3]) }); else o.push({ z: kl(m[5]), n: kl(m[6]) }); s = s.slice(m.index + m[0].length); } if (s) o.push({ t: s }); return o; };
+  const el = (n, x) => { const e = document.createElement(n); if (x != null) e.append(x); return e; };
+  const html = s => { const f = document.createDocumentFragment(); zerl(s).forEach(q => { if (q.t != null) f.append(q.t); else if (q.h) { const u = el('sup'); u.append(html(q.h)); f.append(u); } else { const b = el('span'); b.className = 'fr'; const a = el('span'), c = el('span'); a.append(html(q.z)); c.append(html(q.n)); b.append(a, c); f.append(b); } }); return f; };
+  const mess = document.createElement('canvas').getContext('2d');
+  const svg = (s, el0) => { const cs = getComputedStyle(el0), fs = parseFloat(cs.fontSize) || 14, W = (t, g) => { mess.font = `${cs.fontStyle} ${cs.fontWeight} ${100}px ${cs.fontFamily}`; return (mess.measureText(t).width + (parseFloat(cs.letterSpacing) || 0) / fs * 100 * t.length) * g / 100; };
+    const f = document.createDocumentFragment(); let cx = 0, cy = 0;
+    const setz = (t, x, y, g, d) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); e.dataset.satz = '1'; if (Math.abs(x - cx) > .05) e.setAttribute('dx', (x - cx).toFixed(2)); if (Math.abs(y - cy) > .05) e.setAttribute('dy', (y - cy).toFixed(2)); if (g !== fs) e.style.fontSize = g.toFixed(2) + 'px'; if (d) e.style.textDecoration = d; e.textContent = t; f.append(e); cx = x + W(t, g); cy = y; };
+    const reihe = (L, x, y, g) => { L.forEach(q => { if (q.t != null) { setz(q.t.replace(/^ | $/g, '\u00a0'), x, y, g); x += W(q.t, g); } else if (q.h) x = reihe(zerl(q.h), x, y - g * .38, g * .72); else { const k = g * .8, a = W(q.z, k), b = W(q.n, k), w = Math.max(a, b); x += g * .06; setz(q.z, x + (w - a) / 2, y - g * .5, k, a >= b ? 'underline' : ''); setz(q.n, x + (w - b) / 2, y + g * .42, k, a < b ? 'overline' : ''); x += w + g * .06; } }); return x; };
+    const x = reihe(zerl(s), 0, 0, fs); setz('\u200b', x, 0, fs); return f; };
+  const text = n => { const p = n.parentElement; let s = n.nodeValue; if (!p || !/[\/^⟦-]/.test(s) || p.closest(nicht) || p.isContentEditable) return;
+    const u = s.replace(/(^|[\s(|=·:+−,;])-(?=\d)/g, '$1−'); if (u !== s) { n.nodeValue = s = u; }
+    if (!RX.test(s) || aus(s)) return; n.replaceWith(p.namespaceURI.includes('svg') ? svg(s, p) : html(s)); };
+  const lauf = w => { if (w.nodeType === 3) return text(w); if (w.nodeType !== 1) return; const t = document.createTreeWalker(w, 4), L = []; while (t.nextNode()) L.push(t.currentNode); L.forEach(text); };
+  const start = () => { lauf(document.body); new MutationObserver(M => M.forEach(m => m.type === 'characterData' ? text(m.target) : m.addedNodes.forEach(lauf))).observe(document.body, { childList: true, characterData: true, subtree: true }); };
+  document.fonts && document.fonts.ready ? document.fonts.ready.then(start) : start();
+})();
+/* ==SATZ-Z== */
+</script>
 </body>
 </html>
