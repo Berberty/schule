@@ -3949,5 +3949,32 @@ const _start = showStart, _pause = showPause, _sum = showSum, _step = showStep;
 showStart = function () { return ende(); }; showPause = function () { return ende(); }; showSum = function () { return ende(); };
 showStep = function (si, pi) { if (!S.wdh && (si > n || (si === n && RD === 2 && pi >= (() => { try { return teil().z; } catch (e) { return 1e9; } })()))) return ende(); return _step.apply(this, arguments); };
 })();</script>
+<script id="satz">
+/* ==SATZ-A== Formelsatz in sichtbarem Text (Norbert 22.12.2026: Bruchstrich statt Schrägstrich, Minus statt Bindestrich).
+   Beobachtet die Seite und setzt „3/5“, „2π/3“, „(5 · 4)/2“, ⟦Zähler|Nenner⟧ mit Bruchstrich, „x^(…)“ hochgestellt, „-3“ mit Minuszeichen; in HTML und in SVG-Beschriftungen.
+   Einheiten (km/h), Eingabehilfen, Tabellenformeln und Jahreszahlen bleiben. */
+(() => {
+  const Z = '(?:\\d+(?:,\\d+)?…?(?:π|[a-z](?![a-zäöü]))?|π|\\((?:[^()]|\\([^()]*\\))*\\))', N = '(?:\\d+(?:,\\d+)?…?π?|√\\d+|π|[a-z][²³]?|e[⁻¹²³]*|\\((?:[^()]|\\([^()]*\\))*\\))';
+  const RX = new RegExp('⟦([^|⟧]+)\\|([^⟧]+)⟧|\\^(\\((?:[^()]|\\([^()]*\\))*\\)|[a-z]\\([^()]*\\)|−?[\\wπ½¼¾]+)|(^|[\\s(\\[=·+−≈±|:;„,>\\u202f])(' + Z + ')/(' + N + ')(?![\\w/²³°])');
+  const nicht = 'script,style,textarea,input,select,code,.fr,[data-satz],.tk,.tabelle', aus = t => /Schrägstrich|eingeben|=.*[A-Z]\d|Klasse|Jahrgang|Mathe(matik)? \d|#DIV/.test(t) || /\d{4}\/\d{2}/.test(t);
+  const kl = h => /^\((?:[^()]|\([^()]*\))*\)$/.test(h) ? h.slice(1, -1) : h;
+  const zerl = s => { const o = []; let m; while ((m = RX.exec(s))) { let i = m.index; if (m[4]) i += m[4].length; if (i) o.push({ t: s.slice(0, i) }); if (m[1]) o.push({ z: m[1], n: m[2] }); else if (m[3]) o.push({ h: kl(m[3]) }); else o.push({ z: kl(m[5]), n: kl(m[6]) }); s = s.slice(m.index + m[0].length); } if (s) o.push({ t: s }); return o; };
+  const el = (n, x) => { const e = document.createElement(n); if (x != null) e.append(x); return e; };
+  const html = s => { const f = document.createDocumentFragment(); zerl(s).forEach(q => { if (q.t != null) f.append(q.t); else if (q.h) { const u = el('sup'); u.append(html(q.h)); f.append(u); } else { const b = el('span'); b.className = 'fr'; const a = el('span'), c = el('span'); a.append(html(q.z)); c.append(html(q.n)); b.append(a, c); f.append(b); } }); return f; };
+  const mess = document.createElement('canvas').getContext('2d');
+  const svg = (s, el0) => { const cs = getComputedStyle(el0), fs = parseFloat(cs.fontSize) || 14, W = (t, g) => { mess.font = `${cs.fontStyle} ${cs.fontWeight} ${100}px ${cs.fontFamily}`; return (mess.measureText(t).width + (parseFloat(cs.letterSpacing) || 0) / fs * 100 * t.length) * g / 100; };
+    const f = document.createDocumentFragment(); let cx = 0, cy = 0;
+    const setz = (t, x, y, g, d) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); e.dataset.satz = '1'; if (Math.abs(x - cx) > .05) e.setAttribute('dx', (x - cx).toFixed(2)); if (Math.abs(y - cy) > .05) e.setAttribute('dy', (y - cy).toFixed(2)); if (g !== fs) e.style.fontSize = g.toFixed(2) + 'px'; if (d) e.style.textDecoration = d; e.textContent = t; f.append(e); cx = x + W(t, g); cy = y; };
+    const reihe = (L, x, y, g) => { L.forEach(q => { if (q.t != null) { setz(q.t.replace(/^ | $/g, '\u00a0'), x, y, g); x += W(q.t, g); } else if (q.h) x = reihe(zerl(q.h), x, y - g * .38, g * .72); else { const k = g * .8, a = W(q.z, k), b = W(q.n, k), w = Math.max(a, b); x += g * .06; setz(q.z, x + (w - a) / 2, y - g * .5, k, a >= b ? 'underline' : ''); setz(q.n, x + (w - b) / 2, y + g * .42, k, a < b ? 'overline' : ''); x += w + g * .06; } }); return x; };
+    const x = reihe(zerl(s), 0, 0, fs); setz('\u200b', x, 0, fs); return f; };
+  const text = n => { const p = n.parentElement; let s = n.nodeValue; if (!p || !/[\/^⟦-]/.test(s) || p.closest(nicht) || p.isContentEditable) return;
+    const u = s.replace(/(^|[\s(|=·:+−,;])-(?=\d)/g, '$1−'); if (u !== s) { n.nodeValue = s = u; }
+    if (!RX.test(s) || aus(s)) return; n.replaceWith(p.namespaceURI.includes('svg') ? svg(s, p) : html(s)); };
+  const lauf = w => { if (w.nodeType === 3) return text(w); if (w.nodeType !== 1) return; const t = document.createTreeWalker(w, 4), L = []; while (t.nextNode()) L.push(t.currentNode); L.forEach(text); };
+  const start = () => { lauf(document.body); new MutationObserver(M => M.forEach(m => m.type === 'characterData' ? text(m.target) : m.addedNodes.forEach(lauf))).observe(document.body, { childList: true, characterData: true, subtree: true }); };
+  document.fonts && document.fonts.ready ? document.fonts.ready.then(start) : start();
+})();
+/* ==SATZ-Z== */
+</script>
 </body>
 </html>
