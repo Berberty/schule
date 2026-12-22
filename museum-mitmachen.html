@@ -58,7 +58,7 @@ input[type=range]{width:100%;accent-color:var(--cyan)}
 <div class="kopf"><button type="button" id="zurueck">← Museum</button><b>Mitmachen</b><button type="button" id="alle" style="margin-left:auto">Alle</button></div>
 <main>
 
-<section class="ex" id="liste"><p class="fach">Museum</p><h1>Mitmachen</h1><p class="frage">Experimente zum Ausprobieren – zu jeder Station im Museum.</p><div class="liste" id="lst"></div></section>
+<section class="ex" id="liste"><p class="fach">Museum</p><h1>Mitmachen</h1><p class="frage">Experimente zum Ausprobieren – Lernpfad Wiese.</p><div class="liste" id="lst"></div></section>
 
 <!-- ============ Stark wie eine Ameise ============ -->
 <section class="ex" id="ameise" data-titel="Stark wie eine Ameise" data-fach="Biologie · Physik">
@@ -170,29 +170,35 @@ Lege einen Schuhkarton zur Hälfte mit einem feuchten Küchentuch aus, die ander
 <p class="ehrlich">Ehrlich gesagt: Das ist ein vereinfachtes Modell. Echte Pflanzen messen auch das Kohlenstoffdioxid im Blatt und reagieren mit Botenstoffen auf Trockenheit.</p>
 </section>
 
+
 </main>
 <script>
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const zahl = (x, d = 0) => x.toLocaleString('de-DE', { maximumFractionDigits: d, minimumFractionDigits: d });
 /* ---------- Ansicht: nur das gewählte Experiment ---------- */
-const EX = $$('.ex[data-titel]');
-$('#lst').innerHTML = EX.map(e => `<a href="#${e.id}" data-id="${e.id}"><small>${e.dataset.fach}</small><b>${e.dataset.titel}</b></a>`).join('');
 let aktiv = null;
 function zeige(id) { const e = document.getElementById(id); const z = e && e.dataset.titel ? id : 'liste';
-  $$('.ex').forEach(x => x.classList.toggle('an', x.id === z)); aktiv = z; scrollTo(0, 0); stoppeTon();
+  $$('.ex').forEach(x => x.classList.toggle('an', x.id === z)); aktiv = z; scrollTo(0, 0); STOPP.forEach(f => f());
   document.title = (z === 'liste' ? 'Mitmachen' : e.dataset.titel) + ' – Mitmachen im Museum'; (START[z] || (() => { }))(); }
 $('#lst').addEventListener('click', ev => { const a = ev.target.closest('a'); if (!a) return; ev.preventDefault(); try { history.pushState(null, '', '#' + a.dataset.id); } catch (e) { } zeige(a.dataset.id); });
 $('#alle').onclick = () => { try { history.pushState(null, '', '#'); } catch (e) { } zeige('liste'); };
 $('#zurueck').onclick = () => { if (window.opener && !window.opener.closed) { window.close(); } location.href = 'museum.html'; };
 addEventListener('popstate', () => zeige(location.hash.slice(1)));
 /* ---------- Fragen mit Rückmeldung ---------- */
-$$('.quiz').forEach(q => { const [f, a, r] = JSON.parse(q.dataset.q); const idx = a.map((_, i) => i).sort(() => Math.random() - .5);
-  q.innerHTML = `<p>${f}</p><div class="wahl">${idx.map(i => `<button type="button" data-i="${i}">${a[i]}</button>`).join('')}</div><div class="rm"></div>`;
-  q.querySelectorAll('button').forEach(b => b.onclick = () => { const ok = +b.dataset.i === r; b.classList.add(ok ? 'ja' : 'nein');
-    q.querySelector('.rm').innerHTML = ok ? '<b>Richtig.</b> Die Erklärung steht unten.' : '<b>Noch nicht.</b> Probier es im Experiment aus und versuch es noch einmal.'; }); });
 /* ---------- Leinwand mit scharfer Darstellung ---------- */
 function leinwand(c) { const r = devicePixelRatio || 1, w = c.clientWidth || 600, h = Math.min(+(c.dataset.h || (c.dataset.h = c.getAttribute('height'))), Math.round(Math.max(170, w * .62))); c.width = w * r; c.height = h * r; c.style.height = h + 'px'; const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); return [g, w, h]; }
-const START = {};
+const START = {}, STOPP = [];
+/* ---------- Experiment aus Daten: Abschnitt anlegen, init(q, s) läuft sofort und gibt die Startfunktion zurück ---------- */
+const att = x => String(x).replace(/&/g, '&amp;').replace(/'/g, '&#39;');
+function EXP(o) { const s = document.createElement('section'); s.className = 'ex'; s.id = o.id; s.dataset.titel = o.titel; s.dataset.fach = o.fach;
+  s.innerHTML = `<p class="fach">${o.fach}</p><h1>${o.titel}</h1><p class="frage">${o.frage}</p><div class="buehne">${o.buehne}</div>`
+    + (o.quiz ? `<div class="quiz" data-q='${att(JSON.stringify(o.quiz))}'></div>` : '') + `<div class="erkl">${o.erkl}</div>`
+    + (o.haus ? `<div class="haus"><h2>${o.haus[0]}</h2>${o.haus[1]}</div>` : '') + (o.ehrlich ? `<p class="ehrlich">Ehrlich gesagt: ${o.ehrlich}</p>` : '');
+  $('main').appendChild(s); const q = sel => s.querySelector(sel); const st = o.init ? o.init(q, s) : null; if (st) START[o.id] = st; }
+/* Bildschleife, die nur läuft, solange das Experiment sichtbar ist */
+function schleife(id, f) { let an = false; const lauf = t => { if (aktiv !== id) { an = false; return; } f(t); requestAnimationFrame(lauf); }; return () => { if (!an) { an = true; requestAnimationFrame(lauf); } }; }
+function txt(g, t, x, y, gr = 13, farbe = '#9aa7c7', ausr = 'left', fett = 600) { g.font = `${fett} ${gr}px "Barlow Condensed"`; g.fillStyle = farbe; g.textAlign = ausr; g.fillText(t, x, y); g.textAlign = 'left'; }
+const kl01 = x => Math.max(0, Math.min(1, x)), bruch = (a, b) => `<span class="br"><span>${a}</span><span>${b}</span></span>`;
 /* ============ Ameise ============ */
 { const c = $('#am-c'), sl = $('#am-k');
   const k = () => Math.round(Math.pow(10, sl.value / 100 * Math.log10(200)));
@@ -225,6 +231,7 @@ const START = {};
   sl.oninput = mal; START.ameise = mal; addEventListener('resize', () => aktiv === 'ameise' && mal()); }
 /* ============ Summen ============ */
 let ac = null, osz = null, gain = null;
+STOPP.push(() => stoppeTon());
 function stoppeTon() { if (osz) { try { osz.stop(); } catch (e) { } osz = null; } const b = $('#su-ton'); if (b) b.textContent = 'Ton an'; }
 { const c = $('#su-c'), sl = $('#su-f'); let t0 = performance.now(), lauf = false;
   function zeichne() { if (aktiv !== 'summen') { lauf = false; return; } const f = +sl.value, [g, w, h] = leinwand(c), t = (performance.now() - t0) / 1000;
@@ -395,7 +402,14 @@ function stoppeTon() { if (osz) { try { osz.stop(); } catch (e) { } osz = null; 
     g += `<text x="20" y="245" font-family="Barlow Condensed" font-weight="600" font-size="14" fill="#9aa7c7">ZWEI SCHLIESSZELLEN · DAZWISCHEN DIE SPALTÖFFNUNG</text>`;
     s.innerHTML = g; }
   L.oninput = Wa.oninput = mal; START.spaltoeffnung = mal; }
+
 /* ---------- Start ---------- */
+const EX = $$('.ex[data-titel]');
+$('#lst').innerHTML = EX.map(e => `<a href="#${e.id}" data-id="${e.id}"><small>${e.dataset.fach}</small><b>${e.dataset.titel}</b></a>`).join('');
+$$('.quiz').forEach(q => { const [f, a, r] = JSON.parse(q.dataset.q); const idx = a.map((_, i) => i).sort(() => Math.random() - .5);
+  q.innerHTML = `<p>${f}</p><div class="wahl">${idx.map(i => `<button type="button" data-i="${i}">${a[i]}</button>`).join('')}</div><div class="rm"></div>`;
+  q.querySelectorAll('button').forEach(b => b.onclick = () => { const ok = +b.dataset.i === r; b.classList.add(ok ? 'ja' : 'nein');
+    q.querySelector('.rm').innerHTML = ok ? '<b>Richtig.</b> Die Erklärung steht unten.' : '<b>Noch nicht.</b> Probier es im Experiment aus und versuch es noch einmal.'; }); });
 zeige(location.hash.slice(1));
 if (document.fonts) document.fonts.ready.then(() => (START[aktiv] || (() => { }))());
 </script>
