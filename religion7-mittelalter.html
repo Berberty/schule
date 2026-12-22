@@ -1816,7 +1816,7 @@ const SZ = {
     grund(ctx, s, W, H, o.bg || 'dunkel'); if (o.marke) fachMarke(s, 8, 8, o.marke);
     const X = i => 30 + i * (W - 60) / Math.max(1, n - 1), Y = H - 40;
     put(s, `<path d="M20 ${Y}H${W - 20}" stroke="${U('gold')}" stroke-width="3"/><path d="M${W - 24} ${Y - 5}l8 5 -8 5" fill="#ffd75e"/>`);
-    const dots = o.ev.map((e, i) => { const d = sv('circle', { cx: X(i), cy: Y, r: 6, fill: '#2c3c6e', stroke: '#ffd75e', 'stroke-width': 1.5 }); s.append(d); const t = tx(s, X(i), Y + 22, e[0], 'sm'); t.setAttribute('style', 'font-weight:700'); return d; });
+    const dots = o.ev.map((e, i) => { const d = sv('circle', { cx: X(i), cy: Y, r: 6, fill: '#2c3c6e', stroke: '#ffd75e', 'stroke-width': 1.5 }); s.append(d); const lg = e[0].length > 9, t = tx(s, lg && !i ? 8 : lg && i === n - 1 ? W - 8 : X(i), Y + 22, e[0], 'sm', lg && !i ? 'start' : lg && i === n - 1 ? 'end' : 'middle'); t.setAttribute('style', 'font-weight:700'); return d; });
     const pics = o.ev.map((e, i) => { const w = mo(s, e[1], W / 2, Y - 22, e[3] || .95); w.style.transition = 'opacity .45s'; w.style.opacity = 0; return w; });
     const set = v => { dots.forEach((d, i) => d.setAttribute('fill', i <= v ? '#ffd75e' : '#2c3c6e')); pics.forEach((p, i) => { p.style.opacity = i === v ? 1 : 0; }); ctx.cap(o.ev[v][2] || o.ev[v][0]); };
     slider(ctx, { label: o.label || 'Zeit', min: 0, max: n - 1, step: 1, value: 0, fmt: v => o.ev[v][0], on: set }); set(0); return s;
@@ -1908,7 +1908,7 @@ const SZ = {
   },
   /* Kreis um eine Mitte; Rundgang hebt der Reihe nach hervor */
   kreis(ctx, o) {
-    const W = 420, H = 210, n = o.items.length, s = board(ctx, W, H, o.alt || o.items.map(i => i[1]).join(', '));
+    const n = o.items.length, W = 420, H = n > 7 ? 244 : n > 5 ? 234 : 210, s = board(ctx, W, H, o.alt || o.items.map(i => i[1]).join(', '));
     grund(ctx, s, W, H, o.bg || 'dunkel'); if (o.marke) fachMarke(s, 8, 8, o.marke);
     const cx = W / 2, cy = H / 2 + 4, R = Math.min(82, 34 + n * 7), rx = R * 1.75;
     const mid = mo(s, o.mitte, cx, cy + 26, .5);
@@ -3984,6 +3984,43 @@ const PP_GROSS = [
 { const st = document.createElement('style'); st.textContent = '.pp-um .pp-rot path{fill:#9a3046!important}.pp-um .pp-rot path[fill="none"]{fill:none!important;stroke:#5a1a2c!important}'; document.head.append(st); }
 const ppSzeneAlt = ppSzene;
 ppSzene = function (s) { if (s.ppDone || !s.isConnected) return; const l = s.getAttribute('aria-label') || '', r = PP_GROSS.find(([x]) => x.test(l)); if (r) { try { r[1](s, [...s.children].filter(c => !/^(defs|clipPath|mask|filter|style)$/.test(c.tagName))); } catch (e) { console.error('Papier', e); } } ppSzeneAlt(s); };
+
+/* ---------- Kleine Bilder, Landkarte, Bäume (22.12.2026, zweiter Durchgang) ---------- */
+if (typeof palme === 'function' && typeof olive === 'function') palme = function (s, x, y, k = 1) { return olive(s, x, y, k * 1.15); };   /* in Landschaften keine Palmen */
+/* Krippengruppe: alle als Umrisse, das Licht kommt vom Kind; Kind und Stroh bleiben hell */
+function ppKrippe(G) { if (!G) return; const h = G.firstElementChild; [...h.children].forEach(c => { if (c.tagName === 'g') ppUm(c, '#2f2440'); }); [...G.children].slice(1).forEach(c => { if (c.querySelector('.kopf') || c.querySelectorAll('*').length > 60 || c === h.nextElementSibling) ppUm(c); }); G.ppFertig = 1; }
+const ppFig = K => K.filter(k => k.tagName === 'g' && k.querySelectorAll('*').length > 50);
+PP_GROSS.push(
+  [/^Ein Meer teilt sich/, (s, K) => { ppFig(K).forEach(k => ppUm(k)); }],
+  [/^Ein Haus mit Licht, ein Weg in die Ferne/, (s, K) => { ppFig(K).forEach(k => ppUm(k)); const b = K.find(k => k.tagName === 'g' && k.children.length === 2 && k.firstElementChild.tagName === 'path'); if (b) { b.children[0].setAttribute('fill', '#a8615a'); b.children[1].setAttribute('stroke', '#efc58a'); b.children[1].setAttribute('stroke-opacity', '.8'); } }],
+  [/^Links ein Dorf, rechts ein römisches Feldzeichen/, (s, K) => { const n = sv('path', { d: 'M0 146Q110 132 220 142T420 136V190H0Z', fill: '#8c4f58' }); K[0].after(n); n.ppFertig = 1; ppFig(K).forEach(k => ppUm(k)); }],
+  [/^Eine römische Münze mit der Aufschrift/, (s, K) => { ppKrippe(ppFig(K).pop()); }],
+  [/^Ein Licht kommt von ganz oben/, (s, K) => { ppKrippe(ppFig(K).pop()); }],
+  [/^Nachthimmel: ein Stern zieht von Osten/, (s, K) => { s.setAttribute('aria-label', 'Nachthimmel: ein Stern zieht von Osten über Jerusalem nach Betlehem. Drei Sterndeuter folgen ihm zu Fuß, als Umrisse vor den hellen Hügeln: der erste trägt eine Laterne, der zweite ein Kästchen, der dritte ein Salbgefäß');
+    const n = sv('path', { d: 'M0 128Q90 104 200 120T420 108V190H0Z', fill: '#4d68ad' }), v = sv('path', { d: 'M0 170Q120 162 230 169T420 165V190H0Z', fill: '#1c2658' }); const bg = s.querySelector('.pp-bg'); bg.after(n, v); ppFig(K).forEach(k => ppUm(k)); }],
+  [/^Vier Zeichen: ein roter Mantel/, s => { s.querySelectorAll('text').forEach(t => { if (t.textContent.length > 16) t.style.fontSize = '10.5px'; }); }]
+);
+/* Karte aus Papierlagen: Meer, Küste, Hügelland, Jordangraben, Ostjordanland */
+if (typeof landMap === 'function') landMap = function (ctx, o = {}) {
+  const s = board(ctx, 420, 236, o.label || 'Karte des Landes zur Zeit Jesu mit Nazaret, dem See Gennesaret, dem Jordan, Jerusalem und Betlehem');
+  const lage = (d, f) => { const p = sv('path', { d, fill: f }); s.append(p); return p; }, ku = q => `M${118 + q} -6C${106 + q} 40 ${96 + q} 90 ${86 + q} 140C${80 + q} 175 ${74 + q} 205 ${70 + q} 242H430V-6Z`;
+  const m = sv('rect', { width: 420, height: 236, fill: '#27407c' }); m.ppFertig = 1; s.append(m);
+  lage(ku(-44), '#32538f'); lage(ku(-20), '#4672ac'); lage(ku(0), '#ecd3a0'); lage(ku(12), '#d9ad78');
+  lage('M206 -6C196 30 176 52 172 84C150 112 158 140 146 168C138 196 146 220 140 242H226C230 214 222 190 226 164C230 132 224 112 228 90C226 60 222 30 226 -6Z', '#c08a62');
+  lage('M208 96C188 116 196 146 184 172C176 196 182 220 178 242H212C216 214 208 190 212 164C216 138 212 116 208 96Z', '#a87254');
+  lage('M430 -6H272C268 30 278 60 270 92C266 124 276 150 280 178C284 206 278 226 280 242H430Z', '#b47c5c'); lage('M430 -6H312C304 40 322 80 314 124C308 168 322 206 316 242H430Z', '#97604f');
+  const J = 'M244 75C250 92 240 104 248 118C256 132 246 146 256 162'; s.append(sv('path', { d: J, fill: 'none', stroke: '#3f74b0', 'stroke-width': 4.4, 'stroke-linecap': 'round' }));
+  lage('M243 40C252 40 257 50 255 60C253 70 248 76 243 75C236 74 232 64 233 54C234 46 237 40 243 40Z', '#4a86c0'); lage('M258 161C268 160 273 176 271 194C270 210 266 223 261 222C253 221 251 204 252 188C252 174 251 162 258 161Z', '#4a86c0');
+  const flow = sv('path', { d: J, fill: 'none', stroke: '#d8eaff', 'stroke-width': 1.4, 'stroke-dasharray': '3 9' }); s.append(flow); if (!REDUCED) { let t = 0; ctx.add({ tick(dt) { t += dt; flow.setAttribute('stroke-dashoffset', (-t * 14).toFixed(1)); } }); }
+  const T = (x, y, n, a, st) => tx(s, x, y, n, 'sm', a).setAttribute('style', 'paint-order:stroke;stroke-linejoin:round;' + st), hell = 'fill:#fff6e2;font-weight:600;stroke:#3a2030;stroke-width:3px';
+  T(263, 54, 'See Gennesaret', 'start', hell); T(263, 122, 'Jordan', 'start', hell); T(279, 206, 'Totes Meer', 'start', hell); T(40, 120, 'Mittelmeer', 'middle', 'fill:#e6f0ff;font-weight:700;stroke:#1c2f62;stroke-width:3px');
+  [[140, 39.5, 'GALILÄA'], [180, 116, 'SAMARIEN'], [150, 224, 'JUDÄA']].forEach(([x, y, n]) => T(x, y, n, 'middle', 'fill:#5a3038;letter-spacing:.12em;font-weight:700'));
+  put(s, `<g transform="translate(386 34)"><circle r="17" fill="#2a1c38"/><path d="M0 -13L4 0L0 13L-4 0Z" fill="#f3e2bc"/><path d="M0 -13L4 0H-4Z" fill="#e2703c"/></g>`); T(386, 64, 'N', 'middle', hell);
+  const P = {};
+  (o.orte || Object.keys(ORTE)).forEach(n => { const [x, y] = ORTE[n], g = sv('g', {}); g.innerHTML = `<circle cx="${x}" cy="${y}" r="13" fill="transparent"/>`; const d = sv('circle', { cx: x, cy: y, r: 5.4, fill: '#f0bc5c', stroke: '#3a2030', 'stroke-width': 1.4 }); g.append(d); const lab = tx(g, x - 9, y + 4, n, 'sm', 'end'); lab.setAttribute('style', 'fill:#fff;font-weight:700;paint-order:stroke;stroke-linejoin:round;stroke:#2a1c38;stroke-width:3.4px'); g.ppFertig = 1; s.append(g); P[n] = { g, d, lab }; });
+  s.append(sv('path', { d: 'M354 224h50M354 220v8M404 220v8', fill: 'none', stroke: '#fff6e2', 'stroke-width': 2 })); T(379, 216, '50 km', 'middle', hell);
+  return { s, P };
+};
 
 /* ---------- Das Brotbrechen als Papierschnitt (gerechnet, Quelle brot2.py): Jesus und drei Jünger; das einzige Licht kommt aus dem Brot ---------- */
 if (typeof PAPIER_BROT !== 'undefined') SZ.abendmahl = function (ctx) {
