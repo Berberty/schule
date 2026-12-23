@@ -1561,6 +1561,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2506,7 +2513,7 @@ class Optimal {
     svg.append(this.rd, ml('M50 60V196H262', '#c8d2ea', 1.6), this.mk, linie(OPN, '#5fd17a'), linie(OPK, '#ff7a6b'), this.gw, tlab(247, Y(105) + 1, 'Nutzen', 'bt', 'start'), tlab(247, Y(95) + 12, 'Kosten', 'bt', 'start'), tlab(156, 214, 'Größe des Reviers', 'bt'), tlab(40, 54, 'Energie', 'bt', 'start'));
     OPN.forEach((v, i) => svg.append(sv('circle', { cx: X(i), cy: Y(v), r: 3.4, fill: '#5fd17a' }), sv('circle', { cx: X(i), cy: Y(OPK[i]), r: 3.4, fill: '#ff7a6b' })));
     this.T = [tlab(338, 78, '', 'bt2'), tlab(338, 108, '', 'bt'), tlab(338, 126, '', 'bt'), tlab(338, 158, '', 'bt3'), tlab(338, 190, 'Modellwerte', 'bt'), tlab(338, 204, 'in kJ je Tag', 'bt')]; this.T[1].setAttribute('style', 'fill:#8fe0a0'); this.T[2].setAttribute('style', 'fill:#ff9f9f'); svg.append(...this.T, tlab(210, 236, 'Nutzen: Nahrung im Revier · Kosten: Revier abfliegen und verteidigen', 'bt'));
-    if (!o.fix) partChips(host, 'Revier', OPG, k => { this.k = k; this.seen[k] = 1; this.draw(); });
+    if (!o.fix) { this.seen[this.k] = 1; } if (!o.fix) benchRegler(host, 'Revier', OPG.map((_, i) => i), this.k, i => OPG[i], k => { this.k = k; this.seen[k] = 1; this.draw(); });
     this.seen[this.k] = 1; this.draw();
   }
   fill() { this.all = 1; }
@@ -2581,14 +2588,14 @@ const COURSE = [
   title: 'Kosten und Nutzen', sub: 'Station 1 · Das Optimalitätsmodell', min: 10, acc: '#2b8a3e', acc2: '#dff3e2',
   steps: [
     { id: 'h1e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Die Verhaltensökologie fragt: Was nützt ein Verhalten, und was kostet es? Ein Vogel verteidigt ein Revier. Tippt alle fünf Größen an. Bei welcher Größe ist der Gewinn, also Nutzen minus Kosten, am größten?',
+      q: 'Die Verhaltensökologie fragt: Was nützt ein Verhalten, und was kostet es? Ein Vogel verteidigt ein Revier. Verändert mit dem Regler die Größe des Reviers. Bei welcher Größe ist der Gewinn, also Nutzen minus Kosten, am größten?',
       scene: sc(Optimal),
-      ui: Task.mc({ gate: sn(0, 1, 2, 3, 4), gateMsg: 'Zuerst unter dem Bild alle fünf Reviergrößen antippen.', opts: [{ t: 'bei mittlerer Größe', ok: 1 }, { t: 'beim größten Revier', fb: 'Dort ist der Nutzen am höchsten, aber die Kosten fressen ihn fast auf.' }, { t: 'beim kleinsten Revier', fb: 'Dort sind die Kosten gering, der Nutzen aber auch.' }],
+      ui: Task.mc({ gate: sn(0, 1, 2, 3, 4), gateMsg: 'Schiebt zuerst den Regler von „sehr klein“ bis „sehr groß“.', opts: [{ t: 'bei mittlerer Größe', ok: 1 }, { t: 'beim größten Revier', fb: 'Dort ist der Nutzen am höchsten, aber die Kosten fressen ihn fast auf.' }, { t: 'beim kleinsten Revier', fb: 'Dort sind die Kosten gering, der Nutzen aber auch.' }],
         ok: 'Der gelbe Abstand zwischen den Kurven ist bei mittlerer Größe am längsten: Dort liegt das <b>Optimum</b>.' }) },
     { id: 'h1a', ref: 'Gewinn', pts: 4,
       q: 'Wie groß ist der Gewinn bei einem kleinen Revier?',
       scene: sc(Optimal),
-      ui: withHint('Tippt „klein“ an. Gewinn ist Nutzen minus Kosten.', Task.num({ sym: 'Gewinn', units: ['kJ'], answers: [{ v: 45, u: 'kJ' }], diag: v => v === 70 ? 'Das ist der Nutzen. Davon gehen die Kosten ab.' : v === 95 ? 'Die Kosten werden abgezogen, nicht addiert.' : null,
+      ui: withHint('Stellt den Regler auf „klein“. Gewinn ist Nutzen minus Kosten.', Task.num({ sym: 'Gewinn', units: ['kJ'], answers: [{ v: 45, u: 'kJ' }], diag: v => v === 70 ? 'Das ist der Nutzen. Davon gehen die Kosten ab.' : v === 95 ? 'Die Kosten werden abgezogen, nicht addiert.' : null,
         ok: '70 kJ − 25 kJ = <b>45 kJ</b> je Tag.' })) },
     { id: 'h1b', ref: 'Kurven', pts: 4,
       q: 'Warum lohnt sich ein sehr großes Revier nicht?',
