@@ -2035,6 +2035,7 @@ const FK = (() => {
     G.open = sv('g', { style: 'display:none' }, P('M-1.6 -0.6C-1.9 1 -2 2.8 -1.8 4.6C-1.6 6.4 -1 8.2 0.1 9.5C0.8 10.3 1.9 10.6 2.5 10.1C3 9.7 2.7 9 2.1 8.4C1.4 7.6 1 6.4 1 5.2C1 3.2 1.5 1.2 1.6 -0.6Z'),
       P('M-1.6 -0.6C-1.9 1 -2 2.8 -1.8 4.6C-1.6 6.4 -1 8.2 0.1 9.5C0.5 9.95 1 10.25 1.5 10.35C0.3 9 -0.5 7 -0.75 5C-0.95 3.2 -0.9 1.2 -0.7 -0.6Z', 'rgba(6,10,36,.13)'),
       P('M0.8 0.1C1.9 0.5 3 1.3 3.8 2.3C4.4 3 4.9 3.9 4.5 4.3C4.1 4.7 3.4 4.3 2.9 3.8C2.2 3.2 1.5 2.9 0.9 2.9Z'));
+    G.setAttribute('class', 'fk-hand'); G.rel.setAttribute('class', 'fk-rel'); G.open.setAttribute('class', 'fk-open');   /* Marken für die Papierschicht (Scherenschnitt-Hände) */
     G.append(G.rel, G.open); return G; };
   return { dk, DEG, dir, add, f, pt, unit, prof, poly, sides, line, bent, band, GST, sa, part, mixc, ik2, handG };
 })();
@@ -3187,8 +3188,8 @@ const ROAD = [
 function ariadne(ctx) {
   const s = svgEl(ctx, 360, 150, 'Griechische Sage: Ariadne reicht dem Helden Theseus ein Wollknäuel. Er geht in das Labyrinth und rollt den Faden ab, damit er den Rückweg findet.', '60 36 360 150'); const k = s.id0;
   const fig = (o, cls) => `<g class="${cls}">${figur(o)}</g>`;
-  const ARI = { seite: 1, kleid: '#f2ecf6', rock: '#4a6ab8', haar: '#3a2010', frisur: 'lang', pose: { head: 4, wristF: [21, -57] } };
-  const THE = p => ({ seite: 1, kleid: '#b83a2a', umhang: '#2a3a6a', haar: '#5a3418', frisur: 'kurz', pose: Object.assign({ head: 2 }, p) });
+  const ARI = { halten: 1, seite: 1, kleid: '#f2ecf6', rock: '#4a6ab8', haar: '#3a2010', frisur: 'lang', pose: { head: 4, wristF: [21, -57] } };
+  const THE = p => ({ halten: 1, seite: 1, kleid: '#b83a2a', umhang: '#2a3a6a', haar: '#5a3418', frisur: 'kurz', pose: Object.assign({ head: 2 }, p) });
   const saeule = x => `<path d="M${x - 8} 66H${x + 8}L${x + 5} 166H${x - 5}Z" fill="#b8402a"/><rect x="${x - 11}" y="58" width="22" height="9" rx="4" fill="#1e1a24"/><rect x="${x - 9}" y="54" width="18" height="4" fill="#d8c090"/>`;
   s.innerHTML = `<defs>${lin(k + 'hi', [[0, '#8ab4e8'], [1, '#e8f0f8']])}${lin(k + 'wa', [[0, '#ecd6a8'], [1, '#d2b680']])}${lin(k + 'tu', [[0, '#05030a'], [1, '#1a1220']])}</defs>
     <rect width="420" height="200" fill="url(#${k}hi)"/><path d="M0 104Q60 92 120 100T260 96V150H0Z" fill="#9aa86a"/>
@@ -3696,6 +3697,73 @@ const COURSE = [
     ]
   }
 ];
+/* HAND – anatomische Hand für Scherenschnitt- und Papierfiguren (eigene Konstruktion, Religion-Chat 23.12.2026, von Norbert freigegeben).
+   Handteller, Daumenballen, vier Finger aus je drei Gliedern, Daumen mit nach außen gebogenem Endglied.
+   Grundlage: Handgelenk im Ursprung, Finger nach +x, Daumen auf der Seite −y. Eine Quelle für SVG und Canvas, ohne Abhängigkeiten.
+
+   Haltung:  offen: 0 locker gekrümmt … 1 geöffnet … 1.5 gespreizt (stufenlos, also auch bewegt)
+             zu: true  geschlossen, hält etwas (Stab, Seil, Krug, andere Hand)
+   Lage:     x, y Handgelenk · winkel in Grad = Richtung des Unterarms · laenge vom Handgelenk zur Fingerspitze (bei zu: gleicher Maßstab)
+             spiegel: true  Daumen auf der anderen Seite
+   Farben:   farbe Fläche · fuge feine Linien zwischen den Fingern der geschlossenen Hand (nur bei zu)
+
+   HAND.svg({ x, y, winkel, laenge, offen, zu, spiegel, farbe, fuge })  → Zeichenkette <g>…</g>
+   HAND.canvas(ctx, { … dieselben Angaben … })
+   HAND.pfade(offen, zu)  → { flaeche, fugen }  nur die Pfade, in Grundmaßen (Länge HAND.L) */
+const HAND = (() => {
+  const L = 31, mix = (a, b, t) => a + (b - a) * t, z = v => +v.toFixed(2);
+  /* je Finger: Grundgelenk x, y · Gliederlängen · Winkel locker · Winkel offen */
+  const FI = [
+    [13.4, -4.5, [6.6, 4.7, 3.6], [.12, .3, .44], [-.24, -.17, -.1]],
+    [14.4, -1.4, [7.4, 5.3, 3.9], [.13, .35, .52], [-.05, -.02, .03]],
+    [13.7, 1.8, [6.8, 4.9, 3.6], [.15, .42, .64], [.13, .17, .23]],
+    [12, 4.6, [5.1, 3.5, 2.9], [.2, .54, .82], [.36, .4, .47]]];
+  function glied(x1, y1, r1, x2, y2, r2) {
+    const a = Math.atan2(y2 - y1, x2 - x1), s = Math.sin(a), c = Math.cos(a);
+    return `M${z(x1 - s * r1)} ${z(y1 + c * r1)}A${z(r1)} ${z(r1)} 0 0 1 ${z(x1 + s * r1)} ${z(y1 - c * r1)}L${z(x2 + s * r2)} ${z(y2 - c * r2)}A${z(r2)} ${z(r2)} 0 0 1 ${z(x2 - s * r2)} ${z(y2 + c * r2)}Z`;
+  }
+  function kette(x, y, len, win, r0, r1) {
+    let d = ''; const n = len.length;
+    for (let i = 0; i < n; i++) {
+      const X = x + Math.cos(win[i]) * len[i], Y = y + Math.sin(win[i]) * len[i];
+      d += glied(x, y, mix(r0, r1, i / n), X, Y, mix(r0, r1, (i + 1) / n)); x = X; y = Y;
+    }
+    return d;
+  }
+  const kreis = (x, y, r) => `M${z(x - r)} ${y}A${r} ${r} 0 0 1 ${z(x + r)} ${y}A${r} ${r} 0 0 1 ${z(x - r)} ${y}Z`;
+  function pfade(offen = 0, zu = false) {
+    let d = `M-7 -3.7C-3 -3.8 -1 -4.8 2 -6C6 -7.4 10 -7 13.6 -6.6L${zu ? 12 : 15.4} 0L12.4 6.6C8 7.4 3 6.2 0 4.6C-3 3.7 -5 3.7 -7 3.7Z`;
+    if (zu) {
+      for (const [x, y, r] of [[12.6, -4, 3.3], [13.8, -.8, 3.4], [13.3, 2.5, 3.2], [11.6, 5.2, 2.8]]) d += kreis(x, y, r);
+      d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 3.1, 2);
+      return { flaeche: d, fugen: [-2.4, .9, 4].map(y => `M${z(16.2 - Math.abs(y) * .35)} ${y}L9.6 ${z(y * .9)}`).join('') };
+    }
+    const o = Math.max(0, Math.min(1.5, offen)), e = Math.min(1, o), w = Math.max(0, o - 1);
+    FI.forEach(([x, y, len, a, b], k) => {
+      const s = w * (k - 1.35) * .16;
+      d += kette(x, y, len, a.map((v, m) => mix(v, b[m], e) + s), k === 3 ? 2.1 : 2.4, k === 3 ? 1.35 : 1.55);
+    });
+    const s = w * .3;
+    d += kette(2.7, -1.9, [4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], 3.9, 1.65);
+    return { flaeche: d, fugen: '' };
+  }
+  const V = { x: 0, y: 0, winkel: 0, laenge: 27, offen: 0, zu: false, spiegel: false, farbe: '#1a1430', fuge: 'rgba(255,240,214,.4)' };
+  function svg(o) {
+    const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
+    return `<g transform="translate(${z(q.x)} ${z(q.y)}) rotate(${z(q.winkel)}) scale(${+k.toFixed(4)} ${+(q.spiegel ? -k : k).toFixed(4)})"><path d="${p.flaeche}" fill="${q.farbe}"/>` +
+      (p.fugen ? `<path d="${p.fugen}" fill="none" stroke="${q.fuge}" stroke-width=".8" stroke-linecap="round"/>` : '') + '</g>';
+  }
+  function canvas(c, o) {
+    const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
+    c.save(); c.translate(q.x, q.y); c.rotate(q.winkel * Math.PI / 180); c.scale(k, q.spiegel ? -k : k);
+    c.fillStyle = q.farbe; c.fill(new Path2D(p.flaeche));
+    if (p.fugen) { c.strokeStyle = q.fuge; c.lineWidth = .8; c.lineCap = 'round'; c.stroke(new Path2D(p.fugen)); }
+    c.restore();
+  }
+  return { L, pfade, svg, canvas };
+})();
+if (typeof module !== 'undefined') module.exports = HAND;
+
 /* ===================== Papierschichten (22.12.2026, Norbert: „Bitte alles als Papierschichtenschnitt umbauen“) =====================
    Jedes Bild wird zu Lagen aus farbigem Papier: einfarbige Papiere statt Verläufen, weicher Schatten unter jeder Lage,
    Papierkorn, Licht aus der Mitte wie in einem Leuchtkasten; Menschen werden Silhouetten (Farbe des Gewands, Zierstücke wie
@@ -3744,6 +3812,7 @@ function ppFlach(root) {
 /* Menschen als Silhouetten: alles in der Farbe des Gewands, nur Zierstücke behalten ihre Farbe */
 function ppSilhouette(g, o = {}) {
   const sil = o.sil || ppMix(o.kleid || '#c8503a', '#14112a', .34), keep = new Set([o.krone, o.kranz, o.busch || (o.helm ? '#b8302a' : null), o.maske ? (typeof o.maske === 'string' ? o.maske : '#efe4cc') : null].filter(Boolean).map(c => String(c).toLowerCase()));
+  ppHaende(g, sil, !!o.halten);
   const alle = [g, ...g.querySelectorAll('*')];
   alle.forEach(e => {
     if (e.closest && e.closest('.pp-keep')) return;
@@ -3751,9 +3820,23 @@ function ppSilhouette(g, o = {}) {
     if (f && f !== 'none' && !/^url/.test(f)) { if (keep.has(f.toLowerCase())) return; const c = ppRGB(f); if (c && c[3] < .95) e.setAttribute('fill-opacity', 0); else e.setAttribute('fill', sil); }
     else if (f && /^url/.test(f)) e.setAttribute('fill', sil);
     if (k && k !== 'none') { const c = ppRGB(k); if (c && c[3] < .95) e.setAttribute('stroke-opacity', 0); else e.setAttribute('stroke', sil); }
+    if (e.style) { if (e.style.fill && e.style.fill !== 'none') e.style.fill = sil; if (e.style.stroke && e.style.stroke !== 'none') e.style.stroke = sil; }
   });
   if (!g.getAttribute('fill')) g.setAttribute('fill', sil);
   g.classList.add('pp-fig');
+}
+/* Hände der Silhouetten: fertiger Baustein HAND (schule-quellen/gemeinsam/hand, Anleitung Abschnitt 13) statt der farbigen Hand.
+   Die Handgruppen der Figur behalten ihre Lage (Handgelenk, Richtung des Unterarms); darin liegen die Finger entlang +y. */
+function ppHaende(g, farbe, halten) {
+  if (typeof HAND === 'undefined') return;
+  const L = 12.2, hand = (o) => HAND.svg(Object.assign({ x: 0, y: -0.8, winkel: 90, laenge: L, farbe }, o));
+  g.querySelectorAll('.fk-hand').forEach(h => {   // Seitenansicht: locker und geöffnet
+    const r = h.querySelector('.fk-rel'), o = h.querySelector('.fk-open');
+    if (r) r.innerHTML = hand(halten ? { zu: true } : { offen: 0 }); if (o) o.innerHTML = hand(halten ? { zu: true } : { offen: 1 });   // halten: 1 an figur() = Hand umschließt Stab, Speer, Fackel, Faden
+  });
+  g.querySelectorAll('.fk-rel').forEach(r => {   // Vorderansicht: nur die lockere Hand; die Figur spiegelt sie je Seite selbst
+    if (!r.closest('.fk-hand')) r.innerHTML = hand(halten ? { zu: true, spiegel: true } : { offen: 0, spiegel: true });   // Kleinfingerseite außen: glatter Umriss neben dem Oberschenkel
+  });
 }
 if (typeof figurBauen === 'function') { const ppFB = figurBauen; figurBauen = function (o, n) { const g = ppFB(o, n); try { ppSilhouette(g, o || {}); } catch (e) { /* Figur bleibt farbig */ } return g; }; }
 /* Lagen: weicher Schatten unter jedem freien Teil; große Hintergrundflächen bleiben die hinterste Lage */
