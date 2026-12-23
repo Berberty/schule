@@ -6,11 +6,11 @@
              zu: true  geschlossen, hält etwas (Stab, Seil, Krug, andere Hand)
    Lage:     x, y Handgelenk · winkel in Grad = Richtung des Unterarms · laenge vom Handgelenk zur Fingerspitze (bei zu: gleicher Maßstab)
              spiegel: true  Daumen auf der anderen Seite
-   Farben:   farbe Fläche · fuge feine Linien zwischen den Fingern der geschlossenen Hand (nur bei zu)
+   Farbe:    farbe. Keine Trennlinien zwischen den Fingern (Norbert, 23.12.2026, 08:31); die Finger zeigen sich nur am Umriss.
 
-   HAND.svg({ x, y, winkel, laenge, offen, zu, spiegel, farbe, fuge })  → Zeichenkette <g>…</g>
+   HAND.svg({ x, y, winkel, laenge, offen, zu, spiegel, farbe })  → Zeichenkette <g>…</g>
    HAND.canvas(ctx, { … dieselben Angaben … })
-   HAND.pfade(offen, zu)  → { flaeche, fugen }  nur die Pfade, in Grundmaßen (Länge HAND.L) */
+   HAND.pfade(offen, zu)  → { flaeche }  nur der Pfad, in Grundmaßen (Länge HAND.L) */
 const HAND = (() => {
   const L = 31, mix = (a, b, t) => a + (b - a) * t, z = v => +v.toFixed(2);
   /* je Finger: Grundgelenk x, y · Gliederlängen · Winkel locker · Winkel offen */
@@ -37,7 +37,7 @@ const HAND = (() => {
     if (zu) {
       for (const [x, y, r] of [[12.6, -4, 3.3], [13.8, -.8, 3.4], [13.3, 2.5, 3.2], [11.6, 5.2, 2.8]]) d += kreis(x, y, r);
       d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 3.1, 2);
-      return { flaeche: d, fugen: [-2.4, .9, 4].map(y => `M${z(16.2 - Math.abs(y) * .35)} ${y}L9.6 ${z(y * .9)}`).join('') };
+      return { flaeche: d };
     }
     const o = Math.max(0, Math.min(1.5, offen)), e = Math.min(1, o), w = Math.max(0, o - 1);
     FI.forEach(([x, y, len, a, b], k) => {
@@ -46,22 +46,69 @@ const HAND = (() => {
     });
     const s = w * .3;
     d += kette(2.7, -1.9, [4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], 3.9, 1.65);
-    return { flaeche: d, fugen: '' };
+    return { flaeche: d };
   }
-  const V = { x: 0, y: 0, winkel: 0, laenge: 27, offen: 0, zu: false, spiegel: false, farbe: '#1a1430', fuge: 'rgba(255,240,214,.4)' };
+  const V = { x: 0, y: 0, winkel: 0, laenge: 27, offen: 0, zu: false, spiegel: false, farbe: '#1a1430' };
   function svg(o) {
     const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
-    return `<g transform="translate(${z(q.x)} ${z(q.y)}) rotate(${z(q.winkel)}) scale(${+k.toFixed(4)} ${+(q.spiegel ? -k : k).toFixed(4)})"><path d="${p.flaeche}" fill="${q.farbe}"/>` +
-      (p.fugen ? `<path d="${p.fugen}" fill="none" stroke="${q.fuge}" stroke-width=".8" stroke-linecap="round"/>` : '') + '</g>';
+    return `<g transform="translate(${z(q.x)} ${z(q.y)}) rotate(${z(q.winkel)}) scale(${+k.toFixed(4)} ${+(q.spiegel ? -k : k).toFixed(4)})"><path d="${p.flaeche}" fill="${q.farbe}"/></g>`;
   }
   function canvas(c, o) {
     const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
     c.save(); c.translate(q.x, q.y); c.rotate(q.winkel * Math.PI / 180); c.scale(k, q.spiegel ? -k : k);
     c.fillStyle = q.farbe; c.fill(new Path2D(p.flaeche));
-    if (p.fugen) { c.strokeStyle = q.fuge; c.lineWidth = .8; c.lineCap = 'round'; c.stroke(new Path2D(p.fugen)); }
     c.restore();
   }
   return { L, pfade, svg, canvas };
+})();
+
+/* FUSS – nackter Fuß in der Seitenansicht für Scherenschnitt- und Papierfiguren (eigene Konstruktion, Religion-Chat 23.12.2026).
+   Ferse, Gewölbe, Spann, Zehen als eigenes Glied; der Übergang zum Unterschenkel folgt dessen Richtung. Eine Quelle für SVG und Canvas, ohne Abhängigkeiten.
+   Grundlage: Knöchel im Ursprung, Zehen nach +x, Sohle bei y = 7, Länge von der Ferse zur großen Zehe FUSS.L.
+
+   innen:   true  Innenseite (Gewölbe, große Zehe vorn): der Fuß, der vom Betrachter weiter weg ist
+            false Außenseite (kleine Zehen vorn): der nähere Fuß
+   stellung: 'flach' | 'ferse' (Ferse angehoben) | 'spitzen' | 'auftritt' (Fersenauftritt) | 'locker' (schwebend)
+            oder frei: neigung (Grad, + = Ferse hoch) und zehen (Grad, − = Zehen nach oben)
+   schenkel: Richtung vom Knöchel zum Knie in Grad auf dem Bild (−90 = senkrecht nach oben), ohne Spiegelung gerechnet
+   x, y Knöchel · laenge Fußlänge · spiegel: true  Blick nach links · farbe
+
+   FUSS.svg({ … }) → Zeichenkette <g>…</g>      FUSS.canvas(ctx, { … })      FUSS.pfade(innen, zehen, schenkel) → Liste von Pfaden (Bogenmaß, im Fuß gemessen)
+   Der untere Teil des Unterschenkels ist dabei (0.54 · laenge über dem Knöchel, dort 0.35 · laenge breit); der eigene Unterschenkel läuft vom Knöchel aus darüber. */
+const FUSS = (() => {
+  const L = 31.6, z = v => +v.toFixed(2), G = Math.PI / 180;
+  const ST = { flach: [0, 0], ferse: [43, -43], spitzen: [58, -58], auftritt: [-21, -24], locker: [35, 6] };
+  /* Vorfuß mit Zehen als eine durchgehende Linie, gedreht um das Grundgelenk (14.2, 4.35). Bewusst ruhig: keine Kuppen, sonst wirkt es wie Warzen (Norbert, 08:52) */
+  const AUSSEN = 'M14.2 1.6C15.6 1.9 16.6 2.2 17.6 2.5C18.8 2.7 20 2.9 21 3.4C22.3 4 23 4.9 22.8 5.8C22.6 6.7 21.6 7.1 20.7 6.9C20.4 7 19.3 7.25 18.6 6.95C18.1 7.15 17.2 7.3 16.4 7.05C15.7 7.2 15 7.15 14.2 7.1Z',
+    INNEN = 'M14.2 1.6C15.6 1.95 16.9 2.45 18.1 2.95C19.3 3.4 20.4 3.55 21.3 3.95C22.4 4.4 22.9 5.15 22.6 5.9C22.2 6.9 21 7.1 19.9 6.98C18.4 6.85 16.4 6.9 14.2 7.1Z';
+  function pfade(innen = false, zehen = 0, w = -Math.PI / 2) {
+    const ux = Math.cos(w), uy = Math.sin(w), P = (d, k, r) => [ux * d - uy * k * r, uy * d + ux * k * r];
+    const sohle = innen ? 'C-2.4 7.2 -.6 6.5 2 5.5C4.8 4.4 7.6 5.6 9.4 6.4' : 'C-2.6 7.2 -.4 6.8 2 6.5C5 6.2 8 6.7 10 7';
+    const D = [`M-3.2 -2.4C-4.4 -.6 -6.4 .6 -7.9 2.4C-9.3 4.2 -8.8 7 -5.4 7.1${sohle}C11.6 7.15 13 7.1 14.2 7.1A2.75 2.75 0 0 0 14.2 1.6C13 1.35 12 .95 11 .5C8 -.6 5 -2 3.4 -3Z`];
+    let a = P(15, 1, 5.3), b = P(3.5, 1, 4.7), e = P(2, -1, 2);
+    D.push(`M${z(a[0])} ${z(a[1])}Q${z(b[0] + .8)} ${z(b[1] + .4)} 11.6 .75L2 3L${z(e[0])} ${z(e[1])}Z`);
+    const S = [P(-1, 1, 4.6), P(17, 1, 5.45), P(17, -1, 5.45), P(-1, -1, 4.6)];
+    D.push('M' + S.map(p => z(p[0]) + ' ' + z(p[1])).join('L') + 'Z');
+    a = P(17, -1, 5.4); b = P(5, -1, 3.9);
+    D.push(`M${z(a[0])} ${z(a[1])}Q${z(b[0] - .3)} ${z(b[1] + .4)} -8.15 2.8L-2 4L0 0Z`);
+    const c = Math.cos(zehen), t = Math.sin(zehen);
+    D.push((innen ? INNEN : AUSSEN).replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => { x -= 14.2; y -= 4.35; return z(14.2 + x * c - y * t) + ' ' + z(4.35 + x * t + y * c); }));
+    return D;
+  }
+  const V = { x: 0, y: 0, laenge: 31, innen: false, stellung: 'flach', schenkel: -90, spiegel: false, farbe: '#1a1430' };
+  function lage(o) {
+    const q = { ...V, ...o }, [n, t] = ST[q.stellung] || ST.flach; q.neigung = o.neigung ?? n; q.zehen = o.zehen ?? t; q.k = q.laenge / L;
+    q.d = pfade(q.innen, q.zehen * G, (q.schenkel - q.neigung) * G); return q;
+  }
+  function svg(o) {
+    const q = lage(o);
+    return `<g fill="${q.farbe}" transform="translate(${z(q.x)} ${z(q.y)}) scale(${+(q.spiegel ? -q.k : q.k).toFixed(4)} ${+q.k.toFixed(4)}) rotate(${z(q.neigung)})">${q.d.map(d => `<path d="${d}"/>`).join('')}</g>`;
+  }
+  function canvas(c, o) {
+    const q = lage(o); c.save(); c.translate(q.x, q.y); c.scale(q.spiegel ? -q.k : q.k, q.k); c.rotate(q.neigung * G); c.fillStyle = q.farbe;
+    for (const d of q.d) c.fill(new Path2D(d)); c.restore();
+  }
+  return { L, STELLUNGEN: Object.keys(ST), pfade, svg, canvas };
 })();
 
 /* ===================== SCHNITT: bewegte Scherenschnitte für Vokabeln =====================
@@ -103,19 +150,32 @@ const SCHNITT = (() => {
   /* Hände: gemeinsamer Baustein HAND (gemeinsam/hand/hand.js, vor dieser Datei laden). mensch() setzt je Hand eine Marke <h-…/>, bild() löst sie auf.
      Haltung von selbst: hängender Arm locker, gehobener Arm geöffnet; fragt eine Szene nach m.hand (oder m.hand2), hält diese Hand etwas und ist geschlossen.
      Von Hand: hv (vorderer Arm) / hh (hinterer Arm) = 'zu', 'frei' (Haltung von selbst, auch wenn die Szene nach m.hand fragt) oder 0 … 1.5 (Maß wie HAND: offen). */
+  /* Füße: gemeinsamer Baustein FUSS (gemeinsam/fuss/fuss.js, vor dieser Datei laden), gleiches Verfahren mit Marken <f-…/>. Der hintere Fuß zeigt die Innenseite, der vordere die Außenseite.
+     Stellung von selbst aus dem Unterschenkel: vorn aufsetzen mit der Ferse, hinten abrollen (Zehen flach am Boden), in der Luft locker. Von Hand: zeh = Grad, um die beide Fersen angehoben sind. */
+  const FUSSL = 1.08, SOHLE = [.449, .225], fussform = (w, z) => { if (z != null) return z; return w < -8 ? Math.min(110, (-w - 8) * 1.1) : w > 45 ? 25 - w : w > 10 ? -Math.min(20, (w - 10) * .9) : 0; };
+  const fusstief = n => FUSSL * (n >= 0 ? SOHLE[0] * Math.sin(rad(n)) + SOHLE[1] * Math.cos(rad(n)) : .22 * Math.sin(rad(-n)) + .22 * Math.cos(rad(n)));
+  /* alle Teilpfade in dieselbe Umlaufrichtung drehen, damit sie zusammen ein Pfad ohne Löcher sind (spart Rechenzeit) */
+  const einPfad = L => L.map(d => { const T = d.match(/[A-Z][^A-Z]*/g).filter(c => c[0] !== 'Z').map(c => [c[0], c.slice(1).trim().split(/[ ,]+|(?=-)/).map(Number)]), E = T.map(c => c[1].slice(-2)); let F = 0; E.forEach((p, i) => { const q = E[(i + 1) % E.length]; F += p[0] * q[1] - q[0] * p[1]; });
+    const n = v => +v.toFixed(2); if (F > 0) return 'M' + T.map((c, i) => (i ? c[0] : '') + c[1].map(n).join(' ')).join('') + 'Z';
+    let s = 'M' + E[E.length - 1].map(n).join(' '); for (let i = T.length - 1; i > 0; i--) { const [b, v] = T[i], z = E[i - 1]; s += b === 'C' ? 'C' + [v[2], v[3], v[0], v[1], ...z].map(n).join(' ') : b === 'Q' ? 'Q' + [v[0], v[1], ...z].map(n).join(' ') : b === 'A' ? 'A' + [v[0], v[1], v[2], v[3], 1 - v[4], ...z].join(' ') : 'L' + z.map(n).join(' '); } return s + 'Z'; }).join('');
   const EINFACH = { flaeche: 'M-3 -4L8 -7Q16 -6 18 0Q16 6 8 7L-3 4Z', fugen: '' }; /* nur falls hand.js fehlt */
-  const HANDL = .94, HD = []; let HN = 0;
+  const HANDL = .94, HD = [], FD = [], FP = {}; let HN = 0, FN = 0;
+  const fussmarke = h => { FD[FN = (FN + 1) % 4000] = h; return `<f-${FN}/>`; };
   const handmarke = h => { HD[HN = (HN + 1) % 4000] = h; return `<h-${HN}/>`; };
   const handform = (w, vor) => { if (vor != null) return vor; const [a, b] = w, m = (a + b) / 2, v = m < 35 ? 0 : m < 100 ? (m - 35) / 65 : 1 + Math.min(.4, (m - 100) / 130); return b - a > 65 ? Math.min(.35, v) : v; };
-  const haende = s => { const D = {}; s = s.replace(/<h-(\d+)\/>/g, (_, i) => { const h = HD[i], f = h.vor === 'frei' ? h.offen : h.vor != null ? h.vor : h.zu ? 'zu' : h.offen, zu = f === 'zu', o = zu ? 0 : Math.round(f * 10) / 10, id = 'hd' + (zu ? 'z' : Math.round(o * 10)); D[id] = D[id] || (typeof HAND === 'undefined' ? EINFACH : HAND.pfade(o, zu)); const q = h.l / 31; return `<g transform="translate(${r1(h.x)} ${r1(h.y)}) rotate(${r1(h.a)}) scale(${q.toFixed(3)} ${(h.f > 0 ? q : -q).toFixed(3)})"><use href="#${id}"/><use href="#${id}" stroke="none"/>${zu && !h.rand ? `<use href="#${id}f" stroke="${P}" stroke-opacity=".55" stroke-width="1" fill="none"/>` : ''}</g>`; }); const k = Object.keys(D); return (k.length ? '<defs>' + k.map(i => `<path id="${i}" d="${D[i].flaeche}"/>` + (D[i].fugen ? `<path id="${i}f" d="${D[i].fugen}"/>` : '')).join('') + '</defs>' : '') + s; };
+  const haende = s => { const D = {}; s = s.replace(/<h-(\d+)\/>/g, (_, i) => { const h = HD[i], f = h.vor === 'frei' ? h.offen : h.vor != null ? h.vor : h.zu ? 'zu' : h.offen, zu = f === 'zu', o = zu ? 0 : Math.round(f * 10) / 10, id = 'hd' + (zu ? 'z' : Math.round(o * 10)); D[id] = D[id] || FP[id] || (FP[id] = typeof HAND === 'undefined' ? EINFACH : HAND.pfade(o, zu)); const q = h.l / 31; return `<g transform="translate(${r1(h.x)} ${r1(h.y)}) rotate(${r1(h.a)}) scale(${q.toFixed(3)} ${(h.f > 0 ? q : -q).toFixed(3)})"><use href="#${id}" paint-order="stroke"/>${zu && D[id].fugen ? `<use href="#${id}f" stroke="${P}" stroke-opacity=".55" stroke-width="1" fill="none"/>` : ''}</g>`; }); s = s.replace(/<f-(\d+)\/>/g, (_, i) => { const h = FD[i], n = Math.round(h.n / 4) * 4, ze = Math.round(h.ze / 4) * 4, w = Math.round((h.w - n) / 4) * 4, id = `fu${h.innen ? 'i' : 'a'}${ze}_${w}`; D[id] = D[id] || FP[id] || (FP[id] = { flaeche: einPfad(FUSS.pfade(h.innen, ze * Math.PI / 180, w * Math.PI / 180)) }); const q = h.l / FUSS.L; return `<g transform="translate(${r1(h.x)} ${r1(h.y)}) scale(${(h.f * q).toFixed(3)} ${q.toFixed(3)}) rotate(${n})"><use href="#${id}" paint-order="stroke"/></g>`; }); const k = Object.keys(D); return (k.length ? '<defs>' + k.map(i => `<path id="${i}" d="${D[i].flaeche}"/>` + (D[i].fugen ? `<path id="${i}f" d="${D[i].fugen}"/>` : '')).join('') + '</defs>' : '') + s; };
   function mensch(o) {
     const g = o.g || 15, f = o.blick || 1, bv = o.bv || [6, 0], bh = o.bh || [-6, -4], av = o.av || [8, 18], ah = o.ah || [-8, 6], rumpf = o.rumpf || 0, q = o.f || I, E = o.teil || {};
     const dir = a => [Math.sin(rad(a)), Math.cos(rad(a))], bein = o.kind === false ? 1.95 : 1.75;
-    const L = [[bh, -.12], [bv, .12]].map(([w0, d]) => { const w = gelenk(w0, bein, bein, -1); const h = [d * g, 0], a = dir(w[0]), b = dir(w[1]), kn = [h[0] + a[0] * bein * g, h[1] + a[1] * bein * g]; return { h, kn, an: [kn[0] + b[0] * bein * g, kn[1] + b[1] * bein * g], fw: o.zeh == null ? Math.max(-60, Math.min(0, w[1] * .7)) : -o.zeh }; });
-    const hy = o.huefte != null ? o.huefte : o.y - Math.max(L[0].an[1], L[1].an[1]) - .22 * g, T = p => [o.x + f * p[0], hy + p[1]];
+    const L = [[bh, -.12], [bv, .12]].map(([w0, d]) => { const w = [...gelenk(w0, bein, bein, -1)];
+      // boden: sitzende Figur; Sohlen, die unter den Boden reichen, werden durch leicht angehobene Knie daraufgestellt
+      if (o.boden != null && o.huefte != null && typeof FUSS !== 'undefined') { const s = o.huefte + (bein * dir(w[1])[1] + fusstief(Math.min(fussform(w[1], o.zeh), 60))) * g - o.boden, v = bein * g; if (s + v * dir(w[0])[1] > 0 && w[0] > 45 && w[0] < 155 && s + v * dir(w[0])[1] < 16) w[0] = Math.min(160, Math.acos(Math.max(-1, Math.min(1, -s / v))) * 180 / Math.PI); }
+      const h = [d * g, 0], a = dir(w[0]), b = dir(w[1]), kn = [h[0] + a[0] * bein * g, h[1] + a[1] * bein * g]; return { h, kn, an: [kn[0] + b[0] * bein * g, kn[1] + b[1] * bein * g], sw: w[1], n: fussform(w[1], o.zeh), fw: o.zeh == null ? Math.max(-60, Math.min(0, w[1] * .7)) : -o.zeh }; });
+    const FU = typeof FUSS !== 'undefined', tief = L.map(b => b.an[1] + fusstief(Math.min(b.n, 60)) * g), tm = Math.max(...tief);
+    const hy = o.huefte != null ? o.huefte : o.y - (FU ? tm : Math.max(L[0].an[1], L[1].an[1]) + .22 * g), T = p => [o.x + f * p[0], hy + p[1]];
     const S = [], add = (p, m, w) => S.push(pf(glatt(p.map(T), w), m));
     const pd = (A, C, pr, m) => { const s = glied(T(A), T(C), f > 0 ? pr : pr.map(([u, v, w]) => [u, w, v]), g); return pf(s, m); };
-    for (const b of L) { S.push(pd(b.h, b.kn, [[-.05, .38, .42], [.4, .36, .36], [.85, .27, .26], [1.05, .25, .23]]), pd(b.kn, b.an, [[-.05, .25, .23], [.25, .23, .32], [.5, .2, .24], [.85, .15, .16], [1.03, .14, .15]])); const c = Math.cos(rad(b.fw)), s = -Math.sin(rad(b.fw)); add([[-.16, -.12], [.2, -.04], [.8, .12], [.84, .22], [-.2, .22]].map(([x, y]) => [b.an[0] + (x * c - y * s) * g, b.an[1] + (x * s + y * c) * g]), E.fuss); }
+    for (const b of L) { S.push(pd(b.h, b.kn, [[-.05, .38, .42], [.4, .36, .36], [.85, .27, .26], [1.05, .25, .23]]), pd(b.kn, b.an, [[-.05, .25, .23], [.25, .23, .32], [.5, .2, .24], [.85, .15, .16], [1.03, .14, .15]])); if (FU) { const i = L.indexOf(b), nah = o.huefte != null ? (Math.abs(b.sw) < 45 ? 1 : 0) : Math.max(0, 1 - (tm - tief[i]) / (.35 * g)), A = T(b.an), m = fussmarke({ x: A[0], y: A[1], n: b.n, ze: b.n >= 0 ? -Math.min(58, b.n) * nah + 6 * (1 - nah) * Math.min(1, b.n / 20) : b.n * nah, w: Math.atan2(b.kn[1] - b.an[1], b.kn[0] - b.an[0]) * 180 / Math.PI, l: FUSSL * g, f, innen: !i }); S.push(E.fuss ? `<g fill="${E.fuss}">${m}</g>` : m); } else { const c = Math.cos(rad(b.fw)), s = -Math.sin(rad(b.fw)); add([[-.16, -.12], [.2, -.04], [.8, .12], [.84, .22], [-.2, .22]].map(([x, y]) => [b.an[0] + (x * c - y * s) * g, b.an[1] + (x * s + y * c) * g]), E.fuss); } }
     const c = Math.cos(rad(rumpf)), s = Math.sin(rad(rumpf)), R = (v, u) => [(v * c + u * s) * g, (v * s - u * c) * g];
     const br = o.haar && o.haar !== 'kurz' && o.haar !== 'locken' && g > 16 ? .64 : .52;
     add([[-.52, .05], [.46, .05], [.38, 1.1], [br, 1.8], [.4, 2.4], [.16, 2.72], [-.2, 2.72], [-.48, 2.45], [-.46, 1.7], [-.42, 1.1]].map(p => R(...p)), E.jacke);
@@ -228,7 +288,7 @@ const { k, B, P, I, WEISS, GRUEN, ROT, BLAU, GOLD, mensch, gang, setz, form, vie
 const E = { g: 19, kind: false }, flur = () => kasten(0, B, 360, 28), teil = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 /* wer(t, Weg, Haltung): Weg = Zahl oder [zeit, x, zeit, x …]; geht und schaut von selbst in Laufrichtung */
 const wer = (t, w, o = {}) => { w = typeof w === 'number' ? [0, w] : w; const x = k(t, ...w), d = k(t + .05, ...w) - k(t - .05, ...w), g = o.g || 16, geh = Math.abs(d) > .25; return mensch({ y: B, g, ...(geh ? gang(x / (g * 1.55), o.renn ? 1.5 : 1) : {}), ...(geh && o.renn ? { rumpf: 12, av: [40, 120], ah: [-40, 50] } : {}), ...o, blick: geh && !o.starr ? Math.sign(d) : o.blick || 1, x }); };
-const sitz = (x, o = {}) => mensch({ x, y: B, huefte: B - 36, bv: [86, 0], bh: [80, -5], g: 16, av: [40, 80], ah: [34, 74], ...o });
+const sitz = (x, o = {}) => mensch({ x, y: B, boden: B, huefte: B - 36, bv: [86, 0], bh: [80, -5], g: 16, av: [40, 80], ah: [34, 74], ...o });
 const wink = t => [150 + 12 * sin(t * 9), 172 + 22 * sin(t * 9)], jubel = t => ({ av: [158 + 8 * sin(t * 9), 172], ah: [146 - 8 * sin(t * 9), 164] });
 const hupf = (t, f = 5, h = 9) => B - h * Math.abs(sin(t * f));
 const herzen = (x, y, t, f = I) => [0, 1, 2].map(i => { const u = (t * .6 + i / 3) % 1; return D.herz(x + 10 * sin(u * 5 + i * 2), y - 34 * u, 5 * (1 - u * .5), f); }).join('');
@@ -462,7 +522,7 @@ Object.assign(SZENEN, {
   bias: { dauer: 7, zeichne(t) { const u = k(t, .8, 0, 2.4, 1); return flur() + roboter(180, B, 1.050, ROT, { arm: 10 }) + setz(180, 0, '') + setz(180, 74 , '') + [[40, 1], [84, 1], [276, -1], [320, -1]].map(([x, b], i) => mensch({ x, y: B, g: 13.500, kind: false, haar: i < 2 ? 'kurz' : ['lang', 'knoten'][i - 2], kleid: i < 2 ? 'hose' : 'rock', blick: b, ...(u >= 1 ? (i < 2 ? jubel(t + i) : { kopf: 18, av: [30, 60] }) : {}) }).svg + (u >= 1 ? (i < 2 ? D.haken(x, 60, 1.700, ROT) : kreuz(x, 62, 9, I, 5)) : D.text(x, 70, '?', 24))).join('') + setz(180, 22, linie('M-54 0H54', 6, ROT) + kreis(-50, 12, 9, ROT) + kreis(50, 12, 9, ROT), { dreh: -14 * u }); } },
 
   /* Kleines Mädchen (rot) erzählt, die Geschichte entsteht neben ihr */
-  narrator: { dauer: 7, zeichne(t) { const u = k(t, .6, 0, 2.4, 1); return flur() + setz(82, B, kasten(-24, -28, 48, 28, I, 2)) + mensch({ x: 78, y: B, huefte: B - 28, g: 14.500, haar: 'zopf', kleid: 'rock', f: ROT, bv: [80, 0], bh: [76, -6], av: [70 + 14 * sin(t * 3), 116 + 14 * sin(t * 3)], ah: [50, 100] }).svg + D.blase(232, 84, 112 * u + .1, 68 * u + .1, 108, 98, u >= 1 ? setz(-54, 34, D.tanne(-14, 0, 60) + D.tanne(18, 0, 44)) + setz(4 + 8 * sin(t), 34, D.fisch ? D.fuchs ? D.fuchs(0, 0, .42).replace(/NaN/g, '0') : '' : '') + setz(74, 34, D.haus(0, 0, 28, 28)) + mond(20, -36, 11) + linie('M-84 35H90', 2.400) : '', 1); } },
+  narrator: { dauer: 7, zeichne(t) { const u = k(t, .6, 0, 2.4, 1); return flur() + setz(82, B, kasten(-24, -28, 48, 28, I, 2)) + mensch({ x: 78, y: B, boden: B, huefte: B - 28, g: 14.500, haar: 'zopf', kleid: 'rock', f: ROT, bv: [80, 0], bh: [76, -6], av: [70 + 14 * sin(t * 3), 116 + 14 * sin(t * 3)], ah: [50, 100] }).svg + D.blase(232, 84, 112 * u + .1, 68 * u + .1, 108, 98, u >= 1 ? setz(-54, 34, D.tanne(-14, 0, 60) + D.tanne(18, 0, 44)) + setz(4 + 8 * sin(t), 34, D.fisch ? D.fuchs ? D.fuchs(0, 0, .42).replace(/NaN/g, '0') : '' : '') + setz(74, 34, D.haus(0, 0, 28, 28)) + mond(20, -36, 11) + linie('M-84 35H90', 2.400) : '', 1); } },
   /* Leserin (rot) sieht den Bären hinter der Tür, der Held nicht */
   reader: { dauer: 7, zeichne(t) { return flur() + D.stuhl(66) + sitz(66, { haar: 'lang', kleid: 'rock', kind: false, g: 17, f: ROT, av: t > 3 ? [100, 150] : [58, 100], kopf: t > 3 ? -4 : 8 }).svg + (t > 3 ? D.text(76, 44, '!', 34, ROT) + D.buch(118, 124, .9) : D.buch(118, 112, .9)) + setz(248, 104, kasten(-94, -74, 188, 150, I, 3) + kasten(-88, -68, 176, 138, P, 1) + kasten(4, -46, 6, 116) + kasten(-88, 66, 176, 5) + setz(48, 68, D.baer(0, 0, .62).replace(/NaN/g, '0')) + mensch({ x: k(t, .4, -76, 5, -26), y: 67, g: 11.500, haar: 'kurz', ...(t < 5 ? gang(t * 1.200) : { av: [80, 90] }) }).svg) + (t > 2 ? linie('M92 74L186 92', 2.600, ROT).replace('/>', ' stroke-dasharray="3 7"/>') : ''); } },
   /* 6 oder 9: jeder sieht es anders (rot) */
@@ -563,7 +623,7 @@ Object.assign(SZENEN, {
   /* Eine Nähmaschine – Laden – viele Kleider: die Gründerin (rot) */
   entrepreneur: { dauer: 7.5, zeichne(t) { const p = t > 3.2, n = Math.min(4, Math.floor(teil(t, 3.4, 5.6) * 4.99)), nm = (x, y, s) => setz(x, y, kasten(-26, -5, 52, 5) + pf('M18 -5V-34H-14V-28H-20V-14H-14V-22H6V-5Z') + kreis(23, -26, 6 + sin(t * 20) * .6) + linie(`M-17 -14V${N(-8 + 3 * sin(t * 24))}`, 2.400), { k: s }); return flur() + (p ? kasten(170, 26, 176, 6) + kasten(170, 26, 5, B - 26) + kasten(341, 26, 5, B - 26) + pf('M160 14H356L346 34H170Z') + [0, 1, 2, 3].map(i => i < n ? setz(194 + i * 42, 48, linie('M0 0v-10M-11 6L0 0L11 6', 2) + form([[-10, 6], [10, 6], [12, 24], [20, 62], [-20, 62], [-12, 24]], i % 2 ? I : ROT)) : '').join('') + D.tisch(214, 60, 42) + nm(214, B - 42, .8) + D.tisch(290, 60, 42) + nm(290, B - 42, .8) + erw(t, 86, { haar: 'locken', kleid: 'kleid', f: ROT, av: t > 5.6 ? jubel(t).av : [84, 110], ah: t > 5.6 ? jubel(t).ah : undefined }).svg : D.tisch(220, 110, 50) + nm(210, B - 50, 1.200) + D.stuhl(132) + sitz(132, { haar: 'locken', kleid: 'kleid', kind: false, g: 17, f: ROT, av: [66, 94 + 4 * sin(t * 12)], kopf: 12 }).svg); } },
   /* Trommeln (rot), Hände, Tanz */
-  drums: { dauer: 7, zeichne(t) { const q = i => Math.abs(sin(t * 6 + i * 1.200)); return boden() + [0, 1].map(i => { const x = 66 + i * 98; return mensch({ x, y: 0, huefte: B - 34, g: 15.500, kind: false, haar: i ? 'locken' : 'kurz', kleid: i ? 'tunika' : 'hose', bv: [84, 0], bh: [70, -20], av: [40 + 22 * q(i), 74 + 20 * q(i)], ah: [40 + 22 * (1 - q(i)), 74 + 20 * (1 - q(i))] }).svg + kasten(x - 18, B - 30, 34, 30, I, 2) + djembe(x + 42, B, 1.050, ROT) + strahl(x + 42, B - 66, 26, 5 + 7 * (1 - q(i)), 9, ROT, 3, PI); }).join('') + [264, 318].map((x, i) => mensch({ x, y: B - 9 * Math.abs(sin(t * 6 + i)), g: 14.500, haar: HA[i + 1], kleid: 'rock', kind: false, blick: i ? -1 : 1, av: [110 + 30 * sin(t * 6 + i), 150], ah: [70 - 40 * sin(t * 6 + i), 110], bv: [30 * Math.max(0, sin(t * 6 + i)), -20], bh: [-10, -20] }).svg).join('') + [0, 1, 2].map(i => { const v = (t * .5 + i / 3) % 1; return ring(136, 100, 20 + 80 * v, 2.600, ROT).replace('/>', ` opacity="${N(.7 * (1 - v))}"/>`); }).join('').slice(0, 0); } },
+  drums: { dauer: 7, zeichne(t) { const q = i => Math.abs(sin(t * 6 + i * 1.200)); return boden() + [0, 1].map(i => { const x = 66 + i * 98; return mensch({ x, y: 0, boden: B, huefte: B - 34, g: 15.500, kind: false, haar: i ? 'locken' : 'kurz', kleid: i ? 'tunika' : 'hose', bv: [84, 0], bh: [70, -20], av: [40 + 22 * q(i), 74 + 20 * q(i)], ah: [40 + 22 * (1 - q(i)), 74 + 20 * (1 - q(i))] }).svg + kasten(x - 18, B - 30, 34, 30, I, 2) + djembe(x + 42, B, 1.050, ROT) + strahl(x + 42, B - 66, 26, 5 + 7 * (1 - q(i)), 9, ROT, 3, PI); }).join('') + [264, 318].map((x, i) => mensch({ x, y: B - 9 * Math.abs(sin(t * 6 + i)), g: 14.500, haar: HA[i + 1], kleid: 'rock', kind: false, blick: i ? -1 : 1, av: [110 + 30 * sin(t * 6 + i), 150], ah: [70 - 40 * sin(t * 6 + i), 110], bv: [30 * Math.max(0, sin(t * 6 + i)), -20], bh: [-10, -20] }).svg).join('') + [0, 1, 2].map(i => { const v = (t * .5 + i / 3) % 1; return ring(136, 100, 20 + 80 * v, 2.600, ROT).replace('/>', ` opacity="${N(.7 * (1 - v))}"/>`); }).join('').slice(0, 0); } },
   /* Alle auf dem Feld, Körbe füllen sich (rot) */
   harvest: { dauer: 7, zeichne(t) { const n = Math.floor(teil(t, .6, 5.6) * 6.99); return sonne(300, 38, 15, I, t * .3) + boden() + [...Array(7)].map((_, i) => { const x = 206 + i * 23; return linie(`M${x} ${B}Q${x + 3} ${B - 40} ${x + 1} ${B - 78}`, 3.600) + [0, 1].map(j => linie(`M${x + 2} ${B - 26 - j * 20}q${j ? -12 : 12} -9 ${j ? -15 : 15} 3`, 2.800)).join('') + (i >= n ? form([[x - 1, B - 82], [x + 8, B - 70], [x + 6, B - 50], [x - 2, B - 46], [x - 7, B - 64]], ROT) : ''); }).join('') + erw(t, 28, { haar: 'knoten', kleid: 'kleid', g: 14.500, av: [44, 72] }).svg + mensch({ x: 132, y: B, g: 16, kind: false, haar: 'kurz', blick: 1, av: [70 + 14 * sin(t * 4), 98], ah: [54, 90] }).svg + mensch({ x: 172, y: B, g: 11, haar: 'zopf', kleid: 'rock', av: [90 + 14 * sin(t * 4 + 1), 120] }).svg + setz(84, B, [...Array(n)].map((_, i) => form([[-3, -15], [7, -7], [6, 11], [-2, 13], [-8, 0]].map(([a, b]) => [-20 + (i % 3) * 19 + a, -40 - Math.floor(i / 3) * 16 + b]), ROT)).join('') + pf('M-34 -34H34L26 0H-26Z') + linie('M-30 -23H30M-28 -12H28', 2, P)); } },
   /* Oma spricht: Tropfen um Tropfen füllt den Krug (rote Blase) */
@@ -573,4 +633,4 @@ weiss([['melt', 2.4]]);
 
 })();
 /* Tippstellen (halt.py) */
-Object.entries({"metaphor":{"t":3,"x":244,"y":76,"r":30},"rhyme":{"t":0,"x":82,"y":130,"r":30},"exaggerate":{"t":3.8,"x":190,"y":136,"r":30},"irony":{"t":1,"x":184,"y":52,"r":30},"symbol":{"t":2.4,"x":166,"y":94,"r":30},"contrast":{"t":0,"x":178,"y":34,"r":30},"tone":{"t":0,"x":244,"y":82,"r":30},"understatement":{"t":1.6,"x":148,"y":64,"r":30},"rhetorical":{"t":0,"x":178,"y":58,"r":30},"emphasize":{"t":2,"x":190,"y":82,"r":30},"faith":{"t":0,"x":178,"y":94,"r":30},"pray":{"t":0,"x":280,"y":142,"r":30},"forgive":{"t":3,"x":256,"y":142,"r":30},"Tolerance":{"t":0,"x":262,"y":58,"r":30},"conscience":{"t":2,"x":160,"y":64,"r":30},"duty":{"t":3.6,"x":166,"y":112,"r":30},"generous":{"t":0,"x":88,"y":136,"r":30},"community":{"t":3,"x":184,"y":148,"r":30},"grateful":{"t":3,"x":196,"y":88,"r":30},"sacrifice":{"t":0,"x":106,"y":154,"r":30},"exhibition":{"t":0,"x":58,"y":88,"r":30},"performance":{"t":2.6,"x":178,"y":136,"r":30},"broadcast":{"t":0,"x":70,"y":118,"r":30},"fashion":{"t":2,"x":112,"y":118,"r":30},"export":{"t":0,"x":178,"y":64,"r":30},"image":{"t":0,"x":250,"y":76,"r":30},"celebrity":{"t":0,"x":178,"y":148,"r":30},"souvenir":{"t":0,"x":220,"y":118,"r":30},"popular":{"t":0,"x":70,"y":178,"r":30},"heritage":{"t":0,"x":184,"y":148,"r":30},"algorithm":{"t":0,"x":208,"y":64,"r":30},"addicted":{"t":0,"x":160,"y":124,"r":30},"filter bubble":{"t":0,"x":106,"y":40,"r":30},"target":{"t":1,"x":226,"y":112,"r":30},"followers":{"t":3.4,"x":196,"y":148,"r":30},"track":{"t":0,"x":40,"y":154,"r":30},"distract":{"t":0,"x":238,"y":118,"r":30},"offline":{"t":0,"x":70,"y":76,"r":30},"predict":{"t":2.6,"x":82,"y":70,"r":30},"bias":{"t":0,"x":178,"y":142,"r":30},"narrator":{"t":2.4,"x":88,"y":148,"r":30},"reader":{"t":0,"x":76,"y":142,"r":30},"perspective":{"t":0,"x":178,"y":154,"r":30},"chapter":{"t":4,"x":292,"y":88,"r":30},"liar":{"t":0,"x":76,"y":112,"r":30},"setting":{"t":0,"x":226,"y":124,"r":30},"mood":{"t":0,"x":166,"y":40,"r":30},"detail":{"t":4.2,"x":268,"y":88,"r":30},"interpret":{"t":0,"x":178,"y":52,"r":30},"imagination":{"t":3.4,"x":178,"y":166,"r":30},"thesis":{"t":1.4,"x":202,"y":46,"r":30},"consider":{"t":0,"x":280,"y":46,"r":30},"therefore":{"t":2.2,"x":178,"y":94,"r":30},"Moreover":{"t":3.4,"x":256,"y":112,"r":30},"despite":{"t":0,"x":70,"y":52,"r":30},"whereas":{"t":1.2,"x":178,"y":52,"r":30},"solve":{"t":0,"x":214,"y":106,"r":30},"Finally":{"t":4,"x":172,"y":136,"r":30},"priority":{"t":0,"x":202,"y":142,"r":30},"effect":{"t":1.6,"x":172,"y":58,"r":30},"drought":{"t":0,"x":286,"y":52,"r":30},"flood":{"t":2,"x":148,"y":172,"r":30},"melt":{"t":0,"x":150,"y":72,"r":30},"emissions":{"t":3,"x":52,"y":166,"r":30},"renewable":{"t":0,"x":310,"y":94,"r":30},"nuclear":{"t":0,"x":88,"y":88,"r":30},"reduce":{"t":0,"x":226,"y":130,"r":30},"sustainable":{"t":0,"x":136,"y":58,"r":30},"consumption":{"t":0,"x":322,"y":112,"r":30},"threatened":{"t":0,"x":154,"y":106,"r":30},"gene":{"t":0,"x":118,"y":88,"r":30},"cell":{"t":0,"x":178,"y":112,"r":30},"cure":{"t":0,"x":316,"y":70,"r":30},"treatment":{"t":1.4,"x":292,"y":34,"r":30},"patient":{"t":0,"x":106,"y":142,"r":30},"risk":{"t":0,"x":256,"y":94,"r":30},"ethical":{"t":0,"x":196,"y":106,"r":30},"identical":{"t":0,"x":148,"y":136,"r":30},"clone":{"t":4.4,"x":178,"y":172,"r":30},"side effect":{"t":2.4,"x":172,"y":70,"r":30},"continent":{"t":3.4,"x":268,"y":124,"r":30},"cocoa":{"t":0,"x":88,"y":112,"r":30},"chief":{"t":0,"x":136,"y":142,"r":30},"ethnic":{"t":3,"x":124,"y":40,"r":30},"Corruption":{"t":0,"x":88,"y":148,"r":30},"resources":{"t":0,"x":106,"y":172,"r":30},"entrepreneur":{"t":0,"x":148,"y":148,"r":30},"drums":{"t":0,"x":106,"y":148,"r":30},"harvest":{"t":0,"x":304,"y":130,"r":30},"proverb":{"t":3.4,"x":256,"y":112,"r":30}}).forEach(([w, h]) => { SZENEN[w].halt = [Object.assign({ alt: 'Auf das Rote tippen' }, h)]; });
+Object.entries({"metaphor":{"t":3,"x":244,"y":76,"r":30},"rhyme":{"t":0,"x":82,"y":130,"r":30},"exaggerate":{"t":3.8,"x":190,"y":136,"r":30},"irony":{"t":1,"x":184,"y":52,"r":30},"symbol":{"t":2.4,"x":166,"y":94,"r":30},"contrast":{"t":0,"x":178,"y":34,"r":30},"tone":{"t":0,"x":244,"y":82,"r":30},"understatement":{"t":1.6,"x":148,"y":64,"r":30},"rhetorical":{"t":0,"x":178,"y":58,"r":30},"emphasize":{"t":2,"x":190,"y":82,"r":30},"faith":{"t":0,"x":178,"y":94,"r":30},"pray":{"t":0,"x":280,"y":142,"r":30},"forgive":{"t":3,"x":256,"y":142,"r":30},"Tolerance":{"t":0,"x":262,"y":58,"r":30},"conscience":{"t":2,"x":160,"y":64,"r":30},"duty":{"t":3.6,"x":166,"y":112,"r":30},"generous":{"t":0,"x":88,"y":136,"r":30},"community":{"t":3,"x":184,"y":148,"r":30},"grateful":{"t":3,"x":196,"y":88,"r":30},"sacrifice":{"t":0,"x":106,"y":154,"r":30},"exhibition":{"t":0,"x":58,"y":88,"r":30},"performance":{"t":2.6,"x":172,"y":136,"r":30},"broadcast":{"t":0,"x":70,"y":118,"r":30},"fashion":{"t":2,"x":112,"y":118,"r":30},"export":{"t":0,"x":178,"y":64,"r":30},"image":{"t":0,"x":250,"y":76,"r":30},"celebrity":{"t":0,"x":178,"y":154,"r":30},"souvenir":{"t":0,"x":220,"y":118,"r":30},"popular":{"t":0,"x":70,"y":178,"r":30},"heritage":{"t":0,"x":184,"y":148,"r":30},"algorithm":{"t":0,"x":208,"y":64,"r":30},"addicted":{"t":0,"x":160,"y":124,"r":30},"filter bubble":{"t":0,"x":106,"y":40,"r":30},"target":{"t":1,"x":226,"y":118,"r":30},"followers":{"t":3.4,"x":196,"y":148,"r":30},"track":{"t":0,"x":40,"y":154,"r":30},"distract":{"t":0,"x":238,"y":118,"r":30},"offline":{"t":0,"x":70,"y":76,"r":30},"predict":{"t":2.6,"x":82,"y":70,"r":30},"bias":{"t":0,"x":178,"y":142,"r":30},"narrator":{"t":2.4,"x":88,"y":148,"r":30},"reader":{"t":0,"x":76,"y":142,"r":30},"perspective":{"t":0,"x":178,"y":154,"r":30},"chapter":{"t":4,"x":292,"y":88,"r":30},"liar":{"t":0,"x":76,"y":112,"r":30},"setting":{"t":0,"x":226,"y":124,"r":30},"mood":{"t":0,"x":166,"y":40,"r":30},"detail":{"t":4.2,"x":268,"y":88,"r":30},"interpret":{"t":0,"x":178,"y":52,"r":30},"imagination":{"t":3.4,"x":178,"y":166,"r":30},"thesis":{"t":1.4,"x":202,"y":46,"r":30},"consider":{"t":0,"x":280,"y":46,"r":30},"therefore":{"t":2.2,"x":178,"y":94,"r":30},"Moreover":{"t":3.4,"x":256,"y":112,"r":30},"despite":{"t":0,"x":70,"y":52,"r":30},"whereas":{"t":1.2,"x":178,"y":52,"r":30},"solve":{"t":0,"x":214,"y":106,"r":30},"Finally":{"t":4,"x":172,"y":136,"r":30},"priority":{"t":0,"x":202,"y":142,"r":30},"effect":{"t":1.6,"x":172,"y":58,"r":30},"drought":{"t":0,"x":286,"y":52,"r":30},"flood":{"t":2,"x":148,"y":172,"r":30},"melt":{"t":0,"x":150,"y":72,"r":30},"emissions":{"t":3,"x":52,"y":166,"r":30},"renewable":{"t":0,"x":310,"y":94,"r":30},"nuclear":{"t":0,"x":88,"y":88,"r":30},"reduce":{"t":0,"x":226,"y":130,"r":30},"sustainable":{"t":0,"x":136,"y":58,"r":30},"consumption":{"t":0,"x":322,"y":112,"r":30},"threatened":{"t":0,"x":154,"y":106,"r":30},"gene":{"t":0,"x":118,"y":88,"r":30},"cell":{"t":0,"x":178,"y":112,"r":30},"cure":{"t":0,"x":316,"y":70,"r":30},"treatment":{"t":1.4,"x":292,"y":34,"r":30},"patient":{"t":0,"x":106,"y":142,"r":30},"risk":{"t":0,"x":256,"y":94,"r":30},"ethical":{"t":0,"x":196,"y":106,"r":30},"identical":{"t":0,"x":148,"y":136,"r":30},"clone":{"t":4.4,"x":178,"y":172,"r":30},"side effect":{"t":2.4,"x":190,"y":52,"r":30},"continent":{"t":3.4,"x":268,"y":124,"r":30},"cocoa":{"t":0,"x":88,"y":112,"r":30},"chief":{"t":0,"x":136,"y":136,"r":30},"ethnic":{"t":3,"x":124,"y":40,"r":30},"Corruption":{"t":0,"x":88,"y":148,"r":30},"resources":{"t":0,"x":106,"y":172,"r":30},"entrepreneur":{"t":0,"x":148,"y":148,"r":30},"drums":{"t":0,"x":106,"y":148,"r":30},"harvest":{"t":0,"x":304,"y":130,"r":30},"proverb":{"t":3.4,"x":256,"y":112,"r":30}}).forEach(([w, h]) => { SZENEN[w].halt = [Object.assign({ alt: 'Auf das Rote tippen' }, h)]; });
