@@ -1561,6 +1561,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2498,6 +2505,21 @@ const PLASTIK = 1;
 
 /* ---------- Toleranzkurve: Minimum, Optimum, Maximum; Generalist und Spezialist ---------- */
 const TOL = [['Karpfen', 0.5, 0.24, 'Generalist: weite ökologische Potenz, kommt mit vielen Temperaturen zurecht'], ['Bachforelle', 0.3, 0.1, 'Spezialist: enge ökologische Potenz, braucht kühles Wasser']];
+/* Ein Bach wird wärmer: beide Toleranzkurven übereinander, ein Regler für die Temperatur */
+class Bach {
+  constructor(host) {
+    this.seen = {}; this.u = 0.3; this.z = 0.3; this.t = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Toleranzkurven von Karpfen und Bachforelle über der Wassertemperatur; ein Strich zeigt die Temperatur des Baches, zwei Balken die Lebensaktivität'); panel(svg, W, H);
+    const X = this.X = u => 40 + 250 * u, F = this.F = (i, u) => { const [, m, s] = TOL[i], g = v => Math.exp(-((v - m) ** 2) / (2 * s * s)), lo = g(m - 2.3 * s); return Math.max(0, (g(u) - lo) / (1 - lo)); }; const C = this.C = ['#ffb36a', '#5cd2ff'];
+    C.forEach((c, i) => { let d = ''; for (let u = 0; u <= 1.001; u += 0.01) d += (d ? 'L' : 'M') + X(u).toFixed(1) + ' ' + (196 - 130 * F(i, u)).toFixed(1); svg.append(sv('path', { d: d + `L${X(1)} 196L${X(0)} 196Z`, fill: c, opacity: 0.16 }), ml(d, c, 2.8)); }); svg.append(ml('M40 48V196H294', '#c8d2ea', 1.6), tlab(40, 38, 'Lebensaktivität', 'bt', 'start'), tlab(44, 214, 'kühl', 'bt', 'start'), tlab(290, 214, 'warm', 'bt', 'end'), tlab(165, 232, 'Wassertemperatur', 'bt'));
+    this.v = ml('', '#fff', 2, 'stroke-dasharray:5 4'); svg.append(this.v); this.P = C.map(c => { const p = sv('circle', { r: 6, fill: c, stroke: '#0d1630', 'stroke-width': 1.5 }); svg.append(p); return p; });
+    this.B = C.map((c, i) => { const x = 318 + i * 48, r = sv('rect', { x, width: 32, rx: 4, fill: c }); svg.append(sv('rect', { x, y: 66, width: 32, height: 130, rx: 4, fill: '#1a2650' }), r, tlab(x + 16, i ? 230 : 214, TOL[i][0].replace('Bachf', 'F'), 'bt')); return r; });
+    benchRegler(host, 'Bach', [0.3, 0.38, 0.46, 0.54, 0.62], 0.3, v => ({ 0.3: 'kühl', 0.38: 'etwas wärmer', 0.46: 'wärmer', 0.54: 'noch wärmer', 0.62: 'warm' })[v], v => { this.u = v; if (v > 0.5) this.seen.w = 1; }); this.set();
+  }
+  set() { const z = this.z; this.v.setAttribute('d', `M${this.X(z).toFixed(1)} 52V196`); [0, 1].forEach(i => { const a = this.F(i, z); this.P[i].setAttribute('cx', this.X(z).toFixed(1)); this.P[i].setAttribute('cy', (196 - 130 * a).toFixed(1)); this.B[i].setAttribute('height', (130 * a).toFixed(1)); this.B[i].setAttribute('y', (196 - 130 * a).toFixed(1)); }); }
+  fill() { this.all = 1; }
+  tick(dt) { this.z += (this.u - this.z) * Math.min(1, Math.min(dt || 0, 0.05) * 5); this.set(); }
+  destroy() { this.svg.remove(); }
+}
 class Toleranz {
   constructor(host, o = {}) {
     this.seen = {}; this.k = o.k || 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Eine Toleranzkurve: Die Lebensaktivität einer Art in Abhängigkeit von der Temperatur, mit Minimum, Optimum und Maximum'); panel(svg, W, H);
@@ -2623,9 +2645,9 @@ const COURSE = [
       ui: withHint('Lest die Beschriftungen im Bild von links nach rechts.', Task.match({ heads: ['Begriff', 'Bedeutung'], pairs: [['Minimum', 'kleinster Wert, bei dem die Art noch überlebt'], ['Optimum', 'Wert, bei dem die Art am besten gedeiht'], ['Maximum', 'größter Wert, bei dem die Art noch überlebt'], ['Toleranzbereich', 'Spanne zwischen Minimum und Maximum']],
         ok: 'Nahe Minimum und Maximum kann eine Art überleben, sich aber kaum noch fortpflanzen.' })) },
     { id: 'k1b', ref: 'Generalist', pts: 4,
-      q: 'Ein Bach erwärmt sich durch einen heißen Sommer dauerhaft um einige Grad. Welche Art ist stärker gefährdet?',
-      scene: sc(Toleranz, { k: 1 }),
-      ui: withHint('Vergleicht, wie schnell jede Kurve rechts vom Optimum abfällt.', Task.mc({ opts: [{ t: 'die Bachforelle als Spezialist mit engem Toleranzbereich', ok: 1 }, { t: 'der Karpfen als Generalist', fb: 'Der Karpfen erträgt einen weiten Temperaturbereich.' }, { t: 'beide gleich', fb: 'Die Breite der Kurven unterscheidet sich deutlich.' }],
+      q: 'Ein Bach erwärmt sich dauerhaft um einige Grad. Stellt mit dem Regler wärmeres Wasser ein. Welche Art ist stärker gefährdet?',
+      scene: sc(Bach),
+      ui: withHint('Vergleicht, wie schnell jede Kurve rechts vom Optimum abfällt.', Task.mc({ gate: sn('w'), gateMsg: 'Erwärmt zuerst den Bach mit dem Regler.', opts: [{ t: 'die Bachforelle als Spezialist mit engem Toleranzbereich', ok: 1 }, { t: 'der Karpfen als Generalist', fb: 'Der Karpfen erträgt einen weiten Temperaturbereich.' }, { t: 'beide gleich', fb: 'Die Breite der Kurven unterscheidet sich deutlich.' }],
         ok: 'Spezialisten sind in ihrem engen Bereich überlegen, reagieren aber empfindlich auf Veränderungen. Sie eignen sich deshalb als Zeigerarten.' })) },
     { id: 'k1c', ref: 'Faktoren', pts: 5,
       q: 'Ein Biotop ist durch abiotische Faktoren geprägt, die Lebensgemeinschaft durch biotische. Ordnet zu.',

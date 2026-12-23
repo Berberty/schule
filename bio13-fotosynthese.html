@@ -1561,6 +1561,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2498,12 +2505,30 @@ const PLASTIK = 1;
 
 /* ---------- Fotosyntheserate in Abhängigkeit von Licht, Kohlenstoffdioxid und Temperatur ---------- */
 const FKT = [['Licht', 'Beleuchtungsstärke', 'Mehr Licht, höhere Rate,', 'bis zur Lichtsättigung.', 'Ganz links überwiegt', 'die Zellatmung.'], ['CO₂', 'CO₂-Gehalt der Luft', 'Die Luft enthält nur', '0,04 % CO₂: weit unter', 'der Sättigung. Mehr CO₂', 'steigert die Rate.'], ['Temperatur', 'Temperatur', 'Bis zum Optimum arbeiten', 'die Enzyme schneller.', 'Darüber verlieren sie', 'ihre Form.']];
+/* Begrenzender Faktor: Die Rate richtet sich nach dem kleineren der beiden Werte (Modell) */
+class Gewaechs {
+  constructor(host) {
+    this.seen = {}; this.l = 3; this.c = 0; this.z = 0.3; this.t = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Gewächshaus mit einer Tomatenpflanze; rechts drei Balken: wie viel das Licht erlaubt, wie viel das Kohlenstoffdioxid erlaubt und wie schnell die Fotosynthese läuft'); panel(svg, W, H); hell(svg);
+    natur(svg, svg, 10, 10, 196, 226, { hor: 150, seed: 12, ohneBaum: 1 }); this.li = sv('rect', { x: 10, y: 10, width: 196, height: 226, rx: 8, fill: '#ffe27a' }); svg.append(this.li, sv('path', { d: 'M24 214V84L108 34L192 84V214Z', style: 'fill:rgba(210,240,255,.22);stroke:#f4faff;stroke-width:3;stroke-linejoin:round' }), ml('M24 84H192M66 60V214M150 60V214', '#f4faff', 1.4, 'opacity:.7'), sv('path', { d: 'M84 214L90 186H126L132 214Z', style: `fill:${grad(svg, [[0, '#d8825a'], [1, '#8a4226']], 1, 0)};stroke:#4a2010;stroke-width:1` }));
+    this.pf = sv('g', { transform: 'translate(108 188)' }); svg.append(this.pf); this.st = ml('', '#4f9a3a', 3.4); this.pf.append(this.st); const lf = grad(svg, [[0, '#8fd85e'], [1, '#2f8a34']]);
+    this.bl = [...Array(8)].map((_, i) => { const g = sv('g', {}, sv('path', { d: 'M0 0C5 -9 12 -9 16 -5C20 -10 28 -8 31 -1C26 5 20 5 16 2C11 7 4 6 0 0Z', style: `fill:${lf};stroke:#1e5a22;stroke-width:.8` })); this.pf.append(g); return g; }); this.to = [...Array(6)].map((_, i) => { const c = sv('circle', { r: 5.6, fill: '#e8382c', stroke: '#7a1410', 'stroke-width': 0.8 }); this.pf.append(c); return c; });
+    svg.append(sv('rect', { x: 214, y: 14, width: 196, height: 222, rx: 10, style: 'fill:rgba(9,16,40,.9);stroke:#3a4c86' })); this.B = [['Licht', 'erlaubt', '#ffd75e'], ['CO₂', 'erlaubt', '#7cc4ff'], ['Rate', 'tatsächlich', '#6fe3b0']].map(([a, b, c], i) => { const x = 230 + i * 58, r = sv('rect', { x, width: 40, rx: 4, fill: c }); svg.append(sv('rect', { x, y: 40, width: 40, height: 140, rx: 4, fill: '#1a2650' }), r, tlab(x + 20, 200, a, 'bt2'), tlab(x + 20, 218, b, 'bt')); return r; }); this.gr = ml('', '#fff', 1.6, 'stroke-dasharray:4 3'); svg.append(this.gr, tlab(312, 232, 'Modell', 'bt'));
+    benchRegler(host, 'Licht', [0, 1, 2, 3, 4], 3, v => ['schwach', 'mäßig', 'mittel', 'hell', 'sehr hell'][v], v => { this.l = v; if (v === 4) this.seen.l = 1; }); benchRegler(host, 'CO₂', [0, 1, 2, 3], 0, v => ['0,04 % (Luft)', '0,06 %', '0,08 %', '0,10 %'][v], v => { this.c = v; if (v) this.seen.c = 1; }); this.a = [0.8, 0.35]; this.set();
+  }
+  set() {
+    const [a, b] = this.a, q = this.z, f = v => v.toFixed(1); [a, b, Math.min(a, b)].forEach((v, i) => { this.B[i].setAttribute('height', f(140 * v)); this.B[i].setAttribute('y', f(180 - 140 * v)); }); const y = 180 - 140 * Math.min(a, b); this.gr.setAttribute('d', `M228 ${f(y)}H386`); this.li.setAttribute('opacity', (0.32 * a).toFixed(2));
+    const h = 40 + 78 * q; this.st.setAttribute('d', `M0 0Q3 ${f(-h / 2)} 0 ${f(-h)}`); this.bl.forEach((g, i) => { const yy = -h * (1 - Math.floor(i / 2) * 0.23), s = (0.55 + 0.6 * q) * (1 - 0.05 * i); g.setAttribute('transform', `translate(0 ${f(yy)}) scale(${i % 2 ? '-' : ''}${s.toFixed(2)} ${s.toFixed(2)}) rotate(${f(-14 + 4 * Math.sin(this.t + i))})`); }); this.to.forEach((c, i) => { c.setAttribute('cx', (i % 2 ? 1 : -1) * (9 + (i * 5) % 7)); c.setAttribute('cy', f(-h * (0.32 + 0.1 * i))); c.style.opacity = Math.max(0, Math.min(1, q * 7.5 - 1 - i)).toFixed(2); });
+  }
+  fill() { this.all = 1; }
+  tick(dt) { dt = Math.min(dt || 0, 0.05); this.t += dt; const Z = [[0.2, 0.4, 0.6, 0.8, 1][this.l], [0.35, 0.55, 0.75, 0.95][this.c]], e = Math.min(1, dt * 5); this.a = this.a.map((v, i) => v + (Z[i] - v) * e); this.z += (Math.min(...Z) - this.z) * Math.min(1, dt * 1.6); this.set(); }
+  destroy() { this.svg.remove(); }
+}
 class Faktor {
   constructor(host, o = {}) {
     this.seen = {}; this.o = o; this.k = o.k || 0; this.b = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Diagramm der Fotosyntheserate in Abhängigkeit von einem Außenfaktor: Beleuchtungsstärke, Kohlenstoffdioxidgehalt oder Temperatur'); panel(svg, W, H);
     this.rd = tlab(210, 28, '', 'bt2'); this.g = sv('g'); this.xl = tlab(160, 212, '', 'bt'); this.T = [0, 1, 2, 3].map(i => tlab(274, 92 + i * 16, '', 'bt', 'start'));
     svg.append(this.rd, ml('M56 56V196M56 168H262', '#c8d2ea', 1.6), this.g, this.xl, ...this.T, tlab(24, 122, 'Fotosyntheserate', 'bt')); svg.lastChild.setAttribute('transform', 'rotate(-90 24 122)');
-    if (!o.fix) { partChips(host, 'Faktor', FKT.map(f => f[0]), k => { this.k = k; this.seen[k] = 1; this.draw(); }); if (o.blatt) benchChips(host, 'Blatt', [0, 1], 0, v => v ? 'Schattenblatt' : 'Sonnenblatt', v => { this.b = v; this.seen['b' + v] = 1; this.draw(); }); }
+    if (!o.fix) { if (!o.blatt) partChips(host, 'Faktor', FKT.map(f => f[0]), k => { this.k = k; this.seen[k] = 1; this.draw(); }); if (o.blatt) benchChips(host, 'Blatt', [0, 1], 0, v => v ? 'Schattenblatt' : 'Sonnenblatt', v => { this.b = v; this.seen['b' + v] = 1; this.draw(); }); }
     this.seen[this.k] = 1; this.draw();
   }
   fill() { this.all = 1; }
@@ -2662,9 +2687,9 @@ const COURSE = [
       ui: withHint('Tippt die Faktoren unter dem Bild an und lest rechts die Erklärung.', Task.match({ heads: ['Faktor', 'Verlauf'], pairs: [['Beleuchtungsstärke', 'beginnt unter null, steigt und erreicht eine Sättigung'], ['CO₂-Gehalt', 'steigt von null an und erreicht eine Sättigung'], ['Temperatur', 'steigt bis zu einem Optimum und fällt dann steil ab']],
         ok: 'Am Kompensationspunkt der Lichtkurve verbraucht die Zellatmung gerade so viel, wie die Fotosynthese aufbaut.' })) },
     { id: 'f1c', ref: 'Gewächshaus', pts: 4,
-      q: 'In einem hellen, warmen Gewächshaus wachsen die Tomaten nicht schneller, wenn man noch mehr Licht gibt. Was steigert den Ertrag am ehesten?',
-      scene: sc(Faktor, { k: 1 }),
-      ui: withHint('Sucht den Faktor, der noch weit von seiner Sättigung entfernt ist. Die gelbe Linie zeigt den Wert der gewöhnlichen Luft.', Task.mc({ opts: [{ t: 'die Luft mit Kohlenstoffdioxid anreichern', ok: 1 }, { t: 'die Temperatur auf 50 °C erhöhen', fb: 'Bei 50 °C bricht die Rate ein.' }, { t: 'die Lampen noch heller stellen', fb: 'Das Licht hat seine Sättigung schon erreicht.' }],
+      q: 'In einem hellen, warmen Gewächshaus wachsen die Tomaten nicht schneller, wenn man noch mehr Licht gibt. Probiert beide Regler aus. Was steigert den Ertrag am ehesten?',
+      scene: sc(Gewaechs),
+      ui: withHint('Sucht den Faktor, der noch weit von seiner Sättigung entfernt ist. Welcher der beiden Balken ist der niedrigere?', Task.mc({ gate: sn('l', 'c'), gateMsg: 'Gebt zuerst einmal mehr Licht und einmal mehr CO₂.', opts: [{ t: 'die Luft mit Kohlenstoffdioxid anreichern', ok: 1 }, { t: 'die Temperatur auf 50 °C erhöhen', fb: 'Bei 50 °C bricht die Rate ein.' }, { t: 'die Lampen noch heller stellen', fb: 'Das Licht hat seine Sättigung schon erreicht.' }],
         ok: 'Die Rate wird stets von dem Faktor begrenzt, der am weitesten vom Optimum entfernt ist. In der Luft ist das meist das CO₂.' })) },
     { id: 'f1d', ref: 'Sonne und Schatten', pts: 4,
       q: 'Vergleicht die Lichtkurven von Sonnenblatt und Schattenblatt. Welche Aussage stimmt?',

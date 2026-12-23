@@ -1561,6 +1561,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2507,7 +2514,7 @@ class Meiose {
   constructor(host, o = {}) {
     this.seen = {}; this.o = o; this.k = o.k || 0; this.an = o.an || 0; this.w = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Eine Zelle mit zwei Chromosomenpaaren durchläuft die Meiose: erst werden die homologen Chromosomen getrennt, dann die Chromatiden. Es entstehen vier Keimzellen'); panel(svg, W, H);
     this.rd = tlab(210, 28, '', 'bt2'); this.l2 = tlab(210, 238, '', 'bt'); this.g = sv('g'); svg.append(this.rd, this.l2, this.g, ml('M96 206V218', MC.ml, 5.6), tlab(106, 216, 'von der Mutter', 'bt', 'start'), ml('M246 206V218', MC.pl, 5.6), tlab(256, 216, 'vom Vater', 'bt', 'start'));
-    if (!o.fix) { partChips(host, 'Stadium', ['Beginn', '1. Teilung', '2. Teilung'], k => { this.k = k; this.seen[k] = 1; this.draw(); }); if (o.wahl) benchChips(host, 'Anordnung', [0, 1], this.an, v => v ? 'B' : 'A', v => { this.an = v; this.seen['a' + v] = 1; this.draw(); }); }
+    if (!o.fix) { { this.seen[this.k] = 1; } if (!o.fix) benchRegler(host, 'Stadium', ['Beginn', '1. Teilung', '2. Teilung'].map((_, i) => i), this.k, i => ['Beginn', '1. Teilung', '2. Teilung'][i], k => { this.k = k; this.seen[k] = 1; this.draw(); }); if (o.wahl) benchChips(host, 'Anordnung', [0, 1], this.an, v => v ? 'B' : 'A', v => { this.an = v; this.seen['a' + v] = 1; this.draw(); }); }
     this.draw();
   }
   fill() { this.all = 1; }
@@ -2573,9 +2580,9 @@ const COURSE = [
   title: 'Von diploid zu haploid', sub: 'Station 1 · Die Meiose', min: 11, acc: '#2b8a3e', acc2: '#dff3e2',
   steps: [
     { id: 'm1e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Körperzellen enthalten jedes Chromosom doppelt, eines von der Mutter und eines vom Vater: Sie sind diploid. Keimzellen entstehen durch die Meiose. Tippt die drei Stadien an. Wie viele Chromosomen hat jede Keimzelle am Ende?',
+      q: 'Körperzellen enthalten jedes Chromosom doppelt, eines von der Mutter und eines vom Vater: Sie sind diploid. Keimzellen entstehen durch die Meiose. Schiebt den Regler vom Beginn bis zur 2. Teilung. Wie viele Chromosomen hat jede Keimzelle am Ende?',
       scene: sc(Meiose),
-      ui: Task.mc({ gate: sn(1, 2), gateMsg: 'Zuerst unter dem Bild „1. Teilung“ und „2. Teilung“ antippen.', opts: [{ t: 'zwei', ok: 1 }, { t: 'vier', fb: 'Vier Chromosomen hat die Zelle am Beginn. Zählt in einer der vier Keimzellen.' }, { t: 'eines', fb: 'Jede Keimzelle erhält von jedem Paar ein Chromosom, hier also ein langes und ein kurzes.' }],
+      ui: Task.mc({ gate: sn(1, 2), gateMsg: 'Schiebt zuerst den Regler bis zur 2. Teilung.', opts: [{ t: 'zwei', ok: 1 }, { t: 'vier', fb: 'Vier Chromosomen hat die Zelle am Beginn. Zählt in einer der vier Keimzellen.' }, { t: 'eines', fb: 'Jede Keimzelle erhält von jedem Paar ein Chromosom, hier also ein langes und ein kurzes.' }],
         ok: 'Aus vier werden zwei: Jede Keimzelle hat den einfachen Chromosomensatz. Sie ist <b>haploid</b>.' }) },
     { id: 'm1a', ref: 'Zwei Teilungen', pts: 4,
       q: 'Was wird in welcher Teilung getrennt?',
@@ -2585,7 +2592,7 @@ const COURSE = [
     { id: 'm1b', ref: 'Ablauf', pts: 4,
       q: 'Ordnet den Ablauf der Meiose.',
       scene: sc(Meiose),
-      ui: withHint('Tippt die Stadien unter dem Bild der Reihe nach an und lest beide Textzeilen.', Task.order({ items: ['Die DNA wird verdoppelt: Jedes Chromosom besteht aus zwei Chromatiden.', 'Homologe Chromosomen legen sich paarweise nebeneinander.', 'Die homologen Chromosomen werden auf zwei Zellen verteilt.', 'Die Chromatiden werden getrennt: vier haploide Zellen.'],
+      ui: withHint('Schiebt den Regler langsam nach rechts und lest beide Textzeilen.', Task.order({ items: ['Die DNA wird verdoppelt: Jedes Chromosom besteht aus zwei Chromatiden.', 'Homologe Chromosomen legen sich paarweise nebeneinander.', 'Die homologen Chromosomen werden auf zwei Zellen verteilt.', 'Die Chromatiden werden getrennt: vier haploide Zellen.'],
         ok: 'Eine Verdopplung, zwei Teilungen: So entstehen aus einer diploiden Zelle vier haploide Keimzellen.' })) },
     { id: 'm1c', ref: 'Mensch', pts: 4,
       q: 'Eine Körperzelle des Menschen hat 46 Chromosomen. Wie viele Chromosomen hat eine Eizelle oder eine Spermienzelle?',
