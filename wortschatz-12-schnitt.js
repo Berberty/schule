@@ -189,7 +189,7 @@ const SCHNITT = (() => {
       return { h, hd: T([wr[0] + b[0] * .4 * g, wr[1] + b[1] * .4 * g]), svg: s + m[0] + handmarke(h) + m[1] }; };
     const A2 = arm(ah, -.05, o.hh), A1 = arm(av, .06, o.hv);
     /* der vordere Arm bekommt eine schmale Schnittkante aus Papier, damit er vor dem Körper lesbar bleibt */
-    const svg = `<g fill="${q}">${A2.svg}${o.hinten || ''}${S.join('')}${o.mitte || ''}<g stroke="${P}" stroke-width="2.4" stroke-linejoin="round">${A1.svg}</g>${A1.svg}</g>`;
+    const svg = `<g fill="${q}">${A2.svg}${o.hinten || ''}${S.join('')}${o.mitte || ''}<g stroke="${P}" stroke-width="1.7" stroke-linejoin="round">${A1.svg}</g>${kreis(...T(R(.03, 2.32)), .36 * g, E.jacke)}${A1.svg}</g>`;
     return { svg, get hand() { A1.h.zu = true; return A1.hd; }, get hand2() { A2.h.zu = true; return A2.hd; }, ruecken: T(R(-.5, 1.7)), schulter: T(R(0, 2.4)), kopf: T(kc), huefte: T([0, 0]), bauch: T(R(.4, 1)) };
   }
   /* Schrittfolge: ph = zurückgelegter Weg / Schrittlänge */
