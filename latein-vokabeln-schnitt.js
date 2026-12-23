@@ -150,21 +150,37 @@ const SCHNITT = (() => {
   /* Hände: gemeinsamer Baustein HAND (gemeinsam/hand/hand.js, vor dieser Datei laden). mensch() setzt je Hand eine Marke <h-…/>, bild() löst sie auf.
      Haltung von selbst: hängender Arm locker, gehobener Arm geöffnet; fragt eine Szene nach m.hand (oder m.hand2), hält diese Hand etwas und ist geschlossen.
      Von Hand: hv (vorderer Arm) / hh (hinterer Arm) = 'zu', 'frei' (Haltung von selbst, auch wenn die Szene nach m.hand fragt) oder 0 … 1.5 (Maß wie HAND: offen). */
-  const EINFACH = { flaeche: 'M-3 -4L8 -7Q16 -6 18 0Q16 6 8 7L-3 4Z', fugen: '' }; /* nur falls hand.js fehlt */
-  const HANDL = .94, HD = []; let HN = 0;
+  /* Füße: gemeinsamer Baustein FUSS (gemeinsam/fuss/fuss.js, vor dieser Datei laden), gleiches Verfahren mit Marken <f-…/>. Der hintere Fuß zeigt die Innenseite, der vordere die Außenseite.
+     Die Neigung folgt dem Unterschenkel: vorn Auftritt mit der Ferse, hinten abrollen (Zehen flach am Boden), in der Luft locker, beim Knien nach hinten gestreckt, beim Liegen Zehen nach oben.
+     Von Hand: zeh = Grad, um die beide Fersen angehoben sind.
+     Barfuß einschalten: je Szene barfuss: true, je Figur in mensch() barfuss: true / false, für eine ganze Sprache SCHNITT.barfuss(true); sonst Schuhe. Farbige Schuhe (teil: { fuss: ROT }) bleiben Schuhe.
+     Fassung aus dem Latein-Chat (Norbert, 23.12.2026, 09:36 und 09:44). */
+  const FUSSL = 1, neigung = (u, z) => { const n = z != null ? z : u < -60 ? Math.min(150, 45 + (-u - 60) * 4.4) : u < 0 ? -u * .75 : -Math.min(17, u * .7) - Math.max(0, u - 45) * 1.05; return Math.abs(n) < 5 ? 0 : n; };
+  /* Tiefe der Sohle unter dem Knöchel, in Fußlängen */
+  const fusstief = n => { const c = Math.cos(rad(n)), s = Math.sin(rad(n)); return FUSSL * Math.max(14.2 * s + 7.1 * c, 7.1 * c - 5 * s) / 31.6; };
+  let BAR = null, ALLE = false; /* Schalter der Szene und der Sprache */
+  /* alle Teilpfade in dieselbe Umlaufrichtung drehen, damit sie zusammen ein Pfad ohne Löcher sind (spart Rechenzeit) */
+  const einPfad = L => L.map(d => { const T = d.match(/[A-Z][^A-Z]*/g).filter(c => c[0] !== 'Z').map(c => [c[0], c.slice(1).trim().split(/[ ,]+|(?=-)/).map(Number)]), E = T.map(c => c[1].slice(-2)); let F = 0; E.forEach((p, i) => { const q = E[(i + 1) % E.length]; F += p[0] * q[1] - q[0] * p[1]; });
+    const n = v => +v.toFixed(2); if (F > 0) return 'M' + T.map((c, i) => (i ? c[0] : '') + c[1].map(n).join(' ')).join('') + 'Z';
+    let s = 'M' + E[E.length - 1].map(n).join(' '); for (let i = T.length - 1; i > 0; i--) { const [b, v] = T[i], z = E[i - 1]; s += b === 'C' ? 'C' + [v[2], v[3], v[0], v[1], ...z].map(n).join(' ') : b === 'Q' ? 'Q' + [v[0], v[1], ...z].map(n).join(' ') : b === 'A' ? 'A' + [v[0], v[1], v[2], v[3], 1 - v[4], ...z].join(' ') : 'L' + z.map(n).join(' '); } return s + 'Z'; }).join('');
+  const EINFACH = { flaeche: 'M-3 -4L8 -7Q16 -6 18 0Q16 6 8 7L-3 4Z' }; /* nur falls hand.js fehlt */
+  const HANDL = .94, HD = [], FD = [], FP = {}; let HN = 0, FN = 0;
+  const fussmarke = h => { FD[FN = (FN + 1) % 4000] = h; return `<f-${FN}/>`; };
   const handmarke = h => { HD[HN = (HN + 1) % 4000] = h; return `<h-${HN}/>`; };
   const handform = (w, vor) => { if (vor != null) return vor; const [a, b] = w, m = (a + b) / 2, v = m < 35 ? 0 : m < 100 ? (m - 35) / 65 : 1 + Math.min(.4, (m - 100) / 130); return b - a > 65 ? Math.min(.35, v) : v; };
-  const haende = s => { const D = {}; s = s.replace(/<h-(\d+)\/>/g, (_, i) => { const h = HD[i], f = h.vor === 'frei' ? h.offen : h.vor != null ? h.vor : h.zu ? 'zu' : h.offen, zu = f === 'zu', o = zu ? 0 : Math.round(f * 10) / 10, id = 'hd' + (zu ? 'z' : Math.round(o * 10)); D[id] = D[id] || (typeof HAND === 'undefined' ? EINFACH : HAND.pfade(o, zu)); const q = h.l / 31; return `<g transform="translate(${r1(h.x)} ${r1(h.y)}) rotate(${r1(h.a)}) scale(${q.toFixed(3)} ${(h.f > 0 ? q : -q).toFixed(3)})"><use href="#${id}"/><use href="#${id}" stroke="none"/>${zu && !h.rand ? `<use href="#${id}f" stroke="${P}" stroke-opacity=".55" stroke-width="1" fill="none"/>` : ''}</g>`; }); const k = Object.keys(D); return (k.length ? '<defs>' + k.map(i => `<path id="${i}" d="${D[i].flaeche}"/>` + (D[i].fugen ? `<path id="${i}f" d="${D[i].fugen}"/>` : '')).join('') + '</defs>' : '') + s; };
-  /* Fuß: Neigung aus der Richtung des Unterschenkels (+ = Ferse hoch), Tiefe der Sohle unter dem Knöchel in Fußlängen */
-  const neigung = (u, zeh) => { const n = zeh != null ? zeh : u < -60 ? Math.min(150, 45 + (-u - 60) * 4.4) : u < 0 ? -u * .75 : -Math.min(17, u * .7); return Math.abs(n) < 5 ? 0 : n; }, tiefe = n => { const a = rad(n), c = Math.cos(a), s = Math.sin(a); return Math.max(14.2 * s + 7.1 * c, 7.1 * c - 5 * s) / 31.6; };
+  const haende = s => { const D = {}; s = s.replace(/<h-(\d+)\/>/g, (_, i) => { const h = HD[i], f = h.vor === 'frei' ? h.offen : h.vor != null ? h.vor : h.zu ? 'zu' : h.offen, zu = f === 'zu', o = zu ? 0 : Math.round(f * 10) / 10, id = 'hd' + (zu ? 'z' : Math.round(o * 10)); D[id] = D[id] || FP[id] || (FP[id] = typeof HAND === 'undefined' ? EINFACH : HAND.pfade(o, zu)); const q = h.l / 31; return `<g transform="translate(${r1(h.x)} ${r1(h.y)}) rotate(${r1(h.a)}) scale(${q.toFixed(3)} ${(h.f > 0 ? q : -q).toFixed(3)})"><use href="#${id}" paint-order="stroke"/></g>`; }); s = s.replace(/<f-(\d+)\/>/g, (_, i) => { const h = FD[i], n = Math.round(h.n / 4) * 4, ze = Math.round(h.ze / 4) * 4, w = Math.round((h.w - n) / 4) * 4, id = `fu${h.innen ? 'i' : 'a'}${ze}_${w}`; D[id] = D[id] || FP[id] || (FP[id] = { flaeche: einPfad(FUSS.pfade(h.innen, ze * Math.PI / 180, w * Math.PI / 180)) }); const q = h.l / FUSS.L; return `<g transform="translate(${r1(h.x)} ${r1(h.y)}) scale(${(h.f * q).toFixed(3)} ${q.toFixed(3)}) rotate(${n})"><use href="#${id}" paint-order="stroke"/></g>`; }); const k = Object.keys(D); return (k.length ? '<defs>' + k.map(i => `<path id="${i}" d="${D[i].flaeche}"/>`).join('') + '</defs>' : '') + s; };
   function mensch(o) {
     const g = o.g || 15, f = o.blick || 1, bv = o.bv || [6, 0], bh = o.bh || [-6, -4], av = o.av || [8, 18], ah = o.ah || [-8, 6], rumpf = o.rumpf || 0, q = o.f || I, E = o.teil || {};
-    const dir = a => [Math.sin(rad(a)), Math.cos(rad(a))], bein = o.kind === false ? 1.95 : 1.75;
-    const L = [[bh, -.12], [bv, .12]].map(([w0, d]) => { const w = gelenk(w0, bein, bein, -1); const h = [d * g, 0], a = dir(w[0]), b = dir(w[1]), kn = [h[0] + a[0] * bein * g, h[1] + a[1] * bein * g]; return { h, kn, an: [kn[0] + b[0] * bein * g, kn[1] + b[1] * bein * g], nei: neigung(w[1], o.zeh) }; });
-    const hy = o.huefte != null ? o.huefte : o.y - Math.max(L[0].an[1] + tiefe(L[0].nei) * g, L[1].an[1] + tiefe(L[1].nei) * g), T = p => [o.x + f * p[0], hy + p[1]];
+    const dir = a => [Math.sin(rad(a)), Math.cos(rad(a))], bein = o.kind === false ? 1.95 : 1.75, FU = typeof FUSS !== 'undefined' && (o.barfuss ?? BAR ?? ALLE) && !E.fuss;
+    const L = [[bh, -.12], [bv, .12]].map(([w0, d]) => { const w = [...gelenk(w0, bein, bein, -1)];
+      // boden: sitzende Figur; Sohlen, die unter den Boden reichen, werden durch leicht angehobene Knie daraufgestellt (nicht beim Knien)
+      if (o.boden != null && o.huefte != null && (FU || !E.fuss)) { const s = o.huefte + (bein * dir(w[1])[1] + (FU ? fusstief(neigung(w[1], o.zeh)) : .22)) * g - o.boden, v = bein * g; if (s + v * dir(w[0])[1] > 0 && w[1] > -45 && w[0] > 5 && w[0] < 155 && s + v * dir(w[0])[1] < 16) w[0] = Math.min(160, Math.acos(Math.max(-1, Math.min(1, -s / v))) * 180 / Math.PI); }
+      const h = [d * g, 0], a = dir(w[0]), b = dir(w[1]), kn = [h[0] + a[0] * bein * g, h[1] + a[1] * bein * g]; return { h, kn, an: [kn[0] + b[0] * bein * g, kn[1] + b[1] * bein * g], sw: w[1], n: neigung(w[1], o.zeh), fw: o.zeh == null ? Math.max(-60, Math.min(0, w[1] * .7)) : -o.zeh }; });
+    const tief = L.map(b => b.an[1] + fusstief(b.n) * g), tm = Math.max(...tief);
+    const hy = o.huefte != null ? o.huefte : o.y - (FU ? tm : Math.max(L[0].an[1], L[1].an[1]) + .22 * g), T = p => [o.x + f * p[0], hy + p[1]];
     const S = [], add = (p, m, w) => S.push(pf(glatt(p.map(T), w), m));
     const pd = (A, C, pr, m) => { const s = glied(T(A), T(C), f > 0 ? pr : pr.map(([u, v, w]) => [u, w, v]), g); return pf(s, m); };
-    for (const b of L) { S.push(pd(b.h, b.kn, [[-.05, .38, .42], [.4, .36, .36], [.85, .27, .26], [1.05, .25, .23]]), pd(b.kn, b.an, [[-.05, .25, .23], [.25, .23, .32], [.5, .2, .24], [.85, .15, .16], [1.03, .14, .15]])); const K0 = T(b.an); S.push(FUSS.svg({ x: r1(K0[0]), y: r1(K0[1]), laenge: g, innen: b === L[0], neigung: Math.round(b.nei), zehen: b.nei > 0 ? -Math.round(b.nei * Math.max(0, Math.min(1, (70 - b.nei) / 22))) : b.nei < 0 ? -8 : 0, schenkel: Math.round(Math.atan2(b.kn[1] - b.an[1], b.kn[0] - b.an[0]) * 180 / Math.PI), spiegel: f < 0, farbe: E.fuss || q })); }
+    for (const b of L) { S.push(pd(b.h, b.kn, [[-.05, .38, .42], [.4, .36, .36], [.85, .27, .26], [1.05, .25, .23]]), pd(b.kn, b.an, [[-.05, .25, .23], [.25, .23, .32], [.5, .2, .24], [.85, .15, .16], [1.03, .14, .15]])); if (FU) { const i = L.indexOf(b), nah = o.huefte != null ? (Math.abs(b.sw) < 45 ? 1 : 0) : Math.max(0, 1 - (tm - tief[i]) / (.35 * g)), A = T(b.an), m = fussmarke({ x: A[0], y: A[1], n: b.n, ze: b.n > 0 ? -b.n * nah * Math.max(0, Math.min(1, (70 - b.n) / 22)) + 6 * (1 - nah) * Math.min(1, b.n / 20) : b.n < 0 ? -8 : 0, w: Math.atan2(b.kn[1] - b.an[1], b.kn[0] - b.an[0]) * 180 / Math.PI, l: FUSSL * g, f, innen: !i }); S.push(E.fuss ? `<g fill="${E.fuss}">${m}</g>` : m); } else { const c = Math.cos(rad(b.fw)), s = -Math.sin(rad(b.fw)); add([[-.16, -.12], [.2, -.04], [.8, .12], [.84, .22], [-.2, .22]].map(([x, y]) => [b.an[0] + (x * c - y * s) * g, b.an[1] + (x * s + y * c) * g]), E.fuss); } }
     const c = Math.cos(rad(rumpf)), s = Math.sin(rad(rumpf)), R = (v, u) => [(v * c + u * s) * g, (v * s - u * c) * g];
     const br = o.haar && o.haar !== 'kurz' && o.haar !== 'locken' && g > 16 ? .64 : .52;
     add([[-.52, .05], [.46, .05], [.38, 1.1], [br, 1.8], [.4, 2.4], [.16, 2.72], [-.2, 2.72], [-.48, 2.45], [-.46, 1.7], [-.42, 1.1]].map(p => R(...p)), E.jacke);
@@ -177,7 +193,8 @@ const SCHNITT = (() => {
       const s = pd(sh, el, [[-.12, .2, .22], [.3, .23, .23], [1.04, .17, .17]], E.jacke) + pd(el, wr, [[-.06, .17, .17], [.3, .17, .17], [1.02, .11, .11]], E.jacke), m = E.hand ? [`<g fill="${E.hand}">`, '</g>'] : ['', ''];
       return { h, hd: T([wr[0] + b[0] * .4 * g, wr[1] + b[1] * .4 * g]), svg: s + m[0] + handmarke(h) + m[1] }; };
     const A2 = arm(ah, -.05, o.hh), A1 = arm(av, .06, o.hv);
-    /* der vordere Arm bekommt eine schmale Schnittkante aus Papier, damit er vor dem Körper lesbar bleibt */
+    /* der vordere Arm bekommt eine feine Schnittkante aus Papier (1.7), damit er vor dem gleichfarbigen Körper lesbar bleibt; an der Schulter offen:
+       ein Kreis in Jackenfarbe deckt die Kante dort zu (Norbert, 23.12.2026, 09:35: „Die Arme haben immer solche Umrandungen.“; aus dem Latein-Chat) */
     const svg = `<g fill="${q}">${A2.svg}${o.hinten || ''}${S.join('')}${o.mitte || ''}<g stroke="${P}" stroke-width="1.7" stroke-linejoin="round">${A1.svg}</g>${kreis(...T(R(.03, 2.32)), .36 * g, E.jacke)}${A1.svg}</g>`;
     return { svg, get hand() { A1.h.zu = true; return A1.hd; }, get hand2() { A2.h.zu = true; return A2.hd; }, ruecken: T(R(-.5, 1.7)), schulter: T(R(0, 2.4)), kopf: T(kc), huefte: T([0, 0]), bauch: T(R(.4, 1)) };
   }
@@ -195,7 +212,8 @@ const SCHNITT = (() => {
   const rahmen = (() => { let c = null; return () => { if (c) return c; const m = 9, nx = 28, ny = 17, x1 = W - m, y1 = H - m; let d = `M${m} ${m}`; const kante = (ax, ay, bx, by, n) => { const r = Math.hypot(bx - ax, by - ay) / n / 2; for (let i = 1; i <= n; i++) d += `A${r1(r)} ${r1(r)} 0 0 1 ${r1(ax + (bx - ax) * i / n)} ${r1(ay + (by - ay) * i / n)}`; }; kante(m, m, x1, m, nx); kante(x1, m, x1, y1, ny); kante(x1, y1, m, y1, nx); kante(m, y1, m, m, ny); c = pf(`M0 0H${W}V${H}H0Z` + d + 'Z', I, ' fill-rule="evenodd"'); let l = ''; for (let i = 0; i < nx; i++) { const x = m + (i + .5) * (W - 2 * m) / nx; l += kreis(x, 3.8, 1.1, P) + kreis(x, H - 3.8, 1.1, P); } return c += l; }; })();
   /* Ausschnitt-Kennungen (clipPath) je Bild eindeutig machen */
   let nr = 0; const eigen = s => { if (!s.includes('clipPath')) return s; const n = ++nr; return s.replace(/(id="|url\(#)([a-z]+)/g, `$1$2${n}`); };
-  const bild = (sz, t) => `<rect width="${W}" height="${H}" fill="${P}"/><g fill="${I}">${haende(eigen(sz.zeichne(t)))}</g>${rahmen()}`;
+  const zeichne = (sz, t) => { BAR = sz.barfuss ?? null; try { return sz.zeichne(t); } finally { BAR = null; } };
+  const bild = (sz, t) => `<rect width="${W}" height="${H}" fill="${P}"/><g fill="${I}">${haende(eigen(zeichne(sz, t)))}</g>${rahmen()}`;
   let lauf = null;
 /* Szene darf Haltepunkte tragen (aus dem Latein-Chat übernommen): halt: [{ t, x, y, r, alt }] – sie wartet dort, der Tipp auf das Rote löst die Handlung aus. CSS .schnitt-ziel nötig. */
   function spieler(host, sz, o = {}) {
@@ -221,8 +239,9 @@ const SCHNITT = (() => {
     s.addEventListener('click', () => { if (wart >= 0 && !an && t < sz.dauer) return; an ? api.halt() : api.start(); });
     mal(); knopf(); lauf = api; return api;
   }
-  return { W, H, B, P, I, WEISS, GRUEN, ROT, BLAU, GOLD, k, ease, rad, form, vieleck, pf, kreis, kasten, linie, setz, mensch, gang, boden, sonne, mond, stern, wolke, vogel, baum, bild, spieler };
+  return { W, H, B, P, I, WEISS, GRUEN, ROT, BLAU, GOLD, k, ease, rad, form, vieleck, pf, kreis, kasten, linie, setz, mensch, gang, barfuss: v => { ALLE = !!v; }, boden, sonne, mond, stern, wolke, vogel, baum, bild, spieler };
 })();
+SCHNITT.barfuss(true);
 /* Kein schräg nach vorn oben gestreckter Arm (claude/vokabel-konzept.md, Abschnitt 6: Verwechslung mit einem Gruß, in römischen Szenen besonders heikel).
    Umhüllt SCHNITT.mensch: Liegt ein Arm gestreckt zwischen etwa 90 und 170 Grad, beugt sich der Ellbogen stufenlos, der Unterarm steht dann senkrecht (Winken).
    Arme aus greif() (die Hand muss ein Ziel treffen) tragen .fest und bleiben. Der Baukasten bleibt unverändert. Prüfen mit gruss.mjs. */
