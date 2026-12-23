@@ -1561,6 +1561,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2520,6 +2527,21 @@ class Umbau {
 
 /* ---------- Enzym und Hemmstoffe: kompetitiv und nicht-kompetitiv, wenig oder viel Substrat ---------- */
 const EZT = [['ohne Hemmstoff', 'Das Substrat passt in das aktive Zentrum: Schlüssel und Schloss.'], ['kompetitiv', 'Der Hemmstoff ähnelt dem Substrat und besetzt das aktive Zentrum.'], ['nicht-kompetitiv', 'Der Hemmstoff bindet an anderer Stelle und verformt das Zentrum.']];
+/* Umsatzgeschwindigkeit gegen Substratkonzentration, drei Kurven zugleich (Modellwerte: Km = 1,5, kompetitiv 5-fach, nicht-kompetitiv 0,35-fache Höchstgeschwindigkeit) */
+const SAE = [['ohne Hemmstoff', '#6fe3b0', s => s / (1.5 + s)], ['kompetitiv', '#ffc94a', s => s / (7.5 + s)], ['nicht-kompetitiv', '#ff8a7a', s => 0.35 * s / (1.5 + s)]];
+class Saett {
+  constructor(host) {
+    this.seen = {}; this.s = 2; this.z = 2; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Diagramm: Umsatz eines Enzyms bei wachsender Menge Substrat, ohne Hemmstoff, mit kompetitivem und mit nicht-kompetitivem Hemmstoff'); panel(svg, W, H);
+    const X = this.X = s => 48 + s * 4.8, Y = this.Y = v => 206 - v * 160; for (let i = 1; i <= 4; i++) svg.append(ml(`M48 ${206 - i * 40}H288`, '#22305c', 1)); svg.append(ml('M48 34V206H292', '#c8d2ea', 1.6), tlab(48, 26, 'Umsatz pro Zeit', 'bt', 'start'), tlab(288, 224, 'Menge an Substrat', 'bt', 'end'));
+    this.v = ml('', '#fff', 1.2, 'stroke-dasharray:3 4;opacity:.6'); svg.append(this.v); this.L = SAE.map(([n, c]) => { const p = ml('', c, 3), d = sv('circle', { r: 5.5, fill: c, stroke: '#0d1630', 'stroke-width': 1.4 }), t = tlab(0, 0, n, 'bt', 'start'); t.style.fill = c; svg.append(p, d, t); return { p, d, t }; });
+    svg.append(tlab(210, 243, 'gleich viel Enzym, gleich viel Hemmstoff; Modellwerte', 'bt'));
+    benchRegler(host, 'Substrat', [2, 6, 10, 15, 20, 30, 40, 50], 2, v => ({ 2: 'sehr wenig', 50: 'sehr viel' })[v] || (v < 12 ? 'wenig' : v < 25 ? 'mittel' : 'viel'), v => { this.s = v; if (v === 50) this.seen.v = 1; }); this.set();
+  }
+  set() { const X = this.X, Y = this.Y, z = this.z; this.v.setAttribute('d', `M${X(z).toFixed(1)} 40V206`); SAE.forEach(([, , f], i) => { const o = this.L[i]; let d = ''; for (let s = 0; s <= z + 0.01; s += z / 50) d += (d ? 'L' : 'M') + X(s).toFixed(1) + ' ' + Y(f(s)).toFixed(1); o.p.setAttribute('d', d); o.d.setAttribute('cx', X(z).toFixed(1)); o.d.setAttribute('cy', Y(f(z)).toFixed(1)); }); let l = 999; [0, 1, 2].map(i => ({ i, y: Y(SAE[i][2](z)) })).sort((a, b) => b.y - a.y).forEach(q => { const y = Math.min(q.y + 4, l - 15); l = y; const o = this.L[q.i]; o.t.setAttribute('x', (X(z) + 10).toFixed(1)); o.t.setAttribute('y', y.toFixed(1)); }); }
+  fill() { this.all = 1; }
+  tick(dt) { this.z += (this.s - this.z) * Math.min(1, Math.min(dt || 0, 0.05) * 5); this.set(); }
+  destroy() { this.svg.remove(); }
+}
 class Enzym {
   constructor(host, o = {}) {
     this.seen = {}; this.o = o; this.k = o.k || 0; this.v = o.viel ? 1 : 0; this.r = 0; this.t = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Enzym mit aktivem Zentrum, in das ein Substrat passt. Ein kompetitiver Hemmstoff besetzt das Zentrum, ein nicht-kompetitiver bindet an anderer Stelle und verformt es'); panel(svg, W, H);
@@ -2610,9 +2632,9 @@ const COURSE = [
         { t: 'Der Hemmstoff ähnelt dem Substrat.', a: 0 }, { t: 'Der Hemmstoff besetzt das aktive Zentrum.', a: 0 }, { t: 'Der Hemmstoff bindet außerhalb des aktiven Zentrums.', a: 1 }, { t: 'Das aktive Zentrum wird verformt.', a: 1 }],
         ok: 'Beide Arten sind reversibel: Löst sich der Hemmstoff, arbeitet das Enzym wieder.' })) },
     { id: 'u2b', ref: 'Viel Substrat', pts: 4,
-      q: 'Gebt bei beiden Hemmungen viel Substrat zu. Bei welcher lässt sich die Hemmung dadurch weitgehend aufheben?',
-      scene: sc(Enzym, { menge: 1, k: 1 }),
-      ui: withHint('Stellt nacheinander beide Hemmungen ein, jeweils mit wenig und viel Substrat, und lest den Umsatz ab.', Task.mc({ gate: sn('k1v1', 'k2v1'), gateMsg: 'Zuerst beide Hemmungen mit viel Substrat ausprobieren.', opts: [{ t: 'bei der kompetitiven', ok: 1 }, { t: 'bei der nicht-kompetitiven', fb: 'Dort bleibt der Umsatz niedrig: Das Zentrum ist verformt, gleich wie viel Substrat da ist.' }, { t: 'bei keiner', fb: 'Vergleicht den Umsatz bei kompetitiver Hemmung mit wenig und mit viel Substrat.' }],
+      q: 'Gebt mit dem Regler immer mehr Substrat zu. Bei welcher lässt sich die Hemmung dadurch weitgehend aufheben?',
+      scene: sc(Saett),
+      ui: withHint('Welche der beiden unteren Kurven nähert sich bei viel Substrat der Kurve ohne Hemmstoff?', Task.mc({ gate: sn('v'), gateMsg: 'Schiebt zuerst den Regler bis „sehr viel“.', opts: [{ t: 'bei der kompetitiven', ok: 1 }, { t: 'bei der nicht-kompetitiven', fb: 'Dort bleibt der Umsatz niedrig: Das Zentrum ist verformt, gleich wie viel Substrat da ist.' }, { t: 'bei keiner', fb: 'Vergleicht den Umsatz bei kompetitiver Hemmung mit wenig und mit viel Substrat.' }],
         ok: 'Viele Substratmoleküle verdrängen den kompetitiven Hemmstoff aus dem aktiven Zentrum. Gegen ein verformtes Zentrum hilft das nicht.' })) },
     { id: 'u2e2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Die Zelle nutzt Hemmung zur Regelung. Das Bild zeigt eine Kette vom Stoff A zum Endprodukt C. Stellt den Verbrauch von C auf „gering“. Was geschieht?',

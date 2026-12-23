@@ -1561,6 +1561,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2533,7 +2540,7 @@ class Kreuz {
   constructor(host, o = {}) {
     this.seen = {}; const S = this.S = KS[o.sys || 'erbse']; this.p = [o.p1 || S.opts[0], o.p2 || S.opts[S.opts.length - 1]]; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Kreuzungsquadrat: am Rand die Keimzellen beider Eltern, in den vier Feldern die möglichen Erbanlagen der Nachkommen mit ihrem Erscheinungsbild'); panel(svg, W, H);
     this.rd = tlab(210, 28, S.name, 'bt2'); this.g = sv('g'); svg.append(this.rd, this.g);
-    if (!o.fix) [0, 1].forEach(j => benchChips(host, 'Elter ' + (j + 1), S.opts, this.p[j], v => v, v => { this.p[j] = v; this.note(); this.draw(); }));
+    if (!o.fix) [0, 1].forEach(j => benchRegler(host, 'Elter ' + (j + 1), S.opts, this.p[j], v => v, v => { this.p[j] = v; this.note(); this.draw(); }));
     this.note(); this.draw();
   }
   note() { this.seen[this.p[0] + 'x' + this.p[1]] = 1; this.seen[this.p[1] + 'x' + this.p[0]] = 1; }
@@ -2624,7 +2631,7 @@ const COURSE = [
     { id: 'e1b', ref: 'Spaltung', pts: 4,
       q: 'Kreuzt jetzt zwei mischerbige Pflanzen (Aa × Aa). In welchem Verhältnis stehen violette und weiße Nachkommen?',
       scene: sc(Kreuz, { sys: 'erbse', p1: 'AA', p2: 'aa' }),
-      ui: withHint('Stellt unter dem Bild für beide Eltern Aa ein und lest rechts die Zahlen ab.', Task.mc({ gate: sn('AaxAa'), gateMsg: 'Zuerst unter dem Bild für beide Eltern „Aa“ einstellen.', opts: [{ t: '3 : 1', ok: 1 }, { t: '1 : 1', fb: 'Zählt die vier Felder: Wie viele enthalten mindestens ein A?' }, { t: '1 : 2 : 1', fb: 'So verteilen sich die Genotypen AA, Aa, aa. Gefragt ist das Aussehen.' }],
+      ui: withHint('Stellt unter dem Bild für beide Eltern Aa ein und lest rechts die Zahlen ab.', Task.mc({ gate: sn('AaxAa'), gateMsg: 'Zuerst unter dem Bild beide Regler auf „Aa“ stellen.', opts: [{ t: '3 : 1', ok: 1 }, { t: '1 : 1', fb: 'Zählt die vier Felder: Wie viele enthalten mindestens ein A?' }, { t: '1 : 2 : 1', fb: 'So verteilen sich die Genotypen AA, Aa, aa. Gefragt ist das Aussehen.' }],
         ok: 'Drei von vier Feldern zeigen violett, eines weiß: <b>Spaltungsregel</b> (2. Mendelsche Regel). Das rezessive Merkmal taucht wieder auf.' })) },
     { id: 'e1c', ref: 'Rückkreuzung', pts: 5,
       q: 'Eine Erbse blüht violett. Ist sie AA oder Aa? Man kreuzt sie mit einer weißen Pflanze (aa). Welches Ergebnis beweist, dass sie mischerbig ist?',
@@ -2702,7 +2709,7 @@ const COURSE = [
     { id: 'e4a', ref: 'Wunderblume', pts: 4,
       q: 'Kreuzt zwei rosa blühende Wunderblumen (RW × RW). In welchem Verhältnis treten rot, rosa und weiß auf?',
       scene: sc(Kreuz, { sys: 'wunder', p1: 'RR', p2: 'WW' }),
-      ui: withHint('Stellt unter dem Bild für beide Eltern RW ein.', Task.mc({ gate: sn('RWxRW'), gateMsg: 'Zuerst unter dem Bild für beide Eltern „RW“ einstellen.', opts: [{ t: '1 : 2 : 1', ok: 1 }, { t: '3 : 1', fb: 'Hier lassen sich mischerbige Pflanzen von reinerbigen unterscheiden: Es gibt drei Phänotypen.' }, { t: '1 : 1 : 1', fb: 'Zählt die rosa Felder.' }],
+      ui: withHint('Stellt unter dem Bild für beide Eltern RW ein.', Task.mc({ gate: sn('RWxRW'), gateMsg: 'Zuerst unter dem Bild beide Regler auf „RW“ stellen.', opts: [{ t: '1 : 2 : 1', ok: 1 }, { t: '3 : 1', fb: 'Hier lassen sich mischerbige Pflanzen von reinerbigen unterscheiden: Es gibt drei Phänotypen.' }, { t: '1 : 1 : 1', fb: 'Zählt die rosa Felder.' }],
         ok: 'Bei unvollständiger Dominanz sieht man den Genotyp am Phänotyp: 1 RR, 2 RW, 1 WW.' })) },
     { id: 'e4e2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Für die Blutgruppen gibt es drei Allele: A, B und 0. Jeder Mensch trägt zwei davon. Stellt die Eltern A0 und B0 ein. Welche Blutgruppen können ihre Kinder haben?',

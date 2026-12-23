@@ -1561,6 +1561,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2504,7 +2511,7 @@ class Selekt {
     this.rd = tlab(210, 28, '', 'bt2'); this.z = [0, 1].map(() => sv('rect', { y: 52, height: 138, style: 'fill:rgba(255,90,90,.16)' })); this.c0 = ml('', '#8fa0c8', 1.6, 'stroke-dasharray:5 4'); this.c = sv('path', { style: 'fill:rgba(95,209,122,.28);stroke:#5fd17a;stroke-width:2.4' }); this.zt = [0, 1].map(() => tlab(0, 66, 'Nachteil', 'bt'));
     svg.append(this.rd, ...this.z, ml('M40 190H384M40 190V52', '#c8d2ea', 1.6), this.c0, this.c, ...this.zt, tlab(46, 208, 'klein', 'bt', 'start'), tlab(380, 208, 'groß', 'bt', 'end'), tlab(210, 208, 'Merkmal, zum Beispiel Körpergröße', 'bt'), tlab(28, 124, 'Anzahl', 'bt')); svg.lastChild.setAttribute('transform', 'rotate(-90 28 124)'); this.zt.forEach(t => t.setAttribute('style', 'fill:#ff9f9f'));
     this.l2 = tlab(210, 232, '', 'bt'); svg.append(this.l2);
-    if (!o.fix) { partChips(host, 'Selektion', SELT.map(s => s[1]), k => { this.k = k; this.p = 0; this.run = 0; }); const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Generationen', () => { if (this.run !== 1) { this.p = 0; this.run = 1; } }); benchBtn(row, 'Neu', () => { this.p = 0; this.run = 0; }); host.append(row); }
+    if (!o.fix) { partChips(host, 'Selektion', SELT.map(s => s[1]), k => { this.k = k; this.p = 0; this.run = 1; }); }
     this.tick(0);
   }
   fill() { this.all = 1; this.p = 1; }
@@ -2527,7 +2534,7 @@ class Drift {
     this.seen = {}; this.r = rnd(o.seed || 23); this.N = [10, 1000]; this.s = [[0.5], [0.5]]; this.k = o.k || 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Die Häufigkeit eines Allels über 30 Generationen in einer kleinen und einer großen Population. In der kleinen schwankt sie stark, in der großen kaum'); panel(svg, W, H);
     this.rd = tlab(210, 28, '', 'bt2'); svg.append(this.rd, ml('M62 60V172H392', '#c8d2ea', 1.6), ml('M62 116H392', '#55627f', 1, 'stroke-dasharray:3 4'), tlab(56, 64, '100 %', 'bt', 'end'), tlab(56, 120, '50 %', 'bt', 'end'), tlab(56, 176, '0 %', 'bt', 'end'), tlab(227, 190, 'Generationen (0 bis 30)', 'bt'), tlab(66, 54, 'Häufigkeit eines Allels', 'bt', 'start'));
     this.L = [ml('', '#ff8a4c', 2.6), ml('', '#5aa2ff', 2.6)]; this.l2 = tlab(210, 234, '', 'bt'); svg.append(...this.L, ml('M92 212H116', '#ff8a4c', 2.6), tlab(122, 216, 'klein: 10 Tiere', 'bt', 'start'), ml('M240 212H264', '#5aa2ff', 2.6), tlab(270, 216, 'groß: 1000 Tiere', 'bt', 'start'), this.l2);
-    if (!o.fix) { benchChips(host, 'Population', [0, 1], this.k, v => v ? 'groß' : 'klein', v => { this.k = v; this.draw(); }); const row = el('div', { class: 'sc-row' }); benchBtn(row, '10 Generationen', () => this.gen(10)); benchBtn(row, 'Neu', () => { this.s = [[0.5], [0.5]]; this.draw(); }); host.append(row); }
+    if (!o.fix) { const row = el('div', { class: 'sc-row' }); benchBtn(row, '10 Generationen weiter', () => { this.k = 1; this.gen(10); this.k = 0; this.gen(10); }); benchBtn(row, 'Neu starten', () => { this.s = [[0.5], [0.5]]; this.draw(); }); host.append(row); }
     if (o.voll) { this.k = 0; this.gen(30); this.k = 1; this.gen(30); this.k = o.k || 0; } this.draw();
   }
   gen(n) { const s = this.s[this.k], N = 2 * this.N[this.k]; for (let i = 0; i < n && s.length <= 30; i++) { const p = s[s.length - 1]; let c = 0; for (let j = 0; j < N; j++) if (this.r() < p) c++; s.push(c / N); } if (s.length > 20) this.seen[this.k ? 'g' : 'k'] = 1; this.draw(); }
@@ -2535,7 +2542,7 @@ class Drift {
   tick() {}
   draw() {
     this.L.forEach((l, i) => l.setAttribute('d', this.s[i].map((p, g) => (g ? 'L' : 'M') + (62 + g * 11) + ' ' + (172 - 112 * p).toFixed(1)).join(''))); const s = this.s[this.k], p = s[s.length - 1];
-    this.rd.textContent = 'Alleldrift: Der Zufall verändert die Allelhäufigkeit.'; this.l2.textContent = s.length < 2 ? 'Am Anfang haben beide Allele die Häufigkeit 50 %.' : p === 0 ? 'Das Allel ist aus der Population verschwunden.' : p === 1 ? 'Das andere Allel ist verschwunden: Häufigkeit 100 %.' : `Generation ${s.length - 1}: Häufigkeit ${Math.round(p * 100)} %`;
+    this.rd.textContent = 'Alleldrift: Der Zufall verändert die Allelhäufigkeit.'; this.l2.textContent = s.length < 2 ? 'Am Anfang haben beide Allele die Häufigkeit 50 %.' : `Generation ${s.length - 1}: klein ${Math.round(p * 100)} %, groß ${Math.round(this.s[1][this.s[1].length - 1] * 100)} %`;
   }
   destroy() { this.svg.remove(); }
 }
@@ -2636,14 +2643,14 @@ const COURSE = [
   title: 'Selektion verändert Populationen', sub: 'Station 2 · Drei Formen der Selektion', min: 11, acc: '#1c7ed6', acc2: '#dbeafe',
   steps: [
     { id: 'o2e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Die Kurve zeigt, wie häufig die Ausprägungen eines Merkmals in einer Population sind. In den roten Bereichen haben die Tiere einen Nachteil. Drückt bei „stabilisierend“ auf „Generationen“. Wie verändert sich die Kurve?',
+      q: 'Die Kurve zeigt, wie häufig die Ausprägungen eines Merkmals in einer Population sind. In den roten Bereichen haben die Tiere einen Nachteil. Tippt auf „stabilisierend“ und lasst die Generationen ablaufen. Wie verändert sich die Kurve?',
       scene: sc(Selekt),
-      ui: Task.mc({ gate: sn('m0'), gateMsg: 'Zuerst unter dem Bild „Generationen“ drücken und abwarten.', opts: [{ t: 'Sie wird schmaler und höher.', ok: 1 }, { t: 'Sie verschiebt sich nach rechts.', fb: 'Der Gipfel bleibt an seiner Stelle.' }, { t: 'Sie bekommt zwei Gipfel.', fb: 'Es bleibt bei einem Gipfel.' }],
+      ui: Task.mc({ gate: sn('m0'), gateMsg: 'Tippt zuerst unter dem Bild auf „stabilisierend“ und wartet kurz.', opts: [{ t: 'Sie wird schmaler und höher.', ok: 1 }, { t: 'Sie verschiebt sich nach rechts.', fb: 'Der Gipfel bleibt an seiner Stelle.' }, { t: 'Sie bekommt zwei Gipfel.', fb: 'Es bleibt bei einem Gipfel.' }],
         ok: 'Die Ränder haben einen Nachteil: Extreme Ausprägungen werden seltener, der Mittelwert bleibt.' }) },
     { id: 'o2a', ref: 'Drei Formen', pts: 4,
       q: 'Lasst auch die beiden anderen Formen laufen. Welche Tiere sind jeweils im Vorteil?',
       scene: sc(Selekt),
-      ui: withHint('Wählt unter dem Bild die Form und drückt „Generationen“. Im Vorteil sind die Tiere außerhalb der roten Bereiche.', Task.match({ heads: ['Selektion', 'im Vorteil'], pairs: [['stabilisierend', 'Tiere mit mittlerer Ausprägung'], ['gerichtet', 'Tiere an einem Rand der Verteilung'], ['disruptiv', 'Tiere an beiden Rändern der Verteilung']],
+      ui: withHint('Tippt die Formen unter dem Bild an und wartet, bis die Kurve steht. Im Vorteil sind die Tiere außerhalb der roten Bereiche.', Task.match({ heads: ['Selektion', 'im Vorteil'], pairs: [['stabilisierend', 'Tiere mit mittlerer Ausprägung'], ['gerichtet', 'Tiere an einem Rand der Verteilung'], ['disruptiv', 'Tiere an beiden Rändern der Verteilung']],
         ok: 'Die gerichtete Selektion heißt auch transformierend: Sie verschiebt den Mittelwert.' })) },
     { id: 'o2b', ref: 'Beispiele', pts: 5,
       q: 'Ordnet jedem Beispiel die Selektionsform zu.',
@@ -2667,9 +2674,9 @@ const COURSE = [
   title: 'Zufall und Trennung', sub: 'Station 3 · Alleldrift und Artbildung', min: 12, acc: '#7048e8', acc2: '#e5dbff',
   steps: [
     { id: 'o3e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Welche Tiere zufällig Nachkommen haben, verändert die Allelhäufigkeit auch ohne Selektion. Lasst in der kleinen und in der großen Population je 30 Generationen ablaufen. In welcher schwankt die Häufigkeit stärker?',
+      q: 'Welche Tiere zufällig Nachkommen haben, verändert die Allelhäufigkeit auch ohne Selektion. Lasst 30 Generationen ablaufen und vergleicht die kleine mit der großen Population. In welcher schwankt die Häufigkeit stärker?',
       scene: sc(Drift),
-      ui: Task.mc({ gate: sn('k', 'g'), gateMsg: 'Zuerst für „klein“ und für „groß“ je dreimal „10 Generationen“ drücken.', opts: [{ t: 'in der kleinen', ok: 1 }, { t: 'in der großen', fb: 'Vergleicht die orange und die blaue Linie.' }, { t: 'in beiden gleich', fb: 'Die blaue Linie bleibt nahe bei 50 %.' }],
+      ui: Task.mc({ gate: sn('k', 'g'), gateMsg: 'Drückt zuerst dreimal „10 Generationen weiter“.', opts: [{ t: 'in der kleinen', ok: 1 }, { t: 'in der großen', fb: 'Vergleicht die orange und die blaue Linie.' }, { t: 'in beiden gleich', fb: 'Die blaue Linie bleibt nahe bei 50 %.' }],
         ok: 'Diese zufällige Veränderung heißt <b>Alleldrift</b>. Je kleiner die Population, desto stärker wirkt der Zufall.' }) },
     { id: 'o3a', ref: 'Drift', pts: 4,
       q: 'Was trifft auf die Alleldrift zu? Wählt alle richtigen Aussagen.',
