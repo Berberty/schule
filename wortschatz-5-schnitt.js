@@ -1,3 +1,69 @@
+/* HAND – anatomische Hand für Scherenschnitt- und Papierfiguren (eigene Konstruktion, Religion-Chat 23.12.2026, von Norbert freigegeben).
+   Handteller, Daumenballen, vier Finger aus je drei Gliedern, Daumen mit nach außen gebogenem Endglied.
+   Grundlage: Handgelenk im Ursprung, Finger nach +x, Daumen auf der Seite −y. Eine Quelle für SVG und Canvas, ohne Abhängigkeiten.
+
+   Haltung:  offen: 0 locker gekrümmt … 1 geöffnet … 1.5 gespreizt (stufenlos, also auch bewegt)
+             zu: true  geschlossen, hält etwas (Stab, Seil, Krug, andere Hand)
+   Lage:     x, y Handgelenk · winkel in Grad = Richtung des Unterarms · laenge vom Handgelenk zur Fingerspitze (bei zu: gleicher Maßstab)
+             spiegel: true  Daumen auf der anderen Seite
+   Farben:   farbe Fläche · fuge feine Linien zwischen den Fingern der geschlossenen Hand (nur bei zu)
+
+   HAND.svg({ x, y, winkel, laenge, offen, zu, spiegel, farbe, fuge })  → Zeichenkette <g>…</g>
+   HAND.canvas(ctx, { … dieselben Angaben … })
+   HAND.pfade(offen, zu)  → { flaeche, fugen }  nur die Pfade, in Grundmaßen (Länge HAND.L) */
+const HAND = (() => {
+  const L = 31, mix = (a, b, t) => a + (b - a) * t, z = v => +v.toFixed(2);
+  /* je Finger: Grundgelenk x, y · Gliederlängen · Winkel locker · Winkel offen */
+  const FI = [
+    [13.4, -4.5, [6.6, 4.7, 3.6], [.12, .3, .44], [-.24, -.17, -.1]],
+    [14.4, -1.4, [7.4, 5.3, 3.9], [.13, .35, .52], [-.05, -.02, .03]],
+    [13.7, 1.8, [6.8, 4.9, 3.6], [.15, .42, .64], [.13, .17, .23]],
+    [12, 4.6, [5.1, 3.5, 2.9], [.2, .54, .82], [.36, .4, .47]]];
+  function glied(x1, y1, r1, x2, y2, r2) {
+    const a = Math.atan2(y2 - y1, x2 - x1), s = Math.sin(a), c = Math.cos(a);
+    return `M${z(x1 - s * r1)} ${z(y1 + c * r1)}A${z(r1)} ${z(r1)} 0 0 1 ${z(x1 + s * r1)} ${z(y1 - c * r1)}L${z(x2 + s * r2)} ${z(y2 - c * r2)}A${z(r2)} ${z(r2)} 0 0 1 ${z(x2 - s * r2)} ${z(y2 + c * r2)}Z`;
+  }
+  function kette(x, y, len, win, r0, r1) {
+    let d = ''; const n = len.length;
+    for (let i = 0; i < n; i++) {
+      const X = x + Math.cos(win[i]) * len[i], Y = y + Math.sin(win[i]) * len[i];
+      d += glied(x, y, mix(r0, r1, i / n), X, Y, mix(r0, r1, (i + 1) / n)); x = X; y = Y;
+    }
+    return d;
+  }
+  const kreis = (x, y, r) => `M${z(x - r)} ${y}A${r} ${r} 0 0 1 ${z(x + r)} ${y}A${r} ${r} 0 0 1 ${z(x - r)} ${y}Z`;
+  function pfade(offen = 0, zu = false) {
+    let d = `M-7 -3.7C-3 -3.8 -1 -4.8 2 -6C6 -7.4 10 -7 13.6 -6.6L${zu ? 12 : 15.4} 0L12.4 6.6C8 7.4 3 6.2 0 4.6C-3 3.7 -5 3.7 -7 3.7Z`;
+    if (zu) {
+      for (const [x, y, r] of [[12.6, -4, 3.3], [13.8, -.8, 3.4], [13.3, 2.5, 3.2], [11.6, 5.2, 2.8]]) d += kreis(x, y, r);
+      d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 3.1, 2);
+      return { flaeche: d, fugen: [-2.4, .9, 4].map(y => `M${z(16.2 - Math.abs(y) * .35)} ${y}L9.6 ${z(y * .9)}`).join('') };
+    }
+    const o = Math.max(0, Math.min(1.5, offen)), e = Math.min(1, o), w = Math.max(0, o - 1);
+    FI.forEach(([x, y, len, a, b], k) => {
+      const s = w * (k - 1.35) * .16;
+      d += kette(x, y, len, a.map((v, m) => mix(v, b[m], e) + s), k === 3 ? 2.1 : 2.4, k === 3 ? 1.35 : 1.55);
+    });
+    const s = w * .3;
+    d += kette(2.7, -1.9, [4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], 3.9, 1.65);
+    return { flaeche: d, fugen: '' };
+  }
+  const V = { x: 0, y: 0, winkel: 0, laenge: 27, offen: 0, zu: false, spiegel: false, farbe: '#1a1430', fuge: 'rgba(255,240,214,.4)' };
+  function svg(o) {
+    const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
+    return `<g transform="translate(${z(q.x)} ${z(q.y)}) rotate(${z(q.winkel)}) scale(${+k.toFixed(4)} ${+(q.spiegel ? -k : k).toFixed(4)})"><path d="${p.flaeche}" fill="${q.farbe}"/>` +
+      (p.fugen ? `<path d="${p.fugen}" fill="none" stroke="${q.fuge}" stroke-width=".8" stroke-linecap="round"/>` : '') + '</g>';
+  }
+  function canvas(c, o) {
+    const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
+    c.save(); c.translate(q.x, q.y); c.rotate(q.winkel * Math.PI / 180); c.scale(k, q.spiegel ? -k : k);
+    c.fillStyle = q.farbe; c.fill(new Path2D(p.flaeche));
+    if (p.fugen) { c.strokeStyle = q.fuge; c.lineWidth = .8; c.lineCap = 'round'; c.stroke(new Path2D(p.fugen)); }
+    c.restore();
+  }
+  return { L, pfade, svg, canvas };
+})();
+
 /* ===================== SCHNITT: bewegte Scherenschnitte für Vokabeln =====================
    Alles selbst gezeichnet. Eine Szene ist eine reine Funktion der Zeit: zeichne(t) → SVG-Text (t in Sekunden).
    Bühne 360 × 220, Boden y = 192. Tinte schwarz, Papier creme, genau EINE Akzentfarbe zeigt das, was das Wort bedeutet.
@@ -34,6 +100,14 @@ const SCHNITT = (() => {
   /* Gelenke beugen nur in eine Richtung: Ellbogen nach vorn (Unterarm >= Oberarm), Knie nach hinten (Unterschenkel <= Oberschenkel).
      Steht eine Haltung verkehrt herum, wird das Gelenk an der Linie Schulter–Hand (Hüfte–Fuß) gespiegelt; Hand und Fuß bleiben, wo sie sind. */
   const gelenk = (w, l1, l2, s) => { const roh = (w[1] - w[0]) * s >= 0 ? w : (() => { const a = rad(w[0]), b = rad(w[1]), q = Math.atan2(l1 * Math.sin(a) + l2 * Math.sin(b), l1 * Math.cos(a) + l2 * Math.cos(b)) * 360 / Math.PI; let u = [q - w[0], q - w[1]]; const n = Math.round((u[0] - w[0]) / 360) * 360; return [u[0] - n, u[1] - n]; })(); if (typeof POSEN !== 'undefined') POSEN.push([s > 0 ? 'arm' : 'bein', roh[0], roh[1], w[0], w[1]]); return roh; };
+  /* Hände: gemeinsamer Baustein HAND (gemeinsam/hand/hand.js, vor dieser Datei laden). mensch() setzt je Hand eine Marke <h-…/>, bild() löst sie auf.
+     Haltung von selbst: hängender Arm locker, gehobener Arm geöffnet; fragt eine Szene nach m.hand (oder m.hand2), hält diese Hand etwas und ist geschlossen.
+     Von Hand: hv (vorderer Arm) / hh (hinterer Arm) = 'zu', 'frei' (Haltung von selbst, auch wenn die Szene nach m.hand fragt) oder 0 … 1.5 (Maß wie HAND: offen). */
+  const EINFACH = { flaeche: 'M-3 -4L8 -7Q16 -6 18 0Q16 6 8 7L-3 4Z', fugen: '' }; /* nur falls hand.js fehlt */
+  const HANDL = .94, HD = []; let HN = 0;
+  const handmarke = h => { HD[HN = (HN + 1) % 4000] = h; return `<h-${HN}/>`; };
+  const handform = (w, vor) => { if (vor != null) return vor; const [a, b] = w, m = (a + b) / 2, v = m < 35 ? 0 : m < 100 ? (m - 35) / 65 : 1 + Math.min(.4, (m - 100) / 130); return b - a > 65 ? Math.min(.35, v) : v; };
+  const haende = s => { const D = {}; s = s.replace(/<h-(\d+)\/>/g, (_, i) => { const h = HD[i], f = h.vor === 'frei' ? h.offen : h.vor != null ? h.vor : h.zu ? 'zu' : h.offen, zu = f === 'zu', o = zu ? 0 : Math.round(f * 10) / 10, id = 'hd' + (zu ? 'z' : Math.round(o * 10)); D[id] = D[id] || (typeof HAND === 'undefined' ? EINFACH : HAND.pfade(o, zu)); const q = h.l / 31; return `<g transform="translate(${r1(h.x)} ${r1(h.y)}) rotate(${r1(h.a)}) scale(${q.toFixed(3)} ${(h.f > 0 ? q : -q).toFixed(3)})"><use href="#${id}"/><use href="#${id}" stroke="none"/>${zu && !h.rand ? `<use href="#${id}f" stroke="${P}" stroke-opacity=".55" stroke-width="1" fill="none"/>` : ''}</g>`; }); const k = Object.keys(D); return (k.length ? '<defs>' + k.map(i => `<path id="${i}" d="${D[i].flaeche}"/>` + (D[i].fugen ? `<path id="${i}f" d="${D[i].fugen}"/>` : '')).join('') + '</defs>' : '') + s; };
   function mensch(o) {
     const g = o.g || 15, f = o.blick || 1, bv = o.bv || [6, 0], bh = o.bh || [-6, -4], av = o.av || [8, 18], ah = o.ah || [-8, 6], rumpf = o.rumpf || 0, q = o.f || I, E = o.teil || {};
     const dir = a => [Math.sin(rad(a)), Math.cos(rad(a))], bein = o.kind === false ? 1.95 : 1.75;
@@ -50,11 +124,13 @@ const SCHNITT = (() => {
     const K = p => { const x = p[0] * gr * g, y = p[1] * gr * g; return [kc[0] + x * Math.cos(hn) - y * Math.sin(hn), kc[1] - .08 * g + x * Math.sin(hn) + y * Math.cos(hn)]; };
     S.push(pd(nk, [kc[0] - .05 * g, kc[1] + .3 * g], [[-.2, .26, .26], [1.1, .22, .22]])); add(KOPF.map(K), E.kopf); (HAAR[o.haar || 'kurz'] || []).forEach(h => add(h.map(K), E.haar || E.kopf));
     if (o.muetze) S.push(form([[-.5, -.2], [-.44, -.62], [0, -.86], [.36, -.6], [.46, -.26], [0, -.34]].map(K).map(T), o.muetze));
-    const arm = (w0, v) => { const w = gelenk(w0, 1.42, 1.65, 1), a = dir(w[0]), b = dir(w[1]), sh = R(v, 2.35), el = [sh[0] + a[0] * 1.42 * g, sh[1] + a[1] * 1.42 * g], wr = [el[0] + b[0] * 1.25 * g, el[1] + b[1] * 1.25 * g], hd = [wr[0] + b[0] * .55 * g, wr[1] + b[1] * .55 * g]; return { hd: T([wr[0] + b[0] * .4 * g, wr[1] + b[1] * .4 * g]), svg: pd(sh, el, [[-.12, .2, .22], [.3, .23, .23], [1.04, .17, .17]], E.jacke) + pd(el, wr, [[-.06, .17, .17], [.3, .17, .17], [1.02, .1, .1]], E.jacke) + pd(wr, hd, E.hand ? [[-.1, .13, .13], [.45, .22, .2], [.9, .13, .12], [1, .03, .03]] : [[-.1, .1, .1], [.45, .15, .14], [.9, .08, .07], [1, .02, .02]], E.hand) }; };
-    const A2 = arm(ah, -.05), A1 = arm(av, .06);
+    const arm = (w0, v, vor) => { const w = gelenk(w0, 1.42, 1.65, 1), a = dir(w[0]), b = dir(w[1]), sh = R(v, 2.35), el = [sh[0] + a[0] * 1.42 * g, sh[1] + a[1] * 1.42 * g], wr = [el[0] + b[0] * 1.25 * g, el[1] + b[1] * 1.25 * g], W0 = T(wr), h = { x: W0[0], y: W0[1], a: Math.atan2(b[1], f * b[0]) * 180 / Math.PI, l: HANDL * g, f, vor, zu: false, offen: handform(w) };
+      const s = pd(sh, el, [[-.12, .2, .22], [.3, .23, .23], [1.04, .17, .17]], E.jacke) + pd(el, wr, [[-.06, .17, .17], [.3, .17, .17], [1.02, .11, .11]], E.jacke), m = E.hand ? [`<g fill="${E.hand}">`, '</g>'] : ['', ''];
+      return { h, hd: T([wr[0] + b[0] * .4 * g, wr[1] + b[1] * .4 * g]), svg: s + m[0] + handmarke(h) + m[1] }; };
+    const A2 = arm(ah, -.05, o.hh), A1 = arm(av, .06, o.hv);
     /* der vordere Arm bekommt eine schmale Schnittkante aus Papier, damit er vor dem Körper lesbar bleibt */
     const svg = `<g fill="${q}">${A2.svg}${o.hinten || ''}${S.join('')}${o.mitte || ''}<g stroke="${P}" stroke-width="2.4" stroke-linejoin="round">${A1.svg}</g>${A1.svg}</g>`;
-    return { svg, hand: A1.hd, hand2: A2.hd, ruecken: T(R(-.5, 1.7)), schulter: T(R(0, 2.4)), kopf: T(kc), huefte: T([0, 0]), bauch: T(R(.4, 1)) };
+    return { svg, get hand() { A1.h.zu = true; return A1.hd; }, get hand2() { A2.h.zu = true; return A2.hd; }, ruecken: T(R(-.5, 1.7)), schulter: T(R(0, 2.4)), kopf: T(kc), huefte: T([0, 0]), bauch: T(R(.4, 1)) };
   }
   /* Schrittfolge: ph = zurückgelegter Weg / Schrittlänge */
   const gang = (ph, w = 1) => { const a = Math.sin(ph * Math.PI), c = Math.cos(ph * Math.PI); return { bv: [24 * a * w, 24 * a * w - 26 * w * Math.max(0, c)], bh: [-24 * a * w, -24 * a * w - 26 * w * Math.max(0, -c)], av: [-20 * a * w, -20 * a * w + 18], ah: [20 * a * w, 20 * a * w + 18] }; };
@@ -68,7 +144,9 @@ const SCHNITT = (() => {
   const baum = (x, y, h) => { let o = pf(`M${x - 6} ${y}Q${x - 1} ${y - h * .3} ${x - 3} ${y - h * .6}L${x + 3} ${y - h * .6}Q${x + 2} ${y - h * .3} ${x + 7} ${y}Z`); for (let i = 0; i < 15; i++) { const a = i * 2.4, r = Math.sqrt(i / 15) * h * .28; o += kreis(x + Math.cos(a) * r * 1.1, y - h * .72 + Math.sin(a) * r * .85, h * .115); } return o; };
   /* ---------- Rahmen und Spieler ---------- */
   const rahmen = (() => { let c = null; return () => { if (c) return c; const m = 9, nx = 28, ny = 17, x1 = W - m, y1 = H - m; let d = `M${m} ${m}`; const kante = (ax, ay, bx, by, n) => { const r = Math.hypot(bx - ax, by - ay) / n / 2; for (let i = 1; i <= n; i++) d += `A${r1(r)} ${r1(r)} 0 0 1 ${r1(ax + (bx - ax) * i / n)} ${r1(ay + (by - ay) * i / n)}`; }; kante(m, m, x1, m, nx); kante(x1, m, x1, y1, ny); kante(x1, y1, m, y1, nx); kante(m, y1, m, m, ny); c = pf(`M0 0H${W}V${H}H0Z` + d + 'Z', I, ' fill-rule="evenodd"'); let l = ''; for (let i = 0; i < nx; i++) { const x = m + (i + .5) * (W - 2 * m) / nx; l += kreis(x, 3.8, 1.1, P) + kreis(x, H - 3.8, 1.1, P); } return c += l; }; })();
-  const bild = (sz, t) => `<rect width="${W}" height="${H}" fill="${P}"/><g fill="${I}">${sz.zeichne(t)}</g>${rahmen()}`;
+  /* Ausschnitt-Kennungen (clipPath) je Bild eindeutig machen */
+  let nr = 0; const eigen = s => { if (!s.includes('clipPath')) return s; const n = ++nr; return s.replace(/(id="|url\(#)([a-z]+)/g, `$1$2${n}`); };
+  const bild = (sz, t) => `<rect width="${W}" height="${H}" fill="${P}"/><g fill="${I}">${haende(eigen(sz.zeichne(t)))}</g>${rahmen()}`;
   let lauf = null;
 /* Szene darf Haltepunkte tragen (aus dem Latein-Chat übernommen): halt: [{ t, x, y, r, alt }] – sie wartet dort, der Tipp auf das Rote löst die Handlung aus. CSS .schnitt-ziel nötig. */
   function spieler(host, sz, o = {}) {
@@ -379,7 +457,7 @@ Object.assign(SZENEN, {
   door: { dauer: 7, zeichne(t) { const zu = k(t, 3.4, 0, 4.4, 1), x = 226, w = 66, h = 124, c = wer(t, [.8, 60, 2.6, 176, 4.6, 176, 5.8, 108], { g: 17, haar: 'zopf', kleid: 'rock', rumpf: t < 4.4 ? 12 : 0, av: k(t, 2.4, [8, 18], 3, [84, 92], 4.4, [84, 92], 4.8, [8, 18]) }), b = w * (.22 + .78 * zu), sch = 13 * (1 - zu);
       return flur() + kasten(x - 6, B - h - 6, w + 12, h + 6) + kasten(x, B - h, w, h, P) + (zu < 1 ? baum(x + 42, B, 90) + kasten(x, B - 3, w, 3) : '') + `<path d="M${x} ${B - h}L${x + b} ${B - h - sch}V${B + sch * .7}L${x} ${B}Z" fill="${ROT}"/>` + (zu > .3 ? [[.14, .1], [.14, .54]].map(([a, d]) => `<path d="M${x + b * a} ${B - h * (1 - d)}h${b * .72}v${h * .34}h${-b * .72}Z" fill="none" stroke="${P}" stroke-width="2"/>`).join('') : '') + kreis(x + b * .86, B - h * .47, 4, zu > .5 ? P : I) + c.svg + (t < 4.2 ? [...Array(9)].map((_, i) => { const u = (t * .55 + i * .113) % 1, a = x + 40 - 230 * u, y = 70 + (i * 37 % 100) + 14 * sin(u * 8 + i); return setz(a, y, form([[0, 0], [6, -4], [13, 0], [6, 4]]), { dreh: u * 500 + i * 50 }); }).join('') + [0, 1, 2].map(i => linie(`M${200 - ((t * 120 + i * 60) % 160)} ${60 + i * 34}q-14 -7 -26 0t-26 0`, 1.8)).join('') : [...Array(6)].map((_, i) => form([[30 + i * 32, B - 2], [36 + i * 32, B - 6], [43 + i * 32, B - 1], [36 + i * 32, B]])).join('')); } },
   /* Ein Tisch (rot) wird hingestellt, die Schlüssel landen darauf – später werden sie überall gesucht */
-  table: { dauer: 8, zeichne(t) { const r = k(t, 0, 0, .8, 1), such = t > 3, a = wer(t, [.6, 30, 2, 130, 2.6, 130, 3.4, -60], { haar: 'kurz', g: 17, av: k(t, 1.8, [8, 18], 2.1, [70, 80], 2.5, [70, 80], 2.8, [8, 18]) }), b = wer(t, [3.6, -40, 5, 96, 6.4, 96, 6.8, 128], { haar: 'kurz', g: 17, blick: t > 5.2 && t < 5.8 ? -1 : 1, rumpf: k(t, 5, 0, 5.3, 34, 6.1, 34, 6.4, 0), av: t > 6.8 ? [84, 100] : t > 5 && t < 6.1 ? [40 + 20 * sin(t * 8), 60] : [8, 18] }), H = t < 3 ? a.hand : b.hand, y = t < 2.2 ? H[1] + 6 : t > 7 ? H[1] - 8 : B - 60, x = t < 2.2 ? H[0] : t > 7 ? H[0] + 4 : 176;
+  table: { dauer: 8, zeichne(t) { const r = k(t, 0, 0, .8, 1), such = t > 3, a = wer(t, [.6, 30, 2, 130, 2.6, 130, 3.4, -60], { haar: 'kurz', hv: t < 2.2 ? 'zu' : 'frei', g: 17, av: k(t, 1.8, [8, 18], 2.1, [70, 80], 2.5, [70, 80], 2.8, [8, 18]) }), b = wer(t, [3.6, -40, 5, 96, 6.4, 96, 6.8, 128], { haar: 'kurz', hv: t > 6.6 ? 'zu' : 'frei', g: 17, blick: t > 5.2 && t < 5.8 ? -1 : 1, rumpf: k(t, 5, 0, 5.3, 34, 6.1, 34, 6.4, 0), av: t > 6.8 ? [84, 100] : t > 5 && t < 6.1 ? [40 + 20 * sin(t * 8), 60] : [8, 18] }), H = t < 3 ? a.hand : b.hand, y = t < 2.2 ? H[1] + 6 : t > 7 ? H[1] - 8 : B - 60, x = t < 2.2 ? H[0] : t > 7 ? H[0] + 4 : 176;
       return flur() + setz(0, -60 * (1 - r), D.tisch(212, 150, 56, ROT)) + (t < 3.5 ? a.svg : b.svg) + D.schluessel(x, y, 1.6, I, t < 2.2 ? 80 : 0) + (such && t > 3.8 && t < 6.4 ? D.blase(b.kopf[0] + 26, 34, 18, 15, b.kopf[0] + 6, b.kopf[1] - 14, D.text(0, 9, '?', 24), 1) : '') + (t > 7 ? [0, 1, 2, 3, 4].map(i => { const a = -PI * (.1 + i * .2); return linie(`M${x + cos(a) * 24} ${y + sin(a) * 18}l${cos(a) * 9} ${sin(a) * 9}`, 2.4); }).join('') : ''); } },
   /* Das Kind will sich setzen, auf dem Stuhl (rot) schläft die Katze; also auf den Boden */
   chair: { dauer: 7.5, zeichne(t) { const bo = t > 5.2, x = 226, st = setz(x, B, kasten(-30, -58, 60, 7, ROT, 2) + kasten(-28, -52, 6, 52, ROT) + kasten(22, -52, 6, 52, ROT) + kasten(24, -126, 7, 126, ROT, 2) + kasten(20, -122, 8, 10, ROT) + kasten(20, -104, 8, 10, ROT)), kz = D.katze(x - 4, B - 58, { liegt: 1, k: 1.1, zu: 1, wedel: t * 1.500, blick: -1 }), c = bo ? mensch({ x: k(t, 5.2, 160, 5.6, 150), y: B, huefte: B - 13, g: 16, haar: 'kurz', bv: [104, 30], bh: [98, 24], av: [40, 80], blick: -1 }) : wer(t, [0, 20, 1.8, 158], { haar: 'kurz', rumpf: k(t, 2, 0, 2.6, 24, 4.4, 24, 5, 0), av: k(t, 2.2, [8, 18], 2.8, [46, 70], 4.4, [46, 70], 5, [8, 18]) });
@@ -441,7 +519,7 @@ Object.assign(SZENEN, {
       const m = mensch({ x: X - 12, y: 0, huefte: B - 66, g: 15, haar: 'zopf', bv: [0, 0], bh: [0, 0], rumpf: 22, kopf: -12, av: [58, 80], ah: [54, 76] });
       return boden() + [0, 1, 2, 3].map(i => { const q = 80 + i * 210 - w * .8; return q > -60 && q < 420 && i < 3 ? baum(q, B, 58 + i * 8) : ''; }).join('') + (850 - w < 420 ? D.schule(930 - w, B, 1.05) : '') + bei(-1) + `<g clip-path="none">${m.svg.replace(/^/, '')}</g>` + D.rad(X - 32, Y, 17, a, ROT) + D.rad(X + 38, Y, 17, a, ROT) + linie(`M${X - 32} ${Y}L${X - 14} ${Y - 32}L${X + 26} ${Y - 34}L${X + 4} ${Y}L${X - 32} ${Y}M${X + 4} ${Y}L${X - 16} ${Y - 38}M${X + 38} ${Y}L${X + 25} ${Y - 46}q8 -4 14 2`, 4, ROT) + linie(`M${X - 26} ${Y - 40}h20`, 6, ROT) + bei(1) + (t > 3.4 && t < 4.4 ? [0, 1].map(i => linie(`M${X + 48 + i * 8} ${Y - 58 - i * 5}q5 6 0 13`, 2.4)).join('') : ''); } },
   /* Kopfhörer auf, die Töne (rot) kommen, erst wippt der Fuß, dann der ganze Kerl */
-  music: { dauer: 7, zeichne(t) { const an = k(t, 1.4, 0, 2, 1), s = sin(t * 7) * an, ta = teil(t, 3.4, 4), c = wer(t, 180, { g: 18, haar: 'locken', kopf: 12 * s, rumpf: 6 * s * ta, y: B - 7 * ta * Math.abs(sin(t * 7)), bv: [6 + 24 * ta * Math.max(0, s), -14 * ta * Math.max(0, s)], bh: [-6, -4], av: k(t, .2, [40, 70], 1, [110, 200], 1.5, [110, 200], 2.1, [30 + 40 * ta * s, 90 + 40 * ta * s]), ah: [-10 - 40 * ta * s, 30 + 40 * ta * s] }), K = c.kopf, g = t < 1.2 ? [c.hand[0], c.hand[1] - 14] : [K[0] - 2, K[1]];
+  music: { dauer: 7, zeichne(t) { const an = k(t, 1.4, 0, 2, 1), s = sin(t * 7) * an, ta = teil(t, 3.4, 4), c = wer(t, 180, { hv: t < 1.4 ? 'zu' : 'frei', g: 18, haar: 'locken', kopf: 12 * s, rumpf: 6 * s * ta, y: B - 7 * ta * Math.abs(sin(t * 7)), bv: [6 + 24 * ta * Math.max(0, s), -14 * ta * Math.max(0, s)], bh: [-6, -4], av: k(t, .2, [40, 70], 1, [110, 200], 1.5, [110, 200], 2.1, [30 + 40 * ta * s, 90 + 40 * ta * s]), ah: [-10 - 40 * ta * s, 30 + 40 * ta * s] }), K = c.kopf, g = t < 1.2 ? [c.hand[0], c.hand[1] - 14] : [K[0] - 2, K[1]];
       return flur() + c.svg + (t < 1.2 ? linie(`M${g[0] - 15} ${g[1] + 4}Q${g[0] - 16} ${g[1] - 24} ${g[0]} ${g[1] - 24}T${g[0] + 15} ${g[1] + 4}`, 4.500, ROT) + [-1, 1].map(v => `<ellipse cx="${g[0] + v * 14}" cy="${g[1] + 7}" rx="7" ry="10" fill="${ROT}"/>`).join('') : linie(`M${g[0] - 2} ${g[1]}Q${g[0] - 9} ${g[1] - 26} ${g[0] + 7} ${g[1] - 20}`, 5, ROT) + `<ellipse cx="${g[0] - 2}" cy="${g[1] + 3}" rx="8" ry="10" fill="${ROT}"/>`) + (an > .5 ? noten(204, 64, t, ROT) + noten(152, 64, t + .5, ROT, -1) : '') + (an > .5 ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => { const h = 6 + 26 * Math.abs(sin(t * 6 + i * 1.7)); return kasten(i < 6 ? 20 + i * 14 : 262 + (i - 6) * 14, B - h, 9, h, ROT); }).join('') : ''); } },
   /* Im Bett mit Buch (rot): Seite für Seite, das Licht bleibt an, bis die Augen zufallen */
   read: { dauer: 7.5, zeichne(t) { const aus = t > 6.2, c = mensch({ x: 96, y: 0, huefte: B - 40, g: 16, haar: 'zopf', kleid: 'rock', bv: [90, 88], bh: [86, 84], rumpf: -14, kopf: k(t, 0, 22, 5.4, 22, 6.2, 44), av: k(t, 5.6, [54, 96], 6.2, [40, 66]), ah: [48, 90] }), H = c.hand, s = (t * .7) % 1;
@@ -562,4 +640,4 @@ Object.assign(SZENEN, {
 
 })();
 /* Tippstellen (halt.py) */
-Object.entries({"schoolbag":{"t":0,"x":184,"y":172,"r":30},"window":{"t":0,"x":244,"y":142,"r":30},"hungry":{"t":1.6,"x":172,"y":58,"r":30},"tomorrow":{"t":5.4,"x":28,"y":178,"r":30},"raining":{"t":1.6,"x":136,"y":148,"r":30},"fly":{"t":0,"x":46,"y":58,"r":30},"mum":{"t":1.6,"x":274,"y":154,"r":30},"dad":{"t":0,"x":124,"y":46,"r":30},"sister":{"t":1.4,"x":244,"y":148,"r":30},"brother":{"t":0,"x":208,"y":148,"r":30},"grandma":{"t":2,"x":304,"y":154,"r":30},"grandpa":{"t":0,"x":148,"y":124,"r":30},"friend":{"t":1.6,"x":280,"y":142,"r":30},"name":{"t":4.2,"x":166,"y":52,"r":30},"old":{"t":0,"x":106,"y":100,"r":30},"birthday":{"t":0,"x":190,"y":124,"r":30},"teacher":{"t":0,"x":94,"y":148,"r":30},"pencil":{"t":3.8,"x":118,"y":124,"r":30},"ruler":{"t":3.4,"x":76,"y":190,"r":30},"book":{"t":2,"x":202,"y":124,"r":30},"homework":{"t":1.8,"x":190,"y":106,"r":30},"break":{"t":0,"x":262,"y":40,"r":30},"board":{"t":0,"x":118,"y":112,"r":30},"classroom":{"t":0,"x":328,"y":178,"r":30},"easy":{"t":2.6,"x":274,"y":82,"r":30},"breakfast":{"t":2.2,"x":196,"y":124,"r":30},"bread":{"t":0,"x":226,"y":118,"r":30},"milk":{"t":0,"x":250,"y":118,"r":30},"cheese":{"t":0,"x":244,"y":166,"r":30},"apple":{"t":0,"x":142,"y":70,"r":30},"water":{"t":1.8,"x":136,"y":148,"r":30},"sandwich":{"t":0.8,"x":190,"y":118,"r":30},"tea":{"t":2.2,"x":208,"y":130,"r":30},"dinner":{"t":2.2,"x":184,"y":118,"r":30},"house":{"t":1.8,"x":202,"y":142,"r":30},"kitchen":{"t":0,"x":304,"y":100,"r":30},"bedroom":{"t":0,"x":76,"y":172,"r":30},"garden":{"t":0,"x":148,"y":148,"r":30},"bed":{"t":0,"x":286,"y":160,"r":30},"door":{"t":0,"x":232,"y":94,"r":30},"table":{"t":0,"x":154,"y":88,"r":30},"chair":{"t":0,"x":244,"y":148,"r":30},"bathroom":{"t":0,"x":214,"y":160,"r":30},"dog":{"t":0,"x":34,"y":118,"r":30},"cat":{"t":4,"x":220,"y":160,"r":30},"horse":{"t":0,"x":112,"y":136,"r":30},"rabbit":{"t":0,"x":58,"y":172,"r":30},"bird":{"t":1.4,"x":154,"y":82,"r":30},"fish":{"t":0,"x":28,"y":118,"r":30},"mouse":{"t":1.2,"x":328,"y":184,"r":30},"cow":{"t":0,"x":160,"y":142,"r":30},"pet":{"t":1.6,"x":220,"y":166,"r":30},"bee":{"t":0,"x":58,"y":94,"r":30},"football":{"t":0,"x":52,"y":184,"r":30},"swim":{"t":0,"x":76,"y":82,"r":30},"bike":{"t":0,"x":112,"y":154,"r":30},"music":{"t":1.8,"x":286,"y":178,"r":30},"read":{"t":0,"x":154,"y":124,"r":30},"game":{"t":0,"x":112,"y":70,"r":30},"sing":{"t":1.6,"x":244,"y":28,"r":30},"dance":{"t":0,"x":58,"y":142,"r":30},"weekend":{"t":0,"x":304,"y":34,"r":30},"play":{"t":0,"x":100,"y":106,"r":30},"Monday":{"t":2,"x":52,"y":34,"r":30},"morning":{"t":1.8,"x":124,"y":142,"r":30},"today":{"t":0,"x":172,"y":52,"r":30},"summer":{"t":0,"x":280,"y":58,"r":30},"cold":{"t":0,"x":322,"y":142,"r":30},"sun":{"t":1.4,"x":184,"y":70,"r":30},"snow":{"t":0,"x":286,"y":100,"r":30},"o’clock":{"t":0,"x":94,"y":112,"r":30},"head":{"t":2,"x":166,"y":52,"r":30},"hands":{"t":0,"x":94,"y":118,"r":30},"feet":{"t":0,"x":268,"y":124,"r":30},"eyes":{"t":1,"x":136,"y":124,"r":30},"hair":{"t":0,"x":178,"y":70,"r":30},"teeth":{"t":0,"x":106,"y":112,"r":30},"shoes":{"t":1.4,"x":154,"y":40,"r":30},"jacket":{"t":0,"x":172,"y":94,"r":30},"hat":{"t":0,"x":316,"y":118,"r":30},"ears":{"t":0,"x":172,"y":124,"r":30},"wings":{"t":1,"x":148,"y":130,"r":30},"feathers":{"t":0,"x":178,"y":34,"r":30},"gods":{"t":1,"x":178,"y":70,"r":30},"thread":{"t":2.4,"x":166,"y":118,"r":30},"monster":{"t":3.2,"x":280,"y":76,"r":30},"Saturday":{"t":2.6,"x":262,"y":34,"r":30},"hero":{"t":0,"x":52,"y":106,"r":30},"sky":{"t":1.4,"x":124,"y":106,"r":30},"story":{"t":1.6,"x":244,"y":64,"r":30}}).forEach(([w, h]) => { SZENEN[w].halt = [Object.assign({ alt: 'Auf das Rote tippen' }, h)]; });
+Object.entries({"schoolbag":{"t":0,"x":184,"y":172,"r":30},"window":{"t":0,"x":244,"y":142,"r":30},"hungry":{"t":1.6,"x":172,"y":58,"r":30},"tomorrow":{"t":5.4,"x":28,"y":178,"r":30},"raining":{"t":1.6,"x":166,"y":136,"r":30},"fly":{"t":0,"x":46,"y":58,"r":30},"mum":{"t":1.6,"x":274,"y":154,"r":30},"dad":{"t":0,"x":124,"y":46,"r":30},"sister":{"t":1.4,"x":238,"y":148,"r":30},"brother":{"t":0,"x":208,"y":148,"r":30},"grandma":{"t":2,"x":304,"y":154,"r":30},"grandpa":{"t":0,"x":148,"y":124,"r":30},"friend":{"t":1.6,"x":280,"y":142,"r":30},"name":{"t":4.2,"x":166,"y":52,"r":30},"old":{"t":0,"x":106,"y":100,"r":30},"birthday":{"t":0,"x":190,"y":124,"r":30},"teacher":{"t":0,"x":94,"y":148,"r":30},"pencil":{"t":3.8,"x":118,"y":124,"r":30},"ruler":{"t":3.4,"x":76,"y":190,"r":30},"book":{"t":2,"x":202,"y":124,"r":30},"homework":{"t":1.8,"x":190,"y":106,"r":30},"break":{"t":0,"x":262,"y":40,"r":30},"board":{"t":0,"x":118,"y":112,"r":30},"classroom":{"t":0,"x":328,"y":178,"r":30},"easy":{"t":2.6,"x":274,"y":82,"r":30},"breakfast":{"t":2.2,"x":196,"y":124,"r":30},"bread":{"t":0,"x":226,"y":118,"r":30},"milk":{"t":0,"x":250,"y":118,"r":30},"cheese":{"t":0,"x":244,"y":166,"r":30},"apple":{"t":0,"x":142,"y":70,"r":30},"water":{"t":1.8,"x":136,"y":148,"r":30},"sandwich":{"t":0.8,"x":190,"y":118,"r":30},"tea":{"t":2.2,"x":208,"y":130,"r":30},"dinner":{"t":2.2,"x":184,"y":118,"r":30},"house":{"t":1.8,"x":202,"y":142,"r":30},"kitchen":{"t":0,"x":304,"y":100,"r":30},"bedroom":{"t":0,"x":76,"y":172,"r":30},"garden":{"t":0,"x":148,"y":148,"r":30},"bed":{"t":0,"x":286,"y":160,"r":30},"door":{"t":0,"x":232,"y":94,"r":30},"table":{"t":0,"x":154,"y":88,"r":30},"chair":{"t":0,"x":244,"y":148,"r":30},"bathroom":{"t":0,"x":214,"y":160,"r":30},"dog":{"t":0,"x":34,"y":118,"r":30},"cat":{"t":4,"x":220,"y":160,"r":30},"horse":{"t":0,"x":112,"y":136,"r":30},"rabbit":{"t":0,"x":58,"y":172,"r":30},"bird":{"t":1.4,"x":154,"y":82,"r":30},"fish":{"t":0,"x":28,"y":118,"r":30},"mouse":{"t":1.2,"x":328,"y":184,"r":30},"cow":{"t":0,"x":166,"y":142,"r":30},"pet":{"t":1.6,"x":220,"y":166,"r":30},"bee":{"t":0,"x":58,"y":94,"r":30},"football":{"t":0,"x":52,"y":184,"r":30},"swim":{"t":0,"x":76,"y":82,"r":30},"bike":{"t":0,"x":112,"y":154,"r":30},"music":{"t":1.8,"x":286,"y":178,"r":30},"read":{"t":0,"x":154,"y":124,"r":30},"game":{"t":0,"x":112,"y":70,"r":30},"sing":{"t":1.6,"x":244,"y":28,"r":30},"dance":{"t":0,"x":58,"y":142,"r":30},"weekend":{"t":0,"x":304,"y":34,"r":30},"play":{"t":0,"x":100,"y":106,"r":30},"Monday":{"t":2,"x":52,"y":34,"r":30},"morning":{"t":1.8,"x":124,"y":142,"r":30},"today":{"t":0,"x":172,"y":52,"r":30},"summer":{"t":0,"x":280,"y":58,"r":30},"cold":{"t":0,"x":322,"y":142,"r":30},"sun":{"t":1.4,"x":184,"y":70,"r":30},"snow":{"t":0,"x":286,"y":100,"r":30},"o’clock":{"t":0,"x":94,"y":112,"r":30},"head":{"t":2,"x":166,"y":52,"r":30},"hands":{"t":0,"x":94,"y":118,"r":30},"feet":{"t":0,"x":268,"y":124,"r":30},"eyes":{"t":1,"x":136,"y":124,"r":30},"hair":{"t":0,"x":178,"y":70,"r":30},"teeth":{"t":0,"x":106,"y":112,"r":30},"shoes":{"t":1.4,"x":154,"y":40,"r":30},"jacket":{"t":0,"x":172,"y":94,"r":30},"hat":{"t":0,"x":316,"y":118,"r":30},"ears":{"t":0,"x":172,"y":124,"r":30},"wings":{"t":1,"x":148,"y":130,"r":30},"feathers":{"t":0,"x":178,"y":34,"r":30},"gods":{"t":1,"x":178,"y":70,"r":30},"thread":{"t":2.4,"x":166,"y":118,"r":30},"monster":{"t":3.2,"x":280,"y":76,"r":30},"Saturday":{"t":2.6,"x":262,"y":34,"r":30},"hero":{"t":0,"x":52,"y":106,"r":30},"sky":{"t":1.4,"x":124,"y":106,"r":30},"story":{"t":1.6,"x":244,"y":64,"r":30}}).forEach(([w, h]) => { SZENEN[w].halt = [Object.assign({ alt: 'Auf das Rote tippen' }, h)]; });
