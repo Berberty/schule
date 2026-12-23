@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2667,6 +2674,31 @@ class Mahd {
 }
 
 /* ---------- Artenzahl auf gleich großer Fläche ---------- */
+/* Modell: weniger mähen, weniger düngen – mehr Arten finden Platz (Zwischenwerte nur als Bild, ohne Zahl) */
+class Bunt {
+  constructor(host) {
+    this.seen = {}; this.m = 1; this.d = 1; this.t = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Eine Wiese von vorn: je seltener gemäht und je weniger gedüngt wird, desto mehr verschiedene Blumen blühen'); panel(svg, W, H);
+    const N = natur(svg, svg, 10, 10, 400, 196, { hor: 78, seed: 23, wiese: ['#5fa84a', '#2f6a30'] }), r = rnd(31), f = v => v.toFixed(1);
+    this.gr = sv('g'); N.append(this.gr); this.halm = []; for (let i = 0; i < 170; i++) { const y = 96 + Math.sqrt(r()) * 104, s = 0.5 + (y - 96) / 110, p = ml('', ['#4f9a3a', '#6fb84a', '#3f8a36'][i % 3], 1.5 * s); this.gr.append(p); this.halm.push({ p, x: 14 + r() * 392, y, s, q: (r() - 0.5) * 10 }); }
+    const pal = ['#ffd43b', '#ffffff', '#d6336c', '#7b68ee', '#ff9f43', '#5cb8ff', '#f783ac', '#b04ad8', '#ffe98a', '#e8352a']; this.bl = [];
+    for (let i = 0; i < 60; i++) { const y = 104 + Math.sqrt((i + 1) / 60) * 92, s = 0.55 + (y - 96) / 120, x = 20 + ((i * 97) % 60) / 60 * 384 + (r() - 0.5) * 6, g = sv('g', { transform: `translate(${f(x)} ${f(y)}) scale(${f(s)})` }), art = i % 10, h = 16 + (i * 7) % 12, c = pal[art], K = sv('g', { transform: `translate(0 ${-h})` }); g.append(ml(`M0 0Q${f((r() - 0.5) * 6)} ${-h / 2} 0 ${-h}`, '#3f7a30', 1.6), K);
+      if (art % 3 === 0) { for (let a = 0; a < 8; a++) K.append(sv('ellipse', { cx: 0, cy: -4, rx: 1.7, ry: 3.6, fill: c, transform: `rotate(${a * 45})` })); K.append(sv('circle', { r: 2.2, fill: '#e8a020' })); } else if (art % 3 === 1) { for (let a = 0; a < 5; a++) K.append(sv('circle', { cx: f(3.4 * Math.cos(a * 1.257)), cy: f(3.4 * Math.sin(a * 1.257)), r: 2.8, fill: c })); K.append(sv('circle', { r: 1.8, fill: '#fff2b0' })); } else { for (let a = 0; a < 6; a++) K.append(sv('ellipse', { cx: a % 2 ? 2 : -2, cy: a * 2.4 - 4, rx: 2.3, ry: 1.9, fill: c })); }
+      N.append(g); this.bl.push({ g, art, i, o: 0 }); }
+    this.bi = [0, 1, 2].map(i => { const g = sv('g'), b = sv('g', { transform: 'scale(.34)' }); b.append(g.fl = artBiene(svg)); g.append(b); N.append(g); return g; });
+    this.rd = tlab(210, 230, '', 'bt2'); svg.append(this.rd);
+    benchChips(host, 'Mähen', [1, 0], 1, v => v ? 'oft' : 'selten', v => { this.m = v; if (!v) this.seen.m = 1; this.mk(); }); benchChips(host, 'Düngen', [1, 0], 1, v => v ? 'viel' : 'gar nicht', v => { this.d = v; if (!v) this.seen.d = 1; this.mk(); }); this.mk(); this.tick(9);
+  }
+  mk() { const n = (this.m ? 0 : 1) + (this.d ? 0 : 1); this.n = n; this.rd.textContent = ['wenige Blumenarten', 'einige Blumenarten', 'viele Blumenarten'][n]; }
+  fill() { this.all = 1; this.m = this.d = 0; this.mk(); }
+  tick(dt) {
+    const e = Math.min(1, dt * 3); this.t += Math.min(dt, 0.05); this.h = this.h == null ? 0 : this.h; const hz = (this.m ? 7 : 15) + (this.d ? 4 : 0); this.h += (hz - this.h) * e; const H = this.h;
+    this.halm.forEach(o => o.p.setAttribute('d', `M${o.x.toFixed(1)} ${o.y.toFixed(1)}q${(o.q * 0.2).toFixed(1)} ${(-H * o.s * 0.7).toFixed(1)} ${(o.q * H / 14).toFixed(1)} ${(-H * o.s).toFixed(1)}`));
+    const on = o => this.n === 2 ? 1 : this.n === 1 ? (o.art < 5 && o.i % 20 < 15 ? 1 : 0) : (o.art === 0 && o.i % 20 === 0 || o.art === 1 && o.i % 20 === 1 ? 1 : 0);
+    this.bl.forEach(o => { o.o += (on(o) - o.o) * e; o.g.style.opacity = o.o.toFixed(2); });
+    this.bi.forEach((g, i) => { const t = this.t * 0.5 + i * 2.1; g.style.opacity = i < this.n + (this.n > 1 ? 1 : 0) ? 1 : 0; g.setAttribute('transform', `translate(${(90 + i * 110 + 34 * Math.sin(t * 1.3)).toFixed(1)} ${(110 + i * 16 + 10 * Math.sin(t * 2.7)).toFixed(1)})`); g.fl.flug(this.t); });
+  }
+  destroy() { this.svg.remove(); }
+}
 class Arten {
   constructor(host) {
     this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Links zehn Pflanzenarten auf einer intensiv genutzten Wiese, rechts vierzig auf einer extensiven Wiese'); panel(svg, W, H);
@@ -2781,8 +2813,8 @@ const COURSE = [
       ui: withHint('Wievielmal passt die kleinere Zahl in die größere?', Task.num({ sym: 'Faktor', units: ['-mal', 'Arten'], answers: [{ v: 4, u: '-mal' }], diag: (v, u) => v === 30 ? 'Das ist der Unterschied. Gefragt ist, wievielmal so viele.' : v === 4 ? 'Die Zahl stimmt. Es sind nicht 4 Arten, sondern 4-mal so viele.' : null,
         ok: '40 : 10 = <b>4</b>. Auf der extensiven Wiese wachsen viermal so viele Arten.' })) },
     { id: 'l3d', ref: 'Artenschutz', pts: 4,
-      q: 'Was hilft Wiesenblumen und Insekten?',
-      scene: sc(Arten),
+      q: 'Probiert aus, was die Wiese bunter macht. Was hilft Wiesenblumen und Insekten?',
+      scene: sc(Bunt),
       ui: withHint('Blumen brauchen Zeit zum Blühen und Samenbilden. Was lässt ihnen diese Zeit, was nimmt sie ihnen?', Task.multi({ items: [
         { t: 'einen Streifen der Wiese erst spät im Jahr mähen', ok: 1 }, { t: 'auf Dünger verzichten', ok: 1 }, { t: 'heimische Wildblumen aussäen', ok: 1 },
         { t: 'den Rasen jede Woche mähen', fb: 'Dann kommt keine Blume zum Blühen.' }, { t: 'seltene Wiesenblumen ausgraben und mitnehmen', fb: 'Viele Wiesenblumen stehen unter Naturschutz.' }],

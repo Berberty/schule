@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2602,7 +2609,7 @@ class Temp {
     svg.append(ml(`M${x0} ${y0}V${Y(40) - 6}`, '#c8d2ea', 1.6), ml(`M${x0} ${y0}H${X(40) + 4}`, '#c8d2ea', 1.6));
     svg.append(tlab(X(20), 238, 'Umgebung in °C', 'bt'), tlab(x0 - 30, 22, 'Körper in °C', 'bt', 'start'));
     svg.append(ml(`M${X(0)} ${Y(37)}H${X(40)}`, '#ff8a7a', 3), ml(`M${X(0)} ${Y(1)}L${X(40)} ${Y(40)}`, '#6fe3b0', 3));
-    const lm = tlab(X(10), Y(37) + 18, 'Maus', 'bt2'), le = tlab(X(31), Y(19), 'Eidechse', 'bt2'); lm.style.fill = '#ff8a7a'; le.style.fill = '#6fe3b0'; svg.append(lm, le);
+    const lm = tlab(X(32), Y(37) - 7, 'Maus', 'bt2'), le = tlab(X(31), Y(19), 'Eidechse', 'bt2'); lm.style.fill = '#ff8a7a'; le.style.fill = '#6fe3b0'; svg.append(lm, le);
     this.vl = ml('', '#ffc94a', 1.6, 'stroke-dasharray:4 4'); this.d1 = sv('circle', { r: 5, fill: '#ff8a7a', stroke: '#fff' }); this.d2 = sv('circle', { r: 5, fill: '#6fe3b0', stroke: '#fff' }); svg.append(this.vl, this.d1, this.d2);
     /* Tiere rechts */
     svg.append(sv('rect', { x: 262, y: 22, width: 146, height: 212, rx: 10, class: 'tile' }));
@@ -2612,7 +2619,7 @@ class Temp {
     this.liz = sv('g', { transform: 'translate(316 190) scale(.6)' }); artLizard(this.liz); anim(this.liz, 'an-breathe', 2.4); this.lw = this.liz.firstChild;
     svg.append(this.liz); this.et = tlab(380, 182, '', 'bt2'); this.et.style.fill = '#6fe3b0'; svg.append(this.et);
     this.mx = tlab(335, 130, '', 'bt'); this.ex = tlab(335, 214, '', 'bt'); svg.append(this.mx, this.ex);
-    if (!o.fix) benchChips(host, 'Umgebung', [5, 15, 25], 25, v => v + ' °C', v => { this.u = v; this.seen['u' + v] = 1; });
+    if (!o.fix) benchRegler(host, 'Umgebung', [5, 10, 15, 20, 25], 25, v => v + ' °C', v => { this.u = v; this.seen['u' + v] = 1; });
     this.seen.u25 = 1; this.tick(0);
   }
   fill() { this.all = 1; this.u = 5; }
@@ -2735,6 +2742,23 @@ class Frog {
 }
 
 /* ---------- Drei Arten, Nachkommen zu bekommen ---------- */
+/* Laich und Hühnerei liegen an der Luft */
+class Luft {
+  constructor(host) {
+    this.seen = {}; this.k = 0; this.x = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Links Froschlaich ohne feste Schale, rechts ein Hühnerei mit Kalkschale; beide liegen an der Luft'); panel(svg, W, H);
+    const a = tileN(svg, 0, 2, 'Laich', 'ohne feste Schale'), b = tileN(svg, 1, 2, 'Hühnerei', 'mit Kalkschale'), w = a.w, f = v => v.toFixed(1), mt = { hor: 84, ohneBaum: 1, wiese: ['#b08a5a', '#6a4a2c'] }; natur(svg, a, 4, 4, w - 8, 176, Object.assign({ seed: 5 }, mt)); const N = natur(svg, b, 4, 4, w - 8, 176, Object.assign({ seed: 8 }, mt));
+    this.nass = sv('ellipse', { cx: w / 2, cy: 146, rx: 62, ry: 15, fill: '#3a2614', opacity: 0.75 }); this.riss = ml('M34 140l14 6l-6 9M52 160l12 -5l9 7M118 158l12 -7l12 5M130 138l12 5l10 -3M88 166l8 -6l12 5', '#3a2414', 1.4); a.append(this.nass, this.riss);
+    this.lg = sv('g'); a.append(this.lg); const r = rnd(12), gel = rgrad(svg, [[0, '#f4fbff', 0.75], [0.7, '#b8d8e8', 0.45], [1, '#7aa8c0', 0.8]], 0.4, 0.35, 0.7); [[-34, 4], [-17, 8], [0, 9], [17, 8], [34, 4], [-25, -7], [-8, -5], [9, -5], [26, -7], [-15, -18], [2, -18], [18, -18]].forEach(([x, y]) => { const g = sv('g', { transform: `translate(${x + r() * 2} ${y})` }); g.append(sv('circle', { r: 11, style: `fill:${gel};stroke:#e8f6ff;stroke-width:.7` }), sv('ellipse', { rx: 3.8, ry: 3, fill: '#1c140c' }), sv('ellipse', { cx: -4, cy: -5, rx: 2.6, ry: 1.5, fill: '#fff', opacity: 0.8 })); this.lg.append(g); });
+    for (let i = 0; i < 44; i++) { const x = 34 + r() * (w - 68), y = 140 + r() * 18; N.append(ml(`M${f(x)} ${f(y)}l${f((r() - 0.5) * 38)} ${f((r() - 0.5) * 9)}`, ['#e0bc6a', '#b88a3a', '#f0d890'][i % 3], 1.6)); }
+    N.append(sv('ellipse', { cx: w / 2 + 3, cy: 149, rx: 34, ry: 6, fill: '#1c0f04', opacity: 0.45 }), sv('path', { d: `M${w / 2 - 34} 126C${w / 2 - 34} 106 ${w / 2 - 14} 101 ${w / 2 + 4} 102C${w / 2 + 24} 104 ${w / 2 + 37} 115 ${w / 2 + 37} 126C${w / 2 + 37} 139 ${w / 2 + 22} 149 ${w / 2 + 2} 149C${w / 2 - 20} 149 ${w / 2 - 34} 142 ${w / 2 - 34} 126Z`, style: `fill:${rgrad(svg, [[0, '#fff4e4'], [0.6, '#eec8a0'], [1, '#b0805a']], 0.38, 0.28, 0.8)};stroke:#8a5c3a;stroke-width:1` }), sv('ellipse', { cx: w / 2 - 10, cy: 113, rx: 11, ry: 5, fill: '#fff', opacity: 0.5, transform: `rotate(-14 ${w / 2 - 10} 113)` }));
+    for (let i = 0; i < 18; i++) N.append(ml(`M${f(w / 2 - 40 + r() * 80)} ${f(148 + r() * 8)}l${f((r() - 0.5) * 34)} ${f(-3 + r() * 5)}`, i % 2 ? '#e8c878' : '#a87a30', 1.7));
+    benchRegler(host, 'Zeit an der Luft', [0, 1, 2, 3], 0, v => ['noch keine', 'kurz', 'länger', 'lange'][v], v => { this.k = v; if (v > 2) this.seen.l = 1; }); this.set();
+  }
+  set() { const u = this.x / 3; this.lg.setAttribute('transform', `translate(${95} ${(138 + 9 * u).toFixed(1)}) scale(${lerp(1.25, 0.86, u).toFixed(3)} ${lerp(1.25, 0.42, u).toFixed(3)})`); this.lg.style.filter = `sepia(${(u * 0.75).toFixed(2)}) brightness(${lerp(1, 0.68, u).toFixed(2)})`; this.nass.setAttribute('opacity', (0.75 * (1 - u)).toFixed(2)); this.riss.style.opacity = ease((u - 0.4) / 0.6).toFixed(2); }
+  fill() { this.all = 1; }
+  tick(dt) { this.x += (this.k - this.x) * Math.min(1, Math.min(dt, 0.05) * 3.5); this.set(); }
+  destroy() { this.svg.remove(); }
+}
 class Eggs {
   constructor(host) {
     this.t = 0; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Drei Bilder: Laich im Wasser, Vogeleier im Nest, eine Maus säugt ihre Jungen'); panel(svg, W, H);
@@ -2826,7 +2850,7 @@ const COURSE = [
     { id: 'w2b', ref: 'Kälte', pts: 3,
       q: 'Stellt die Umgebung auf 5 °C. Was geschieht mit Maus und Eidechse?',
       scene: sc(Temp),
-      ui: withHint('Wählt 5 °C und vergleicht die beiden Linien im Diagramm.', Task.mc({ gate: sn('u5'), gateMsg: 'Zuerst unter der Grafik 5 °C wählen.', opts: [{ t: 'Die Eidechse kühlt ab und wird starr, die Maus bleibt warm.', ok: 1 }, { t: 'Beide kühlen gleich stark ab.', fb: 'Die rote Linie der Maus bleibt bei 37 °C.' }, { t: 'Beide bleiben warm.', fb: 'Die grüne Linie der Eidechse fällt mit der Umgebung.' }],
+      ui: withHint('Schiebt den Regler auf 5 °C und vergleicht die beiden Linien im Diagramm.', Task.mc({ gate: sn('u5'), gateMsg: 'Schiebt zuerst den Regler auf 5 °C.', opts: [{ t: 'Die Eidechse kühlt ab und wird starr, die Maus bleibt warm.', ok: 1 }, { t: 'Beide kühlen gleich stark ab.', fb: 'Die rote Linie der Maus bleibt bei 37 °C.' }, { t: 'Beide bleiben warm.', fb: 'Die grüne Linie der Eidechse fällt mit der Umgebung.' }],
         ok: 'Die Maus ist <b>gleichwarm</b>, die Eidechse <b>wechselwarm</b>. Warm bleiben kostet viel Nahrung.' })) },
     { id: 'w2c', ref: 'Im Winter', pts: 4,
       q: 'Wie kommen diese Tiere durch den Winter? Der Igel ist gleichwarm und findet im Winter keine Insekten. Das Eichhörnchen legt im Herbst Vorräte an. Der Grasfrosch ist wechselwarm. Das Reh findet auch im Winter Knospen und Zweige.',
@@ -2893,10 +2917,10 @@ const COURSE = [
       ui: withHint('Die Kaulquappe lebt im Wasser, der Frosch auch an Land. Was braucht man zum Atmen an der Luft?', Task.mc({ opts: [{ t: 'Aus der Kiemenatmung wird Lungen- und Hautatmung.', ok: 1 }, { t: 'Nichts, der Frosch atmet immer mit Kiemen.', fb: 'Der erwachsene Frosch hat keine Kiemen mehr.' }, { t: 'Aus der Lungenatmung wird Kiemenatmung.', fb: 'Es ist umgekehrt: Die Kaulquappe lebt im Wasser.' }],
         ok: 'Amphibien leben „doppelt“: als Larve im Wasser, später auch an Land.' })) },
     { id: 'w4e2', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Laich sind Eier ohne feste Schale. An der Luft würden sie austrocknen, deshalb liegen sie im Wasser. Welches Tier kann seine Eier an Land legen?',
-      scene: sc(Eggs),
-      ui: Task.mc({ opts: [{ t: 'das Huhn: Seine Eier haben eine Kalkschale.', ok: 1 }, { t: 'der Karpfen: Er legt Laich.', fb: 'Laich trocknet an Land aus.' }, { t: 'der Molch: Er legt Laich.', fb: 'Laich trocknet an Land aus.' }],
-        ok: 'Die Schale schützt das Ei vor dem Austrocknen.' }) },
+      q: 'Laich sind Eier ohne feste Schale. Lasst Laich und Hühnerei an der Luft liegen. Welches Tier kann seine Eier an Land legen?',
+      scene: sc(Luft),
+      ui: Task.mc({ gate: sn('l'), gateMsg: 'Lasst zuerst beide mit dem Regler lange an der Luft liegen.', opts: [{ t: 'das Huhn: Seine Eier haben eine Kalkschale.', ok: 1 }, { t: 'der Karpfen: Er legt Laich.', fb: 'Laich trocknet an Land aus.' }, { t: 'der Molch: Er legt Laich.', fb: 'Laich trocknet an Land aus.' }],
+        ok: 'Die Schale schützt das Ei vor dem Austrocknen. Laich trocknet an der Luft aus, deshalb liegt er im Wasser.' }) },
     { id: 'w4c', ref: 'Fortpflanzung', pts: 6,
       q: 'Wie kommen die Jungen zur Welt?',
       scene: sc(Eggs),

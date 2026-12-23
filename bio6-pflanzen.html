@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2459,6 +2466,29 @@ function tile3(svg, i, cap1, cap2) { const g = sv('g', { transform: `translate($
 const cherry = (x, y) => sv('g', {}, ml(`M${x} ${y - 6}q2 -8 8 -12`, '#5b7a2a', 1.4), sv('circle', { cx: x, cy: y, r: 5, style: 'fill:#d63a4a;stroke:#0d1630;stroke-width:1' }));
 
 /* ---------- Drei Wege der Ausbreitung ---------- */
+/* Eine junge Buche nahe bei der Mutterpflanze oder weiter weg: Schatten und Wasser entscheiden */
+class Abstand {
+  constructor(host) {
+    this.seen = {}; this.k = 0; this.x = 0; this.t = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Eine große Buche mit weiten Wurzeln, daneben eine junge Buche; je weiter sie von der großen entfernt steht, desto mehr Licht und Wasser bekommt sie'); panel(svg, W, H); hell(svg);
+    const N = natur(svg, svg, 8, 8, 404, 234, { hor: 150, boden: 176, seed: 9, ohneBaum: 1 }), f = v => v.toFixed(1);
+    N.append(sv('path', { d: 'M8 178C50 172 120 172 214 178L214 184C120 180 60 180 8 184Z', fill: '#0c1c0a', opacity: 0.42 }));
+    const w = (d, a, b) => N.append(sv('path', { d: ribbon(d, u => lerp(a, b, u), 8), style: `fill:${grad(svg, [[0, '#9a7450'], [1, '#5a3c24']])}` })); w([[92, 176], [120, 190], [160, 194], [206, 204]], 7, 1); w([[88, 176], [104, 200], [132, 218], [166, 228]], 6, 1); w([[84, 176], [76, 200], [80, 222], [70, 236]], 6, 1); w([[80, 176], [54, 190], [36, 198], [14, 210]], 6, 1);
+    const T = sv('g', { transform: 'translate(86 180) scale(1.5)' }); N.append(T); artBeech(T, 100, 4);
+    this.sch = sv('path', { fill: '#ffe98a', opacity: 0 }); N.append(this.sch);
+    this.g = sv('g'); N.append(this.g); this.wu = ml('', '#b08a60', 2); this.st = ml('', '#7a8a4a', 2.6); this.g.append(this.wu, this.st); const lf = grad(svg, [[0, '#a8e06a'], [1, '#3f8f34']]); this.bl = [...Array(8)].map((_, i) => { const p = sv('path', { d: 'M0 0C4 -7 14 -7 19 0C14 6 4 6 0 0ZM0 0H17', style: `fill:${lf};stroke:#2a5a20;stroke-width:.7` }); this.g.append(p); return p; });
+    this.rd = tlab(296, 34, '', 'bt2'); svg.append(this.rd);
+    benchRegler(host, 'Abstand', [0, 1, 2, 3, 4], 0, v => ['ganz nah', 'nah', 'mittel', 'weit', 'sehr weit'][v], v => { this.k = v; if (v > 2) this.seen.w = 1; }); this.set();
+  }
+  set() {
+    const k = this.x, x = 124 + k * 55, q = ease(k / 3.2), h = lerp(17, 72, q), y = 178, f = v => v.toFixed(1); this.g.setAttribute('transform', `translate(${f(x)} ${y})`); this.g.style.filter = `saturate(${f(lerp(0.45, 1, q))})`;
+    this.st.setAttribute('d', `M0 0Q${f(lerp(3, 0, q))} ${f(-h / 2)} 0 ${f(-h)}`); this.st.style.strokeWidth = f(lerp(1.4, 3.4, q)); const w = lerp(9, 34, q); this.wu.setAttribute('d', `M0 0V${f(w)}M0 ${f(w * 0.3)}q${f(w * 0.3)} ${f(w * 0.2)} ${f(w * 0.6)} ${f(w * 0.3)}M0 ${f(w * 0.4)}q${f(-w * 0.3)} ${f(w * 0.2)} ${f(-w * 0.6)} ${f(w * 0.3)}`);
+    this.bl.forEach((p, i) => { const n = 2 + q * 6, s = Math.max(0, Math.min(1, n - i)) * lerp(0.55, 1, q), yy = -h * (1 - Math.floor(i / 2) * 0.22); p.setAttribute('transform', `translate(0 ${f(yy)}) rotate(${i % 2 ? 160 + 6 * Math.sin(this.t * 1.4 + i) : 20 + 6 * Math.sin(this.t * 1.4 + i)}) scale(${s.toFixed(2)})`); });
+    this.sch.setAttribute('d', `M${f(x + 60)} 8H${f(x + 110)}L${f(x + 26)} 180H${f(x - 26)}Z`); this.sch.setAttribute('opacity', (0.32 * ease((k - 1.2) / 1.4)).toFixed(2)); this.rd.textContent = k < 1.5 ? 'im Schatten' : k < 2.5 ? 'halb im Schatten' : 'im Licht';
+  }
+  fill() { this.all = 1; }
+  tick(dt) { dt = Math.min(dt, 0.05); this.t += dt; this.x += (this.k - this.x) * Math.min(1, dt * 5); this.set(); }
+  destroy() { this.svg.remove(); }
+}
 class Spread {
   constructor(host) {
     this.t = 0; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Drei Bilder: Der Wind trägt Löwenzahnfrüchte fort, ein Vogel trägt eine Kirsche fort, eine Springkrautkapsel schleudert ihre Samen'); panel(svg, W, H);
@@ -2588,7 +2618,7 @@ class Sprout {
     hell(svg); natur(svg, svg, 8, 8, 404, 234, { hor: 106, boden: 121, seed: 41, gras: 5 });
     this.gr = { coat: rgrad(svg, [[0, '#e8a8b8'], [0.55, '#a8485a'], [1, '#5a1a2a']], 0.38, 0.3, 0.8), cot: rgrad(svg, [[0, '#f4ecc8'], [1, '#c8b878']], 0.4, 0.35, 0.8), cotG: rgrad(svg, [[0, '#d8e8a0'], [1, '#8aa848']], 0.4, 0.35, 0.8), stem: grad(svg, [[0, '#a8d878'], [1, '#5a9a3a']], 1, 0), root: grad(svg, [[0, '#fbf4e0'], [1, '#d8c8a0']], 1, 0), leaf: grad(svg, [[0, '#8ad86a'], [1, '#2f7a32']]) };
     this.g = sv('g'); svg.append(this.g); this.rd = tlab(26, 34, '', 'bt3', 'start'); svg.append(this.rd);
-    if (!o.fix) benchChips(host, 'Keimung', [0, 3, 6, 10], this.day, v => 'Tag ' + v, v => { this.day = v; this.seen['d' + v] = 1; this.mk(); });
+    if (!o.fix) benchRegler(host, 'Zeit', [0, 3, 6, 10], this.day, v => 'Tag ' + v, v => { this.day = v; this.seen['d' + v] = 1; this.mk(); });
     this.seen['d' + this.day] = 1; this.mk();
   }
   lab(x, y, tx, t) { this.L.append(ml(`M${x} ${y}H${tx - 6}`, '#f7faff', 1.2), sv('circle', { cx: x, cy: y, r: 2, fill: '#ffc94a' }), tlab(tx, y + 4, t, 'bt', 'start')); }
@@ -2761,9 +2791,9 @@ const COURSE = [
   title: 'Neue Pflanzen entstehen', sub: 'Station 1 · Ausbreitung und Fortpflanzung', min: 10, acc: '#2b8a3e', acc2: '#dff3e2',
   steps: [
     { id: 'p1e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Pflanzen können nicht laufen. Trotzdem gelangen ihre Früchte und Samen weit fort von der Mutterpflanze. Das nennt man Ausbreitung. Warum ist das für die Pflanze gut?',
-      scene: sc(Spread),
-      ui: Task.mc({ opts: [{ t: 'Die jungen Pflanzen nehmen der Mutterpflanze und einander nicht Licht und Wasser weg.', ok: 1 }, { t: 'Samen keimen nur weit weg von der Mutterpflanze.', fb: 'Keimen können sie überall, wo es feucht und warm ist.' }, { t: 'Die Mutterpflanze braucht ihre Samen nicht mehr.', fb: 'Es geht um die Nachkommen: Wo finden sie Platz?' }],
+      q: 'Pflanzen können nicht laufen. Trotzdem gelangen ihre Früchte und Samen weit fort von der Mutterpflanze. Das nennt man Ausbreitung. Schiebt die junge Pflanze von der Mutterpflanze weg. Warum ist der Abstand gut?',
+      scene: sc(Abstand),
+      ui: Task.mc({ gate: sn('w'), gateMsg: 'Schiebt zuerst die junge Pflanze mit dem Regler weit weg.', opts: [{ t: 'Die jungen Pflanzen nehmen der Mutterpflanze und einander nicht Licht und Wasser weg.', ok: 1 }, { t: 'Samen keimen nur weit weg von der Mutterpflanze.', fb: 'Keimen können sie überall, wo es feucht und warm ist.' }, { t: 'Die Mutterpflanze braucht ihre Samen nicht mehr.', fb: 'Es geht um die Nachkommen: Wo finden sie Platz?' }],
         ok: 'Wer sich weit <b>ausbreitet</b>, findet neue freie Plätze zum Wachsen.' }) },
     { id: 'p1a', ref: 'Ausbreitung', pts: 6,
       q: 'Wer bringt die Früchte und Samen fort?',
@@ -2802,14 +2832,14 @@ const COURSE = [
   title: 'Keimung', sub: 'Station 2 · Vom Samen zum Keimling', min: 10, acc: '#1971c2', acc2: '#e1ecfa',
   steps: [
     { id: 'p2e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Im Samen ruht eine winzige Pflanze, der Keimling, zusammen mit einem Vorrat an Nährstoffen. Keimung heißt: Der Keimling beginnt zu wachsen. Schaltet unter dem Bild auf Tag 3. Was wächst zuerst aus dem Samen?',
+      q: 'Im Samen ruht eine winzige Pflanze, der Keimling, zusammen mit einem Vorrat an Nährstoffen. Keimung heißt: Der Keimling beginnt zu wachsen. Schiebt den Regler auf Tag 3. Was wächst zuerst aus dem Samen?',
       scene: sc(Sprout, { day: 0 }),
-      ui: Task.mc({ gate: sn('d3'), gateMsg: 'Schaltet zuerst unter dem Bild auf Tag 3.', opts: [{ t: 'die Keimwurzel', ok: 1 }, { t: 'ein Laubblatt', fb: 'Blätter erscheinen erst später über der Erde.' }, { t: 'eine Blüte', fb: 'Bis zur Blüte vergehen Wochen.' }],
+      ui: Task.mc({ gate: sn('d3'), gateMsg: 'Schiebt zuerst den Regler unter dem Bild auf Tag 3.', opts: [{ t: 'die Keimwurzel', ok: 1 }, { t: 'ein Laubblatt', fb: 'Blätter erscheinen erst später über der Erde.' }, { t: 'eine Blüte', fb: 'Bis zur Blüte vergehen Wochen.' }],
         ok: 'Zuerst wächst die <b>Keimwurzel</b> nach unten. Sie holt Wasser.' }) },
     { id: 'p2a', ref: 'Teile', pts: 4,
-      q: 'Schaltet durch die Tage. Welche Aufgabe hat welcher Teil?',
+      q: 'Schiebt den Regler durch die Tage. Welche Aufgabe hat welcher Teil?',
       scene: sc(Sprout, { day: 10 }),
-      ui: withHint('Schaltet unter dem Bild von Tag 0 bis Tag 10 und verfolgt, was aus jedem Teil wird.', Task.match({ heads: ['Teil', 'Aufgabe'], pairs: [['Samenschale', 'schützt den Keimling im Samen'], ['Keimblätter', 'enthalten den Nährstoffvorrat'], ['Keimwurzel', 'verankert und nimmt Wasser auf'], ['Laubblätter', 'bilden mit Licht neue Nährstoffe']],
+      ui: withHint('Schiebt den Regler von Tag 0 bis Tag 10 und verfolgt, was aus jedem Teil wird.', Task.match({ heads: ['Teil', 'Aufgabe'], pairs: [['Samenschale', 'schützt den Keimling im Samen'], ['Keimblätter', 'enthalten den Nährstoffvorrat'], ['Keimwurzel', 'verankert und nimmt Wasser auf'], ['Laubblätter', 'bilden mit Licht neue Nährstoffe']],
         ok: 'Bis die Laubblätter arbeiten, lebt der Keimling vom Vorrat. Darum schrumpfen die Keimblätter.' })) },
     { id: 'p2b', ref: 'Bedingungen', pts: 4,
       q: 'Was braucht ein Same zum Keimen?',
