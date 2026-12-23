@@ -840,6 +840,7 @@ body.at-start .top{display:none}
 .erk-0{background:none;border-color:#ffc52e}.erk-r.gl{border-color:#4fd494;background:#163a3a}
 .erk-d{display:flex;gap:.25rem}.erk-d i{width:.6rem;height:.6rem;border-radius:50%;border:1.5px solid #55659a}.erk-0 .erk-d{visibility:hidden}
 .erk-d .j{background:#4fd494;border-color:#4fd494}.erk-d .n{border-color:#ff8a80;background:linear-gradient(45deg,transparent 40%,#ff8a80 40% 60%,transparent 60%)}
+.erk-m .erk-r{display:flex;justify-content:center;gap:.5rem;min-height:2.4rem;font-size:1.08rem;transition:opacity .3s}.erk-m .zu{opacity:0}.erk-m .neu{border-color:#ffc52e}
 </style>
 </head>
 <body><div class="npm-zeile npm-start"><a class="npm-l" href="impressum.html">Impressum</a><a class="npm-l" href="datenschutz.html">Datenschutz</a></div>
@@ -1738,26 +1739,66 @@ if (typeof pyr === 'function') { const alt = pyr; pyr = function (s, cx, by, a, 
 /* ==LPB-Z== */
 /* ==ERK-A== Erkunden: je Bild genau ein Regler (Norbert 23.12.2026) */
 const ERK = (() => {
-  const ggt = (a, b) => b ? ggt(b, a % b) : Math.abs(a), wert = ([n, d]) => { const g = ggt(n, d); return d / g === 1 ? Z(n / g) : ZF([n / g, d / g]); };
-  const box = (s, x, y, w, h, st) => { const r = sv('rect', { x, y, width: w, height: h, rx: 4, style: st }); s.append(r); return r; };
+  const COL = { y: '#ffc42e', b: '#7fb0ff', g: '#4fd494', r: '#ff8a80', i: '#d4dcf0', d: '#16213f', n: '#55659a' };
+  const LN = (s, x1, y1, x2, y2, col = COL.i, w = 2, dash) => { const l = sv('line', { x1, y1, x2, y2, style: `stroke:${col};stroke-width:${w};stroke-linecap:round;fill:none${dash ? ';stroke-dasharray:' + dash : ''}` }); s.append(l); return l; };
+  const mi = v => String(v).replace('.', ',').replace(/-/g, '−');
+  const ggt = (a, b) => b ? ggt(b, a % b) : Math.abs(a), wert = w => { if (typeof w === 'number') return Z(dn(w, 2)); let [n, d] = w; if (d < 0) { n = -n; d = -d; } const g = ggt(n, d) || 1; return d / g === 1 ? Z(mi(n / g)) : ZF([mi(n / g), d / g]); }, zahl = w => typeof w === 'number' ? w : w[0] / w[1];
+  const box = (s, x, y, w, h, st) => { const r = sv('rect', { x, y, width: Math.max(0, w), height: Math.max(0, h), rx: 4, style: st }); s.append(r); return r; };
+  /* Zeichenhilfe: alles in eine Gruppe, die bei jeder Reglerbewegung neu entsteht */
+  const F = c => COL[c] || c;
+  const D = g => ({ g,
+    r: (x, y, w, h, c = 'y', o = 1, st = '') => { const r = box(g, x, y, w, h, `fill:${F(c)};fill-opacity:${o};${st}`); r.setAttribute('rx', Math.min(3, Math.abs(w) / 4, Math.abs(h) / 4)); return r; },
+    f: (x, y, w, h, c = 'i', b = 1.5) => box(g, x, y, w, h, `fill:none;stroke:${F(c)};stroke-width:${b}`),
+    l: (x1, y1, x2, y2, c = 'i', w = 2, dash) => LN(g, x1, y1, x2, y2, F(c), w, dash),
+    t: (x, y, s, k = '', an) => tx(g, x, y, mi(s), k, an),
+    c: (x, y, r, c = 'y', st = 'stroke:#0d1630;stroke-width:1.5') => { const e = sv('circle', { cx: x, cy: y, r, style: `fill:${F(c)};${st}` }); g.append(e); return e; },
+    p: (d, c = 'y', st = '', o = 1) => { const e = sv('path', { d, style: `fill:${F(c)};fill-opacity:${o};${st}` }); g.append(e); return e; },
+    pf: (x1, y, x2, c = 'y', w = 3) => { const s = Math.sign(x2 - x1); if (!s) return; LN(g, x1, y, x2 - 5 * s, y, F(c), w); g.append(sv('path', { d: `M${x2} ${y}l${-9 * s} -5.5v11Z`, style: `fill:${F(c)}` })); },
+    /* Zahlenstrahl, gibt die Umrechnung Zahl -> x zurueck */
+    zs: ({ a, b, y = 100, x0 = 24, x1 = 396, s = 1, lab = s, fmt = mi }) => { const X = v => x0 + (v - a) / (b - a) * (x1 - x0); LN(g, x0 - 8, y, x1 + 8, y, COL.i, 1.8); for (let k = 0; a + k * s <= b + 1e-9; k++) { const v = a + k * s, L = Math.abs(v / lab - Math.round(v / lab)) < 1e-6; LN(g, X(v), y - (L ? 8 : 4), X(v), y + (L ? 8 : 4), COL.i, L ? 1.8 : 1); if (L) tx(g, X(v), y + 25, fmt(+v.toFixed(6)), 'dim sm'); } return X; },
+    /* Kaestchenfeld nx mal ny, farbe(i,j) von links oben */
+    k: (x, y, nx, ny, q, farbe, qy = q) => { for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const c = farbe(i, j); box(g, x + i * q, y + j * qy, q, qy, `fill:${c ? F(c) : '#16213f'};fill-opacity:${c ? .8 : .5};stroke:#8fa0cc;stroke-width:.8`).setAttribute('rx', 0); } }
+  });
+  const regler = (ctx, r, on) => slider(ctx, { label: r[0], min: r[1], max: r[2], value: r[3], step: r[4] || 1, fmt: r[5] || (v => mi(+v.toFixed(4))), on });
   return {
-    /* Terme vergleichen: je getestetem x bleibt ein Punkt stehen */
-    gleich(ctx, a, L) {
-      const t = el('div', { class: 'erk-tab' }), rows = [a, ...L].map((r, i) => {
-        const w = el('span', { class: 'erk-w' }), d = el('span', { class: 'erk-d', 'aria-hidden': 'true' }); for (let k = 1; k <= 6; k++) d.append(el('i'));
-        t.append(el('div', { class: 'erk-r' + (i ? '' : ' erk-0') }, el('span', { html: r.t }), w, d)); return { r, w, d }; });
-      ctx.sceneEl.append(t); const o = { x: 1 };
-      const zeig = x => { o.x = x; const [n, d] = a.f(x); rows.forEach((z, i) => { const [p, q] = z.r.f(x), g = p * d === q * n; z.w.innerHTML = '= ' + wert([p, q]); z.w.parentNode.classList.toggle('gl', !!i && g); if (i) z.d.children[x - 1].className = g ? 'j' : 'n'; }); };
-      o.sl = slider(ctx, { label: Z('<i>x</i>'), min: 1, max: 6, value: 1, fmt: v => v, on: zeig }); zeig(1); return o;
+    /* Bild mit einem Regler: r = [Name, min, max, Start, Schritt, Anzeige], m(v, D) zeichnet, lese(v) schreibt darunter */
+    bild(ctx, o) {
+      const s = board(ctx, 420, o.h, o.l), g = sv('g'); s.append(g); const rd = o.lese ? readout(ctx, '') : null, e = { v: o.r[3], s }, d = D(g);
+      const zeig = v => { e.v = v; g.replaceChildren(); o.m && o.m(v, d); if (rd) rd.innerHTML = o.lese(v); };
+      e.sl = regler(ctx, o.r, zeig); zeig(o.r[3]); return e;
     },
-    /* gemeinsame Teilung für 1/2 und 1/3 */
-    teilen(ctx) {
-      const s = board(ctx, 420, 176, 'Zwei gleich lange Streifen, gefüllt bis ein halb und bis ein Drittel, mit einstellbarer Teilung'), o = { n: 4 }, W = 336, X0 = 62;
-      const B = [[2, 12, '1/2'], [3, 66, '1/3']].map(([q, y, l]) => { tx(s, 32, y + 25, l, 'big'); box(s, X0, y, W, 38, `fill:#16213f;stroke:${COL.i};stroke-width:1.5`); const f = box(s, X0, y, W / q, 38, ''); f.setAttribute('rx', 0); return { q, y, f, g: s.appendChild(sv('g')) }; });
+    /* Koordinatensystem mit einem Regler: k = feste Graphen [f, Farbe, Breite, Strich]; m(v, K, D, kurve) */
+    graph(ctx, o) {
+      const K = KS(ctx, o.ks); (o.k || []).forEach(k => K.curve(k[0], F(k[1] || 'y'), k[2] || 3, k[3]));
+      const n1 = K.g.childNodes.length, n2 = K.s.childNodes.length, rd = o.lese ? readout(ctx, '') : null, e = { v: o.r[3], K }, d = D(K.g);
+      const zeig = v => { e.v = v; while (K.g.childNodes.length > n1) K.g.lastChild.remove(); while (K.s.childNodes.length > n2) K.s.lastChild.remove(); o.m && o.m(v, K, d, (f, c = 'y', w = 3, st) => K.curve(f, F(c), w, st)); if (rd) rd.innerHTML = o.lese(v); };
+      e.sl = regler(ctx, o.r, zeig); zeig(o.r[3]); return e;
+    },
+    /* Muster: Zeilen erscheinen nacheinander */
+    muster(ctx, o) {
+      const t = el('div', { class: 'erk-tab erk-m' }), R = o.z.map(h => { const d = el('div', { class: 'erk-r', html: h }); t.append(d); return d; }); ctx.sceneEl.append(t); const e = { v: o.start || 1 };
+      const zeig = v => { e.v = v; R.forEach((d, i) => { d.classList.toggle('zu', i >= v); d.classList.toggle('neu', i === v - 1); }); };
+      e.sl = regler(ctx, [o.r || 'Zeilen zeigen', 1, o.z.length, e.v], zeig); zeig(e.v); return e;
+    },
+    /* Aufgabe „stelle ein“: Zielwert, Hinweis bei zu klein und zu gross */
+    ziel: (z, zuKlein, zuGross, ok) => Task.goal({ check: c => Math.abs(c.scene.v - z) < 1e-6, diag: c => c.scene.v < z ? zuKlein : zuGross, solve: c => c.scene.sl.set(z), ok }),
+    /* Terme vergleichen: je getestetem x bleibt ein Punkt stehen. o.x = Werteliste, o.n = Name */
+    gleich(ctx, a, L, o = {}) {
+      const W = o.x || [1, 2, 3, 4, 5, 6], t = el('div', { class: 'erk-tab' }), rows = [a, ...L].map((r, i) => {
+        const w = el('span', { class: 'erk-w' }), d = el('span', { class: 'erk-d', 'aria-hidden': 'true' }); W.forEach(() => d.append(el('i')));
+        t.append(el('div', { class: 'erk-r' + (i ? '' : ' erk-0') }, el('span', { html: r.t }), w, d)); return { r, w, d }; });
+      ctx.sceneEl.append(t); const e = { x: W[0] };
+      const zeig = k => { const x = e.x = W[k], q = zahl(a.f(x)); rows.forEach((z, i) => { const w = z.r.f(x), g = Math.abs(zahl(w) - q) < 1e-9; z.w.innerHTML = '= ' + wert(w); z.w.parentNode.classList.toggle('gl', !!i && g); if (i) z.d.children[k].className = g ? 'j' : 'n'; }); };
+      e.sl = regler(ctx, [o.n || Z('<i>x</i>'), 0, W.length - 1, 0, 1, k => mi(W[k])], zeig); zeig(0); return e;
+    },
+    /* gemeinsame Teilung fuer zwei Brueche, B = [[Zaehler, Nenner], ...] */
+    teilen(ctx, B = [[1, 2], [1, 3]], max = 12, start = 4) {
+      const s = board(ctx, 420, 176, 'Zwei gleich lange Streifen, gefüllt bis ' + B.map(b => b.join(' durch ')).join(' und ') + ', mit einstellbarer Teilung'), o = { n: start }, W = 336, X0 = 62;
+      const S = B.map(([p, q], i) => { const y = 12 + i * 54; tx(s, 32, y + 25, `${p}/${q}`, 'big'); box(s, X0, y, W, 38, `fill:#16213f;stroke:${COL.i};stroke-width:1.5`); const f = box(s, X0, y, W * p / q, 38, ''); f.setAttribute('rx', 0); return { q, y, f, g: s.appendChild(sv('g')) }; });
       const su = s.appendChild(sv('g'));
-      const zeig = n => { o.n = n; su.replaceChildren(); B.forEach(b => { const ok = n % b.q === 0; b.f.setAttribute('style', `fill:${ok ? COL.g : COL.y};fill-opacity:.75`); b.g.replaceChildren(); for (let i = 1; i < n; i++) LN(b.g, X0 + W * i / n, b.y, X0 + W * i / n, b.y + 38, '#0d1630', 2.4), LN(b.g, X0 + W * i / n, b.y, X0 + W * i / n, b.y + 38, COL.i, 1.2); }); };
+      const zeig = n => { o.n = o.v = n; su.replaceChildren(); S.forEach(b => { const ok = n % b.q === 0; b.f.setAttribute('style', `fill:${ok ? COL.g : COL.y};fill-opacity:.75`); b.g.replaceChildren(); for (let i = 1; i < n; i++) LN(b.g, X0 + W * i / n, b.y, X0 + W * i / n, b.y + 38, '#0d1630', 2.4), LN(b.g, X0 + W * i / n, b.y, X0 + W * i / n, b.y + 38, COL.i, 1.2); }); };
       o.summe = () => { tx(su, 32, 145, '5/6', 'y big'); for (let i = 0; i < 6; i++) box(su, X0 + W * i / 6, 120, W / 6, 38, `fill:${i < 3 ? COL.g : i < 5 ? COL.b : '#16213f'};fill-opacity:${i < 5 ? .8 : 1};stroke:${COL.i};stroke-width:1.2`); };
-      o.sl = slider(ctx, { label: 'gleich große Teile', min: 2, max: 12, value: 4, fmt: v => v, on: zeig }); zeig(4); return o;
+      o.sl = regler(ctx, ['gleich große Teile', 2, max, start], zeig); zeig(start); return o;
     },
     /* Potenzen von 2: Säulen erscheinen, sobald der Regler sie erreicht */
     potenz(ctx) {
