@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2531,7 +2538,7 @@ class Ruler {
 const AM = [['Linse', 'Sammellinse', 'Augenlinse'], ['Blende', 'Lochblende', 'Iris mit Pupille'], ['Schirm', 'Schirm', 'Netzhaut'], ['Gehäuse', 'dunkler Kasten', 'Augapfel']];
 class EyeModel {
   constructor(host, o = {}) {
-    this.o = o; this.seen = {}; this.pos = 1; const W = 420, H = 260, svg = this.svg = stage(host, W, H, 'Oben ein Augenmodell aus Kerze, Lochblende, Linse und Schirm, unten ein Auge im Schnitt mit Lidern, Hornhaut, Iris, Linse, Netzhaut und Sehnerv'); panel(svg, W, H);
+    this.o = o; this.seen = {}; this.xs = 330; const W = 420, H = 260, svg = this.svg = stage(host, W, H, 'Oben ein Augenmodell aus Kerze, Lochblende, Linse und Schirm, unten ein Auge im Schnitt mit Lidern, Hornhaut, Iris, Linse, Netzhaut und Sehnerv'); panel(svg, W, H);
     this.fl = []; const wax = grad(svg, [[0, '#fffaf0'], [1, '#d8d0c0']], 1, 0), flm = rgrad(svg, [[0, '#fffbe0'], [0.45, '#ffd75e'], [1, '#ff7a1a']], 0.5, 0.7, 0.7), halo = rgrad(svg, [[0, '#ffd75e', 0.35], [1, '#ffd75e', 0]], 0.5, 0.5, 0.5);
     const candle = y => { const f = sv('g'); f.append(sv('circle', { cx: 45, cy: y - 34, r: 16, fill: halo }), sv('path', { d: `M45 ${y - 25}c-5 -5 -4 -11 0 -18c4 7 5 13 0 18z`, style: `fill:${flm};stroke:#ff8a1a;stroke-width:.6` })); svg.append(sv('rect', { x: 40, y: y - 26, width: 10, height: 26, rx: 1.5, style: `fill:${wax};stroke:#0d1630;stroke-width:1` }), ml(`M45 ${y - 26}v-3`, '#2a1a10', 1.2), f); this.fl.push([f, y - 26]); };
     const Gm = [0, 1, 2, 3].map(() => sv('g', { class: 'bdim' })), Ge = [0, 1, 2, 3].map(() => sv('g', { class: 'bdim' }));
@@ -2557,11 +2564,10 @@ class EyeModel {
     this.Gm = Gm; this.Ge = Ge;
     this.rd = tlab(210, 251, o.move ? 'Verschiebt den Schirm.' : 'Tippt unten ein Bauteil an.', 'bt2'); svg.append(this.rd);
     if (!o.fix && !o.move) partChips(host, 'Bauteil', AM.map(a => a[0]), k => { this.seen[k] = 1; spot(this.Gm, k); spot(this.Ge, k); this.rd.textContent = AM[k][1] + ' entspricht: ' + AM[k][2]; });
-    if (o.move) benchChips(host, 'Schirm', [0, 1, 2], 1, v => ['zu nah', 'passend', 'zu weit'][v], v => { this.pos = v; this.seen['s' + v] = 1; this.draw(); });
-    this.seen.s1 = 1; this.draw(); this.tick(0);
+    if (o.move) { this.xs = 290; benchRegler(host, 'Schirm', [290, 300, 310, 320, 330, 337, 343], 290, v => 'Stellung ' + ([290, 300, 310, 320, 330, 337, 343].indexOf(v) + 1), v => { this.xs = v; if (v === 330) this.seen.sch = 1; this.draw(); }); } this.draw(); this.tick(0);
   }
   draw() {
-    const xs = [296, 330, 343][this.pos], yo = 61, xi = 330, yi = 80 + 19 * 120 / 165;
+    const xs = this.xs, yo = 61, xi = 330, yi = 80 + 19 * 120 / 165;
     this.scr.setAttribute('x', xs);
     const hit = yl => yl + (yi - yl) * (xs - 210) / (xi - 210), ys = [62, 98].map(hit).concat([yo + (yi - yo) * (xs - 45) / (xi - 45)]);
     this.rays.innerHTML = '';
@@ -2569,10 +2575,10 @@ class EyeModel {
     this.rays.append(ml(`M45 ${yo}L${xs} ${ys[2].toFixed(1)}`, '#ffd75e', 1.2, 'opacity:.8'));
     const lo = Math.min(...ys), hi = Math.max(...ys);
     this.spot.setAttribute('x', xs); this.spot.setAttribute('y', (lo - 3).toFixed(1)); this.spot.setAttribute('height', Math.max(6, hi - lo + 6).toFixed(1));
-    this.spot.style.opacity = this.pos === 1 ? 1 : 0.45;
-    if (this.o.move) this.rd.textContent = this.pos === 1 ? 'Scharfes Bild, es steht auf dem Kopf.' : 'Das Bild ist unscharf.';
+    this.spot.style.opacity = xs === 330 ? 1 : lerp(0.7, 0.35, Math.min(1, Math.abs(xs - 330) / 40)).toFixed(2);
+    if (this.o.move) this.rd.textContent = xs === 330 ? 'Scharfes Bild, es steht auf dem Kopf.' : 'Das Bild ist unscharf.';
   }
-  fill() { this.all = 1; this.seen.s0 = this.seen.s2 = 1; }
+  fill() { this.all = 1; this.seen.sch = 1; }
   tick(dt) { this.t = (this.t || 0) + Math.min(dt || 0, 0.05); const T = amb(this.t); this.fl.forEach(([f, y], k) => f.setAttribute('transform', `translate(45 ${y}) scale(${(1 + 0.04 * Math.sin(T * 11 + k)).toFixed(3)} ${(1 + 0.1 * Math.sin(T * 7.3 + k * 2) + 0.05 * Math.sin(T * 17)).toFixed(3)}) rotate(${(3 * Math.sin(T * 2.3 + k)).toFixed(2)}) translate(-45 ${-y})`)); }
   destroy() { this.svg.remove(); }
 }
@@ -2713,9 +2719,9 @@ const COURSE = [
       ui: withHint('Tippt die Bauteile an. Unter dem Bild steht, welchem Teil des Auges sie entsprechen.', Task.match({ heads: ['im Modell', 'im Auge'], pairs: [['Sammellinse', 'Augenlinse'], ['Lochblende', 'Iris mit Pupille'], ['Schirm', 'Netzhaut'], ['dunkler Kasten', 'Augapfel']],
         ok: 'Ein Modell bildet Wichtiges vereinfacht nach. Hier: den Weg des Lichts im Auge.' })) },
     { id: 'fo2b', ref: 'Scharf stellen', pts: 3,
-      q: 'Verschiebt den Schirm, bis das Bild scharf ist. Wie stellt das echte Auge scharf?',
+      q: 'Verschiebt den Schirm mit dem Regler, bis das Bild scharf ist. Wie stellt das echte Auge scharf?',
       scene: sc(EyeModel, { move: 1 }),
-      ui: withHint('Im Modell wandert der Schirm. Im Auge sitzt die Netzhaut fest: Was kann sich dann nur ändern?', Task.mc({ gate: sn('s0', 's2'), gateMsg: 'Probiert unter der Grafik zuerst alle drei Stellungen des Schirms aus.', opts: [{ t: 'Die Augenlinse ändert ihre Wölbung.', ok: 1 }, { t: 'Die Netzhaut rückt vor und zurück.', fb: 'Die Netzhaut ist fest mit dem Augapfel verbunden.' }, { t: 'Die Pupille wird größer.', fb: 'Die Pupille regelt die Lichtmenge, nicht die Schärfe.' }],
+      ui: withHint('Im Modell wandert der Schirm. Im Auge sitzt die Netzhaut fest: Was kann sich dann nur ändern?', Task.mc({ gate: sn('sch'), gateMsg: 'Verschiebt zuerst den Schirm, bis das Bild scharf ist.', opts: [{ t: 'Die Augenlinse ändert ihre Wölbung.', ok: 1 }, { t: 'Die Netzhaut rückt vor und zurück.', fb: 'Die Netzhaut ist fest mit dem Augapfel verbunden.' }, { t: 'Die Pupille wird größer.', fb: 'Die Pupille regelt die Lichtmenge, nicht die Schärfe.' }],
         ok: 'Hier zeigt sich eine <b>Grenze des Modells</b>: Die Glaslinse ist starr, die Augenlinse verformbar.' })) },
     { id: 'fo2c', ref: 'Grenzen', pts: 6,
       q: 'Was zeigt das Modell gut, was zeigt es nicht?',
