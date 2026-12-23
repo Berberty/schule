@@ -1,3 +1,69 @@
+/* HAND – anatomische Hand für Scherenschnitt- und Papierfiguren (eigene Konstruktion, Religion-Chat 23.12.2026, von Norbert freigegeben).
+   Handteller, Daumenballen, vier Finger aus je drei Gliedern, Daumen mit nach außen gebogenem Endglied.
+   Grundlage: Handgelenk im Ursprung, Finger nach +x, Daumen auf der Seite −y. Eine Quelle für SVG und Canvas, ohne Abhängigkeiten.
+
+   Haltung:  offen: 0 locker gekrümmt … 1 geöffnet … 1.5 gespreizt (stufenlos, also auch bewegt)
+             zu: true  geschlossen, hält etwas (Stab, Seil, Krug, andere Hand)
+   Lage:     x, y Handgelenk · winkel in Grad = Richtung des Unterarms · laenge vom Handgelenk zur Fingerspitze (bei zu: gleicher Maßstab)
+             spiegel: true  Daumen auf der anderen Seite
+   Farben:   farbe Fläche · fuge feine Linien zwischen den Fingern der geschlossenen Hand (nur bei zu)
+
+   HAND.svg({ x, y, winkel, laenge, offen, zu, spiegel, farbe, fuge })  → Zeichenkette <g>…</g>
+   HAND.canvas(ctx, { … dieselben Angaben … })
+   HAND.pfade(offen, zu)  → { flaeche, fugen }  nur die Pfade, in Grundmaßen (Länge HAND.L) */
+const HAND = (() => {
+  const L = 31, mix = (a, b, t) => a + (b - a) * t, z = v => +v.toFixed(2);
+  /* je Finger: Grundgelenk x, y · Gliederlängen · Winkel locker · Winkel offen */
+  const FI = [
+    [13.4, -4.5, [6.6, 4.7, 3.6], [.12, .3, .44], [-.24, -.17, -.1]],
+    [14.4, -1.4, [7.4, 5.3, 3.9], [.13, .35, .52], [-.05, -.02, .03]],
+    [13.7, 1.8, [6.8, 4.9, 3.6], [.15, .42, .64], [.13, .17, .23]],
+    [12, 4.6, [5.1, 3.5, 2.9], [.2, .54, .82], [.36, .4, .47]]];
+  function glied(x1, y1, r1, x2, y2, r2) {
+    const a = Math.atan2(y2 - y1, x2 - x1), s = Math.sin(a), c = Math.cos(a);
+    return `M${z(x1 - s * r1)} ${z(y1 + c * r1)}A${z(r1)} ${z(r1)} 0 0 1 ${z(x1 + s * r1)} ${z(y1 - c * r1)}L${z(x2 + s * r2)} ${z(y2 - c * r2)}A${z(r2)} ${z(r2)} 0 0 1 ${z(x2 - s * r2)} ${z(y2 + c * r2)}Z`;
+  }
+  function kette(x, y, len, win, r0, r1) {
+    let d = ''; const n = len.length;
+    for (let i = 0; i < n; i++) {
+      const X = x + Math.cos(win[i]) * len[i], Y = y + Math.sin(win[i]) * len[i];
+      d += glied(x, y, mix(r0, r1, i / n), X, Y, mix(r0, r1, (i + 1) / n)); x = X; y = Y;
+    }
+    return d;
+  }
+  const kreis = (x, y, r) => `M${z(x - r)} ${y}A${r} ${r} 0 0 1 ${z(x + r)} ${y}A${r} ${r} 0 0 1 ${z(x - r)} ${y}Z`;
+  function pfade(offen = 0, zu = false) {
+    let d = `M-7 -3.7C-3 -3.8 -1 -4.8 2 -6C6 -7.4 10 -7 13.6 -6.6L${zu ? 12 : 15.4} 0L12.4 6.6C8 7.4 3 6.2 0 4.6C-3 3.7 -5 3.7 -7 3.7Z`;
+    if (zu) {
+      for (const [x, y, r] of [[12.6, -4, 3.3], [13.8, -.8, 3.4], [13.3, 2.5, 3.2], [11.6, 5.2, 2.8]]) d += kreis(x, y, r);
+      d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 3.1, 2);
+      return { flaeche: d, fugen: [-2.4, .9, 4].map(y => `M${z(16.2 - Math.abs(y) * .35)} ${y}L9.6 ${z(y * .9)}`).join('') };
+    }
+    const o = Math.max(0, Math.min(1.5, offen)), e = Math.min(1, o), w = Math.max(0, o - 1);
+    FI.forEach(([x, y, len, a, b], k) => {
+      const s = w * (k - 1.35) * .16;
+      d += kette(x, y, len, a.map((v, m) => mix(v, b[m], e) + s), k === 3 ? 2.1 : 2.4, k === 3 ? 1.35 : 1.55);
+    });
+    const s = w * .3;
+    d += kette(2.7, -1.9, [4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], 3.9, 1.65);
+    return { flaeche: d, fugen: '' };
+  }
+  const V = { x: 0, y: 0, winkel: 0, laenge: 27, offen: 0, zu: false, spiegel: false, farbe: '#1a1430', fuge: 'rgba(255,240,214,.4)' };
+  function svg(o) {
+    const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
+    return `<g transform="translate(${z(q.x)} ${z(q.y)}) rotate(${z(q.winkel)}) scale(${+k.toFixed(4)} ${+(q.spiegel ? -k : k).toFixed(4)})"><path d="${p.flaeche}" fill="${q.farbe}"/>` +
+      (p.fugen ? `<path d="${p.fugen}" fill="none" stroke="${q.fuge}" stroke-width=".8" stroke-linecap="round"/>` : '') + '</g>';
+  }
+  function canvas(c, o) {
+    const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
+    c.save(); c.translate(q.x, q.y); c.rotate(q.winkel * Math.PI / 180); c.scale(k, q.spiegel ? -k : k);
+    c.fillStyle = q.farbe; c.fill(new Path2D(p.flaeche));
+    if (p.fugen) { c.strokeStyle = q.fuge; c.lineWidth = .8; c.lineCap = 'round'; c.stroke(new Path2D(p.fugen)); }
+    c.restore();
+  }
+  return { L, pfade, svg, canvas };
+})();
+
 /* ===================== SCHNITT: bewegte Scherenschnitte für Vokabeln =====================
    Alles selbst gezeichnet. Eine Szene ist eine reine Funktion der Zeit: zeichne(t) → SVG-Text (t in Sekunden).
    Bühne 360 × 220, Boden y = 192. Tinte schwarz, Papier creme, genau EINE Akzentfarbe zeigt das, was das Wort bedeutet.
@@ -34,6 +100,14 @@ const SCHNITT = (() => {
   /* Gelenke beugen nur in eine Richtung: Ellbogen nach vorn (Unterarm >= Oberarm), Knie nach hinten (Unterschenkel <= Oberschenkel).
      Steht eine Haltung verkehrt herum, wird das Gelenk an der Linie Schulter–Hand (Hüfte–Fuß) gespiegelt; Hand und Fuß bleiben, wo sie sind. */
   const gelenk = (w, l1, l2, s) => { const roh = (w[1] - w[0]) * s >= 0 ? w : (() => { const a = rad(w[0]), b = rad(w[1]), q = Math.atan2(l1 * Math.sin(a) + l2 * Math.sin(b), l1 * Math.cos(a) + l2 * Math.cos(b)) * 360 / Math.PI; let u = [q - w[0], q - w[1]]; const n = Math.round((u[0] - w[0]) / 360) * 360; return [u[0] - n, u[1] - n]; })(); if (typeof POSEN !== 'undefined') POSEN.push([s > 0 ? 'arm' : 'bein', roh[0], roh[1], w[0], w[1]]); return roh; };
+  /* Hände: gemeinsamer Baustein HAND (gemeinsam/hand/hand.js, vor dieser Datei laden). mensch() setzt je Hand eine Marke <h-…/>, bild() löst sie auf.
+     Haltung von selbst: hängender Arm locker, gehobener Arm geöffnet; fragt eine Szene nach m.hand (oder m.hand2), hält diese Hand etwas und ist geschlossen.
+     Von Hand: hv (vorderer Arm) / hh (hinterer Arm) = 'zu', 'frei' (Haltung von selbst, auch wenn die Szene nach m.hand fragt) oder 0 … 1.5 (Maß wie HAND: offen). */
+  const EINFACH = { flaeche: 'M-3 -4L8 -7Q16 -6 18 0Q16 6 8 7L-3 4Z', fugen: '' }; /* nur falls hand.js fehlt */
+  const HANDL = .94, HD = []; let HN = 0;
+  const handmarke = h => { HD[HN = (HN + 1) % 4000] = h; return `<h-${HN}/>`; };
+  const handform = (w, vor) => { if (vor != null) return vor; const [a, b] = w, m = (a + b) / 2, v = m < 35 ? 0 : m < 100 ? (m - 35) / 65 : 1 + Math.min(.4, (m - 100) / 130); return b - a > 65 ? Math.min(.35, v) : v; };
+  const haende = s => { const D = {}; s = s.replace(/<h-(\d+)\/>/g, (_, i) => { const h = HD[i], f = h.vor === 'frei' ? h.offen : h.vor != null ? h.vor : h.zu ? 'zu' : h.offen, zu = f === 'zu', o = zu ? 0 : Math.round(f * 10) / 10, id = 'hd' + (zu ? 'z' : Math.round(o * 10)); D[id] = D[id] || (typeof HAND === 'undefined' ? EINFACH : HAND.pfade(o, zu)); const q = h.l / 31; return `<g transform="translate(${r1(h.x)} ${r1(h.y)}) rotate(${r1(h.a)}) scale(${q.toFixed(3)} ${(h.f > 0 ? q : -q).toFixed(3)})"><use href="#${id}"/><use href="#${id}" stroke="none"/>${zu && !h.rand ? `<use href="#${id}f" stroke="${P}" stroke-opacity=".55" stroke-width="1" fill="none"/>` : ''}</g>`; }); const k = Object.keys(D); return (k.length ? '<defs>' + k.map(i => `<path id="${i}" d="${D[i].flaeche}"/>` + (D[i].fugen ? `<path id="${i}f" d="${D[i].fugen}"/>` : '')).join('') + '</defs>' : '') + s; };
   function mensch(o) {
     const g = o.g || 15, f = o.blick || 1, bv = o.bv || [6, 0], bh = o.bh || [-6, -4], av = o.av || [8, 18], ah = o.ah || [-8, 6], rumpf = o.rumpf || 0, q = o.f || I, E = o.teil || {};
     const dir = a => [Math.sin(rad(a)), Math.cos(rad(a))], bein = o.kind === false ? 1.95 : 1.75;
@@ -50,11 +124,13 @@ const SCHNITT = (() => {
     const K = p => { const x = p[0] * gr * g, y = p[1] * gr * g; return [kc[0] + x * Math.cos(hn) - y * Math.sin(hn), kc[1] - .08 * g + x * Math.sin(hn) + y * Math.cos(hn)]; };
     S.push(pd(nk, [kc[0] - .05 * g, kc[1] + .3 * g], [[-.2, .26, .26], [1.1, .22, .22]])); add(KOPF.map(K), E.kopf); (HAAR[o.haar || 'kurz'] || []).forEach(h => add(h.map(K), E.haar || E.kopf));
     if (o.muetze) S.push(form([[-.5, -.2], [-.44, -.62], [0, -.86], [.36, -.6], [.46, -.26], [0, -.34]].map(K).map(T), o.muetze));
-    const arm = (w0, v) => { const w = gelenk(w0, 1.42, 1.65, 1), a = dir(w[0]), b = dir(w[1]), sh = R(v, 2.35), el = [sh[0] + a[0] * 1.42 * g, sh[1] + a[1] * 1.42 * g], wr = [el[0] + b[0] * 1.25 * g, el[1] + b[1] * 1.25 * g], hd = [wr[0] + b[0] * .55 * g, wr[1] + b[1] * .55 * g]; return { hd: T([wr[0] + b[0] * .4 * g, wr[1] + b[1] * .4 * g]), svg: pd(sh, el, [[-.12, .2, .22], [.3, .23, .23], [1.04, .17, .17]], E.jacke) + pd(el, wr, [[-.06, .17, .17], [.3, .17, .17], [1.02, .1, .1]], E.jacke) + pd(wr, hd, E.hand ? [[-.1, .13, .13], [.45, .22, .2], [.9, .13, .12], [1, .03, .03]] : [[-.1, .1, .1], [.45, .15, .14], [.9, .08, .07], [1, .02, .02]], E.hand) }; };
-    const A2 = arm(ah, -.05), A1 = arm(av, .06);
+    const arm = (w0, v, vor) => { const w = gelenk(w0, 1.42, 1.65, 1), a = dir(w[0]), b = dir(w[1]), sh = R(v, 2.35), el = [sh[0] + a[0] * 1.42 * g, sh[1] + a[1] * 1.42 * g], wr = [el[0] + b[0] * 1.25 * g, el[1] + b[1] * 1.25 * g], W0 = T(wr), h = { x: W0[0], y: W0[1], a: Math.atan2(b[1], f * b[0]) * 180 / Math.PI, l: HANDL * g, f, vor, zu: false, offen: handform(w) };
+      const s = pd(sh, el, [[-.12, .2, .22], [.3, .23, .23], [1.04, .17, .17]], E.jacke) + pd(el, wr, [[-.06, .17, .17], [.3, .17, .17], [1.02, .11, .11]], E.jacke), m = E.hand ? [`<g fill="${E.hand}">`, '</g>'] : ['', ''];
+      return { h, hd: T([wr[0] + b[0] * .4 * g, wr[1] + b[1] * .4 * g]), svg: s + m[0] + handmarke(h) + m[1] }; };
+    const A2 = arm(ah, -.05, o.hh), A1 = arm(av, .06, o.hv);
     /* der vordere Arm bekommt eine schmale Schnittkante aus Papier, damit er vor dem Körper lesbar bleibt */
     const svg = `<g fill="${q}">${A2.svg}${o.hinten || ''}${S.join('')}${o.mitte || ''}<g stroke="${P}" stroke-width="2.4" stroke-linejoin="round">${A1.svg}</g>${A1.svg}</g>`;
-    return { svg, hand: A1.hd, hand2: A2.hd, ruecken: T(R(-.5, 1.7)), schulter: T(R(0, 2.4)), kopf: T(kc), huefte: T([0, 0]), bauch: T(R(.4, 1)) };
+    return { svg, get hand() { A1.h.zu = true; return A1.hd; }, get hand2() { A2.h.zu = true; return A2.hd; }, ruecken: T(R(-.5, 1.7)), schulter: T(R(0, 2.4)), kopf: T(kc), huefte: T([0, 0]), bauch: T(R(.4, 1)) };
   }
   /* Schrittfolge: ph = zurückgelegter Weg / Schrittlänge */
   const gang = (ph, w = 1) => { const a = Math.sin(ph * Math.PI), c = Math.cos(ph * Math.PI); return { bv: [24 * a * w, 24 * a * w - 26 * w * Math.max(0, c)], bh: [-24 * a * w, -24 * a * w - 26 * w * Math.max(0, -c)], av: [-20 * a * w, -20 * a * w + 18], ah: [20 * a * w, 20 * a * w + 18] }; };
@@ -70,7 +146,7 @@ const SCHNITT = (() => {
   const rahmen = (() => { let c = null; return () => { if (c) return c; const m = 9, nx = 28, ny = 17, x1 = W - m, y1 = H - m; let d = `M${m} ${m}`; const kante = (ax, ay, bx, by, n) => { const r = Math.hypot(bx - ax, by - ay) / n / 2; for (let i = 1; i <= n; i++) d += `A${r1(r)} ${r1(r)} 0 0 1 ${r1(ax + (bx - ax) * i / n)} ${r1(ay + (by - ay) * i / n)}`; }; kante(m, m, x1, m, nx); kante(x1, m, x1, y1, ny); kante(x1, y1, m, y1, nx); kante(m, y1, m, m, ny); c = pf(`M0 0H${W}V${H}H0Z` + d + 'Z', I, ' fill-rule="evenodd"'); let l = ''; for (let i = 0; i < nx; i++) { const x = m + (i + .5) * (W - 2 * m) / nx; l += kreis(x, 3.8, 1.1, P) + kreis(x, H - 3.8, 1.1, P); } return c += l; }; })();
   /* Ausschnitt-Kennungen (clipPath) je Bild eindeutig machen */
   let nr = 0; const eigen = s => { if (!s.includes('clipPath')) return s; const n = ++nr; return s.replace(/(id="|url\(#)([a-z]+)/g, `$1$2${n}`); };
-  const bild = (sz, t) => `<rect width="${W}" height="${H}" fill="${P}"/><g fill="${I}">${eigen(sz.zeichne(t))}</g>${rahmen()}`;
+  const bild = (sz, t) => `<rect width="${W}" height="${H}" fill="${P}"/><g fill="${I}">${haende(eigen(sz.zeichne(t)))}</g>${rahmen()}`;
   let lauf = null;
 /* Szene darf Haltepunkte tragen (aus dem Latein-Chat übernommen): halt: [{ t, x, y, r, alt }] – sie wartet dort, der Tipp auf das Rote löst die Handlung aus. CSS .schnitt-ziel nötig. */
   function spieler(host, sz, o = {}) {
@@ -98,6 +174,12 @@ const SCHNITT = (() => {
   }
   return { W, H, B, P, I, WEISS, GRUEN, ROT, BLAU, GOLD, k, ease, rad, form, vieleck, pf, kreis, kasten, linie, setz, mensch, gang, boden, sonne, mond, stern, wolke, vogel, baum, bild, spieler };
 })();
+/* Kein schräg nach vorn oben gestreckter Arm (claude/vokabel-konzept.md, Abschnitt 6: Verwechslung mit einem Gruß, in römischen Szenen besonders heikel).
+   Umhüllt SCHNITT.mensch: Liegt ein Arm gestreckt zwischen etwa 90 und 170 Grad, beugt sich der Ellbogen stufenlos, der Unterarm steht dann senkrecht (Winken).
+   Arme aus greif() (die Hand muss ein Ziel treffen) tragen .fest und bleiben. Der Baukasten bleibt unverändert. Prüfen mit gruss.mjs. */
+SCHNITT.mensch = (alt => { const st = (x, a, b) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const beuge = w => { if (!w || w.fest) return w; const [o, u] = w, m = (o + u) / 2, h = (u - o) / 2; if (h < -20 || m < 88 || m > 174) return w; const s = Math.max(h, 46 * st(m, 88, 106) * (1 - st(m, 154, 174))); return s === h ? w : [m - s, m + s]; };
+  return o => alt({ ...o, av: beuge(o.av), ah: beuge(o.ah) }); })(SCHNITT.mensch);
 /* ===== Tiere und Dinge für SCHNITT (selbst gezeichnet). Ursprung immer unten in der Mitte auf dem Boden, Blick nach rechts; f = Farbe ===== */
 const DING = (() => {
   const S = SCHNITT, { form, vieleck, kreis, kasten, linie, setz, pf, P, I, B } = S, D = {};
@@ -152,7 +234,7 @@ const ROM = (() => {
   const S = SCHNITT, { B, P, I, ROT, mensch, setz, form, vieleck, kreis, kasten, linie, pf } = S;
   const r1 = v => Math.round(v * 10) / 10, G = 180 / Math.PI;
   /* greif(schulter, ziel, g, blick): Armwinkel [Oberarm, Unterarm] für mensch, sodass die Hand das Ziel erreicht (oder so weit wie möglich darauf zu) */
-  const greif = (sch, ziel, g, blick = 1, ell = 1) => { const dx = (ziel[0] - sch[0]) * blick, dy = ziel[1] - sch[1], L1 = 1.42 * g, L2 = 1.65 * g, d = Math.max(Math.abs(L1 - L2) + .5, Math.min(L1 + L2 - .5, Math.hypot(dx, dy))), phi = Math.atan2(dx, dy), a = Math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)), o = phi - ell * a; return [o * G, Math.atan2(Math.sin(phi) * d - Math.sin(o) * L1, Math.cos(phi) * d - Math.cos(o) * L1) * G]; };
+  const greif = (sch, ziel, g, blick = 1, ell = 1) => { const dx = (ziel[0] - sch[0]) * blick, dy = ziel[1] - sch[1], L1 = 1.42 * g, L2 = 1.65 * g, d = Math.max(Math.abs(L1 - L2) + .5, Math.min(L1 + L2 - .5, Math.hypot(dx, dy))), phi = Math.atan2(dx, dy), a = Math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)), o = phi - ell * a; return Object.assign([o * G, Math.atan2(Math.sin(phi) * d - Math.sin(o) * L1, Math.cos(phi) * d - Math.cos(o) * L1) * G], { fest: true }); };
   /* fig(p, fn): Figur in zwei Schritten – erst Gerüst (Schulter, Kopf, Hand), dann mit dem, was fn daraus macht (Armwinkel, Dinge hinter oder vor dem Körper) */
   const fig = (p, fn) => { const m = mensch(p); return fn ? mensch({ ...p, ...fn(m) }) : m; };
   const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), misch = (a, b, u) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * Math.max(0, Math.min(1, u))).toString(16).padStart(2, '0')).join('');
