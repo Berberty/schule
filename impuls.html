@@ -835,6 +835,22 @@ x-n{display:block;padding:.05em .12em 0}
 th x-b,.mt x-b{font-size:.88em}
 sup x-b,sub x-b{font-size:.85em;margin:0 .05em}
 </style>
+<style id="bild-bedienung">/* Bedienung direkt unter dem Bild (23.12.2026) */
+@keyframes lockt{0%,100%{box-shadow:0 0 0 0 rgba(255,197,46,.75)}50%{box-shadow:0 0 0 .45rem rgba(255,197,46,0)}}
+.sc-row .lockt{animation:lockt 1.3s infinite;border-radius:.75rem}
+.scene .sc-row input[type=range]{height:2rem;accent-color:var(--lamp);width:min(15rem,60%)}
+.scene .sc-row .btn:disabled{opacity:.45}
+.sc-lab{font:600 0.8125rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--bench-ink2);min-width:3.5rem}
+.sc-lab x-b,.sc-lab i{text-transform:none}
+
+.sc-row input[type=range]+.sc-lab,.sc-row .einh{text-transform:none!important}
+@media (prefers-reduced-motion:reduce){.sc-row .lockt{animation:none;box-shadow:0 0 0 .2rem var(--lamp)}}
+@media (max-width:560px){#main{padding-top:.375rem}.crumbs{margin-bottom:.25rem}.st-head{flex-wrap:wrap;gap:.125rem .6rem;margin-bottom:.5rem}.st-head .st-no{font-size:30px}.st-head .st-tt{flex:1;display:flex;flex-direction:column-reverse}.st-head h1{font-size:23px}.st-head .st-tt .eyebrow{font-size:.66rem;letter-spacing:.06em;line-height:1.25}.roles{margin-left:0;gap:.25rem}.role{font-size:.74rem;padding:.0625rem .5rem}.role i{font-size:.64rem}.work{gap:.625rem}
+.scene .sc-row{gap:.35rem .4rem;padding:2px .25rem .3rem}.sc-row .sc-lab{font-size:.74rem;letter-spacing:.05em;min-width:0;white-space:nowrap}.sc-row .btn.small{padding-left:.6rem;padding-right:.6rem;letter-spacing:.03em}
+.sc-row:has(input[type=range]){flex-wrap:nowrap}.scene .sc-row input[type=range]{flex:1;min-width:0;width:auto!important}.sc-row input[type=range]+.sc-lab{min-width:3.1rem;text-align:right}}
+.scene>svg.erk-svg{display:block;width:100%;height:auto;color:#e8ecf6;background:radial-gradient(120% 120% at 50% 0,#1c2b5c,#0d1530);border-radius:.75rem}
+.scene>.erk-o{color:var(--bench-ink);font-weight:600;font-size:.92rem;min-height:1.4em}
+</style>
 </head>
 <body><div class="npm-zeile npm-start"><a class="npm-l" href="impressum.html">Impressum</a><a class="npm-l" href="datenschutz.html">Datenschutz</a></div>
 <header class="top">
@@ -945,6 +961,34 @@ const ICON = {
 
 /* ===== Aufgabentypen ===== */
 function scoreTries(max, tries) { return tries <= 1 ? max : tries === 2 ? (max === 1 ? 1 : Math.floor(max / 2)) : 0; }   /* Einstieg (1 Punkt): auch im zweiten Versuch 1 Punkt */
+/* ---------- Bedienung am Bild (23.12.2026): Knopf- und Reglerzeilen (.sc-row) stehen direkt unter dem ersten Bild. Das erste Bedienelement lockt, bis jemand es anfasst.
+   Antwortet jemand vor dem Versuch (o.gate), lockt es wieder. ---------- */
+function lockeBild(S1, sicht) { const l = S1.querySelector('.sc-row .btn:not([aria-pressed="true"]):not(:disabled), .sc-row input'); if (!l) return; l.classList.add('lockt');
+  const weg = () => l.classList.remove('lockt'); S1.addEventListener('click', weg, { once: true }); S1.addEventListener('input', weg, { once: true });
+  if (sicht && S1.getBoundingClientRect().top < 0) S1.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+function zuErst(ctx, o) { if (!o.gate && ctx.step.exT) { o = { gate: c => c.scene.all || c.scene.seen.an, gateMsg: ctx.step.exT }; } if (ctx.frei || !o.gate || o.gate(ctx)) return false; ctx.note('info', '<b>Erst ausprobieren.</b> ' + T(o.gateMsg)); lockeBild(ctx.sceneEl, true);
+  if (!ctx.wart) { ctx.wart = true; const f = () => setTimeout(() => { if (!ctx.over && o.gate(ctx)) { if ([...document.querySelectorAll('.fb')].some(n => /Erst ausprobieren/.test(n.textContent))) ctx.clearNote(); } }, 60); ctx.sceneEl.addEventListener('input', f); ctx.sceneEl.addEventListener('click', f); }
+  return true; }
+function amBild(S1) { const B = [...S1.children].find(x => x.matches('svg,.sc-fit')); if (B) { let n = B; [...S1.querySelectorAll(':scope > .sc-row')].forEach(r => { n.after(r); n = r; }); } }
+function regler(host, label, vals, cur, fmt, on) {
+  const out = el('b', { class: 'sc-lab' }), rng = el('input', { type: 'range', min: 0, max: vals.length - 1, step: 1, value: Math.max(0, vals.indexOf(cur)), 'aria-label': label.replace(/<[^>]+>/g, '') });
+  const zeig = () => { out.innerHTML = fmt(vals[+rng.value]); }; rng.addEventListener('input', () => { zeig(); on(vals[+rng.value]); }); zeig();
+  const row = el('div', { class: 'sc-row' }, el('span', { class: 'sc-lab', html: label }), rng, out); host.append(row); return row;
+}
+function wahl(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }, label ? el('span', { class: 'sc-lab', text: label }) : null);
+  const bs = vals.map(v => { const b = el('button', { class: 'btn onbench small' + (/\d/.test(fmt(v)) ? ' einh' : ''), type: 'button', text: fmt(v), 'aria-pressed': String(v === cur) }); b.addEventListener('click', () => { bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); on(v); }); row.append(b); return b; });
+  host.append(row); return row;
+}
+function knopf(host, text, on) { const b = el('button', { class: 'btn onbench small' + (/Δ/.test(text) ? ' einh' : ''), type: 'button', text }); b.addEventListener('click', () => on(b)); host.append(el('div', { class: 'sc-row' }, b)); return b; }
+/* Bild mit wechselnden Einstellungen neu aufbauen: R = [{ l: Beschriftung, v: Werte, c: Start, f: Anzeige, s: Wert → Einstellungen, w: 1 für Knöpfe }] */
+function umbau(ctx, K, o, R) {
+  const box = el('div'), P = { seen: {}, tick(dt) { if (cur && cur.tick) cur.tick(dt); }, reveal() { auf = 1; if (cur.reveal) cur.reveal(); }, fill() { P.all = 1; if (cur.fill) cur.fill(); }, destroy() {} };
+  let cur, auf = 0; const W = R.map(r => r.c); ctx.sceneEl.append(box);
+  const bau = () => { box.innerHTML = ''; cur = K.prototype ? new K(box, Object.assign({}, o, ...R.map((r, i) => r.s(W[i], W)))) : K(box, Object.assign({}, o, ...R.map((r, i) => r.s(W[i], W)))); P.cur = cur; if (auf && cur.reveal) cur.reveal(); };
+  bau(); R.forEach((r, i) => (r.w ? wahl : regler)(ctx.sceneEl, r.l, r.v, r.c, r.f, v => { W[i] = v; P.seen.an = 1; P.seen[(r.k || '') + v] = 1; bau(); }));
+  ctx.add(P); return P;
+}
 const second = ctx => ctx.step.ein ? 'Ein zweiter Versuch bringt den Punkt noch.' : 'Ein zweiter Versuch bringt noch die halbe Punktzahl.';
 const Task = {};
 
@@ -955,19 +999,19 @@ Task.mc = o => ctx => { ctx.okText = o.ok;
   let tries = 0, over = false;
   const end = () => btns.forEach(x => { x.b.disabled = true; if (!x.b.classList.contains('is-ok') && !x.b.classList.contains('is-no')) x.b.classList.add('is-dim'); });
   order.forEach((oi, k) => {
-    const op = o.opts[oi], tt = el('span', { class: 'opt-t', html: T(op.t || '') });
+    const op = o.opts[oi], tt = el('span', { class: 'opt-t', html: T(op.t || '').replace(/(\d) (?=(m\/s|kg|N|s|cm|J|kJ|W|kW|V|A|C|K)(?![a-zäöü]))/g, '$1\u00a0') });
     if (op.node) tt.append(op.node());
     const b = el('button', { class: 'opt', type: 'button', 'aria-label': op.aria ? 'Antwort ' + 'ABCDEF'[k] + ': ' + op.aria : null }, el('span', { class: 'opt-k', text: 'ABCDEF'[k] }), tt);
     b.addEventListener('click', () => {
       if (over) return;
-      if (o.gate && !o.gate(ctx)) { ctx.note('info', T(o.gateMsg)); return; }
+      if (zuErst(ctx, o)) return;
       tries++;
       if (op.ok) { over = true; b.classList.add('is-ok'); end(); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
       else {
         b.classList.add('is-no'); b.disabled = true;
         const why = op.fb ? T(op.fb) + ' ' : '';
         if (tries >= maxTries) { over = true; btns.find(x => x.op.ok).b.classList.add('is-ok'); end(); ctx.finish(0, why + T(o.ok), 'no'); }
-        else ctx.note('no', why + second(ctx));
+        else { ctx.note('no', why + second(ctx)); lockeBild(ctx.sceneEl); }
       }
       if (over && o.after) o.after(ctx, !!op.ok);
     });
@@ -1164,7 +1208,7 @@ Task.table = o => ctx => { ctx.okText = o.ok;
   const ans = c => typeof c.a === 'function' ? c.a(ctx) : c.a;
   const go = () => {
     if (over) return;
-    if (o.gate && !o.gate(ctx)) { ctx.note('info', T(o.gateMsg)); return; }
+    if (zuErst(ctx, o)) return;
     const vals = ins.map(x => parseNum(x.i.value));
     const empty = ins.filter((x, k) => !x.i.disabled && isNaN(vals[k]));
     if (empty.length) { ctx.note('info', T(n === 1 ? 'Bitte eine Zahl eintragen, zum Beispiel 0,5.' : 'Bitte alle Felder mit einer Zahl ausfüllen, zum Beispiel 0,5.')); empty[0].i.focus(); return; }
@@ -1372,7 +1416,7 @@ function person(c) {
 }
 function benchChips(host, label, vals, cur, fmt, on) {
   const row = el('div', { class: 'sc-row' }, el('span', { class: 'sc-lab', text: label }));
-  const bs = vals.map(v => { const b = el('button', { class: 'btn onbench small', type: 'button', text: fmt(v), 'aria-pressed': String(v === cur) }); b.addEventListener('click', () => { bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); on(v); }); row.append(b); return b; });
+  const bs = vals.map(v => { const b = el('button', { class: 'btn onbench small', type: 'button', text: fmt(v), 'aria-pressed': String(v === cur) }); if (/\d/.test(fmt(v))) b.classList.add('einh'); b.addEventListener('click', () => { bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); on(v); }); row.append(b); return b; });
   host.append(row); return row;
 }
 
@@ -1385,7 +1429,7 @@ const G10 = 'Wir rechnen mit dem gerundeten Ortsfaktor <i>g</i> = 10 N/kg.';
 async function teacherSolve(ctx) {
   if (ctx.scene && ctx.scene.fill) ctx.scene.fill();
   if (ctx.tableIns) { ctx.tableIns.forEach(x => { x.i.value = fmtNum(typeof x.c.a === 'function' ? x.c.a(ctx) : x.c.a); }); const b = [...ctx.ui.querySelectorAll('button')].find(b => b.textContent === 'Prüfen'); if (b) b.click(); return; }
-  if (ctx.okBtn) { ctx.okBtn.click(); return; }
+  if (ctx.okBtn) { ctx.frei = true; ctx.okBtn.click(); return; }
   ctx.finish(ctx.max, T(ctx.okText || ''), 'ok');
 }
 
@@ -1446,7 +1490,7 @@ function tiles(host, label, defs) {
   defs.forEach((d, i) => { const g = sv('g', { transform: `translate(${16 + (i % 2) * 198} ${14 + Math.floor(i / 2) * 124})` }); g.append(sv('rect', { width: 190, height: 116, rx: 10, class: 'tile' })); svg.append(g); d.draw(g, svg); g.append(tlab(95, 108, d.cap, 't2')); });
   return { svg, tick() {}, destroy() { svg.remove(); } };
 }
-function benchBtn(row, text, fn) { const b = el('button', { class: 'btn onbench small', type: 'button', text }); b.addEventListener('click', fn); row.append(b); return b; }
+function benchBtn(row, text, fn) { const b = el('button', { class: 'btn onbench small' + (/\d/.test(text) ? ' einh' : ''), type: 'button', text }); b.addEventListener('click', fn); row.append(b); return b; }
 function blocks(svg, x, y, n, c) { const rs = []; for (let k = 0; k < n; k++) { const r = sv('rect', { x: x + k * 16, y, width: 13, height: 13, rx: 2.5, class: 'blk', fill: c }); svg.append(r); rs.push(r); } return v => rs.forEach((r, k) => r.style.opacity = k < v ? 1 : 0.12); }
 function needle(len = 18) { const g = sv('g', {}, sv('path', { d: `M${-len / 2} 0H0`, stroke: '#e8ecf6', 'stroke-width': 3, class: 'nd' }), sv('path', { d: `M0 0H${len / 2}`, stroke: '#ff5a4f', 'stroke-width': 3, class: 'nd' }), sv('path', { d: `M${len / 2 + 4} 0l-6 -3.5v7z`, fill: '#ff5a4f' })); return g; }
 function curSym(svg, x, y, out, r = 11) { const g = sv('g', {}, sv('circle', { cx: x, cy: y, r, fill: '#dc8f50', stroke: '#0d1630', 'stroke-width': 1.6 })); if (out === 1) g.append(sv('circle', { cx: x, cy: y, r: r * 0.28, fill: '#0d1630' })); if (out === -1) g.append(sv('path', { d: `M${x - r * 0.5} ${y - r * 0.5}l${r} ${r}M${x + r * 0.5} ${y - r * 0.5}l${-r} ${r}`, stroke: '#0d1630', 'stroke-width': 2.2 })); svg.append(g); return g; }
@@ -1484,7 +1528,7 @@ class Track {
     svg.append(tlab(210, 240, o.rows === 'e' ? '1 Kästchen = 1 J' : '1 Kästchen = 1 kg·m/s · nach rechts positiv, nach links negativ', 't1'));
     const C = { m: ['Masse', [1, 2], v => v + ' kg', v => this.m = v], v: ['Tempo', [1, 2], v => v + ' m/s', v => this.v = v], d: ['Richtung', [1, -1], v => v > 0 ? 'nach rechts' : 'nach links', v => this.d = v],
       kind: ['Stoß', ['el', 'st'], v => v === 'el' ? 'mit Feder' : 'mit Klett', v => this.kind = v], mb: ['Wagen B', [1, 2], v => v + ' kg', v => this.mb = v] };
-    o.chips.forEach(k => benchChips(host, C[k][0], C[k][1], this[k], C[k][2], v => { C[k][3](v); this.reset(); }));
+    o.chips.forEach(k => benchChips(host, C[k][0], C[k][1], this[k], C[k][2], v => { C[k][3](v); this.start(); }));
     const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Start', () => this.start()); host.append(row);
     this.reset(); this.tick(0);
   }
@@ -1547,7 +1591,7 @@ class Pucks {
     this.pA = sv('g', {}, sv('circle', { r: 12, fill: IC.A, stroke: '#0d1630', 'stroke-width': 1.5 }), tlab(0, 4, 'A', 't1')); this.pB = sv('g', {}, sv('circle', { r: 12, fill: IC.B, stroke: '#0d1630', 'stroke-width': 1.5 }), tlab(0, 4, 'B', 't1'));
     [this.pA, this.pB].forEach(g => g.lastChild.setAttribute('style', 'fill:#0d1630;font-weight:700'));
     svg.append(this.gS, this.gM, this.tA, this.tB, this.pA, this.pB);
-    if (!o.fix) benchChips(host, 'Treffer', [1, 0], this.off, v => v ? 'schräg' : 'mittig', v => { this.off = v; this.reset(); });
+    if (!o.fix) benchChips(host, 'Treffer', [1, 0], this.off, v => v ? 'schräg' : 'mittig', v => { this.off = v; this.reset(); this.run = true; });
     const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Start', () => { this.reset(); this.run = true; }); host.append(row);
     this.reset(); this.tick(0);
   }
@@ -1604,36 +1648,32 @@ const COURSE = [
   title: 'Der Impuls', sub: 'Station 1 · Masse mal Geschwindigkeit', min: 6, acc: '#7048e8', acc2: '#ebe5fd',
   steps: [
     { id: 'p1e1', ref: 'Aus Klasse 8', pts: 1, ein: 1,
-      q: 'Aus Klasse 8 kennt ihr: Eine Kraft, die eine Zeit lang wirkt, ändert die Geschwindigkeit, und es gilt <b><i>F</i> · Δ<i>t</i> = <i>m</i> · Δ<i>v</i></b>. Der Wagen mit 1 kg wird 2 s lang mit 1 N angeschoben. Um wie viel wird er schneller?',
-      scene: sc(RueckF, { m: 1, F: 1, T: 2, kopf: '1 kg, 2 s lang mit 1 N angeschoben', frage: 'Δv = ?', antwort: 'Δv = 2 m/s', alt: 'Ein Wagen mit 1 kg wird 2 Sekunden lang mit 1 Newton angeschoben' }),
-      ui: rev(Task.table({ list: [{ pre: 'Δ<i>v</i> =', a: 2, unit: 'm/s' }], ok: '1 N · 2 s = 1 kg · Δ<i>v</i>, also Δ<i>v</i> = 2 m/s. Nachlesen: <a href="kraft.html">Kraft-Werkstatt</a> (Klasse 8), Station 3.' })) },
+      q: 'Aus Klasse 8: Es gilt <b><i>F</i> · Δ<i>t</i> = <i>m</i> · Δ<i>v</i></b>. Ein Wagen mit 1 kg wird 2 s lang mit 1 N angeschoben. Um wie viel wird er schneller?',scene: sc(RueckF, { m: 1, F: 1, T: 2, kopf: '1 kg, 2 s lang mit 1 N angeschoben', frage: 'Δv = ?', antwort: 'Δv = 2 m/s', alt: 'Ein Wagen mit 1 kg wird 2 Sekunden lang mit 1 Newton angeschoben' }),
+      ui: rev(Task.table({ list: [{ pre: 'Δ<i>v</i> =', a: 2, unit: 'm/s' }], ok: '1 N · 2 s = 1 kg · Δ<i>v</i>, also Δ<i>v</i> = 2 m/s. Nachlesen: <a href="kraft.html">Kraft-Werkstatt</a> (Klasse 8), Station 3.' })) },
     { id: 'p1e2', ref: 'Aus Klasse 8', pts: 1, ein: 1,
-      q: 'Gleiche Kraft, gleiche Dauer, aber der Wagen hat jetzt 2 kg. Um wie viel wird er schneller?',
-      scene: sc(RueckF, { m: 2, F: 1, T: 2, kopf: '2 kg, 2 s lang mit 1 N angeschoben', frage: 'Δv = ?', antwort: 'Δv = 1 m/s', alt: 'Ein Wagen mit 2 kg wird 2 Sekunden lang mit 1 Newton angeschoben' }),
-      ui: rev(Task.table({ list: [{ pre: 'Δ<i>v</i> =', a: 1, unit: 'm/s' }], ok: 'Doppelte Masse, halbe Geschwindigkeitsänderung: Das Produkt <i>m</i> · Δ<i>v</i> ist in beiden Fällen gleich, 2 kg·m/s. Genau dieses Produkt aus Masse und Geschwindigkeit bekommt in dieser Station einen eigenen Namen.' })) },
+      q: 'Gleiche Kraft, gleiche Dauer, aber der Wagen hat jetzt 2 kg. Um wie viel wird er schneller?',
+      scene: sc(RueckF, { m: 2, F: 1, T: 2, kopf: '2 kg, 2 s lang mit 1 N angeschoben', frage: 'Δv = ?', antwort: 'Δv = 1 m/s', alt: 'Ein Wagen mit 2 kg wird 2 Sekunden lang mit 1 Newton angeschoben' }),
+      ui: rev(Task.table({ list: [{ pre: 'Δ<i>v</i> =', a: 1, unit: 'm/s' }], ok: 'Doppelte Masse, halbe Geschwindigkeitsänderung: Das Produkt <i>m</i> · Δ<i>v</i> ist in beiden Fällen gleich, 2 kg·m/s. Genau dieses Produkt aus Masse und Geschwindigkeit bekommt in dieser Station einen eigenen Namen.' })) },
     { id: 'p1a', ref: 'Masse', pts: 3,
-      q: 'Ein Wagen rollt mit 2 m/s. Lass ihn erst mit 1 kg fahren, dann mit 2 kg. Was passiert mit seinem Impuls, wenn die Masse doppelt so groß ist?', how: 'Die Kästchen zeigen den Impuls. Zähle sie.',
+      q: 'Was passiert mit dem Impuls, wenn die Masse doppelt so groß ist?',how: 'Die Kästchen zeigen den Impuls. Zähle sie.',
       scene: one({ chips: ['m'] }),
-      ui: Task.mc({ gate: sn('121', '221'), gateMsg: 'Zuerst den Wagen mit 1 kg und mit 2 kg starten.', opts: [{ t: 'Er ist doppelt so groß', ok: 1 }, { t: 'Er bleibt gleich', fb: 'Zähle die Kästchen bei 1 kg und bei 2 kg.' }, { t: 'Er ist halb so groß', fb: 'Zähle die Kästchen bei 1 kg und bei 2 kg.' }],
+      ui: Task.mc({ gate: sn('121', '221'), gateMsg: 'Den Wagen mit 1 kg und mit 2 kg fahren lassen und die Kästchen zählen.', opts: [{ t: 'Er ist doppelt so groß', ok: 1 }, { t: 'Er bleibt gleich', fb: 'Zähle die Kästchen bei 1 kg und bei 2 kg.' }, { t: 'Er ist halb so groß', fb: 'Zähle die Kästchen bei 1 kg und bei 2 kg.' }],
         ok: 'Doppelte Masse bei gleichem Tempo: doppelter Impuls. Der schwere Wagen ist schwerer anzuhalten.' }) },
     { id: 'p1b', ref: 'Geschwindigkeit', pts: 3,
-      q: 'Jetzt bleibt die Masse bei 1 kg. Lass den Wagen mit 1 m/s und mit 2 m/s fahren. Was passiert mit dem Impuls bei doppeltem Tempo?',
-      scene: one({ chips: ['v'], a: { m: 1, v: 1 } }),
-      ui: Task.mc({ gate: sn('111', '121'), gateMsg: 'Zuerst den Wagen mit 1 m/s und mit 2 m/s starten.', opts: [{ t: 'Er ist doppelt so groß', ok: 1 }, { t: 'Er ist viermal so groß', fb: 'Viermal so groß wird die Bewegungsenergie. Zähle die Kästchen für den Impuls.' }, { t: 'Er bleibt gleich', fb: 'Zähle die Kästchen bei 1 m/s und bei 2 m/s.' }],
+      q: 'Was passiert mit dem Impuls, wenn die Geschwindigkeit doppelt so groß ist?',scene: one({ chips: ['v'], a: { m: 1, v: 1 } }),
+      ui: Task.mc({ gate: sn('111', '121'), gateMsg: 'Den Wagen mit 1 m/s und mit 2 m/s fahren lassen und die Kästchen zählen.', opts: [{ t: 'Er ist doppelt so groß', ok: 1 }, { t: 'Er ist viermal so groß', fb: 'Viermal so groß wird die Bewegungsenergie. Zähle die Kästchen für den Impuls.' }, { t: 'Er bleibt gleich', fb: 'Zähle die Kästchen bei 1 m/s und bei 2 m/s.' }],
         ok: 'Doppeltes Tempo bei gleicher Masse: doppelter Impuls.' }) },
     { id: 'p1c', ref: 'p = m · v', pts: 4,
-      q: 'Der Impuls <i>p</i> ist das Produkt aus Masse und Geschwindigkeit: <b><i>p</i> = <i>m</i> · <i>v</i></b>. Seine Einheit ist kg·m/s. Berechne den Impuls des Wagens mit 2 kg bei 2 m/s und prüfe mit den Kästchen.',
-      scene: one({ chips: ['m', 'v'], a: { m: 2, v: 2 } }),
-      ui: Task.table({ list: [{ pre: '<i>p</i> =', a: 4, unit: 'kg·m/s' }], ok: '<i>p</i> = 2 kg · 2 m/s = 4 kg·m/s. Das sind vier Kästchen.' }) },
+      q: 'Es gilt <b><i>p</i> = <i>m</i> · <i>v</i></b> mit der Einheit kg·m/s. Wie groß ist der Impuls bei 2 kg und 2 m/s?',scene: one({ chips: ['m', 'v'], a: { m: 2, v: 2 } }),
+      ui: Task.table({ list: [{ pre: '<i>p</i> =', a: 4, unit: 'kg·m/s' }], ok: '<i>p</i> = 2 kg · 2 m/s = 4 kg·m/s. Das sind vier Kästchen.' }) },
     { id: 'p1e3', ref: 'Aus Klasse 8', pts: 1, ein: 1,
       q: 'Zurück zu <b><i>F</i> · Δ<i>t</i> = <i>m</i> · Δ<i>v</i></b> aus Klasse 8. Was steht auf der rechten Seite, in der Sprache dieser Station?',
       scene: sc(RueckF, { m: 1, F: 1, T: 2, kopf: 'F · Δt = m · Δv', frage: 'm · Δv = ?', antwort: 'm · Δv = Δp, die Änderung des Impulses', alt: 'Ein Wagen wird angeschoben' }),
       ui: rev(Task.mc({ opts: [{ t: 'die Änderung des Impulses Δp', ok: 1 }, { t: 'der Impuls am Ende', fb: 'Δv ist eine Änderung, also auch m · Δv.' }, { t: 'die Bewegungsenergie', fb: 'Die Bewegungsenergie enthält v², nicht Δv.' }],
         ok: 'Eine Kraft, die die Zeit Δ<i>t</i> wirkt, ändert den Impuls: <b><i>F</i> · Δ<i>t</i> = Δ<i>p</i></b>. Das Gesetz aus Klasse 8 ist schon ein Gesetz über den Impuls.' })) },
     { id: 'p1d', ref: 'Richtung', pts: 3,
-      q: 'Lass den Wagen einmal nach rechts und einmal nach links fahren. Was ändert sich am Impuls?',
-      scene: one({ chips: ['d'] }),
-      ui: Task.mc({ gate: sn('121', '12-1'), gateMsg: 'Zuerst den Wagen in beide Richtungen starten.', opts: [{ t: 'Der Betrag bleibt gleich, die Richtung kehrt sich um', ok: 1 }, { t: 'Nichts, der Impuls hat keine Richtung', fb: 'Sieh nach, auf welcher Seite des Nullstrichs die Kästchen liegen.' }, { t: 'Der Impuls wird kleiner', fb: 'Zähle die Kästchen auf beiden Seiten.' }],
+      q: 'Was ändert sich am Impuls, wenn der Wagen in die andere Richtung fährt?',scene: one({ chips: ['d'] }),
+      ui: Task.mc({ gate: sn('121', '12-1'), gateMsg: 'Den Wagen in beide Richtungen fahren lassen.', opts: [{ t: 'Der Betrag bleibt gleich, die Richtung kehrt sich um', ok: 1 }, { t: 'Nichts, der Impuls hat keine Richtung', fb: 'Sieh nach, auf welcher Seite des Nullstrichs die Kästchen liegen.' }, { t: 'Der Impuls wird kleiner', fb: 'Zähle die Kästchen auf beiden Seiten.' }],
         ok: '<b>Der Impuls hat eine Richtung</b>, dieselbe wie die Geschwindigkeit. Auf der Fahrbahn rechnen wir: nach rechts positiv, nach links negativ.' }) }
   ]
 },
@@ -1642,19 +1682,17 @@ const COURSE = [
   title: 'Der Stoß', sub: 'Station 2 · Impuls wird weitergegeben', min: 7, acc: '#d9480f', acc2: '#fde8dc',
   steps: [
     { id: 'p2a', ref: 'Stoß mit Feder', pts: 3,
-      q: 'Wagen A fährt mit 2 m/s auf den ruhenden, gleich schweren Wagen B. Zwischen beiden sitzt eine Feder. Was passiert beim Stoß?',
-      scene: duo('el'),
-      ui: Task.mc({ gate: sn('el'), gateMsg: 'Zuerst den Stoß starten.', opts: [{ t: 'A bleibt stehen, B fährt mit 2 m/s weiter', ok: 1 }, { t: 'Beide fahren mit 1 m/s weiter', fb: 'Beobachte Wagen A nach dem Stoß.' }, { t: 'A prallt mit 2 m/s zurück', fb: 'Beobachte Wagen A nach dem Stoß.' }],
-        ok: 'A gibt seinen ganzen Impuls an B weiter: A steht, B fährt mit 2 m/s.' }) },
+      q: 'Wagen A trifft mit 2 m/s auf den ruhenden, gleich schweren Wagen B. Was passiert beim Stoß mit Feder?',scene: duo('el'),
+      ui: Task.mc({ gate: sn('el'), gateMsg: 'Den Stoß starten.', opts: [{ t: 'A bleibt stehen, B fährt mit 2 m/s weiter', ok: 1 }, { t: 'Beide fahren mit 1 m/s weiter', fb: 'Beobachte Wagen A nach dem Stoß.' }, { t: 'A prallt mit 2 m/s zurück', fb: 'Beobachte Wagen A nach dem Stoß.' }],
+        ok: 'A gibt seinen ganzen Impuls an B weiter: A steht, B fährt mit 2 m/s.' }) },
     { id: 'p2b', ref: 'Summe', pts: 3,
-      q: 'Vergleiche die Kästchen in der Zeile „zusammen“ vor und nach dem Stoß.',
-      scene: duo('el'),
-      ui: Task.mc({ gate: sn('el'), gateMsg: 'Zuerst den Stoß starten.', opts: [{ t: 'Es sind gleich viele: Der Gesamtimpuls bleibt gleich', ok: 1 }, { t: 'Nachher sind es weniger', fb: 'Zähle in der Zeile „zusammen“ links und rechts.' }, { t: 'Nachher sind es mehr', fb: 'Zähle in der Zeile „zusammen“ links und rechts.' }],
-        ok: 'Vorher 2 kg·m/s, nachher 2 kg·m/s. Der Impuls ist nur von A zu B gewandert.' }) },
+      q: 'Was passiert mit den Kästchen in der Zeile „zusammen“?',scene: duo('el'),
+      ui: Task.mc({ gate: sn('el'), gateMsg: 'Den Stoß starten und die Kästchen zählen.', opts: [{ t: 'Es sind gleich viele: Der Gesamtimpuls bleibt gleich', ok: 1 }, { t: 'Nachher sind es weniger', fb: 'Zähle in der Zeile „zusammen“ links und rechts.' }, { t: 'Nachher sind es mehr', fb: 'Zähle in der Zeile „zusammen“ links und rechts.' }],
+        ok: 'Vorher 2 kg·m/s, nachher 2 kg·m/s. Der Impuls ist nur von A zu B gewandert.' }) },
     { id: 'p2c', ref: 'Stoß mit Klett', pts: 4,
-      q: 'Jetzt haften die Wagen mit Klettband aneinander. A fährt wieder mit 2 m/s auf den ruhenden Wagen B. Mit welcher Geschwindigkeit fahren beide zusammen weiter?', how: 'Der Gesamtimpuls bleibt 2 kg·m/s. Zusammen haben die Wagen 2 kg.',
+      q: 'Wagen A trifft mit 2 m/s auf B und bleibt mit Klett hängen. Wie schnell fahren beide zusammen weiter?',how: 'Der Gesamtimpuls bleibt 2 kg·m/s. Zusammen haben die Wagen 2 kg.',
       scene: duo('st', { chips: ['kind'] }),
-      ui: Task.table({ gate: sn('st'), gateMsg: 'Zuerst den Stoß mit Klett starten.', list: [{ pre: '<i>v</i> =', a: 1, unit: 'm/s' }], ok: '<x-b><x-z>2 kg·m/s</x-z><x-n>2 kg</x-n></x-b> = 1 m/s. Die doppelte Masse fährt mit halbem Tempo, der Gesamtimpuls bleibt gleich.' }) },
+      ui: Task.table({ gate: sn('st'), gateMsg: 'Den Stoß mit Klett starten.', list: [{ pre: '<i>v</i> =', a: 1, unit: 'm/s' }], ok: '<x-b><x-z>2 kg·m/s</x-z><x-n>2 kg</x-n></x-b> = 1 m/s. Die doppelte Masse fährt mit halbem Tempo, der Gesamtimpuls bleibt gleich.' }) },
     { id: 'p2d', ref: 'Impulserhaltung', pts: 4,
       q: 'Was haben beide Stöße gezeigt?',
       scene: duo('el', { chips: ['kind'] }),
@@ -1667,24 +1705,22 @@ const COURSE = [
   title: 'Impuls und Energie', sub: 'Station 3 · Zwei Erhaltungssätze', min: 7, acc: '#2b8a3e', acc2: '#dff3e2',
   steps: [
     { id: 'p3a', ref: 'Bewegungsenergie', pts: 4,
-      q: 'Jetzt zeigen die Kästchen die Energie. Vor dem Stoß hat Wagen A (1 kg, 2 m/s) die Bewegungsenergie ½ · 1 kg · (2 m/s)² = 2 J. Wie groß ist die Bewegungsenergie beider Wagen zusammen nach dem Stoß mit Klett (2 kg, 1 m/s)?',
-      scene: duo('st', { rows: 'e' }),
-      ui: Task.table({ gate: sn('st'), gateMsg: 'Zuerst den Stoß starten.', list: [{ pre: '<i>E</i><sub>kin</sub> =', a: 1, unit: 'J' }], ok: '½ · 2 kg · (1 m/s)² = 1 J. Die Hälfte der Bewegungsenergie fehlt.' }) },
+      q: 'Vor dem Stoß sind es 2 J Bewegungsenergie. Wie viel ist es nach dem Stoß mit Klett (2 kg, 1 m/s)?',scene: duo('st', { rows: 'e' }),
+      ui: Task.table({ gate: sn('st'), gateMsg: 'Den Stoß starten.', list: [{ pre: '<i>E</i><sub>kin</sub> =', a: 1, unit: 'J' }], ok: '½ · 2 kg · (1 m/s)² = 1 J. Die Hälfte der Bewegungsenergie fehlt.' }) },
     { id: 'p3b', ref: 'innere Energie', pts: 3,
       q: 'Wo ist die fehlende Bewegungsenergie geblieben?',
       scene: duo('st', { rows: 'e' }),
       ui: Task.mc({ opts: [{ t: 'Sie ist zu innerer Energie geworden: Die Wagen wurden verformt und etwas wärmer', ok: 1 }, { t: 'Sie ist verschwunden', fb: 'Energie geht nie verloren. Sieh dir die zweite Zeile an.' }, { t: 'Sie steckt im Impuls', fb: 'Impuls und Energie sind verschiedene Größen. Der Impuls ist gleich geblieben.' }],
         ok: 'Die Gesamtenergie bleibt erhalten. Ein Teil der Bewegungsenergie wird beim Klett-Stoß zu innerer Energie.' }) },
     { id: 'p3c', ref: 'Stoß mit Feder', pts: 3,
-      q: 'Vergleiche mit dem Stoß mit Feder. Was passiert dort mit der Bewegungsenergie?',
-      scene: duo('el', { rows: 'e', chips: ['kind'] }),
-      ui: Task.mc({ gate: sn('el'), gateMsg: 'Zuerst den Stoß mit Feder starten.', opts: [{ t: 'Sie bleibt vollständig Bewegungsenergie', ok: 1 }, { t: 'Die Hälfte wird zu innerer Energie', fb: 'Das war beim Klett-Stoß so. Zähle die Kästchen beim Stoß mit Feder.' }, { t: 'Sie wird ganz zu innerer Energie', fb: 'Wagen B fährt nach dem Stoß mit 2 m/s.' }],
+      q: 'Was passiert mit der Bewegungsenergie beim Stoß mit Feder?',scene: duo('el', { rows: 'e', chips: ['kind'] }),
+      ui: Task.mc({ gate: sn('el'), gateMsg: 'Den Stoß mit Feder starten.', opts: [{ t: 'Sie bleibt vollständig Bewegungsenergie', ok: 1 }, { t: 'Die Hälfte wird zu innerer Energie', fb: 'Das war beim Klett-Stoß so. Zähle die Kästchen beim Stoß mit Feder.' }, { t: 'Sie wird ganz zu innerer Energie', fb: 'Wagen B fährt nach dem Stoß mit 2 m/s.' }],
         ok: 'Beim Stoß mit Feder bleiben Impuls <b>und</b> Bewegungsenergie erhalten. Fachleute nennen ihn elastisch, den Klett-Stoß unelastisch.' }) },
     { id: 'p3d', ref: 'Frontal', pts: 4,
-      q: 'Zwei gleich schwere Klett-Wagen fahren mit je 2 m/s aufeinander zu. Sage vorher, was nach dem Stoß passiert, und prüfe dann.', how: 'Wie groß ist der Gesamtimpuls vor dem Stoß?',
+      q: 'Zwei gleich schwere Klett-Wagen fahren mit je 2 m/s aufeinander zu. Was passiert nach dem Stoß?',how: 'Wie groß ist der Gesamtimpuls vor dem Stoß?',
       scene: one({ kind: 'st', b: { m: 1, v: -2 } }),
-      ui: Task.mc({ gate: sn('st'), gateMsg: 'Zuerst den Stoß starten.', opts: [{ t: 'Beide bleiben stehen', ok: 1 }, { t: 'Beide fahren nach rechts weiter', fb: 'Der Gesamtimpuls vor dem Stoß ist null.' }, { t: 'Beide prallen mit 2 m/s zurück', fb: 'Mit Klett bleiben die Wagen zusammen.' }],
-        ok: 'Vorher: +2 kg·m/s und −2 kg·m/s, zusammen null. Nachher muss der Gesamtimpuls auch null sein: Beide stehen. Die ganze Bewegungsenergie ist zu innerer Energie geworden.' }) }
+      ui: Task.mc({ gate: sn('st'), gateMsg: 'Erst vermuten, dann den Stoß starten.', opts: [{ t: 'Beide bleiben stehen', ok: 1 }, { t: 'Beide fahren nach rechts weiter', fb: 'Der Gesamtimpuls vor dem Stoß ist null.' }, { t: 'Beide prallen mit 2 m/s zurück', fb: 'Mit Klett bleiben die Wagen zusammen.' }],
+        ok: 'Vorher: +2 kg·m/s und −2 kg·m/s, zusammen null. Nachher muss der Gesamtimpuls auch null sein: Beide stehen. Die ganze Bewegungsenergie ist zu innerer Energie geworden.' }) }
   ]
 },
 /* ---------------------------------------------------------------- 4 */
@@ -1692,17 +1728,14 @@ const COURSE = [
   title: 'Kraft und Gegenkraft', sub: 'Station 4 · Das Wechselwirkungsgesetz', min: 7, acc: '#1971c2', acc2: '#e1ecfa',
   steps: [
     { id: 'p4a', ref: 'Abstoßen', pts: 3,
-      q: 'Zwei gleich schwere Wagen stehen still. Zwischen ihnen ist eine Feder gespannt. Was passiert, wenn die Feder losgelassen wird?',
-      scene: duo('ex'),
-      ui: Task.mc({ gate: sn('mb1'), gateMsg: 'Zuerst die Feder mit „Start“ loslassen.', opts: [{ t: 'Beide fahren gleich schnell in entgegengesetzte Richtungen', ok: 1 }, { t: 'Nur Wagen B fährt los', fb: 'Beobachte beide Wagen.' }, { t: 'Beide fahren nach rechts', fb: 'Beobachte Wagen A.' }],
-        ok: 'A bekommt −2 kg·m/s, B bekommt +2 kg·m/s. Zusammen ist der Impuls null, wie vorher.' }) },
+      q: 'Was passiert, wenn die gespannte Feder losgelassen wird?',scene: duo('ex'),
+      ui: Task.mc({ gate: sn('mb1'), gateMsg: 'Die Feder mit „Start“ loslassen.', opts: [{ t: 'Beide fahren gleich schnell in entgegengesetzte Richtungen', ok: 1 }, { t: 'Nur Wagen B fährt los', fb: 'Beobachte beide Wagen.' }, { t: 'Beide fahren nach rechts', fb: 'Beobachte Wagen A.' }],
+        ok: 'A bekommt −2 kg·m/s, B bekommt +2 kg·m/s. Zusammen ist der Impuls null, wie vorher.' }) },
     { id: 'p4b', ref: 'ungleiche Massen', pts: 4,
-      q: 'Jetzt hat Wagen B 2 kg. Die Feder gibt wieder jedem Wagen 2 kg·m/s. Wie schnell fährt Wagen B?',
-      scene: duo('ex', { chips: ['mb'], b: { m: 2, v: 0 } }),
-      ui: Task.table({ gate: sn('mb2'), gateMsg: 'Zuerst die Feder mit 2 kg auf Wagen B loslassen.', list: [{ pre: '<i>v</i><sub>B</sub> =', a: 1, unit: 'm/s' }], ok: '<x-b><x-z>2 kg·m/s</x-z><x-n>2 kg</x-n></x-b> = 1 m/s. Gleicher Impulsbetrag, doppelte Masse: halbes Tempo.' }) },
+      q: 'Wagen B hat 2 kg und bekommt 2 kg·m/s Impuls. Wie schnell fährt er?',scene: duo('ex', { chips: ['mb'], b: { m: 2, v: 0 } }),
+      ui: Task.table({ gate: sn('mb2'), gateMsg: 'Die Feder mit 2 kg auf Wagen B loslassen.', list: [{ pre: '<i>v</i><sub>B</sub> =', a: 1, unit: 'm/s' }], ok: '<x-b><x-z>2 kg·m/s</x-z><x-n>2 kg</x-n></x-b> = 1 m/s. Gleicher Impulsbetrag, doppelte Masse: halbes Tempo.' }) },
     { id: 'p4c', ref: 'Wechselwirkung', pts: 4,
-      q: 'Die Feder drückt auf beide Wagen gleich lange. Beide bekommen gleich viel Impuls, nur in entgegengesetzte Richtungen. Was folgt daraus für die Kräfte?',
-      scene: duo('ex', { chips: ['mb'] }),
+      q: 'Beide Wagen bekommen gleich viel Impuls in entgegengesetzte Richtungen. Was folgt für die Kräfte?',scene: duo('ex', { chips: ['mb'] }),
       ui: Task.mc({ opts: [{ t: 'Die Kraft auf A ist so groß wie die Kraft auf B und zeigt in die Gegenrichtung', ok: 1 }, { t: 'Auf den schwereren Wagen wirkt die größere Kraft', fb: 'Beide Wagen bekommen denselben Impulsbetrag in derselben Zeit.' }, { t: 'Auf den leichteren Wagen wirkt die größere Kraft', fb: 'Er wird schneller, weil er leichter ist. Der Impulsbetrag ist bei beiden gleich.' }],
         ok: '<b>Wechselwirkungsgesetz:</b> Übt A eine Kraft auf B aus, so übt B eine gleich große, entgegengesetzte Kraft auf A aus. Die beiden Kräfte greifen an verschiedenen Körpern an.' }) },
     { id: 'p4d', ref: 'Rückstoß', pts: 4,
@@ -1719,19 +1752,17 @@ const COURSE = [
   title: 'Stöße in der Ebene', sub: 'Station 5 · Impulspfeile', min: 5, acc: '#0b7285', acc2: '#d9f2f6',
   steps: [
     { id: 'p5a', ref: 'schräger Stoß', pts: 4,
-      q: 'Puck A trifft den ruhenden, gleich schweren Puck B schräg. Rechts stehen die Impulspfeile. Hänge die beiden Pfeile nach dem Stoß aneinander. Was ergibt sich?', how: 'Die gestrichelte Linie zeigt die Summe.',
+      q: 'Hänge die beiden Impulspfeile nach dem Stoß aneinander. Was ergibt sich?',how: 'Die gestrichelte Linie zeigt die Summe.',
       scene: ctx => add(ctx, new Pucks(ctx.sceneEl, { fix: 1 })),
-      ui: Task.mc({ gate: sn(1), gateMsg: 'Zuerst den Stoß starten.', opts: [{ t: 'genau der Impulspfeil von vorher', ok: 1 }, { t: 'ein längerer Pfeil als vorher', fb: 'Zähle die Kästchen der gestrichelten Summe und des Pfeils von vorher.' }, { t: 'ein Pfeil nach oben', fb: 'Sieh dir die gestrichelte Summe an.' }],
+      ui: Task.mc({ gate: sn(1), gateMsg: 'Den Stoß starten.', opts: [{ t: 'genau der Impulspfeil von vorher', ok: 1 }, { t: 'ein längerer Pfeil als vorher', fb: 'Zähle die Kästchen der gestrichelten Summe und des Pfeils von vorher.' }, { t: 'ein Pfeil nach oben', fb: 'Sieh dir die gestrichelte Summe an.' }],
         ok: '<b>Der Impuls bleibt auch in der Ebene erhalten.</b> Man addiert die Impulse als Pfeile: aneinanderhängen und vom Anfang zum Ende schauen.' }) },
     { id: 'p5b', ref: 'quer zur Bahn', pts: 4,
-      q: 'Puck A fliegt nach dem Stoß schräg nach oben. Warum muss Puck B schräg nach unten fliegen?',
-      scene: ctx => add(ctx, new Pucks(ctx.sceneEl, { fix: 1 })),
-      ui: Task.mc({ opts: [{ t: 'Vor dem Stoß gab es keinen Impuls nach oben oder unten. Die beiden Anteile müssen sich aufheben', ok: 1 }, { t: 'Weil B schwerer ist', fb: 'Beide Pucks sind gleich schwer.' }, { t: 'Das ist Zufall', fb: 'Vergleiche die Pfeile: ein Kästchen nach oben, ein Kästchen nach unten.' }],
+      q: 'Puck A fliegt schräg nach oben. Warum muss Puck B schräg nach unten fliegen?',scene: ctx => add(ctx, new Pucks(ctx.sceneEl, { fix: 1 })),
+      ui: Task.mc({ gate: sn(1), gateMsg: 'Den Stoß starten und beide Pfeile ansehen.', opts: [{ t: 'Vor dem Stoß gab es keinen Impuls nach oben oder unten. Die beiden Anteile müssen sich aufheben', ok: 1 }, { t: 'Weil B schwerer ist', fb: 'Beide Pucks sind gleich schwer.' }, { t: 'Das ist Zufall', fb: 'Vergleiche die Pfeile: ein Kästchen nach oben, ein Kästchen nach unten.' }],
         ok: 'A: ein Kästchen nach oben. B: ein Kästchen nach unten. Zusammen null, wie vor dem Stoß.' }) },
     { id: 'p5c', ref: 'mittiger Stoß', pts: 3,
-      q: 'Stelle jetzt auf „mittig“. Was passiert, wenn A den Puck B genau in der Mitte trifft?',
-      scene: ctx => add(ctx, new Pucks(ctx.sceneEl)),
-      ui: Task.mc({ gate: sn(0), gateMsg: 'Zuerst den mittigen Stoß starten.', opts: [{ t: 'A bleibt liegen, B übernimmt den ganzen Impuls', ok: 1 }, { t: 'Beide fliegen schräg weg', fb: 'Das war beim schrägen Treffer so.' }, { t: 'A prallt zurück', fb: 'Beobachte Puck A nach dem Stoß.' }],
+      q: 'Was passiert, wenn A den Puck B genau in der Mitte trifft?',scene: ctx => add(ctx, new Pucks(ctx.sceneEl)),
+      ui: Task.mc({ gate: sn(0), gateMsg: 'Den mittigen Stoß starten.', opts: [{ t: 'A bleibt liegen, B übernimmt den ganzen Impuls', ok: 1 }, { t: 'Beide fliegen schräg weg', fb: 'Das war beim schrägen Treffer so.' }, { t: 'A prallt zurück', fb: 'Beobachte Puck A nach dem Stoß.' }],
         ok: 'Wie bei den Wagen mit Feder: Beim mittigen Stoß gleich schwerer Körper wandert der ganze Impuls von A zu B.' }) }
   ]
 }
@@ -1896,7 +1927,7 @@ function showStep(si, pi) {
     if (sc.all) toast(`Station ${si + 1} abgeschlossen` + (sc.m ? `: ${sc.p} von ${sc.m} Punkten` : '') + etNoch());
     if (si + 1 < COURSE.length) showStep(si + 1, 0); else showSum();
   });
-  if (step.scene) ctx.scene = step.scene(ctx);
+  if (step.scene) { ctx.scene = step.scene(ctx); amBild(sceneEl); if (!locked) lockeBild(sceneEl); }
   step.ui(ctx);
   if (solveB) solveB.addEventListener('click', () => { solveB.disabled = true; solveB.textContent = 'Wird gelöst …'; teacherSolve(ctx).catch(e => console.error(e)); });
   renderTop();
