@@ -2152,7 +2152,7 @@ const tx = (x, y, t, o = {}) => sv('text', { x, y, 'text-anchor': o.a || 'start'
 const halo = (c = '#fbf8f0', w = 2.4) => `paint-order:stroke;stroke:${c};stroke-width:${w}px;stroke-linejoin:round`;
 const kclip = (svg, n, d) => { const id = ART.id(svg, n); if (!svg.querySelector('#' + id)) ART.defs(svg, sv('clipPath', { id }, sv('path', { d }))); return `url(#${id})`; };
 const rbox = (svg, n, x, y, w, h, r = 8) => { const id = ART.id(svg, n); if (!svg.querySelector('#' + id)) ART.defs(svg, sv('clipPath', { id }, sv('rect', { x, y, width: w, height: h, rx: r }))); return `url(#${id})`; };
-const zahl = v => Math.round(v).toLocaleString('de-DE');
+const zahl = v => Math.round(v).toLocaleString('de-DE').replace(/\./g, '\u202f');
 const kom = (v, d = 1) => v.toFixed(d).replace('.', ',');
 const BR = (a, b) => `<x-b><x-z>${a}</x-z><x-n>${b}</x-n></x-b>`;
 const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
@@ -2160,6 +2160,7 @@ const mischen = (a, b, t) => { const A = hx(a), B = hx(b); return '#' + A.map((v
 const mk = (svg, c) => { const id = ART.id(svg, 'pf' + c.slice(1)); if (!svg.querySelector('#' + id)) ART.defs(svg, sv('marker', { id, viewBox: '0 0 10 10', refX: 6, refY: 5, markerWidth: 3.4, markerHeight: 3.4, orient: 'auto' }, sv('path', { d: 'M0 0L10 5L0 10Z', fill: c }))); return `url(#${id})`; };
 /* Pfeil, gerade oder gebogen (k = Wölbung), optional laufende Striche (t in Sekunden) */
 function pfeil(svg, P, x1, y1, x2, y2, c, w = 2, o = {}) {
+  if (o.r) { const L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L * o.r, uy = (y2 - y1) / L * o.r; x1 += ux; y1 += uy; x2 -= ux; y2 -= uy; }
   const k = o.k || 0, mx = (x1 + x2) / 2 - (y2 - y1) * k, my = (y1 + y2) / 2 + (x2 - x1) * k;
   const p = sv('path', { d: `M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}`, fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'marker-end': o.kopf === false ? null : mk(svg, c) });
   if (o.t != null) { p.setAttribute('stroke-dasharray', o.dash || '6 5'); p.setAttribute('stroke-dashoffset', (-o.t * (o.v || 18)).toFixed(1)); }
@@ -2167,13 +2168,32 @@ function pfeil(svg, P, x1, y1, x2, y2, c, w = 2, o = {}) {
 }
 /* Kasten mit Text: erste Zeile fett */
 function kasten(P, x, y, w, lines, o = {}) {
-  const h = o.h || 8 + lines.length * (o.dy || 11.5);
+  const h = o.h || 8 + lines.length * (o.dy || 11.5); verdeckt(P, x, y, w, h);
   P.append(sv('rect', { x, y, width: w, height: h, rx: o.r || 5, fill: o.f || '#fbf8f0', 'fill-opacity': o.op || .94, stroke: o.st || 'none', 'stroke-width': o.sw || 1 }));
   lines.forEach((t, i) => P.append(tx(x + (o.a === 'middle' ? w / 2 : 6), y + 12 + i * (o.dy || 11.5), t, { s: i ? (o.s2 || 7.6) : (o.s1 || 8.6), w: i ? 600 : 700, c: o.c || '#14203f', f: i ? 'body' : 'display', a: o.a || 'start' })));
   return h;
 }
-const legende = (P, x, y, items, titel, o = {}) => { const w = o.w || 110; P.append(sv('rect', { x, y, width: w, height: 14 + items.length * 10.5, rx: 5, fill: '#fbf8f0', 'fill-opacity': .94 }), tx(x + 5, y + 10.5, titel, { s: 7.6, w: 700 }));
+const legende = (P, x, y, items, titel, o = {}) => { const w = o.w || 110; verdeckt(P, x, y, w, 14 + items.length * 10.5); P.append(sv('rect', { x, y, width: w, height: 14 + items.length * 10.5, rx: 5, fill: '#fbf8f0', 'fill-opacity': .94 }), tx(x + 5, y + 10.5, titel, { s: 7.6, w: 700 }));
   items.forEach(([c, t, art], i) => { const yy = y + 15 + i * 10.5; P.append(art === 'l' ? sv('path', { d: `M${x + 5} ${yy + 4}h12`, stroke: c, 'stroke-width': 2.2, 'stroke-dasharray': o.dash && o.dash[i] ? o.dash[i] : null }) : art === 'p' ? sv('circle', { cx: x + 10, cy: yy + 4, r: 3, fill: c, stroke: '#14203f', 'stroke-width': .6 }) : sv('rect', { x: x + 5, y: yy, width: 12, height: 8, fill: c, stroke: '#9aa4b4', 'stroke-width': .3 }), tx(x + 21, yy + 7.5, t, { s: 7.4 })); }); };
+/* Beschriftungen ohne Überlappung: Punkte zuerst, Landschaftsnamen weichen aus oder entfallen */
+const BOX = (x, y, t, s, a) => { const w = t.length * s * .53 + 2; return [a === 'end' ? x - w : a === 'middle' ? x - w / 2 : x - 1, y - s * .82, w, s * 1.08]; };
+const trifft = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+const drin = b => b[0] > 7 && b[0] + b[2] < 413 && b[1] > 7 && b[1] + b[3] < 243;
+function ortsnamen(P, L, belegt = [], o = {}) {
+  L.forEach(q => belegt.push([q.x - (q.r || 2.5), q.y - (q.r || 2.5), 2 * (q.r || 2.5), 2 * (q.r || 2.5)]));
+  L.forEach(q => { if (!q.t) return; const s = o.s || 8.2, d = (q.r || 2.5) + 2.5, li = q.seite === -1, K = [[d, -3, 'start'], [-d, -3, 'end'], [d, 7, 'start'], [-d, 7, 'end'], [0, -d - 1.5, 'middle'], [0, d + 7, 'middle'], [d, -11, 'start'], [-d, -11, 'end'], [d, 15, 'start'], [-d, 15, 'end']]; if (li) [K[0], K[1]] = [K[1], K[0]];
+    const k = K.find(([dx, dy, a]) => { const b = BOX(q.x + dx, q.y + dy, q.t, s, a); return drin(b) && !belegt.some(c => trifft(b, c)); }) || K[0];
+    belegt.push(BOX(q.x + k[0], q.y + k[1], q.t, s, k[2])); P.append(tx(q.x + k[0], q.y + k[1], q.t, { s, w: 700, a: k[2], x: halo() })); });
+  return belegt;
+}
+/* Kreislauf aus Kästen; Pfeile laufen von Rand zu Rand */
+const zykM = (i, n, rx, ry, cy) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [210 + Math.cos(a) * rx, cy + Math.sin(a) * ry]; };
+function zyklusZ(A, svg, t, n, rx, ry, cy, w, h) {
+  for (let i = 0; i < n; i++) { const p = zykM(i, n, rx, ry, cy), q = zykM((i + 1) % n, n, rx, ry, cy), dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy), f = Math.min(w / 2 / Math.abs(dx || 1e-6), h / 2 / Math.abs(dy || 1e-6)), g1 = 4 / L, g2 = 6 / L;
+    pfeil(svg, A, p[0] + dx * (f + g1), p[1] + dy * (f + g1), q[0] - dx * (f + g2), q[1] - dy * (f + g2), '#ffc52e', 2.4, { t, dash: '4 3' }); }
+}
+const verdeckt = (P, x, y, w, h) => [...P.querySelectorAll('text.kl')].forEach(e => trifft(e.__b, [x, y, w, h]) && e.remove());
+const bruchZ = (P, x, y, vor, z, n, s = 11) => { const w = Math.max(z.length, n.length) * s * .52 + 8; P.append(tx(x, y + s * .35, vor, { s, w: 700, a: 'end' }), tx(x + 6 + w / 2, y - 4, z, { s, w: 700, a: 'middle' }), sv('path', { d: `M${x + 6} ${y}h${w}`, stroke: '#14203f', 'stroke-width': 1.3 }), tx(x + 6 + w / 2, y + s + 1, n, { s, w: 700, a: 'middle' })); };
 const meerLab = (P, x, y, t, s = 7.6) => P.append(tx(x, y, t, { s, w: 700, a: 'middle', c: '#1f4f8a', x: 'font-style:italic;' + halo('#dbe9f4') }));
 
 /* ---------- Regionale Karte: Relief, Staaten, Flüsse, Seen, Punkte, Flächen und Linien ---------- */
@@ -2187,19 +2207,19 @@ function karteZ(P, svg, M, o = {}) {
   if (M.hoehe && o.relief !== false) M.hoehe.forEach((d, i) => d && LC.append(sv('path', { d, fill: (o.hs || HS6)[i], 'fill-rule': 'evenodd' })));
   if (o.zonen && M.zonen) Object.entries(M.zonen).forEach(([k, d]) => d && LC.append(sv('path', { d, fill: ZON[k][0], 'fill-opacity': .82 })));
   if (M.fo && o.fokus !== false) P.append(sv('path', { d: M.land + M.fo, fill: '#eeeae0', 'fill-opacity': o.blass ?? .62, 'fill-rule': 'evenodd' }));
-  if (M.adm && o.adm) P.append(sv('path', { d: M.adm, fill: 'none', stroke: '#8a94a8', 'stroke-width': .45 }));
-  (o.flaechen || []).forEach(([k, c, op = .5]) => M.po && M.po[k] && P.append(sv('path', { d: M.po[k], fill: c, 'fill-opacity': op, stroke: c, 'stroke-width': .8 })));
+  if ((M.adm || M.admf) && o.adm) P.append(sv('path', { d: M.adm || Object.values(M.admf).join(''), fill: o.admf || 'none', stroke: '#8a94a8', 'stroke-width': .45 }));
+  (o.flaechen || []).forEach(([k, c, op = .5]) => M.po && M.po[k] && P.append(sv('path', { d: M.po[k], 'clip-path': M.fo ? kclip(svg, id + 'fo', M.fo) : null, fill: c, 'fill-opacity': op, stroke: c, 'stroke-width': .8 })));
   P.append(sv('path', { d: M.gr, fill: 'none', stroke: '#ffffff', 'stroke-width': .55 }), sv('path', { d: M.land, fill: 'none', stroke: '#6a7a8c', 'stroke-width': .4 }));
   if (M.fo && o.fokus !== false) P.append(sv('path', { d: M.fo, fill: 'none', stroke: '#c0392b', 'stroke-width': .9, 'stroke-opacity': .8 }));
   if (M.seen) P.append(sv('path', { d: M.seen, fill: '#9cc4e4', stroke: '#3f7fc0', 'stroke-width': .3 }));
   if (M.fl && o.fluesse !== false) Object.values(M.fl).forEach(d => d && P.append(sv('path', { d, fill: 'none', stroke: '#3f7fc0', 'stroke-width': 1, 'stroke-linejoin': 'round' })));
   if (M.pl && o.platten) P.append(sv('path', { d: M.pl, fill: 'none', stroke: '#d0302a', 'stroke-width': 1.6, 'stroke-dasharray': '4 2' }));
   (o.linien || []).forEach(([k, c, w = 1.8, da]) => M.li && M.li[k] && P.append(sv('path', { d: M.li[k], fill: 'none', stroke: c, 'stroke-width': w, 'stroke-dasharray': da || null, 'stroke-linecap': 'round' })));
-  (o.labs || []).forEach(k => { const p = M.lab && M.lab[k]; if (!p) return; const meer = /meer|ozean|Pazifik|Atlantik|Adria|Golf|See$|Nordsee|Ostsee/i.test(k); if (meer) meerLab(P, p[0], p[1], k); else P.append(tx(p[0], p[1], k, { s: 7.8, w: 700, a: 'middle', c: '#4a3a28', x: 'letter-spacing:.04em;' + halo('#f4efe0') })); });
-  (o.punkte || []).forEach(k => { const p = M.pt && M.pt[k]; if (!p) return; const hi = (o.hi || []).includes(k);
-    P.append(sv('circle', { cx: p[0], cy: p[1], r: hi ? 3.2 : 2.2, fill: hi ? '#ffc52e' : '#ffffff', stroke: '#14203f', 'stroke-width': 1 }));
-    const r = (o.rechts || []).includes(k) ? 1 : (o.links || []).includes(k) ? -1 : (p[0] > 330 ? -1 : 1);
-    P.append(tx(p[0] + r * 5, p[1] - 3, k, { s: 8.2, w: 700, a: r > 0 ? 'start' : 'end', x: halo() })); });
+  const L = (o.punkte || []).filter(k => M.pt && M.pt[k]).map(k => { const p = M.pt[k], hi = (o.hi || []).includes(k); P.append(sv('circle', { cx: p[0], cy: p[1], r: hi ? 3.2 : 2.2, fill: hi ? '#ffc52e' : '#ffffff', stroke: '#14203f', 'stroke-width': 1 })); return { x: p[0], y: p[1], r: hi ? 3.6 : 2.6, t: k, seite: (o.links || []).includes(k) || (!(o.rechts || []).includes(k) && p[0] > 330) ? -1 : 1 }; });
+  const bel = ortsnamen(P, L, (o.sperr || []).slice());
+  (o.labs || []).forEach(k => { const p = M.lab && M.lab[k]; if (!p) return; const meer = /meer|ozean|Pazifik|Atlantik|Adria|Golf|See$|Nordsee|Ostsee/i.test(k) && !/Platte/.test(k), s = 7.8, b0 = BOX(0, 0, k, s, 'middle');
+    for (const [dx, dy] of [[0, 0], [0, 9], [0, -9], [14, 0], [-14, 0], [0, 17], [0, -17], [22, 9], [-22, 9], [22, -9], [-22, -9], [30, 0], [-30, 0]]) { const x = Math.min(410 + b0[0], Math.max(10 - b0[0], p[0] + dx)), y = p[1] + dy, b = BOX(x, y, k, s, 'middle'); if (!drin(b) || bel.some(c => trifft(b, c))) continue; bel.push(b);
+      if (meer) meerLab(P, x, y, k, s); else P.append(tx(x, y, k, { s, w: 700, a: 'middle', c: '#4a3a28', x: 'letter-spacing:.02em;' + halo('#f4efe0') })); const e = P.lastChild; e.setAttribute('class', 'kl'); e.__b = b; break; } });
 }
 /* ---------- Weltkarte (Equal Earth) ---------- */
 function weltZ(P, svg, W, o = {}) {
@@ -2210,18 +2230,18 @@ function weltZ(P, svg, W, o = {}) {
   if (o.kreise) Object.entries(W.kreise).forEach(([l, d]) => P.append(sv('path', { d, fill: 'none', stroke: l == 0 ? '#c0392b' : '#5a6a8a', 'stroke-width': .6, 'stroke-dasharray': l == 0 ? null : '3 2' })));
   if (o.platten && W.pl) P.append(sv('path', { d: W.pl, fill: 'none', stroke: '#d0302a', 'stroke-width': 1, 'stroke-opacity': .85 }));
   (o.linien || []).forEach(([k, c, w = 2, t]) => W.li && W.li[k] && P.append(sv('path', { d: W.li[k], fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'marker-end': mk(svg, c), 'stroke-dasharray': t != null ? '5 4' : null, 'stroke-dashoffset': t != null ? (-t * 14).toFixed(1) : null })));
-  (o.punkte || []).forEach(k => { const p = W.pt[k]; if (!p) return; P.append(sv('circle', { cx: p[0], cy: p[1], r: 2.3, fill: '#ffc52e', stroke: '#14203f', 'stroke-width': .9 })); if (o.namen !== false) P.append(tx(p[0] + (p[0] > 340 ? -4 : 4), p[1] - 3, k, { s: 7.6, w: 700, a: p[0] > 340 ? 'end' : 'start', x: halo() })); });
+  const L = (o.punkte || []).filter(k => W.pt[k]).map(k => { const p = W.pt[k]; P.append(sv('circle', { cx: p[0], cy: p[1], r: 2.3, fill: '#ffc52e', stroke: '#14203f', 'stroke-width': .9 })); return { x: p[0], y: p[1], r: 2.8, t: o.namen === false ? '' : k, seite: p[0] > 340 ? -1 : 1 }; });
+  ortsnamen(P, L, [], { s: 7.6 });
 }
 const weltPt = (W, n) => W.pt[n];
 /* ---------- Liniendiagramm oder Säulendiagramm ---------- */
 function diagZ(P, x, y, w, h, o) {
-  const [y0, y1] = o.y, X = i => x + (o.bar ? (i + .5) * w / o.xs.length : i * w / (o.xs.length - 1)), Y = v => y + h - (v - y0) / (y1 - y0) * h, f = o.f == null ? 1 : o.f;
+  const [y0, y1] = o.y, JZ = !o.bar && o.xs.every(t => /^\d{4}$/.test(t)), jj = o.xs.map(Number), X = i => x + (o.bar ? (i + .5) * w / o.xs.length : 10 + (w - 20) * (JZ ? (jj[i] - jj[0]) / (jj[jj.length - 1] - jj[0]) : i / (o.xs.length - 1))), Y = v => y + h - (v - y0) / (y1 - y0) * h, f = o.f == null ? 1 : o.f;
   P.append(sv('rect', { x: x - (o.pl || 34), y: y - 20, width: w + (o.pl || 34) + 12, height: h + (o.leg ? 52 : 38), rx: 6, fill: '#fbf8f0' }));
-  if (o.titel) P.append(tx(x - (o.pl || 34) + 6, y - 6, o.titel, { s: 9.2, w: 700, f: 'display' }));
+  if (o.titel) P.append(tx(x - (o.pl || 34) + 6, y - 7, o.titel + (o.yu ? ` (in ${o.yu})` : ''), { s: 9.2, w: 700, f: 'display' }));
   (o.yt || []).forEach(v => P.append(sv('path', { d: `M${x} ${Y(v)}H${x + w}`, stroke: '#d6d3cc', 'stroke-width': .6 }), tx(x - 3, Y(v) + 2.8, o.yf ? o.yf(v) : zahl(v), { s: 7.4, a: 'end', c: '#3a4566' })));
   P.append(sv('path', { d: `M${x} ${y}V${y + h}H${x + w}`, stroke: '#3a4566', 'stroke-width': .8, fill: 'none' }));
-  o.xs.forEach((t, i) => (!o.xjede || i % o.xjede === 0) && P.append(tx(X(i), y + h + 10, t, { s: 7.4, a: 'middle', c: '#3a4566' })));
-  if (o.yu) P.append(tx(x - 3, y - 6, o.yu, { s: 7.2, a: 'end', c: '#3a4566' }));
+  let vor = -99; o.xs.forEach((t, i) => (!o.xjede || i % o.xjede === 0) && P.append(tx(X(i), y + h + (X(i) - vor < 20 && !o.bar ? (vor = -99, 16.5) : (vor = X(i), 10)), t, { s: 7.4, a: 'middle', c: '#3a4566' })));
   (o.serien || []).forEach((s, si) => {
     const n = Math.max(1, Math.round(s.v.length * f));
     if (o.bar) { const bw = w / o.xs.length * .7 / o.serien.length; s.v.slice(0, n).forEach((v, i) => v != null && P.append(sv('rect', { x: X(i) - w / o.xs.length * .35 + si * bw, y: Y(Math.max(v, y0)), width: bw - 1, height: Math.abs(Y(v) - Y(y0)), fill: s.c }))); }
@@ -2232,17 +2252,21 @@ function diagZ(P, x, y, w, h, o) {
 }
 /* ---------- Klimadiagramm nach Walter und Lieth (Temperatur 10 °C = Niederschlag 20 mm) ---------- */
 function klimaZ(P, x, y, w, h, d) {
-  const M = 'JFMAMJJASOND', T = d.T, N = d.N, lo = Math.min(-10, Math.floor(Math.min(...T) / 10) * 10), Y = v => y + h - (v - lo) / (50 - lo) * h, YN = n => n <= 100 ? Y(n / 2) : Math.max(y - 22, Y(50) - (n - 100) / 20 * h / (50 - lo)), X = i => x + (i + .5) * w / 12;
+  const M = 'JFMAMJJASOND', T = d.T, N = d.N, lo = Math.min(-10, Math.floor(Math.min(...T) / 10) * 10), mx = Math.max(100, ...N), ein = Math.min(h / (50 - lo), (h + 14) / (50 - lo + (mx - 100) / 20)), Y = v => y + h - (v - lo) * ein, YN = n => n <= 100 ? Y(n / 2) : Y(50) - (n - 100) / 20 * ein, X = i => x + (i + .5) * w / 12, ob = mx > 100 ? YN(mx) - 2 : Y(50);
   P.append(sv('rect', { x: x - 28, y: y - 40, width: w + 56, height: h + 58, rx: 6, fill: '#fbf8f0' }), tx(x - 22, y - 28, `${d.n} (${d.h} m)`, { s: 8.6, w: 700, f: 'display' }), tx(x + w + 22, y - 28, `${kom(T.reduce((a, b) => a + b) / 12)} °C · ${zahl(N.reduce((a, b) => a + b))} mm`, { s: 7.6, a: 'end', c: '#3a4566' }));
   [-40, -30, -20, -10, 0, 10, 20, 30, 40, 50].filter(v => v >= lo).forEach(v => { P.append(sv('path', { d: `M${x} ${Y(v)}H${x + w}`, stroke: '#e2ddd0', 'stroke-width': .5 }), tx(x - 3, Y(v) + 2.5, v, { s: 6.6, a: 'end', c: '#c0392b' })); if (v >= 0) P.append(tx(x + w + 3, Y(v) + 2.5, v * 2, { s: 6.6, c: '#2a6ac0' })); });
-  P.append(tx(x - 3, y - 6, '°C', { s: 6.6, a: 'end', c: '#c0392b' }), tx(x + w + 3, y - 6, 'mm', { s: 6.6, c: '#2a6ac0' }));
+  for (let n = mx > 500 ? 300 : 200; n <= mx; n += mx > 500 ? 200 : 100) P.append(tx(x + w + 3, YN(n) + 2.5, n, { s: 6.6, c: '#2a6ac0' }));
+  P.append(tx(x - 3, Y(50) - 7, '°C', { s: 6.6, a: 'end', c: '#c0392b' }), tx(x + w + 3, Math.min(ob - 4, Y(50) - 7), 'mm', { s: 6.6, c: '#2a6ac0' }));
   const pT = T.map((v, i) => [X(i), Y(v)]), pN = N.map((v, i) => [X(i), YN(v)]);
-  for (let i = 0; i < 11; i++) { const a = pT[i], b = pT[i + 1], c = pN[i], e = pN[i + 1], hum = (c[1] + e[1]) / 2 < (a[1] + b[1]) / 2, per = N[i] > 100 && N[i + 1] > 100;
-    P.append(sv('path', { d: `M${a[0]} ${a[1]}L${b[0]} ${b[1]}L${e[0]} ${e[1]}L${c[0]} ${c[1]}Z`, fill: per ? '#1f4f9a' : hum ? '#5a8fd0' : '#e6b43a', 'fill-opacity': per ? .75 : hum ? .55 : .65 })); }
+  const y5 = Y(50);
+  for (let i = 0; i < 11; i++) { const a = pT[i], b = pT[i + 1], c = pN[i], e = pN[i + 1], fl = (d, f, o2) => P.append(sv('path', { d, fill: f, 'fill-opacity': o2 })), d1 = a[1] - c[1], d2 = b[1] - e[1];
+    if (d1 * d2 < 0) { const u = d1 / (d1 - d2), xs = a[0] + (b[0] - a[0]) * u, ys = a[1] + (b[1] - a[1]) * u; fl(`M${a[0]} ${a[1]}L${xs} ${ys}L${c[0]} ${c[1]}Z`, d1 > 0 ? '#5a8fd0' : '#e6b43a', d1 > 0 ? .55 : .65); fl(`M${b[0]} ${b[1]}L${xs} ${ys}L${e[0]} ${e[1]}Z`, d2 > 0 ? '#5a8fd0' : '#e6b43a', d2 > 0 ? .55 : .65); }
+    else fl(`M${a[0]} ${a[1]}L${b[0]} ${b[1]}L${e[0]} ${e[1]}L${c[0]} ${c[1]}Z`, d1 + d2 > 0 ? '#5a8fd0' : '#e6b43a', d1 + d2 > 0 ? .55 : .65);
+    if (c[1] < y5 || e[1] < y5) { const g = (y5 - c[1]) / (e[1] - c[1] || 1), xs = c[0] + (e[0] - c[0]) * g; fl(c[1] < y5 && e[1] < y5 ? `M${c[0]} ${y5}L${c[0]} ${c[1]}L${e[0]} ${e[1]}L${e[0]} ${y5}Z` : c[1] < y5 ? `M${c[0]} ${y5}L${c[0]} ${c[1]}L${xs} ${y5}Z` : `M${xs} ${y5}L${e[0]} ${e[1]}L${e[0]} ${y5}Z`, '#1f4f9a', .8); } }
   P.append(sv('path', { d: 'M' + pN.map(p => p.join(' ')).join('L'), stroke: '#2a6ac0', 'stroke-width': 1.6, fill: 'none' }), sv('path', { d: 'M' + pT.map(p => p.join(' ')).join('L'), stroke: '#c0392b', 'stroke-width': 1.6, fill: 'none' }));
   M.split('').forEach((m, i) => P.append(tx(X(i), y + h + 10, m, { s: 6.8, a: 'middle', c: '#3a4566' })));
-  P.append(sv('path', { d: `M${x} ${y}V${y + h}H${x + w}V${y}`, stroke: '#3a4566', 'stroke-width': .7, fill: 'none' }));
-  if (N.some(n => n > 100)) P.append(tx(x + w - 2, y - 14, 'über 100 mm: Maßstab 1 : 10', { s: 6.2, a: 'end', c: '#2a6ac0' }));
+  P.append(sv('path', { d: `M${x} ${Y(50)}V${y + h}H${x + w}V${Math.min(ob, Y(50))}`, stroke: '#3a4566', 'stroke-width': .7, fill: 'none' }));
+  if (N.some(n => n > 100)) P.append(tx(x + w - 2, y - 19, 'über 100 mm gestaucht (dunkelblau)', { s: 6.2, a: 'end', c: '#2a6ac0' }));
 }
 /* ---------- Bevölkerungspyramide: Anteile je Altersgruppe in Prozent (m, w) ---------- */
 function pyrZ(P, x, y, w, h, d, o = {}) {
@@ -2303,18 +2327,25 @@ const CH = { kapn: 6, kapname: 'Nutzung und Vulnerabilität von Hochgebirgsräum
 /* ---------- Gebirgsbildung ---------- */
 const GB = ['vor 100 Mio. Jahren', 'vor 40 Mio. Jahren', 'heute'];
 const gebirge = () => bild({ namen: GB, regler: 'Zeit', alt: 'Schnitt durch die Erdkruste: Die Afrikanische Platte mit Adria schiebt sich gegen die Eurasische Platte, Meeresablagerungen werden gefaltet und zu den Alpen gehoben', zeichne: (P, svg, m, k) => {
-  himmel(P, svg, 'gb', '#5a8ad0', '#e2ecf2', 250); const gap = [140, 60, 20][k], xm = 210, hoch = [0, 40, 70][k];
-  P.append(sv('rect', { x: 0, y: 150, width: 420, height: 100, fill: '#6a2a1a' }), sv('rect', { x: 0, y: 150, width: xm - gap / 2, height: 100, fill: '#8a7a6a' }), sv('rect', { x: xm + gap / 2, y: 150, width: 420, height: 100, fill: '#a86a4a' }));
-  P.append(tx(40, 240, 'Eurasische Platte', { s: 8.6, w: 700, c: '#fff' }), tx(400, 240, 'Afrikanische Platte mit Adria', { s: 8.6, w: 700, a: 'end', c: '#fff' }));
-  if (k === 0) { P.append(sv('rect', { x: xm - gap / 2, y: 130, width: gap, height: 30, fill: '#3a6ab0' }), sv('rect', { x: xm - gap / 2, y: 150, width: gap, height: 12, fill: '#d8c8a0' }), tx(xm, 146, 'Meer mit Ablagerungen', { s: 8, w: 700, a: 'middle', c: '#fff' })); }
-  else { let d = `M${xm - 110} 150`; for (let x = xm - 110; x <= xm + 110; x += 10) { const t = (x - xm) / 110, y = 150 - hoch * (1 - t * t) - Math.sin(x / 9) * 6 * (k / 2); d += `L${x} ${y.toFixed(1)}`; } d += `L${xm + 110} 150Z`; P.append(sv('path', { d, fill: '#b8a888' }));
-    for (let r = 1; r < 5; r++) { let dd = `M${xm - 100} ${150 - r * 4}`; for (let x = xm - 100; x <= xm + 100; x += 6) { const t = (x - xm) / 100; dd += `L${x} ${(150 - r * 4 - hoch * .85 * (1 - t * t) * (1 - r * .12) - Math.sin(x / 9 + r) * 7 * k / 2).toFixed(1)}`; } P.append(sv('path', { d: dd, stroke: '#8a7a5a', 'stroke-width': 1.2, fill: 'none' })); }
-    if (k === 2) { P.append(sv('path', { d: `M${xm - 30} ${150 - hoch + 4}l12 -10l10 8l12 -12l14 14Z`, fill: '#f4f8fc' })); P.append(sv('path', { d: `M${xm - 90} 150q30 -10 40 -40M${xm + 90} 150q-30 -10 -40 -40`, stroke: '#3f7fc0', 'stroke-width': 2, fill: 'none' })); } }
-  pfeil(svg, P, 400, 200, 330, 200, '#ffc52e', 4); kasten(P, 14, 14, 190, [m, ['Ozean zwischen den Platten', 'Platten stoßen zusammen, Schichten falten sich', 'Hebung hält an, Flüsse und Gletscher tragen ab'][k]], { s1: 9, s2: 7.6 }); } });
+  himmel(P, svg, 'gb', '#5a8ad0', '#e2ecf2', 250); const li = [140, 176, 196][k], re = [280, 236, 214][k], hoch = [0, 34, 74][k], xm = [210, 210, 206][k], br = [0, 74, 96][k];
+  P.append(sv('rect', { x: 0, y: 150, width: 420, height: 100, fill: ART.lin(svg, 'gm', [[0, '#8a3a22'], [1, '#c0562a']]) }));
+  // Eurasische Platte taucht unter die Adria ab
+  P.append(sv('path', { d: k ? `M0 150H${li}Q${li + 40} 158 ${li + 118} 226L${li + 96} 250Q${li + 34} 206 ${li - 10} 200H0Z` : 'M0 150H128Q140 158 150 172H280V190H150Q140 200 120 200H0Z', fill: '#8a7a6a' }));
+  P.append(sv('path', { d: k ? `M420 150H${re}Q${re - 6} 164 ${re + 14} 172L${re + 74} 200H420Z` : 'M420 150H292Q280 158 270 172V190H300V200H420Z', fill: '#a86a4a' }));
+  const FS = ['#c8b48c', '#a8946c', '#d8c8a0', '#b89c78', '#94805e', '#cdb890'];
+  if (k === 0) { P.append(sv('path', { d: 'M0 138H420V150H292Q280 158 270 166H150Q140 158 128 150H0Z', fill: '#3a6ab0' })); [0, 1, 2].forEach(i => P.append(sv('path', { d: `M${146 + i * 2} ${163 + i * 3}Q210 ${166 + i * 3} ${274 - i * 2} ${163 + i * 3}`, stroke: FS[i], 'stroke-width': 3.2, fill: 'none' }))); P.append(tx(210, 155, 'Meer mit Ablagerungen', { s: 8, w: 700, a: 'middle', c: '#fff' })); }
+  else { const x0 = xm - br, x1 = xm + br, e = x => Math.max(0, 1 - ((x - xm) / br) ** 2), falt = (x, i) => 152 + i * 7 - (hoch + 10) * e(x) - Math.sin((x - xm) / (k === 1 ? 13 : 9.5) + i * .12) * (k === 1 ? 6 : 13) * Math.sqrt(e(x));
+    const q = RNG(18); let gip = `M${x0} 150`; for (let x = x0 + 13; x < x1; x += 13) gip += `L${x} ${(150 - (hoch + (k === 2 ? (Math.round((x - x0) / 13) % 2 ? 6 : -6) + (q() - .5) * 14 : 2)) * Math.pow(e(x), .8)).toFixed(1)}`;
+    const rand = gip + `L${x1} 150L${xm + br * .4} ${150 + 26 * k / 2 + 8}L${xm - br * .4} ${150 + 26 * k / 2 + 8}Z`; const G = sv('g', { 'clip-path': kclip(svg, 'fz' + k, rand) }); P.append(sv('path', { d: rand, fill: '#a8946c' }), G);
+    for (let i = -7; i < 17; i++) { let a = '', b = ''; for (let x = x0; x <= x1; x += 3) { a += `${a ? 'L' : 'M'}${x} ${falt(x, i).toFixed(1)}`; b = `L${x} ${falt(x, i + 1).toFixed(1)}` + b; } G.append(sv('path', { d: a + b + 'Z', fill: FS[(i + 12) % 6] })); }
+    if (k === 2) { const G2 = sv('g', { 'clip-path': kclip(svg, 'fs', 'M0 0H420V86H0Z') }); P.append(G2); G2.append(sv('path', { d: rand, fill: '#f4f8fc' })); }
+    P.append(sv('path', { d: gip, fill: 'none', stroke: '#6a5a40', 'stroke-width': 1 })); }
+  P.append(tx(18, 180, 'Eurasische Platte', { s: 8.6, w: 700, c: '#fff' }), tx(406, 168, 'Afrikanische Platte mit Adria', { s: 8.2, w: 700, a: 'end', c: '#fff' }));
+  pfeil(svg, P, 400, 185, 340, 185, '#ffc52e', 4); kasten(P, 14, 14, 190, [m, ['Ozean zwischen den Platten', 'Platten stoßen zusammen, Schichten falten sich', 'Hebung hält an, Flüsse und Gletscher tragen ab'][k]], { s1: 9, s2: 7.6 }); } });
 const taeler = () => bild({ namen: ['V-Tal', 'U-Tal'], label: 'Tal', alt: 'Querschnitte zweier Täler: ein vom Fluss eingeschnittenes V-Tal und ein vom Gletscher ausgeschürftes U-Tal', zeichne: (P, svg, m, k) => {
   const q = RNG(5); himmel(P, svg, 'tv', '#6a9ad0', '#e2ecf2', 250);
-  P.append(sv('path', { d: k ? 'M0 40L70 50L110 90Q130 200 210 206Q290 200 310 90L350 50L420 40V250H0Z' : 'M0 40L80 60L200 200H220L340 60L420 40V250H0Z', fill: '#8a7a6a' }));
-  if (k) { P.append(sv('path', { d: 'M150 196Q210 210 270 196', stroke: '#3f7fc0', 'stroke-width': 4, fill: 'none' })); for (let i = 0; i < 6; i++) baum(P, 140 + q() * 140, 202, .6, q); P.append(sv('path', { d: 'M110 90Q130 200 210 206Q290 200 310 90', stroke: '#c8e0f4', 'stroke-width': 1.4, 'stroke-dasharray': '4 3', fill: 'none' }), tx(210, 120, 'früher vom Gletscher gefüllt', { s: 8, w: 700, a: 'middle', c: '#fff' })); }
+  P.append(sv('path', { d: k ? 'M0 40L70 50L110 90Q118 186 158 202H262Q302 186 310 90L350 50L420 40V250H0Z' : 'M0 40L80 60L200 200H220L340 60L420 40V250H0Z', fill: '#8a7a6a' }));
+  if (k) { P.append(sv('path', { d: 'M202 202Q214 208 226 202Z', fill: '#3f7fc0' })); for (let i = 0; i < 6; i++) baum(P, [162, 171, 186, 238, 249, 258][i], 203, .6 + q() * .15, q); P.append(sv('path', { d: 'M110 90Q118 186 158 202H262Q302 186 310 90', stroke: '#c8e0f4', 'stroke-width': 1.4, 'stroke-dasharray': '4 3', fill: 'none' }), tx(210, 120, 'früher vom Gletscher gefüllt', { s: 8, w: 700, a: 'middle', c: '#fff' })); }
   else P.append(sv('path', { d: 'M198 200H222', stroke: '#3f7fc0', 'stroke-width': 5 }));
   kasten(P, 14, 14, 180, [m, k ? 'breiter Boden, steile Wände: Gletscher' : 'schmal und spitz: Fluss schneidet ein'], { s1: 9, s2: 7.8 }); } });
 
@@ -2326,18 +2357,26 @@ const massen = () => bild({ namen: MB, label: 'Gefahr', alt: 'Gezeichneter Steil
   [[330, 206], [350, 208], [372, 210]].forEach(([x, y]) => haus(P, x, y, 14, 10));
   if (k === 0) { for (let i = 0; i < 6; i++) { const x = 160 + i * 22, y = 40 + i * 26; P.append(sv('circle', { cx: x, cy: y, r: 4 + q() * 3, fill: '#5a4a3a' })); } P.append(sv('path', { d: 'M286 160V200M296 172V206M286 160L296 172', stroke: '#3a3a3a', 'stroke-width': 1.6 })); for (let i = 0; i < 6; i++) P.append(sv('path', { d: `M286 ${164 + i * 6}L296 ${176 + i * 5}`, stroke: '#6a6a6a', 'stroke-width': .6 })); }
   if (k === 1) { P.append(sv('path', { d: 'M150 60Q200 70 240 130Q250 160 280 190L240 200Q210 150 170 120Q140 90 150 60Z', fill: '#7a5a3a' }), sv('path', { d: 'M150 60Q170 50 196 60', stroke: '#3a2a1a', 'stroke-width': 2, fill: 'none' })); for (let i = 0; i < 4; i++) baum(P, 180 + i * 22, 110 + i * 22, .7, q); }
-  if (k === 2) { P.append(sv('path', { d: 'M120 40Q170 90 200 120Q240 170 300 204', stroke: '#6a4a2a', 'stroke-width': 16, fill: 'none', 'stroke-linecap': 'round' })); for (let i = 0; i < 16; i++) P.append(sv('circle', { cx: 150 + q() * 140, cy: 70 + q() * 130, r: 2 + q() * 4, fill: '#4a3a2a' })); P.append(sv('path', { d: 'M232 150l20 18M228 156l20 18', stroke: '#9a9a9a', 'stroke-width': 4 }), tx(258, 150, 'Murbrecher', { s: 7.6, w: 700, x: halo() })); }
+  if (k === 2) { P.append(sv('path', { d: 'M120 40Q170 90 200 120Q240 170 300 204', stroke: '#6a4a2a', 'stroke-width': 16, fill: 'none', 'stroke-linecap': 'round' })); for (let i = 0; i < 16; i++) P.append(sv('circle', { ...(() => { const u = .1 + i * .057, a = 1 - u, y = (120 * a * a + 2 * 205 * u * a + 300 * u * u); return { cx: y + (q() - .5) * 9, cy: 40 * a * a + 2 * 128 * u * a + 204 * u * u + (q() - .5) * 7 }; })(), r: 2 + q() * 3, fill: '#4a3a2a' })); P.append(sv('path', { d: 'M232 150l20 18M228 156l20 18', stroke: '#9a9a9a', 'stroke-width': 4 }), tx(258, 150, 'Murbrecher', { s: 7.6, w: 700, x: halo() })); }
   if (k === 3) { P.append(sv('path', { d: 'M160 50Q220 90 260 150Q280 180 300 200L250 206Q220 150 180 110Q150 80 160 50Z', fill: '#ffffff', stroke: '#b8c8d8' })); for (let i = 0; i < 5; i++) P.append(sv('path', { d: `M${60 + i * 18} ${36 + i * 2}v-10M${56 + i * 18} ${30 + i * 2}h10`, stroke: '#6a5040', 'stroke-width': 1.6 })); P.append(tx(80, 20, 'Lawinenverbauung', { s: 7.6, w: 700, x: halo() })); for (let i = 0; i < 6; i++) tanne(P, 40 + i * 14, 70 + i * 4, 1.2); }
   kasten(P, 230, 14, 182, [m, ['einzelne Steine stürzen ab', 'Hang gleitet auf einer Fläche ab', 'Schlamm und Geröll im Wildbach', 'Schnee gleitet den Hang hinab'][k]], { s1: 9, s2: 7.8 }); } });
 
 /* ---------- Gletscher im Klimawandel ---------- */
 const GL = ['1850', '1950', '2025'];
 const gletscher = () => bild({ namen: GL, regler: 'Jahr', alt: 'Gezeichnetes Hochgebirgstal mit Gletscher: 1850 reicht die Zunge weit ins Tal, 1950 kürzer, 2025 nur noch ein Rest; Moränen zeigen die alte Ausdehnung', zeichne: (P, svg, m, k) => {
-  himmel(P, svg, 'gg', '#5a8ad0', '#e2ecf2', 250); P.append(sv('path', { d: 'M0 120L60 50L110 80L170 20L230 70L290 30L350 60L420 40V250H0Z', fill: '#8a8074' }), sv('path', { d: 'M60 50L80 64L110 80L130 60L170 20L190 46L230 70L260 50L290 30L320 50L350 60', stroke: '#f4f8fc', 'stroke-width': 6, fill: 'none' }));
-  P.append(sv('path', { d: 'M120 250Q160 160 200 110Q230 80 260 70Q280 120 300 250Z', fill: '#9a9086' }));
-  const L = [230, 170, 120][k]; P.append(sv('path', { d: `M190 110Q230 80 260 72Q270 ${L / 2 + 40} 268 ${L}Q240 ${L + 6} 212 ${L - 8}Q200 140 190 110Z`, fill: '#e8f2fa', stroke: '#b8cde0' }));
-  P.append(sv('path', { d: 'M150 236Q210 250 290 236', stroke: '#c8b8a0', 'stroke-width': 3, fill: 'none', 'stroke-dasharray': '4 2' }), tx(220, 246, 'Moräne von 1850', { s: 7.6, w: 700, a: 'middle', x: halo() }));
-  if (k === 2) { P.append(sv('path', { d: 'M300 40l6 18l-4 10l8 14', stroke: '#3a2a1a', 'stroke-width': 1.6, fill: 'none' }), tx(318, 66, 'tauender Fels wird instabil', { s: 7.4, w: 700, x: halo() })); for (let i = 0; i < 6; i++) P.append(sv('circle', { cx: 308 + i * 6, cy: 90 + i * 12, r: 3, fill: '#5a4a3a' })); }
+  const q = RNG(31), grat = (pts, y0, f, sch) => { P.append(sv('path', { d: `M0 ${y0}L` + pts.map(p => p.join(' ')).join('L') + `L420 ${y0}V250H0Z`, fill: f })); pts.forEach(([x, y], i) => { if (i % 2 === 0 && sch) { const l = pts[i - 1] || [x - 40, y + 40], r2 = pts[i + 1] || [x + 40, y + 40], m = (p, t) => [x + (p[0] - x) * t, y + (p[1] - y) * t], a = m(l, .55), b = m(r2, .5); P.append(sv('path', { d: `M${x} ${y}L${b[0]} ${b[1]}L${(x + b[0]) / 2 - 2} ${(y + b[1]) / 2 + 2}L${x + 2} ${y + 18}L${(x + a[0]) / 2} ${(y + a[1]) / 2 + 1}L${a[0]} ${a[1]}Z`, fill: '#f4f8fc' })); } }); };
+  himmel(P, svg, 'gg', '#5a8ad0', '#e2ecf2', 180); grat([[30, 70], [70, 104], [118, 52], [160, 92], [214, 34], [262, 84], [306, 48], [350, 92], [396, 60]], 110, '#8f8a88', 1);
+  const mx = s => 236 - 34 * Math.sin(s * 3.6) - 30 * s, my = s => 84 + 158 * Math.pow(s, 1.15), mw = s => 26 + 52 * s, band = (a, b, f, z, x = {}) => { const l = [], r2 = []; for (let i = 0; i <= 24; i++) { const s = a + (b - a) * i / 24, e = z ? Math.min(1, Math.sqrt(Math.max(0, (b - s) / .07))) : 1; l.push(`${(mx(s) - mw(s) * e * (x.b || 1)).toFixed(1)} ${my(s).toFixed(1)}`); r2.unshift(`${(mx(s) + mw(s) * e * (x.b || 1)).toFixed(1)} ${my(s).toFixed(1)}`); } P.append(sv('path', { d: 'M' + l.join('L') + 'L' + r2.join('L') + 'Z', fill: f, stroke: x.st || 'none', 'stroke-width': .8 })); };
+  P.append(sv('path', { d: 'M0 100Q90 96 200 84L262 78Q330 96 420 88V250H0Z', fill: '#7f776e' }), sv('path', { d: 'M0 100Q80 96 196 86Q150 150 96 250H0Z', fill: '#6c655e' }), sv('path', { d: 'M420 90Q340 96 272 80Q300 140 312 250H420Z', fill: '#757067' }));
+  for (let i = 0; i < 26; i++) { const li = q() < .5, x = li ? q() * 110 : 320 + q() * 95, y = 130 + q() * 110; P.append(sv('path', { d: `M${x} ${y}l${li ? 14 : -14} ${10 + q() * 8}`, stroke: '#5a544c', 'stroke-width': 1, fill: 'none', 'stroke-opacity': .6 })); }
+  for (let i = 0; i < 14; i++) { const x = i % 2 ? 4 + q() * 66 : 340 + q() * 74; tanne(P, x, 226 + q() * 22, .9 + q() * .4); }
+  band(0, .93, '#a89e90', 1, { b: 1.12, st: '#c8bca8' }); for (let i = 0; i < 70; i++) { const s = .12 + q() * .74, u = (q() - .5) * 1.8; P.append(sv('circle', { cx: mx(s) + mw(s) * u, cy: my(s), r: .8 + q() * 1.6, fill: q() < .5 ? '#8a8276' : '#c0b6a6' })); }
+  const L = [.9, .6, .27][k]; if (k) { let d = ''; for (let s = L - .02; s <= 1.02; s += .03) d += `${d ? 'L' : 'M'}${(mx(s) + Math.sin(s * 22) * 5).toFixed(1)} ${my(s).toFixed(1)}`; P.append(sv('path', { d, stroke: '#7ab0d0', 'stroke-width': 3, fill: 'none', 'stroke-linejoin': 'round' })); }
+  band(0, L, ART.lin(svg, 'ge', [[0, '#ffffff'], [1, '#c4dcec']]), 1, { st: '#9ab8cc' });
+  for (let s = .08; s < L - .05; s += .045) { const w = mw(s) * .8; P.append(sv('path', { d: `M${mx(s) - w} ${my(s) - 2}Q${mx(s)} ${my(s) + 7 + 8 * s} ${mx(s) + w} ${my(s) - 2}`, stroke: '#9cc0d8', 'stroke-width': .7 + s, fill: 'none' })); }
+  { let d = ''; for (let s = .02; s < L - .03; s += .03) d += `${d ? 'L' : 'M'}${(mx(s) + mw(s) * .3).toFixed(1)} ${my(s).toFixed(1)}`; P.append(sv('path', { d, stroke: '#8a8276', 'stroke-width': 2, fill: 'none', 'stroke-opacity': .7 })); }
+  P.append(sv('path', { d: `M${mx(.8) + mw(.8) * 1.14} ${my(.8)}L330 196`, stroke: '#fbf8f0', 'stroke-width': 1 }), tx(334, 199, 'Moräne von 1850', { s: 7.8, w: 700, x: halo() }));
+  if (k === 2) { P.append(sv('path', { d: 'M306 50l5 12l-4 9l7 12', stroke: '#3a2a1a', 'stroke-width': 1.6, fill: 'none' }), tx(408, 152, 'tauender Fels wird instabil', { s: 7.6, w: 700, a: 'end', x: halo() })); for (let i = 0; i < 9; i++) P.append(sv('circle', { cx: 314 + i * 1.6 + q() * 6, cy: 88 + i * 6, r: 1.6 + q() * 2, fill: '#4a4038' })); }
   kasten(P, 14, 14, 160, [m, ['Gletscher reicht weit ins Tal', 'Zunge deutlich kürzer', 'nur noch ein Rest'][k]], { s1: 9, s2: 7.8 }); } });
 
 /* ---------- Transit und Tourismus ---------- */
