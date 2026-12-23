@@ -437,6 +437,21 @@ section.list>div.ch .go,.kapk div.ch .go{color:var(--ink2)!important;background:
 /* Überschriften der drei Teile: Üben – große Bereiche – Entdecken (Norbert, 23.12.2026) */
 .um-h{margin:26px 0 0}.um-h b{font:700 1.35rem/1 var(--fd,"Barlow Condensed");letter-spacing:.06em;text-transform:uppercase;color:#fff}
 .um-h+.um-chips{margin-top:12px}
+/* Klapp-Knöpfe Üben / Entdecken */
+nav.uebk{display:none!important}
+a.um-kopie{display:inline-flex!important;align-items:center;gap:10px;padding:8px 14px;border:1.5px solid var(--um-rahmen);border-radius:12px;background:var(--um-card);color:var(--ink)!important;text-decoration:none!important;font:600 .98rem/1.2 Barlow,system-ui,sans-serif;width:100%;box-sizing:border-box}a.um-kopie:hover{border-color:var(--um-gold)}a.um-kopie img{width:26px;height:26px;border-radius:50%}
+details.um-klapp{grid-column:1 / -1;width:100%;box-sizing:border-box;margin:22px 0;border:1.5px solid var(--um-rahmen);border-radius:18px;background:#0c0640;overflow:hidden}
+details.um-klapp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:16px;padding:18px 22px;position:relative}
+details.um-klapp>summary::-webkit-details-marker{display:none}
+details.um-klapp>summary::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--um-gold)}
+details.um-klapp>summary b{font:700 1.8rem/1 var(--fd,"Barlow Condensed");letter-spacing:.05em;text-transform:uppercase;color:#fff;flex:none}
+details.um-klapp>summary small{color:var(--ink2);font-size:.95rem;flex:1;min-width:0}
+details.um-klapp>summary::after{content:"+";flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#e8323f;color:#fff;font-size:1.4rem}
+details.um-klapp[open]>summary::after{content:"–"}
+details.um-klapp[open]>summary{border-bottom:1px solid #ffffff14}
+details.um-klapp>.um-chips,details.um-klapp>.plus,details.um-klapp>.ks-plus{margin:16px 22px 20px!important;width:auto!important}
+details.um-klapp:hover{border-color:var(--um-gold)}
+@media(max-width:560px){details.um-klapp>summary{flex-wrap:wrap}details.um-klapp>summary b{font-size:1.5rem}details.um-klapp>summary small{order:3;flex-basis:100%}details.um-klapp>summary::after{margin-left:auto}}
 </style><script id="um-ks-js">
 (function () {
   var TEIL = '.kom,.ks-kom,details.sts,details.ks-st,.exl,.ks-exl,.alt,.ks-alt';
@@ -455,7 +470,7 @@ section.list>div.ch .go,.kapk div.ch .go{color:var(--ink2)!important;background:
     if (!a.length) return;
     var c = document.createElement('div'); c.className = 'um-chips';
     a[0].parentNode.insertBefore(c, a[0]); a.forEach(function (e) { c.appendChild(e); });
-    var h = document.createElement('div'); h.className = 'um-h'; h.innerHTML = '<b>Üben</b>'; c.parentNode.insertBefore(h, c);
+    klapp(c, 'Üben', 'um-ueben');
     document.querySelectorAll('nav.uebk').forEach(function (n) { if (!n.children.length) n.remove(); });
   }
   function nr(k) { var n = k.querySelector('.pic .n,.ks-pic .ks-n,.kapk .n'); return n ? n.textContent.trim() : ''; }
@@ -534,10 +549,34 @@ section.list>div.ch .go,.kapk div.ch .go{color:var(--ink2)!important;background:
       g.dataset.umg = '1'; var t = g.textContent.trim(); if (/^Lernpfad/.test(t)) { g.title = t.replace(/\s*→$/, ''); g.textContent = 'Kapitel öffnen →'; }
     });
   }
-  function namen() {
-    document.querySelectorAll('.h2 b,.ks-h2 b').forEach(function (b) { if (b.textContent.trim() === 'Außerdem') b.textContent = 'Entdecken'; });
+  // Üben und Entdecken als Knöpfe, dahinter die Angebote (Norbert, 23.12.2026)
+  function name1(a) { var b = a.querySelector('b'); var c = (b || a).cloneNode(true); c.querySelectorAll('small,.pille,.ks-pille,svg,img').forEach(function (x) { x.remove(); }); return c.textContent.replace(/\s+/g, ' ').trim(); }
+  function beschr(d) { var i = d.querySelector(':scope > .um-chips, :scope > .plus, :scope > .ks-plus'); if (!i) return; var sm = d.querySelector('summary small'), neu = [].slice.call(i.querySelectorAll(':scope > a, :scope > div')).filter(function (a) { return getComputedStyle(a).display !== 'none'; }).map(name1).filter(Boolean).join(' · '); if (sm.textContent !== neu) sm.textContent = neu; }
+  function uebk() {
+    var z = document.querySelector('#um-entdecken > .plus, #um-entdecken > .ks-plus') || document.querySelector('#um-ueben > .um-chips'); if (!z) return;
+    // Links aus nav.uebk (baut ein anderes Skript der Seite) nur kopieren, nicht verschieben; die Leiste selbst blendet das CSS aus
+    var neu = 0;
+    document.querySelectorAll('nav.uebk > a').forEach(function (a) {
+      var h = a.getAttribute('href'); if (!h || z.querySelector('a.um-kopie[href="' + h + '"]')) return;
+      var k = a.cloneNode(true); k.classList.add('um-kopie'); z.appendChild(k); neu++;
+    });
+    if (neu || !document.documentElement.dataset.umb) { document.documentElement.dataset.umb = '1'; document.querySelectorAll('details.um-klapp').forEach(beschr); }
   }
-  function alle() { goText(); chips(); namen(); document.querySelectorAll('.kap,.ks-kap,.kapk').forEach(falten); umbenennen(); teile(); bereiche(); }
+  function klapp(inhalt, name, id) {
+    if (!inhalt || inhalt.closest('details.um-klapp')) return;
+    var d = document.createElement('details'); d.className = 'um-klapp'; d.id = id;
+    var s = document.createElement('summary'), namen = [].slice.call(inhalt.querySelectorAll(':scope > a, :scope > div')).map(name1).filter(Boolean);
+    s.innerHTML = '<b></b><small></small>'; s.querySelector('b').textContent = name; s.querySelector('small').textContent = namen.join(' · ');
+    d.appendChild(s); inhalt.parentNode.insertBefore(d, inhalt); d.appendChild(inhalt);
+  }
+  function namen() {
+    document.querySelectorAll('.h2,.ks-h2').forEach(function (h) {
+      var b = h.querySelector('b'); if (!b || b.textContent.trim() !== 'Außerdem') return;
+      var n = h.nextElementSibling; if (n && /(^| )(ks-)?plus( |$)/.test(n.className)) { klapp(n, 'Entdecken', 'um-entdecken'); h.remove(); }
+      else b.textContent = 'Entdecken';
+    });
+  }
+  function alle() { goText(); chips(); namen(); uebk(); document.querySelectorAll('.kap,.ks-kap,.kapk').forEach(falten); umbenennen(); teile(); bereiche(); }
   alle(); new MutationObserver(alle).observe(document.documentElement, { childList: true, subtree: true });
 })();
 </script></body></html>
