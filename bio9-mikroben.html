@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2528,6 +2535,21 @@ class Split {
 }
 
 /* ---------- Haltbarmachen: vier Kacheln, jeweils bewegt ---------- */
+/* Hackfleisch am Küchentisch und im Kühlschrank; Faustwerte: Teilung bei 20 °C etwa stündlich, bei 5 °C etwa alle 10 Stunden */
+const rahmenK = (svg, cx, cy, r) => { const id = svg.id0 + 'rk' + (GRN++); defsOf(svg).append(sv('clipPath', { id }, sv('circle', { cx, cy, r }))); return `url(#${id})`; };
+class Kuehl {
+  constructor(host) {
+    this.seen = {}; this.h = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Zwei Bilder unter der Lupe: Bakterien im Hackfleisch auf dem Küchentisch bei 20 Grad und im Kühlschrank bei 5 Grad'); panel(svg, W, H);
+    this.T = [['Küchentisch, 20 °C', '#ffb36a', 1], ['Kühlschrank, 5 °C', '#7cc4ff', 10]].map(([n, c, dt], i) => { const cx = 112 + i * 196, cy = 124, R = 80, k = sv('g', { 'clip-path': rahmenK(svg, cx, cy, R) }), r = rnd(5 + i); svg.append(k, tlab(cx, 28, n, 'bt2'));
+      k.append(sv('circle', { cx, cy, r: R, fill: '#8a2f2c' })); for (let j = 0; j < 90; j++) k.append(sv('ellipse', { cx: (cx - R + r() * 2 * R).toFixed(1), cy: (cy - R + r() * 2 * R).toFixed(1), rx: (9 + r() * 9).toFixed(1), ry: (5 + r() * 4).toFixed(1), transform: `rotate(${(r() * 180).toFixed(0)} ${cx} ${cy})`, fill: ['#b8443c', '#a63a35', '#c9584c', '#e2b8a4'][j % 9 === 0 ? 3 : j % 3] }));
+      svg.append(sv('circle', { cx, cy, r: R, style: `fill:none;stroke:${c};stroke-width:4` })); const b = [...Array(320)].map((_, j) => { const a = r() * 6.283, d = j ? Math.sqrt(r()) * (R - 7) : 0, e = sv('rect', { x: -4.6, y: -1.9, width: 9.2, height: 3.8, rx: 1.9, transform: `translate(${(cx + d * Math.cos(a)).toFixed(1)} ${(cy + d * Math.sin(a)).toFixed(1)}) rotate(${(r() * 180).toFixed(0)})`, style: 'fill:#d8f07a;stroke:#2a3a10;stroke-width:.8' }); k.append(e); return e; }); const t = tlab(cx, 226, '', 'bt'); svg.append(t); return { b, t, dt }; });
+    svg.append(tlab(210, 244, 'Modell mit Faustwerten', 'bt')); benchRegler(host, 'Zeit', [0, 2, 4, 6, 8, 10], 0, v => v + ' h', v => { this.h = v; if (v >= 8) this.seen.z = 1; this.mk(); }); this.mk();
+  }
+  mk() { this.T.forEach(o => { const n = Math.floor(2 ** (this.h / o.dt) + 1e-6); o.b.forEach((e, j) => { e.style.display = j < n ? '' : 'none'; }); o.t.textContent = n === 1 ? '1 Bakterium' : n + ' Bakterien'; }); }
+  fill() { this.all = 1; }
+  tick() {}
+  destroy() { this.svg.remove(); }
+}
 class Keep {
   constructor(host) {
     this.t = 0; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Vier Kacheln: Kühlen, Erhitzen, Trocknen und Salzen, jeweils mit Bakterien unter der Lupe'); panel(svg, W, H);
@@ -2669,9 +2691,9 @@ const COURSE = [
       ui: withHint('Mikroorganismen brauchen Wasser und Wärme. Fragt bei jedem Verfahren: Was wird ihnen genommen, oder werden sie abgetötet?', Task.match({ heads: ['Verfahren', 'Wirkung'], pairs: [['Kühlen', 'verlangsamt die Vermehrung stark'], ['Erhitzen', 'tötet die meisten Mikroorganismen ab'], ['Trocknen', 'Das Wasser verdunstet aus dem Lebensmittel.'], ['Salzen', 'Salz zieht den Mikroben Wasser aus den Zellen.']],
         ok: 'Mikroorganismen brauchen Wärme, Wasser und Nährstoffe. Wer eines davon entzieht, macht Lebensmittel haltbar.' })) },
     { id: 'm2d', ref: 'Kühlschrank', pts: 3,
-      q: 'Hackfleisch verdirbt auf dem Küchentisch in Stunden, im Kühlschrank erst nach Tagen. Warum?',
-      scene: sc(Keep),
-      ui: withHint('Kälte tötet Bakterien nicht. Was ändert sich an ihrer Vermehrung?', Task.mc({ opts: [{ t: 'In der Kälte teilen sich die Bakterien viel seltener.', ok: 1 }, { t: 'Kälte tötet alle Bakterien.', fb: 'Kälte bremst nur. In der Wärme geht es weiter.' }, { t: 'Im Kühlschrank gibt es keine Bakterien.', fb: 'Bakterien sind fast überall.' }],
+      q: 'Hackfleisch verdirbt auf dem Küchentisch in Stunden, im Kühlschrank erst nach Tagen. Lasst mit dem Regler die Zeit vergehen. Warum ist das so?',
+      scene: sc(Kuehl),
+      ui: withHint('Kälte tötet Bakterien nicht. Was ändert sich an ihrer Vermehrung?', Task.mc({ gate: sn('z'), gateMsg: 'Lasst zuerst mit dem Regler mindestens 8 Stunden vergehen.', opts: [{ t: 'In der Kälte teilen sich die Bakterien viel seltener.', ok: 1 }, { t: 'Kälte tötet alle Bakterien.', fb: 'Kälte bremst nur. In der Wärme geht es weiter.' }, { t: 'Im Kühlschrank gibt es keine Bakterien.', fb: 'Bakterien sind fast überall.' }],
         ok: 'Die Faustregel von 20 min gilt nur bei Wärme. Im Kühlschrank dauert eine Teilung viel länger.' })) }
   ]
 },

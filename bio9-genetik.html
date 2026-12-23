@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2456,6 +2463,24 @@ function artLoewe(svg, g) {
 
 /* ---------- DNA-Modell: Leiter oder Doppelhelix ---------- */
 const BASE = { A: '#ff8a7a', T: '#ffc94a', G: '#6fe3b0', C: '#5cd2ff' }, PAIR = { A: 'T', T: 'A', G: 'C', C: 'G' };
+/* Basenanteile: ein Anteil wird eingestellt, die Partnerbase zieht mit; o.a = Adenin statt Thymin */
+class Anteil {
+  constructor(host, o = {}) {
+    this.seen = {}; this.o = o; const W = 420, H = 226, svg = this.svg = stage(host, W, H, 'Oben ein Stück DNA mit zwanzig Basenpaaren, darunter ein Balken von 0 bis 100 Prozent mit den Anteilen der Basen'); panel(svg, W, H);
+    svg.append(ml('M20 40H400M20 100H400', '#8fa0c8', 7), ml('M20 38H400M20 98H400', '#fff', 1.4, 'opacity:.35')); this.g = sv('g'); this.b = sv('g'); svg.append(this.g, this.b);
+    svg.append(ml('M30 176H390', '#c8d2ea', 1.4)); for (let i = 0; i <= 10; i++) svg.append(ml(`M${30 + i * 36} 172V180`, '#c8d2ea', 1.2), tlab(30 + i * 36, 194, i * 10 + (i === 10 ? ' %' : ''), 'bt'));
+    svg.append(tlab(210, 216, 'Anteil an allen Basen dieser DNA', 'bt'));
+    benchRegler(host, o.a ? 'Adenin' : 'Thymin', [5, 10, 15, 20, 25, 30, 35, 40, 45], 45, v => v + ' %', v => { this.p = v; this.seen['p' + v] = 1; this.mk(); }); this.p = 45; this.mk();
+  }
+  mk() {
+    const C = { A: '#ff8a7a', T: '#ffd75e', G: '#6fe3b0', C: '#7cc4ff' }, n = this.p * 0.4, r = rnd(9), g = this.g, b = this.b, [X, Y] = this.o.a ? 'AT' : 'TA'; g.innerHTML = b.innerHTML = '';
+    for (let i = 0; i < 20; i++) { const at = ((i * 7) % 20) < n, q = r() < 0.5, [u, l] = at ? (q ? 'AT' : 'TA') : (q ? 'GC' : 'CG'), x = 25 + i * 19; [[u, 44, 53], [l, 71, 82]].forEach(([k, y, ty]) => { const t = tlab(x + 6.5, ty + 6, k, 'bt'); t.style.fill = '#0d1630'; g.append(sv('rect', { x, y, width: 13, height: 25, rx: 2, fill: C[k] }), t); }); }
+    const w = this.p * 3.6; [[30, w, C[X], X], [30 + w, w, C[Y], Y], [30 + 2 * w, 360 - 2 * w, '#5fb6c8', 'G und C']].forEach(([x, bw, c, t]) => { const l = tlab(x + bw / 2, 157, t, 'bt'); l.style.fill = '#0d1630'; b.append(sv('rect', { x: x + 0.8, y: 140, width: Math.max(0, bw - 1.6), height: 26, rx: 4, fill: c })); if (bw > (t.length > 1 ? 54 : 12)) b.append(l); });
+  }
+  fill() { this.all = 1; }
+  tick() {}
+  destroy() { this.svg.remove(); }
+}
 class DnaModel {
   constructor(host, o = {}) {
     this.seen = {}; this.tw = o.fix ? 1 : 0; this.goal = this.tw; this.rot = 0; this.o = o;
@@ -2668,14 +2693,14 @@ const COURSE = [
       ui: withHint('A gehört zu T, G gehört zu C. Geht Strang 1 Buchstabe für Buchstabe durch.', Task.cloze({ reuse: 1, keep: 1, lines: ['T – __    A – __    C – __', 'G – __    G – __    A – __'], ans: ['A', 'T', 'G', 'C', 'C', 'T'], bank: ['A', 'T', 'G', 'C'],
         ok: 'Jeder Strang legt den anderen fest. Darauf beruht die Verdopplung der DNA.' })) },
     { id: 'g1e2', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Weil A immer mit T paart, kommen beide in einer DNA gleich häufig vor. Dasselbe gilt für G und C. In einer DNA sind 10 % der Basen Thymin. Wie viel Prozent sind Adenin?',
-      scene: sc(DnaModel, { fix: 1 }),
-      ui: Task.mc({ opts: [{ t: '10 %', ok: 1 }, { t: '90 %', fb: 'Zu jedem T gehört genau ein A.' }, { t: '40 %', fb: 'Zu jedem T gehört genau ein A.' }],
+      q: 'Weil A immer mit T paart, kommen beide in einer DNA gleich häufig vor. Dasselbe gilt für G und C. Stellt mit dem Regler ein, dass 10 % der Basen Thymin sind. Wie viel Prozent sind Adenin?',
+      scene: sc(Anteil),
+      ui: Task.mc({ gate: sn('p10'), gateMsg: 'Stellt zuerst den Regler auf 10 % Thymin.', opts: [{ t: '10 %', ok: 1 }, { t: '90 %', fb: 'Zu jedem T gehört genau ein A.' }, { t: '40 %', fb: 'Zu jedem T gehört genau ein A.' }],
         ok: 'Zu jedem T gehört ein A: ebenfalls <b>10 %</b>.' }) },
     { id: 'g1b', ref: 'Basenanteile', pts: 4,
       q: 'In einer DNA sind 30 % der Basen Adenin. Wie viel Prozent sind Guanin?',
-      scene: sc(DnaModel, { fix: 1 }),
-      ui: withHint('A und T sind gleich häufig: zusammen 60 %. Der Rest verteilt sich zu gleichen Teilen auf G und C.', Task.num({ sym: 'Anteil Guanin', units: ['%'], answers: [{ v: 20, u: '%' }], diag: v => v === 30 ? 'So viel Thymin gibt es.' : v === 70 ? 'Auch Thymin hat 30 %.' : v === 40 ? 'Das gilt für G und C zusammen.' : null,
+      scene: sc(Anteil, { a: 1 }),
+      ui: withHint('Stellt 30 % Adenin ein und seht euch den Balken an. A und T sind gleich häufig: zusammen 60 %. Der Rest verteilt sich zu gleichen Teilen auf G und C.', Task.num({ sym: 'Anteil Guanin', units: ['%'], answers: [{ v: 20, u: '%' }], diag: v => v === 30 ? 'So viel Thymin gibt es.' : v === 70 ? 'Auch Thymin hat 30 %.' : v === 40 ? 'Das gilt für G und C zusammen.' : null,
         ok: 'A und T: je 30 %, zusammen 60 %. Für G und C bleiben 40 %, also <b>20 %</b> Guanin.' })) },
     { id: 'g1e3', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Ein Gen ist ein Abschnitt der DNA mit dem Bauplan für ein Protein. Ein einziger DNA-Faden enthält Hunderte von Genen. Damit er in den Zellkern passt, ist er dicht aufgewickelt: Das ist ein Chromosom. Was ist länger?',

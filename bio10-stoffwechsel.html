@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2546,8 +2553,7 @@ class EnzT {
     this.mk = sv('g'); svg.append(this.mk);
     this.enz = fl('', kugel(svg, '#b795f5')); svg.append(this.enz, tlab(360, 176, 'Enzym', 'bt'));
     this.rd = tlab(210, 30, 'Wählt unten eine Temperatur.', 'bt2'); svg.append(this.rd);
-    if (!o.fix) benchChips(host, 'Temperatur', [17, 27, 37, 43, 55], -1, v => v + ' °C', v => { this.seen[v] = 1; this.pick(v); });
-    this.shape(0);
+    this.shape(0); if (!o.fix) { this.pick(17); this.seen[17] = 1; benchRegler(host, 'Temperatur', [7, 12, 17, 22, 27, 32, 37, 40, 43, 46, 50, 55], 17, v => v + ' °C', v => { this.seen[v] = 1; this.pick(v); }); }
   }
   shape(bad) { this.enz.setAttribute('d', bad ? 'M330 120Q345 104 362 116Q382 100 392 122Q402 146 380 154Q360 166 340 154Q320 140 330 120Z' : 'M336 112C341 109 346 111 350 112L360 126L370 112C375 109 383 108 387 113C395 113 398 121 395 128C401 136 397 147 389 149C386 158 374 161 367 157C359 162 349 161 345 157C335 160 326 155 325 147C318 141 319 131 326 127C325 118 330 112 336 112Z'); }
   pick(T) {
@@ -2630,6 +2636,24 @@ class Villi {
 }
 
 /* ---------- Gasaustausch im Lungenbläschen ---------- */
+/* Diffusion: ein Tropfen Tinte im Wasserglas, Teilchen in ständiger ungeordneter Bewegung */
+class Tinte {
+  constructor(host) {
+    this.seen = {}; this.go = 0; this.t = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Glas Wasser; ein Tropfen Tinte fällt hinein, seine Teilchen verteilen sich'); panel(svg, W, H); this.r = rnd(17);
+    svg.append(sv('ellipse', { cx: 210, cy: 232, rx: 110, ry: 8, fill: '#000814', opacity: 0.5 }), sv('path', { d: 'M116 74H304L296 224Q295 230 288 230H132Q125 230 124 224Z', fill: grad(svg, [[0, '#8fd0f4', 0.55], [1, '#3f8fd0', 0.55]]) }), sv('ellipse', { cx: 210, cy: 74, rx: 94, ry: 7, fill: '#b8e4fa', opacity: 0.5 }));
+    this.P = [...Array(170)].map(() => { const c = sv('circle', { r: 2.6, fill: '#2a2ad0', stroke: '#b8c0ff', 'stroke-width': 0.6 }); svg.append(c); return { c }; }); this.dr = sv('path', { d: 'M0 -13C7 -3 9 3 0 9C-9 3 -7 -3 0 -13Z', fill: '#2a2ad0', stroke: '#b8c0ff' }); svg.append(this.dr);
+    svg.append(sv('path', { d: 'M110 44L124 224Q125 232 134 232H286Q295 232 296 224L310 44', style: 'fill:none;stroke:#dfeeff;stroke-width:3.4;stroke-linejoin:round' }), ml('M126 70L136 200', '#fff', 4, 'opacity:.35')); this.rd = tlab(210, 24, '', 'bt2'); svg.append(this.rd);
+    const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Tropfen fallen lassen', () => this.los()); host.append(row); this.tick(0);
+  }
+  los() { this.go = 1; this.t = 0; this.P.forEach(o => { const a = this.r() * 6.283, d = Math.sqrt(this.r()) * 9; o.x = 210 + d * Math.cos(a); o.y = 92 + d * Math.sin(a); o.w = this.r() * 6.283; }); }
+  fill() { this.all = 1; }
+  tick(dt) {
+    dt = Math.min(dt, 0.05); this.t += dt; const t = this.t, on = this.go && t > 0.5; this.dr.setAttribute('transform', `translate(210 ${(24 + (this.go ? Math.min(1, t / 0.5) ** 2 : 0) * 62 + 14).toFixed(1)})`); this.dr.style.opacity = on ? 0 : 1;
+    this.P.forEach(o => { o.c.style.opacity = on ? 1 : 0; if (!on) return; if (this.r() < dt * 1.6) o.w = this.r() * 6.283; o.x += 44 * dt * Math.cos(o.w); o.y += 44 * dt * Math.sin(o.w); const l = 120 + (o.y - 74) * 0.05, R = 300 - (o.y - 74) * 0.05; if (o.x < l || o.x > R) { o.x = clamp(o.x, l, R); o.w = Math.PI - o.w; } if (o.y < 80 || o.y > 225) { o.y = clamp(o.y, 80, 225); o.w = -o.w; } o.c.setAttribute('cx', o.x.toFixed(1)); o.c.setAttribute('cy', o.y.toFixed(1)); });
+    if (on && t > 6) this.seen.v = 1; this.rd.textContent = !this.go ? 'Wasser, ganz ruhig' : t < 6 ? 'Niemand rührt um …' : 'nach einiger Zeit';
+  }
+  destroy() { this.svg.remove(); }
+}
 class Alv {
   constructor(host) {
     this.t = 0; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Links ein Oberkörper mit Luftröhre und Lunge, rechts ein vergrößertes Lungenbläschen mit Blutkapillare: Sauerstoff geht ins Blut, Kohlenstoffdioxid in die Luft'); panel(svg, W, H);
@@ -2791,9 +2815,9 @@ const COURSE = [
       ui: withHint('Probiert die drei Stoffe aus: Welcher passt in das aktive Zentrum, und was geschieht nur mit ihm?', Task.mc({ gate: sn(0, 1, 2), gateMsg: 'Zuerst unter der Grafik alle drei Stoffe ausprobieren.', opts: [{ t: 'Sie spaltet nur Stärke, weil nur diese in ihr aktives Zentrum passt.', ok: 1 }, { t: 'Sie spaltet alle Nährstoffe.', fb: 'Fett und Eiweiß bleiben unverändert.' }, { t: 'Sie wird beim Spalten verbraucht.', fb: 'Die Amylase ist danach wieder frei.' }],
         ok: '<b>Substratspezifität</b> nach dem Schlüssel-Schloss-Prinzip: Für jeden Nährstoff gibt es eigene Enzyme.' })) },
     { id: 's1e3', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Wärme beschleunigt die Arbeit der Enzyme, aber nur bis zu einer Grenze. Stellt unter dem Bild nacheinander 17 °C und 37 °C ein. Bei welcher Temperatur arbeitet das Enzym schneller?',
+      q: 'Wärme beschleunigt die Arbeit der Enzyme, aber nur bis zu einer Grenze. Vergleicht mit dem Regler 17 °C und 37 °C. Bei welcher Temperatur arbeitet das Enzym schneller?',
       scene: sc(EnzT),
-      ui: Task.mc({ gate: sn(17, 37), gateMsg: 'Stellt zuerst unter dem Bild 17 °C und 37 °C ein.', opts: [{ t: 'bei 37 °C', ok: 1 }, { t: 'bei 17 °C', fb: 'Vergleicht, wie schnell das Substrat umgesetzt wird.' }, { t: 'bei beiden gleich schnell', fb: 'Vergleicht, wie schnell das Substrat umgesetzt wird.' }],
+      ui: Task.mc({ gate: sn(17, 37), gateMsg: 'Schiebt zuerst den Regler von 17 °C auf 37 °C.', opts: [{ t: 'bei 37 °C', ok: 1 }, { t: 'bei 17 °C', fb: 'Vergleicht, wie schnell das Substrat umgesetzt wird.' }, { t: 'bei beiden gleich schnell', fb: 'Vergleicht, wie schnell das Substrat umgesetzt wird.' }],
         ok: 'Bei Körpertemperatur arbeiten unsere Enzyme zügig.' }) },
     { id: 's1c', ref: 'Temperatur', pts: 3,
       q: 'Stellt 55 °C ein. Warum arbeitet das Enzym auch nach dem Abkühlen nicht mehr?',
@@ -2848,9 +2872,9 @@ const COURSE = [
   title: 'Atmung und Kreislauf', sub: 'Station 3 · Gasaustausch, Herz, Blutwege', min: 11, acc: '#7048e8', acc2: '#ebe5fd',
   steps: [
     { id: 's3e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Teilchen eines Gases oder eines gelösten Stoffes verteilen sich von selbst: Sie wandern vom Ort hoher Konzentration zum Ort niedriger Konzentration. Das nennt man Diffusion. Ein Tropfen Tinte fällt in ein Glas Wasser. Was geschieht ohne Umrühren?',
-      scene: sc(Alv),
-      ui: Task.mc({ opts: [{ t: 'Die Tinte verteilt sich nach und nach im ganzen Glas.', ok: 1 }, { t: 'Sie bleibt als Tropfen zusammen.', fb: 'Die Teilchen bewegen sich ständig und verteilen sich dabei.' }, { t: 'Sie sammelt sich am Rand.', fb: 'Die Teilchen bewegen sich ständig und verteilen sich dabei.' }],
+      q: 'Teilchen eines Gases oder eines gelösten Stoffes verteilen sich von selbst: Sie wandern vom Ort hoher Konzentration zum Ort niedriger Konzentration. Das nennt man Diffusion. Lasst einen Tropfen Tinte in das Wasser fallen. Was geschieht ohne Umrühren?',
+      scene: sc(Tinte),
+      ui: Task.mc({ gate: sn('v'), gateMsg: 'Lasst zuerst den Tropfen fallen und wartet ein paar Sekunden.', opts: [{ t: 'Die Tinte verteilt sich nach und nach im ganzen Glas.', ok: 1 }, { t: 'Sie bleibt als Tropfen zusammen.', fb: 'Die Teilchen bewegen sich ständig und verteilen sich dabei.' }, { t: 'Sie sammelt sich am Rand.', fb: 'Die Teilchen bewegen sich ständig und verteilen sich dabei.' }],
         ok: '<b>Diffusion</b> gleicht Konzentrationsunterschiede aus, ganz ohne Pumpe.' }) },
     { id: 's3a', ref: 'Gasaustausch', pts: 3,
       q: 'Warum wandert Sauerstoff aus dem Lungenbläschen ins Blut?',
