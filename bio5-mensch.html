@@ -2797,16 +2797,21 @@ class Arm {
 }
 
 /* ---------- Heben: Rundrücken und gerader Rücken ---------- */
-class Lift {
+class Lift {   /* 23.12.2026: ein Kind, zwei Arten zu heben; Lupe auf Wirbel und Bandscheibe */
   constructor(host) {
-    this.t = 0; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Zwei Kinder heben eine Kiste: links mit rundem Rücken und gestreckten Beinen, rechts aus der Hocke mit geradem Rücken'); panel(svg, W, H); hell(svg); raum(svg, svg, 8, 8, 404, 234, 200, { fenster: [186, 34, 48, 62] });
-    svg.append(groundShadow(svg, 88, 215, 52, 6), groundShadow(svg, 306, 215, 46, 6));
+    this.t = 0; this.u = 0; this.k = -1; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Kind hebt eine Kiste mit gestreckten Beinen oder aus der Hocke; eine Lupe zeigt zwei Wirbel mit der Bandscheibe dazwischen'); panel(svg, W, H); hell(svg); raum(svg, svg, 8, 8, 404, 234, 200, { fenster: [22, 34, 40, 54] });
+    svg.append(groundShadow(svg, 112, 215, 52, 6));
     const face = grad(svg, [[0, '#dcae72'], [1, '#b0803f']], 1, 1);
     const boxG = () => sv('g', {}, sv('rect', { x: -9, y: 0, width: 18, height: 14, rx: 0.6, fill: face }), sv('rect', { x: -9, y: 0, width: 18, height: 2.2, fill: 'rgba(255,255,255,.14)' }), sv('rect', { x: -1.6, y: 0, width: 3.2, height: 14, fill: '#e2cfa4', opacity: 0.8 }), sv('rect', { x: -9, y: 12.6, width: 18, height: 1.4, fill: 'rgba(8,14,40,.16)' }));
-    this.F = [['#ff8a7a', 76, false], ['#6fe3b0', 296, true]].map(([lc, fx, good]) => { const f = personSide(good ? '#3fa58a' : '#5a86d6', good ? { hair: 'zopf', hairC: '#6a4428', pants: '#4a4f63', shoe: '#f08aa8' } : { shoe: '#f2a23a' }); f.setAttribute('transform', `translate(${fx} 214) scale(1.72)`);
+    this.F = [['#ff8a7a', 100, false], ['#6fe3b0', 104, true]].map(([lc, fx, good]) => { const f = personSide('#3fa58a', { hair: 'zopf', hairC: '#6a4428', pants: '#4a4f63', shoe: '#f08aa8' }); f.setAttribute('transform', `translate(${fx} 214) scale(1.72)`);
       const box = boxG(), sp = sv('path', { style: `fill:none;stroke:${lc};stroke-width:1.5;stroke-dasharray:2.6 1.9;stroke-linecap:round` });
       f.insertBefore(box, good ? f.gLegs : f.gArm); f.insertBefore(sp, f.gHead); svg.append(f); return { f, box, sp, good }; });
-    svg.append(tlab(105, 236, '✗  runder Rücken', 'bt2'), tlab(315, 236, '✓  gerader Rücken', 'bt2'));
+    /* Lupe */
+    this.li = ml('', '#ffc94a', 1.2, 'stroke-dasharray:3 4'); svg.append(this.li, sv('circle', { cx: 316, cy: 112, r: 74, style: 'fill:#13214a;stroke:#ffc94a;stroke-width:2' }));
+    const L = sv('g', { 'clip-path': clipOf(svg, 'M243 112a73 73 0 1 0 146 0a73 73 0 1 0 -146 0Z') }), kn = grad(svg, [[0, '#fff8e4'], [0.6, '#ead9b0'], [1, '#c2a878']]), wi = () => { const g = sv('g'); g.append(sv('path', { d: 'M-34 -4C-46 -8 -58 0 -72 -2C-74 6 -60 14 -46 10L-32 8Z', style: `fill:${kn};stroke:#7a6238;stroke-width:1.4` }), sv('path', { d: 'M-32 -18Q0 -13 32 -18Q27 0 32 18Q0 13 -32 18Q-27 0 -32 -18Z', style: `fill:${kn};stroke:#7a6238;stroke-width:1.6` }), ml('M-18 -9h5M2 -6h5M16 4h5M-8 6h5M-22 3h4M8 -11h4', '#a88c5a', 1.6)); return g; };
+    svg.append(L); this.bs = sv('path'); this.pr = [0, 1, 2].map(() => ml('', '#ffd43b', 2.4)); this.w1 = wi(); this.w2 = wi(); this.w2.setAttribute('transform', 'translate(322 148)'); L.append(this.bs, this.w2, this.w1, ...this.pr);
+    svg.append(tlab(252, 44, 'Rücken', 'bt'), tlab(384, 44, 'Bauch', 'bt')); this.l1 = tlab(112, 236, '', 'bt2'); this.l2 = tlab(316, 206, '', 'bt2'); this.l3 = tlab(316, 226, '', 'bt'); svg.append(this.l1, this.l2, this.l3);
+    this.row = benchChips(host, 'Heben', [0, 1], this.k, v => v ? 'Aus der Hocke' : 'Beine gestreckt', v => { this.k = v; this.u = 0; });
     this.tick(0);
   }
   pose(o, p) {
@@ -2816,24 +2821,69 @@ class Lift {
     o.sp.setAttribute('d', 'M' + J.canal.slice(2, -3).map(q => f(q[0]) + ' ' + f(q[1])).join('L'));
   }
   fill() { this.all = 1; }
-  tick(dt) { this.t += Math.min(dt || 0, 0.05); const p = 0.5 - 0.5 * Math.cos(this.t * 1.1); this.F.forEach(o => this.pose(o, p)); }
-  destroy() { this.svg.remove(); }
+  tick(dt) {
+    dt = Math.min(dt || 0, 0.05); this.t += dt; if (this.k >= 0) this.u += dt; const p = this.k < 0 ? 0 : 0.5 - 0.5 * Math.cos(this.u * 1.3), k = Math.max(0, this.k), f = v => v.toFixed(1); if (this.u > 2.4) this.seen['k' + this.k] = 1;
+    this.F.forEach((o, i) => { o.f.style.display = i === k ? '' : 'none'; if (i === k) this.pose(o, p); });
+    /* oberer Wirbel kippt nur bei gestreckten Beinen nach vorn: Die Bandscheibe wird zum Keil und weicht nach hinten aus */
+    const a = k ? 0 : 21 * p, y = 82 + (k ? 3 * p : 4 * p), c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180), q = (x, v) => [322 + x * c - v * s, y + x * s + v * c], A = q(-31, 17), B = q(31, 17), bu = k ? 4 + 2 * p : 4 + 9 * p, bv = k ? 4 + 2 * p : 4 - 2 * p;
+    this.w1.setAttribute('transform', `translate(322 ${f(y)}) rotate(${f(a)})`);
+    this.bs.setAttribute('d', `M${f(A[0])} ${f(A[1] - 1)}Q322 ${f((A[1] + B[1]) / 2 - 3)} ${f(B[0])} ${f(B[1] - 1)}Q${f(353 + bv)} ${f((B[1] + 131) / 2)} 353 132Q322 137 291 132Q${f(291 - bu)} ${f((A[1] + 131) / 2)} ${f(A[0])} ${f(A[1] - 1)}Z`); this.bs.setAttribute('style', `fill:${k || p < 0.35 ? '#8fd0f0' : '#ff9f8a'};stroke:#1f4f70;stroke-width:1.4`);
+    this.pr.forEach((e, i) => { const x = k ? 302 + i * 20 : 344 + i * 0, l = (k ? 9 : 22) * p, y1 = k ? y - 22 : y - 14 + 0; e.setAttribute('d', l > 3 && (k || !i) ? `M${x} ${f(y1 - l)}V${f(y1)}m-4 -5l4 5l4 -5` : ''); });
+    { const J = this.F[k].f, m = J.getCTM && this.F[k].sp.getPointAtLength ? (() => { try { const n = this.F[k].sp, z = n.getPointAtLength(n.getTotalLength() * 0.35); return [z.x * 1.72 + (k ? 104 : 100), z.y * 1.72 + 214]; } catch (e) { return null; } })() : null; if (m) this.li.setAttribute('d', `M${f(m[0])} ${f(m[1])}L${f(242)} 112`); }
+    this.l1.textContent = this.k < 0 ? '' : k ? 'aus der Hocke' : 'Beine gestreckt'; this.l2.textContent = 'Bandscheibe'; this.l3.textContent = this.k < 0 ? 'liegt zwischen zwei Wirbeln' : p < 0.35 ? '' : k ? 'gleichmäßig gedrückt' : 'am Bauch stark gequetscht';
+  }
+  destroy() { this.svg.remove(); this.row.remove(); }
 }
 
 /* ---------- Schulranzen: ein Zehntel des Körpergewichts ---------- */
-class Pack {
-  constructor(host) {
-    this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Lena wiegt 40 kg. Ihr Körpergewicht ist in zehn gleiche Teile geteilt, ein Teil ist für den Ranzen.'); panel(svg, W, H);
-    svg.append(tlab(210, 40, 'Lena wiegt 40 kg', 'bt3'), sv('rect', { x: 30, y: 60, width: 360, height: 44, rx: 6, style: 'fill:none;stroke:#c8d2ea;stroke-width:1.6' }));
-    this.lab = []; for (let i = 0; i < 10; i++) { svg.append(sv('rect', { x: 34 + i * 35.6, y: 64, width: 32, height: 36, rx: 4, style: `fill:${i ? '#2a3a6a' : '#ffc94a'};stroke:#0d1630;stroke-width:1.2` })); const t = tlab(50 + i * 35.6, 87, '?', 'bt2'); if (!i) t.style.fill = '#221900'; svg.append(t); this.lab.push(t); }
-    svg.append(tlab(210, 126, '10 gleich große Teile', 'bt'));
-    const r = sv('g', { transform: 'translate(52 206)' }); artBackpack(r); svg.append(r);
-    svg.append(tlab(90, 176, 'höchstens 1 Teil für den Schulranzen', 'bt2', 'start'), tlab(90, 196, 'Faustregel: ein Zehntel des Körpergewichts', 'bt', 'start'));
+class Pack {   /* 23.12.2026: Bücher einpacken, bis ein Zehntel voll ist */
+  constructor(host, o = {}) {
+    const M = o.m || 40, N = o.n || 'Lena'; this.z = M / 10; this.w = 1; this.v = 1; this.t = 0; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, `${N} wiegt ${M} kg. Das Körpergewicht ist in zehn gleiche Teile geteilt. Der Schulranzen steht auf einer Waage und wird mit Büchern gefüllt.`); panel(svg, W, H); hell(svg); raum(svg, svg, 10, 112, 400, 128, 214, {});
+    svg.append(tlab(210, 28, `${N} wiegt ${M} kg: 10 gleich große Teile`, 'bt2'), sv('rect', { x: 28, y: 40, width: 364, height: 40, rx: 6, style: 'fill:#13204a;stroke:#c8d2ea;stroke-width:1.6' }));
+    this.r = sv('rect', { x: 30, y: 42, height: 36, rx: 4 }); svg.append(this.r); let d = ''; for (let i = 1; i < 10; i++) d += `M${30 + i * 36} 41V79`; svg.append(ml(d, '#8fa0cc', 1.4), ml('M66 36V86', '#ffd43b', 3)); this.lab = []; for (let i = 0; i < 10; i++) { const t = tlab(48 + i * 36, 65, '', 'bt2'); svg.append(t); this.lab.push(t); }
+    this.l = tlab(210, 100, '', 'bt2'); svg.append(this.l);
+    /* Waage mit Ranzen */
+    svg.append(groundShadow(svg, 150, 232, 62, 5), sv('rect', { x: 92, y: 212, width: 116, height: 18, rx: 5, style: `fill:${grad(svg, [[0, '#e8eef6'], [1, '#8494ac']])};stroke:#2a3650;stroke-width:1.2` }), sv('rect', { x: 122, y: 214, width: 56, height: 14, rx: 3, fill: '#0f2418' })); this.az = sv('text', { x: 150, y: 226, 'text-anchor': 'middle', style: 'font:700 13px var(--f-display);fill:#8dffa8' }); svg.append(this.az);
+    const r = this.ra = sv('g'); artBackpack(r); svg.append(r);
+    /* Regal: Buch 1 kg */
+    this.bu = []; const C = ['#d9534a', '#4a86d8', '#e0a030', '#5aa860', '#9a6ad0', '#3aa8a8', '#c86a9a']; svg.append(sv('rect', { x: 250, y: 206, width: 146, height: 7, rx: 2, style: `fill:${grad(svg, [[0, '#a87444'], [1, '#6a4426']])};stroke:#3e2614;stroke-width:1` }), tlab(323, 232, 'jedes Buch: 1 kg', 'bt'));
+    C.forEach((c, i) => { const g = sv('g'); g.append(sv('rect', { x: -8, y: -46, width: 16, height: 46, rx: 2, style: `fill:${grad(svg, [[0, mixHex(c, '#ffffff', 0.25)], [1, mixHex(c, '#000000', 0.3)]], 1, 0)};stroke:#1a1020;stroke-width:1` }), ml('M-5 -38h10M-5 -34h10M-5 -8h10', '#fff', 1.4, 'opacity:.7')); svg.insertBefore(g, r); this.bu.push({ g, x: 264 + i * 19.5, p: 0 }); });
+    this.row = el('div', { class: 'sc-row' }); this.b1 = benchBtn(this.row, 'Buch hinein', () => this.set(1)); this.b2 = benchBtn(this.row, 'Buch heraus', () => this.set(-1)); host.append(this.row); this.set(0); this.tick(0);
   }
-  reveal() { this.lab.forEach(t => t.textContent = '4 kg'); }
-  fill() { this.all = 1; this.reveal(); }
-  tick() {}
-  destroy() { this.svg.remove(); }
+  set(d) { this.w = Math.max(1, Math.min(8, this.w + d)); if (d) this.seen.pack = 1; if (this.w === this.z) this.seen.voll = 1; this.b1.disabled = this.w >= 8; this.b2.disabled = this.w <= 1; this.az.textContent = this.w + ' kg'; this.l.textContent = this.w < this.z ? 'weniger als ein Teil: Es passt noch etwas hinein' : this.w === this.z ? 'genau ein Teil: ein Zehntel' : 'mehr als ein Teil: zu schwer!'; }
+  reveal() { this.lab.forEach(t => t.textContent = this.z + ' kg'); }
+  fill() { this.all = 1; this.w = this.z; this.set(0); this.reveal(); }
+  tick(dt) {
+    dt = Math.min(dt || 0, 0.05); this.t += dt; const q = Math.min(1, dt * 6), f = v => v.toFixed(1); this.v += (this.w - this.v) * q; if (Math.abs(this.v - this.w) < 0.01) this.v = this.w;
+    this.r.setAttribute('width', f(Math.min(360, 36 * this.v / this.z))); this.r.setAttribute('style', `fill:${this.w > this.z ? '#ff7a5c' : '#ffc94a'}`);
+    this.ra.setAttribute('transform', `translate(150 210) scale(${(1.25 + 0.05 * this.v).toFixed(3)} 1.3)`);
+    this.bu.forEach((b, i) => { const z = i < this.w - 1 ? 1 : 0; b.p += (z - b.p) * Math.min(1, dt * 5); if (Math.abs(z - b.p) < 0.01) b.p = z; const e = b.p; b.g.setAttribute('transform', `translate(${f(lerp(b.x, 150, e))} ${f(lerp(206, 196, e) - 70 * Math.sin(Math.PI * e))}) scale(${f(lerp(1, 0.7, e))})`); b.g.style.opacity = e > 0.97 ? 0 : 1; });
+  }
+  destroy() { this.svg.remove(); this.row.remove(); }
+}
+/* Aufwärmen: derselbe Zug, kalter und warmer Muskel */
+class Warm {
+  constructor(host) {
+    this.t = 0; this.u = 0; this.k = -1; this.h = 0; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Muskel zwischen zwei Sehnen wird mit immer gleicher Kraft gezogen. Kalt gibt er wenig nach, aufgewärmt dehnt er sich weiter.'); panel(svg, W, H);
+    svg.append(tlab(210, 30, 'Ein Muskel wird gedehnt', 'bt2'), sv('rect', { x: 26, y: 70, width: 16, height: 84, rx: 4, style: `fill:${grad(svg, [[0, '#e8eef6'], [1, '#7f8fa8']], 1, 0)};stroke:#26324c;stroke-width:1.2` }));
+    this.g = sv('g'); svg.append(this.g); this.s = [ml('', '#b8a888', 13), ml('', '#f4ecd8', 10)]; this.mu = sv('path'); this.fa = [ml('', '#5a0f1c', 1.2, 'opacity:.55'), ml('', '#ffd0c4', 1, 'opacity:.6')]; this.ad = [ml('', '#6a0a14', 0), ml('', '#ff4a4a', 0)]; this.g.append(...this.s, this.mu, ...this.fa, ...this.ad);
+    this.kl = sv('g'); this.kl.append(sv('rect', { x: -6, y: -16, width: 15, height: 32, rx: 4, style: `fill:${grad(svg, [[0, '#e8eef6'], [1, '#7f8fa8']])};stroke:#26324c;stroke-width:1.2` }), ml('M14 0H52m-10 -7l10 7l-10 7', '#ffd43b', 5)); svg.append(this.kl); this.kr = tlab(0, 88, 'gleicher Zug', 'bt'); svg.append(this.kr);
+    /* Messlatte unter dem Muskel */
+    let d = ''; for (let i = 0; i <= 12; i++) d += `M${230 + i * 10} 172v${i % 2 ? 6 : 10}`; svg.append(ml(`M42 172H352${d}`, '#c8d2ea', 1.4)); this.mk = sv('path', { d: 'M0 170l-6 -11h12z', fill: '#ffd43b' }); this.m0 = ml('M242 160V186', '#8fa0cc', 1.6, 'stroke-dasharray:3 3'); svg.append(this.m0, this.mk); this.lz = tlab(242, 200, 'ohne Zug', 'bt');
+    this.l1 = tlab(210, 222, '', 'bt2'); this.l2 = tlab(210, 240, '', 'bt'); svg.append(this.lz, this.l1, this.l2);
+    this.row = benchChips(host, 'Muskel', [0, 1], this.k, v => v ? 'Aufgewärmt' : 'Kalt', v => { this.k = v; this.u = 0; }); this.tick(0);
+  }
+  fill() { this.all = 1; }
+  tick(dt) {
+    dt = Math.min(dt || 0, 0.05); this.t += dt; if (this.k >= 0) this.u += dt; if (this.u > 2) this.seen['k' + this.k] = 1; const k = this.k, f = v => v.toFixed(1); this.h += ((k === 1 ? 1 : 0) - this.h) * Math.min(1, dt * 4); const w = this.h, zug = k < 0 ? 0 : 0.5 - 0.5 * Math.cos(this.u * 1.7), X = 242 + zug * lerp(24, 72, w), cy = 112, a = 74, b = X - 32, r = 27 - zug * lerp(1.5, 5, w), mi = (a + b) / 2;
+    this.s.forEach(e => e.setAttribute('d', `M40 ${cy}H${f(X)}`)); this.mu.setAttribute('d', `M${a} ${cy - 5}C${f(a + 26)} ${f(cy - r)} ${f(mi - 14)} ${f(cy - r - 3)} ${f(mi)} ${f(cy - r - 3)}S${f(b - 26)} ${f(cy - r)} ${f(b)} ${cy - 5}V${cy + 5}C${f(b - 26)} ${f(cy + r)} ${f(mi + 14)} ${f(cy + r + 3)} ${f(mi)} ${f(cy + r + 3)}S${f(a + 26)} ${f(cy + r)} ${a} ${cy + 5}Z`);
+    this.mu.setAttribute('style', `fill:${(this.G || (this.G = [grad(this.svg, [[0, '#c48a94'], [0.45, '#93505e'], [1, '#4e2430']]), grad(this.svg, [[0, '#f08a86'], [0.45, '#d0404a'], [1, '#7a1422']])]))[w > 0.5 ? 1 : 0]};stroke:#3a0c16;stroke-width:1.4`);
+    const li = (o, z) => { let d = ''; for (let i = -z; i <= z; i++) { const y = (i + o) / (z + 1); d += `M${a + 8} ${f(cy + y * 6)}C${f(a + 40)} ${f(cy + y * r)} ${f(b - 40)} ${f(cy + y * r)} ${f(b - 8)} ${f(cy + y * 6)}`; } return d; }; this.fa[0].setAttribute('d', li(0, 4)); this.fa[1].setAttribute('d', li(0.45, 3));
+    const ad = `M${a + 14} ${cy + 3}C${f(mi - 30)} ${f(cy + 14)} ${f(mi - 14)} ${f(cy - 12)} ${f(mi + 8)} ${cy - 2}S${f(b - 30)} ${f(cy + 12)} ${f(b - 12)} ${cy - 1}M${f(mi - 22)} ${cy + 1}q10 -14 24 -16M${f(mi + 18)} ${cy + 1}q10 12 26 12`, pu = 1 + 0.18 * w * Math.max(0, Math.sin(this.t * 6)); this.ad.forEach((e, i) => { e.setAttribute('d', ad); e.style.strokeWidth = (lerp(1.2, 4.2, w) * pu + (i ? 0 : 1.6)).toFixed(2); });
+    this.kl.setAttribute('transform', `translate(${f(X)} ${cy})`); this.kl.lastChild.style.opacity = zug > 0.15 ? 1 : 0.15; this.kr.setAttribute('x', f(X + 34)); this.kr.style.opacity = zug > 0.15 ? 1 : 0; this.mk.setAttribute('transform', `translate(${f(X)} 0)`);
+    this.l1.textContent = k < 0 ? 'Kalt oder aufgewärmt?' : k ? 'aufgewärmt: viel Blut, gibt weit nach' : 'kalt: wenig Blut, gibt kaum nach'; this.l2.textContent = k < 0 ? 'Probiert beides aus.' : '';
+  }
+  destroy() { this.svg.remove(); this.row.remove(); }
 }
 
 /* ===== Bilder ab Station 5: Sinnesorgane, Reiz-Reaktions-Kette, Reaktionsweg, Lautstärke, Nährstoffe, Energie, Ernährungspyramide, Verdauung,
@@ -3134,17 +3184,23 @@ class Lunge {
     svg.append(tlab(334, 238, 'Blut in einem Äderchen', 'bt'));
     this.ox = []; this.co = []; for (let i = 0; i < 6; i++) { const a = sv('circle', { r: 4, style: 'fill:#5cd2ff;stroke:#0d1630;stroke-width:1' }), b = sv('circle', { r: 4, style: 'fill:#ff9f43;stroke:#0d1630;stroke-width:1' }); svg.append(a, b); this.ox.push(a); this.co.push(b); }
     svg.append(sv('circle', { cx: 24, cy: 234, r: 4, fill: '#5cd2ff' }), tlab(32, 238, 'Sauerstoff', 'bt', 'start'), sv('circle', { cx: 104, cy: 234, r: 4, fill: '#ff9f43' }), tlab(112, 238, 'Kohlenstoffdioxid', 'bt', 'start'));
+    this.at = []; for (let i = 0; i < 6; i++) { const c = [0, 1].map(j => { const e = sv('circle', { r: j ? 3.6 : 2.6 }); svg.append(e); return e; }); this.at.push(c); }
+    this.k = -1; this.u = 0; this.b = 0; this.pf = [0, 1].map(() => ml('', '#f7faff', 2.6)); svg.append(...this.pf);
+    this.row = benchChips(host, 'Atmen', [0, 1], this.k, v => v ? 'Ausatmen' : 'Einatmen', v => { this.k = v; this.u = 0; });
     this.tick(0);
   }
   fill() { this.all = 1; }
   tick(dt) {
-    this.t += Math.min(dt, 0.05); const t = this.t, b = 1 + 0.05 * Math.sin(t * 1.6);
+    dt = Math.min(dt || 0, 0.05); this.t += dt; if (this.k >= 0) this.u += dt; const t = this.t, k = this.k; if (this.u > 1.6) this.seen['k' + k] = 1; this.b += ((k < 0 ? 0 : k ? -1 : 1) - this.b) * Math.min(1, dt * 1.6); const b = 1 + 0.07 * this.b, an = k >= 0 && this.u < 3.2;
+    /* Atemluft: eingeatmet viel Sauerstoff; ausgeatmet weniger Sauerstoff und mehr Kohlenstoffdioxid. Der Austausch am Bläschen läuft immer. */
+    this.at.forEach((c, i) => c.forEach((e, j) => { const s = (this.u * 0.75 + i / 6) % 1, z = k ? 1 - s : s, x = j ? 291 + z * 2 + (i % 2 ? 1.6 : -1.6) : 98 + (i % 2 ? 1 : -1), y = j ? lerp(40, 82, z) : lerp(54, 92, z); e.setAttribute('cx', x.toFixed(1)); e.setAttribute('cy', y.toFixed(1)); e.setAttribute('style', `fill:${k === 1 && i % 2 ? '#ff9f43' : '#5cd2ff'};stroke:#0d1630;stroke-width:.8`); e.style.opacity = an && !(k === 1 && i === 0) ? Math.min(1, 6 * Math.min(s, 1 - s)) : 0; }));
+    this.pf.forEach((e, j) => { const x = j ? 308 : 112, y = j ? 44 : 50; e.setAttribute('d', k ? `M${x} ${y + 18}v-20m-5 6l5 -6l5 6` : `M${x} ${y - 2}v20m-5 -6l5 6l5 -6`); e.style.opacity = an ? 1 : 0; });
     this.lu.setAttribute('transform', `translate(130 126) scale(${b.toFixed(3)}) translate(-130 -126)`);
     const A = [[280, 128], [296, 132], [312, 124], [322, 112], [318, 98], [300, 116]], B = [[265, 178], [294, 170], [318, 158], [335, 144], [347, 127], [354, 107]];
     this.ox.forEach((c, i) => { const u = (t * 0.35 + i / 6) % 1, p = A[i], q = B[i]; c.setAttribute('cx', lerp(p[0], q[0], u).toFixed(1)); c.setAttribute('cy', lerp(p[1], q[1], u).toFixed(1)); c.style.opacity = u > 0.9 ? (1 - u) * 10 : 1; });
     this.co.forEach((c, i) => { const u = (t * 0.35 + i / 6 + 0.5) % 1, p = B[(i + 3) % 6], q = A[(i + 2) % 6]; c.setAttribute('cx', lerp(p[0] - 4, q[0] - 8, u).toFixed(1)); c.setAttribute('cy', lerp(p[1] + 2, q[1] - 14, u).toFixed(1)); c.style.opacity = u > 0.9 ? (1 - u) * 10 : 1; });
   }
-  destroy() { this.svg.remove(); }
+  destroy() { this.svg.remove(); this.row.remove(); }
 }
 
 /* ---------- Zellatmung in einer Muskelzelle ---------- */
@@ -3163,18 +3219,21 @@ class Zellatm {
     const L = [['Traubenzucker', 'aus dem Darm', 86, 'g'], ['Sauerstoff', 'aus der Lunge', 156, 'O2']], R = [['Kohlenstoffdioxid', 'zur Lunge', 76, 'CO2'], ['Wasser', '', 120, 'H2O'], ['Energie', 'für Bewegung, Wärme', 164, 'e']]; this.flow = [];
     const teil = a => { const g = sv('g'); svg.append(g); if (a === 'g') g.append(sv('path', { d: 'M0 -7L6 -3.5V3.5L0 7L-6 3.5V-3.5Z', style: `fill:${rgrad(svg, [[0, '#ffffff'], [1, '#b8c4dc']], 0.35, 0.3, 0.8)};stroke:#4a5674;stroke-width:1` })); else if (a === 'e') g.append(fl('M0 -9L-5 1H0L-2.4 9L5 -2.4H0Z', '#ffc94a', '#8a6a00', 0.8)); else artMol(g, a, 0, a === 'H2O' ? -2 : 0, 0.5); return g; };
     L.forEach(([a, b, y, m]) => { svg.append(tlab(64, y - 14, a, 'bt2'), tlab(64, y + 2, b, 'bt'), arrow(svg, 112, y + 2, 129, y + 2, '#c8d2ea', 2.4)); this.flow.push({ x0: 122, x1: 176, y: y + 2, m }); });
-    R.forEach(([a, b, y, m]) => { svg.append(tlab(344, y - 6, a, 'bt2'), b ? tlab(344, y + 10, b, 'bt') : sv('g'), arrow(svg, 251, y + 2, 270, y + 2, '#c8d2ea', 2.4)); this.flow.push({ x0: 206, x1: 262, y: y + 2, m }); });
+    this.rl = sv('g'); svg.append(this.rl); R.forEach(([a, b, y, m]) => { this.rl.append(tlab(344, y - 6, a, 'bt2'), b ? tlab(344, y + 10, b, 'bt') : sv('g'), arrow(svg, 251, y + 2, 270, y + 2, '#c8d2ea', 2.4)); this.flow.push({ x0: 206, x1: 262, y: y + 2, m }); });
     this.flow.forEach(q => { q.d = [0, 1].map(() => teil(q.m)); }); svg.append(this.lab);
-    svg.append(tlab(210, 218, 'Zellatmung: In jeder Zelle wird', 'bt'), tlab(210, 235, 'Traubenzucker mit Sauerstoff „verbrannt“.', 'bt'));
+    this.l1 = tlab(210, 219, '', 'bt2'); this.l2 = tlab(210, 237, '', 'bt'); svg.append(this.l1, this.l2);
+    this.an = [0, 0]; this.p = 0; this.row = el('div', { class: 'sc-row' }); this.bt = ['Traubenzucker', 'Sauerstoff'].map((n, i) => { const b = benchBtn(this.row, n, () => { this.an[i] = 1 - this.an[i]; this.set(); }); return b; }); host.append(this.row); this.set();
     this.tick(0);
   }
-  fill() { this.all = 1; }
+  set() { const [a, b] = this.an; this.bt.forEach((e, i) => e.setAttribute('aria-pressed', String(!!this.an[i]))); if (a || b) this.seen[a && b ? 'b' : a ? 'g' : 'o'] = 1; this.l1.textContent = a && b ? 'Die Zellatmung läuft.' : 'Die Zellatmung läuft nicht.'; this.l2.textContent = a && b ? 'Was kommt jetzt aus der Zelle heraus?' : a ? 'Nur Traubenzucker ist da.' : b ? 'Nur Sauerstoff ist da.' : 'Schaltet die beiden Stoffe ein und aus.'; }
+  fill() { this.all = 1; this.an = [1, 1]; this.set(); }
   tick(dt) {
     this.t += Math.min(dt, 0.05); const T = amb(this.t);
-    this.mi.forEach((g, i) => g.style.opacity = (0.86 + 0.14 * Math.sin(T * 2 + i)).toFixed(2));
-    this.flow.forEach((q, j) => q.d.forEach((e, i) => { const u = (this.t * 0.36 + i / 2 + j * 0.13) % 1; e.setAttribute('transform', `translate(${lerp(q.x0, q.x1, u).toFixed(1)} ${q.y})`); e.style.opacity = u < 0.12 ? u / 0.12 : u > 0.85 ? (1 - u) / 0.15 : 1; }));
+    const la = this.an[0] && this.an[1]; this.p += ((la ? 1 : 0) - this.p) * Math.min(1, Math.min(dt, 0.05) * 2.5); this.mi.forEach((g, i) => g.style.opacity = (0.45 + this.p * (0.41 + 0.14 * Math.sin(T * 5 + i))).toFixed(2));
+    this.rl.style.opacity = (0.12 + 0.88 * this.p).toFixed(2);
+    this.flow.forEach((q, j) => q.d.forEach((e, i) => { const u = (this.t * 0.36 + i / 2 + j * 0.13) % 1; e.setAttribute('transform', `translate(${lerp(q.x0, q.x1, u).toFixed(1)} ${q.y})`); e.style.opacity = (j < 2 ? this.an[j] : this.p) * (u < 0.12 ? u / 0.12 : u > 0.85 ? (1 - u) / 0.15 : 1); }));
   }
-  destroy() { this.svg.remove(); }
+  destroy() { this.svg.remove(); this.row.remove(); }
 }
 
 /* ---------- Herz und Blutkreislauf ---------- */
@@ -3205,15 +3264,18 @@ class Kreis {
     svg.append(ml('M118 104L186 130', '#c8d2ea', 1), tlab(74, 100, 'Lungen-', 'bt', 'middle'), tlab(74, 114, 'kreislauf', 'bt', 'middle'), ml('M108 166L180 160', '#c8d2ea', 1), tlab(84, 171, 'Lunge', 'bt2'));
     svg.append(ml('M312 128L226 142', '#c8d2ea', 1), tlab(334, 133, 'Herz', 'bt2'), ml('M306 192L220 196', '#c8d2ea', 1), tlab(346, 190, 'Körper-', 'bt', 'middle'), tlab(346, 204, 'kreislauf', 'bt', 'middle'));
     svg.append(sv('circle', { cx: 24, cy: 30, r: 5, fill: '#e03131' }), tlab(34, 34, 'viel Sauerstoff', 'bt', 'start'), sv('circle', { cx: 24, cy: 50, r: 5, fill: '#4d7fd0' }), tlab(34, 54, 'wenig Sauerstoff', 'bt', 'start'));
+    this.gr = sv('g'); this.dr = sv('path', { d: 'M0 -9C5 -3 6.6 0 6.6 3.4A6.6 6.6 0 0 1 -6.6 3.4C-6.6 0 -5 -3 0 -9Z' }); this.gr.append(this.dr, ml('M-3 3.4q0 3 2.6 3.6', '#fff', 1.4, 'opacity:.8')); svg.append(this.gr); this.k = -1; this.u = 0;
+    this.row = benchChips(host, 'Tropfen', [0, 1], this.k, v => v ? 'Körperkreislauf' : 'Lungenkreislauf', v => { this.k = v; this.u = 0; }); this.row.firstChild.remove();
     this.sm = null; this.tick(0);
   }
   fill() { this.all = 1; }
   tick(dt) {
-    this.t += Math.min(dt, 0.05); if (!this.sm) { if (!this.p.isConnected) return; this.sm = samplePath(this.p); this.fL = nearestS(this.sm, 186, 137); this.fB = nearestS(this.sm, 228.4, 242.5); }
+    this.t += Math.min(dt, 0.05); if (!this.sm) { if (!this.p.isConnected) return; this.sm = samplePath(this.p); this.fL = nearestS(this.sm, 186, 137); this.fB = nearestS(this.sm, 228.4, 242.5); this.fH = nearestS(this.sm, 213, 139); }
     { const bt = Math.pow(Math.max(0, Math.sin(this.t * 4.2)), 8); this.he.setAttribute('transform', `translate(210 131) scale(${(1 + 0.06 * bt).toFixed(3)}) translate(-210 -131)`); }
-    const sm = this.sm; this.dots.forEach((c, i) => { const s = ((this.t * 34) + i * sm.L / 16) % sm.L, q = at(sm, s); c.setAttribute('cx', q[0].toFixed(1)); c.setAttribute('cy', q[1].toFixed(1)); c.style.fill = s >= this.fL && s < this.fB ? '#ff6b6b' : '#6f9fff'; });
+    const sm = this.sm; this.dots.forEach((c, i) => { const s = ((this.t * 34) + i * sm.L / 16) % sm.L, q = at(sm, s); c.setAttribute('cx', q[0].toFixed(1)); c.setAttribute('cy', q[1].toFixed(1)); c.style.fill = s >= this.fL && s < this.fB ? '#ff6b6b' : '#6f9fff'; c.style.opacity = this.k < 0 || (s < this.fH) === (this.k === 0) ? 1 : 0.15; });
+    const k = this.k; this.gr.style.opacity = k < 0 ? 0 : 1; if (k >= 0) { this.u += Math.min(dt || 0, 0.05); const a = k ? this.fH : 0, b = k ? sm.L : this.fH, T = k ? 6.5 : 3.6, z = this.u % (T + 0.7), s = lerp(a, b - 0.5, Math.min(1, z / T)), q = at(sm, s); if (this.u > T * 0.9) this.seen['k' + k] = 1; this.gr.setAttribute('transform', `translate(${q[0].toFixed(1)} ${q[1].toFixed(1)}) scale(1.15)`); this.dr.setAttribute('style', `fill:${s >= this.fL && s < this.fB ? '#ff3b3b' : '#4d86ff'};stroke:#fff;stroke-width:1.6`); }
   }
-  destroy() { this.svg.remove(); }
+  destroy() { this.svg.remove(); this.row.remove(); }
 }
 
 /* ---------- Gesunde Lunge und Raucherlunge ---------- */
@@ -3458,10 +3520,10 @@ const COURSE = [
   title: 'Gesund in Bewegung', sub: 'Station 4 · Vorbeugen', min: 8, acc: '#d9480f', acc2: '#fde8dc',
   steps: [
     { id: 'b4e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Zwei Kinder heben eine Kiste. Die gestrichelte Linie zeigt ihre Wirbelsäule. Bei wem bleibt sie gerade?',
+      q: 'Lasst das Kind die Kiste auf zwei Arten heben. Die gestrichelte Linie zeigt die Wirbelsäule. Wann bleibt sie gerade?',
       scene: sc(Lift),
-      ui: Task.mc({ opts: [{ t: 'beim Kind, das in die Hocke geht', ok: 1 }, { t: 'beim Kind mit den gestreckten Beinen', fb: 'Dort ist die Linie gebogen.' }, { t: 'bei beiden', fb: 'Vergleicht die beiden gestrichelten Linien.' }],
-        ok: 'In der Hocke bleibt der Rücken gerade, und die Beine heben die Last.' }) },
+      ui: Task.mc({ gate: sn('k0', 'k1'), gateMsg: 'Probiert erst beide Arten aus.', opts: [{ t: 'beim Heben aus der Hocke', ok: 1 }, { t: 'beim Heben mit gestreckten Beinen', fb: 'Dabei biegt sich die Linie.' }, { t: 'bei beiden', fb: 'Schaut euch die gestrichelte Linie bei beiden Arten an.' }],
+        ok: 'In der Hocke bleibt der Rücken gerade, und die Beine heben die Last. Die <b>Bandscheiben</b>, die Polster zwischen den Wirbeln, werden gleichmäßig gedrückt.' }) },
     { id: 'b4a', ref: 'Rücken', pts: 6,
       q: 'Was tut Rücken und Gelenken gut?',
       scene: sc(Lift),
@@ -3470,19 +3532,19 @@ const COURSE = [
         { t: 'stundenlang gebückt über dem Handy sitzen', a: 1, fb: 'Wechselt die Haltung und steht öfter auf.' }, { t: 'eine schwere Tasche immer auf derselben Schulter tragen', a: 1, fb: 'Die Wirbelsäule wird einseitig belastet.' }, { t: 'eine Kiste mit rundem Rücken heben', a: 1, fb: 'Die Bandscheiben werden stark gequetscht.' }],
         ok: 'Gerader Rücken, Last verteilen, oft bewegen.' })) },
     { id: 'b4e2', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Ein Zehntel ist der zehnte Teil: Man teilt durch 10. Tom wiegt 50 kg. Wie viel ist ein Zehntel davon?',
-      scene: sc(Pack),
-      ui: Task.mc({ opts: [{ t: '5 kg', ok: 1 }, { t: '10 kg', fb: 'Teilt 50 kg durch 10.' }, { t: '500 kg', fb: 'Ein Zehntel ist weniger als das Ganze: Teilt durch 10.' }],
-        ok: '50 kg geteilt durch 10 sind <b>5 kg</b>.' }) },
+      q: 'Ein Zehntel ist einer von zehn gleich großen Teilen. Tom wiegt 50 kg. Packt Bücher ein, bis genau ein Teil voll ist. Wie viel ist ein Zehntel von 50 kg?',
+      scene: sc(Pack, { n: 'Tom', m: 50 }),
+      ui: Task.mc({ gate: sn('voll'), gateMsg: 'Packt erst so viele Bücher ein, dass genau ein Teil voll ist.', opts: [{ t: '5 kg', ok: 1 }, { t: '10 kg', fb: 'Teilt 50 kg durch 10.' }, { t: '500 kg', fb: 'Ein Zehntel ist weniger als das Ganze: Teilt durch 10.' }],
+        ok: 'Ein Zehntel von 50 kg sind <b>5 kg</b>. Zehn solche Teile ergeben wieder 50 kg.' }) },
     { id: 'b4b', ref: 'Schulranzen', pts: 4,
       q: 'Lena wiegt 40 kg. Wie schwer darf ihr Schulranzen höchstens sein? Faustregel: höchstens ein Zehntel des Körpergewichts.',
       scene: sc(Pack),
-      ui: withHint('Ein Zehntel von 40 kg: Teilt 40 durch 10.', rev(Task.num({ sym: 'Masse', units: ['kg', 'g'], answers: [{ v: 4, u: 'kg' }, { v: 4000, u: 'g' }], diag: (v, u) => v === 4 && u === 'g' ? 'Die Zahl stimmt, die Einheit noch nicht.' : v === 10 ? 'Ein Zehntel heißt: durch 10 teilen.' : null,
-        ok: '40 kg : 10 = <b>4 kg</b>, mit Trinkflasche und Brotzeit.' }))) },
+      ui: withHint('Packt Bücher ein, bis genau ein Teil voll ist. Oder rechnet: Teilt 40 durch 10.', rev(Task.num({ sym: 'Masse', units: ['kg', 'g'], answers: [{ v: 4, u: 'kg' }, { v: 4000, u: 'g' }], diag: (v, u) => v === 4 && u === 'g' ? 'Die Zahl stimmt, die Einheit noch nicht.' : v === 10 ? 'Ein Zehntel heißt: durch 10 teilen.' : null,
+        ok: 'Ein Zehntel von 40 kg sind <b>4 kg</b>, mit Trinkflasche und Brotzeit.' }))) },
     { id: 'b4c', ref: 'Aufwärmen', pts: 3,
       q: 'Warum soll man sich vor dem Sport aufwärmen?',
-      scene: sc(Joint, { k: 0, fix: 1 }),
-      ui: withHint('Kalte Muskeln und Sehnen sind steif. Was ändert sich, wenn sie warm werden?', Task.mc({ opts: [{ t: 'Muskeln, Sehnen und Gelenke werden geschmeidig, man verletzt sich seltener.', ok: 1 }, { t: 'Damit man schneller schwitzt.', fb: 'Schwitzen ist nur eine Folge.' }, { t: 'Damit die Knochen wachsen.', fb: 'Knochen wachsen nicht beim Aufwärmen.' }],
+      scene: sc(Warm),
+      ui: withHint('An beiden Muskeln wird gleich stark gezogen. Welcher gibt weiter nach?', Task.mc({ gate: sn('k0', 'k1'), gateMsg: 'Probiert erst beide Muskeln aus.', opts: [{ t: 'Muskeln, Sehnen und Gelenke werden geschmeidig, man verletzt sich seltener.', ok: 1 }, { t: 'Damit man schneller schwitzt.', fb: 'Schwitzen ist nur eine Folge.' }, { t: 'Damit die Knochen wachsen.', fb: 'Knochen wachsen nicht beim Aufwärmen.' }],
         ok: 'Warme Muskeln sind dehnbarer, und die Gelenkschmiere verteilt sich gut.' })) }
   ]
 },
@@ -3575,33 +3637,33 @@ const COURSE = [
   title: 'Atmung und Blutkreislauf', sub: 'Station 7 · Sauerstoff für jede Zelle', min: 11, acc: '#1971c2', acc2: '#e1ecfa',
   steps: [
     { id: 'b7e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Die Luftröhre verzweigt sich in der Lunge immer feiner. An den Enden sitzen winzige Lungenbläschen, umsponnen von feinen Äderchen. Die Lupe im Bild zeigt sie. Was strömt beim Einatmen in die Bläschen?',
+      q: 'Die Luftröhre verzweigt sich in der Lunge immer feiner. An den Enden sitzen winzige Lungenbläschen, umsponnen von feinen Äderchen. Die Lupe zeigt sie. Lasst einatmen: Was strömt in die Bläschen?',
       scene: sc(Lunge),
-      ui: Task.mc({ opts: [{ t: 'Luft', ok: 1 }, { t: 'Blut', fb: 'Das Blut fließt außen in den Äderchen um die Bläschen.' }, { t: 'Wasser', fb: 'Durch die Luftröhre strömt Luft.' }],
+      ui: Task.mc({ gate: sn('k0'), gateMsg: 'Tippt erst auf „Einatmen“.', opts: [{ t: 'Luft', ok: 1 }, { t: 'Blut', fb: 'Das Blut fließt außen in den Äderchen um die Bläschen.' }, { t: 'Wasser', fb: 'Durch die Luftröhre strömt Luft.' }],
         ok: 'In den <b>Lungenbläschen</b> kommen Luft und Blut einander ganz nahe.' }) },
     { id: 'b7a', ref: 'Gasaustausch', pts: 3,
-      q: 'Beobachtet das Lungenbläschen. Ergänzt.',
+      q: 'Lasst ein- und ausatmen und beobachtet die Lupe. Ergänzt.',
       scene: sc(Lunge),
       ui: withHint('Verfolgt in der Lupe die Teilchen: Welches wandert aus der Luft ins Blut, welches aus dem Blut in die Luft?', Task.cloze({ lines: ['In den Lungenbläschen geht __ ins Blut über.', 'Das Blut bringt ihn zu allen __.', '__ geht aus dem Blut in die Lungenbläschen.'], ans: ['Sauerstoff', 'Zellen', 'Kohlenstoffdioxid'],
         bank: ['Sauerstoff', 'Zellen', 'Kohlenstoffdioxid', 'Wasser', 'Nährstoffe'],
         ok: 'Diesen Austausch nennt man <b>Gasaustausch</b>. Das Kohlenstoffdioxid atmen wir aus.' })) },
     { id: 'b7e2', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Jede Zelle braucht Energie. Sie gewinnt sie aus Traubenzucker, einem Kohlenhydrat aus der Nahrung. Das Bild zeigt das an einer Muskelzelle. Wie heißt der Vorgang?',
+      q: 'Jede Zelle braucht Energie. Sie gewinnt sie durch die Zellatmung, hier in einer Muskelzelle. Schaltet Traubenzucker und Sauerstoff ein und aus. Wann läuft die Zellatmung?',
       scene: sc(Zellatm),
-      ui: Task.mc({ opts: [{ t: 'Zellatmung', ok: 1 }, { t: 'Verdauung', fb: 'Die Verdauung findet in Magen und Darm statt. Lest die Zeile unten im Bild.' }, { t: 'Bestäubung', fb: 'Das gibt es nur bei Blüten. Lest die Zeile unten im Bild.' }],
-        ok: 'Bei der <b>Zellatmung</b> setzt die Zelle die Energie des Traubenzuckers frei.' }) },
+      ui: Task.mc({ gate: sn('b'), gateMsg: 'Probiert erst beide Schalter aus.', opts: [{ t: 'nur, wenn beide Stoffe da sind', ok: 1 }, { t: 'schon mit Traubenzucker allein', fb: 'Schaltet den Sauerstoff aus und schaut auf die Zelle.' }, { t: 'schon mit Sauerstoff allein', fb: 'Schaltet den Traubenzucker aus und schaut auf die Zelle.' }],
+        ok: 'Bei der <b>Zellatmung</b> setzt die Zelle mithilfe von Sauerstoff die Energie des Traubenzuckers frei. Traubenzucker ist ein Kohlenhydrat aus der Nahrung.' }) },
     { id: 'b7b', ref: 'Zellatmung', pts: 5,
       q: 'Was wird in der Zelle verbraucht, was entsteht?',
       scene: sc(Zellatm),
-      ui: withHint('Im Bild führen Pfeile in die Zelle hinein und aus ihr heraus.', Task.classify({ cats: ['wird verbraucht', 'entsteht'], items: [
+      ui: withHint('Schaltet beide Stoffe ein. Pfeile führen in die Zelle hinein und aus ihr heraus.', Task.classify({ cats: ['wird verbraucht', 'entsteht'], items: [
         { t: 'Traubenzucker', a: 0 }, { t: 'Sauerstoff', a: 0 },
         { t: 'Kohlenstoffdioxid', a: 1, fb: 'Das zeigt das Kalkwasser in der ausgeatmeten Luft.' }, { t: 'Wasser', a: 1 }, { t: 'nutzbare Energie', a: 1 }],
         ok: 'Zellatmung: Traubenzucker + Sauerstoff → Kohlenstoffdioxid + Wasser + Energie' })) },
     { id: 'b7e3', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Das Herz ist ein Muskel. Es pumpt das Blut durch Blutgefäße, die Adern. Links oben im Bild steht, was die Farben bedeuten. Welche Farbe hat Blut mit viel Sauerstoff?',
+      q: 'Das Herz ist ein Muskel. Es pumpt das Blut durch Blutgefäße, die Adern. Schickt einen Tropfen auf beide Runden. Wo wird er rot?',
       scene: sc(Kreis),
-      ui: Task.mc({ opts: [{ t: 'rot', ok: 1 }, { t: 'blau', fb: 'Blau steht für wenig Sauerstoff.' }, { t: 'grün', fb: 'Im Bild fließen nur rote und blaue Tropfen.' }],
-        ok: 'Rot heißt im Bild: viel Sauerstoff. Blau heißt: wenig Sauerstoff.' }) },
+      ui: Task.mc({ gate: sn('k0', 'k1'), gateMsg: 'Schickt den Tropfen erst auf beide Runden.', opts: [{ t: 'in der Lunge', ok: 1 }, { t: 'im Herzen', fb: 'Das Herz pumpt den Tropfen weiter, seine Farbe ändert sich dort nicht.' }, { t: 'in den Organen', fb: 'Dort wird aus Rot wieder Blau.' }],
+        ok: 'In der Lunge nimmt das Blut Sauerstoff auf. Rot heißt im Bild: viel Sauerstoff, Blau: wenig. In Wirklichkeit ist Blut immer rot, mal heller, mal dunkler.' }) },
     { id: 'b7c', ref: 'Kreislauf', pts: 4,
       q: 'Verfolgt einen Blutstropfen. Was gehört zusammen?',
       scene: sc(Kreis),
