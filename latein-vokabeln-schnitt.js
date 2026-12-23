@@ -6,11 +6,11 @@
              zu: true  geschlossen, hält etwas (Stab, Seil, Krug, andere Hand)
    Lage:     x, y Handgelenk · winkel in Grad = Richtung des Unterarms · laenge vom Handgelenk zur Fingerspitze (bei zu: gleicher Maßstab)
              spiegel: true  Daumen auf der anderen Seite
-   Farben:   farbe Fläche · fuge feine Linien zwischen den Fingern der geschlossenen Hand (nur bei zu)
+   Farbe:    farbe. Keine Trennlinien zwischen den Fingern (Norbert, 23.12.2026, 08:31); die Finger zeigen sich nur am Umriss.
 
-   HAND.svg({ x, y, winkel, laenge, offen, zu, spiegel, farbe, fuge })  → Zeichenkette <g>…</g>
+   HAND.svg({ x, y, winkel, laenge, offen, zu, spiegel, farbe })  → Zeichenkette <g>…</g>
    HAND.canvas(ctx, { … dieselben Angaben … })
-   HAND.pfade(offen, zu)  → { flaeche, fugen }  nur die Pfade, in Grundmaßen (Länge HAND.L) */
+   HAND.pfade(offen, zu)  → { flaeche }  nur der Pfad, in Grundmaßen (Länge HAND.L) */
 const HAND = (() => {
   const L = 31, mix = (a, b, t) => a + (b - a) * t, z = v => +v.toFixed(2);
   /* je Finger: Grundgelenk x, y · Gliederlängen · Winkel locker · Winkel offen */
@@ -37,7 +37,7 @@ const HAND = (() => {
     if (zu) {
       for (const [x, y, r] of [[12.6, -4, 3.3], [13.8, -.8, 3.4], [13.3, 2.5, 3.2], [11.6, 5.2, 2.8]]) d += kreis(x, y, r);
       d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 3.1, 2);
-      return { flaeche: d, fugen: [-2.4, .9, 4].map(y => `M${z(16.2 - Math.abs(y) * .35)} ${y}L9.6 ${z(y * .9)}`).join('') };
+      return { flaeche: d };
     }
     const o = Math.max(0, Math.min(1.5, offen)), e = Math.min(1, o), w = Math.max(0, o - 1);
     FI.forEach(([x, y, len, a, b], k) => {
@@ -46,19 +46,17 @@ const HAND = (() => {
     });
     const s = w * .3;
     d += kette(2.7, -1.9, [4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], 3.9, 1.65);
-    return { flaeche: d, fugen: '' };
+    return { flaeche: d };
   }
-  const V = { x: 0, y: 0, winkel: 0, laenge: 27, offen: 0, zu: false, spiegel: false, farbe: '#1a1430', fuge: 'rgba(255,240,214,.4)' };
+  const V = { x: 0, y: 0, winkel: 0, laenge: 27, offen: 0, zu: false, spiegel: false, farbe: '#1a1430' };
   function svg(o) {
     const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
-    return `<g transform="translate(${z(q.x)} ${z(q.y)}) rotate(${z(q.winkel)}) scale(${+k.toFixed(4)} ${+(q.spiegel ? -k : k).toFixed(4)})"><path d="${p.flaeche}" fill="${q.farbe}"/>` +
-      (p.fugen ? `<path d="${p.fugen}" fill="none" stroke="${q.fuge}" stroke-width=".8" stroke-linecap="round"/>` : '') + '</g>';
+    return `<g transform="translate(${z(q.x)} ${z(q.y)}) rotate(${z(q.winkel)}) scale(${+k.toFixed(4)} ${+(q.spiegel ? -k : k).toFixed(4)})"><path d="${p.flaeche}" fill="${q.farbe}"/></g>`;
   }
   function canvas(c, o) {
     const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
     c.save(); c.translate(q.x, q.y); c.rotate(q.winkel * Math.PI / 180); c.scale(k, q.spiegel ? -k : k);
     c.fillStyle = q.farbe; c.fill(new Path2D(p.flaeche));
-    if (p.fugen) { c.strokeStyle = q.fuge; c.lineWidth = .8; c.lineCap = 'round'; c.stroke(new Path2D(p.fugen)); }
     c.restore();
   }
   return { L, pfade, svg, canvas };
