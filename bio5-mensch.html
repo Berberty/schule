@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2599,11 +2606,11 @@ class Spring {
     /* die vier Abschnitte der Wirbelsäule */
     const lab = sv('g'); [['Halswirbel', 143], ['Brustwirbel', 100], ['Lendenwirbel', 47], ['Kreuzbein', 16]].forEach(([t, dy], i) => lab.append(ml(`M${XS + [18, 25, 23, 17][i]} ${(SPB - dy * K).toFixed(1)}H${XS + 37}`, '#8fa0c8', 0.8), tlab(XS + 40, SPB - dy * K + 4, t, 'bt', 'start')));
     svg.append(this.rod, this.sp, lab, this.b1, this.b2, this.hit, tlab(XR, SPB + 26, 'gerader Stab', 'bt2'), tlab(XS + 3, SPB + 26, 'doppelt S-förmig', 'bt2'), spineLocator(svg, 362));
-    this.tick(0);
+    const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Gewichte fallen lassen', () => { this.t = 0; this.run = 1; this.seen.s = 1; }); host.append(row); this.tick(0);
   }
   fill() { this.all = 1; }
   tick(dt) {
-    this.t += Math.min(dt, 0.05); const c = this.t % 2.6, fall = 0.7;
+    if (this.run) this.t = Math.min(2.6, this.t + Math.min(dt, 0.05)); const c = this.t, fall = 0.7;
     const drop = c < fall ? 50 * (1 - (c / fall) ** 2) : 0, a = c < fall ? 0 : c - fall;
     const sq = c < fall ? 0 : 0.17 * Math.exp(-a * 3) * Math.sin(a * 9 + 0.3) + 0.02, sr = c < fall ? 0 : 0.015 * Math.exp(-a * 25) * Math.cos(a * 60);
     this.sp.setAttribute('transform', `translate(0 ${SPB}) scale(1 ${(1 - Math.max(-0.05, sq)).toFixed(3)}) translate(0 ${-SPB})`);
@@ -2634,7 +2641,7 @@ class Press {
     this.pl.addEventListener('pointermove', e => { if (!this.drag) return; this.c = Math.max(0, Math.min(0.2, (yOf(e) - this.y0) / SPH)); this.v = 0; if (this.c > 0.04) this.seen.p = 1; });
     const up = () => { if (!this.drag) return; this.drag = 0; this.pl.style.cursor = 'grab'; };
     this.pl.addEventListener('pointerup', up); this.pl.addEventListener('pointercancel', up);
-    if (!o.fix) benchChips(host, 'Drücken', [0, 1, 2, 3], 0, v => ['nicht', 'leicht', 'mittel', 'stark'][v], v => { this.goal = v * 0.06; this.v = 0; if (v) this.seen.p = 1; });
+    if (!o.fix) benchRegler(host, 'Druck', [0, 1, 2, 3], 0, v => ['nicht', 'leicht', 'mittel', 'stark'][v], v => { this.goal = v * 0.06; this.v = 0; if (v) this.seen.p = 1; });
     this.tick(0);
   }
   fill() { this.all = 1; this.seen.p = 1; }
@@ -2653,7 +2660,7 @@ class Press {
 }
 
 /* ---------- Röhrenknochen im Längsschnitt, daneben Rohr und Stab ---------- */
-function longBone(host) {
+function longBone(host, o = {}) {
   const W = 420, H = 250, svg = stage(host, W, H, 'Ein Oberschenkelknochen im Längsschnitt: außen feste Knochenrinde, an den Enden Knochenbälkchen, in der Mitte die Markhöhle, auf den Gelenkflächen Knorpel; darunter ein Rohr und ein Stab aus gleich viel Material'); panel(svg, W, H);
   const out = 'M85 56C90 68 104 78 140 80H290C312 80 326 66 346 62C368 58 384 70 384 84C384 92 379 96 375 98C380 101 386 108 384 118C381 134 362 138 344 132C326 126 312 116 290 116H140C116 117 96 134 72 134C52 134 44 118 52 106C57 99 66 98 68 92C69 88 64 86 60 86A25 25 0 1 1 85 56Z', r = rnd(17), f1 = v => v.toFixed(1);
   const rind = grad(svg, [[0, '#fbf4e0'], [0.5, '#e8dcba'], [1, '#b9a67c']]), K = sv('g', { 'clip-path': clipOf(svg, out) });
@@ -2671,8 +2678,27 @@ function longBone(host) {
   lab(214, 84, 214, 50, 'feste Knochenrinde'); lab(230, 98, 230, 142, 'Markhöhle mit Knochenmark'); lab(82, 118, 92, 150, 'Knochenbälkchen'); lab(78, 40, 108, 24, 'Knorpel', 'start');
   /* Rohr und Stab: Querschnittsflächen gleich groß (24² − 15² ≈ 18,7²) */
   const rod = (x, R, hol) => { const g = sv('g'); svg.append(g); g.append(sv('path', { d: `M${x} ${204 - R}h30a${R * 0.5} ${R} 0 0 1 0 ${2 * R}h-30Z`, style: `fill:${rind};stroke:#5a4a2c;stroke-width:1.2` }), sv('circle', { cx: x, cy: 204, r: R, style: `fill:${rgrad(svg, [[0, '#fff8e4'], [1, '#d8c696']])};stroke:#5a4a2c;stroke-width:1.2` })); if (hol) g.append(sv('circle', { cx: x, cy: 204, r: hol, style: `fill:${rgrad(svg, [[0, '#0b1430'], [1, '#3a4a78']], 0.6, 0.6, 0.7)};stroke:#5a4a2c;stroke-width:1` })); };
-  rod(96, 24, 15); rod(300, 18.7, 0); svg.append(tlab(106, 244, 'Rohr', 'bt2'), tlab(310, 244, 'Stab', 'bt2'), tlab(212, 208, 'gleich viel Material', 'bt'));
+  if (!o.last) { rod(96, 24, 15); rod(300, 18.7, 0); svg.append(tlab(106, 244, 'Rohr', 'bt2'), tlab(310, 244, 'Stab', 'bt2'), tlab(212, 208, 'gleich viel Material', 'bt')); }
   return { svg, tick() {}, destroy() { svg.remove(); } };
+}
+
+/* Rohr und Stab aus gleich viel Material tragen Bücher; Durchbiegung im Verhältnis der Flächenträgheitsmomente (24⁴ − 15⁴) : 18,7⁴ ≈ 2,3 : 1 */
+class Rohr {
+  constructor(host) {
+    this.seen = {}; this.n = 0; this.b = 0; const L = longBone(host, { last: 1 }), svg = this.svg = L.svg; const ho = grad(svg, [[0, '#fbf4e0'], [0.5, '#e8dcba'], [1, '#a8956a']]);
+    const mk = (cx, r, hol, name) => { const g = sv('g'), a = cx - 72, b = cx + 72; svg.append(g);
+      [a + 10, b - 10].forEach(x => svg.insertBefore(sv('path', { d: `M${x} ${200 + r}l9 ${226 - 200 - r}h-18Z`, style: 'fill:#5d6f9e;stroke:#0d1630;stroke-width:1' }), g));
+      const rand = ml('', '#5a4a2c', 2 * r + 2, 'stroke-linecap:butt'), koe = ml('', '#d8c89c', 2 * r, 'stroke-linecap:butt'), li = ml('', '#fff6dc', r * 0.7, 'stroke-linecap:butt;opacity:.75'), end = sv('g'), bk = sv('g'); g.append(rand, koe, li, end, bk);
+      end.append(sv('ellipse', { rx: r * 0.5, ry: r, style: `fill:${ho};stroke:#5a4a2c;stroke-width:1` })); if (hol) end.append(sv('ellipse', { rx: hol * 0.5, ry: hol, fill: '#101a3a' }));
+      const bs = ['#c0483a', '#3a78b8', '#4f9a4a'].map((c, i) => { const q = sv('g', { transform: `translate(${i % 2 ? 2 : -2} ${-8 * (i + 1)})` }); q.append(sv('rect', { x: -21, y: 0, width: 42, height: 8, rx: 1.4, fill: c, stroke: '#0d1630', 'stroke-width': 0.8 }), sv('rect', { x: 17, y: 1.6, width: 4, height: 4.8, fill: '#f4ecd8' })); bk.append(q); return q; });
+      svg.append(tlab(cx, 243, name, 'bt2')); return { a, b, cx, r, rand, koe, li, end, bk, bs }; };
+    this.R = mk(108, 11, 6.9, 'Rohr'); this.S = mk(312, 8.6, 0, 'Stab'); svg.append(tlab(210, 192, 'gleich', 'bt'), tlab(210, 206, 'viel', 'bt'), tlab(210, 220, 'Material', 'bt'));
+    benchRegler(host, 'Bücher', [0, 1, 2, 3], 0, v => String(v), v => { this.n = v; if (v > 2) this.seen.r = 1; }); this.set();
+  }
+  set() { [[this.R, 2.2], [this.S, 5]].forEach(([o, k]) => { const h = this.b * k, y = 200, d = `M${o.a} ${(y - h * 0.35).toFixed(1)}Q${o.cx} ${(y + h * 2.35).toFixed(1)} ${o.b} ${(y - h * 0.35).toFixed(1)}`, l = r => d; o.rand.setAttribute('d', d); o.koe.setAttribute('d', d); o.li.setAttribute('d', d); o.li.setAttribute('transform', `translate(0 ${(-o.r * 0.4).toFixed(1)})`); o.end.setAttribute('transform', `translate(${o.a} ${(y - h * 0.35).toFixed(1)})`); o.bk.setAttribute('transform', `translate(${o.cx} ${(y + h - o.r).toFixed(1)})`); o.bs.forEach((q, i) => { q.style.opacity = i < this.n ? 1 : 0; }); }); }
+  fill() { this.all = 1; }
+  tick(dt) { this.b += (this.n - this.b) * Math.min(1, Math.min(dt, 0.05) * 7); this.set(); }
+  destroy() { this.svg.remove(); }
 }
 
 /* ---------- Vier Gelenktypen in Bewegung ---------- */
@@ -2962,11 +2988,11 @@ class Kette {
     this.nm = tlab(337, 146, '', 'bt3'); this.ds = tlab(337, 170, '', 'bt'); svg.append(this.nm, this.ds);
     this.dots = KT.map((_, i) => { const c = sv('circle', { cx: 277 + i * 24, cy: 198, r: 7, style: 'stroke:#c8d2ea;stroke-width:1.2' }); svg.append(c); return c; });
     svg.append(tlab(337, 228, 'Reiz-Reaktions-Kette', 'bt'));
-    this.tick(0);
+    this.k = 0; this.seen.k0 = 1; const row = el('div', { class: 'sc-row' }), b = benchBtn(row, 'Nächster Schritt', () => { if (this.k < 5) this.k++; else { this.k = 0; this.t = 0; } this.seen['k' + this.k] = 1; b.textContent = this.k < 5 ? 'Nächster Schritt' : 'Von vorn'; }); host.append(row); this.tick(0);
   }
   fill() { this.all = 1; }
   tick(dt) {
-    this.t += Math.min(dt, 0.05); const t = this.t % 7; let k = 0; while (t >= KTT[k + 1]) k++; k = Math.min(5, k);
+    const k = this.k; this.t = Math.min(k < 5 ? KTT[k + 1] - 0.02 : 6.9, Math.max(this.t, KTT[k]) + Math.min(dt, 0.05)); const t = this.t;
     this.F.set({ lift: ease((t - 4.5) / 0.6), ball: Math.min(1, t / 5.1), eye: k === 1, brain: k === 3, con: k === 5, sens: k === 2 ? (t - KTT[2]) / 0.7 : -1, mot: k === 4 ? (t - KTT[4]) / 0.8 : -1 });
     this.nm.textContent = KT[k][0]; this.ds.textContent = KT[k][1];
     this.dots.forEach((c, i) => c.style.fill = i < k ? '#5d6f9e' : i === k ? '#ffc94a' : 'none');
@@ -3038,7 +3064,7 @@ class Laerm {
     { const G = sv('g', { transform: 'translate(354 206) scale(.5)' }), b = artBust('#b06ad8', { hair: 'lang', hairC: '#6a4428' }), lens = grad(svg, [[0, '#3a4a6a'], [0.5, '#141a28'], [1, '#2a3450']], 1, 1);
       G.append(b); [-1, 1].forEach(s => G.append(sv('path', { d: `M${s * 2.4} -95C${s * 2.4} -97 ${s * 17} -98 ${s * 18.4} -94C${s * 19.4} -87 ${s * 15} -83 ${s * 9.6} -83.6C${s * 5} -84 ${s * 2.4} -88 ${s * 2.4} -95Z`, style: `fill:${lens};stroke:#c8d2ea;stroke-width:1.2` }), ml(`M${s * 5} -93L${s * 12} -88`, '#ffffff', 1.2, 'opacity:.35'), ml(`M${s * 18.4} -94L${s * 24} -93`, '#c8d2ea', 1.4)));
       G.append(ml('M-2.4 -94Q0 -96 2.4 -94', '#c8d2ea', 1.4)); svg.append(G); lab(354, 221, 'Sonnenbrille', 'mit UV-Schutz'); }
-    if (!o.fix) benchChips(host, 'Schallquelle', [0, 1, 2, 3, 4], 1, i => DB[i][1], i => { this.k = i; this.seen['k' + i] = 1; });
+    if (!o.fix) benchRegler(host, 'Schall', [0, 1, 2, 3, 4], 1, i => DB[i][1], i => { this.k = i; this.seen['k' + i] = 1; });
   }
   fill() { this.all = 1; }
   tick(dt) {
@@ -3085,19 +3111,32 @@ class Teller {
 const EN = ['Bewegung', 'Wachstum', 'Körperwärme: 37 °C', 'Herzschlag und Atmung'];
 class Energie {
   constructor(host) {
-    this.t = 0; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Energie aus der Nahrung gelangt in den Körper und wird für Bewegung, Wachstum, Körperwärme sowie Herzschlag und Atmung genutzt'); panel(svg, W, H);
-    svg.append(sv('rect', { x: 16, y: 100, width: 92, height: 54, rx: 10, class: 'tile' }), tlab(62, 122, 'Energie aus', 'bt'), tlab(62, 138, 'der Nahrung', 'bt'));
-    const f = sv('g', { transform: 'translate(172 206)' }); const pf = person('#4f80d6', { bottom: 'kurz', pants: '#3d5283', shoe: '#f2a23a' }); pf.pose(0); pf.setAttribute('transform', 'scale(3.3)'); f.append(pf);
-    f.append(sv('path', { d: 'M-5 -100C-5 -106 0 -106 0 -101C0 -106 5 -106 5 -100C5 -96 0 -92 0 -90C0 -92 -5 -96 -5 -100Z', transform: 'translate(3.5 -13)', style: 'fill:#ff4a5a;stroke:#8a1a24;stroke-width:.6' })); svg.append(f);
-    this.paths = [ml('M108 127H150', '#ffc94a', 3)]; svg.append(this.paths[0]);
-    EN.forEach((t, i) => { const y = 54 + i * 46, d = `M196 ${108 + i * 8}Q230 ${108 + i * 8} 262 ${y - 4}`; const p = ml(d, '#ffc94a', 2); svg.append(p); this.paths.push(p); svg.append(sv('rect', { x: 266, y: y - 18, width: 142, height: 28, rx: 8, class: 'tile' }), tlab(337, y, t, 'bt', 'middle')); });
-    this.dots = []; this.paths.forEach(p => { for (let j = 0; j < 3; j++) { const c = sv('circle', { r: 3.2, fill: '#ffc94a' }); svg.append(c); this.dots.push({ c, p, j }); } });
-    this.sm = null; this.tick(0);
+    this.t = 0; this.k = 0; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Kind schläft oder rennt; Energie aus der Nahrung fließt zu Bewegung, Wachstum, Körperwärme sowie Herzschlag und Atmung'); panel(svg, W, H);
+    svg.append(sv('rect', { x: 14, y: 16, width: 104, height: 46, rx: 10, class: 'tile' }), tlab(66, 36, 'Energie aus', 'bt'), tlab(66, 52, 'der Nahrung', 'bt'));
+    /* Bett */
+    this.bett = sv('g'); this.bett.append(sv('ellipse', { cx: 118, cy: 226, rx: 104, ry: 6, fill: '#000814', opacity: 0.4 }), sv('path', { d: 'M16 150V224M220 180V224', style: 'fill:none;stroke:#7a5230;stroke-width:8;stroke-linecap:round' }), sv('rect', { x: 18, y: 204, width: 200, height: 12, rx: 3, style: `fill:${grad(svg, [[0, '#a87444'], [1, '#6a4424']])}` }), sv('rect', { x: 20, y: 188, width: 197, height: 18, rx: 8, style: `fill:${grad(svg, [[0, '#f4f6ff'], [1, '#b8c2de']])}` }), sv('path', { d: 'M22 190C18 172 30 166 48 168C62 166 70 176 66 190Z', style: `fill:${grad(svg, [[0, '#ffffff'], [1, '#c8d2ea']])}` }));
+    const kid = () => { const p = person('#4f80d6', { bottom: 'kurz', pants: '#3d5283', shoe: '#f2a23a' }); p.pose(0); return p; };
+    this.lie = sv('g', { transform: 'translate(206 176) rotate(-90) scale(3.3)' }); this.lie.append(kid()); this.bett.append(this.lie, sv('path', { d: 'M84 192C82 168 92 156 112 156H196C212 156 219 170 218 194Z', style: `fill:${grad(svg, [[0, '#7aa0e8'], [1, '#34549a']])};stroke:#22386c;stroke-width:1` }), ml('M104 160C100 170 98 180 98 191M136 158C134 170 134 180 135 192M172 158C172 170 173 180 175 192', '#22386c', 1, 'opacity:.4'));
+    this.zz = tlab(34, 142, 'z z z', 'bt2'); this.bett.append(this.zz);
+    this.steh = sv('g', { transform: 'translate(136 226) scale(1.5)' }); this.pf = personSide('#4f80d6', { pants: '#3d5283', shoe: '#f2a23a', hairC: '#5a3a22' }); this.steh.append(sv('ellipse', { rx: 26, ry: 3, fill: '#000814', opacity: 0.45 }), this.pf);
+    svg.append(this.bett, this.steh); this.hz = [sv('g'), sv('g')].map(g => { g.append(sv('path', { d: 'M0 3C-1 1.4 -5 -0.6 -5 -3.6C-5 -6.4 -1 -6.6 0 -4C1 -6.6 5 -6.4 5 -3.6C5 -0.6 1 1.4 0 3Z', style: 'fill:#ff4a5a;stroke:#8a1a24;stroke-width:.6' })); svg.append(g); return g; });
+    this.PZ = [[96, 172], [144, 118]]; this.P0 = ml('', '#ffc94a', 3); svg.append(this.P0);
+    this.paths = EN.map((t, i) => { const y = 46 + i * 50, p = ml('', '#ffc94a', 2); svg.append(p); svg.append(sv('rect', { x: 262, y: y - 18, width: 148, height: 28, rx: 8, class: 'tile' }), tlab(336, y, t, 'bt', 'middle')); return p; });
+    this.dots = []; [this.P0, ...this.paths].forEach((p, i) => { for (let j = 0; j < 6; j++) { const c = sv('circle', { r: 3.2, fill: '#ffc94a' }); svg.append(c); this.dots.push({ c, p, i, j }); } });
+    benchChips(host, 'Das Kind', [0, 1], 0, v => v ? 'rennt' : 'schläft', v => { this.k = v; this.seen['k' + v] = 1; this.mk(); }); this.mk(); this.tick(0);
+  }
+  mk() {
+    const k = this.k, [x, y] = this.PZ[k]; this.bett.style.display = k ? 'none' : ''; this.steh.style.display = k ? '' : 'none'; this.hz.forEach((h, i) => h.style.display = i === k ? '' : 'none');
+    this.P0.setAttribute('d', k ? `M66 62Q70 110 ${x - 12} ${y}` : `M66 62Q70 110 ${x - 4} ${y - 10}`); this.P0.style.strokeWidth = k ? 5 : 2.4;
+    this.paths.forEach((p, i) => { const e = 42 + i * 50; p.setAttribute('d', `M${x + 10} ${y - 4 + i * 3}Q${k ? 220 : 226} ${k ? y : Math.min(y - 30, e + 20) + i * 16} 258 ${e}`); p.style.strokeWidth = !i ? (k ? 5 : 1.4) : i === 3 && k ? 3.4 : 2.2; p.style.opacity = !i && !k ? 0.25 : 1; p.style.strokeDasharray = !i && !k ? '4 5' : ''; }); this.sm = null;
   }
   fill() { this.all = 1; }
   tick(dt) {
-    this.t += Math.min(dt, 0.05); if (!this.sm) { if (!this.paths[0].isConnected) return; this.sm = new Map(this.paths.map(p => [p, samplePath(p)])); }
-    this.dots.forEach(o => { const sm = this.sm.get(o.p), u = (this.t * 0.6 + o.j / 3) % 1, q = at(sm, u * sm.L); o.c.setAttribute('cx', q[0].toFixed(1)); o.c.setAttribute('cy', q[1].toFixed(1)); });
+    this.t += Math.min(dt, 0.05); const k = this.k, t = this.t; if (!this.sm) { if (!this.P0.isConnected) return; this.sm = new Map([this.P0, ...this.paths].map(p => [p, samplePath(p)])); }
+    const n = i => i === 0 ? (k ? 6 : 3) : i === 1 ? (k ? 6 : 0) : i === 4 ? (k ? 4 : 2) : 2;
+    this.dots.forEach(o => { const m = n(o.i), on = o.j < m; o.c.style.opacity = on ? 1 : 0; if (!on) return; const sm = this.sm.get(o.p), u = (t * (k ? 0.75 : 0.35) + o.j / m) % 1, q = at(sm, u * sm.L); o.c.setAttribute('cx', q[0].toFixed(1)); o.c.setAttribute('cy', q[1].toFixed(1)); });
+    const s = 1 + 0.16 * Math.max(0, Math.sin(t * (k ? 13 : 5.5))), [x, y] = this.PZ[k]; this.hz[k].setAttribute('transform', `translate(${x} ${y}) scale(${(s * 1.5).toFixed(3)})`);
+    if (k) { const p = t * 8, fu = q => [15 * Math.sin(q), Math.max(0, Math.cos(q)) * 15, Math.max(0, Math.cos(q + 0.9)) * 38], ha = q => [9 + 12 * Math.sin(q), -62 - 7 * Math.sin(q)], hub = 3 * Math.abs(Math.sin(p)); this.pf.pose({ hip: [0, -49 - hub], sp: [6, 9, 11], neck: 10, ankleF: fu(p), ankleB: fu(p + Math.PI), wristF: ha(p + Math.PI), wristB: ha(p) }); } else this.zz.setAttribute('y', (142 - 4 * Math.sin(t * 1.5)).toFixed(1));
   }
   destroy() { this.svg.remove(); }
 }
@@ -3311,20 +3350,23 @@ class Rauch {
 /* ---------- Pubertät: Wachsen und Zeitraum ---------- */
 class Puber {
   constructor(host) {
-    this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Drei Figuren: Kind, Jugendliche in der Pubertät, Erwachsene; darunter, in welchem Alter die Pubertät meist stattfindet'); panel(svg, W, H);
-    const fig = (x, h, lab, c) => { const s = h / 48, p = person(c); p.setAttribute('transform', `translate(${x} 128) scale(${s * 0.98})`); svg.append(p, tlab(x, 144, lab, 'bt')); };
-    fig(70, 62, 'Kind', '#6fe3b0'); fig(170, 84, 'in der Pubertät', '#ffc94a'); fig(270, 100, 'erwachsen', '#c3a6ff');
-    svg.append(arrow(svg, 94, 120, 136, 120, '#5d6f9e', 2), arrow(svg, 196, 120, 236, 120, '#5d6f9e', 2));
-    svg.append(tlab(362, 60, 'Hormone', 'bt2'), tlab(362, 78, 'steuern die', 'bt'), tlab(362, 94, 'Veränderungen.', 'bt'));
-    const X = a => 40 + (a - 8) * 34;
+    this.seen = {}; this.a = 8; this.z = 8; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Mädchen und ein Junge wachsen vom achten bis zum achtzehnten Lebensjahr; darunter zwei Balken, wann die Pubertät meist stattfindet'); panel(svg, W, H);
+    const F = (x, n, c, o) => { const g = sv('g'), p = person(c, o); p.pose(0); g.append(p); svg.append(sv('ellipse', { cx: x, cy: 131, rx: 24, ry: 3.4, fill: '#000814', opacity: 0.4 }), g, tlab(x, 148, n, 'bt2')); return [g, x]; };
+    this.M = F(120, 'Mädchen', '#e0569a', { hair: 'lang', hairC: '#7a4a24', pants: '#4a5a9a', shoe: '#f4f6ff' }); this.J = F(210, 'Junge', '#3fae8a', { top: 'lang', pants: '#5a4a3a', shoe: '#f2a23a' });
+    svg.append(ml('M70 130H262', '#5d6f9e', 1.4)); this.al = tlab(340, 60, '', 'bt3'); svg.append(this.al, tlab(340, 92, 'Hormone steuern', 'bt'), tlab(340, 108, 'die Veränderungen.', 'bt'), tlab(340, 134, 'Faustwerte,', 'bt'), tlab(340, 148, 'bei jedem anders', 'bt'));
+    const X = this.X = a => 40 + (a - 8) * 34;
     svg.append(ml(`M${X(8)} 214H${X(18)}`, '#c8d2ea', 1.6)); for (let a = 8; a <= 18; a += 2) svg.append(ml(`M${X(a)} 210V218`, '#c8d2ea', 1.4), tlab(X(a), 232, a + (a === 18 ? ' Jahre' : ''), 'bt'));
-    svg.append(sv('rect', { x: X(10), y: 160, width: X(16) - X(10), height: 16, rx: 8, fill: '#f783ac' }), tlab(X(10) + 8, 173, 'Mädchen: etwa 10 bis 16', 'bt', 'start'));
-    svg.append(sv('rect', { x: X(12), y: 184, width: X(18) - X(12), height: 16, rx: 8, fill: '#5cb8ff' }), tlab(X(12) + 8, 197, 'Jungen: etwa 12 bis 18', 'bt', 'start'));
-    [...svg.querySelectorAll('text')].slice(-2).forEach(t => t.style.fill = '#0d1630');
-    svg.append(tlab(362, 124, 'Faustwerte,', 'bt'), tlab(362, 140, 'bei jedem anders', 'bt'));
+    this.B = [[10, 16, 160, '#f783ac', 'Pubertät bei Mädchen'], [12, 18, 184, '#5cb8ff', 'Pubertät bei Jungen']].map(([a, b, y, c, n]) => { const r = sv('rect', { x: X(a), y, width: X(b) - X(a), height: 17, rx: 8, fill: c }), t = tlab(X(a) + 10, y + 13, n, 'bt', 'start'); t.style.fill = '#0d1630'; svg.append(r, t); return [r, a, b, t]; });
+    this.v = ml('', '#ffc94a', 2.4); this.B.forEach(b => svg.append(b[0])); svg.append(this.v); this.B.forEach(b => svg.append(b[3])); this.vk = sv('circle', { r: 5, cy: 214, fill: '#ffc94a', stroke: '#0d1630' }); svg.append(this.vk);
+    benchRegler(host, 'Alter', [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18], 8, v => v + ' Jahre', v => { this.a = v; this.seen['j' + v] = 1; }); this.set();
+  }
+  set() {
+    const q = this.z, T = [[8, 0.77, 0.77], [10, 0.84, 0.83], [12, 0.92, 0.89], [14, 0.97, 0.97], [16, 0.985, 1.04], [18, 0.99, 1.06]]; let i = 0; while (i < 4 && q > T[i + 1][0]) i++; const u = (q - T[i][0]) / 2, h = k => lerp(T[i][k], T[i + 1][k], Math.min(1, u)) * 2.05;
+    [[this.M, 1], [this.J, 2]].forEach(([[g, x], k]) => g.setAttribute('transform', `translate(${x} 130) scale(${h(k).toFixed(3)})`));
+    this.al.textContent = Math.round(q) + ' Jahre'; const x = this.X(q).toFixed(1); this.v.setAttribute('d', `M${x} 156V214`); this.vk.setAttribute('cx', x);
   }
   fill() { this.all = 1; }
-  tick() {}
+  tick(dt) { if (Math.abs(this.a - this.z) < 0.005) this.z = this.a; else this.z += (this.a - this.z) * Math.min(1, Math.min(dt, 0.05) * 5); this.set(); }
   destroy() { this.svg.remove(); }
 }
 
@@ -3436,20 +3478,20 @@ const COURSE = [
       ui: Task.mc({ opts: [{ t: 'geschwungen wie ein doppeltes S', ok: 1 }, { t: 'gerade wie ein Stab', fb: 'Gerade ist nur der Stab daneben.' }, { t: 'rund wie ein Ring', fb: 'Folgt der Wirbelsäule vom Hals bis zum Becken.' }],
         ok: 'Hals, Brust, Lende, Kreuzbein: Die Wirbelsäule schwingt viermal hin und her, wie ein <b>doppeltes S</b>.' }) },
     { id: 'b1b', ref: 'Wirbelsäule', pts: 3,
-      q: 'Die Wirbelsäule ist doppelt S-förmig gebogen. Welchen Vorteil hat das?',
+      q: 'Die Wirbelsäule ist doppelt S-förmig gebogen. Lasst auf den Stab und auf die Wirbelsäule das gleiche Gewicht fallen. Welchen Vorteil hat die Form?',
       scene: sc(Spring),
-      ui: withHint('Vergleicht im Bild, wie hart der Stoß oben ankommt: beim geraden Stab und bei der geschwungenen Wirbelsäule.', Task.mc({ opts: [{ t: 'Sie federt Stöße beim Gehen und Springen ab.', ok: 1 }, { t: 'Sie macht den Körper größer.', fb: 'Ein gerader Stab wäre sogar länger.' }, { t: 'Sie ist leichter zu brechen.', fb: 'Achtet auf den Kopf: Wo kommt der Stoß an?' }],
+      ui: withHint('Vergleicht im Bild, wie hart der Stoß oben ankommt: beim geraden Stab und bei der geschwungenen Wirbelsäule.', Task.mc({ gate: sn('s'), gateMsg: 'Lasst zuerst unter dem Bild die Gewichte fallen.', opts: [{ t: 'Sie federt Stöße beim Gehen und Springen ab.', ok: 1 }, { t: 'Sie macht den Körper größer.', fb: 'Ein gerader Stab wäre sogar länger.' }, { t: 'Sie ist leichter zu brechen.', fb: 'Achtet auf den Kopf: Wo kommt der Stoß an?' }],
         ok: 'Wie eine Feder fängt die Doppel-S-Form Stöße ab, bevor sie den Kopf erreichen.' })) },
     { id: 'b1p', ref: 'Wirbelsäule und Kraft', pts: 3,
-      q: 'Drückt die Wirbelsäule zusammen: Zieht das Brett nach unten oder wählt, wie stark gedrückt wird. Was beobachtet ihr, wenn die Kraft größer wird?',
+      q: 'Drückt die Wirbelsäule zusammen: Zieht das Brett nach unten oder schiebt den Regler. Was beobachtet ihr, wenn die Kraft größer wird?',
       scene: sc(Press),
-      ui: withHint('Wählt unter dem Bild nacheinander „leicht“, „mittel“ und „stark“ und achtet auf die Höhe des Bretts.', Task.mc({ gate: sn('p'), gateMsg: 'Zuerst die Wirbelsäule zusammendrücken.', opts: [{ t: 'Die Wirbelsäule wird stärker zusammengedrückt.', ok: 1 }, { t: 'Die Wirbelsäule bleibt gleich lang.', fb: 'Achtet auf die Höhe des Bretts.' }, { t: 'Die Wirbelsäule wird länger.', fb: 'Achtet darauf, wohin sich das Brett bewegt.' }],
+      ui: withHint('Schiebt den Regler von „nicht“ bis „stark“ und achtet auf die Höhe des Bretts.', Task.mc({ gate: sn('p'), gateMsg: 'Zuerst die Wirbelsäule zusammendrücken.', opts: [{ t: 'Die Wirbelsäule wird stärker zusammengedrückt.', ok: 1 }, { t: 'Die Wirbelsäule bleibt gleich lang.', fb: 'Achtet auf die Höhe des Bretts.' }, { t: 'Die Wirbelsäule wird länger.', fb: 'Achtet darauf, wohin sich das Brett bewegt.' }],
         ok: 'Je größer die Kraft, desto länger der Pfeil und desto stärker gibt die Wirbelsäule nach. Lässt die Kraft nach, federt sie zurück.' })) },
     { id: 'b1c', ref: 'Röhrenknochen', pts: 3,
-      q: 'Lange Knochen sind innen hohl. Warum ist das günstig?',
-      scene: ctx => add(ctx, longBone(ctx.sceneEl)),
-      ui: withHint('Ein Fahrradrahmen besteht aus Rohren, nicht aus massiven Stangen. Was gewinnt man dadurch?', Task.mc({ opts: [{ t: 'Sie sind leicht und trotzdem stabil, wie ein Rohr.', ok: 1 }, { t: 'Sie werden dadurch biegsam wie Gummi.', fb: 'Knochen sind fest, nicht gummiartig.' }, { t: 'Sie brechen dadurch nie.', fb: 'Auch hohle Knochen können brechen.' }],
-        ok: 'Aus gleich viel Material ist ein Rohr stabiler als ein dünner Stab. In der Markhöhle sitzt das Knochenmark.' })) }
+      q: 'Lange Knochen sind innen hohl. Legt Bücher auf das Rohr und auf den Stab. Warum ist ein hohler Knochen günstig?',
+      scene: sc(Rohr),
+      ui: withHint('Welcher der beiden biegt sich weniger? Auch ein Fahrradrahmen besteht aus Rohren, nicht aus massiven Stangen. Was gewinnt man dadurch?', Task.mc({ gate: sn('r'), gateMsg: 'Legt zuerst mit dem Regler drei Bücher auf.', opts: [{ t: 'Sie sind leicht und trotzdem stabil, wie ein Rohr.', ok: 1 }, { t: 'Sie werden dadurch biegsam wie Gummi.', fb: 'Knochen sind fest, nicht gummiartig.' }, { t: 'Sie brechen dadurch nie.', fb: 'Auch hohle Knochen können brechen.' }],
+        ok: 'Aus gleich viel Material biegt sich ein Rohr weniger durch als ein Stab. In der Markhöhle sitzt das Knochenmark.' })) }
   ]
 },
 /* ---------------------------------------------------------------- 2 */
@@ -3563,12 +3605,12 @@ const COURSE = [
       ui: withHint('Tippt die Sinnesorgane unter dem Bild an. Daneben steht, welchen Reiz sie aufnehmen.', Task.match({ heads: ['Sinnesorgan', 'Reiz'], pairs: [['Auge', 'Licht'], ['Ohr', 'Schall'], ['Nase', 'Duftstoffe'], ['Zunge', 'Geschmacksstoffe'], ['Haut', 'Berührung, Wärme, Kälte']],
         ok: 'Jedes Sinnesorgan ist auf bestimmte Reize spezialisiert.' })) },
     { id: 'b5e2', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Nerven sind die Leitungen des Körpers. Sie melden dem Gehirn, was die Sinnesorgane aufnehmen, und tragen seine Befehle zu den Muskeln. Beobachtet das Kind. Welches Organ entscheidet, dass gefangen wird?',
+      q: 'Nerven sind die Leitungen des Körpers. Sie melden dem Gehirn, was die Sinnesorgane aufnehmen, und tragen seine Befehle zu den Muskeln. Geht mit dem Knopf unter dem Bild Schritt um Schritt durch, wie das Kind den Ball fängt. Welches Organ entscheidet, dass gefangen wird?',
       scene: sc(Kette),
-      ui: Task.mc({ opts: [{ t: 'das Gehirn', ok: 1 }, { t: 'das Auge', fb: 'Das Auge nimmt den Ball nur wahr.' }, { t: 'der Armmuskel', fb: 'Der Muskel führt den Befehl nur aus.' }],
+      ui: Task.mc({ gate: sn('k5'), gateMsg: 'Tippt zuerst auf „Nächster Schritt“, bis der Ball gefangen ist.', opts: [{ t: 'das Gehirn', ok: 1 }, { t: 'das Auge', fb: 'Das Auge nimmt den Ball nur wahr.' }, { t: 'der Armmuskel', fb: 'Der Muskel führt den Befehl nur aus.' }],
         ok: 'Das <b>Gehirn</b> ist die Zentrale: Es wertet die Meldungen aus und gibt die Befehle.' }) },
     { id: 'b5b', ref: 'Reaktionskette', pts: 5,
-      q: 'Beobachtet, wie der Ball gefangen wird. Bringt die Kette in die richtige Reihenfolge.',
+      q: 'Tippt euch unter dem Bild durch, wie der Ball gefangen wird. Bringt die Kette in die richtige Reihenfolge.',
       scene: sc(Kette),
       ui: withHint('Der Weg führt vom Ball über das Auge und das Gehirn zum Arm. Dazwischen leitet jedes Mal ein Nerv.', Task.order({ items: ['Reiz: Ein Ball fliegt heran.', 'Sinnesorgan: Das Auge sieht ihn.', 'Nerv: meldet es dem Gehirn.', 'Gehirn: entscheidet „fangen“.', 'Nerv: leitet den Befehl zum Arm.', 'Muskel: Der Arm fängt den Ball.'],
         ok: 'Reiz, Sinnesorgan, Nerv, Gehirn, Nerv, Muskel: die <b>Reiz-Reaktions-Kette</b>. Sie braucht Zeit, die Reaktionszeit.' })) },
@@ -3606,9 +3648,9 @@ const COURSE = [
       ui: withHint('Tippt die drei Nährstoffe unter dem Bild an: Ihre Aufgabe steht dann im Bild. Die Ballaststoffe kennt ihr aus dem Einstieg.', Task.match({ heads: ['Nährstoff', 'Aufgabe'], pairs: [['Kohlenhydrate', 'liefern schnell Energie'], ['Fette', 'speichern viel Energie und wärmen'], ['Eiweiße', 'Baustoff für Muskeln und Zellen'], ['Ballaststoffe', 'halten die Verdauung in Schwung']],
         ok: 'Mit den Nachweisen der Forscher-Werkstatt findet ihr Stärke und Fett in Lebensmitteln.' })) },
     { id: 'b6b', ref: 'Energiebedarf', pts: 4,
-      q: 'Wofür braucht euer Körper Energie aus der Nahrung?',
+      q: 'Lasst das Kind schlafen und rennen. Wofür braucht euer Körper Energie aus der Nahrung?',
       scene: sc(Energie),
-      ui: withHint('Der Körper arbeitet ständig, auch wenn ihr stillsitzt oder schlaft.', Task.multi({ items: [
+      ui: withHint('Schaltet auf „schläft“. Wohin fließt die Energie auch dann?', Task.multi({ items: [
         { t: 'für Bewegung', ok: 1 }, { t: 'zum Wachsen', ok: 1 }, { t: 'um die Körpertemperatur bei 37 °C zu halten', ok: 1 }, { t: 'für Herzschlag und Atmung, auch im Schlaf', ok: 1 },
         { t: 'nur beim Sport', fb: 'Auch im Schlaf schlagen Herz und Atmung.' }, { t: 'um aus Sonnenlicht Nährstoffe zu bilden', fb: 'Das können nur Pflanzen.' }],
         ok: 'Wer viel wächst und sich viel bewegt, braucht viel Energie.' })) },
@@ -3683,10 +3725,10 @@ const COURSE = [
   title: 'Pubertät und Schutz', sub: 'Station 8 · Erwachsen werden', min: 10, acc: '#c2255c', acc2: '#fbe1ea',
   steps: [
     { id: 'b8e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Etwa zwischen 10 und 18 Jahren wird aus dem Kind ein Erwachsener. Diese Zeit heißt Pubertät. Was steuert laut Bild die Veränderungen?',
+      q: 'Etwa zwischen 10 und 18 Jahren wird aus dem Kind ein Erwachsener. Diese Zeit heißt Pubertät. Hormone steuern sie: Das sind Botenstoffe, die das Blut durch den Körper trägt. Schiebt den Regler auf 11 Jahre. Bei wem hat die Pubertät dann meist schon begonnen?',
       scene: sc(Puber),
-      ui: Task.mc({ opts: [{ t: 'Hormone', ok: 1 }, { t: 'die Muskeln', fb: 'Lest die Zeile rechts im Bild.' }, { t: 'die Knochen', fb: 'Lest die Zeile rechts im Bild.' }],
-        ok: '<b>Hormone</b> sind Botenstoffe. Das Blut trägt sie durch den ganzen Körper.' }) },
+      ui: Task.mc({ gate: sn('j11'), gateMsg: 'Schiebt zuerst den Regler unter dem Bild auf 11 Jahre.', opts: [{ t: 'bei den Mädchen', ok: 1 }, { t: 'bei den Jungen', fb: 'Welchen der beiden Balken trifft die gelbe Linie?' }, { t: 'bei beiden', fb: 'Die gelbe Linie trifft nur einen Balken.' }],
+        ok: 'Bei Mädchen beginnt die <b>Pubertät</b> meist etwas früher als bei Jungen. <b>Hormone</b> steuern sie bei beiden.' }) },
     { id: 'b8a', ref: 'Veränderungen', pts: 6,
       q: 'In der Pubertät verändert sich der Körper. Bei wem geschieht was?',
       scene: sc(Puber),

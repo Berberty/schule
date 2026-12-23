@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2584,7 +2591,7 @@ class Micro {
       const r = sv('ellipse', { cx: P[0], cy: P[1], rx: P[2], ry: P[3], class: 'an-pulse', style: 'fill:none;stroke:#ffc94a;stroke-width:2.6' }); g.append(r);
       if (o.hl === 'Präparat') g.append(ml('M76 127H104L114 136', '#5d6f9e', 1.2), tlab(14, 131, 'Präparat', 'bt', 'start')); }
     /* Scharfstellen mit dem Grobtrieb: nur eine Stellung zeigt ein scharfes Bild */
-    if (o.focus) { this.fo = 1; benchChips(host, 'Grobtrieb', [1, 2, 3, 4, 5], 1, v => 'Stellung ' + v, v => { this.fo = v; this.seen['f' + v] = 1; }); }
+    if (o.focus) { this.fo = 1; benchRegler(host, 'Grobtrieb', [1, 2, 3, 4, 5], 1, v => 'Stellung ' + v, v => { this.fo = v; this.seen['f' + v] = 1; }); }
     else if (!o.fix) benchChips(host, 'Objektiv', OBJ, this.obj, v => v + '-fach', v => { this.obj = v; this.seen['o' + v] = 1; });
     this.seen['o' + this.obj] = 1; this.tick(0);
   }
@@ -2645,6 +2652,27 @@ class Cells {
 }
 
 /* ---------- Maßstab: 1 mm, Zellen in echter Größe dazu ---------- */
+/* Zellen aneinanderlegen, bis ein Millimeter voll ist: o.mu = Mundschleimhaut (50 µm), sonst Zwiebelhaut (200 µm) */
+class Reihe {
+  constructor(host, o = {}) {
+    this.seen = {}; this.n = 1; this.t = 0; const mu = o.mu, W = 420, H = 210, svg = this.svg = stage(host, W, H, 'Ein vergrößertes Lineal von einem Millimeter; darunter legt man Zellen aneinander'); panel(svg, W, H);
+    const x0 = 24, P = 310, um = mu ? 50 : 200, w = P * um / 1000, max = mu ? 24 : 6; this.um = um;
+    svg.append(tlab(x0, 30, 'Lineal, stark vergrößert', 'bt', 'start'), tlab(x0 + P, 30, '1 mm', 'bt2', 'end'), sv('rect', { x: x0, y: 40, width: P, height: 16, rx: 2, fill: '#e8e2cf' }));
+    for (let i = 0; i <= 10; i++) svg.append(ml(`M${x0 + i * P / 10} 56V${i % 5 ? 48 : 41}`, BC.k, 1.4));
+    svg.append(tlab(x0, 74, '0', 'bt'), tlab(x0 + P, 74, '1000 µm', 'bt'), ml(`M${x0 + P} 58V150`, '#ffc94a', 1.4, 'stroke-dasharray:4 4'));
+    const zw = grad(svg, [[0, '#f3ecd0'], [0.5, '#e2d2a0'], [1, '#c9b276']]), kn = rgrad(svg, [[0, '#d9c2ff'], [1, '#6a3fb0']], 0.35, 0.3, 0.8), sl = rgrad(svg, [[0, '#ffe3dc'], [0.7, '#eeb0a6'], [1, '#c97a70']], 0.45, 0.4, 0.6), f = v => v.toFixed(1);
+    this.z = [...Array(max)].map((_, i) => { const g = sv('g'), a = x0 + i * w, y = 116; svg.append(g); g.x = 0;
+      if (mu) { let p = ''; for (let q = 0; q < 7; q++) { const an = q * 0.8976 + i, z = w * (0.47 + 0.03 * Math.sin(i * 5 + q * 2.4)); p += (q ? 'L' : 'M') + f(a + w / 2 + Math.cos(an) * z) + ' ' + f(y + Math.sin(an) * z); } g.append(sv('path', { d: p + 'Z', style: `fill:${sl};stroke:#a8504a;stroke-width:1;stroke-linejoin:round` }), sv('ellipse', { cx: f(a + w / 2 + Math.sin(i * 3)), cy: f(y + Math.cos(i * 4)), rx: 2.2, ry: 1.8, fill: '#6a3fb0' })); }
+      else { const b = a + w; g.append(sv('path', { d: `M${f(a + 1)} ${y}L${f(a + 6)} ${y - 15}Q${f(a + w / 2)} ${y - 18} ${f(b - 6)} ${y - 16}L${f(b - 1)} ${y - 1}L${f(b - 6)} ${y + 15}Q${f(a + w / 2)} ${y + 17} ${f(a + 6)} ${y + 14}Z`, style: `fill:${zw};stroke:#8a6a30;stroke-width:2;stroke-linejoin:round` }), sv('path', { d: `M${f(a + 9)} ${y - 9}Q${f(a + w / 2)} ${y - 12} ${f(b - 9)} ${y - 10}L${f(b - 6)} ${y - 1}L${f(b - 9)} ${y + 9}Q${f(a + w / 2)} ${y + 11} ${f(a + 9)} ${y + 8}L${f(a + 6)} ${y}Z`, fill: '#fff8e0', opacity: 0.55 }), sv('ellipse', { cx: f(a + 16 + (i * 7) % 12), cy: y + 8, rx: 5, ry: 3, style: `fill:${kn};stroke:#3a1c70;stroke-width:.7` })); }
+      return g; });
+    svg.append(tlab(210, 172, mu ? 'Mundschleimhautzellen, je 50 µm' : 'Zwiebelhautzellen, je 200 µm', 'bt')); this.rd = tlab(210, 196, '', 'bt2'); svg.append(this.rd);
+    benchRegler(host, 'Zellen', [...Array(max)].map((_, i) => i + 1), 1, v => String(v), v => { this.n = v; if (v * um >= 1000) this.seen.voll = 1; this.draw(); }); this.draw();
+  }
+  draw() { this.z.forEach((g, i) => { g.style.opacity = i < this.n ? 1 : 0; }); this.rd.textContent = `zusammen ${this.n * this.um} µm`; }
+  fill() { this.all = 1; }
+  tick() {}
+  destroy() { this.svg.remove(); }
+}
 class Scale {
   constructor(host, o = {}) {
     this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein vergrößertes Lineal von einem Millimeter, darunter Zwiebelhautzellen und Mundschleimhautzellen im selben Maßstab'); panel(svg, W, H);
@@ -2654,7 +2682,7 @@ class Scale {
     svg.append(tlab(x1, 26, '1 mm', 'bt2', 'end'));
     if (o.mark) { const M = sv('path', { d: 'M-7 -12H7L0 0Z', style: 'fill:#ff6b5e;stroke:#0d1630;stroke-width:1;transition:transform .5s' }); svg.append(M, tlab(x0, 26, 'Marke', 'bt', 'start'));
       const set = v => M.setAttribute('transform', `translate(${x0 + P * v} 33)`); set(0.2);
-      benchChips(host, 'Marke', [0.2, 0.3, 0.5, 0.7, 0.9], 0.2, v => ({ 0.2: 'weit links', 0.3: 'links', 0.5: 'Mitte', 0.7: 'rechts', 0.9: 'weit rechts' })[v], v => { set(v); this.seen['m' + v] = 1; }); }
+      benchRegler(host, 'Marke', [0.2, 0.3, 0.5, 0.7, 0.9], 0.2, v => ({ 0.2: 'weit links', 0.3: 'links', 0.5: 'Mitte', 0.7: 'rechts', 0.9: 'weit rechts' })[v], v => { set(v); this.seen['m' + v] = 1; }); }
     const zw = grad(svg, [[0, '#f3ecd0'], [0.5, '#e2d2a0'], [1, '#c9b276']]), kn = rgrad(svg, [[0, '#d9c2ff'], [1, '#6a3fb0']], 0.35, 0.3, 0.8), sl = rgrad(svg, [[0, '#ffe3dc'], [0.7, '#eeb0a6'], [1, '#c97a70']], 0.45, 0.4, 0.6);
     for (let i = 0; i < 5; i++) { const a = x0 + i * 72, b = a + 72, y = 84 + (i % 2) * 1.5; svg.append(sv('path', { d: `M${a + 1} ${y + 15}L${a + 7} ${y + 1}Q${a + 36} ${y - 2} ${b - 7} ${y}L${b - 1} ${y + 14}L${b - 7} ${y + 30}Q${a + 36} ${y + 32} ${a + 7} ${y + 29}Z`, style: `fill:${zw};stroke:#8a6a30;stroke-width:2;stroke-linejoin:round` }), sv('path', { d: `M${a + 10} ${y + 6}Q${a + 36} ${y + 3} ${b - 10} ${y + 5}L${b - 7} ${y + 14}L${b - 10} ${y + 25}Q${a + 36} ${y + 27} ${a + 10} ${y + 24}L${a + 7} ${y + 15}Z`, fill: '#fff8e0', opacity: 0.55 }), sv('ellipse', { cx: a + 16 + (i * 7) % 12, cy: y + 24, rx: 5, ry: 3, style: `fill:${kn};stroke:#3a1c70;stroke-width:.7` })); }
     svg.append(tlab(210, 132, 'Zwiebelhautzellen, je 200 µm', 'bt'));
@@ -2747,9 +2775,9 @@ const COURSE = [
       ui: withHint('Zählt die Zellen im Kreis vor und nach dem Umschalten.', Task.mc({ gate: sn('o40'), gateMsg: 'Zuerst unter der Grafik auf das 40-fach-Objektiv schalten.', opts: [{ t: 'Man sieht weniger Zellen, diese aber größer.', ok: 1 }, { t: 'Man sieht mehr Zellen.', fb: 'Zählt die Zellen im Kreis.' }, { t: 'Nichts.', fb: 'Vergleicht die Größe der Zellen.' }],
         ok: 'Je stärker die Vergrößerung, desto kleiner der Ausschnitt. Darum beginnt man mit dem kleinsten Objektiv.' })) },
     { id: 'z2e4', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Das Bild ist zuerst unscharf. Der Grobtrieb hebt und senkt den Objekttisch. Dreht ihn unter dem Bild von Stellung zu Stellung. Bei welcher Stellung ist das Bild scharf?',
+      q: 'Das Bild ist zuerst unscharf. Der Grobtrieb hebt und senkt den Objekttisch. Dreht ihn mit dem Regler unter dem Bild. Bei welcher Stellung ist das Bild scharf?',
       scene: sc(Micro, { obj: 10, focus: 1, hl: 'Grobtrieb' }),
-      ui: Task.mc({ gate: sn('f4'), gateMsg: 'Probiert unter dem Bild die Stellungen des Grobtriebs durch.', opts: [{ t: 'Stellung 2', fb: 'Dort sind die Zellen noch verschwommen.' }, { t: 'Stellung 4', ok: 1 }, { t: 'Stellung 5', fb: 'Dort ist das Bild wieder unscharf: zu weit gedreht.' }],
+      ui: Task.mc({ gate: sn('f4'), gateMsg: 'Dreht zuerst mit dem Regler am Grobtrieb, bis das Bild scharf ist.', opts: [{ t: 'Stellung 2', fb: 'Dort sind die Zellen noch verschwommen.' }, { t: 'Stellung 4', ok: 1 }, { t: 'Stellung 5', fb: 'Dort ist das Bild wieder unscharf: zu weit gedreht.' }],
         ok: 'Mit dem <b>Grobtrieb</b> stellt man in großen Schritten scharf. Das kleine Rad darunter, der <b>Feintrieb</b>, schärft danach ganz genau nach.' }) },
     { id: 'z2d', ref: 'Vorgehen', pts: 4,
       q: 'In welcher Reihenfolge mikroskopiert man? Man beginnt immer mit dem kleinsten Objektiv.',
@@ -2802,20 +2830,20 @@ const COURSE = [
   title: 'Wie klein ist eine Zelle?', sub: 'Station 4 · Mikrometer', min: 6, acc: '#d9480f', acc2: '#fde8dc',
   steps: [
     { id: 'z4e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Für Zellen ist der Millimeter zu grob. Darum teilt man ihn in 1000 Mikrometer, kurz µm. Stellt die Marke auf die Mitte des Millimeters. Wie viele Mikrometer sind das?',
+      q: 'Für Zellen ist der Millimeter zu grob. Darum teilt man ihn in 1000 Mikrometer, kurz µm. Schiebt die Marke mit dem Regler auf die Mitte des Millimeters. Wie viele Mikrometer sind das?',
       scene: sc(Scale, { mark: 1 }),
-      ui: Task.mc({ gate: sn('m0.5'), gateMsg: 'Zuerst unter dem Bild die Marke auf die Mitte stellen.', opts: [{ t: '500 µm', ok: 1 }, { t: '400 µm', fb: 'Die Mitte liegt zwischen 400 und 600.' }, { t: '50 µm', fb: 'Der ganze Millimeter hat 1000 µm.' }],
+      ui: Task.mc({ gate: sn('m0.5'), gateMsg: 'Schiebt zuerst die Marke unter dem Bild auf die Mitte.', opts: [{ t: '500 µm', ok: 1 }, { t: '400 µm', fb: 'Die Mitte liegt zwischen 400 und 600.' }, { t: '50 µm', fb: 'Der ganze Millimeter hat 1000 µm.' }],
         ok: 'Die Mitte von 1000 µm liegt bei <b>500 µm</b>. Merkt euch: 1 mm = 1000 µm.' }) },
     { id: 'z4a', ref: 'Mikrometer', pts: 4,
       q: 'Eine Zwiebelhautzelle ist 200 µm lang. Wie viele passen nebeneinander auf 1 mm? 1 mm = 1000 µm.',
-      scene: sc(Scale),
-      ui: withHint('Zählt die Zellen der oberen Reihe unter dem Lineal. Oder rechnet: Wie oft passt 200 in 1000?', Task.num({ sym: 'Anzahl', units: ['Zellen'], answers: [{ v: 5, u: 'Zellen' }], diag: v => v === 50 || v === 500 ? 'Rechnet mit 1000 µm : 200 µm.' : null,
-        ok: '1000 µm : 200 µm = <b>5</b>. Zählt nach: Die obere Reihe hat 5 Zellen.' })) },
+      scene: sc(Reihe),
+      ui: withHint('Legt mit dem Regler Zellen aneinander, bis der Millimeter voll ist. Oder rechnet: Wie oft passt 200 in 1000?', Task.num({ sym: 'Anzahl', units: ['Zellen'], answers: [{ v: 5, u: 'Zellen' }], diag: v => v === 50 || v === 500 ? 'Rechnet mit 1000 µm : 200 µm.' : null,
+        ok: '1000 µm : 200 µm = <b>5</b>. Prüft es mit dem Regler: Mit 5 Zellen ist der Millimeter genau voll.' })) },
     { id: 'z4b', ref: 'Nebeneinander', pts: 4,
       q: 'Eine Mundschleimhautzelle ist 50 µm groß. Wie viele passen nebeneinander auf 1 mm?',
-      scene: sc(Scale),
-      ui: withHint('50 passt in 100 zweimal. 100 passt in 1000 zehnmal.', Task.num({ sym: 'Anzahl', units: ['Zellen'], answers: [{ v: 20, u: 'Zellen' }], diag: v => v === 2 || v === 200 ? 'Rechnet mit 1000 µm : 50 µm.' : null,
-        ok: '1000 µm : 50 µm = <b>20</b>. Zählt nach: Die untere Reihe hat 20 Zellen.' })) },
+      scene: sc(Reihe, { mu: 1 }),
+      ui: withHint('Legt Zellen aneinander, bis der Millimeter voll ist. Oder rechnet: 50 passt in 100 zweimal. 100 passt in 1000 zehnmal.', Task.num({ sym: 'Anzahl', units: ['Zellen'], answers: [{ v: 20, u: 'Zellen' }], diag: v => v === 2 || v === 200 ? 'Rechnet mit 1000 µm : 50 µm.' : null,
+        ok: '1000 µm : 50 µm = <b>20</b>. Prüft es mit dem Regler: Mit 20 Zellen ist der Millimeter genau voll.' })) },
     { id: 'z4d', ref: 'Mit bloßem Auge', pts: 3,
       q: 'Das Auge erkennt gerade noch etwa 100 µm. Warum sieht man einzelne Zellen meist nicht?',
       scene: sc(Scale),

@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2484,7 +2491,7 @@ class Cress {
       const tt = tlab(cx, 186, s.t, 'bt'); tt.style.fill = s.t === '20 °C' ? '#6fe3b0' : '#ff8a7a'; g.append(tt);
     });
     this.rd = tlab(210, 232, '', 'bt2'); svg.append(this.rd);
-    if (!o.fix) benchChips(host, 'Warten', [0, 1, 2, 3], 0, v => 'Tag ' + v, v => { this.day = v; this.seen['d' + v] = 1; });
+    if (!o.fix) benchRegler(host, 'Zeit', [0, 1, 2, 3], 0, v => 'Tag ' + v, v => { this.day = v; this.seen['d' + v] = 1; });
     this.seen.d0 = 1; this.tick(0);
   }
   fill() { this.all = 1; this.day = 3; }
@@ -2601,7 +2608,7 @@ class Bars {
     const yl = tlab(22, 120, 'gekeimte Samen', 'bt'); yl.setAttribute('transform', 'rotate(-90 22 120)'); svg.append(yl);
     svg.append(tlab(226, 30, 'Kresse nach 3 Tagen, je 20 Samen (Beispielwerte)', 'bt'), tlab(226, 238, 'Temperatur', 'bt'));
     this.line = ml('', '#ffc94a', 2, 'stroke-dasharray:5 4'); svg.append(this.line);
-    if (!o.fix) partChips(host, 'Ablesen', KT.map(k => k[0] + ' °C'), k => { this.seen['t' + KT[k][0]] = 1; this.bars.forEach((b, i) => b.style.fill = i === k ? '#ffc94a' : '#6fcf5a'); this.line.setAttribute('d', `M${X(k) + 16} ${Y(KT[k][1])}H${x0}`); });
+    const les = k => { this.seen['t' + KT[k][0]] = 1; this.bars.forEach((b, i) => b.style.fill = i === k ? '#ffc94a' : '#6fcf5a'); this.line.setAttribute('d', `M${X(k) + 16} ${Y(KT[k][1])}H${x0}`); }; if (!o.fix) { les(3); benchRegler(host, 'Temperatur', KT.map((_, i) => i), 3, i => KT[i][0] + ' °C', les); }
   }
   fill() { this.all = 1; }
   tick(dt) { this.t = (this.t || 0) + Math.min(dt || 0, 0.05); if (this.t > 3) return; const y0 = 204; KT.forEach(([, v], i) => { const e = CALM ? 1 : ease(Math.max(0, Math.min(1, this.t / 1.2 - i * 0.1))), yy = y0 - (y0 - this.Y(v)) * e; this.bars[i].setAttribute('y', yy.toFixed(1)); this.bars[i].setAttribute('height', (y0 - yy).toFixed(1)); }); }
@@ -2615,9 +2622,9 @@ const COURSE = [
   title: 'Der Kresseversuch', sub: 'Station 1 · Frage, Hypothese, Versuch', min: 10, acc: '#2b8a3e', acc2: '#dff3e2',
   steps: [
     { id: 'e1e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Eine Hypothese ist eine Vermutung, die sich mit einem Versuch prüfen lässt. Hier lautet sie: „Kresse braucht zum Keimen Wasser.“ Schaltet unter dem Bild auf Tag 3. In welcher Schale keimt gar nichts?',
+      q: 'Eine Hypothese ist eine Vermutung, die sich mit einem Versuch prüfen lässt. Hier lautet sie: „Kresse braucht zum Keimen Wasser.“ Schiebt den Regler auf Tag 3. In welcher Schale keimt gar nichts?',
       scene: sc(Cress),
-      ui: Task.mc({ gate: sn('d3'), gateMsg: 'Schaltet zuerst unter dem Bild auf Tag 3.', opts: [{ t: 'in Schale B, der Schale ohne Wasser', ok: 1 }, { t: 'in Schale A', fb: 'In A wächst die Kresse am besten.' }, { t: 'in Schale C', fb: 'In C wachsen gelbe, dünne Keimlinge.' }],
+      ui: Task.mc({ gate: sn('d3'), gateMsg: 'Schiebt zuerst den Regler unter dem Bild auf Tag 3.', opts: [{ t: 'in Schale B, der Schale ohne Wasser', ok: 1 }, { t: 'in Schale A', fb: 'In A wächst die Kresse am besten.' }, { t: 'in Schale C', fb: 'In C wachsen gelbe, dünne Keimlinge.' }],
         ok: 'Ohne Wasser keimt nichts: Das spricht für die <b>Hypothese</b>.' }) },
     { id: 'e1a', ref: 'Erkenntnisweg', pts: 5,
       q: 'So gehen Forschende vor. Bringt die Schritte in die richtige Reihenfolge.',
@@ -2634,7 +2641,7 @@ const COURSE = [
     { id: 'e1c', ref: 'Auswerten', pts: 3,
       q: 'Lasst drei Tage vergehen. Was zeigt der Vergleich von Schale A und Schale C?',
       scene: sc(Cress),
-      ui: withHint('Schale C steht im dunklen Karton, sonst ist alles wie bei A. Schaut nach, ob in C etwas wächst.', Task.mc({ gate: sn('d3'), gateMsg: 'Zuerst unter der Grafik auf Tag 3 schalten.', opts: [{ t: 'Zum Keimen ist kein Licht nötig.', ok: 1 }, { t: 'Ohne Licht keimt Kresse nicht.', fb: 'Schaut genau: Auch in C wachsen Keimlinge.' }, { t: 'Für Kresse ist Licht ganz unwichtig.', fb: 'Die Keimlinge in C bleiben gelb und dünn. Zum Weiterwachsen brauchen sie Licht.' }],
+      ui: withHint('Schale C steht im dunklen Karton, sonst ist alles wie bei A. Schaut nach, ob in C etwas wächst.', Task.mc({ gate: sn('d3'), gateMsg: 'Schiebt zuerst den Regler auf Tag 3.', opts: [{ t: 'Zum Keimen ist kein Licht nötig.', ok: 1 }, { t: 'Ohne Licht keimt Kresse nicht.', fb: 'Schaut genau: Auch in C wachsen Keimlinge.' }, { t: 'Für Kresse ist Licht ganz unwichtig.', fb: 'Die Keimlinge in C bleiben gelb und dünn. Zum Weiterwachsen brauchen sie Licht.' }],
         ok: 'Im Dunkeln keimt Kresse, bleibt aber gelb und dünn. Licht braucht erst der Keimling.' })) },
     { id: 'e1e2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Ein fairer Versuch ändert immer nur eine einzige Bedingung. Die Schale, in der alles stimmt, dient zum Vergleich: Sie ist der Kontrollversuch. Vergleicht Schale A mit Schale D. Worin unterscheiden sie sich?',
@@ -2697,9 +2704,9 @@ const COURSE = [
         { t: 'Aufbau aus Zellen', a: 1, fb: 'Papier besteht aus toten Fasern.' }, { t: 'Keimen im Boden', a: 1 }, { t: 'Farbe und Gewicht der echten Frucht', a: 1, fb: 'Das Modell ist größer und leichter gebaut.' }],
         ok: 'Jedes Modell vereinfacht. Es zeigt einen Teil der Wirklichkeit, nie alles.' })) },
     { id: 'e3e2', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Das Säulendiagramm zeigt, wie viele von 20 Kressesamen bei jeder Temperatur gekeimt sind. Wählt unter dem Diagramm 5 °C. Wie viele Samen keimten?',
+      q: 'Das Säulendiagramm zeigt, wie viele von 20 Kressesamen bei jeder Temperatur gekeimt sind. Stellt den Regler auf 5 °C. Wie viele Samen keimten?',
       scene: sc(Bars),
-      ui: Task.mc({ gate: sn('t5'), gateMsg: 'Wählt zuerst unter dem Diagramm 5 °C.', opts: [{ t: '2', ok: 1 }, { t: '5', fb: 'Die 5 ist die Temperatur. Die Zahl der Samen steht links an der Skala.' }, { t: '20', fb: 'So viele Samen wurden ausgesät.' }],
+      ui: Task.mc({ gate: sn('t5'), gateMsg: 'Stellt zuerst den Regler unter dem Diagramm auf 5 °C.', opts: [{ t: '2', ok: 1 }, { t: '5', fb: 'Die 5 ist die Temperatur. Die Zahl der Samen steht links an der Skala.' }, { t: '20', fb: 'So viele Samen wurden ausgesät.' }],
         ok: 'Die gelbe Linie führt von der Säule zur Skala: <b>2 Samen</b>.' }) },
     { id: 'e3e3', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Ein Anteil sagt, welcher Teil vom Ganzen gemeint ist: 10 von 20 Samen sind 10/20 = 0,5. Bei 25 °C keimten alle 20 von 20 Samen. Welcher Anteil ist das?',
@@ -2707,9 +2714,9 @@ const COURSE = [
       ui: Task.mc({ opts: [{ t: '1', ok: 1 }, { t: '0,2', fb: '20 von 20 ist das Ganze.' }, { t: '20', fb: 'Der Anteil ist die Zahl der gekeimten Samen geteilt durch 20.' }],
         ok: '20/20 = <b>1</b>: Alle Samen sind gekeimt.' }) },
     { id: 'e3c', ref: 'Ablesen', pts: 4,
-      q: 'Wählt 15 °C unter dem Diagramm. Wie viele Samen keimten, und welcher Anteil ist das?',
+      q: 'Stellt den Regler auf 15 °C. Wie viele Samen keimten, und welcher Anteil ist das?',
       scene: sc(Bars),
-      ui: withHint('Lest die Säule bei 15 °C an der Skala ab. Der Anteil ist diese Zahl geteilt durch 20.', Task.table({ gate: sn('t15'), gateMsg: 'Zuerst unter dem Diagramm 15 °C wählen.', list: [{ pre: 'Bei 15 °C keimten', a: 14, unit: 'von 20 Samen.' }, { pre: 'Als Dezimalzahl ist der Anteil', a: 0.7, unit: '' }],
+      ui: withHint('Lest die Säule bei 15 °C an der Skala ab. Der Anteil ist diese Zahl geteilt durch 20.', Task.table({ gate: sn('t15'), gateMsg: 'Stellt zuerst den Regler auf 15 °C.', list: [{ pre: 'Bei 15 °C keimten', a: 14, unit: 'von 20 Samen.' }, { pre: 'Als Dezimalzahl ist der Anteil', a: 0.7, unit: '' }],
         diag: v => v[1] === 14 || v[1] === 70 ? 'Rechnet 14 : 20.' : '',
         ok: '14 von 20 = 14/20 = 7/10 = 0,7. Sieben von zehn Samen keimten.' })) },
     { id: 'e3d', ref: 'Deuten', pts: 3,
