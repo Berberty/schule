@@ -780,7 +780,7 @@ body.at-start .top{display:none}
 .erk>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:.45rem;font-weight:700;font-size:.72rem;line-height:1;letter-spacing:.16em;text-transform:uppercase;color:var(--a);background:color-mix(in srgb,var(--a) 16%,transparent);border-radius:999px;padding:.35rem .7rem .35rem .55rem}
 .erk>summary::before{content:'';width:.5rem;height:.5rem;border-radius:50%;background:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 28%,transparent)}
 .erk>summary::-webkit-details-marker{display:none}
-.erk:not([open])>summary::after{content:' · Regler aufklappen';letter-spacing:.04em;text-transform:none;font-weight:600}
+.erk:not([open])>summary::after{content:' · aufklappen';letter-spacing:.04em;text-transform:none;font-weight:600}
 .erk>*+*,.erk-in>*+*{margin-top:.6rem}
 .erk .erk-t{margin:.55rem 0 0;line-height:1.5}
 .erk .erk-o{margin:.6rem 0 0;font-weight:600;line-height:1.65;background:color-mix(in srgb,var(--a) 11%,transparent);border-left:3px solid var(--a);border-radius:0 8px 8px 0;padding:.45rem .75rem}
@@ -844,6 +844,13 @@ body.at-start .top{display:none}
 .sc-ctrl~.sc-ctrl:not(.an):not(:has(input:disabled)),.erk-sl~.erk-sl:not(.an){display:none}
 .sc-ctrl.an,.erk-sl.an{animation:erk-an .5s}@keyframes erk-an{from{opacity:0;transform:translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){.sc-ctrl.an,.erk-sl.an{animation:none}}
+.mit-kn>input[type=range],.mit-kn output,.erk .mit-kn .erk-v,.erk .mit-kn>input[type=range]{display:none}
+.kn-r{display:flex;flex-wrap:wrap;gap:.35rem;width:100%;margin-top:.15rem}
+.kn-b{flex:1 1 2rem;min-width:2rem;min-height:2.6rem;padding:.25rem .4rem;border:1.5px solid #3a4a80;border-radius:.6rem;background:#16213f;color:var(--bench-ink);font:700 1rem/1.15 var(--f-body);font-variant-numeric:tabular-nums;cursor:pointer}
+.kn-b:hover:not(:disabled){border-color:#ffc52e}.kn-b[aria-pressed=true]{background:#ffc52e;border-color:#ffc52e;color:#0d1630}.kn-b:focus-visible{outline:3px solid #7fb0ff;outline-offset:2px}.kn-b:disabled{cursor:default}.kn-b:disabled:not([aria-pressed=true]){opacity:.45}
+.erk .mit-kn .kn-r{grid-column:2/-1;margin-top:0}.erk .mit-kn .kn-b{min-height:2.4rem;font-size:.95rem}.erk .mit-kn .kn-b[aria-pressed=true]{background:var(--a);border-color:var(--a);color:#fff}
+@media (min-width:760px){.erk .mit-kn .kn-r{grid-column:1/-1}}
+.kn-r.viel{gap:.25rem}.kn-r.viel .kn-b{padding:.25rem .15rem}.erk .kn-viel .kn-r{grid-column:1/-1}
 </style>
 </head>
 <body><div class="npm-zeile npm-start"><a class="npm-l" href="impressum.html">Impressum</a><a class="npm-l" href="datenschutz.html">Datenschutz</a></div>
@@ -1045,15 +1052,33 @@ function panels(ctx, defs, cols = 2) {
 /* Regler unter der Tafel */
 function slider(ctx, o) {
   if (!ctx.ctrls) { ctx.ctrls = el('div', { class: 'sc-ctrls' }); ctx.sceneEl.append(ctx.ctrls); }
-  const id = 'rg-' + (++slider.n), out = el('output', { for: id });
-  const inp = el('input', { type: 'range', id, min: o.min, max: o.max, step: o.step || 1, value: o.value });
-  const show = () => { const v = +inp.value; out.innerHTML = o.fmt ? o.fmt(v) : dn(v); };
-  inp.addEventListener('input', () => { show(); o.on && o.on(+inp.value); });
+  const id = 'rg-' + (++slider.n), out = el('output', { for: id }), st = +o.step || 1, mn = +o.min;
+  const inp = el('input', { type: 'range', id, min: o.min, max: o.max, step: st, value: o.value });
+  const wv = () => +(mn + Math.round((+inp.value - mn) / st) * st).toFixed(6), txt = v => o.fmt ? o.fmt(v) : dn(v);
+  let alt = wv();
+  const show = () => { out.innerHTML = txt(wv()); inp._kn && inp._kn(); };
+  inp.addEventListener('input', () => { const v = wv(); show(); if (v !== alt) { alt = v; o.on && o.on(v); } });
   ctx.ctrls.append(el('div', { class: 'sc-ctrl' }, el('label', { for: id }, el('span', { html: o.label }), out), inp));
-  show();
-  const r = { inp, get v() { return +inp.value; }, set(v) { inp.value = v; show(); o.on && o.on(+inp.value); }, lock() { inp.disabled = true; } };
+  wahl(inp, wv, txt, o.label); show();
+  const r = { inp, get v() { return wv(); }, set(v) { inp.value = v; alt = wv(); show(); o.on && o.on(alt); }, lock() { inp.disabled = true; } };
   (ctx.sliders = ctx.sliders || []).push(r);
   return r;
+}
+/* Wenige Werte: Knöpfe statt Schieberegler. Viele Werte: Der Regler gleitet mit und rastet erst beim Loslassen ein (Norbert 23.12.2026) */
+function wahl(inp, wv, txt, label) {
+  const mn = +inp.min, mx = +inp.max, st = +inp.step || 1, n = Math.round((mx - mn) / st) + 1;
+  const T = n > 7 ? [] : [...Array(n)].map((_, i) => String(txt(+(mn + i * st).toFixed(6)))), L = T.map(t => t.replace(/<[^>]+>/g, '').trim().length);
+  if (n > 7 || L.some(l => !l) || L.reduce((x, y) => x + y, 0) > 34 || (n > 3 && Math.max(...L) > 6)) {
+    inp.step = 'any';
+    inp.addEventListener('change', () => { inp.value = wv(); });
+    inp.addEventListener('keydown', e => { const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 3, PageDown: -3 }[e.key]; if (!k) return; e.preventDefault(); inp.value = Math.min(mx, Math.max(mn, wv() + k * st)); inp.dispatchEvent(new Event('input', { bubbles: true })); });
+    return;
+  }
+  const row = el('div', { class: 'kn-r' + (n > 5 ? ' viel' : ''), role: 'group', 'aria-label': String(label).replace(/<[^>]+>/g, '') }), B = [];
+  for (let i = 0; i < n; i++) { const v = +(mn + i * st).toFixed(6), b = el('button', { class: 'kn-b', type: 'button', html: T[i] }); b.addEventListener('click', () => { if (inp.disabled) return; inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); }); B.push([b, v]); row.append(b); }
+  inp._kn = () => { const w = wv(); B.forEach(([b, v]) => { b.setAttribute('aria-pressed', v === w ? 'true' : 'false'); b.disabled = inp.disabled; }); };
+  new MutationObserver(inp._kn).observe(inp, { attributes: true, attributeFilter: ['disabled'] });
+  inp.after(row); inp.parentNode.classList.add('mit-kn', ...(n > 5 ? ['kn-viel'] : [])); inp._kn();
 }
 slider.n = 0;
 function readout(ctx, html) { const r = el('div', { class: 'sc-read', html }); ctx.sceneEl.append(r); return r; }
@@ -1767,6 +1792,8 @@ const ERK = (() => {
     c: (x, y, r, c = 'y', st = 'stroke:#0d1630;stroke-width:1.5') => { const e = sv('circle', { cx: x, cy: y, r, style: `fill:${F(c)};${st}` }); g.append(e); return e; },
     p: (d, c = 'y', st = '', o = 1) => { const e = sv('path', { d, style: `fill:${F(c)};fill-opacity:${o};${st}` }); g.append(e); return e; },
     pf: (x1, y, x2, c = 'y', w = 3) => { const s = Math.sign(x2 - x1); if (!s) return; LN(g, x1, y, x2 - 5 * s, y, F(c), w); g.append(sv('path', { d: `M${x2} ${y}l${-9 * s} -5.5v11Z`, style: `fill:${F(c)}` })); },
+    /* Flaeche zwischen f und u (Grundlinie) von a bis b im Koordinatensystem K */
+    fl: (K, f, a, b, c = 'y', o = .5, u = () => 0) => { if (b - a < 1e-9) return; const N = 60, q = (h, i) => { const x = a + (b - a) * i / N; return K.X(x).toFixed(1) + ' ' + K.Y(h(x)).toFixed(1); }, L = []; for (let i = 0; i <= N; i++) L.push(q(f, i)); for (let i = N; i >= 0; i--) L.push(q(u, i)); g.append(sv('path', { d: 'M' + L.join('L') + 'Z', style: `fill:${F(c)};fill-opacity:${o}` })); },
     /* Zahlenstrahl, gibt die Umrechnung Zahl -> x zurueck */
     zs: ({ a, b, y = 100, x0 = 24, x1 = 396, s = 1, lab = s, fmt = mi }) => { const X = v => x0 + (v - a) / (b - a) * (x1 - x0); LN(g, x0 - 8, y, x1 + 8, y, COL.i, 1.8); for (let k = 0; a + k * s <= b + 1e-9; k++) { const v = a + k * s, L = Math.abs(v / lab - Math.round(v / lab)) < 1e-6; LN(g, X(v), y - (L ? 8 : 4), X(v), y + (L ? 8 : 4), COL.i, L ? 1.8 : 1); if (L) tx(g, X(v), y + 25, fmt(+v.toFixed(6)), 'dim sm'); } return X; },
     /* Kaestchenfeld nx mal ny, farbe(i,j) von links oben */
@@ -1792,6 +1819,17 @@ const ERK = (() => {
       const t = el('div', { class: 'erk-tab erk-m' }), R = o.z.map(h => { const d = el('div', { class: 'erk-r', html: h }); t.append(d); return d; }); ctx.sceneEl.append(t); const e = { v: o.start || 1 };
       const zeig = v => { e.v = v; R.forEach((d, i) => { d.classList.toggle('zu', i >= v); d.classList.toggle('neu', i === v - 1); }); };
       e.sl = regler(ctx, [o.r || 'Zeilen zeigen', 1, o.z.length, e.v], zeig); zeig(e.v); return e;
+    },
+    /* Netz falten: B = Liste [Name, Farbe, Elternindex, Seite r|l|o|u], Regler 0 bis 100 % */
+    falten(ctx, B, o) {
+      const pl = (a, b, k = 1) => a.map((v, i) => v + k * b[i]), kz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], q = o.q || 44;
+      return this.bild(ctx, { h: o.h, l: o.l, r: ['falten', 0, 100, 0, 10, v => v + ' %'], lese: o.lese, m: (w, D) => {
+        const t = w / 100 * Math.PI / 2, c = Math.cos(t), s = Math.sin(t), M = [], dreh = p => { const f = w / 100, a = -.5 * f, b = -.45 * f; const [x, y, z] = p, x1 = x * Math.cos(a) - z * Math.sin(a), z1 = x * Math.sin(a) + z * Math.cos(a); return [x1, y * Math.cos(b) + z1 * -Math.sin(b), y * Math.sin(b) + z1 * Math.cos(b)]; };
+        B.forEach(([n, f, e, d], i) => { if (e == null) { M[i] = { O: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0] }; return; } const P = M[e], n0 = kz(P.u, P.v), mix = (a, vz) => a.map((x, k) => c * x + vz * s * n0[k]);
+          M[i] = d === 'r' ? { O: pl(P.O, P.u), u: mix(P.u, 1), v: P.v } : d === 'u' ? { O: pl(P.O, P.v), u: P.u, v: mix(P.v, 1) } : d === 'l' ? { u: mix(P.u, -1), v: P.v } : { u: P.u, v: mix(P.v, -1) }; if (d === 'l') M[i].O = pl(P.O, M[i].u, -1); if (d === 'o') M[i].O = pl(P.O, M[i].v, -1); });
+        const F = M.map((m, i) => { const E = [m.O, pl(m.O, m.u), pl(pl(m.O, m.u), m.v), pl(m.O, m.v)].map(dreh); return { i, E, z: E.reduce((a, p) => a + p[2], 0) }; }), al = F.flatMap(f => f.E), mm = k => (Math.min(...al.map(p => p[k])) + Math.max(...al.map(p => p[k]))) / 2, x0 = mm(0), y0 = mm(1), g = q * (1 + .75 * w / 100);
+        F.sort((a, b) => a.z - b.z).forEach(f => { const E = f.E.map(p => [210 + (p[0] - x0) * g, o.h / 2 + (p[1] - y0) * g]), A = Math.abs((E[1][0] - E[0][0]) * (E[3][1] - E[0][1]) - (E[1][1] - E[0][1]) * (E[3][0] - E[0][0])); D.p('M' + E.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z', B[f.i][1], 'stroke:#0d1630;stroke-width:2;stroke-linejoin:round', .93); if (A > .38 * g * g && B[f.i][0]) D.t((E[0][0] + E[2][0]) / 2, (E[0][1] + E[2][1]) / 2 + 7, B[f.i][0], 'ink big'); });
+      } });
     },
     /* Aufgabe „stelle ein“: Zielwert, Hinweis bei zu klein und zu gross */
     ziel: (z, zuKlein, zuGross, ok) => Task.goal({ check: c => Math.abs(c.scene.v - z) < 1e-6, diag: c => c.scene.v < z ? zuKlein : zuGross, solve: c => c.scene.sl.set(z), ok }),
@@ -2046,7 +2084,7 @@ const COURSE = [
       },
       {
         id: 'c4', pts: 2,
-        q: `Verschiebe ${Z('<i>d</i>')}, bis die gestrichelte Parabel ${Z(P('(<i>x</i> − <i>d</i>)', 2) + ' − 4')} auf dem Graphen von ${Z(P('<i>x</i>', 2) + ' − 6<i>x</i> + 5')} liegt. Ergänze dann die Rechnung.`,
+        q: `Verändere ${Z('<i>d</i>')}, bis die gestrichelte Parabel ${Z(P('(<i>x</i> − <i>d</i>)', 2) + ' − 4')} auf dem Graphen von ${Z(P('<i>x</i>', 2) + ' − 6<i>x</i> + 5')} liegt. Ergänze dann die Rechnung.`,
         scene: ctx => ERK.graph(ctx, { ks: { x: [-2, 7], y: [-5, 6], u: 23, label: 'Feste Parabel und eine waagrecht verschiebbare Parabel' }, k: [[x => x * x - 6 * x + 5]], r: [Z('<i>d</i>'), 0, 5, 0], m: (d, K, D, k) => { k(x => (x - d) ** 2 - 4, d === 3 ? 'g' : 'b', 3, '8 7'); D.c(K.X(d), K.Y(-4), 6, d === 3 ? 'g' : 'b'); }, lese: d => Z(P(`(<i>x</i> − ${d})`, 2) + ` − 4 = ${P('<i>x</i>', 2)}${d ? ` − ${2 * d}<i>x</i>` : ''} ${d * d - 4 < 0 ? '− ' + (4 - d * d) : '+ ' + (d * d - 4)}`) }),
         ui: Task.slots({ formula: true, html: `${Z(P('<i>x</i>', 2) + ' − 6<i>x</i> + 9 − 9 + 5')}<br>${Z('= (<i>x</i> −')} [[0]] ${Z(')<sup>2</sup> −')} [[1]]`, chips: [C(3), C(4), C(6), C(9), C(5), C(14)], want: ['3', '4'],
           ok: `${Z(P('<i>x</i>', 2) + ' − 6<i>x</i> + 9 = ' + P('(<i>x</i> − 3)', 2))} nach der zweiten binomischen Formel. Es bleibt ${Z('−9 + 5 = −4')}. Scheitel S(3 | −4). Ergänzt wird das Quadrat der halben Zahl vor ${Z('<i>x</i>')}.` })
@@ -2079,7 +2117,7 @@ const COURSE = [
       },
       {
         id: 'd2', pts: 2,
-        q: `Ein Produkt ist null, wenn ein Faktor null ist. Verschiebe ${Z('<i>x</i>')} und finde beide Lösungen von ${Z('<i>x</i> · (<i>x</i> − 4) = 0')}.`,
+        q: `Ein Produkt ist null, wenn ein Faktor null ist. Verändere ${Z('<i>x</i>')} und finde beide Lösungen von ${Z('<i>x</i> · (<i>x</i> − 4) = 0')}.`,
         scene: ctx => ERK.bild(ctx, { h: 112, l: 'Zwei Faktoren x und x minus 4 und ihr Produkt', r: [Z('<i>x</i>'), -2, 6, 2], m: (x, D) => { [[70, 'x', x], [200, 'x − 4', x - 4], [350, 'Produkt', x * (x - 4) || 0]].forEach(([X, n, z], i) => { D.r(X - 44, 44, 88, 48, z === 0 ? 'g' : i < 2 ? 'y' : 'b', .9); D.t(X, 76, z, 'ink big'); D.t(X, 32, n, 'sm'); }); D.t(135, 74, '·', 'big'); D.t(275, 74, '=', 'big'); } }),
         ui: Task.slots({ anyorder: [[0, 1]], formula: true, html: `${Z('<i>x</i> · (<i>x</i> − 4) = 0')} &nbsp; ${Z('<i>x</i><sub>1</sub> =')} [[0]] &nbsp; ${Z('<i>x</i><sub>2</sub> =')} [[1]]`, chips: [C(0), C(4), C(-4), C(2), C(1)], want: ['0', '4'],
           ok: `Ein Produkt ist genau dann null, wenn einer der Faktoren null ist: ${Z('<i>x</i> = 0')} oder ${Z('<i>x</i> − 4 = 0')}. Wer stattdessen durch ${Z('<i>x</i>')} teilt, verliert die Lösung 0.` })
@@ -2343,7 +2381,7 @@ const COURSE = [
       },
       {
         id: 'h4', pts: 2,
-        q: `Welcher Exponent gehört zu ${Z(W(16))}? Verschiebe ihn und beobachte ${Z('16<sup><i>r</i></sup>')}. Ordne danach zu.`,
+        q: `Welcher Exponent gehört zu ${Z(W(16))}? Verändere ihn und beobachte ${Z('16<sup><i>r</i></sup>')}. Ordne danach zu.`,
         scene: ctx => ERK.bild(ctx, { h: 178, l: 'Säulen für 16 hoch r mit Exponenten von 0 bis 1', r: [Z('<i>r</i>'), 0, 4, 0, 1, v => ['0', '1/4', '1/2', '3/4', '1'][v]], m: (v, D) => { D.l(40, 146, 380, 146); for (let i = 0; i <= 4; i++) { const w = 2 ** i, x = 70 + i * 70; if (i <= v) { D.r(x - 20, 146 - w * 7, 40, w * 7, i === 2 ? 'g' : 'y', .9); D.t(x, 138 - w * 7, w, ''); } D.t(x, 168, ['0', '¼', '½', '¾', '1'][i], 'dim sm'); } }, lese: v => v === 2 ? Z(`4 · 4 = 16, also ist 4 = ${W(16)}`) : v === 1 ? Z('2 · 2 · 2 · 2 = 16') : v === 3 ? Z('8 = 2 · 2 · 2') : v ? Z('16<sup>1</sup> = 16') : Z('16<sup>0</sup> = 1') }),
         ui: Task.match({ pairs: [[Z('<i>x</i><sup>1/2</sup>'), Z(W('<i>x</i>'))], [Z('<i>x</i><sup>1/3</sup>'), Z(WN(3, '<i>x</i>'))], [Z('<i>x</i><sup>2/3</sup>'), Z(WN(3, P('<i>x</i>', 2)))], [Z('<i>x</i><sup>−1/2</sup>'), ZF([1, W('<i>x</i>')])]],
           ok: `${Z('<i>x</i><sup><i>m</i>/<i>n</i></sup> = ' + WN('<i>n</i>', P('<i>x</i>', '<i>m</i>')))}: Der Nenner des Exponenten ist der Wurzelexponent, der Zähler die Hochzahl. Die Potenzgesetze gelten unverändert weiter, deshalb ist diese Schreibweise so praktisch.` })
@@ -2369,21 +2407,26 @@ const COURSE = [
     steps: [
       {
         id: 'i1', pts: 2,
-        q: 'Aus Klasse 7 kennst du rechtwinklige Dreiecke. Über den drei Seiten eines rechtwinkligen Dreiecks stehen Quadrate. Verändere die Katheten und zähle die Kästchen. Im gelben Quadrat ergeben je zwei Dreiecke ein Rechteck. Stelle das Dreieck so ein, dass das gelbe Quadrat über der Hypotenuse 25 Kästchen hat.',
-        scene: ctx => { const s = board(ctx, 420, 240, 'Rechtwinkliges Dreieck mit Quadraten über allen drei Seiten, jedes Quadrat in Kästchen geteilt'), g = sv('g'), v = { a: 2, b: 2 }; s.append(g); const rd = readout(ctx, ''); const upd = () => { g.innerHTML = ''; const a = v.a, b = v.b, u = Math.min(26, 400 / (2 * a + b), 222 / (a + 2 * b)), O = [210 - u * b / 2, 120 + u * a / 2], P = (x, y) => [O[0] + x * u, O[1] - y * u],   /* Figur füllt die Tafel, damit die Kästchen groß genug zum Zählen sind */
-          A = P(b, 0), B = P(0, a), C = P(a, a + b), E = P(a + b, b);
-          /* Kästchen zum Nachzählen: dünne Linien im Abstand einer Einheit; im schrägen gelben Quadrat das Gitter des Blatts, dazu kräftiger die vier Dreiecke und das Quadrat in der Mitte */
-          const li = (z, p, q, w) => z.append(sv('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: '#0a1228', 'stroke-width': w || 1, 'stroke-opacity': w ? .95 : .6, 'stroke-linecap': 'round' }));
-          poly(g, [O, A, P(b, -b), P(0, -b)], 'shp on2'); poly(g, [O, B, P(-a, a), P(-a, 0)], 'shp on3'); poly(g, [A, B, C, E], 'shp on');
-          for (let k = 1; k < b; k++) { li(g, P(k, 0), P(k, -b)); li(g, P(0, -k), P(b, -k)); }
-          for (let k = 1; k < a; k++) { li(g, P(-k, 0), P(-k, a)); li(g, P(-a, k), P(0, k)); }
-          const cp = sv('clipPath', { id: 'py-gelb' }); cp.append(sv('polygon', { points: [A, B, C, E].map(q => q.join(',')).join(' ') })); const gg = sv('g', { 'clip-path': 'url(#py-gelb)' }); g.append(cp, gg);
-          for (let k = 1; k < a + b; k++) { li(gg, P(k, 0), P(k, a + b)); li(gg, P(0, k), P(a + b, k)); }
-          [[A, P(b, a), B], [B, P(a, a), C], [C, P(a, b), E], [E, P(b, b), A]].forEach(t => { li(g, t[0], t[1], 1.8); li(g, t[1], t[2], 1.8); });
-          poly(g, [O, A, B], 'shp');
-          const m = (a - b) * (a - b), d = 2 * a * b; rd.innerHTML = `grün <b>${a * a}</b> + blau <b>${b * b}</b> = <b>${a * a + b * b}</b><br><span style="white-space:nowrap">gelb: ${m ? `Mitte <b>${m}</b> + ` : ''}vier Dreiecke <b>${d}</b> = <b>${m + d}</b></span>`; }; ctx.s1 = slider(ctx, { label: 'Kathete a', min: 1, max: 5, value: 2, on: x => { v.a = x; upd(); } }); ctx.s2 = slider(ctx, { label: 'Kathete b', min: 1, max: 5, value: 2, on: x => { v.b = x; upd(); } }); upd(); return { s, v }; },
+        q: 'Aus Klasse 7 kennst du rechtwinklige Dreiecke. Stelle das Dreieck so ein, dass das gelbe Quadrat über der Hypotenuse 25 Kästchen hat. Zum Zählen legst du zwei Dreiecke um.',
+        scene: ctx => { const s = board(ctx, 420, 240, 'Rechtwinkliges Dreieck mit Quadraten über allen drei Seiten. Zwei Dreiecke des gelben Quadrats lassen sich umlegen, dann besteht es aus ganzen Kästchen.'), g = sv('g'), v = { a: 2, b: 2, t: 0, um: false }; s.append(g); const rd = readout(ctx, ''); let lauf = 0;
+    const upd = () => { g.replaceChildren(); const { a, b, t } = v, u = Math.min(32, 400 / (2 * a + b), 222 / (a + 2 * b)), O = [210 - u * b / 2, 120 + u * a / 2], P = (x, y) => [O[0] + x * u, O[1] - y * u];
+      const li = (z, p, q, w, c = '#0a1228') => z.append(sv('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: c, 'stroke-width': w || 1, 'stroke-opacity': w ? .95 : .6, 'stroke-linecap': 'round' }));
+      poly(g, [P(0, 0), P(b, 0), P(b, -b), P(0, -b)], 'shp on2'); poly(g, [P(0, 0), P(0, a), P(-a, a), P(-a, 0)], 'shp on3');
+      for (let k = 1; k < b; k++) { li(g, P(k, 0), P(k, -b)); li(g, P(0, -k), P(b, -k)); } for (let k = 1; k < a; k++) { li(g, P(-k, 0), P(-k, a)); li(g, P(-a, k), P(0, k)); }
+      /* gelbes Quadrat: Mitte, zwei liegende und zwei bewegliche Dreiecke, jedes mit dem Gitter des Blatts */
+      const teil = (E, dx, dy, n) => { const z = sv('g', { transform: `translate(${dx * u * t} ${-dy * u * t})` }), id = 'py-t' + n, cp = sv('clipPath', { id }), pt = E.map(q => q.map(w => w.toFixed(2)).join(',')).join(' '); cp.append(sv('polygon', { points: pt })); z.append(sv('polygon', { points: pt, style: `fill:#ffc42e;fill-opacity:${t === 1 ? .9 : n > 2 ? .95 : .8}` }), cp); const gg = sv('g', { 'clip-path': `url(#${id})` }); for (let k = 0; k <= a + b; k++) { li(gg, P(k, 0), P(k, a + b), 1.1); li(gg, P(0, k), P(a + b, k), 1.1); } z.append(gg); if (t < 1) z.append(sv('polygon', { points: pt, style: `fill:none;stroke:${n > 2 ? '#fff' : '#0a1228'};stroke-width:${n > 2 ? 2.4 : 1.8};stroke-linejoin:round` })); g.append(z); };
+      if (a !== b) teil([P(b, a), P(a, a), P(a, b), P(b, b)], 0, 0, 0);
+      teil([P(0, a), P(a, a), P(a, a + b)], 0, 0, 1); teil([P(a, a + b), P(a, b), P(a + b, b)], 0, 0, 2);
+      teil([P(b, 0), P(b, a), P(0, a)], a, b, 3); teil([P(a + b, b), P(b, b), P(b, 0)], -b, a, 4);
+      if (t > 0) g.append(sv('polygon', { points: [P(b, 0), P(0, a), P(a, a + b), P(a + b, b)].map(q => q.join(',')).join(' '), style: 'fill:none;stroke:#ffc42e;stroke-width:1.8;stroke-dasharray:6 5' }));
+      if (t === 1) { const r = (x, y, n, c) => g.append(sv('polygon', { points: [P(x, y), P(x + n, y), P(x + n, y + n), P(x, y + n)].map(q => q.join(',')).join(' '), style: `fill:none;stroke:${c};stroke-width:3.6;stroke-linejoin:round` })); r(b, b, a, '#4fd494'); r(0, a, b, '#7fb0ff'); }
+      poly(g, [P(0, 0), P(b, 0), P(0, a)], 'shp');
+      rd.innerHTML = `grün <b>${a * a}</b> + blau <b>${b * b}</b> = <b>${a * a + b * b}</b><br>${v.um ? `gelb: ganze Kästchen, zähle nach: <b>${a * a + b * b}</b>` : 'gelb: Lege um, dann kannst du zählen.'}`; };
+    ctx.s1 = slider(ctx, { label: 'Kathete a', min: 1, max: 5, value: 2, on: x => { v.a = x; upd(); } }); ctx.s2 = slider(ctx, { label: 'Kathete b', min: 1, max: 5, value: 2, on: x => { v.b = x; upd(); } });
+    const kn = sbtn(ctx, 'Zwei Dreiecke umlegen', () => { v.um = !v.um; kn.textContent = v.um ? 'Zurücklegen' : 'Zwei Dreiecke umlegen'; const von = v.t, zu = v.um ? 1 : 0, n = ++lauf, t0 = performance.now(); if (matchMedia('(prefers-reduced-motion:reduce)').matches) { v.t = zu; upd(); return; } const f = z => { if (n !== lauf) return; const q = Math.min(1, Math.max(0, z - t0) / 900); v.t = von + (zu - von) * (q < .5 ? 2 * q * q : 1 - (2 - 2 * q) ** 2 / 2); if (q === 1) v.t = zu; upd(); if (q < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    ctx.ctrls.before(ctx.row); upd(); return { s, v }; },
         ui: Task.goal({ check: ctx => { const v = ctx.scene.v; return v.a * v.a + v.b * v.b === 25; }, diag: ctx => { const v = ctx.scene.v; return `Das gelbe Quadrat hat jetzt ${v.a * v.a + v.b * v.b} Kästchen. Gesucht sind zwei Quadratzahlen mit der Summe 25.`; }, solve: ctx => { ctx.s1.set(3); ctx.s2.set(4); },
-          ok: `${Z('9 + 16 = 25')}: Katheten 3 und 4, Hypotenuse 5. In jedem rechtwinkligen Dreieck gilt ${Z(P('<i>a</i>', 2) + ' + ' + P('<i>b</i>', 2) + ' = ' + P('<i>c</i>', 2))}. Die Quadrate über den Katheten sind zusammen so groß wie das Quadrat über der Hypotenuse.` })
+          ok: `${Z('9 + 16 = 25')}: Katheten 3 und 4, Hypotenuse 5. In jedem rechtwinkligen Dreieck gilt ${Z(P('<i>a</i>', 2) + ' + ' + P('<i>b</i>', 2) + ' = ' + P('<i>c</i>', 2))}. Umgelegt besteht das gelbe Quadrat genau aus dem grünen und dem blauen.` })
       },
       {
         id: 'i11', pts: 1, ein: 1,
@@ -3078,20 +3121,21 @@ function exBox(ctx, x) {
   try { x.b(w, ctx); } catch (e) { console.error(e); }
   ctx.ui.append(d);
   const note = ctx.note, fin = ctx.finish;
-  ctx.note = (k, h) => { if (k === 'no' && !ctx.over) { d.open = true; h += ' Probiere es oben mit dem Regler aus.'; } note(k, h); };
+  ctx.note = (k, h) => { if (k === 'no' && !ctx.over) { d.open = true; h += ' Probiere es oben aus.'; } note(k, h); };
   ctx.finish = (...a) => { fin(...a); d.open = false; };
   if (ctx.locked) d.open = false;
   /* Handy: Das Bild bleibt immer sichtbar (Norbert 12.12.: „Ohne Graph ist das undurchsichtig“). Ist die Aufgabe länger als der Bildschirm, wird gescrollt. */
 }
 function exSl(d, label, vals, start, fmt, on) {
   const rng = el('input', { type: 'range', min: 0, max: vals.length - 1, step: 1, value: Math.max(0, vals.indexOf(start)), 'aria-label': label.replace(/<[^>]+>/g, '') });
-  const out = el('b', { class: 'erk-v' }); out.innerHTML = fmt(vals[+rng.value]);
+  const wv = () => Math.round(+rng.value), out = el('b', { class: 'erk-v' }); out.innerHTML = fmt(vals[wv()]);
   /* --p: gefüllter Teil der Reglerbahn */
   const fill = () => rng.style.setProperty('--p', (vals.length > 1 ? +rng.value / (vals.length - 1) * 100 : 0) + '%'); fill();
-  const upd = () => { const v = vals[+rng.value]; out.innerHTML = fmt(v); fill(); on(v); };
-  rng.addEventListener('input', upd);
+  const upd = () => { const v = vals[wv()]; out.innerHTML = fmt(v); fill(); rng._kn && rng._kn(); on(v); };
+  rng.addEventListener('input', upd); rng.addEventListener('change', fill);
   exPut(d, el('label', { class: 'erk-sl' }, el('span', { class: 'erk-l', html: label }), out, rng));
-  return { upd, get: () => vals[+rng.value] };
+  wahl(rng, wv, i => fmt(vals[i]), label);
+  return { upd, get: () => vals[wv()] };
 }
 function exPick(d, opts, on, sel = 0) {
   const row = el('div', { class: 'erk-pick', role: 'group' });
