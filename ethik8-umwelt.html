@@ -3243,6 +3243,84 @@ function ppSzene(s) {
 const ppBoard = board;
 board = function (ctx, w, h, label) { const s = ppBoard(ctx, w, h, label); Promise.resolve().then(() => ppSzene(s)); return s; };
 
+/* HAND – anatomische Hand für Scherenschnitt- und Papierfiguren (eigene Konstruktion, Religion-Chat 23.12.2026, von Norbert freigegeben).
+   Handteller, Daumenballen, vier Finger aus je drei Gliedern, Daumen mit nach außen gebogenem Endglied.
+   Grundlage: Handgelenk im Ursprung, Finger nach +x, Daumen auf der Seite −y. Eine Quelle für SVG und Canvas, ohne Abhängigkeiten.
+
+   Haltung:  offen: 0 locker gekrümmt … 1 geöffnet … 1.5 gespreizt (stufenlos, also auch bewegt)
+             zu: true  geschlossen, hält etwas (Stab, Seil, Krug, andere Hand)
+   Lage:     x, y Handgelenk · winkel in Grad = Richtung des Unterarms · laenge vom Handgelenk zur Fingerspitze (bei zu: gleicher Maßstab)
+             spiegel: true  Daumen auf der anderen Seite
+   Farben:   farbe Fläche · fuge feine Linien zwischen den Fingern der geschlossenen Hand (nur bei zu)
+
+   HAND.svg({ x, y, winkel, laenge, offen, zu, spiegel, farbe, fuge })  → Zeichenkette <g>…</g>
+   HAND.canvas(ctx, { … dieselben Angaben … })
+   HAND.pfade(offen, zu)  → { flaeche, fugen }  nur die Pfade, in Grundmaßen (Länge HAND.L) */
+const HAND = (() => {
+  const L = 31, mix = (a, b, t) => a + (b - a) * t, z = v => +v.toFixed(2);
+  /* je Finger: Grundgelenk x, y · Gliederlängen · Winkel locker · Winkel offen */
+  const FI = [
+    [13.4, -4.5, [6.6, 4.7, 3.6], [.12, .3, .44], [-.24, -.17, -.1]],
+    [14.4, -1.4, [7.4, 5.3, 3.9], [.13, .35, .52], [-.05, -.02, .03]],
+    [13.7, 1.8, [6.8, 4.9, 3.6], [.15, .42, .64], [.13, .17, .23]],
+    [12, 4.6, [5.1, 3.5, 2.9], [.2, .54, .82], [.36, .4, .47]]];
+  function glied(x1, y1, r1, x2, y2, r2) {
+    const a = Math.atan2(y2 - y1, x2 - x1), s = Math.sin(a), c = Math.cos(a);
+    return `M${z(x1 - s * r1)} ${z(y1 + c * r1)}A${z(r1)} ${z(r1)} 0 0 1 ${z(x1 + s * r1)} ${z(y1 - c * r1)}L${z(x2 + s * r2)} ${z(y2 - c * r2)}A${z(r2)} ${z(r2)} 0 0 1 ${z(x2 - s * r2)} ${z(y2 + c * r2)}Z`;
+  }
+  function kette(x, y, len, win, r0, r1) {
+    let d = ''; const n = len.length;
+    for (let i = 0; i < n; i++) {
+      const X = x + Math.cos(win[i]) * len[i], Y = y + Math.sin(win[i]) * len[i];
+      d += glied(x, y, mix(r0, r1, i / n), X, Y, mix(r0, r1, (i + 1) / n)); x = X; y = Y;
+    }
+    return d;
+  }
+  const kreis = (x, y, r) => `M${z(x - r)} ${y}A${r} ${r} 0 0 1 ${z(x + r)} ${y}A${r} ${r} 0 0 1 ${z(x - r)} ${y}Z`;
+  function pfade(offen = 0, zu = false) {
+    let d = `M-7 -3.7C-3 -3.8 -1 -4.8 2 -6C6 -7.4 10 -7 13.6 -6.6L${zu ? 12 : 15.4} 0L12.4 6.6C8 7.4 3 6.2 0 4.6C-3 3.7 -5 3.7 -7 3.7Z`;
+    if (zu) {
+      for (const [x, y, r] of [[12.6, -4, 3.3], [13.8, -.8, 3.4], [13.3, 2.5, 3.2], [11.6, 5.2, 2.8]]) d += kreis(x, y, r);
+      d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 3.1, 2);
+      return { flaeche: d, fugen: [-2.4, .9, 4].map(y => `M${z(16.2 - Math.abs(y) * .35)} ${y}L9.6 ${z(y * .9)}`).join('') };
+    }
+    const o = Math.max(0, Math.min(1.5, offen)), e = Math.min(1, o), w = Math.max(0, o - 1);
+    FI.forEach(([x, y, len, a, b], k) => {
+      const s = w * (k - 1.35) * .16;
+      d += kette(x, y, len, a.map((v, m) => mix(v, b[m], e) + s), k === 3 ? 2.1 : 2.4, k === 3 ? 1.35 : 1.55);
+    });
+    const s = w * .3;
+    d += kette(2.7, -1.9, [4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], 3.9, 1.65);
+    return { flaeche: d, fugen: '' };
+  }
+  const V = { x: 0, y: 0, winkel: 0, laenge: 27, offen: 0, zu: false, spiegel: false, farbe: '#1a1430', fuge: 'rgba(255,240,214,.4)' };
+  function svg(o) {
+    const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
+    return `<g transform="translate(${z(q.x)} ${z(q.y)}) rotate(${z(q.winkel)}) scale(${+k.toFixed(4)} ${+(q.spiegel ? -k : k).toFixed(4)})"><path d="${p.flaeche}" fill="${q.farbe}"/>` +
+      (p.fugen ? `<path d="${p.fugen}" fill="none" stroke="${q.fuge}" stroke-width=".8" stroke-linecap="round"/>` : '') + '</g>';
+  }
+  function canvas(c, o) {
+    const q = { ...V, ...o }, p = pfade(q.offen, q.zu), k = q.laenge / L;
+    c.save(); c.translate(q.x, q.y); c.rotate(q.winkel * Math.PI / 180); c.scale(k, q.spiegel ? -k : k);
+    c.fillStyle = q.farbe; c.fill(new Path2D(p.flaeche));
+    if (p.fugen) { c.strokeStyle = q.fuge; c.lineWidth = .8; c.lineCap = 'round'; c.stroke(new Path2D(p.fugen)); }
+    c.restore();
+  }
+  return { L, pfade, svg, canvas };
+})();
+if (typeof module !== 'undefined') module.exports = HAND;
+
+/* Hände der Papierfiguren: Baustein HAND aus schule-quellen gemeinsam/hand (Norbert, 23.12.2026), wortgleich oben eingefügt.
+   Ersetzt die Hände von person/personSide (FK.handG): gleiche Lage (Handgelenk 0,0, Finger nach +y, Daumen nach +x), Länge rund 13 % der Körperhöhe. */
+const PP_HAND_L = 12.5;
+if (typeof BIO !== 'undefined' && BIO.FK && typeof HAND !== 'undefined') {
+  const hp = (offen, col) => sv('g', { transform: `rotate(90) scale(${(PP_HAND_L / HAND.L).toFixed(4)})` }, sv('path', { d: HAND.pfade(offen).flaeche, fill: col }));
+  BIO.FK.handG = col => { const G = sv('g');
+    G.rel = sv('g', {}, hp(0, col), sv('path', { d: '' }));
+    G.open = sv('g', { style: 'display:none' }, hp(1, col), sv('path', { d: '' }));
+    G.append(G.rel, G.open); return G; };
+}
+
 /* ===== App: Zustand, Ablauf, Auswertung ===== */
 /* Prüfansicht: true = alle Folien offen, Weiter ohne Lösen. Für die Schüler auf false setzen. */
 const OPEN = false;
