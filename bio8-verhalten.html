@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2485,7 +2492,7 @@ class Katze {
     svg.append(sv('rect', { x: X - 2, y: Y0 + 8, width: 9, height: 9, rx: 2, fill: '#5cd2ff' }), tlab(X + 11, Y0 + 16, 'Hunger', 'bt', 'start'), sv('rect', { x: X - 2, y: Y0 + 23, width: 9, height: 9, rx: 2, fill: '#ff9f43' }), tlab(X + 11, Y0 + 31, 'Reiz', 'bt', 'start'));
     this.rd = tlab(160, 30, '', 'bt2'); svg.append(this.rd);
     if (!o.fix) {
-      benchChips(host, 'Hunger', [0, 1, 2], this.h, v => HUN[v], v => { this.h = v; this.mark(); });
+      benchRegler(host, 'Hunger', [0, 1, 2], this.h, v => HUN[v], v => { this.h = v; this.mark(); });
       benchChips(host, 'Futter', [0, 1], this.r - 1, v => FUT[v], v => { this.r = v + 1; this.mark(); });
     }
     this.mk(); this.tick(0);
@@ -2789,7 +2796,7 @@ class Box {
     const X0 = 268, Y0 = 196; svg.append(ml(`M${X0} ${Y0}H404M${X0} ${Y0}V50`, '#8f9cc0', 1.4), tlab(336, 32, 'Hebeldrücke in 10 min', 'bt'), tlab(336, 238, 'Beispielwerte', 'bt'));
     this.bars = PRESS.map((v, i) => { const x = X0 + 10 + i * 33, r = sv('rect', { x, y: Y0 - v * 5.2, width: 24, height: v * 5.2, rx: 3 }), lab = tlab(x + 12, Y0 - v * 5.2 - 5, String(v), 'bt'); svg.append(r, lab, tlab(x + 12, Y0 + 15, 'Tag ' + (i + 1), 'bt')); return [r, lab]; });
     this.rd = tlab(128, 222, '', 'bt2'); svg.append(this.rd);
-    if (!o.fix) benchChips(host, 'Training', [0, 1, 2, 3], this.d, v => 'Tag ' + (v + 1), v => { this.d = v; this.seen['t' + v] = 1; this.mk(); });
+    if (!o.fix) benchRegler(host, 'Training', [0, 1, 2, 3], this.d, v => 'Tag ' + (v + 1), v => { this.d = v; this.seen['t' + v] = 1; this.mk(); });
     this.mk(); this.tick(0);
   }
   mk() { this.bars.forEach(([r, l], i) => { r.style.fill = i === this.d ? '#ffc94a' : i < this.d ? '#5cd2ff' : '#31406f'; l.style.opacity = i <= this.d ? 1 : 0.3; }); this.rd.textContent = ['Tag 1: drückt nur zufällig', 'Tag 2: etwas öfter', 'Tag 3: schon gezielt', 'Tag 4: drückt immer wieder'][this.d]; }
