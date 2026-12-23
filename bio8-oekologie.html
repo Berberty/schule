@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2479,7 +2486,7 @@ class Sukz {
     this.cur = fl('', '#ffc94a', 'none', 0); svg.append(this.cur); this.X = X;
     this.box = sv('rect', { x: 110, y: 14, width: 200, height: 44, rx: 10, style: 'fill:rgba(9,16,40,.82);stroke:#3a4c86;stroke-width:1' }); svg.append(this.box);
     this.nm = tlab(210, 32, '', 'bt3'); this.f = tlab(210, 50, '', 'bt'); svg.append(this.nm, this.f);
-    if (!o.fix) benchChips(host, 'Nach Jahren', [0, 1, 2, 3, 4], this.k, i => SUK[i][0], i => { this.k = i; this.seen['s' + i] = 1; });
+    if (!o.fix) benchRegler(host, 'Zeit', [0, 1, 2, 3, 4], this.k, i => SUK[i][0] + ' Jahre', i => { this.k = i; this.seen['s' + i] = 1; });
     this.tick(0);
   }
   fill() { this.all = 1; for (let i = 0; i < 5; i++) this.seen['s' + i] = 1; }
@@ -2611,7 +2618,7 @@ class Fluss {
 /* ---------- Nachhaltige Forstwirtschaft ---------- */
 class Forst {
   constructor(host, o = {}) {
-    this.t = 0; this.f = o.f || 20; this.seen = { ['f' + this.f]: 1 }; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Wald mit 100 Bäumen, jedes Jahr wachsen 10 nach; ein Diagramm zeigt die Zahl der Bäume über 10 Jahre bei verschiedenen Fällmengen'); panel(svg, W, H);
+    this.t = 0; this.f = o.f || 5; this.seen = { ['f' + this.f]: 1 }; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Wald mit 100 Bäumen, jedes Jahr wachsen 10 nach; ein Diagramm zeigt die Zahl der Bäume über 10 Jahre bei verschiedenen Fällmengen'); panel(svg, W, H);
     this.tg = sv('g'); svg.append(this.tg, tlab(92, 34, 'Wald', 'bt2'), tlab(92, 196, '1 Symbol = 10 Bäume', 'bt'));
     const X0 = 196, Y0 = 196, X = j => X0 + j * 20, Y = n => Y0 - n * 0.95; this.X = X; this.Y = Y;
     svg.append(ml(`M${X0} ${Y0}H${X(10) + 6}M${X0} ${Y0}V40`, '#8f9cc0', 1.4), tlab(X0 - 4, 34, 'Bäume', 'bt', 'start'), tlab(X(10), 228, 'Jahre', 'bt', 'end'));
@@ -2619,7 +2626,7 @@ class Forst {
     [0, 5, 10].forEach(j => svg.append(tlab(X(j), Y0 + 15, String(j), 'bt')));
     this.cv = ml('', '#ffc94a', 2.6); svg.append(this.cv);
     this.rd = tlab(92, 218, '', 'bt2'); svg.append(this.rd, tlab(92, 238, 'Zuwachs: 10 Bäume/Jahr', 'bt'));
-    if (!o.fix) benchChips(host, 'Fällen pro Jahr', [5, 10, 20], this.f, v => v + ' Bäume', v => { this.f = v; this.seen['f' + v] = 1; this.t = 0; });
+    if (!o.fix) benchRegler(host, 'Fällen', [0, 5, 10, 15, 20], this.f, v => v + ' im Jahr', v => { this.f = v; this.seen['f' + v] = 1; this.t = 0; });
     this.tick(0);
   }
   n(j) { return Math.max(0, Math.min(150, 100 + (10 - this.f) * j)); }
@@ -2719,9 +2726,9 @@ const COURSE = [
       ui: Task.mc({ opts: [{ t: 'noch nichts: Der Boden liegt offen.', ok: 1 }, { t: 'ein Buchenwald', fb: 'Bis dahin vergehen viele Jahrzehnte.' }, { t: 'Sträucher', fb: 'Sträucher kommen erst nach einigen Jahren.' }],
         ok: 'Jede <b>Sukzession</b> beginnt mit offenem Boden.' }) },
     { id: 'oe1a', ref: 'Abfolge', pts: 5,
-      q: 'Ein Acker wird nicht mehr bewirtschaftet. Schaltet die Jahre durch. Was folgt aufeinander?',
+      q: 'Ein Acker wird nicht mehr bewirtschaftet. Schiebt den Regler durch die Jahre. Was folgt aufeinander?',
       scene: sc(Sukz),
-      ui: withHint('Schaltet die Jahre unter dem Bild der Reihe nach durch. Die Pflanzen werden von Stufe zu Stufe höher.', Task.order({ items: ['offener Boden', 'Kräuter und Gräser', 'Sträucher', 'Pionierwald aus Birken', 'Buchenwald'],
+      ui: withHint('Schiebt den Regler langsam von links nach rechts. Die Pflanzen werden von Stufe zu Stufe höher.', Task.order({ items: ['offener Boden', 'Kräuter und Gräser', 'Sträucher', 'Pionierwald aus Birken', 'Buchenwald'],
         ok: 'Diese Abfolge heißt <b>Sukzession</b>. Am Ende steht in Bayern meist ein Buchenwald.' })) },
     { id: 'oe1e2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Birken sind Pionierbäume: Ihre leichten Samen fliegen weit, und auf offenem Boden wachsen sie schnell heran. Was bedeutet „Pionier“ hier?',
@@ -2729,9 +2736,9 @@ const COURSE = [
       ui: Task.mc({ opts: [{ t: 'Sie gehören zu den ersten Bäumen auf einer neuen Fläche.', ok: 1 }, { t: 'Sie leben am längsten.', fb: 'Ein Pionier ist jemand, der als Erster kommt.' }, { t: 'Sie wachsen nur tief im Wald.', fb: 'Ein Pionier ist jemand, der als Erster kommt.' }],
         ok: '<b>Pionierbäume</b> besiedeln freie Flächen als Erste.' }) },
     { id: 'oe1b', ref: 'Licht und Schatten', pts: 3,
-      q: 'Schaut euch das Jahr 150 an. Warum verschwinden die Birken im Buchenwald?',
+      q: 'Schiebt den Regler auf 150 Jahre. Warum verschwinden die Birken im Buchenwald?',
       scene: sc(Sukz, { k: 3 }),
-      ui: withHint('Unter dem dichten Blätterdach ist es dunkel. Welche Jungbäume kommen damit zurecht?', Task.mc({ gate: sn('s4'), gateMsg: 'Wählt unter der Grafik zuerst 150 Jahre.', opts: [{ t: 'Birken brauchen viel Licht, junge Buchen wachsen auch im Schatten.', ok: 1 }, { t: 'Buchen fressen die Birken.', fb: 'Pflanzen konkurrieren um Licht, Wasser und Nährstoffe.' }, { t: 'Birken werden nur 10 Jahre alt.', fb: 'Birken werden oft über 80 Jahre alt.' }],
+      ui: withHint('Unter dem dichten Blätterdach ist es dunkel. Welche Jungbäume kommen damit zurecht?', Task.mc({ gate: sn('s4'), gateMsg: 'Schiebt zuerst den Regler auf 150 Jahre.', opts: [{ t: 'Birken brauchen viel Licht, junge Buchen wachsen auch im Schatten.', ok: 1 }, { t: 'Buchen fressen die Birken.', fb: 'Pflanzen konkurrieren um Licht, Wasser und Nährstoffe.' }, { t: 'Birken werden nur 10 Jahre alt.', fb: 'Birken werden oft über 80 Jahre alt.' }],
         ok: 'Pionierarten wachsen schnell im Licht. Schattenverträgliche Arten setzen sich auf Dauer durch.' })) },
     { id: 'oe1c', ref: 'Veränderungen', pts: 4,
       q: 'Was ändert sich im Lauf der Sukzession?',
@@ -2794,7 +2801,7 @@ const COURSE = [
     { id: 'oe3b', ref: 'Nachhaltigkeit', pts: 4,
       q: 'Im Wald wachsen jedes Jahr 10 Bäume nach. Wie viele darf man höchstens fällen, damit der Wald erhalten bleibt?',
       scene: sc(Forst),
-      ui: withHint('Probiert unter dem Bild 5, 10 und 20 Bäume aus. Bei welchem Wert bleibt der Wald gerade noch gleich groß?', Task.num({ sym: 'höchstens', units: ['Bäume pro Jahr'], answers: [{ v: 10, u: 'Bäume pro Jahr' }], diag: v => v > 10 ? 'Probiert unter der Grafik aus, was dann mit dem Wald geschieht.' : v < 10 ? 'Das geht, aber es dürfen mehr sein.' : null,
+      ui: withHint('Probiert mit dem Regler verschiedene Werte aus. Bei welchem Wert bleibt der Wald gerade noch gleich groß?', Task.num({ sym: 'höchstens', units: ['Bäume pro Jahr'], answers: [{ v: 10, u: 'Bäume pro Jahr' }], diag: v => v > 10 ? 'Probiert unter der Grafik aus, was dann mit dem Wald geschieht.' : v < 10 ? 'Das geht, aber es dürfen mehr sein.' : null,
         ok: 'Nur so viel nutzen, wie nachwächst: Das ist <b>Nachhaltigkeit</b>. Der Gedanke stammt aus der Forstwirtschaft.' })) },
     { id: 'oe3e2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Der ökologische Fußabdruck gibt an, wie viel Fläche ein Mensch für Nahrung, Kleidung, Energie und Abfall braucht. Gemessen wird in Hektar (ha): 1 ha ist ein Quadrat mit 100 m Seitenlänge. Wählt unter dem Bild „verfügbar“. Wie viel Fläche steht jedem Menschen zu?',

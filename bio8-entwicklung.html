@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2574,10 +2581,10 @@ class Organe {
 }
 
 /* ---------- Der Zyklus: 28 Tage (vereinfacht) ---------- */
-const ZYK = [[1, 5, '#ff5a4f', 'Menstruation: Schleimhaut wird abgestoßen'], [6, 13, '#f7a6c4', 'Schleimhaut baut sich auf, Eizelle reift'], [14, 14, '#ffd75e', 'Eisprung: Eizelle verlässt den Eierstock'], [15, 28, '#c3a6ff', 'Eizelle wandert, Schleimhaut ist bereit']];
+const ZYK = [[1, 5, '#ff5a4f', 'Menstruation: Schleimhaut wird abgestoßen'], [6, 13, '#f7a6c4', 'Schleimhaut baut sich auf, Eizelle reift'], [14, 14, '#ffd75e', 'Eisprung: Eizelle verlässt den Eierstock'], [15, 21, '#c3a6ff', 'Eizelle wandert, Schleimhaut ist bereit'], [22, 28, '#a98be8', 'Ohne Befruchtung ist die Eizelle abgestorben']];
 class Cycle {
   constructor(host, o = {}) {
-    this.o = o; this.t = 0; this.day = o.day || 1; this.auto = !o.day; this.seen = { ['d' + this.day]: 1 }; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Zyklus von 28 Tagen als Kreis, daneben ein einfaches Schema von Eierstock, Eileiter und Gebärmutter'); panel(svg, W, H);
+    this.o = o; this.t = 0; this.day = o.day || 1; this.auto = !!o.fix && !o.day; this.seen = { ['d' + this.day]: 1 }; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Zyklus von 28 Tagen als Kreis, daneben ein einfaches Schema von Eierstock, Eileiter und Gebärmutter'); panel(svg, W, H);
     const cx = 104, cy = 116, R = 72, A = d => (d - 1) / 28 * 2 * Math.PI - Math.PI / 2, P = (d, r) => [cx + r * Math.cos(A(d)), cy + r * Math.sin(A(d))];
     ZYK.forEach(([a, b, c]) => { const p0 = P(a - 0.5, R), p1 = P(b + 0.5, R), big = (b - a + 1) / 28 > 0.5 ? 1 : 0; svg.append(ml(`M${p0[0].toFixed(1)} ${p0[1].toFixed(1)}A${R} ${R} 0 ${big} 1 ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`, c, 14)); });
     [1, 7, 14, 21].forEach(d => { const [x, y] = P(d, R + 22); svg.append(tlab(x.toFixed(1), (y + 4).toFixed(1), String(d), 'bt')); });
@@ -2597,7 +2604,7 @@ class Cycle {
     [['Eierstock', 236, 166], ['Eileiter', 270, 52], ['Gebärmutter', 290, 206]].forEach(([t, x, y]) => g.append(tlab(x, y, t, 'bt')));
     g.append(ml('M372 176L330 118', '#8f9cc0', 1), tlab(412, 190, 'Schleimhaut', 'bt', 'end'));
     this.rd = tlab(210, 244, '', 'bt2'); svg.append(this.rd);
-    if (!o.fix) benchChips(host, 'Tag', [1, 7, 14, 21], o.day || -1, v => 'Tag ' + v, v => { this.day = v; this.auto = false; this.seen['d' + v] = 1; });
+    if (!o.fix) benchRegler(host, 'Zyklus', [...Array(28)].map((_, i) => i + 1), 1, v => 'Tag ' + v, v => { this.day = v; this.auto = false; this.seen['d' + v] = 1; });
     this.tick(0);
   }
   fill() { this.all = 1; this.seen.d14 = 1; }
@@ -2717,7 +2724,7 @@ class Embryo {
     this.cur = fl('', '#ffc94a', 'none', 0); svg.append(this.cur);
     this.wk = tlab(312, 50, '', 'bt3'); this.sz = tlab(312, 82, '', 'bt2'); this.tx = tlab(312, 112, '', 'bt'); svg.append(this.wk, this.sz, this.tx);
     this.dots = [];
-    if (!o.fix) benchChips(host, 'Woche', [0, 1, 2, 3], this.k, i => String(SSW[i][0]), i => { this.k = i; this.seen['w' + i] = 1; });
+    if (!o.fix) benchRegler(host, 'Zeit', [0, 1, 2, 3], this.k, i => 'Woche ' + SSW[i][0], i => { this.k = i; this.seen['w' + i] = 1; });
     this.tick(0);
   }
   fill() { this.all = 1; }
@@ -2922,24 +2929,24 @@ const COURSE = [
       ui: withHint('Tippt jedes Organ unter dem Bild an. Der Satz darunter nennt seine Aufgabe.', Task.match({ gate: sn(0, 1, 2, 3), gateMsg: 'Zuerst unter der Grafik alle vier Organe antippen.', heads: ['Organ', 'Aufgabe'], pairs: [['Eierstock', 'Eizellen reifen heran.'], ['Eileiter', 'leitet die Eizelle zur Gebärmutter'], ['Gebärmutter', 'Hier wächst ein Kind heran.'], ['Scheide', 'führt nach außen, Weg bei der Geburt']],
         ok: 'Eierstöcke und Eileiter gibt es zweimal, Gebärmutter und Scheide einmal.' })) },
     { id: 'en2e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Ab der Pubertät reift bei der Frau etwa alle vier Wochen eine Eizelle heran. Zugleich bereitet sich die Gebärmutter auf ein Kind vor: Ihre Schleimhaut wird dick und gut durchblutet. Nistet sich kein Kind ein, wird die Schleimhaut mit etwas Blut abgestoßen. Das ist die Menstruation. Der ganze Ablauf heißt Zyklus. Wie lange dauert er ungefähr?',
+      q: 'Ab der Pubertät reift bei der Frau etwa alle vier Wochen eine Eizelle heran. Zugleich bereitet sich die Gebärmutter auf ein Kind vor: Ihre Schleimhaut wird dick und gut durchblutet. Nistet sich kein Kind ein, wird die Schleimhaut mit etwas Blut abgestoßen. Das ist die Menstruation. Der ganze Ablauf heißt Zyklus. Schiebt den Regler einmal ganz durch. Wie lange dauert er ungefähr?',
       scene: sc(Cycle),
-      ui: Task.mc({ opts: [{ t: 'etwa vier Wochen', ok: 1 }, { t: 'etwa einen Tag', fb: 'Lest den ersten Satz noch einmal.' }, { t: 'etwa ein Jahr', fb: 'Lest den ersten Satz noch einmal.' }],
+      ui: Task.mc({ gate: sn('d28'), gateMsg: 'Schiebt zuerst den Regler unter dem Bild ganz nach rechts.', opts: [{ t: 'etwa vier Wochen', ok: 1 }, { t: 'etwa einen Tag', fb: 'Seht nach, bei welchem Tag der Regler endet.' }, { t: 'etwa ein Jahr', fb: 'Seht nach, bei welchem Tag der Regler endet.' }],
         ok: 'Der <b>Zyklus</b> beginnt mit dem ersten Tag der Menstruation und wiederholt sich etwa alle vier Wochen.' }) },
     { id: 'en2a', ref: 'Zyklus', pts: 4,
-      q: 'Verfolgt den Zyklus. Bringt die Abschnitte in die richtige Reihenfolge, beginnend mit Tag 1.',
+      q: 'Verfolgt den Zyklus mit dem Regler. Bringt die Abschnitte in die richtige Reihenfolge, beginnend mit Tag 1.',
       scene: sc(Cycle),
-      ui: withHint('Wählt unter dem Bild nacheinander Tag 1, 7, 14 und 21.', Task.order({ items: ['Menstruation', 'Schleimhaut baut sich auf', 'Eisprung', 'Eizelle wandert durch den Eileiter'],
+      ui: withHint('Haltet mit dem Regler zum Beispiel bei Tag 1, 7, 14 und 18 an und lest die Zeile unter dem Bild.', Task.order({ items: ['Menstruation', 'Schleimhaut baut sich auf', 'Eisprung', 'Eizelle wandert durch den Eileiter'],
         ok: 'Ohne Befruchtung wird die Schleimhaut abgestoßen, ein neuer Zyklus beginnt. Die Länge schwankt, 28 Tage sind ein Mittelwert.' })) },
     { id: 'en2e2', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Beim Eisprung verlässt die reife Eizelle den Eierstock. Der Eileiter nimmt sie auf und befördert sie in Richtung Gebärmutter. Wohin gelangt die Eizelle direkt nach dem Eisprung?',
+      q: 'Beim Eisprung verlässt die reife Eizelle den Eierstock. Der Eileiter nimmt sie auf und befördert sie in Richtung Gebärmutter. Schiebt den Regler bis Tag 18. Wohin gelangt die Eizelle direkt nach dem Eisprung?',
       scene: sc(Cycle, { day: 1 }),
-      ui: Task.mc({ opts: [{ t: 'in den Eileiter', ok: 1 }, { t: 'in die Blutbahn', fb: 'Der Eileiter nimmt die Eizelle auf.' }, { t: 'sofort in die Gebärmutter', fb: 'Dazwischen liegt der Eileiter.' }],
+      ui: Task.mc({ gate: sn('d18'), gateMsg: 'Schiebt zuerst den Regler bis Tag 18.', opts: [{ t: 'in den Eileiter', ok: 1 }, { t: 'in die Blutbahn', fb: 'Der Eileiter nimmt die Eizelle auf.' }, { t: 'sofort in die Gebärmutter', fb: 'Dazwischen liegt der Eileiter.' }],
         ok: 'Der <b>Eisprung</b> ist der Moment, in dem die Eizelle den Eierstock verlässt.' }) },
     { id: 'en2b', ref: 'Eisprung', pts: 3,
-      q: 'Wählt Tag 14. Wann kann eine Eizelle befruchtet werden?',
+      q: 'Stellt den Regler auf Tag 14. Wann kann eine Eizelle befruchtet werden?',
       scene: sc(Cycle, { day: 1 }),
-      ui: withHint('Eine Eizelle kann nur befruchtet werden, wenn sie reif ist und den Eierstock verlassen hat.', Task.mc({ gate: sn('d14'), gateMsg: 'Wählt unter der Grafik zuerst Tag 14.', opts: [{ t: 'in den Tagen um den Eisprung', ok: 1 }, { t: 'nur während der Menstruation', fb: 'Dann ist noch keine reife Eizelle unterwegs.' }, { t: 'an jedem Tag gleich wahrscheinlich', fb: 'Die Eizelle lebt nach dem Eisprung nur etwa einen Tag.' }],
+      ui: withHint('Eine Eizelle kann nur befruchtet werden, wenn sie reif ist und den Eierstock verlassen hat.', Task.mc({ gate: sn('d14'), gateMsg: 'Stellt zuerst den Regler auf Tag 14.', opts: [{ t: 'in den Tagen um den Eisprung', ok: 1 }, { t: 'nur während der Menstruation', fb: 'Dann ist noch keine reife Eizelle unterwegs.' }, { t: 'an jedem Tag gleich wahrscheinlich', fb: 'Die Eizelle lebt nach dem Eisprung nur etwa einen Tag.' }],
         ok: 'Spermienzellen überleben im Körper der Frau einige Tage. Der Eisprung lässt sich nicht sicher vorhersagen.' })) },
     { id: 'en2o2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Das Bild zeigt die Geschlechtsorgane des Mannes, wieder von vorn und aufgeschnitten gezeichnet. Tippt unter dem Bild „Hoden“ an. Wo entstehen die Spermienzellen?',
@@ -2974,9 +2981,9 @@ const COURSE = [
       ui: Task.mc({ opts: [{ t: 'etwa neun Monate', ok: 1 }, { t: 'etwa vier Monate', fb: 'Ein Monat hat gut vier Wochen.' }, { t: 'etwa zwölf Monate', fb: 'Ein Monat hat gut vier Wochen.' }],
         ok: '40 Wochen sind gut <b>neun Monate</b>.' }) },
     { id: 'en3a', ref: 'Entwicklung', pts: 4,
-      q: 'Wählt die Wochen unter der Grafik. Was geschieht wann?',
+      q: 'Schiebt den Regler durch die Wochen. Was geschieht wann?',
       scene: sc(Embryo, { k: 0 }),
-      ui: withHint('Wählt die Wochen unter dem Bild. Zu jeder Woche nennt das Bild ein Ereignis.', Task.match({ heads: ['Woche', 'Ereignis'], pairs: [['6', 'Das Herz beginnt zu schlagen.'], ['12', 'Alle Organe sind angelegt.'], ['20', 'Die Mutter spürt Bewegungen.'], ['40', 'Geburt']],
+      ui: withHint('Schiebt den Regler. Zu jeder Woche nennt das Bild ein Ereignis.', Task.match({ heads: ['Woche', 'Ereignis'], pairs: [['6', 'Das Herz beginnt zu schlagen.'], ['12', 'Alle Organe sind angelegt.'], ['20', 'Die Mutter spürt Bewegungen.'], ['40', 'Geburt']],
         ok: 'Bis etwa Woche 10 heißt das Kind Embryo, danach Fetus. Gezählt wird ab der letzten Menstruation.' })) },
     { id: 'en3e2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Die Plazenta liegt an der Wand der Gebärmutter. Dort kommen das Blut der Mutter und das Blut des Kindes einander sehr nahe, ohne sich zu mischen. Die Nabelschnur verbindet das Kind mit der Plazenta. Was erhält das Kind auf diesem Weg?',

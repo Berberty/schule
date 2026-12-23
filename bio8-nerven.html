@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2519,11 +2526,12 @@ class Chain {
     this.t = 0; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Ein Mensch fängt einen Ball: Das Auge meldet über einen sensorischen Nerv ans Gehirn, das Gehirn sendet über Rückenmark und motorischen Nerv den Befehl an den Armmuskel'); panel(svg, W, H);
     this.F = new CatchFig(svg); svg.append(tlab(96, 118, 'Rückenmark', 'bt', 'end'), ml('M100 115H122', '#8f9cc0', 1), tlab(96, 24, 'Gehirn', 'bt', 'end'), ml('M100 21H120', '#8f9cc0', 1));
     this.rd = tlab(300, 226, '', 'bt2'); svg.append(this.rd);
+    if (!o.fix) { this.k = 0; const row = el('div', { class: 'sc-row' }), b = benchBtn(row, 'Nächster Schritt', () => { if (this.k < 5) this.k++; else { this.k = 0; this.t = 0; } b.textContent = this.k < 5 ? 'Nächster Schritt' : 'Von vorn'; }); host.append(row); }
     this.tick(0);
   }
   fill() { this.all = 1; }
   tick(dt) {
-    this.t += Math.min(dt, 0.05); const c = this.t % 5.2;
+    if (this.k == null) this.t += Math.min(dt, 0.05); else this.t = Math.min(this.k < 5 ? KETTE[this.k + 1][0] - 0.02 : 3.5, Math.max(this.t, KETTE[this.k][0]) + Math.min(dt, 0.05) * 0.5); const c = this.t % 5.2;
     if (this.t > 3.2) this.seen.run = 1;
     const k = KETTE.reduce((a, s, i) => c >= s[0] ? i : a, 0); this.rd.textContent = KETTE[k][1];
     this.F.set({ lift: ease((c - 2.7) / 0.4), ball: Math.min(1, c / 3.1), eye: c > 0.6 && c < 1.0, brain: c > 1.5 && c < 2.1, sens: (c - 1.0) / 0.5, mot: (c - 2.0) / 0.7, con: c > 2.6 && c < 3.6 });
@@ -2737,7 +2745,7 @@ class Ear {
     svg.append(ml(`M${X - 12} ${Y(85)}H404`, '#ff5a4f', 1.6, 'stroke-dasharray:4 3'), tlab(X + 14, Y(85) - 4, '85 Gefahr', 'bt', 'start'));
     svg.lastChild.setAttribute('style', 'fill:#ff8a7a');
     this.rd = tlab(160, 226, '', 'bt2'); svg.append(this.rd);
-    if (!o.fix) benchChips(host, 'Schall', [0, 1, 2, 3], this.k, i => LAUT[i][0], i => { this.k = i; this.seen['l' + i] = 1; });
+    if (!o.fix) benchRegler(host, 'Schall', [0, 1, 2, 3], this.k, i => LAUT[i][0], i => { this.k = i; this.seen['l' + i] = 1; });
     this.tick(0);
   }
   fill() { this.all = 1; }
@@ -2789,19 +2797,19 @@ class Horm {
       svg.append(i === 1 ? sv('path', { d: `M${x - 7} 157V161A7 7 0 0 0 ${x + 7} 161V157H${x + 4.4}V161A4.4 4.4 0 0 1 ${x - 4.4} 161V157Z`, style: 'fill:#6fe3b0;stroke:#0d1630;stroke-width:1' }) : sv('path', { d: `M${x - 7} 158H${x + 7}V168H${x - 7}ZM${x - 4} 158V163H${x + 4}V158Z`, 'fill-rule': 'evenodd', style: 'fill:#8f9cc0;stroke:#0d1630;stroke-width:1' })); return c; });
     svg.append(tlab(322, 222, 'Zielzelle', 'bt'), tlab(314, 240, 'langsamer, im ganzen Körper, lang', 'bt'));
     this.hg = sv('g'); svg.append(this.hg);
-    this.tick(0);
+    this.z = 99; this.q = []; this.last = 9; const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Nachrichten senden', () => { this.z = 0; if (!this.q.length) { this.q = [0, 1, 2]; this.last = -9; } }); host.append(row); this.tick(0);
   }
   fill() { this.all = 1; }
   tick(dt) {
     dt = Math.min(dt, 0.05); this.t += dt; const t = this.t;
-    const u = (t % 1.2) / 0.35, [x, y] = along(this.NP, u); this.np.setAttribute('cx', x.toFixed(1)); this.np.setAttribute('cy', y.toFixed(1)); this.np.style.opacity = u < 1 ? 1 : 0;
+    this.z += dt; const u = this.z / 0.35, [x, y] = along(this.NP, u); this.np.setAttribute('cx', x.toFixed(1)); this.np.setAttribute('cy', y.toFixed(1)); this.np.style.opacity = u < 1 ? 1 : 0;
     this.mu.style.fill = u > 1 && u < 1.8 ? '#ffb0a6' : '#ff8a7a';
-    if (!this.ps.length || t - this.last > 0.7) { this.last = t; const tgt = this.ps.length % 3; this.ps.push({ x: 250, y: 88, st: 0, tgt, c: sv('circle', { r: 4, style: 'fill:#6fe3b0;stroke:#0d1630;stroke-width:1' }) }); this.hg.append(this.ps[this.ps.length - 1].c); }
+    if (this.q.length && t - this.last > 0.7) { this.last = t; const tgt = this.q.shift(); this.ps.push({ x: 250, y: 88, st: 0, tgt, c: sv('circle', { r: 4, style: 'fill:#6fe3b0;stroke:#0d1630;stroke-width:1' }) }); this.hg.append(this.ps[this.ps.length - 1].c); }
     const TX = [262, 322, 382];
     this.ps.forEach(p => {
       if (p.st === 0) { p.y += 40 * dt; if (p.y >= 123) { p.y = 123; p.st = 1; } }
       else if (p.st === 1) { p.x += 26 * dt; if (p.x >= TX[p.tgt]) { p.x = TX[p.tgt]; p.st = 2; } }
-      else if (p.st === 2) { p.y += 30 * dt; if (p.y >= 160) { if (p.tgt === 1) { p.st = 4; this.lit = 1.2; } else { p.st = 3; } } }
+      else if (p.st === 2) { p.y += 30 * dt; if (p.y >= 160) { if (p.tgt === 1) { p.st = 4; this.lit = 2.4; this.seen.h = 1; } else { p.st = 3; } } }
       else if (p.st === 3) { p.y -= 30 * dt; if (p.y <= 123) { p.y = 123; p.st = 5; } }
       else if (p.st === 5) { p.x += 26 * dt; if (p.x > 404) p.st = 9; }
       else if (p.st === 4) { p.life = (p.life || 0) + dt; if (p.life > 1.2) p.st = 9; }
@@ -2925,12 +2933,12 @@ const COURSE = [
       ui: withHint('Tippt die Teile unter dem Bild an. Im Bild steht, was jeder Teil leistet.', Task.match({ heads: ['Teil', 'Aufgabe'], pairs: [['Dendriten', 'nehmen Signale auf'], ['Zellkörper', 'verarbeitet die Signale'], ['Axon', 'leitet das Signal weiter'], ['Endknöpfchen', 'geben Botenstoffe ab']],
         ok: 'Das Signal läuft immer in eine Richtung: von den Dendriten über das Axon zu den Endknöpfchen.' })) },
     { id: 'ne1e2', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Nerven, die Signale von den Sinnesorganen zum Gehirn leiten, heißen sensorisch. Nerven, die Befehle vom Gehirn zu den Muskeln leiten, heißen motorisch. Welcher Nerv bringt den Befehl „zugreifen“ zur Hand?',
+      q: 'Nerven, die Signale von den Sinnesorganen zum Gehirn leiten, heißen sensorisch. Nerven, die Befehle vom Gehirn zu den Muskeln leiten, heißen motorisch. Tippt euch unter dem Bild durch, wie der Ball gefangen wird. Welcher Nerv bringt den Befehl „zugreifen“ zur Hand?',
       scene: sc(Chain),
-      ui: Task.mc({ opts: [{ t: 'ein motorischer Nerv', ok: 1 }, { t: 'ein sensorischer Nerv', fb: 'Sensorische Nerven leiten zum Gehirn hin.' }, { t: 'der Sehnerv', fb: 'Der Sehnerv leitet vom Auge zum Gehirn.' }],
+      ui: Task.mc({ gate: sn('run'), gateMsg: 'Tippt zuerst auf „Nächster Schritt“, bis der Ball gefangen ist.', opts: [{ t: 'ein motorischer Nerv', ok: 1 }, { t: 'ein sensorischer Nerv', fb: 'Sensorische Nerven leiten zum Gehirn hin.' }, { t: 'der Sehnerv', fb: 'Der Sehnerv leitet vom Auge zum Gehirn.' }],
         ok: '<b>Sensorisch</b> heißt zum Gehirn hin, <b>motorisch</b> vom Gehirn zum Muskel.' }) },
     { id: 'ne1b', ref: 'Reiz-Reaktions-Kette', pts: 5,
-      q: 'Ihr fangt einen Ball. In welcher Reihenfolge läuft das ab?',
+      q: 'Ihr fangt einen Ball. Tippt euch unter dem Bild durch. In welcher Reihenfolge läuft das ab?',
       scene: sc(Chain),
       ui: withHint('Das Signal läuft vom Auge zum Gehirn und von dort zum Muskel: erst sensorisch, dann motorisch.', Task.order({ items: ['Reiz: Der Ball fliegt heran.', 'Sinneszellen im Auge nehmen den Reiz auf.', 'Ein sensorischer Nerv leitet das Signal zum Gehirn.', 'Das Gehirn verarbeitet das Signal.', 'Ein motorischer Nerv leitet den Befehl zum Muskel.', 'Der Muskel zieht sich zusammen.'],
         ok: 'Reiz, Sinnesorgan, Nerv, Gehirn, Nerv, Muskel: die <b>Reiz-Reaktions-Kette</b>.' })) },
@@ -2982,14 +2990,14 @@ const COURSE = [
         chips: [{ v: 'vor', html: 'vor der Netzhaut' }, { v: 'hin', html: 'hinter der Netzhaut' }, { v: 'zer', html: 'Zerstreuungslinse' }, { v: 'sam', html: 'Sammellinse' }],
         ok: 'Kurzsichtige haben einen zu langen, Weitsichtige einen zu kurzen Augapfel. Die Brille verlegt das Bild auf die Netzhaut.' })) },
     { id: 'ne2e4', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Schall besteht aus Schwingungen der Luft. Das Trommelfell ist ein dünnes Häutchen am Ende des Gehörgangs, dahinter liegen drei winzige Gehörknöchelchen. Wählt unter dem Bild die Schallquellen. In welcher Einheit ist die Lautstärke angegeben?',
+      q: 'Schall besteht aus Schwingungen der Luft. Das Trommelfell ist ein dünnes Häutchen am Ende des Gehörgangs, dahinter liegen drei winzige Gehörknöchelchen. Macht den Schall mit dem Regler lauter. In welcher Einheit ist die Lautstärke angegeben?',
       scene: sc(Ear),
       ui: Task.mc({ opts: [{ t: 'in Dezibel (dB)', ok: 1 }, { t: 'in Metern', fb: 'Lest die Angabe bei den Schallquellen.' }, { t: 'in Sekunden', fb: 'Lest die Angabe bei den Schallquellen.' }],
         ok: 'Je mehr <b>Dezibel</b>, desto lauter der Schall.' }) },
     { id: 'ne2d', ref: 'Hören', pts: 4,
-      q: 'Wählt verschiedene Schallquellen. Ergänzt, wie wir hören.',
+      q: 'Stellt mit dem Regler verschiedene Schallquellen ein. Ergänzt, wie wir hören.',
       scene: sc(Ear),
-      ui: withHint('Der Schall wandert von außen nach innen: Häutchen, Knöchelchen, Schnecke. Wählt die Schallquellen und achtet auf die Warnung.', Task.cloze({ lines: ['Schall bringt das __ zum Schwingen.', 'Die __ übertragen die Schwingung auf die Schnecke.', 'Dort reizt sie __, der Hörnerv leitet Signale zum Gehirn.', 'Dauerschall ab etwa __ zerstört diese Zellen.'], ans: ['Trommelfell', 'Gehörknöchelchen', 'Sinneszellen', '85 dB'],
+      ui: withHint('Der Schall wandert von außen nach innen: Häutchen, Knöchelchen, Schnecke. Stellt die Schallquellen ein und achtet auf die Warnung.', Task.cloze({ lines: ['Schall bringt das __ zum Schwingen.', 'Die __ übertragen die Schwingung auf die Schnecke.', 'Dort reizt sie __, der Hörnerv leitet Signale zum Gehirn.', 'Dauerschall ab etwa __ zerstört diese Zellen.'], ans: ['Trommelfell', 'Gehörknöchelchen', 'Sinneszellen', '85 dB'],
         bank: ['Trommelfell', 'Gehörknöchelchen', 'Sinneszellen', '85 dB', '30 dB', 'Ohrmuschel', 'Sehnerv'],
         ok: 'Zerstörte Hörsinneszellen wachsen nicht nach. Pausen und Gehörschutz schützen das Gehör.' })) }
   ]
@@ -2999,14 +3007,14 @@ const COURSE = [
   title: 'Hormone', sub: 'Station 3 · Botenstoffe im Blut', min: 13, acc: '#7048e8', acc2: '#ebe5fd',
   steps: [
     { id: 'ne3e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Der Körper übermittelt Nachrichten auf zwei Wegen: über Nerven und über Hormone. Hormone sind Botenstoffe, die Drüsen ins Blut abgeben. Sie wirken nur an Zellen mit dem passenden Empfänger, dem Rezeptor. Was ist ein Rezeptor?',
+      q: 'Der Körper übermittelt Nachrichten auf zwei Wegen: über Nerven und über Hormone. Hormone sind Botenstoffe, die Drüsen ins Blut abgeben. Sie wirken nur an Zellen mit dem passenden Empfänger, dem Rezeptor. Sendet unter dem Bild beide Nachrichten und achtet darauf, wo ein Hormon andockt. Was ist ein Rezeptor?',
       scene: sc(Horm),
-      ui: Task.mc({ opts: [{ t: 'eine Andockstelle an der Zelle, zu der ein bestimmtes Hormon passt', ok: 1 }, { t: 'eine Drüse, die Hormone herstellt', fb: 'Der Rezeptor empfängt das Hormon.' }, { t: 'ein besonders schneller Nerv', fb: 'Der Rezeptor gehört zur Zielzelle des Hormons.' }],
+      ui: Task.mc({ gate: sn('h'), gateMsg: 'Tippt zuerst auf „Nachrichten senden“ und wartet, bis auch das Hormon ankommt.', opts: [{ t: 'eine Andockstelle an der Zelle, zu der ein bestimmtes Hormon passt', ok: 1 }, { t: 'eine Drüse, die Hormone herstellt', fb: 'Der Rezeptor empfängt das Hormon.' }, { t: 'ein besonders schneller Nerv', fb: 'Der Rezeptor gehört zur Zielzelle des Hormons.' }],
         ok: 'Hormon und <b>Rezeptor</b> passen zusammen wie Schlüssel und Schloss.' }) },
     { id: 'ne3a', ref: 'Nerv oder Hormon', pts: 6,
-      q: 'Vergleicht beide Seiten. Was gehört zum Nervensystem, was zum Hormonsystem?',
+      q: 'Sendet beide Nachrichten und vergleicht, wann sie ankommen. Was gehört zum Nervensystem, was zum Hormonsystem?',
       scene: sc(Horm),
-      ui: withHint('Nerven sind Leitungen mit festem Ziel und sehr schnell. Hormone reisen mit dem Blut zu allen Zellen und wirken länger.', Task.classify({ cats: ['Nervensystem', 'Hormonsystem'], items: [
+      ui: withHint('Nerven sind Leitungen mit festem Ziel und sehr schnell. Hormone reisen mit dem Blut zu allen Zellen und wirken länger.', Task.classify({ gate: sn('h'), gateMsg: 'Tippt zuerst auf „Nachrichten senden“ und wartet, bis auch das Hormon ankommt.', cats: ['Nervensystem', 'Hormonsystem'], items: [
         { t: 'Signale in Bruchteilen einer Sekunde', a: 0 }, { t: 'elektrische Signale entlang von Nervenzellen', a: 0 }, { t: 'erreicht gezielt einen bestimmten Muskel', a: 0 },
         { t: 'Botenstoffe werden mit dem Blut verteilt.', a: 1 }, { t: 'wirkt nur auf Zellen mit passendem Rezeptor', a: 1, fb: 'Hormon und Rezeptor passen wie Schlüssel und Schloss.' }, { t: 'Die Wirkung hält oft lange an.', a: 1 }],
         ok: '<b>Hormone</b> sind Botenstoffe aus Drüsen. Sie wirken langsamer als Nerven, aber im ganzen Körper.' })) },
