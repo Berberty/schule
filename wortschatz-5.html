@@ -3547,7 +3547,7 @@ function ladeSchnitt() { if (!WS_SCHNITT) return Promise.resolve(false); if (sch
 function schnitt(host, w, o = {}) { if (!schnittDa() || !SZENEN[w.word]) return null; host.querySelectorAll(':scope > :not(.ws-br)').forEach(e => e.remove()); OBJS = []; const d = el('div', { class: 'schnitt' }); host.prepend(d); const p = SCHNITT.spieler(d, SZENEN[w.word], Object.assign({ alt: 'Scherenschnitt: ' + w.de }, o)); p.start(); return p; }
 function zeigWort(w) { ladeSchnitt().then(da => { if (!da) { say(plain(w.en)); return; }
   const zu = el('button', { class: 'btn small ghost', type: 'button', text: 'Schließen' }), b = el('div', { class: 'schnitt-host' }), box = el('dialog', { class: 'schnitt-dlg', 'aria-label': 'Scherenschnitt zum Satz' }, b, el('p', { class: 'ws-sent', lang: 'en', html: w.en.replace(/\*(.+?)\*/, '<u>$1</u>') }), el('p', { class: 'ws-de', text: w.de }), zu);
-  zu.addEventListener('click', () => box.close()); box.addEventListener('click', e => { if (e.target === box) box.close(); }); box.addEventListener('close', () => { sayStop(); box.remove(); }); document.body.append(box); box.showModal(); schnitt(b, w, { onStart: () => say(plain(w.en)) }); }); }
+  zu.addEventListener('click', () => box.close()); box.addEventListener('click', e => { if (e.target === box) box.close(); }); box.addEventListener('close', () => { sayStop(); box.remove(); }); document.body.append(box); box.showModal(); schnitt(b, w, { onTipp: () => say(plain(w.en)) }); }); }
 
 /* ---------- Szenen je Thema (keine Szene zeigt das gesuchte Wort) ---------- */
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -3675,12 +3675,14 @@ function show(R, c) {
   const sc = el('div', { class: 'scene ws-scene' }); const ctx = mkctx(sc); (SCENES[th.sc || th.k] || SCENES.free)(ctx);
   if (w.br) sc.append(el('div', { class: 'ws-br', text: w.br }));
   /* Lücke mit deutschem Satz und Satzbau: Szene gleich; Hören und „ohne Hilfe“: erst nach der Antwort, sonst verrät sie die Lösung */
-  const frueh = kind === 'gap' || kind === 'build'; if (frueh) ladeSchnitt().then(da => { if (da && sc.isConnected && !sc.querySelector('.schnitt')) schnitt(sc, w); }); else ladeSchnitt();
+  /* Der Tipp auf das Rote spricht den Satz – vor der Antwort nicht, weil er das fehlende Wort verraten würde */
+  let fertig = false; const ton = { onTipp: () => { if (fertig) say(plain(w.en)); } };
+  const frueh = kind === 'gap' || kind === 'build'; if (frueh) ladeSchnitt().then(da => { if (da && sc.isConnected && !sc.querySelector('.schnitt')) schnitt(sc, w, ton); }); else ladeSchnitt();
   const task = el('div', { class: 'task ws-task' });
   const foot = el('div', { class: 'ws-foot' }); const nxt = el('button', { class: 'btn', type: 'button', text: 'Weiter', disabled: true }); foot.append(nxt);
   const fb = el('div', { class: 'ws-fb', role: 'status' });
   const done = ok => {
-    if (!frueh) schnitt(sc, w);
+    fertig = true; if (!frueh) schnitt(sc, w, ton);
     const before = L; if (c.again) { /* zweite Chance: Stufe bleibt */ } else if (ok) LV[w.word] = Math.min(3, L + 1); else LV[w.word] = Math.max(0, L - 1);
     save(); head();
     if (ok && !c.again) R.first++;

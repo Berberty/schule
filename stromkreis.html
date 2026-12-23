@@ -227,6 +227,12 @@ main{max-width:71.25rem;margin:0 auto;padding:1.125rem 1rem 3.5rem}
 .check{display:flex;gap:0.625rem;align-items:flex-start;padding:0.5625rem 0.75rem;border:2px solid var(--line);border-radius:0.75rem;line-height:1.38;color:var(--ink2)}
 .check::before{content:"";flex:none;width:1.25rem;height:1.25rem;border-radius:50%;border:2px solid var(--ink2);margin-top:1px}
 .check.on{border-color:var(--ok);color:var(--ink)}
+.check.forsch{border-style:dashed;border-color:var(--el);background:var(--el-soft);color:var(--ink);padding:.4rem .7rem}
+.check.forsch.on{border-style:solid;border-color:var(--ok);background:none}
+.check.ruf{animation:ruf .5s 2}
+@keyframes ruf{50%{box-shadow:0 0 0 .25rem var(--lamp)}}
+@media (prefers-reduced-motion:reduce){.check.ruf{animation:none;box-shadow:0 0 0 .2rem var(--lamp)}}
+.e.m-gelb circle{fill:#ffc52e;stroke:#4a3200;r:5.4px}.e.m-gruen circle{fill:#5ee08f;stroke:#063a20;r:5.4px}.e.m-gelb path,.e.m-gruen path{stroke:#221900}
 .check.on::before{background:var(--ok);border-color:var(--ok);box-shadow:inset 0 0 0 0.1875rem var(--paper)}
 
 /* ---------- Startseite ---------- */
@@ -1397,14 +1403,15 @@ Task.mc = o => ctx => { ctx.okText = o.ok;
     const b = el('button', { class: 'opt', type: 'button', 'aria-label': op.aria ? 'Antwort ' + 'ABCDEF'[k] + ': ' + op.aria : null }, el('span', { class: 'opt-k', text: 'ABCDEF'[k] }), tt);
     b.addEventListener('click', () => {
       if (over) return;
-      if (o.gate && !o.gate(ctx)) { ctx.note('info', T(o.gateMsg)); return; }
+      if (!ctx.frei && ctx.auftrag && !ctx.auftrag.ok) { ctx.note('info', '<b>Erst ausprobieren.</b> ' + T(ctx.auftrag.text)); ctx.auftrag.ruf(); return; }
+      if (!ctx.frei && o.gate && !o.gate(ctx)) { ctx.note('info', T(o.gateMsg)); return; }
       tries++;
       if (op.ok) { over = true; b.classList.add('is-ok'); end(); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
       else {
         b.classList.add('is-no'); b.disabled = true;
         const why = op.fb ? T(op.fb) + ' ' : '';
         if (tries >= maxTries) { over = true; btns.find(x => x.op.ok).b.classList.add('is-ok'); end(); ctx.finish(0, why + T(o.ok), 'no'); }
-        else ctx.note('no', why + second(ctx));
+        else { ctx.note('no', why + (ctx.auftrag ? T('{Schau|Schaut} es {dir|euch} im Bild noch einmal an. ') : '') + second(ctx)); if (ctx.auftrag) ctx.auftrag.ruf(); }
       }
       if (over && o.after) o.after(ctx, !!op.ok);
     });
@@ -1788,10 +1795,39 @@ function explore(ctx, text, build) {
   const d = el('details', { class: 'erk', open: '' }, el('summary', { text: 'Ausprobieren' }), el('p', { class: 'erk-t', html: T(text) }));
   build(d); ctx.ui.append(d);
   const note = ctx.note, fin = ctx.finish;
-  ctx.note = (k, h) => { if (k === 'no' && !ctx.over) { d.open = true; h += ' Probiere es oben mit dem Regler aus.'; } note(k, h); };
+  ctx.note = (k, h) => { if (k === 'no' && !ctx.over) { d.open = true; if (!ctx.auftrag) h += ' Probiere es oben mit dem Regler aus.'; } note(k, h); };
   ctx.finish = (...a) => { fin(...a); d.open = false; };
   if (ctx.locked) d.open = false;
   return d;
+}
+/* Erst ausprobieren, dann ankreuzen (23.12.2026): Der Auftrag steht über den Antworten. Erst wenn er erledigt ist (ctx.probiert()), zählt ein Tipp auf eine Antwort.
+   Nach einer falschen Antwort verweist die Rückmeldung zurück ins Bild. Beim Wiederkommen auf eine gewertete Folie ist nichts gesperrt. */
+function forsche(ctx, text) {
+  const b = el('div', { class: 'check forsch' + (ctx.locked ? ' on' : ''), html: '<span><b>Erst ausprobieren:</b> ' + NBU(T(text)) + '</span>' });
+  const A = ctx.auftrag = { b, text, ok: !!ctx.locked };
+  A.ruf = () => { b.classList.remove('ruf'); void b.offsetWidth; b.classList.add('ruf'); };
+  ctx.probiert = () => { if (A.ok) return; A.ok = true; b.classList.add('on'); ctx.clearNote(); };
+  ctx.ui.append(b);
+}
+const fo = (text, task) => ctx => { forsche(ctx, text); task(ctx); };
+const tat = ctx => { if (ctx.probiert) ctx.probiert(); };
+/* Knopfzeile über dem Bild */
+function knopfzeile(ctx) { const row = el('div', { class: 'sc-row' }); ctx.sceneEl.append(row); return (t, fn) => { const b = el('button', { class: 'btn small onbench', type: 'button', text: t }); b.addEventListener('click', () => fn(b)); row.append(b); return b; }; }
+/* Elektronen einfärben und verfolgen: gruppen = [[Klasse, (lab, Zweig, x, y) => gehört dazu]]; gefärbt wird die Ruhelage */
+function faerbe(lab, gruppen) {
+  const alle = () => { const L = []; for (const br of lab.branches) { if (!br.n || !br.els || br.cc == null || (br.gE && br.gE.style.display === 'none')) continue; const Lg = lab.branches.filter(b => b.kr === br.kr && b.n && !(b.gE && b.gE.style.display === 'none')).reduce((a, b) => a + b.sm.L, 0), N = Math.max(1, Math.round(Lg / br.sp)), Phi = br.kr.off + br.kr.adv;
+      let base = (br.off + br._shift) % br.sp; if (base < 0) base += br.sp;
+      br.els.forEach((e, i) => { const st = base + i * br.sp; if (st > br.sm.L + 0.01) return; const q = at(br.sm, Math.min(st, br.sm.L)); L.push({ e, br, x: q[0], y: q[1], id: (((Math.round((br.sg * st + br.cc - Phi) / br.sp)) % N) + N) % N, kr: br.kr }); }); } return L; };
+  let M = null, neu = true;
+  const start = () => { M = gruppen.map(([k, f]) => alle().filter(q => f(lab, q.br, q.x, q.y)).map(q => ({ k, x: q.x, y: q.y }))).flat(); };
+  const alt = lab.cfg.onSolve; lab.cfg.onSolve = l => { neu = true; if (alt) alt(l); };
+  const tick = () => {
+    const L = alle(); if (!M) start();
+    if (neu) { neu = false; const frei = new Set(L); for (const m of M) { let b = null, bd = 1e9; for (const q of frei) { const d = (q.x - m.x) ** 2 + (q.y - m.y) ** 2; if (d < bd) { bd = d; b = q; } } if (b) { frei.delete(b); m.id = b.id; m.kr = b.kr; } } }
+    for (const q of L) { let k = ''; for (const m of M) if (m.id === q.id && m.kr === q.kr) { k = m.k; m.x = q.x; m.y = q.y; } if (q.e._k !== k) { q.e._k = k; q.e.setAttribute('class', 'e' + (k ? ' ' + k : '')); } }
+  };
+  const ot = lab.cfg.onTick; lab.cfg.onTick = (l, dt) => { tick(); if (ot) ot(l, dt); };
+  tick(); return { neuFaerben() { M = null; neu = true; } };
 }
 function slider(id, label, min, max, step, val, fmt, on) {
   const out = el('span'), rng = el('input', { type: 'range', id, min, max, step, value: val });
@@ -1825,7 +1861,7 @@ function currentText() { return 'currentColor'; }
 async function teacherSolve(ctx) {
   if (ctx.scene && ctx.scene.fill) ctx.scene.fill();
   if (ctx.tableIns) { ctx.tableIns.forEach(x => { x.i.value = fmtNum(typeof x.c.a === 'function' ? x.c.a(ctx) : x.c.a); }); const b = [...ctx.ui.querySelectorAll('button')].find(b => b.textContent === 'Prüfen'); if (b) b.click(); return; }
-  if (ctx.okBtn) { ctx.okBtn.click(); return; }
+  if (ctx.okBtn) { ctx.frei = true; ctx.okBtn.click(); return; }
   ctx.finish(ctx.max, T(ctx.okText || ''), 'ok');
 }
 function exAttach() {}   /* Ausprobieren-Kästen laufen in dieser Datei über ihre Szenen */
@@ -1870,30 +1906,35 @@ const COURSE = [
       },
       {
         id: 's1b', pts: 2,
-        q: 'Gleich wird der Schalter geöffnet. Was machen die Elektronen im Stromkreis?',
-        scene: ctx => mkLab(ctx, { h: 282, parts: S1.parts({ closed: true, tap: false }), wires: S1.wires }),
-        ui: Task.mc({
+        q: 'Der Schalter wird geöffnet. Was machen die Elektronen im Stromkreis?',
+        scene: ctx => { let n = 0; return mkLab(ctx, { h: 282, parts: S1.parts({ closed: true }), wires: S1.wires, onChange: () => { if (++n > 1) tat(ctx); } }); },
+        ui: fo('Schalter antippen: öffnen und wieder schließen. {Achte|Achtet} auf die Elektronen vor und hinter dem Lämpchen.', Task.mc({
           opts: [
             { t: 'Alle bleiben gleichzeitig stehen, im ganzen Kreis.', ok: 1 },
             { t: 'Die Elektronen zwischen Schalter und Lämpchen strömen noch weiter, bis sie das Lämpchen erreicht haben.', fb: 'Die Elektronen schieben sich gegenseitig. Kommt eine Stelle nicht weiter, stehen alle.' },
             { t: 'Sie strömen in die Batterie zurück.', fb: 'Die Elektronen kehren nicht um. Ohne geschlossenen Kreis fehlt ihnen der Weg.' },
             { t: 'Sie treten am offenen Schalter aus der Leitung aus.', fb: 'Elektronen verlassen das Metall nicht. An der Unterbrechung kommen sie nicht weiter.' }],
-          ok: 'Im Stromkreis hängt alles zusammen wie bei einer Fahrradkette: Wird sie an einer Stelle angehalten, steht sie überall.',
-          after: ctx => ctx.later(() => { const sw = ctx.scene.part('sw'); sw.set(false); sw.locked = false; ctx.cap('Schalter antippen: schließen und wieder öffnen.'); }, 700)
-        })
+          ok: 'Im Stromkreis hängt alles zusammen wie bei einer Fahrradkette: Wird sie an einer Stelle angehalten, steht sie überall.'
+        }))
       },
       {
         id: 's1c', pts: 2,
         q: 'Das Lämpchen leuchtet sofort nach dem Einschalten. Woher kommen die Elektronen, die in diesem Moment durch den Glühdraht strömen?',
-        scene: ctx => mkLab(ctx, { h: 282, parts: S1.parts({ closed: true }), wires: S1.wires }),
-        ui: Task.mc({
+        scene: ctx => {
+          const lab = mkLab(ctx, { h: 282, parts: S1.parts({ closed: false }), wires: S1.wires, onChange: () => { if (lab.part('sw').closed) ctx.later(() => { if (lab.part('sw').closed) tat(ctx); }, 1500); } });
+          const f = faerbe(lab, [['m-gelb', (l, br, x, y) => br.a === 'la.a' && y < 92], ['m-gruen', (l, br) => br.src]]);
+          knopfzeile(ctx)('Neu einfärben', () => { lab.part('sw').set(false); f.neuFaerben(); }); ctx.sceneEl.append(lab.svg);
+          ctx.cap('Eingefärbt bei offenem Schalter: gelb im Glühdraht, grün in der Batterie.');
+          return lab;
+        },
+        ui: fo('Schalter schließen und die gelben und grünen Elektronen verfolgen.', Task.mc({
           opts: [
             { t: 'Sie waren schon vorher im Glühdraht und in den Leitungen. Die Batterie setzt sie nur in Bewegung.', ok: 1 },
             { t: 'Die Batterie hat sie gerade hergestellt und losgeschickt.', fb: 'Eine Batterie erzeugt keine Elektronen. Sie treibt die vorhandenen an.' },
             { t: 'Sie sind blitzschnell von der Batterie bis zum Lämpchen gerast.', fb: 'Die einzelnen Elektronen sind langsam. Das Lämpchen leuchtet trotzdem sofort, weil sich alle Elektronen gleichzeitig in Bewegung setzen.' },
             { t: 'Sie entstehen im Glühdraht, sobald er heiß wird.', fb: 'Elektronen entstehen nicht neu. Sie sind Bausteine der Atome im Metall.' }],
           ok: 'Leitungen und Glühdraht sind von Anfang an voller Elektronen. Die Batterie ist der Antrieb, nicht die Quelle der Elektronen.'
-        })
+        }))
       }]
   },
   {
@@ -1908,14 +1949,14 @@ const COURSE = [
         id: 's2a', pts: 2,
         q: 'Zwei Zählfenster zählen vorbeiströmende Elektronen: A auf dem Weg zum Lämpchen, B auf dem Rückweg zur Batterie. Wo kommen in 5 Sekunden mehr Elektronen vorbei?',
         scene: ctx => loopLab(ctx, { gates: true, show: false, n0: 20 }),
-        ui: ctx => { const lab = ctx.scene, bat = lab.part('bat'); let busy = false;
+        ui: ctx => { const lab = ctx.scene, bat = lab.part('bat'); let busy = false; forsche(ctx, 'Einmal 5 Sekunden zählen lassen.');
           explore(ctx, '{Stelle|Stellt} die Spannung der Batterie ein und {lass|lasst} 5 Sekunden lang zählen. {Vergleiche|Vergleicht} A und B.', d => {
             const out = el('p', { class: 'erk-o', text: 'Noch nicht gezählt.' });
             const go = el('button', { class: 'btn small ghost', type: 'button', text: '5 Sekunden zählen' });
             const s = slider('erk-u-' + ctx.step.id, 'Spannung', 1.5, 4.5, 1.5, 4.5, v => de(v, 1) + NB + 'V', v => bat.setU(v));
             go.addEventListener('click', () => { if (busy) return; busy = true; go.disabled = true; out.textContent = 'Die Zählung läuft …';
               lab.gates.forEach(g => { g.show = true; lab._gateText(g); });
-              lab.startCount(5, () => { busy = false; go.disabled = false; out.textContent = `Bei ${de(bat.U, 1)}${NB}V: A zählt ${lab.gates[0].count}, B zählt ${lab.gates[1].count}.`; }); });
+              lab.startCount(5, () => { busy = false; go.disabled = false; tat(ctx); out.textContent = `Bei ${de(bat.U, 1)}${NB}V: A zählt ${lab.gates[0].count}, B zählt ${lab.gates[1].count}.`; }); });
             d.append(s, el('div', { class: 'erk-row' }, go), out); s.upd(); });
           Task.mc({
           keep: true,
@@ -1933,22 +1974,25 @@ const COURSE = [
       },
       {
         id: 's2b', pts: 2,
-        q: 'Die Stromstärke soll doppelt so groß werden. Woran {erkennst du|erkennt ihr} das an den Zählfenstern?',
-        scene: ctx => { const lab = loopLab(ctx, { gates: true, show: true, U: 1.5, R: 10, n0: 10 }); lab.startCount(5, () => ctx.cap(`In 5 Sekunden: A zählt ${lab.gates[0].count}, B zählt ${lab.gates[1].count}.`)); ctx.cap('Die Zählung läuft 5 Sekunden lang …'); return lab; },
-        ui: Task.mc({
+        q: `Mit der Batterie zu 4,5${NB}V ist die Stromstärke doppelt so groß wie mit der zu 1,5${NB}V. Woran {erkennst du|erkennt ihr} das an den Zählfenstern?`,
+        scene: ctx => {
+          const kn = knopfzeile(ctx), lab = loopLab(ctx, { gates: true, show: true, U: 1.5, R: 10, n0: 10 }), erg = {};
+          // Glühlämpchen: dreifache Spannung, etwa doppelte Stromstärke (kein Ohm'scher Widerstand, siehe Station 7)
+          const bs = [1.5, 4.5].map(U => kn(`${de(U, 1)}${NB}V einsetzen und zählen`, b => {
+            bs.forEach(x => { x.disabled = true; x.setAttribute('aria-pressed', String(x === b)); });
+            lab.part('la').R = U === 1.5 ? 10 : 4.5 / (2 * lab.I0) - 0.06; lab.part('bat').setU(U); ctx.cap('Die Zählung läuft 5 Sekunden lang …');
+            lab.startCount(5, () => { bs.forEach(x => { x.disabled = false; }); erg[U] = `${de(U, 1)}${NB}V: A${NB}=${NB}${lab.gates[0].count}, B${NB}=${NB}${lab.gates[1].count}`; ctx.cap('In 5 Sekunden: ' + [1.5, 4.5].filter(k => erg[k]).map(k => erg[k]).join(' · ')); if (erg[1.5] && erg[4.5]) tat(ctx); });
+          }));
+          return lab;
+        },
+        ui: fo('Mit beiden Batterien je 5 Sekunden zählen und die Ergebnisse vergleichen.', Task.mc({
           opts: [
             { t: 'In derselben Zeit kommen doppelt so viele Elektronen vorbei.', ok: 1 },
             { t: 'Bei B kommen doppelt so viele Elektronen vorbei wie bei A.', fb: 'Die Stromstärke ist im ganzen Kreis gleich groß: A und B zählen immer gleich viel.' },
             { t: 'Es kommen gleich viele Elektronen vorbei, aber jedes ist doppelt so groß.', fb: 'Alle Elektronen sind gleich. Entscheidend ist, wie viele pro Sekunde vorbeiströmen.' },
             { t: 'Die Elektronen strömen abwechselnd vor und zurück.', fb: 'Das wäre Wechselstrom. Für die Stromstärke zählt, wie viele Elektronen pro Sekunde vorbeiströmen.' }],
-          ok: `Die Stromstärke <i>I</i> gibt an, wie viele Elektronen pro Sekunde durch den Leiterquerschnitt strömen. Ihre Einheit ist das Ampere. Bei 1${NB}A sind es rund 6 Trillionen Elektronen in jeder Sekunde.`,
-          after: ctx => {
-            // Glühlämpchen: dreifache Spannung, etwa doppelte Stromstärke (kein Ohm'scher Widerstand, siehe Station 7)
-            const lab = ctx.scene; lab.part('la').R = 4.5 / (2 * lab.I0) - 0.06; lab.part('bat').setU(4.5);
-            ctx.cap('Stärkere Batterie eingesetzt. Neue Zählung läuft …');
-            lab.startCount(5, () => ctx.cap(`Doppelte Stromstärke: In 5 Sekunden zählt A ${lab.gates[0].count}, B zählt ${lab.gates[1].count}.`));
-          }
-        })
+          ok: `Die Stromstärke <i>I</i> gibt an, wie viele Elektronen pro Sekunde durch den Leiterquerschnitt strömen. Ihre Einheit ist das Ampere. Bei 1${NB}A sind es rund 6 Trillionen Elektronen in jeder Sekunde.`
+        }))
       },
       {
         id: 's2c', pts: 2,
@@ -2009,8 +2053,13 @@ const COURSE = [
     {
         id: 's3a', pts: 3,
         q: 'Ein Wasserkreislauf als Modell für den Stromkreis: Die Pumpe hebt das Wasser nach oben, von dort fällt es durch das Wasserrad wieder nach unten. Was entspricht einander?',
-        how: 'Links und rechts je einen Begriff antippen.',
-        scene: ctx => dualScene(ctx),
+        how: 'Über dem Bild lassen sich beide Kreisläufe anhalten. Zum Zuordnen links und rechts je einen Begriff antippen.',
+        scene: ctx => {
+          const kn = knopfzeile(ctx), sc = dualScene(ctx); let zu = false, off = false;
+          kn('Absperrhahn zudrehen', b => { zu = !zu; sc.water.setOpen(!zu); b.textContent = zu ? 'Absperrhahn aufdrehen' : 'Absperrhahn zudrehen'; b.setAttribute('aria-pressed', String(zu)); });
+          kn('Schalter öffnen', b => { off = !off; sc.lab.part('sw').set(!off); b.textContent = off ? 'Schalter schließen' : 'Schalter öffnen'; b.setAttribute('aria-pressed', String(off)); });
+          return sc;
+        },
         ui: Task.match({
           heads: ['Wasserkreislauf', 'Stromkreis'],
           pairs: [['Pumpe', 'Batterie'], ['Wasserrad', 'Lämpchen'], ['Absperrhahn', 'Schalter'], ['Wasserstrom: Liter pro Sekunde', 'Stromstärke'], ['Höhenunterschied', 'Spannung']],
@@ -2019,35 +2068,39 @@ const COURSE = [
       },
       {
         id: 's3b', pts: 2,
-        q: 'Der Schalter ist offen, es fließt kein Strom. Was zeigt das Spannungsmessgerät an der Batterie?',
-        scene: ctx => mkLab(ctx, {
-          h: 290,
-          parts: [{ type: 'battery', id: 'bat', x: 210, y: 158, r: 0.02 }, { type: 'switch', id: 'sw', x: 140, y: 70, closed: false, tap: false, label: 'Schalter' }, { type: 'lamp', id: 'la', x: 290, y: 70 },
-            { type: 'meter', id: 'vm', kind: 'V', x: 210, y: 248, top: true, rev: true, mask: true }],
+        q: 'Das Messgerät misst die Spannung an der Batterie. Was zeigt es, wenn der Schalter offen ist und kein Strom fließt?',
+        scene: ctx => { let n = 0; return mkLab(ctx, {
+          h: 290, onChange: () => { if (++n > 1) tat(ctx); },
+          parts: [{ type: 'battery', id: 'bat', x: 210, y: 158, r: 0.02 }, { type: 'switch', id: 'sw', x: 140, y: 70, closed: true, label: 'Schalter' }, { type: 'lamp', id: 'la', x: 290, y: 70 },
+            { type: 'meter', id: 'vm', kind: 'V', x: 210, y: 248, top: true, rev: true }],
           wires: [['bat.b', 'sw.a', { via: [[50, 158], [50, 70]] }], ['sw.b', 'la.a', { via: [] }], ['la.b', 'bat.a', { via: [[370, 70], [370, 158]] }], ['vm.a', 'bat.a', { bul: 12 }], ['vm.b', 'bat.b', { bul: 12 }]]
-        }),
-        ui: Task.mc({
+        }); },
+        ui: fo('Schalter antippen: öffnen und wieder schließen. {Lies|Lest} jedes Mal die Spannung ab.', Task.mc({
           opts: [
             { t: `4,5${NB}V. Die Batterie treibt weiter an, auch wenn gerade nichts strömen kann.`, ok: 1 },
             { t: `0${NB}V. Ohne Strom gibt es keine Spannung.`, fb: 'Spannung und Stromstärke sind verschiedene Größen. Der Antrieb ist auch dann vorhanden, wenn der Weg versperrt ist.' },
             { t: `Erst 4,5${NB}V, dann immer weniger: Die Spannung fließt langsam ab.`, fb: 'Spannung fließt nicht. Sie liegt zwischen den Polen an.' }],
-          ok: 'Die Spannung liegt zwischen den Polen der Batterie an, mit oder ohne Strom. Im Höhenmodell: Auch bei geschlossenem Hahn bleibt der Höhenunterschied zwischen oben und unten bestehen.',
-          after: ctx => { const lab = ctx.scene; lab.part('vm').setMask(false); lab.part('sw').locked = false; ctx.cap('Schalter antippen: Die Spannung liegt an der Batterie an, ob Strom fließt oder nicht.'); }
-        })
+          ok: 'Die Spannung liegt zwischen den Polen der Batterie an, mit oder ohne Strom. Im Höhenmodell: Auch bei geschlossenem Hahn bleibt der Höhenunterschied zwischen oben und unten bestehen.'
+        }))
       },
       {
         id: 's3c', pts: 2,
         q: 'Grenzen des Modells: In beiden Kreisläufen wird die Leitung durchtrennt. Was passiert?',
-        scene: ctx => dualScene(ctx, { cut: true }),
-        ui: Task.mc({
+        scene: ctx => {
+          const kn = knopfzeile(ctx), host = el('div', { class: 'sc-fit' }); ctx.sceneEl.append(host); let sc = null, w = 0, d = 0;
+          const neu = () => { if (sc) { ctx.drop(sc.water); ctx.drop(sc.lab); } host.innerHTML = ''; w = d = 0; sc = dualScene(Object.create(ctx, { sceneEl: { value: host } }), { cut: true }); bs.forEach((b, i) => { b.disabled = i === 2; }); };
+          const beide = () => { bs[2].disabled = false; if (w && d) ctx.later(() => tat(ctx), 900); };
+          const bs = [kn('Rohr durchtrennen', b => { w = 1; sc.water.cut(); b.disabled = true; beide(); }), kn('Draht durchtrennen', b => { d = 1; sc.lab.part('cut').cutNow(); b.disabled = true; beide(); }), kn('Reparieren', neu)];
+          neu(); return { get water() { return sc.water; }, get lab() { return sc.lab; } };
+        },
+        ui: fo('Rohr durchtrennen, dann den Draht. {Vergleiche|Vergleicht}, was herauskommt.', Task.mc({
           opts: [
             { t: 'Aus dem Rohr läuft Wasser aus. Aus dem Draht tritt kein Elektron aus, der Strom hört überall auf.', ok: 1 },
             { t: 'Aus beiden läuft etwas aus: Wasser aus dem Rohr, Elektronen aus dem Draht.', fb: 'Elektronen können das Metall nicht verlassen.' },
             { t: 'In beiden Kreisläufen bleibt alles an seinem Platz stehen.', fb: 'Ein offenes Wasserrohr läuft aus.' },
             { t: 'Das Wasser bleibt stehen, die Elektronen strömen durch die Luft weiter.', fb: 'Luft ist ein Isolator: Durch die Lücke kommen die Elektronen nicht.' }],
-          ok: 'Hier endet die Ähnlichkeit: Ein offenes Rohr läuft aus, ein offener Draht nicht. Die Elektronen bleiben im Metall. Ein Modell ist ein Denkwerkzeug und stimmt nie in allen Punkten mit der Wirklichkeit überein.',
-          after: ctx => ctx.later(() => { ctx.scene.water.cut(); ctx.scene.lab.part('cut').cutNow(); ctx.cap('Durchtrennt: Das Wasser läuft aus. Die Elektronen bleiben im Draht.'); }, 600)
-        })
+          ok: 'Hier endet die Ähnlichkeit: Ein offenes Rohr läuft aus, ein offener Draht nicht. Die Elektronen bleiben im Metall. Ein Modell ist ein Denkwerkzeug und stimmt nie in allen Punkten mit der Wirklichkeit überein.'
+        }))
       },
       {
         id: 's3d', pts: 3,
@@ -2148,21 +2201,25 @@ const COURSE = [
           const svg = sv('svg', { viewBox: '0 0 420 212', class: 'lat', role: 'img', 'aria-label': 'Links Eisen mit frei beweglichen Elektronen, rechts Glas mit gebundenen Elektronen' });
           ctx.sceneEl.append(svg);
           svg.append(sv('text', { x: 108, y: 22, 'text-anchor': 'middle', class: 'lbl-d', text: 'EISEN' }), sv('text', { x: 312, y: 22, 'text-anchor': 'middle', class: 'lbl-d', text: 'GLAS' }));
-          const a = new Lattice(svg, { x: 14, y: 32, w: 188, h: 150, cols: 5, rows: 4, ionR: 8, nE: 14, drive: 55 });
-          const b = new Lattice(svg, { x: 218, y: 32, w: 188, h: 150, cols: 5, rows: 4, ionR: 8, mode: 'ins', drive: 55 });
+          const a = new Lattice(svg, { x: 14, y: 32, w: 188, h: 150, cols: 5, rows: 4, ionR: 8, nE: 14, drive: 0 });
+          const b = new Lattice(svg, { x: 218, y: 32, w: 188, h: 150, cols: 5, rows: 4, ionR: 8, mode: 'ins', drive: 0 });
           for (const x0 of [14, 218]) svg.append(sv('text', { x: x0 + 8, y: 203, class: 'pole', 'text-anchor': 'middle', text: '−' }), sv('text', { x: x0 + 180, y: 203, class: 'pole', 'text-anchor': 'middle', text: '+' }));
           ctx.add(a); ctx.add(b);
           ctx.cap('Orange: Atomrümpfe an festen Plätzen. Hellblau: Elektronen.');
           return { a, b };
         },
-        ui: Task.mc({
+        ui: ctx => { const L = ctx.scene;
+          forsche(ctx, `Die Spannung von 0${NB}V auf 4,5${NB}V stellen und die Elektronen in beiden Stoffen vergleichen.`);
+          const u = slider('erk-u-' + ctx.step.id, 'Spannung an beiden Stoffen', 0, 4.5, 1.5, 0, v => de(v, 1) + NB + 'V', v => { L.a.o.drive = L.b.o.drive = v / 4.5 * 60; if (v >= 4.5) ctx.later(() => tat(ctx), 1200); });
+          ctx.ui.append(u); u.upd();
+          Task.mc({
           opts: [
             { t: 'Im Metall gibt es frei bewegliche Elektronen. Im Glas ist jedes Elektron an sein Atom gebunden.', ok: 1 },
             { t: 'Im Glas gibt es keine Elektronen.', fb: 'Auch Glas enthält Elektronen. Sie können ihren Platz aber nicht verlassen.' },
             { t: 'Im Glas sind die Atome zu weit voneinander entfernt.', fb: 'Der Abstand der Atome ist nicht entscheidend.' },
             { t: 'Im Metall wandern die Atomrümpfe mit und tragen den Strom.', fb: 'Die Atomrümpfe bleiben an ihrem Platz. Es bewegen sich nur die Elektronen.' }],
           ok: 'Ein Leiter enthält frei bewegliche Elektronen, die der Antrieb der Quelle in Bewegung setzt. In einem Isolator sind die Elektronen an ihre Atome gebunden. Deshalb steckt im Kabel Kupfer, und außen herum Kunststoff.'
-        })
+        })(ctx); }
       }]
   },
   {
@@ -2195,12 +2252,13 @@ const COURSE = [
           return lab;
         },
         ui: ctx => { const lab = ctx.scene, c = lab.part('c'), sup = lab.part('sup'), am = lab.part('am');
+          forsche(ctx, 'Den Widerstand verändern, die Spannung dabei gleich lassen.');
           explore(ctx, '{Stelle|Stellt} Spannung und Widerstand ein und {beobachte|beobachtet} das Stromstärke-Messgerät.', d => {
             const out = el('p', { class: 'erk-o' });
             const show = () => { const I = sup.U / c.R; out.innerHTML = `<i>I</i> = <x-b><x-z><i>U</i></x-z><x-n><i>R</i></x-n></x-b> = <x-b><x-z>${de(sup.U, 1)}${NB}V</x-z><x-n>${c.R}${NB}Ω</x-n></x-b> = ${de(Math.round(I * 100) / 100, 2)}${NB}A`; };
             const su = slider('erk-u-' + ctx.step.id, 'Spannung U', 0, 12, 1, 6, v => de(v, 1) + NB + 'V', v => { sup.setU(v); show(); });
             const sr = slider('erk-r-' + ctx.step.id, 'Widerstand R', 10, 80, 10, 20, v => v + NB + 'Ω', v => { c.setR(v); show(); });
-            d.append(su, sr, out); su.upd(); sr.upd(); });
+            d.append(su, sr, out); su.upd(); sr.upd(); $('input', sr).addEventListener('input', () => tat(ctx)); });
           Task.mc({
           opts: [
             { t: `Die Hälfte: 0,15${NB}A.`, ok: 1 },
@@ -2392,45 +2450,46 @@ const COURSE = [
       },
       {
         id: 's8b', pts: 2,
-        q: 'Warum wird die Stromstärke beim Kurzschluss so groß?',
+        q: 'Ein Draht überbrückt das Lämpchen. Warum wird die Stromstärke beim Kurzschluss so groß?',
         scene: ctx => shortLab(ctx, false),
-        ui: Task.mc({
+        ui: ctx => { const lab = ctx.scene, W = lab.wires[2], bat = lab.part('bat'), RD = [100, 30, 10, 3, 1, 0.1]; bat.r = 0.05;
+          forsche(ctx, `Den Widerstand des Drahts immer kleiner stellen, bis 0,1${NB}Ω. {Beobachte|Beobachtet} Lämpchen und Stromstärke.`);
+          const u = slider('erk-r-' + ctx.step.id, 'Widerstand des Drahts', 0, 5, 1, 0, v => de(RD[v], RD[v] < 1 ? 1 : 0) + NB + 'Ω', v => { W.g = 1 / RD[v]; lab.solve(); const I = Math.abs(lab.Isrc); ctx.cap(`Spannung 4,5${NB}V · Stromstärke in der Batterie: ${de(I, I < 10 ? 1 : 0)}${NB}A`); if (v === 5) tat(ctx); });
+          ctx.ui.append(u); u.upd();
+          Task.mc({
           opts: [
             { t: 'Der Widerstand im Stromkreis ist fast null. Bei gleicher Spannung wird <i>I</i> = <x-b><x-z><i>U</i></x-z><x-n><i>R</i></x-n></x-b> dann sehr groß.', ok: 1 },
             { t: 'Die Spannung der Batterie steigt beim Kurzschluss stark an.', fb: 'Die Spannung der Quelle steigt nicht.' },
             { t: 'Der kurze Draht hat weniger Platz, deshalb drängen sich dort mehr Elektronen.', fb: 'Die Zahl der Elektronen im Draht ändert sich nicht. Sie strömen nur viel schneller.' },
             { t: 'Ohne Lämpchen erzeugt die Batterie zusätzliche Elektronen.', fb: 'Eine Batterie erzeugt keine Elektronen.' }],
           ok: `Beispiel Steckdose: Bei 230${NB}V und nur 0,5${NB}Ω Widerstand im Kurzschlusskreis wären es 460${NB}A. Das bringt Leitungen zum Glühen. Deshalb gibt es Sicherungen.`
-        })
+        })(ctx); }
       },
       {
         id: 's8c', pts: 2,
-        q: 'Im Haushalt: Im Kabel eines Toasters entsteht ein Kurzschluss. Was passiert im Sicherungskasten?',
-        scene: ctx => {
+        q: 'Im Haushalt: Im Kabel eines Toasters entsteht ein Kurzschluss. Was macht die Sicherung?',
+        scene: ctx => { const kn = knopfzeile(ctx);
           const lab = mkLab(ctx, {
-            h: 262, ac: true, shortI: 100, hotI: 30,
+            h: 262, ac: true, shortI: 100, hotI: 30, onTrip: () => tat(ctx),
             parts: [{ type: 'battery', id: 'src', look: 'ac', x: 210, y: 214, U: 230, r: 0.2, label: 'Hausanschluss' }, { type: 'breaker', id: 'f', x: 122, y: 82, tap: false, label: `Sicherung 16${NB}A` }, { type: 'resistor', id: 't', x: 300, y: 82, R: 53, label: 'Toaster' }, { type: 'elem', id: 'fault', a: 't.a', b: 't.b', g: 0 }],
             wires: [['src.b', 'f.a', { via: [[40, 214], [40, 82]] }], ['f.b', 't.a', { via: [] }], ['t.b', 'src.a', { via: [[380, 82], [380, 214]] }]],
             decor: lab => { lab.spark = sv('path', { d: star(300, 52, 13), class: 'spark' }); lab.gTop.append(lab.spark); },
             onSolve: lab => { const i = Math.abs(lab.I('f')), f = lab.part('f'); if (lab.stat) lab.stat(!f.closed ? `Sicherung ausgelöst. Stromstärke: 0${NB}A.` : i > 100 ? `Kurzschluss! Stromstärke: rund ${Math.round(i / 10) * 10}${NB}A.` : `Der Toaster läuft. Stromstärke: ${de(i, 1)}${NB}A.`); }
           });
           lab.stat = s => ctx.cap(s); lab.solve();
+          const kap = kn('Kurzschluss im Kabel auslösen', () => { kap.disabled = true; fix.disabled = false; lab.spark.classList.add('on'); lab.part('fault').setG(20); lab.part('f').locked = false; });
+          const fix = kn('Kabel reparieren', () => { fix.disabled = true; kap.disabled = false; lab.part('fault').setG(0); lab.spark.classList.remove('on'); ctx.note('info', 'Das Kabel ist repariert. Jetzt lässt sich die Sicherung wieder einschalten: antippen.'); }); fix.disabled = true;
           return lab;
         },
         ui: ctx => {
-          const lab = ctx.scene;
-          const fix = el('button', { class: 'btn small ghost', type: 'button', text: 'Kabel reparieren' }); fix.hidden = true;
-          fix.addEventListener('click', () => { lab.part('fault').setG(0); lab.spark.classList.remove('on'); fix.disabled = true; ctx.note('info', 'Das Kabel ist repariert. Jetzt lässt sich die Sicherung wieder einschalten: antippen.'); });
-          Task.mc({
+          fo('Den Kurzschluss auslösen und auf Sicherung und Stromstärke achten.', Task.mc({
             opts: [
               { t: 'Die Sicherung unterbricht den Stromkreis, weil die Stromstärke zu groß wird. So überhitzen die Leitungen nicht.', ok: 1 },
               { t: 'Die Sicherung senkt die Spannung auf einen ungefährlichen Wert.', fb: 'Eine Sicherung kann nur ein- oder ausschalten.' },
               { t: 'Nichts. Die Sicherung reagiert nur, wenn ein Mensch einen Stromschlag bekommt.', fb: 'Die Sicherung überwacht nur die Stromstärke in der Leitung. Ob ein Mensch beteiligt ist, bemerkt sie nicht.' },
               { t: 'Die Sicherung leitet den Strom zu einem anderen Gerät um.', fb: 'Eine Sicherung kann nur ein- oder ausschalten.' }],
-            ok: `Die Sicherung, genauer der Leitungsschutzschalter, schaltet ab, sobald die Stromstärke ihren Grenzwert überschreitet. Meist sind das 16${NB}A. Sie schützt die Leitungen vor Überhitzung und das Haus vor einem Brand. Vor dem Wiedereinschalten muss die Ursache beseitigt sein.`,
-            after: ctx => ctx.later(() => { lab.spark.classList.add('on'); lab.part('fault').setG(20); lab.part('f').locked = false; fix.hidden = false; }, 700)
-          })(ctx);
-          ctx.ui.append(fix);
+            ok: `Die Sicherung, genauer der Leitungsschutzschalter, schaltet ab, sobald die Stromstärke ihren Grenzwert überschreitet. Meist sind das 16${NB}A. Sie schützt die Leitungen vor Überhitzung und das Haus vor einem Brand. Vor dem Wiedereinschalten muss die Ursache beseitigt sein.`
+          }))(ctx);
         }
       },
       {
@@ -2468,48 +2527,45 @@ const COURSE = [
       },
       {
         id: 's8fi1', pts: 2,
-        q: `Neu im Sicherungskasten: der FI-Schutzschalter. Er misst ständig zwei Stromstärken: die im Hinleiter zum Gerät und die im Rückleiter. Der Heizlüfter ist in Ordnung, im Hinleiter fließen 4,32${NB}A. Was zeigt die Anzeige für den Rückleiter?`,
-        how: 'Über der Werkbank lässt sich der Heizlüfter aus- und wieder einschalten.',
-        scene: ctx => {
+        q: `Neu im Sicherungskasten: der FI-Schutzschalter. Er misst ständig zwei Stromstärken: die im Hinleiter zum Gerät und die im Rückleiter. Was gilt für die beiden Anzeigen, solange der Heizlüfter in Ordnung ist?`,
+                scene: ctx => {
           const row = el('div', { class: 'sc-row' }); ctx.sceneEl.append(row);
-          const lab = fiLab(ctx, { person: false, maskN: true, title: 'Heizlüfter' });
-          let on = true;
-          const b = el('button', { class: 'btn small onbench', type: 'button', text: 'Heizlüfter ausschalten' });
-          b.addEventListener('click', () => { on = !on; lab.part('heat').setG(on ? 1 / 53 : 0); b.textContent = on ? 'Heizlüfter ausschalten' : 'Heizlüfter einschalten'; });
-          row.append(b);
+          const lab = fiLab(ctx, { person: false, title: 'Heizlüfter' });
+          const ges = new Set(), bs = [['aus', 0], ['Stufe 1', 1 / 106], ['Stufe 2', 1 / 53]].map(([t, g], i) => { const b = el('button', { class: 'btn small onbench', type: 'button', text: t, 'aria-pressed': String(i === 0) });
+            b.addEventListener('click', () => { lab.part('heat').setG(g); bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (i) ges.add(i); if (ges.size > 1) tat(ctx); }); row.append(b); return b; });
+          lab.part('heat').setG(0);
           ctx.cap('Der FI-Schutzschalter sitzt zwischen Netz und Gerät. Beide Leitungen führen durch ihn hindurch.');
           return lab;
         },
-        ui: Task.mc({
+        ui: fo('Den Heizlüfter auf Stufe 1 und auf Stufe 2 stellen und beide Anzeigen vergleichen.', Task.mc({
           opts: [
-            { t: `4,32${NB}A. Im Rückleiter fließt genauso viel Strom zurück.`, ok: 1 },
-            { t: `Weniger als 4,32${NB}A. Der Heizlüfter verbraucht einen Teil des Stroms.`, fb: 'Im Heizlüfter geht kein Elektron verloren. Das haben die Zählfenster in Station 2 gezeigt.' },
-            { t: `0${NB}A. Der Strom ist im Heizlüfter in Wärme umgewandelt worden.`, fb: 'Umgewandelt wird Energie, nicht der Strom. Die Elektronen strömen alle zurück.' },
-            { t: `Mehr als 4,32${NB}A. Im heißen Heizdraht kommen Elektronen dazu.`, fb: 'Im Heizdraht entstehen keine Elektronen.' }],
-          ok: 'Wie bei den Zählfenstern in Station 2: Was hinfließt, fließt auch zurück. Der FI-Schutzschalter (Fehlerstrom-Schutzschalter) vergleicht diese beiden Stromstärken ununterbrochen. Solange sie gleich groß sind, ist alles in Ordnung, und er bleibt eingeschaltet.',
-          after: ctx => { const lab = ctx.scene; lab.cfg.maskN = false; lab.solve(); ctx.cap('Hin und zurück gleich viel: Der FI-Schutzschalter bleibt eingeschaltet.'); }
-        })
+            { t: 'Sie sind immer gleich groß. Im Rückleiter fließt genauso viel Strom zurück.', ok: 1 },
+            { t: 'Im Rückleiter ist es weniger. Der Heizlüfter verbraucht einen Teil des Stroms.', fb: 'Im Heizlüfter geht kein Elektron verloren. Das haben die Zählfenster in Station 2 gezeigt.' },
+            { t: `Im Rückleiter sind es 0${NB}A. Der Strom ist im Heizlüfter in Wärme umgewandelt worden.`, fb: 'Umgewandelt wird Energie, nicht der Strom. Die Elektronen strömen alle zurück.' },
+            { t: 'Im Rückleiter ist es mehr. Im heißen Heizdraht kommen Elektronen dazu.', fb: 'Im Heizdraht entstehen keine Elektronen.' }],
+          ok: 'Wie bei den Zählfenstern in Station 2: Was hinfließt, fließt auch zurück. Der FI-Schutzschalter (Fehlerstrom-Schutzschalter) vergleicht diese beiden Stromstärken ununterbrochen. Solange sie gleich groß sind, ist alles in Ordnung, und er bleibt eingeschaltet.'
+        }))
       },
       {
         id: 's8fi2', pts: 2,
         q: 'Jetzt ein alter Heizlüfter ohne Schutzleiter. Er hat einen Defekt: Innen berührt ein blanker Draht das Metallgehäuse. Jemand fasst das Gehäuse an, und ein Teil des Stroms fließt durch den Körper zur Erde. Was stellt der FI-Schutzschalter fest?',
-        scene: ctx => { const lab = fiLab(ctx, { title: 'alter Heizlüfter' }); ctx.cap('Noch ist nichts passiert: hin und zurück gleich viel.'); return lab; },
-        ui: Task.mc({
+        scene: ctx => {
+          const kn = knopfzeile(ctx), lab = fiLab(ctx, { title: 'alter Heizlüfter' }), ruhe = 'Noch ist nichts passiert: hin und zurück gleich viel.'; let lauf = 0; ctx.cap(ruhe);
+          const an = kn('Fehlerfall auslösen (Zeitlupe)', () => { an.disabled = true; const m = ++lauf;
+            lab.part('fault').setG(20); lab.spark.classList.add('on');
+            const z = `hin ${de(lab.iL, 2)}${NB}A, zurück ${de(lab.iN, 2)}${NB}A`; ctx.cap(`Zeitlupe: ${z}.`);
+            ctx.later(() => { if (m !== lauf) return; lab.wires[0].g = lab.wires[1].g = 0; lab.solve(); lab.spark.classList.remove('on'); lab.fi.classList.add('trip'); lab.fiT.textContent = 'AUS'; ctx.cap(`Eben noch ${z}. Der FI-Schutzschalter hat abgeschaltet, in Wirklichkeit in Hundertstelsekunden.`); zu.disabled = false; tat(ctx); }, 3600); });
+          const zu = kn('Von vorn', () => { lauf++; zu.disabled = true; an.disabled = false; lab.wires[0].g = lab.wires[1].g = 200; lab.part('fault').setG(0); lab.fi.classList.remove('trip'); lab.fiT.textContent = 'EIN'; ctx.cap(ruhe); }); zu.disabled = true;
+          return lab;
+        },
+        ui: fo('Den Fehlerfall auslösen und vor dem Abschalten beide Anzeigen vergleichen.', Task.mc({
           opts: [
             { t: 'Im Rückleiter kommt weniger Strom zurück, als im Hinleiter hinfließt.', ok: 1 },
             { t: 'Beide Anzeigen bleiben gleich, denn es geht kein Elektron verloren.', fb: 'Verloren geht tatsächlich kein Elektron. Ein Teil nimmt aber einen anderen Rückweg: durch den Körper und die Erde, am FI-Schutzschalter vorbei.' },
             { t: `Die Stromstärke im Hinleiter steigt über 16${NB}A.`, fb: `Durch den Körper fließen nur etwa 0,1${NB}A zusätzlich. So wenig bemerkt auch die Sicherung nicht.` },
-            { t: `Beide Anzeigen fallen auf 0${NB}A.`, fb: 'Der Heizlüfter läuft zunächst weiter. Durch beide Leitungen fließt Strom.' }],
-          ok: `Ein Teil des Stroms fließt nicht durch den Rückleiter zurück, sondern durch den Körper und die Erde. Diesen Unterschied bemerkt der FI-Schutzschalter: Ab 0,03${NB}A schaltet er in Hundertstelsekunden ab. Das ist nötig, denn schon etwa 0,05${NB}A durch den Körper können tödlich sein. Die Sicherung hätte nichts bemerkt, sie reagiert erst ab 16${NB}A.`,
-          after: ctx => {
-            const lab = ctx.scene;
-            ctx.later(() => {
-              lab.part('fault').setG(20); lab.spark.classList.add('on');
-              ctx.cap(`Zeitlupe: hin ${de(lab.iL, 2)}${NB}A, zurück ${de(lab.iN, 2)}${NB}A. Es fehlen ${de(lab.iL - lab.iN, 2)}${NB}A: Sie fließen durch den Körper zur Erde.`);
-              ctx.later(() => { lab.wires[0].g = lab.wires[1].g = 0; lab.solve(); lab.spark.classList.remove('on'); lab.fi.classList.add('trip'); lab.fiT.textContent = 'AUS'; ctx.cap('Der FI-Schutzschalter hat abgeschaltet. In Wirklichkeit dauert das nur Hundertstelsekunden.'); }, 3200);
-            }, 800);
-          }
-        })
+            { t: `Beide Anzeigen fallen sofort auf 0${NB}A.`, fb: `Auf 0${NB}A fallen sie erst, wenn der FI-Schutzschalter abgeschaltet hat. Vorher unterscheiden sie sich.` }],
+          ok: `Ein Teil des Stroms fließt nicht durch den Rückleiter zurück, sondern durch den Körper und die Erde. Diesen Unterschied bemerkt der FI-Schutzschalter: Ab 0,03${NB}A schaltet er in Hundertstelsekunden ab. Das ist nötig, denn schon etwa 0,05${NB}A durch den Körper können tödlich sein. Die Sicherung hätte nichts bemerkt, sie reagiert erst ab 16${NB}A.`
+        }))
       },
       {
         id: 's8f', pts: 2,
