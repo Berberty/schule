@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2517,6 +2524,7 @@ class Nachweis {
     this.o = o; this.seen = {}; this.t = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Nachweise im Vergleich mit einer Blindprobe: Iodlösung auf Kartoffel, Fettfleckprobe, Kalkwasser'); panel(svg, W, H);
     this.g = sv('g'); svg.append(this.g); this.hd = tlab(210, 34, '', 'bt3'); this.r1 = tlab(115, 232, '', 'bt2'); this.r2 = tlab(305, 232, '', 'bt2'); svg.append(this.hd, this.r1, this.r2);
     if (!o.fix) partChips(host, 'Nachweis', NW.map(n => n[1]), k => this.mode(k));
+    if (o.tropf) { const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Iodlösung tropfen lassen', () => { this.mode(0); this.go = 1; }); host.append(row); }
     this.mode(o.k || 0);
   }
   mode(k) {
@@ -2553,13 +2561,13 @@ class Nachweis {
   }
   fill() { this.all = 1; this.seen.st = this.seen.fe = this.seen.co = 1; if (this.o.fk != null) this.mode(this.o.fk); this.t = 9; this.tick(0); }
   tick(dt) {
-    dt = Math.min(dt, 0.05); this.t += dt; const t = this.t, k = this.k, a = this.a;
+    dt = Math.min(dt, 0.05); if (!this.o.tropf || this.go) this.t += dt; const t = this.t, k = this.k, a = this.a;
     if (this.o.auto && t > 6) { this.mode((k + 1) % 3); return; }
     if (k === 0) {
       a.d.forEach(o => { const u = Math.min(1, t / 0.8); o.d.setAttribute('transform', `translate(${o.x} ${(112 + u * 56).toFixed(1)})`); o.d.style.opacity = u < 1 ? 1 : 0; });
       const p = ease((t - 0.8) / 0.5), q = ease((t - 1.4) / 1.4);
       a.s.forEach((s, i) => { s.setAttribute('rx', (16 * p).toFixed(1)); s.setAttribute('ry', (6 * p).toFixed(1)); s.style.fill = i ? '#c98a2e' : mixHex('#b5651d', '#1c1a3c', q); });
-      this.r1.textContent = q > 0.9 ? 'blauschwarz' : ''; this.r2.textContent = q > 0.9 ? 'bleibt gelbbraun' : '';
+      this.r1.textContent = q > 0.9 && !this.o.tropf ? 'blauschwarz' : ''; this.r2.textContent = q > 0.9 && !this.o.tropf ? 'bleibt gelbbraun' : ''; if (q > 0.9) this.seen.tr = 1;
     }
     if (k === 1) {
       const q = ease((t - 0.8) / 2.6); a.s[1].style.opacity = (1 - q).toFixed(2); a.s[0].style.opacity = 1;
@@ -2672,9 +2680,9 @@ const COURSE = [
   title: 'Nachweise', sub: 'Station 2 · Stoffe sichtbar machen', min: 9, acc: '#1971c2', acc2: '#e1ecfa',
   steps: [
     { id: 'n2e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Viele Stoffe sieht man einem Lebensmittel nicht an. Ein Nachweis macht sie sichtbar. Hier tropft Iodlösung auf eine Kartoffelscheibe. Wie färbt sich die Stelle?',
-      scene: sc(Nachweis, { fix: 1 }),
-      ui: Task.mc({ opts: [{ t: 'blauschwarz', ok: 1 }, { t: 'Sie bleibt gelbbraun.', fb: 'So sieht der Tropfen auf dem Wasser aus.' }, { t: 'grün', fb: 'Schaut auf die Kartoffelscheibe links.' }],
+      q: 'Viele Stoffe sieht man einem Lebensmittel nicht an. Ein Nachweis macht sie sichtbar. Lasst Iodlösung auf die Kartoffelscheibe tropfen. Wie färbt sich die Stelle?',
+      scene: sc(Nachweis, { fix: 1, tropf: 1 }),
+      ui: Task.mc({ gate: sn('tr'), gateMsg: 'Lasst zuerst unter dem Bild die Iodlösung tropfen und wartet kurz.', opts: [{ t: 'blauschwarz', ok: 1 }, { t: 'Sie bleibt gelbbraun.', fb: 'So sieht der Tropfen auf dem Wasser aus.' }, { t: 'grün', fb: 'Schaut auf die Kartoffelscheibe links.' }],
         ok: 'In der Kartoffel steckt <b>Stärke</b>. Iodlösung färbt Stärke blauschwarz.' }) },
     { id: 'n2e2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Wählt „Fett“. Neben der Butter liegt ein Tropfen Wasser auf dem Papier. In ihm ist sicher kein Fett: Das ist die Blindprobe. Was geschieht mit dem Wasserfleck?',
