@@ -1737,6 +1737,17 @@ const ERK = (() => {
       const zeig = v => { e.v = v; R.forEach((d, i) => { d.classList.toggle('zu', i >= v); d.classList.toggle('neu', i === v - 1); }); };
       e.sl = regler(ctx, [o.r || 'Zeilen zeigen', 1, o.z.length, e.v], zeig); zeig(e.v); return e;
     },
+    /* Netz falten: B = Liste [Name, Farbe, Elternindex, Seite r|l|o|u], Regler 0 bis 100 % */
+    falten(ctx, B, o) {
+      const pl = (a, b, k = 1) => a.map((v, i) => v + k * b[i]), kz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], q = o.q || 44;
+      return this.bild(ctx, { h: o.h, l: o.l, r: ['falten', 0, 100, 0, 10, v => v + ' %'], lese: o.lese, m: (w, D) => {
+        const t = w / 100 * Math.PI / 2, c = Math.cos(t), s = Math.sin(t), M = [], dreh = p => { const f = w / 100, a = -.5 * f, b = -.45 * f; const [x, y, z] = p, x1 = x * Math.cos(a) - z * Math.sin(a), z1 = x * Math.sin(a) + z * Math.cos(a); return [x1, y * Math.cos(b) + z1 * -Math.sin(b), y * Math.sin(b) + z1 * Math.cos(b)]; };
+        B.forEach(([n, f, e, d], i) => { if (e == null) { M[i] = { O: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0] }; return; } const P = M[e], n0 = kz(P.u, P.v), mix = (a, vz) => a.map((x, k) => c * x + vz * s * n0[k]);
+          M[i] = d === 'r' ? { O: pl(P.O, P.u), u: mix(P.u, 1), v: P.v } : d === 'u' ? { O: pl(P.O, P.v), u: P.u, v: mix(P.v, 1) } : d === 'l' ? { u: mix(P.u, -1), v: P.v } : { u: P.u, v: mix(P.v, -1) }; if (d === 'l') M[i].O = pl(P.O, M[i].u, -1); if (d === 'o') M[i].O = pl(P.O, M[i].v, -1); });
+        const F = M.map((m, i) => { const E = [m.O, pl(m.O, m.u), pl(pl(m.O, m.u), m.v), pl(m.O, m.v)].map(dreh); return { i, E, z: E.reduce((a, p) => a + p[2], 0) }; }), al = F.flatMap(f => f.E), mm = k => (Math.min(...al.map(p => p[k])) + Math.max(...al.map(p => p[k]))) / 2, x0 = mm(0), y0 = mm(1), g = q * (1 + .75 * w / 100);
+        F.sort((a, b) => a.z - b.z).forEach(f => { const E = f.E.map(p => [210 + (p[0] - x0) * g, o.h / 2 + (p[1] - y0) * g]), A = Math.abs((E[1][0] - E[0][0]) * (E[3][1] - E[0][1]) - (E[1][1] - E[0][1]) * (E[3][0] - E[0][0])); D.p('M' + E.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z', B[f.i][1], 'stroke:#0d1630;stroke-width:2;stroke-linejoin:round', .93); if (A > .38 * g * g && B[f.i][0]) D.t((E[0][0] + E[2][0]) / 2, (E[0][1] + E[2][1]) / 2 + 7, B[f.i][0], 'ink big'); });
+      } });
+    },
     /* Aufgabe „stelle ein“: Zielwert, Hinweis bei zu klein und zu gross */
     ziel: (z, zuKlein, zuGross, ok) => Task.goal({ check: c => Math.abs(c.scene.v - z) < 1e-6, diag: c => c.scene.v < z ? zuKlein : zuGross, solve: c => c.scene.sl.set(z), ok }),
     /* Terme vergleichen: je getestetem x bleibt ein Punkt stehen. o.x = Werteliste, o.n = Name */
@@ -2159,35 +2170,30 @@ const COURSE = [
     steps: [
       {
         id: 'i1', pts: 2,
-        q: 'Aus Klasse 2 kennst du Flächen und Körper. Wie viele rechte Winkel hat dieses Fünfeck?',
-        scene: ctx => { const s = board(ctx, 420, 230, 'Fünfeck in Hausform'); poly(s, [[120, 204], [300, 204], [300, 110], [210, 36], [120, 110]], 'shp'); return s; },
+        q: 'Lege die Ecke eines Blattes nacheinander an alle fünf Ecken. Wie viele rechte Winkel hat dieses Fünfeck?',
+        scene: ctx => ERK.bild(ctx, { h: 230, l: 'Fünfeck in Hausform, an eine Ecke ist ein Blatt mit rechtem Winkel angelegt', r: ['Ecke', 1, 5, 1], m: (n, D) => { const V = [[120, 208], [300, 208], [300, 114], [210, 40], [120, 114]]; D.p('M' + V.map(p => p.join(' ')).join('L') + 'Z', 'b', 'stroke:#d4dcf0;stroke-width:3;stroke-linejoin:round', .22); const A = V[n - 1], B = V[n % 5], L = Math.hypot(B[0] - A[0], B[1] - A[1]), d = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], m = [d[1], -d[0]], P = (a, b) => [A[0] + a * d[0] + b * m[0], A[1] + a * d[1] + b * m[1]].map(z => z.toFixed(1)).join(' '), g = n < 3; D.p(`M${P(0, 0)}L${P(58, 0)}L${P(58, 58)}L${P(0, 58)}Z`, g ? 'g' : 'y', 'stroke:#fff;stroke-width:1.6', .7); D.c(...A, 6, g ? 'g' : 'y'); V.forEach((p, k) => D.t(p[0] + [-16, 16, 18, 0, -18][k], p[1] + [6, 6, 4, -12, 4][k], k + 1, 'sm')); }, lese: n => n < 3 ? 'Das Blatt passt genau.' : 'Neben dem Blatt bleibt noch Platz.' }),
         ui: Task.num({ post: 'rechte Winkel', v: 2, tol: 0, diag: v => v === 4 ? 'Oben an den Wänden knickt die Dachlinie nach innen: Diese Winkel sind größer als ein rechter.' : v === 3 || v === 5 ? 'Prüfe mit der Ecke eines Blatts: Nur wo sie genau hineinpasst, liegt ein rechter Winkel.' : null,
-          ok: 'Nur die beiden unteren Ecken sind rechte Winkel. Die beiden Ecken an der Dachkante sind stumpf, die Spitze ebenfalls. Ein rechter Winkel entsteht, wenn zwei Linien senkrecht aufeinander stehen.' }),
-        done: ctx => { ctx.scene.append(sv('path', { class: 'jp y', d: 'M120 184H140V204' }), sv('path', { class: 'jp y', d: 'M300 184H280V204' })); }
+          ok: 'Nur die beiden unteren Ecken sind rechte Winkel. Die beiden Ecken an der Dachkante sind stumpf, die Spitze ebenfalls. Ein rechter Winkel entsteht, wenn zwei Linien senkrecht aufeinander stehen.' })
       },
       {
         id: 'i2', pts: 2,
-        q: 'Welche Figur lässt sich zu einem Würfel falten?',
-        scene: ctx => { const s = board(ctx, 420, 220, 'Ein Würfel'); iso(s, [[1]], 210, 62, 90); return s; },
+        q: 'Falte die Viererreihe zu einem Ring. Was fehlt noch zum Würfel? Welche Figur lässt sich also zu einem Würfel falten?',
+        scene: ctx => ERK.falten(ctx, [['', 'y'], ['', 'y', 0, 'r'], ['', 'y', 1, 'r'], ['', 'y', 0, 'l']], { h: 170, q: 62, l: 'Reihe aus vier Quadraten, die sich zu einem Ring falten lässt', lese: v => v === 100 ? 'Oben und unten ist der Ring noch offen.' : 'vier Quadrate in einer Reihe' }),
         ui: Task.mc({ img: true,
           opts: [{ node: netView([[2, 0], [1, 1], [2, 1], [3, 1], [2, 2], [2, 3]]), aria: 'Kreuz aus sechs Quadraten', ok: 1 }, { node: netView([[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2]]), aria: 'Rechteck aus zwei mal drei Quadraten', fb: 'Hier treffen sich vier Quadrate an einer Ecke. Das bleibt flach.' }, { node: netView([[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1]]), aria: 'sechs Quadrate in einer Reihe', fb: 'Vier Quadrate schließen sich schon zum Ring, die beiden letzten überdecken sich.' }, { node: netView([[1, 1], [2, 1], [3, 1], [4, 1], [1, 2], [2, 2]]), aria: 'Viererreihe mit zwei Quadraten auf derselben Seite', fb: 'Deckel und Boden hängen auf derselben Seite. Eine Seite des Würfels bliebe offen.' }],
           ok: 'Das Kreuz ist ein Würfelnetz: Die Viererreihe bildet den Ring aus vier Seiten, die beiden Quadrate links und rechts werden Deckel und Boden. Insgesamt gibt es 11 verschiedene Würfelnetze.' })
       },
       {
         id: 'i3', pts: 2,
-        q: 'Das Netz wird zum Würfel gefaltet. Welche Fläche liegt dann der gelben gegenüber?',
-        scene: ctx => { const s = board(ctx, 420, 216, 'Kreuzförmiges Würfelnetz mit nummerierten Flächen'), u = 46, x0 = 141, y0 = 16, C = [[1, 0, ''], [0, 1, '1'], [1, 1, '2'], [2, 1, '3'], [1, 2, '4'], [1, 3, '5']], R = {}; C.forEach(([c, r, lb]) => { const e = sv('rect', { class: lb ? 'gc' : 'gc y', x: x0 + c * u, y: y0 + r * u, width: u, height: u }); s.append(e); R[lb] = e; if (lb) tx(s, x0 + c * u + u / 2, y0 + r * u + 30, lb, 'big'); }); return { s, R }; },
+        q: 'Falte das Netz zum Würfel. Welche Fläche liegt dann der gelben gegenüber?',
+        scene: ctx => ERK.falten(ctx, [['2', 'b'], ['', 'y', 0, 'o'], ['1', 'b', 0, 'l'], ['3', 'b', 0, 'r'], ['4', 'b', 0, 'u'], ['5', 'b', 4, 'u']], { h: 226, q: 52, l: 'Kreuzförmiges Würfelnetz mit nummerierten Flächen, das sich falten lässt', lese: v => v === 100 ? 'Gelb liegt oben. Welche Fläche liegt unten?' : 'Achte auf die gelbe Fläche.' }),
         ui: Task.num({ sym: 'Fläche Nr.', v: 4, tol: 0, diag: v => v === 2 ? 'Die 2 grenzt direkt an die gelbe Fläche. Nachbarn im Netz bleiben am Würfel Nachbarn, sie liegen nie gegenüber.' : v === 5 ? 'Die 5 liegt der 2 gegenüber.' : v === 1 || v === 3 ? '1 und 3 liegen einander gegenüber, links und rechts.' : null,
-          ok: 'In einer geraden Reihe liegt jeweils die übernächste Fläche gegenüber: Gelb und 4, ebenso 2 und 5. Die Flächen 1 und 3 klappen links und rechts hoch.' }),
-        done: ctx => ctx.scene.R['4'].setAttribute('class', 'gc b')
+          ok: 'In einer geraden Reihe liegt jeweils die übernächste Fläche gegenüber: Gelb und 4, ebenso 2 und 5. Die Flächen 1 und 3 klappen links und rechts hoch.' })
       },
       {
         id: 'i4', pts: 2,
-        q: 'Quader und Würfel im Vergleich.',
-        scene: ctx => {
-          const s = board(ctx, 420, 220, 'Ein Quader und ein Würfel'), box = (x, y, w, h, d) => { poly(s, [[x, y], [x + w, y], [x + w + d, y - d * .7], [x + d, y - d * .7]], 'cu-t'); poly(s, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], 'cu-l'); poly(s, [[x + w, y], [x + w + d, y - d * .7], [x + w + d, y + h - d * .7], [x + w, y + h]], 'cu-r'); };
-          box(30, 100, 170, 70, 46); box(270, 90, 84, 84, 42); tx(s, 115, 204, 'Quader', 'sm'); tx(s, 312, 204, 'Würfel', 'sm'); return s;
-        },
+        q: 'Zeige die Flächen des Quaders paarweise und vergleiche sie. Was gilt für alle Quader, was nur für den Würfel?',
+        scene: ctx => ERK.bild(ctx, { h: 206, l: 'Quader, ein Paar gegenüberliegender Flächen ist hervorgehoben, daneben ein Würfel', r: ['Flächenpaar', 1, 3, 1], m: (v, D) => { const K = (x, y, a, b, c, sx, sz) => { const P = (i, j, k) => [x + i * a + j * sx, y - k * c - j * sz], Q = L => 'M' + L.map(p => P(...p).map(z => z.toFixed(1)).join(' ')).join('L') + 'Z', S = 'stroke:#d4dcf0;stroke-width:1.8;stroke-linejoin:round', A = [[[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]], [[0, 0, 0], [0, 1, 0], [0, 1, 1], [0, 0, 1]]], B = [[[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]]], C = ['y', 'b', 'g']; [A, B].forEach(L => L.forEach((f, i) => D.p(Q(f), i === v - 1 ? C[i] : 'd', S, i === v - 1 ? .6 : .12))); }; K(24, 172, 140, 0, 74, 58, 42); K(276, 172, 86, 0, 86, 40, 30); D.t(110, 196, 'Quader', 'sm'); D.t(326, 196, 'Würfel', 'sm'); }, lese: v => ['oben und unten', 'vorn und hinten', 'links und rechts'][v - 1] }),
         ui: Task.slots({ sym: false,
           html: 'Ein Quader hat [[0]] Flächen. Gegenüberliegende Flächen sind [[1]]. Beim Würfel sind alle Flächen [[2]].',
           chips: [C('6'), C('8'), C('dg', 'deckungsgleich'), C('q', 'Quadrate'), C('d', 'Dreiecke'), C('v', 'verschieden')], want: ['6', 'dg', 'q'],
@@ -2527,8 +2533,8 @@ const COURSE = [
     steps: [
       {
         id: 'o1', pts: 2,
-        q: 'Aus Klasse 2 kennst du Strichlisten und Diagramme. Wie lange fährt Bus B von Seedorf nach Neustadt?',
-        scene: ctx => busScene(ctx),
+        q: 'Lass Bus B von Seedorf nach Neustadt fahren und vergleiche mit dem Fahrplan. Wie lange dauert die Fahrt?',
+        scene: ctx => ERK.bild(ctx, { h: 224, l: 'Fahrplan mit drei Bussen, darunter fährt Bus B auf einer Zeitleiste', r: ['Uhrzeit', 12, 58, 12, 1, v => '7:' + v], m: (v, D) => { [['Haltestelle', 'Bus A', 'Bus B', 'Bus C'], ['Seedorf ab', '6:42', '7:12', '7:42'], ['Bergheim', '6:57', '7:27', '7:57'], ['Neustadt an', '7:28', '7:58', '8:28']].forEach((z, i) => z.forEach((t, k) => D.t([24, 210, 290, 370][k], 20 + i * 25, t, (i ? '' : 'dim ') + (k === 2 && i ? 'y ' : '') + 'sm', k ? 'middle' : 'start'))); D.l(20, 27, 400, 27, 'n', 1.2); const X = m => 40 + (m - 12) * 7.4; D.l(X(12), 184, X(58), 184, 'n', 4); D.l(X(12), 184, X(v), 184, 'y', 4); [[12, 'Seedorf'], [27, 'Bergheim'], [58, 'Neustadt']].forEach(([m, n]) => { D.c(X(m), 184, 6, v >= m ? 'y' : 'n'); D.t(X(m), 210, n, 'dim sm'); }); const x = Math.min(X(v), 392); D.r(x - 25, 146, 50, 26, 'y', 1); D.r(x - 20, 150, 40, 10, '#16213f', 1); for (let i = 1; i < 4; i++) D.l(x - 20 + i * 10, 150, x - 20 + i * 10, 160, 'y', 2); D.c(x - 14, 173, 5, '#0d1630', 'stroke:#d4dcf0;stroke-width:2'); D.c(x + 14, 173, 5, '#0d1630', 'stroke:#d4dcf0;stroke-width:2'); }, lese: v => v === 58 ? 'Ankunft um 7:58 Uhr' : `${v - 12} Minuten unterwegs` }),
         ui: Task.num({ sym: 'Fahrzeit', v: 46, tol: 0, units: ['min', 'h'], unit: 'min', diag: v => v === 86 ? 'Beide Zeiten liegen in derselben Stunde: von 7:12 bis 7:58.' : v === 15 ? 'Das ist die Fahrzeit bis Bergheim.' : null,
           ok: `Von 7:12 Uhr bis 7:58 Uhr: ${Z('58 − 12 = 46')} Minuten. Die Fahrzeit steht nicht im Fahrplan, sie lässt sich aber aus ihm berechnen.` })
       },
@@ -2542,15 +2548,15 @@ const COURSE = [
       },
       {
         id: 'o3', pts: 2,
-        q: 'Das Balkendiagramm zeigt, wie viele Bücher jede Klasse beim Lesewettbewerb gelesen hat. Wie viele Bücher sind es zusammen?',
-        scene: ctx => hbars(ctx, BOOKS),
+        q: 'Verschiebe die Marke ans Ende jedes Balkens und lies ab, wie viele Bücher jede Klasse gelesen hat. Wie viele sind es zusammen?',
+        scene: ctx => ERK.bild(ctx, { h: 206, l: 'Balkendiagramm mit den Büchern von vier Klassen und einer verschiebbaren Marke', r: ['Marke', 0, 70, 0, 5], m: (m, D) => ((D, m) => { const X = v => 60 + v * 4.7; for (let v = 0; v <= 70; v += 10) { D.l(X(v), 10, X(v), 176, 'n', 1); D.t(X(v), 196, v, 'dim sm'); } [['3a', 45, 'y'], ['3b', 30, 'b'], ['4a', 60, 'g'], ['4b', 50, 'r']].forEach(([n, w, c], j) => { D.t(46, 36 + j * 40, n, '', 'end'); D.r(X(0), 18 + j * 40, X(w) - X(0), 26, c, .9); }); D.l(X(m), 6, X(m), 180, '#ffffff', 2.6); D.c(X(m), 6, 5, '#ffffff'); })(D, m) }),
         ui: Task.num({ post: 'Bücher', v: 185, tol: 0, diag: v => v === 180 || v === 190 ? 'Der Balken der 3a endet zwischen zwei Strichen: bei 45.' : null,
           ok: `${Z('45 + 30 + 60 + 50 = 185')}. Ein Balken, der genau zwischen 40 und 50 endet, steht für 45.` })
       },
       {
         id: 'o4', pts: 1,
-        q: 'Welche Klasse hat doppelt so viele Bücher gelesen wie die 3b?',
-        scene: ctx => hbars(ctx, BOOKS),
+        q: 'Stelle die Marke auf das Doppelte der 3b. Welche Klasse hat doppelt so viele Bücher gelesen wie die 3b?',
+        scene: ctx => ERK.bild(ctx, { h: 206, l: 'Balkendiagramm mit den Büchern von vier Klassen und einer verschiebbaren Marke', r: ['Marke', 0, 70, 30, 5], m: (m, D) => ((D, m) => { const X = v => 60 + v * 4.7; for (let v = 0; v <= 70; v += 10) { D.l(X(v), 10, X(v), 176, 'n', 1); D.t(X(v), 196, v, 'dim sm'); } [['3a', 45, 'y'], ['3b', 30, 'b'], ['4a', 60, 'g'], ['4b', 50, 'r']].forEach(([n, w, c], j) => { D.t(46, 36 + j * 40, n, '', 'end'); D.r(X(0), 18 + j * 40, X(w) - X(0), 26, c, .9); }); D.l(X(m), 6, X(m), 180, '#ffffff', 2.6); D.c(X(m), 6, 5, '#ffffff'); })(D, m) }),
         ui: Task.mc({ keep: true,
           opts: [{ t: 'die 3a', fb: '45 ist das Anderthalbfache von 30.' }, { t: 'die 4a', ok: 1 }, { t: 'die 4b', fb: '50 ist weniger als das Doppelte von 30.' }, { t: 'keine', fb: 'Vergleiche die Balkenlängen: Einer ist genau doppelt so lang.' }],
           ok: `${Z('2 · 30 = 60')}: Der Balken der 4a ist genau doppelt so lang wie der der 3b. Verhältnisse sieht man im Diagramm oft schneller als in der Tabelle.` })
