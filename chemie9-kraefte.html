@@ -1785,7 +1785,7 @@ const XMARK = s => { const r = sv('rect', { fill: 'rgba(255,197,46,.08)', stroke
 (() => { const st = document.createElement('style'); st.textContent = '.sc-btn:disabled{opacity:.45;cursor:default}.sc-btn:disabled:hover{border-color:#3a4a80}@media (max-width:699px){.scene svg.board.xbild{max-height:46vh;width:100%}}'; document.head.append(st); })();
 function szeneNeu(ctx) {
   if (typeof cur !== 'undefined' && cur) { cur.timers.forEach(clearTimeout); cur.timers = []; for (const o of cur.objs) { TICK.delete(o); if (o.destroy) o.destroy(); } cur.objs = []; }
-  ctx.sceneEl.innerHTML = ''; ctx.row = null; ctx.scene = ctx.step.scene(ctx); if (typeof refit === 'function') refit();
+  ctx.sceneEl.innerHTML = ''; ctx.row = null; ctx.scene = ctx.step.scene(ctx); if (ctx.step.erst) REIHE(ctx, ctx.sceneEl); if (typeof refit === 'function') refit();
 }
 function sbtn(ctx, label, fn) {
   if (!ctx.row) { ctx.row = el('div', { class: 'sc-row' }); ctx.sceneEl.append(ctx.row); }
@@ -4402,7 +4402,7 @@ function ERST(ctx, step, ui, sc) {
   const o = typeof step.erst === 'number' ? { n: step.erst } : step.erst, n = o.n || 1, da = new Set(); let auf = false, k = 0;
   const tor = el('div', { class: 'tor', role: 'status' }), sperre = (e, z) => { e.inert = z; e.classList.toggle('zu', z); };
   const zeig = () => { tor.textContent = o.max ? 'Erst ausprobieren: Schiebe den Regler bis zum Ende.' : n > 1 ? `Erst ausprobieren: ${Math.min(n, da.size)} von ${n}` : 'Erst ausprobieren, dann antworten.'; };
-  const zaehl = key => { if (auf) return; da.add(key); zeig(); if (da.size >= n) { auf = true; ctx.later(() => { sperre(ui, false); tor.textContent = 'Jetzt kannst du antworten.'; tor.classList.add('auf'); refit(); }, REDUCED ? 100 : o.max ? 300 : 1500); } };
+  const zaehl = key => { if (auf) return; da.add(key); zeig(); if (da.size >= n) { auf = true; setTimeout(() => { if (!ui.isConnected) return; sperre(ui, false); tor.textContent = 'Jetzt kannst du antworten.'; tor.classList.add('auf'); refit(); }, REDUCED ? 100 : o.max ? 300 : 1500); } };
   sc.addEventListener('click', ev => { const b = ev.target.closest('.sc-btn, [role=button]'); if (b && !o.max) zaehl(o.oft ? ++k : b); });
   sc.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && !o.max) { const b = ev.target.closest('svg [role=button]'); if (b) zaehl(o.oft ? ++k : b); } });
   sc.addEventListener('input', ev => { const r = ev.target; if (r.type !== 'range') return; if (o.max ? +r.value >= +r.max : true) zaehl(o.max ? 'max' : r.value); });
@@ -4416,10 +4416,10 @@ function ERST(ctx, step, ui, sc) {
 }
 /* Mehr als zwei Knöpfe: immer nur der nächste Versuch steht da, danach von vorn (nicht zu viele Möglichkeiten auf einmal) */
 function REIHE(ctx, sc) {
-  const B = [...sc.querySelectorAll('.sc-row > .sc-btn')]; if (B.length < 3) return; let k = 0;
+  const B = [...sc.querySelectorAll('.sc-row > .sc-btn')]; if (B.length < 3 || B.some(b => b.disabled)) return; let k = 0;   /* gesperrte Knöpfe: Die Folie führt schon selbst durch die Reihenfolge */
   const nr = el('span', { class: 'rnr' }), zeig = () => { B.forEach((b, i) => { b.hidden = i !== k; b.inert = false; }); nr.textContent = `Versuch ${k + 1} von ${B.length}:`; refit(); };
   B[0].before(nr); zeig();
-  B.forEach(b => b.addEventListener('click', () => { b.inert = true; ctx.later(() => { k = (k + 1) % B.length; zeig(); }, REDUCED ? 80 : 1500); }));
+  B.forEach(b => b.addEventListener('click', () => { b.inert = true; setTimeout(() => { if (!b.isConnected) return; k = (k + 1) % B.length; zeig(); }, REDUCED ? 80 : 1500); }));
 }
 /* Beobachtungen mitschreiben: jede Zeile bleibt stehen, damit man vergleichen kann */
 function PROT(ctx, kopf) {
