@@ -2596,20 +2596,30 @@ class Proto {
 
 /* ---------- Säulendiagramm: Höhe der Kresse ---------- */
 const KH = [5, 10, 25, 45, 55, 60];
-class Chart {
-  constructor(host) {
-    this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Säulendiagramm: Höhe der Kresse in Millimetern an sechs Tagen'); panel(svg, W, H);
-    const x0 = 70, y0 = 206, sy = 2.6, bw = 34, gap = 54;
-    svg.append(tlab(210, 28, 'Höhe der Kresse in Schale A', 'bt2'));
-    for (let v = 0; v <= 60; v += 5) { svg.append(ml(`M${x0} ${y0 - v * sy}H${x0 + 6 * gap}`, v % 10 ? '#24335f' : '#3a4b7e', 1)); if (v % 10 === 0) svg.append(tlab(x0 - 8, y0 - v * sy + 4, String(v), 'bt', 'end')); }
-    svg.append(tlab(x0 + 8, 46, 'Höhe in mm', 'bt', 'start'));
-    this.v = KH.map((h, i) => { const x = x0 + 10 + i * gap; svg.append(sv('rect', { x, y: y0 - h * sy, width: bw, height: h * sy, rx: 3, style: 'fill:#6fcf5a;stroke:#174d26;stroke-width:1.2' }), tlab(x + bw / 2, y0 + 18, 'Tag ' + (i + 1), 'bt')); const t = tlab(x + bw / 2, y0 - h * sy - 6, '', 'bt2'); svg.append(t); return t; });
-    svg.append(ml(`M${x0} ${y0 - 60 * sy - 6}V${y0}H${x0 + 6 * gap + 4}`, '#c8d2ea', 2));
+class Chart {   /* 23.12.2026: Kresse am Lineal, ein Regler für den Tag; gleiche Höhe wie die Säule */
+  constructor(host, o = {}) {
+    this.seen = {}; this.t = 0; this.d = o.d || 6; this.h = KH[this.d - 1]; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Links wächst Kresse neben einem Lineal, rechts entsteht das Säulendiagramm mit ihrer Höhe in Millimetern'); panel(svg, W, H); hell(svg);
+    const x0 = 156, y0 = 206, sy = 2.6, bw = 28, gap = 42; Object.assign(this, { y0, sy }); raum(svg, svg, 10, 38, 108, 190, 206, { a: '#7f9cb8', b: '#c9d8e2' });
+    svg.append(tlab(64, 28, 'Schale A', 'bt2'), tlab(286, 28, 'Höhe der Kresse in mm', 'bt2'));
+    /* Lineal: Nullstrich auf Höhe der Watte */
+    svg.append(sv('rect', { x: 20, y: y0 - 62 * sy, width: 25, height: 62 * sy + 6, rx: 2, style: `fill:${grad(svg, [[0, '#f6dc9a'], [1, '#d8b060']], 1, 0)};stroke:#7a5a1c;stroke-width:1` })); let a = ''; for (let v = 0; v <= 60; v += 5) a += `M45 ${y0 - v * sy}h${v % 10 ? -5 : -9}`; svg.append(ml(a, '#3a2a0c', 1.2)); for (let v = 0; v <= 60; v += 20) svg.append(sv('text', { x: 34, y: y0 - v * sy + 4, 'text-anchor': 'end', style: 'font:700 10px var(--f-display);fill:#3a2a0c;stroke:none' }, String(v)));
+    svg.append(sv('ellipse', { cx: 82, cy: y0 + 6, rx: 31, ry: 9, style: 'fill:#dfe9f4;stroke:#7f92b4;stroke-width:1.2' }), sv('ellipse', { cx: 82, cy: y0 + 2, rx: 27, ry: 6.5, fill: '#f8fbff' }));
+    this.pf = [[66, 0.9, -3], [74, 0.96, 2], [84, 1, 0], [93, 0.93, 3], [100, 0.88, -2]].map(([x, k, q]) => { const s = [ml('', '#2f6a2a', 3.4), ml('', '#9fdc7a', 1.9)], b = sv('g'); [-1, 1].forEach(z => b.append(sv('path', { d: `M0 0C${z * 3} -5 ${z * 9} -5 ${z * 10} -1C${z * 8} 3 ${z * 3} 2 0 0Z`, style: 'fill:#5fb648;stroke:#24581e;stroke-width:.8' }))); svg.append(...s, b); return { x, k, q, s, b }; });
+    for (let v = 0; v <= 60; v += 5) { svg.append(ml(`M${x0} ${y0 - v * sy}H${x0 + 6 * gap}`, v % 10 ? '#24335f' : '#3a4b7e', 1)); if (v % 10 === 0) svg.append(tlab(x0 - 7, y0 - v * sy + 4, String(v), 'bt', 'end')); }
+    this.r = KH.map((h, i) => { const x = x0 + 8 + i * gap, r = sv('rect', { x, width: bw, rx: 3 }), t = tlab(x + bw / 2, y0 - h * sy - 6, '', 'bt2'); svg.append(r, tlab(x + bw / 2, y0 + 18, 'Tag ' + (i + 1), 'bt'), t); return { x, r, t, h: i < this.d ? h : 0 }; });
+    svg.append(ml(`M${x0} ${y0 - 60 * sy - 6}V${y0}H${x0 + 6 * gap + 4}`, '#c8d2ea', 2)); this.ln = ml('', '#ffd43b', 1.8, 'stroke-dasharray:5 4'); svg.append(this.ln);
+    this.row = el('div', { class: 'sc-row' }); const rg = el('input', { type: 'range', min: '1', max: '6', step: '1', value: String(this.d), 'aria-label': 'Tag', class: 'tagr' }), out = el('b', { class: 'tago', text: 'Tag ' + this.d }); rg.style.cssText = 'flex:1;min-width:9rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = 'min-width:3.4rem;color:#f1f4fc'; rg.addEventListener('input', () => { this.d = +rg.value; out.textContent = 'Tag ' + this.d; this.seen['t' + this.d] = 1; }); this.row.append(out, rg); host.append(this.row); this.seen['t' + this.d] = 1;
+    this.tick(0);
   }
-  reveal() { this.v.forEach((t, i) => t.textContent = String(KH[i])); }
+  reveal() { this.zeig = 1; }
   fill() { this.all = 1; this.reveal(); }
-  tick() {}
-  destroy() { this.svg.remove(); }
+  tick(dt) {
+    dt = Math.min(dt || 0, 0.05); this.t += dt; const T = amb(this.t), { y0, sy, d } = this, q = Math.min(1, dt * 7), f = v => v.toFixed(1); this.h += (KH[d - 1] - this.h) * q; if (Math.abs(this.h - KH[d - 1]) < 0.05) this.h = KH[d - 1];
+    this.pf.forEach((p, i) => { const h = this.h * p.k * sy, x = p.x + p.q * h / 90 + (p.k === 1 ? 0 : 1.2 * Math.sin(T * 1.3 + i) * h / 100), y = y0 - h, w = `M${p.x} ${y0 + 1}Q${p.x + 1} ${f(y0 - h * 0.5)} ${f(x)} ${f(y)}`; p.s.forEach(e => e.setAttribute('d', w)); p.b.setAttribute('transform', `translate(${f(x)} ${f(y + 1.5)}) scale(${f(0.55 + 0.5 * Math.min(1, this.h / 40))})`); });
+    this.r.forEach((o, i) => { const z = i < d ? KH[i] : 0; o.h += (z - o.h) * q; if (Math.abs(z - o.h) < 0.05) o.h = z; o.r.setAttribute('y', f(y0 - o.h * sy)); o.r.setAttribute('height', f(o.h * sy)); o.r.setAttribute('style', `fill:${i === d - 1 ? '#ffd43b' : '#6fcf5a'};stroke:${i === d - 1 ? '#7a5a00' : '#174d26'};stroke-width:1.2`); o.t.textContent = this.zeig && i < d ? String(KH[i]) : ''; });
+    const y = f(y0 - this.h * sy); this.ln.setAttribute('d', `M45 ${y}H${this.r[d - 1].x}`);
+  }
+  destroy() { this.svg.remove(); this.row.remove(); }
 }
 
 /* ===== Forscher-Werkstatt: drei Stationen (LehrplanPLUS NT5 Lernbereich 2.1, Erkenntnisse gewinnen – kommunizieren – bewerten) ===== */
@@ -2710,24 +2720,24 @@ const COURSE = [
       ui: withHint('Lest, was in jedem Abschnitt steht. Ein Protokoll folgt dem Weg aus Station 1: von der Frage bis zum Ergebnis.', rev(Task.order({ items: ['Frage', 'Vermutung', 'Material', 'Durchführung', 'Beobachtung', 'Ergebnis'],
         ok: 'Mit einem Protokoll kann jeder den Versuch genau so wiederholen.' }))) },
     { id: 'p3e2', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Ein Säulendiagramm zeigt Messwerte als Säulen: je höher die Säule, desto größer der Wert. Links steht die Skala in Millimetern. Wie hoch ist die Kresse an Tag 2?',
-      scene: sc(Chart),
-      ui: Task.mc({ opts: [{ t: '10 mm', ok: 1 }, { t: '2 mm', fb: 'Die 2 ist die Nummer des Tages. Die Höhe steht links an der Skala.' }, { t: '20 mm', fb: 'Geht von der Oberkante der Säule waagrecht nach links.' }],
+      q: 'Schiebt den Regler Tag für Tag weiter: Neben der Kresse entsteht ein Säulendiagramm. Je höher die Pflanze, desto höher die Säule. Wie hoch ist die Kresse an Tag 2?',
+      scene: sc(Chart, { d: 1 }),
+      ui: Task.mc({ gate: sn('t2', 't6'), gateMsg: 'Schiebt den Regler erst bis Tag 6 und zurück zu Tag 2.', opts: [{ t: '10 mm', ok: 1 }, { t: '2 mm', fb: 'Die 2 ist die Nummer des Tages. Die Höhe steht links an der Skala.' }, { t: '20 mm', fb: 'Geht von der Oberkante der Säule waagrecht nach links.' }],
         ok: 'Die Säule von Tag 2 endet genau an der Linie für <b>10 mm</b>.' }) },
     { id: 'p3b', ref: 'Ablesen', pts: 4,
       q: 'Lest im Diagramm ab: Wie hoch ist die Kresse?',
       scene: sc(Chart),
-      ui: withHint('Geht von der Oberkante der Säule waagrecht nach links zur Skala. Eine dünne Linie bedeutet 5 mm mehr.', rev(Task.table({ list: [{ pre: 'an Tag 3:', a: 25, unit: 'mm' }, { pre: 'an Tag 5:', a: 55, unit: 'mm' }],
+      ui: withHint('Stellt den Tag ein und folgt der gelben Linie nach links zur Skala. Eine dünne Linie bedeutet 5 mm mehr.', rev(Task.table({ list: [{ pre: 'an Tag 3:', a: 25, unit: 'mm' }, { pre: 'an Tag 5:', a: 55, unit: 'mm' }],
         ok: 'Die dünnen Linien liegen 5 mm auseinander, die dicken 10 mm.' }))) },
     { id: 'p3c', ref: 'Zuwachs', pts: 4,
       q: 'Um wie viele Millimeter wächst die Kresse von Tag 2 bis Tag 4?',
       scene: sc(Chart),
-      ui: withHint('Lest beide Höhen ab und zieht die kleinere von der größeren ab.', rev(Task.num({ sym: 'Zuwachs', units: ['mm', 'cm'], answers: [{ v: 35, u: 'mm' }], diag: v => v === 45 ? 'Das ist die Höhe an Tag 4. Zieht die Höhe an Tag 2 ab.' : v === 55 ? 'Zieht ab, statt zu addieren.' : null,
+      ui: withHint('Stellt erst Tag 2 ein, dann Tag 4. Lest beide Höhen ab und zieht die kleinere von der größeren ab.', rev(Task.num({ sym: 'Zuwachs', units: ['mm', 'cm'], answers: [{ v: 35, u: 'mm' }], diag: v => v === 45 ? 'Das ist die Höhe an Tag 4. Zieht die Höhe an Tag 2 ab.' : v === 55 ? 'Zieht ab, statt zu addieren.' : null,
         ok: '45 mm − 10 mm = <b>35 mm</b>.' }))) },
     { id: 'p3d', ref: 'Am schnellsten', pts: 3,
       q: 'Zwischen welchen Tagen wächst die Kresse am meisten?',
       scene: sc(Chart),
-      ui: withHint('Vergleicht die Stufen zwischen zwei benachbarten Säulen. Wo ist die Stufe am höchsten?', Task.mc({ opts: [{ t: 'von Tag 3 bis Tag 4', ok: 1 }, { t: 'von Tag 5 bis Tag 6', fb: 'Dort ist die Säule am höchsten, sie wächst aber nur noch 5 mm.' }, { t: 'von Tag 1 bis Tag 2', fb: 'Hier sind es nur 5 mm.' }],
+      ui: withHint('Schiebt den Regler langsam von Tag 1 bis Tag 6. Bei welchem Schritt springt die gelbe Linie am weitesten nach oben?', Task.mc({ opts: [{ t: 'von Tag 3 bis Tag 4', ok: 1 }, { t: 'von Tag 5 bis Tag 6', fb: 'Dort ist die Säule am höchsten, sie wächst aber nur noch 5 mm.' }, { t: 'von Tag 1 bis Tag 2', fb: 'Hier sind es nur 5 mm.' }],
         ok: 'Von 25 mm auf 45 mm: <b>20 mm</b> an einem Tag. Den größten Sprung macht die größte Stufe zwischen zwei Säulen.' })) }
   ]
 }
