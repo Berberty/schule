@@ -595,6 +595,14 @@ sup x-b,sub x-b{font-size:.85em;margin:0 .05em}
 .mlw.fhw .k3{height:auto;aspect-ratio:320/234}
 @media (max-width:699px) and (orientation:portrait){.mlw.fhw .k3{aspect-ratio:320/205}}
 @media (orientation:landscape) and (max-height:600px) and (min-width:600px){.mlw.fhw #sz .k3{height:auto}}
+/* solange das 3D-Bild lädt: ruhige Fläche statt der flachen Zeichnung (23.12.2026) */
+.k3vor:not(.qr-box)>*{display:none!important}
+.qr-box.k3vor>*{visibility:hidden}
+.k3vor:not(.qr-box)::before{content:'Der Versuch wird aufgebaut …';display:grid;place-items:center;box-sizing:border-box;width:100%;height:clamp(17rem,44vw,31rem);border:1.5px solid var(--line);border-radius:.8rem;background:#070c1a;color:#aeb9da;font-size:1rem}
+@media (max-width:759px){.k3vor:not(.qr-box)::before{height:clamp(14rem,68vw,24rem)}}
+@media (max-width:950px) and (max-height:500px){.k3vor:not(.qr-box)::before{height:max(14rem,calc(100vh - 4.4rem))}}
+.mlw.fhw .k3vor::before{height:auto;aspect-ratio:320/234}
+@media (max-width:699px) and (orientation:portrait){.mlw.fhw .k3vor::before{aspect-ratio:320/205}}
 @media (orientation:portrait){.k3.klein .k3gu{bottom:auto;top:.25rem}}
 @media (orientation:landscape) and (max-height:600px) and (min-width:600px){.mlw.fhw #sz .k3{aspect-ratio:320/300}.k3.klein .k3t{font-size:.7rem}}
 .k3.eng.hoch{height:clamp(17rem,88vw,27rem)}
@@ -666,8 +674,8 @@ const STR = (x1, y1, x2, y2, o = 1, w = 2.6, c = CY) => `<path d="M${P2(x1, y1)}
 /* ---------- Beobachtungslabor: Auswahlgruppen, Bild, Beobachtungstabelle, Auswertung ----------
    c: { gruppen:[{k,name,opt:[[key,label]…]}], szene(s)→SVG, zeile(s,L)→[Zellen] (L(k): Beschriftung der gewählten Option), kopf:[…], min, minText,
         fertig?(Liste der eingetragenen Zustände)→bool, fragen } */
-/* 3D-Aufbau (22.12.2026): kernlabor-3d.js wird erst geladen, wenn das Experiment geöffnet wird. Bis dahin – und auf Geräten ohne WebGL – bleibt die Zeichnung stehen. */
-const LADE3 = () => LADE3.p || (LADE3.p = new Promise((ok, nein) => { const t = document.createElement('script'); t.src = 'kernlabor-3d.js?v=02a1ed3d'; t.onload = () => window.KERN3D ? ok(window.KERN3D) : nein(); t.onerror = nein; document.head.append(t); }));
+/* 3D-Aufbau (22.12.2026): kernlabor-3d.js wird erst geladen, wenn das Experiment geöffnet wird. Bis dahin steht eine ruhige Fläche da; die Zeichnung erscheint nur auf Geräten ohne WebGL. */
+const LADE3 = box => { LADE3.p || (LADE3.p = new Promise((ok, nein) => { const t = document.createElement('script'); t.src = 'kernlabor-3d.js?v=02a1ed3d'; t.onload = () => window.KERN3D ? ok(window.KERN3D) : nein(); t.onerror = nein; document.head.append(t); })); if (!box) return LADE3.p; box.classList.add('k3vor'); const weg = () => box.classList.remove('k3vor'); return LADE3.p.then(K => { weg(); return K; }, e => { weg(); throw e; }); };
 function BEOB(root, c) {
   let d3 = null;
   const st = { s: {}, d: [], frei: false }, anfang = () => c.gruppen.forEach(g => st.s[g.k] = g.opt[0][0]); anfang();
@@ -690,7 +698,7 @@ function BEOB(root, c) {
     else fragenKlick(t, c.fragen, st.d); });
   zeig(); daten();
   if (c.drei) { root.classList.add('k3w'); const warte = document.createElement('p'); warte.className = 'sm dim'; warte.textContent = 'Der 3D-Aufbau wird geladen …'; $('#sz', root).append(warte);
-    LADE3().then(K => { if (!root.isConnected) return; const z = $('#sz', root), alt = z.innerHTML; try { z.innerHTML = '<div id="k3"></div>' + c.drei.unter; d3 = K[c.drei.name]($('#k3', root), Object.assign({ s: st.s, zahl: c.drei.zahl }, c.drei.mehr)); root.k3 = d3; $('#mess', root).textContent = 'Messen'; $('#mess', root).className = 'btn'; } catch (e) { d3 = null; z.innerHTML = alt; warte.remove(); zeig(); } }).catch(() => zeig()); }
+    LADE3($('#sz', root)).then(K => { if (!root.isConnected) return; const z = $('#sz', root), alt = z.innerHTML; try { z.innerHTML = '<div id="k3"></div>' + c.drei.unter; d3 = K[c.drei.name]($('#k3', root), Object.assign({ s: st.s, zahl: c.drei.zahl }, c.drei.mehr)); root.k3 = d3; $('#mess', root).textContent = 'Messen'; $('#mess', root).className = 'btn'; } catch (e) { d3 = null; z.innerHTML = alt; warte.remove(); zeig(); } }).catch(() => zeig()); }
 }
 /* ---------- Hilfen für die Heimexperimente am Bildschirm ---------- */
 const JETZT = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
@@ -749,7 +757,7 @@ function AUFBAU(el, c) { const st = c.st; let k3 = null, warten = false, folge =
   const lauf = f => { const takt = () => { if (!el.isConnected) return; const w = f(JETZT()); zeig(); if (w !== false) requestAnimationFrame(takt); }; requestAnimationFrame(takt); };
   el.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t) return; if (t.classList.contains('chip')) { const v = t.dataset.v; st[t.dataset.g] = isNaN(+v) ? v : +v; if (c.wahl) c.wahl(st, t.dataset.g); zeig(); } else if (c.klick) c.klick(t.id, st, zeig, lauf); });
   zeig();
-  if (c.drei) { el.classList.add('k3w'); LADE3().then(K => { if (!el.isConnected) return; const z = $('#dsz', el); try { z.innerHTML = '<div id="k3"></div>' + (c.drei.unter || '') + '<i class="k3z" hidden></i>'; k3 = K[c.drei.name]($('#k3', el), Object.assign({ s: st }, c.drei.mehr ? c.drei.mehr() : {})); el.k3 = k3; zeig(); } catch (e) { k3 = null; el.classList.remove('k3w'); zeig(); } }).catch(() => { el.classList.remove('k3w'); zeig(); }); }
+  if (c.drei) { el.classList.add('k3w'); LADE3($('#dsz', el)).then(K => { if (!el.isConnected) return; const z = $('#dsz', el); try { z.innerHTML = '<div id="k3"></div>' + (c.drei.unter || '') + '<i class="k3z" hidden></i>'; k3 = K[c.drei.name]($('#k3', el), Object.assign({ s: st }, c.drei.mehr ? c.drei.mehr() : {})); el.k3 = k3; zeig(); } catch (e) { k3 = null; el.classList.remove('k3w'); zeig(); } }).catch(() => { el.classList.remove('k3w'); zeig(); }); }
   return { st, zeig, danach: f => { if (warten) folge = f; return warten; } }; }
 /* Tiefstellung für Text in Skizzen: <sub> ist innerhalb von SVG nicht erlaubt und würde das Bild abbrechen */
 const SVGT = t => t.replace(/<sub>(.*?)<\/sub>(.*)$/, '<tspan dy="3" font-size="8">$1</tspan><tspan dy="-3">$2</tspan>');
@@ -818,7 +826,7 @@ function MESSLABOR(root, c) {
   $('#us', root).addEventListener('input', ev => { halt(); st.x = W0 ? W0[+ev.target.value] : rund(+ev.target.value); if (AB) st.z = AB.min; zeig(); });
   if (AB) $('#zs', root).addEventListener('input', ev => { halt(); st.z = zr(+ev.target.value); zeig(); });
   zeig(); daten();
-  if (c.drei) { root.classList.add('k3w'); c.y.name = c.y.name || 'Zählrate'; LADE3().then(K => { if (!root.isConnected) return; const z = $('#sz', root); try { z.innerHTML = '<div id="k3"></div>' + c.drei.unter; k3 = K[c.drei.name]($('#k3', root), Object.assign({ s: k3s() }, c.drei.mehr)); root.k3 = k3; } catch (e) { k3 = null; zeig(); } }).catch(() => {}); }
+  if (c.drei) { root.classList.add('k3w'); c.y.name = c.y.name || 'Zählrate'; LADE3($('#sz', root)).then(K => { if (!root.isConnected) return; const z = $('#sz', root); try { z.innerHTML = '<div id="k3"></div>' + c.drei.unter; k3 = K[c.drei.name]($('#k3', root), Object.assign({ s: k3s() }, c.drei.mehr)); root.k3 = k3; } catch (e) { k3 = null; zeig(); } }).catch(() => {}); }
 }
 /* Aus dem Gedächtnis (Norbert, 04.12.2026: „Die Schüler sollen nicht nur irgendeinen Text lesen, sondern wir wollen natürlich wieder Active Recall praktizieren.“)
    R = { ordnen: { q, schritte: [richtige Reihenfolge], mix: [Anzeigereihenfolge], ok }, erklaeren: [{ q, muster, punkte: [...] }], schluss }.
@@ -1412,7 +1420,7 @@ function FHLAB(root, modell = 'i') {
   let zuletzt = 0; const takt = ms => { if (!root.isConnected) return; const dt = Math.min(0.1, (ms - (zuletzt || ms)) / 1000); zuletzt = ms; if (!document.hidden) { if (!sim.warm && sim.c === ck() && st.z[st.c] > 0.5) { sim.warm = 1; vorlauf(); } lauf(dt); bild(); } requestAnimationFrame(takt); };
   zeig(); daten();
   requestAnimationFrame(takt);
-  LADE3().then(K => { if (!root.isConnected) return; const z = $('#sz', root); try { z.innerHTML = '<div id="k3"></div>'; cv = cx = null; d3 = K.franckhertz($('#k3', root), { s: d3s(), sim, farben: c => FHFA[c], dauer: () => ZV, fenster: () => Math.min(10, 10 * st.tempo) }); root.k3 = d3; } catch (e) { d3 = null; st.key = ''; zeig(); } }).catch(() => {});
+  LADE3($('#sz', root)).then(K => { if (!root.isConnected) return; const z = $('#sz', root); try { z.innerHTML = '<div id="k3"></div>'; cv = cx = null; d3 = K.franckhertz($('#k3', root), { s: d3s(), sim, farben: c => FHFA[c], dauer: () => ZV, fenster: () => Math.min(10, 10 * st.tempo) }); root.k3 = d3; } catch (e) { d3 = null; st.key = ''; zeig(); } }).catch(() => {});
 }
 
 /* 4 · Streuversuch von Rutherford */
@@ -2236,7 +2244,7 @@ ${dbox(3)}${dbox(4)}${dbox(1)}${dbox(2)}
         if (s > TP + 2.7 * ev.sp) { if (ev.tg) ev.tg.remove(); ev = null; st = t + 250; } }
       LE[0] += (LT[0] - LE[0]) * 0.12; LE[1] += (LT[1] - LE[1]) * 0.12; sgl.setAttribute('d', `M${A[0]} ${A[1]}L${LE[0].toFixed(1)} ${LE[1].toFixed(1)}M${B[0]} ${B[1]}L${LE[0].toFixed(1)} ${LE[1].toFixed(1)}`);
       if (dirty) render(); requestAnimationFrame(f); }
-    setMode(0); requestAnimationFrame(f); /* 3D-Geräte unter dem Schema; ohne WebGL bleibt die Zeichnung */ LADE3().then(K => { if (host.isConnected) K.quantenradierer(q('.qr-box')); }).catch(() => { const e = q('.qr-box'); e.classList.remove('tief'); const d = e.querySelector(':scope > .k3'); if (d) d.remove(); });
+    setMode(0); requestAnimationFrame(f); /* 3D-Geräte unter dem Schema; ohne WebGL bleibt die Zeichnung */ LADE3(q('.qr-box')).then(K => { if (host.isConnected) K.quantenradierer(q('.qr-box')); }).catch(() => { const e = q('.qr-box'); e.classList.remove('tief'); const d = e.querySelector(':scope > .k3'); if (d) d.remove(); });
     return { setMode, setG, send };
   }
 
