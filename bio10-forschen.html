@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2539,7 +2546,7 @@ class Pulse {
     this.mk = sv('g'); svg.append(this.mk);
     this.hr = sv('g'); this.hr.append(sv('path', { d: 'M0 9C-12 0 -14 -10 -7 -12C-3 -13 0 -10 0 -7C0 -10 3 -13 7 -12C14 -10 12 0 0 9Z', style: `fill:${rgrad(svg, [[0, '#ff9a8a'], [0.6, '#e8404a'], [1, '#8a1424']], 0.4, 0.35, 0.8)};stroke:#5a0a14;stroke-width:.9` }), gloss('M-8 -6q1 -4 5 -4q-3 1 -4 5z', 0.5)); svg.append(this.hr); this.bpm = PULS[0]; this.ph = 0; this.t = 0; this.tick(0);
     this.rd = tlab(X(5), 24, 'Wählt unten eine Minute.', 'bt2'); svg.append(this.rd);
-    if (!o.fix) benchChips(host, 'Minute', [0, 2, 4, 6, 8, 10], -1, v => String(v), v => { this.seen[v] = 1; this.pick(v); });
+    if (!o.fix) { this.pick(10); benchRegler(host, 'Zeit', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 10, v => 'Minute ' + v, v => { this.seen[v] = 1; this.pick(v); }); }
   }
   pick(m) {
     const X = this.X, Y = this.Y, p = PULS[m]; this.mk.innerHTML = '';
@@ -2690,14 +2697,14 @@ const COURSE = [
   title: 'Daten und Modelle', sub: 'Station 2 · Diagramme deuten, Modelle prüfen', min: 10, acc: '#1971c2', acc2: '#e1ecfa',
   steps: [
     { id: 'r2e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Der Puls ist die Zahl der Herzschläge pro Minute. Das Diagramm zeigt ihn vor, während und nach Kniebeugen. Tippt unter dem Diagramm Minute 0 an. Wie hoch ist der Puls in Ruhe?',
+      q: 'Der Puls ist die Zahl der Herzschläge pro Minute. Das Diagramm zeigt ihn vor, während und nach Kniebeugen. Schiebt den Regler auf Minute 0. Wie hoch ist der Puls in Ruhe?',
       scene: sc(Pulse),
-      ui: Task.mc({ gate: sn(0), gateMsg: 'Tippt zuerst unter dem Diagramm Minute 0 an.', opts: [{ t: '70 Schläge pro Minute', ok: 1 }, { t: '130 Schläge pro Minute', fb: 'Das ist der Höchstwert.' }, { t: '0 Schläge pro Minute', fb: 'Die 0 ist die Minute. Lest den Wert der Kurve ab.' }],
+      ui: Task.mc({ gate: sn(0), gateMsg: 'Schiebt zuerst den Regler auf Minute 0.', opts: [{ t: '70 Schläge pro Minute', ok: 1 }, { t: '130 Schläge pro Minute', fb: 'Das ist der Höchstwert.' }, { t: '0 Schläge pro Minute', fb: 'Die 0 ist die Minute. Lest den Wert der Kurve ab.' }],
         ok: 'Der Ruhepuls liegt hier bei <b>70</b> Schlägen pro Minute.' }) },
     { id: 'r2a', ref: 'Ablesen', pts: 4,
       q: 'Um wie viel steigt der Puls von der Ruhe bis zum Höchstwert?',
       scene: sc(Pulse),
-      ui: withHint('Tippt die Minuten unter dem Diagramm an. Zieht den Ruhewert vom Höchstwert ab.', Task.num({ sym: 'Anstieg', units: ['Schläge pro Minute', 'Minuten'], answers: [{ v: 60, u: 'Schläge pro Minute' }], diag: (v, u) => u === 'Minuten' ? 'Gefragt ist der Puls, nicht die Zeit.' : v === 130 ? 'Das ist der Höchstwert. Gefragt ist der Unterschied zum Ruhewert.' : null,
+      ui: withHint('Fahrt mit dem Regler die Kurve ab. Zieht den Ruhewert vom Höchstwert ab.', Task.num({ sym: 'Anstieg', units: ['Schläge pro Minute', 'Minuten'], answers: [{ v: 60, u: 'Schläge pro Minute' }], diag: (v, u) => u === 'Minuten' ? 'Gefragt ist der Puls, nicht die Zeit.' : v === 130 ? 'Das ist der Höchstwert. Gefragt ist der Unterschied zum Ruhewert.' : null,
         ok: '130 − 70 = <b>60 Schläge pro Minute</b> mehr.' })) },
     { id: 'r2b', ref: 'Beschreiben', pts: 5,
       q: 'Beschreibt eine Aussage nur das Diagramm, oder deutet sie es?',

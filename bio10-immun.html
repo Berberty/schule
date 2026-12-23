@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2493,7 +2500,7 @@ class Size {
     svg.append(sv('rect', { x: 14, y: 40, width: 392, height: 166, rx: 8, fill: rgrad(svg, [[0, '#24447a'], [1, '#0a1836']], 0.5, 0.4, 0.75) }));
     this.g = sv('g', { 'clip-path': `url(#${cid})` }); this.bar = sv('g'); svg.append(this.g, this.bar);
     this.rd = tlab(210, 28, '', 'bt2'); this.rd2 = tlab(210, 238, '', 'bt'); svg.append(this.rd, this.rd2);
-    if (!o.fix) benchChips(host, 'Zoom', [0, 1, 2], this.k, v => ZL[v].n, v => { this.k = v; this.seen[v] = 1; });
+    if (!o.fix) benchRegler(host, 'Zoom', [0, 1, 2], this.k, v => ZL[v].n, v => { this.k = v; this.seen[v] = 1; });
     this.tick(0);
   }
   draw() {
@@ -2573,11 +2580,11 @@ class VCycle {
     this.N = Array.from({ length: 6 }, (_, i) => { const a = i * Math.PI / 3 + 0.5, g = virus(); g.a = a; svg.append(g); return g; });
     this.dna = ml('M-6 -3Q-3 -7 0 -3T6 -3M-6 3Q-3 -1 0 3T6 3', '#ffd75e', 1.6); svg.append(this.dna);
     this.rd = tlab(210, 28, '', 'bt2'); this.dots = [0, 1, 2, 3, 4].map(i => { const c = sv('circle', { cx: 30, cy: 70 + i * 26, r: 9, style: 'fill:#24305a;stroke:#5d6f9e' }); const t = tlab(30, 74 + i * 26, String(i + 1), 'bt'); svg.append(c, t); return c; });
-    svg.append(this.rd); this.tick(0);
+    svg.append(this.rd); this.k = 0; const row = el('div', { class: 'sc-row' }), b = benchBtn(row, 'Nächster Schritt', () => { if (this.k < 4) this.k++; else { this.k = 0; this.t = 0; } b.textContent = this.k < 4 ? 'Nächster Schritt' : 'Von vorn'; }); host.append(row); this.tick(0);
   }
   fill() { this.all = 1; }
   tick(dt) {
-    this.t = (this.t + Math.min(dt, 0.05)) % 11; const t = this.t, ph = Math.min(4, Math.floor(t / 2)), u = (t % 2) / 2, e = ease(u * 1.4);
+    this.t = Math.min(this.k < 4 ? 2 * this.k + 1.99 : 9.35, Math.max(this.t, 2 * this.k) + Math.min(dt, 0.05)); const t = this.t, ph = Math.min(4, Math.floor(t / 2)), u = (t % 2) / 2, e = ease(u * 1.4);
     this.rd.textContent = `${ph + 1}. ${VPH[ph]}`; this.dots.forEach((d, i) => d.style.fill = i === ph ? '#ffc94a' : i < ph ? '#5d6f9e' : '#24305a');
     const vx = ph === 0 ? lerp(70, 148, e) : 148; this.v.setAttribute('transform', `translate(${vx} 140)`); this.v.dna.style.opacity = ph === 0 ? 1 : 0; this.v.style.opacity = ph <= 1 ? 1 : ph === 2 ? 1 - u : 0;
     this.dna.style.opacity = ph === 1 || (ph === 2 && u < 0.5) ? 1 : 0; this.dna.setAttribute('transform', `translate(${ph === 1 ? lerp(148, 250, e) : 250} ${ph === 1 ? lerp(140, 150, e) : 150})`);
@@ -2594,6 +2601,29 @@ class VCycle {
 }
 
 /* ---------- Infektionswege ---------- */
+/* Hautausschnitt mit Fettfilm: Wasser allein perlt ab, Seife löst das Fett samt Keimen (Modell) */
+class Seife {
+  constructor(host) {
+    this.seen = {}; this.t = 9; this.m = -1; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Vergrößerter Schnitt durch die Haut mit einem Fettfilm, in dem Keime sitzen; darüber fließt Wasser, mit oder ohne Seife'); panel(svg, W, H); const f = v => v.toFixed(1), S = this.S = x => 176 + 7 * Math.sin(x / 31) + 3 * Math.sin(x / 13 + 1); let a = '', b = '';
+    for (let x = 14; x <= 406; x += 4) a += (x > 14 ? 'L' : 'M') + x + ' ' + f(S(x)); for (let x = 406; x >= 14; x -= 4) b += 'L' + x + ' ' + f(S(x) - 25 - 2 * Math.sin(x / 19));
+    this.w = sv('g'); this.w.append(sv('rect', { x: 14, y: 44, width: 392, height: 134, rx: 8, fill: '#3f9fe0', opacity: 0.35 })); this.st = [...Array(16)].map((_, i) => { const p = ml('', '#d8f2ff', 2, 'opacity:.7'); this.w.append(p); return { p, y: 54 + i * 6, s: (i * 0.37) % 1 }; });
+    this.fett = sv('path', { d: a + b + 'Z', style: `fill:${grad(svg, [[0, '#ffe9a0', 0.85], [1, '#e8b850', 0.8]])};stroke:#fff2c0;stroke-width:1.4` });
+    svg.append(this.w, this.fett, sv('path', { d: a + 'V232H14Z', style: `fill:${grad(svg, [[0, '#f2c39c'], [1, '#c07a58']])};stroke:#8a4a30;stroke-width:1.4` })); const r = rnd(8); for (let i = 0; i < 40; i++) svg.append(sv('ellipse', { cx: f(20 + r() * 380), cy: f(196 + r() * 30), rx: 8, ry: 3, style: 'fill:none;stroke:#a05c40;stroke-width:.8;opacity:.5' }));
+    this.K = [...Array(20)].map((_, i) => { const g = sv('g'), x = 30 + i * 19, au = i % 5 === 2, y = S(x) - (au ? 27 : 6 + r() * 12); if (i % 2) g.append(sv('rect', { x: -7, y: -3, width: 14, height: 6, rx: 3, style: 'fill:#7ad060;stroke:#1e4a18;stroke-width:1' })); else { for (let q = 0; q < 8; q++) g.append(ml(`M0 0L${f(7.6 * Math.cos(q * 0.785))} ${f(7.6 * Math.sin(q * 0.785))}`, '#c02a6a', 1.2)); g.append(sv('circle', { r: 5, style: 'fill:#ff7ab0;stroke:#7a1440;stroke-width:1' })); } svg.append(g); return { g, x, y, au, v: r(), a: r() * 90 }; });
+    this.bl = [...Array(22)].map((_, i) => { const c = sv('circle', { r: f(4 + r() * 7), style: 'fill:rgba(255,255,255,.35);stroke:#fff;stroke-width:1.1' }); svg.append(c); return { c, x: r(), y: 70 + r() * 96, v: 0.12 + r() * 0.16 }; });
+    svg.append(tlab(210, 32, 'Haut mit Fettfilm und Keimen, stark vergrößert', 'bt')); this.rd = tlab(210, 222, '', 'bt2'); svg.append(this.rd);
+    benchChips(host, 'Waschen', [0, 1], -1, v => v ? 'mit Seife' : 'nur mit Wasser', v => { this.m = v; this.t = 0; }); this.tick(0);
+  }
+  fill() { this.all = 1; }
+  tick(dt) {
+    this.t += Math.min(dt, 0.05); const t = this.t, m = this.m, an = m >= 0 && t < 5 ? Math.min(1, t * 3, (5 - t) * 3) : 0, q = m === 1 ? ease((t - 0.8) / 2.6) : 0, f = v => v.toFixed(1); if (m >= 0 && t > 4) this.seen['w' + m] = 1;
+    this.w.style.opacity = an.toFixed(2); this.fett.style.opacity = (1 - q).toFixed(2); this.st.forEach(o => { const u = (o.s + t * 0.7) % 1; o.p.setAttribute('d', `M${f(20 + u * 330)} ${o.y}q14 -3 28 0t28 0`); });
+    this.bl.forEach((o, i) => { const u = (o.x + t * o.v) % 1; o.c.style.opacity = m === 1 ? an : 0; o.c.setAttribute('cx', f(20 + u * 380)); o.c.setAttribute('cy', f(o.y + 5 * Math.sin(t * 2 + i))); });
+    this.K.forEach((o, i) => { const los = m === 0 ? o.au : m === 1 && i !== 11, s = los ? Math.max(0, t - 0.7 - o.v * (m === 1 ? 2.2 : 1)) : 0, x = o.x + 160 * s * s, y = o.y - Math.min(60, 46 * s) + (an && !los ? Math.sin(t * 9 + i) : 0); o.g.setAttribute('transform', `translate(${f(x)} ${f(y)}) rotate(${f(o.a + s * 120)})`); o.g.style.opacity = x > 380 ? Math.max(0, (400 - x) / 20).toFixed(2) : 1; });
+    this.rd.textContent = m < 0 ? 'Wascht die Haut.' : t < 4.6 ? (m ? 'Wasser mit Seife fließt …' : 'Wasser fließt …') : 'Vergleicht: Was ist noch da?';
+  }
+  destroy() { this.svg.remove(); }
+}
 class Routes {
   constructor(host) {
     this.t = 0; this.seen = {}; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Vier Infektionswege: Tröpfchen beim Niesen, Schmierinfektion über eine Türklinke, verdorbene Lebensmittel und Insektenstich'); panel(svg, W, H);
@@ -2845,7 +2875,7 @@ const COURSE = [
       ui: withHint('2 Stunden sind 120 Minuten, also 6 Teilungen. Verdoppelt sechsmal, beginnend bei 1.', rev(Task.num({ sym: 'Anzahl', units: ['Bakterien'], answers: [{ v: 64, u: 'Bakterien' }], diag: v => v === 6 ? 'Das ist die Zahl der Teilungen. Bei jeder verdoppelt sich die Anzahl.' : v === 12 || v === 7 ? 'Die Zahl wächst nicht um 2, sie verdoppelt sich.' : null,
         ok: '6 Teilungen: 2 · 2 · 2 · 2 · 2 · 2 = <b>64</b>. Deshalb bricht eine Infektion oft innerhalb eines Tages aus.' }))) },
     { id: 'i2b', ref: 'Virusvermehrung', pts: 5,
-      q: 'Seht euch den Ablauf an. Wie vermehrt sich ein Virus?',
+      q: 'Tippt euch durch den Ablauf. Wie vermehrt sich ein Virus?',
       scene: sc(VCycle),
       ui: withHint('Erst andocken, dann das Erbgut einschleusen. Die Zelle baut die Viren, zuletzt werden sie frei.', Task.order({ items: ['Das Virus heftet sich an eine passende Wirtszelle.', 'Es schleust sein Erbgut in die Zelle ein.', 'Die Zelle stellt nach dieser Anleitung Virusteile her.', 'Neue Viren werden zusammengebaut.', 'Die neuen Viren verlassen die Zelle und befallen weitere.'],
         ok: 'Das Virus nutzt die Zelle als Fabrik. Aus einem Virus werden so Hunderte.' })) },
@@ -2860,9 +2890,9 @@ const COURSE = [
       ui: withHint('Fragt bei jedem Weg: Wo sitzen die Erreger, und was hält sie von dort fern?', Task.match({ heads: ['Weg', 'Schutz'], pairs: [['Tröpfchen', 'Abstand halten, in die Armbeuge niesen'], ['Schmierinfektion', 'Hände gründlich mit Seife waschen'], ['Lebensmittel', 'Fleisch durchgaren, Speisen kühlen'], ['Insektenstich', 'Mückenschutz und lange Kleidung']],
         ok: 'Hygiene unterbricht den Weg des Erregers, bevor die Abwehr überhaupt gefragt ist.' })) },
     { id: 'i2d', ref: 'Seife', pts: 3,
-      q: 'Warum wäscht man die Hände mit Seife und nicht nur mit Wasser?',
-      scene: sc(Routes),
-      ui: withHint('Viele Viren sind von einer Fetthülle umgeben, und Keime haften am Hautfett. Was macht Seife mit Fett?', Task.mc({ opts: [{ t: 'Seife löst das Fett, an dem Keime haften, und zerstört die Fetthülle vieler Viren.', ok: 1 }, { t: 'Seife riecht gut.', fb: 'Der Duft hat mit der Wirkung nichts zu tun.' }, { t: 'Seife macht das Wasser heiß.', fb: 'Auch kaltes Wasser mit Seife wirkt.' }],
+      q: 'Wascht einmal nur mit Wasser und einmal mit Seife. Warum genügt Wasser allein nicht?',
+      scene: sc(Seife),
+      ui: withHint('Viele Viren sind von einer Fetthülle umgeben, und Keime haften am Hautfett. Was macht Seife mit Fett?', Task.mc({ gate: sn('w0', 'w1'), gateMsg: 'Wascht zuerst einmal nur mit Wasser und einmal mit Seife.', opts: [{ t: 'Seife löst das Fett, an dem Keime haften, und zerstört die Fetthülle vieler Viren.', ok: 1 }, { t: 'Seife riecht gut.', fb: 'Der Duft hat mit der Wirkung nichts zu tun.' }, { t: 'Seife macht das Wasser heiß.', fb: 'Auch kaltes Wasser mit Seife wirkt.' }],
         ok: 'Rund 20 bis 30 Sekunden einseifen, dann abspülen: So gehen die meisten Keime mit dem Wasser fort.' })) }
   ]
 },

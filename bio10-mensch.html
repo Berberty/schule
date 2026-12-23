@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2473,11 +2480,11 @@ class Clock {
     svg.append(tlab(316, 26, '24 Stunden = 4,5 Mrd. Jahre', 'bt'));
     this.nm = tlab(316, 62, 'Wählt unten', 'bt3'); this.l = [tlab(316, 84, 'ein Ereignis.', 'bt'), tlab(316, 106, '', 'bt2'), tlab(316, 128, '', 'bt'), tlab(316, 144, '', 'bt')]; svg.append(this.nm, ...this.l);
     ERA.forEach(([n, , , c], i) => svg.append(sv('rect', { x: 236, y: 166 + i * 18, width: 12, height: 12, rx: 2, fill: c }), tlab(254, 176 + i * 18, n, 'bt', 'start')));
-    if (!o.fix) benchChips(host, 'Ereignis', EV.map((_, i) => i), -1, i => EV[i][0], i => { this.seen[i] = 1; this.pick(i); });
+    if (!o.fix) this.pick(0); if (!o.fix) benchRegler(host, 'Uhr', EV.map((_, i) => i), 0, i => EV[i][0], i => { this.seen[i] = 1; this.pick(i); });
     this.tick(0);
   }
   pick(i) {
-    this.k = i; const e = EV[i]; let ta = hOf(e[1]) / 24 * 2 * Math.PI - Math.PI / 2; while (ta < this.a - 0.01) ta += 2 * Math.PI; this.ta = ta;
+    this.k = i; const e = EV[i]; let ta = hOf(e[1]) / 24 * 2 * Math.PI - Math.PI / 2; if (this.o.fix) while (ta < this.a - 0.01) ta += 2 * Math.PI; this.ta = ta;
     this.nm.textContent = e[0]; this.l[0].textContent = e[2]; this.l[1].textContent = e[3]; this.l[2].textContent = e[4][0]; this.l[3].textContent = e[4][1] || '';
   }
   fill() { this.all = 1; this.pick(5); }
@@ -2637,7 +2644,7 @@ class World {
     this.g = sv('g'); svg.append(this.g);
     const [ax, ay] = MP(30, 3); svg.append(sv('circle', { cx: ax, cy: ay, r: 7, style: 'fill:#ffc94a;stroke:#0d1630;stroke-width:1.4' }));
     this.rd = tlab(210, 238, '', 'bt2'); svg.append(this.rd);
-    if (!o.fix) benchChips(host, 'Jahre', [0, 1, 2, 3, 4], 0, v => MIG[v][0].replace('vor ', ''), v => { this.k = v; this.seen[v] = 1; this.show(); });
+    if (!o.fix) benchRegler(host, 'Zeit', [0, 1, 2, 3, 4], 0, v => MIG[v][0] + ' J.', v => { this.k = v; this.seen[v] = 1; this.show(); });
     this.show();
   }
   curve(pts) { const P = pts.map(p => MP(...p)); let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`; for (let i = 1; i < P.length; i++) { const m = [(P[i - 1][0] + P[i][0]) / 2, (P[i - 1][1] + P[i][1]) / 2]; d += i < P.length - 1 ? `Q${P[i][0].toFixed(1)} ${P[i][1].toFixed(1)} ${((P[i][0] + P[i + 1][0]) / 2).toFixed(1)} ${((P[i][1] + P[i + 1][1]) / 2).toFixed(1)}` : `L${P[i][0].toFixed(1)} ${P[i][1].toFixed(1)}`; } return { d, P }; }
@@ -2663,14 +2670,14 @@ const COURSE = [
   title: 'Geschichte des Lebens', sub: 'Station 1 · Die Erdgeschichte als Tag', min: 10, acc: '#2b8a3e', acc2: '#dff3e2',
   steps: [
     { id: 'm1e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Die Erde ist 4,5 Milliarden Jahre alt. Um sich das vorzustellen, presst man diese Zeit in einen einzigen Tag: Um 0 Uhr entsteht die Erde, heute ist Mitternacht. Tippt unter der Uhr auf „Einzeller“. Um wie viel Uhr erscheinen die ersten Lebewesen?',
+      q: 'Die Erde ist 4,5 Milliarden Jahre alt. Um sich das vorzustellen, presst man diese Zeit in einen einzigen Tag: Um 0 Uhr entsteht die Erde, heute ist Mitternacht. Schiebt den Regler auf „Einzeller“. Um wie viel Uhr erscheinen die ersten Lebewesen?',
       scene: sc(Clock),
-      ui: Task.mc({ gate: sn(1), gateMsg: 'Tippt zuerst unter der Uhr auf „Einzeller“.', opts: [{ t: 'kurz vor 4 Uhr morgens', ok: 1 }, { t: 'um 12 Uhr mittags', fb: 'Lest die Uhrzeit im Bild ab.' }, { t: 'kurz vor Mitternacht', fb: 'Lest die Uhrzeit im Bild ab.' }],
+      ui: Task.mc({ gate: sn(1), gateMsg: 'Schiebt zuerst den Regler auf „Einzeller“.', opts: [{ t: 'kurz vor 4 Uhr morgens', ok: 1 }, { t: 'um 12 Uhr mittags', fb: 'Lest die Uhrzeit im Bild ab.' }, { t: 'kurz vor Mitternacht', fb: 'Lest die Uhrzeit im Bild ab.' }],
         ok: 'Leben gibt es auf der Erde schon fast von Anfang an.' }) },
     { id: 'm1a', ref: 'Reihenfolge', pts: 5,
-      q: 'Tippt die Ereignisse unter der Uhr an. In welcher Reihenfolge geschah das?',
+      q: 'Schiebt den Regler durch den Tag. In welcher Reihenfolge geschah das?',
       scene: sc(Clock),
-      ui: withHint('Tippt die Ereignisse unter der Uhr an. Die Uhrzeit verrät die Reihenfolge.', Task.order({ items: ['erste Einzeller im Meer', 'große Vielfalt der Tiere im Meer', 'Pflanzen und Tiere erobern das Land', 'Dinosaurier', 'Säugetiere breiten sich aus', 'Homo sapiens'],
+      ui: withHint('Haltet bei jedem Ereignis an. Die Uhrzeit verrät die Reihenfolge.', Task.order({ items: ['erste Einzeller im Meer', 'große Vielfalt der Tiere im Meer', 'Pflanzen und Tiere erobern das Land', 'Dinosaurier', 'Säugetiere breiten sich aus', 'Homo sapiens'],
         ok: 'Fast 21 Stunden des Tages gab es nur Leben im Wasser, die meiste Zeit nur Einzeller.' })) },
     { id: 'm1e2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Auf dieser Uhr dauert der ganze Tag 86 400 Sekunden und steht für 4,5 Milliarden Jahre. 1 Sekunde entspricht also etwa 50 000 Jahren. Wie viele Sekunden entsprechen 100 000 Jahren?',
@@ -2749,9 +2756,9 @@ const COURSE = [
       ui: withHint('Lest beide Gehirnvolumen ab und teilt das größere durch das kleinere.', Task.num({ sym: 'Faktor', units: ['-fach'], answers: [{ v: 3, u: '-fach' }], diag: v => v === 900 ? 'Das ist der Unterschied. Gefragt ist, wievielmal so groß.' : null,
         ok: '1350 : 450 = <b>3</b>. Erst ging der Mensch aufrecht, das Gehirn wuchs später, über Millionen Jahre.' })) },
     { id: 'm3c', ref: 'Out of Africa', pts: 5,
-      q: 'Schaltet durch die Zeitpunkte. In welcher Reihenfolge besiedelte Homo sapiens die Erde?',
+      q: 'Schiebt den Regler durch die Zeit. In welcher Reihenfolge besiedelte Homo sapiens die Erde?',
       scene: sc(World),
-      ui: withHint('Schaltet die Zeitpunkte unter der Karte der Reihe nach durch.', Task.order({ items: ['Afrika', 'Naher Osten und Südasien', 'Australien', 'Europa', 'Amerika'],
+      ui: withHint('Schiebt den Regler unter der Karte langsam nach rechts.', Task.order({ items: ['Afrika', 'Naher Osten und Südasien', 'Australien', 'Europa', 'Amerika'],
         ok: 'Die ältesten Fossilien des Homo sapiens stammen aus Afrika. Die Jahreszahlen sind Faustwerte, neue Funde verschieben sie.' })) },
     { id: 'm3d', ref: 'Zukunft', pts: 4,
       q: 'Welche Aussagen über die Zukunft des Menschen sind fachlich haltbar?',
