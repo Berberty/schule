@@ -2002,6 +2002,17 @@ const ERK = (() => {
       const zeig = v => { e.v = v; R.forEach((d, i) => { d.classList.toggle('zu', i >= v); d.classList.toggle('neu', i === v - 1); }); };
       e.sl = regler(ctx, [o.r || 'Zeilen zeigen', 1, o.z.length, e.v], zeig); zeig(e.v); return e;
     },
+    /* Netz falten: B = Liste [Name, Farbe, Elternindex, Seite r|l|o|u], Regler 0 bis 100 % */
+    falten(ctx, B, o) {
+      const pl = (a, b, k = 1) => a.map((v, i) => v + k * b[i]), kz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], q = o.q || 44;
+      return this.bild(ctx, { h: o.h, l: o.l, r: ['falten', 0, 100, 0, 10, v => v + ' %'], lese: o.lese, m: (w, D) => {
+        const t = w / 100 * Math.PI / 2, c = Math.cos(t), s = Math.sin(t), M = [], dreh = p => { const f = w / 100, a = -.5 * f, b = -.45 * f; const [x, y, z] = p, x1 = x * Math.cos(a) - z * Math.sin(a), z1 = x * Math.sin(a) + z * Math.cos(a); return [x1, y * Math.cos(b) + z1 * -Math.sin(b), y * Math.sin(b) + z1 * Math.cos(b)]; };
+        B.forEach(([n, f, e, d], i) => { if (e == null) { M[i] = { O: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0] }; return; } const P = M[e], n0 = kz(P.u, P.v), mix = (a, vz) => a.map((x, k) => c * x + vz * s * n0[k]);
+          M[i] = d === 'r' ? { O: pl(P.O, P.u), u: mix(P.u, 1), v: P.v } : d === 'u' ? { O: pl(P.O, P.v), u: P.u, v: mix(P.v, 1) } : d === 'l' ? { u: mix(P.u, -1), v: P.v } : { u: P.u, v: mix(P.v, -1) }; if (d === 'l') M[i].O = pl(P.O, M[i].u, -1); if (d === 'o') M[i].O = pl(P.O, M[i].v, -1); });
+        const F = M.map((m, i) => { const E = [m.O, pl(m.O, m.u), pl(pl(m.O, m.u), m.v), pl(m.O, m.v)].map(dreh); return { i, E, z: E.reduce((a, p) => a + p[2], 0) }; }), al = F.flatMap(f => f.E), mm = k => (Math.min(...al.map(p => p[k])) + Math.max(...al.map(p => p[k]))) / 2, x0 = mm(0), y0 = mm(1), g = q * (1 + .75 * w / 100);
+        F.sort((a, b) => a.z - b.z).forEach(f => { const E = f.E.map(p => [210 + (p[0] - x0) * g, o.h / 2 + (p[1] - y0) * g]), A = Math.abs((E[1][0] - E[0][0]) * (E[3][1] - E[0][1]) - (E[1][1] - E[0][1]) * (E[3][0] - E[0][0])); D.p('M' + E.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z', B[f.i][1], 'stroke:#0d1630;stroke-width:2;stroke-linejoin:round', .93); if (A > .38 * g * g && B[f.i][0]) D.t((E[0][0] + E[2][0]) / 2, (E[0][1] + E[2][1]) / 2 + 7, B[f.i][0], 'ink big'); });
+      } });
+    },
     /* Aufgabe „stelle ein“: Zielwert, Hinweis bei zu klein und zu gross */
     ziel: (z, zuKlein, zuGross, ok) => Task.goal({ check: c => Math.abs(c.scene.v - z) < 1e-6, diag: c => c.scene.v < z ? zuKlein : zuGross, solve: c => c.scene.sl.set(z), ok }),
     /* Terme vergleichen: je getestetem x bleibt ein Punkt stehen. o.x = Werteliste, o.n = Name */
@@ -2093,19 +2104,18 @@ const COURSE = [
       },
       {
         id: 'a2', pts: 1,
-        q: 'Schätze, ohne zu zählen: Wie viele Punkte sind das ungefähr?',
-        scene: ctx => scatter(ctx, 37),
+        q: 'Schätze zuerst: Wie viele Punkte sind es ungefähr? Bündle dann immer 10 und prüfe deine Schätzung.',
+        scene: ctx => ERK.bild(ctx, { h: 226, l: 'Viele verstreute Punkte, die zu Zehnerreihen gebündelt werden', r: ['Zehnerbündel', 0, 3, 0], m: (v, D) => { for (let b = 0; b < 3; b++) if (b < v) D.f(22, 12 + b * 30, 284, 26, 'g', 2); for (let i = 0; i < 37; i++) { if (i < v * 10) D.c(38 + (i % 10) * 28, 25 + Math.floor(i / 10) * 30, 8.5, 'g'); else { const y0 = v * 30 + 24, h = 200 - v * 30, sp = 11, k = (i * 17) % 44, z = Math.floor(k / sp), s = k % sp; D.c(30 + s * 36 + ((i * 7) % 5) * 3, y0 + (z + .25) * h / 4.4 + ((i * 11) % 7) * h / 95, 8.5, 'i'); } } }, lese: v => v ? `${v * 10} gebündelt` : 'noch nichts gebündelt' }),
         ui: Task.mc({ keep: true,
           opts: [{ t: 'etwa 15', fb: 'Es sind deutlich mehr.' }, { t: 'etwa 40', ok: 1 }, { t: 'etwa 80', fb: 'So viele sind es nicht.' }, { t: 'etwa 150', fb: 'Das wäre viel zu viel.' }],
           ok: 'Es sind genau 37. Geordnet sieht man es sofort: 3 volle Zehner und 7 Einzelne. Bündeln macht aus einem Haufen eine Zahl.'
-        }),
-        done: ctx => ctx.later(() => ctx.scene.group(), 250)
+        })
       },
       {
         id: 'a3', pts: 1,
-        q: 'Jede volle Reihe hat 10 Felder. Wie viele Plättchen liegen im Feld?',
+        q: 'Jede volle Reihe hat 10 Felder. Lege die Reihen nacheinander und zähle in Zehnern. Wie viele Plättchen sind es?',
         how: 'Zähle Reihen, nicht einzelne Plättchen.',
-        scene: ctx => field(ctx, { rows: 5, n: 46 }),
+        scene: ctx => ERK.bild(ctx, { h: 192, l: 'Fünf Reihen mit Plättchen, die letzte ist nicht voll', r: ['Reihen', 1, 5, 1], m: (v, D) => { for (let i = 0; i < 50; i++) { const r = Math.floor(i / 10), x = 34 + (i % 10) * 38 + (i % 10 > 4 ? 8 : 0), y = 22 + r * 36; D.f(x - 16, y - 16, 33, 32, 'n', 1.3); if (r < v && i < 46) D.c(x + .5, y, 12, r === v - 1 ? 'y' : 'b'); } }, lese: v => v < 5 ? `${v * 10} Plättchen` : 'Die letzte Reihe ist nicht voll.' }),
         ui: Task.num({ sym: 'Anzahl', v: 46, tol: 0,
           diag: v => v === 64 ? 'Vertauscht: Es sind 4 Zehner und 6 Einer.' : v === 45 || v === 47 ? 'Fast. Sieh dir die letzte Reihe an: ein Fünfer und noch eines.' : null,
           ok: `4 volle Zehner und in der fünften Reihe ${Z('5 + 1')}: ${Z('40 + 6 = 46')}.` })
@@ -2450,26 +2460,16 @@ const COURSE = [
       },
       {
         id: 'i2', pts: 1,
-        q: 'Welche Aussage stimmt?',
-        scene: ctx => {
-          const s = board(ctx, 420, 240, 'Quadrate liegen in den Rechtecken, Rechtecke in den Vierecken');
-          s.append(sv('rect', { class: 'setb', x: 12, y: 12, width: 396, height: 216, rx: 18 }), sv('rect', { class: 'setb b', x: 150, y: 46, width: 246, height: 170, rx: 16 }), sv('rect', { class: 'setb y', x: 270, y: 92, width: 114, height: 112, rx: 14 }));
-          tx(s, 28, 36, 'Vierecke', 'dim sm', 'start'); tx(s, 164, 68, 'Rechtecke', 'b sm', 'start'); tx(s, 282, 112, 'Quadrate', 'y sm', 'start');
-          poly(s, [[36, 170], [116, 170], [96, 100], [56, 110]], 'shp'); poly(s, [[166, 110], [250, 110], [250, 160], [166, 160]], 'shp'); poly(s, [[300, 124], [354, 124], [354, 178], [300, 178]], 'shp');
-          return s;
-        },
+        q: 'Verändere die Breite des Rechtecks. Was bleibt immer gleich, was wird beim Quadrat besonders? Welche Aussage stimmt?',
+        scene: ctx => ERK.bild(ctx, { h: 190, l: 'Rechteck mit einstellbarer Breite, die vier rechten Winkel sind markiert', r: ['Breite', 2, 9, 7], m: (b, D) => { const q = 36, w = b * q, h = 4 * q, x = 210 - w / 2, y = 22, g = b === 4; D.r(x, y, w, h, g ? 'g' : 'y', .55); D.f(x, y, w, h, 'i', 3); [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([X, Y, a, c]) => D.p(`M${X + 15 * a} ${Y}v${15 * c}h${-15 * a}`, 'none', 'stroke:#d4dcf0;stroke-width:2')); }, lese: b => b === 4 ? 'vier rechte Winkel und vier gleich lange Seiten: ein Quadrat' : 'vier rechte Winkel: ein Rechteck' }),
         ui: Task.mc({
           opts: [{ t: 'Jedes Quadrat ist ein Rechteck.', ok: 1 }, { t: 'Jedes Rechteck ist ein Quadrat.', fb: 'Ein Rechteck darf zwei längere Seiten haben.' }, { t: 'Ein Quadrat ist kein Viereck.', fb: 'Es hat vier Ecken und vier Seiten.' }, { t: 'Ein Rechteck hat immer zwei lange und zwei kurze Seiten.', fb: 'Verlangt sind nur vier rechte Winkel. Die Seiten dürfen auch alle gleich lang sein.' }],
           ok: 'Ein Rechteck ist ein Viereck mit vier rechten Winkeln. Das Quadrat erfüllt das und hat zusätzlich vier gleich lange Seiten. Es ist ein besonderes Rechteck.' })
       },
       {
         id: 'i3', pts: 2,
-        q: 'Ecken, Kanten, Flächen: Zähle am Würfel.',
-        scene: ctx => {
-          const s = board(ctx, 420, 240, 'Ein Würfel'), A = [[130, 80], [250, 80], [250, 200], [130, 200]], B = A.map(p => [p[0] + 56, p[1] - 44]);
-          for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; s.append(sv('line', { class: 'shp-l' + (i >= 2 ? ' dsh' : ''), x1: B[i][0], y1: B[i][1], x2: B[j][0], y2: B[j][1] }), sv('line', { class: 'shp-l' + (i === 3 ? ' dsh' : ''), x1: A[i][0], y1: A[i][1], x2: B[i][0], y2: B[i][1] })); }
-          poly(s, A, 'shp'); A.concat(B).forEach(p => s.append(sv('circle', { class: 'pt y', cx: p[0], cy: p[1], r: 5 }))); return s;
-        },
+        q: 'Zeige am Würfel nacheinander Ecken, Kanten und Flächen. Zähle jedes Mal genau.',
+        scene: ctx => ERK.bild(ctx, { h: 214, l: 'Durchsichtiger Würfel, hervorgehoben sind Ecken, Kanten oder Flächen', r: ['zeigen', 1, 3, 1, 1, v => ['Ecken', 'Kanten', 'Flächen'][v - 1]], m: (v, D) => { const P = (i, j, k) => [128 + i * 112 + j * 50, 196 - k * 112 - j * 50], Z0 = [0, 1], E = []; Z0.forEach(i => Z0.forEach(j => Z0.forEach(k => E.push([i, j, k])))); if (v === 3) { const Fl = [[[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]], [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], [[0, 0, 0], [0, 1, 0], [0, 1, 1], [0, 0, 1]], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]]; Fl.forEach((f, i) => { const p = f.map(e => P(...e)); const m = [0, 1].map(a => p.reduce((s, e) => s + e[a], 0) / 4); D.p('M' + p.map(e => m.map((c, a) => c + (e[a] - c) * .8).join(' ')).join('L') + 'Z', ['b', 'g', 'r', 'r', 'g', 'b'][i], 'stroke:#d4dcf0;stroke-width:1', .38); }); } E.forEach(e => [0, 1, 2].forEach(a => { if (!e[a]) { const f = e.slice(); f[a] = 1; const hi = (e[1] === 1 || a === 1) && e[2] === 0 && (a !== 0 || e[1]) && (a !== 2 || (e[1] && !e[0])) && (a !== 1 || !e[0]); D.l(...P(...e), ...P(...f), v === 2 ? 'y' : 'i', v === 2 ? 5 : 2, hi && v !== 2 ? '6 5' : undefined); } })); if (v === 1) E.forEach(e => D.c(...P(...e), 9)); } }),
         ui: Task.slots({
           html: 'Ein Würfel hat [[0]] Ecken, [[1]] Kanten und [[2]] Flächen.',
           chips: [C(4), C(6), C(8), C(10), C(12)], want: ['8', '12', '6'],
