@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2565,7 +2572,7 @@ class Moths {
     svg.append(tlab(336, 100, 'dunkle Falter', 'bt')); this.pt = tlab(336, 124, '', 'bt3'); svg.append(this.pt);
     svg.append(sv('rect', { x: 286, y: 142, width: 100, height: 14, rx: 7, style: 'fill:#ece8de;stroke:#31406f' })); this.pb = sv('rect', { x: 286, y: 142, height: 14, rx: 7, fill: '#2a2622' }); svg.append(this.pb);
     this.rd = tlab(336, 186, '', 'bt'); this.rd2 = tlab(336, 202, '', 'bt'); svg.append(this.rd, this.rd2);
-    if (!o.fix) { benchChips(host, 'Rinde', [0, 1], this.dark, v => v ? 'rußig dunkel' : 'hell', v => { this.dark = v; this.nd = 0; this.mk(); }); const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Vögel jagen lassen', () => this.hunt()); benchBtn(row, 'Neu', () => { this.d = 2; this.gen = 0; this.nd = 0; this.ph = 0; this.mk(); }); host.append(row); }
+    if (!o.fix) { const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Vögel jagen lassen', () => this.hunt()); benchBtn(row, 'Neu starten', () => { this.d = 2; this.gen = 0; this.nd = 0; this.ph = 0; this.mk(); }); host.append(row); }
     this.mk(); this.tick(0);
   }
   types() { return this.pos.map((_, i) => ((i * 7) % PN) < this.d ? 1 : 0); }
@@ -2590,7 +2597,7 @@ class Moths {
     if (this.ph === 1) {
       const u = Math.min(1, this.t / 1.6); this.bird.setAttribute('transform', `translate(${lerp(-20, 300, u).toFixed(1)} ${(120 - 80 * Math.sin(u * Math.PI)).toFixed(1)})`); this.bird.style.opacity = u < 1 ? 1 : 0;
       this.M.forEach((m, i) => { if (this.eaten[i]) { m.x.style.opacity = u > 0.3 ? 1 : 0; m.style.opacity = u > 0.6 ? 1 - (u - 0.6) * 2.2 : 1; } });
-      if (this.t > 2.1) { this.ph = 0; this.t = 0; this.d = this.next; this.gen++; if (this.dark) { this.nd++; if (this.nd >= 3) this.seen.d3 = 1; } this.mk(); }
+      if (this.t > 2.1) { this.ph = 0; this.t = 0; this.d = this.next; this.gen++; this.seen.j = 1; if (this.dark) { this.nd++; if (this.nd >= 3) this.seen.d3 = 1; } this.mk(); }
     } else this.bird.style.opacity = 0;
   }
   destroy() { this.svg.remove(); }
@@ -2676,14 +2683,14 @@ const COURSE = [
   title: 'Evolutionsfaktoren', sub: 'Station 2 · Der Birkenspanner', min: 10, acc: '#1971c2', acc2: '#e1ecfa',
   steps: [
     { id: 'e2e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Der Birkenspanner ist ein Nachtfalter, der tagsüber auf Baumrinde ruht. Es gibt helle und dunkle Tiere. Vögel fressen die Falter, die sie entdecken. Welche Falter sind auf heller, flechtenbewachsener Rinde gut getarnt?',
+      q: 'Der Birkenspanner ist ein Nachtfalter, der tagsüber auf Baumrinde ruht. Es gibt helle und dunkle Tiere. Vögel fressen die Falter, die sie entdecken. Lasst die Vögel einmal jagen. Welche Falter sind auf heller, flechtenbewachsener Rinde gut getarnt?',
       scene: sc(Moths),
-      ui: Task.mc({ opts: [{ t: 'die hellen', ok: 1 }, { t: 'die dunklen', fb: 'Dunkle Falter heben sich von heller Rinde ab.' }, { t: 'beide gleich gut', fb: 'Vergleicht, wie gut ihr die Falter im Bild erkennt.' }],
+      ui: Task.mc({ gate: sn('j'), gateMsg: 'Tippt zuerst unter dem Bild auf „Vögel jagen lassen“.', opts: [{ t: 'die hellen', ok: 1 }, { t: 'die dunklen', fb: 'Dunkle Falter heben sich von heller Rinde ab.' }, { t: 'beide gleich gut', fb: 'Vergleicht, wie gut ihr die Falter im Bild erkennt.' }],
         ok: 'Wer gut getarnt ist, wird seltener gefressen.' }) },
     { id: 'e2a', ref: 'Selektion', pts: 3,
-      q: 'Stellt die rußige Rinde ein und lasst die Vögel dreimal jagen. Was geschieht?',
-      scene: sc(Moths),
-      ui: withHint('Wählt die rußige Rinde. Welche Falter sieht ein Vogel dort leichter?', Task.mc({ gate: sn('d3'), gateMsg: 'Zuerst unter der Grafik die rußige Rinde wählen und die Vögel dreimal jagen lassen.', opts: [{ t: 'Der Anteil dunkler Falter steigt, weil Vögel helle Falter auf dunkler Rinde leichter finden.', ok: 1 }, { t: 'Die hellen Falter färben sich dunkel.', fb: 'Ein Falter ändert seine Farbe nicht. Es überleben andere.' }, { t: 'Nichts, die Vögel fressen alle gleich oft.', fb: 'Achtet darauf, welche Falter gefressen werden.' }],
+      q: 'Ruß aus Fabriken hat die Rinde dunkel gefärbt. Lasst die Vögel dreimal jagen. Was geschieht?',
+      scene: sc(Moths, { dark: 1 }),
+      ui: withHint('Welche Falter sieht ein Vogel auf der dunklen Rinde leichter?', Task.mc({ gate: sn('d3'), gateMsg: 'Lasst zuerst die Vögel dreimal jagen.', opts: [{ t: 'Der Anteil dunkler Falter steigt, weil Vögel helle Falter auf dunkler Rinde leichter finden.', ok: 1 }, { t: 'Die hellen Falter färben sich dunkel.', fb: 'Ein Falter ändert seine Farbe nicht. Es überleben andere.' }, { t: 'Nichts, die Vögel fressen alle gleich oft.', fb: 'Achtet darauf, welche Falter gefressen werden.' }],
         ok: '<b>Selektion:</b> Die besser getarnten Falter überleben häufiger und haben mehr Nachkommen.' })) },
     { id: 'e2e2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Die Erbinformation kann sich zufällig verändern: Das ist eine Mutation. Bei der Fortpflanzung werden außerdem die Gene der Eltern neu gemischt: Das ist Rekombination. Was bewirken beide in einer Gruppe von Lebewesen?',
