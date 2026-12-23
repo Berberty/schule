@@ -1520,6 +1520,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2546,15 +2553,14 @@ const HPOS = []; for (let i = 0; i < 20; i++) HPOS.push([46 + (i % 5) * 72 + ((i
 function hare(c) { const g = artHareSit(c); g.setAttribute('transform', 'translate(0 8)'); const w = sv('g'); w.append(g); return w; }
 class Snow {
   constructor(host, o = {}) {
-    this.o = o; this.seen = {}; this.snow = 1; this.gen = 0; this.H = 10; this.t = 0; this.ph = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Zwanzig Hasen, helle und dunkle, auf Schnee; ein Fuchs erbeutet die auffälligen'); panel(svg, W, H);
+    this.o = o; this.seen = {}; this.snow = o.erde ? 0 : 1; this.gen = 0; this.H = this.H0 = o.erde ? 16 : 10; this.t = 0; this.ph = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Zwanzig Hasen, helle und dunkle, auf Schnee; ein Fuchs erbeutet die auffälligen'); panel(svg, W, H);
     this.b1 = natur(svg, svg, 14, 44, 392, 166, { hor: 66, zeit: 'winter', klar: 1, seed: 12 }); this.b0 = natur(svg, svg, 14, 44, 392, 166, { hor: 66, klar: 1, seed: 12, kahl: 1, wiese: ['#8a6a48', '#5a412a'] }); { const r = rnd(3); let a = '', b = ''; for (let i = 0; i < 260; i++) { const q = `M${(16 + r() * 388).toFixed(1)} ${(70 + r() * 138).toFixed(1)}l${(1 + r() * 3).toFixed(1)} 0`; if (i % 2) a += q; else b += q; } this.b0.append(ml(a, '#3a281a', 1.4, 'opacity:.6'), ml(b, '#b08c62', 1.2, 'opacity:.6')); let s = ''; for (let i = 0; i < 70; i++) s += `M${(16 + r() * 380).toFixed(1)} ${(70 + r() * 136).toFixed(1)}q6 -2 12 0`; this.b1.append(ml(s, '#a9bfd4', 1, 'opacity:.55')); }
     this.hs = HPOS.map(([x, y]) => { const g = sv('g', { transform: `translate(${x} ${y})` }); svg.append(g); return g; });
     this.fox = sv('g'); { const q = sv('g', { transform: 'translate(0 26) scale(.8)' }); svg.append(q); artCanid(q, { L: 70, H: 21, leg: 24, neck: 11, head: 19, sn: 15, ear: 'up', tail: 'bushy', c1: '#c8601e', c2: '#e8924a', c3: '#b04e14', c3m: '#fbf3e8', iris: '#c9a030' }); this.fox.append(q); }
     this.fox.style.opacity = 0; svg.append(this.fox);
     this.rd = tlab(210, 36, '', 'bt2'); this.cnt = tlab(210, 228, '', 'bt'); svg.append(this.rd, this.cnt);
     if (!o.fix) {
-      benchChips(host, 'Boden', [1, 0], 1, v => v ? 'Schnee' : 'Erde', v => { this.snow = v; if (!v) this.seen.erde = 1; this.draw(); });
-      const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Nächste Generation', () => this.next()); benchBtn(row, 'Neu starten', () => { this.gen = 0; this.H = 10; this.ph = 0; this.draw(); }); host.append(row);
+      const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Nächste Generation', () => this.next()); benchBtn(row, 'Neu starten', () => { this.gen = 0; this.H = this.H0; this.ph = 0; this.draw(); }); host.append(row);
     }
     this.draw();
   }
@@ -2595,6 +2601,19 @@ function dog(o) {
   g.append(ml(`M${L / 2 - 4} ${-b / 2}L${hx} ${hy}`, c, b * 0.6), sv('circle', { cx: hx, cy: hy, r: hr, fill: c, stroke: d, 'stroke-width': 1.2 }), fl(`M${hx + hr * 0.5} ${hy - 3}h${o.sn || 12}v${hr * 0.7}h${-(o.sn || 12)}z`, c, d, 1.1), sv('circle', { cx: hx + hr * 0.5 + (o.sn || 12), cy: hy - 1, r: 2.2, fill: d }), sv('circle', { cx: hx + 2, cy: hy - 3, r: 1.5, fill: d }));
   g.append(o.flop ? fl(`M${hx - 4} ${hy - hr + 2}q-6 4 -4 ${hr + 6}q6 -2 8 -10z`, o.ec || c, d, 1) : fl(`M${hx - 4} ${hy - hr + 3}l2 -12l7 10z`, c, d, 1));
   return g;
+}
+/* Selbst züchten: In jeder Generation wählt man, wer Nachkommen bekommt */
+class Zucht {
+  constructor(host) {
+    this.seen = {}; this.g = 0; this.l = 27; this.t = 9; this.pick = -1; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Drei Hunde einer Generation mit kürzeren, mittleren und längeren Beinen; man wählt aus, wer Nachkommen bekommt'); panel(svg, W, H); hell(svg); natur(svg, svg, 8, 8, 404, 234, { hor: 100, seed: 14 });
+    this.rd = tlab(210, 32, '', 'bt3'); this.r2 = tlab(210, 232, '', 'bt2'); this.G = [76, 210, 344].map(x => { const g = sv('g', { transform: `translate(${x - 6} 196)` }); svg.append(g); return g; }); svg.append(this.rd, this.r2);
+    const row = el('div', { class: 'sc-row' }); row.append(el('span', { class: 'sc-lab', text: 'Nachkommen von' })); benchBtn(row, 'kurzbeinigen', () => this.w(0)); benchBtn(row, 'langbeinigen', () => this.w(2)); host.append(row); this.draw();
+  }
+  w(i) { if (this.pick >= 0) return; this.pick = i; this.t = 0; this.r2.textContent = 'Dieser Hund bekommt Junge.'; }
+  draw() { this.G.forEach((g, i) => { g.innerHTML = ''; g.style.opacity = 1; const leg = Math.max(9, Math.min(47, this.l + (i - 1) * 5)), q = (leg - 9) / 38, k = sv('g', { transform: 'scale(.86)' }); g.append(k); artCanid(k, { L: lerp(78, 68, q), H: lerp(22, 24, q), leg, neck: lerp(11, 19, q), head: 17, sn: 15, ear: 'flop', tail: 'thin', c1: ['#a8683a', '#b8763e', '#9a5c30'][i], c2: '#d9a066', ec: '#6a3a18' }); anim(k, 'an-breathe', 2.2 + i * 0.4, -i * 0.6); }); this.rd.textContent = 'Generation ' + this.g; this.r2.textContent = this.g ? 'Die Jungen sind erwachsen. Wählt wieder aus.' : 'Die Beine sind verschieden lang.'; }
+  fill() { this.all = 1; }
+  tick(dt) { if (this.pick < 0) return; this.t += Math.min(dt, 0.05); this.G.forEach((g, i) => { g.style.opacity = i === this.pick ? 1 : lerp(1, 0.18, ease(this.t / 0.5)).toFixed(2); }); if (this.t > 1.1) { this.l = Math.max(14, Math.min(42, this.l + (this.pick - 1) * 4)); this.g++; this.pick = -1; if (this.g > 2) this.seen.z = 1; this.draw(); } }
+  destroy() { this.svg.remove(); }
 }
 class Breed {
   constructor(host) {
@@ -2699,9 +2718,9 @@ const COURSE = [
       ui: withHint('Erst müssen Unterschiede da sein, dann wählt der Fuchs aus, dann erben die Jungen.', Task.order({ items: ['Variation: Die Hasen unterscheiden sich in der Fellfarbe.', 'Auslese: Der Fuchs erbeutet vor allem auffällige Hasen.', 'Vererbung: Die Überlebenden geben ihre Fellfarbe an die Jungen weiter.', 'Über viele Generationen wächst der Anteil gut getarnter Hasen.'],
         ok: 'Variation, Auslese, Vererbung: So verändern sich Lebewesen über lange Zeit. Das ist <b>Evolution</b>.' })) },
     { id: 'v2c', ref: 'Ohne Schnee', pts: 3,
-      q: 'Schaltet auf „Erde“ und spielt eine Generation weiter. Was ändert sich?',
-      scene: sc(Snow),
-      ui: withHint('Schaltet den Boden auf „Erde“. Welche Hasen sieht der Fuchs jetzt leichter?', Task.mc({ gate: sn('e1'), gateMsg: 'Zuerst auf „Erde“ schalten und „Nächste Generation“ antippen.', opts: [{ t: 'Jetzt sind dunkle Hasen im Vorteil, ihr Anteil wächst.', ok: 1 }, { t: 'Nichts, helle Hasen bleiben im Vorteil.', fb: 'Auf dunkler Erde fallen die hellen auf.' }, { t: 'Alle Hasen werden braun.', fb: 'Kein Hase ändert seine Farbe. Es überleben andere.' }],
+      q: 'In einem Gebiet fällt kein Schnee mehr. Der Boden bleibt dunkel, die meisten Hasen sind noch hell. Spielt weiter. Was ändert sich?',
+      scene: sc(Snow, { erde: 1 }),
+      ui: withHint('Zählt nach jeder Generation. Welche Hasen sieht der Fuchs auf der dunklen Erde leichter?', Task.mc({ gate: sn('e1'), gateMsg: 'Tippt zuerst unter dem Bild auf „Nächste Generation“.', opts: [{ t: 'Jetzt sind dunkle Hasen im Vorteil, ihr Anteil wächst.', ok: 1 }, { t: 'Nichts, helle Hasen bleiben im Vorteil.', fb: 'Auf dunkler Erde fallen die hellen auf.' }, { t: 'Alle Hasen werden braun.', fb: 'Kein Hase ändert seine Farbe. Es überleben andere.' }],
         ok: 'Angepasst ist ein Tier immer an eine bestimmte Umwelt. Ändert sie sich, ändert sich die Auslese.' })) }
   ]
 },
@@ -2715,9 +2734,9 @@ const COURSE = [
       ui: Task.mc({ opts: [{ t: 'Wildform', ok: 1 }, { t: 'Rasse', fb: 'Rassen sind die gezüchteten Hunde. Lest die Zeile neben dem Wolf.' }, { t: 'Haustier', fb: 'Lest die Zeile neben dem Wolf.' }],
         ok: 'Der Wolf ist die <b>Wildform</b>: das wild lebende Tier, von dem die Haustiere abstammen.' }) },
     { id: 'v3a', ref: 'Züchtung', pts: 3,
-      q: 'Alle Hunderassen stammen vom Wolf ab. Wer hat bei ihnen ausgewählt?',
-      scene: sc(Breed),
-      ui: withHint('Im Bild steht über den Hunderassen, wer ausgewählt hat.', Task.mc({ opts: [{ t: 'der Mensch, nach Merkmalen, die ihm nützten oder gefielen', ok: 1 }, { t: 'die Umwelt, wie bei den Hasen im Schnee', fb: 'Ein Dackel hätte in der Wildnis wenig Chancen.' }, { t: 'niemand, die Rassen sind zufällig entstanden', fb: 'Zufällig sind nur die Unterschiede. Ausgewählt hat jemand.' }],
+      q: 'Züchtet selbst: Bestimmt drei Generationen lang, welcher Hund Junge bekommt. Alle Hunderassen stammen vom Wolf ab. Wer hat bei ihnen ausgewählt?',
+      scene: sc(Zucht),
+      ui: withHint('Wer entscheidet in eurem Versuch, welcher Hund Junge bekommt?', Task.mc({ gate: sn('z'), gateMsg: 'Wählt zuerst drei Generationen lang aus, wer Junge bekommt.', opts: [{ t: 'der Mensch, nach Merkmalen, die ihm nützten oder gefielen', ok: 1 }, { t: 'die Umwelt, wie bei den Hasen im Schnee', fb: 'Ein Dackel hätte in der Wildnis wenig Chancen.' }, { t: 'niemand, die Rassen sind zufällig entstanden', fb: 'Zufällig sind nur die Unterschiede. Ausgewählt hat jemand.' }],
         ok: '<b>Züchtung</b> ist Auslese durch den Menschen. Sie geht viel schneller als die natürliche Evolution.' })) },
     { id: 'v3b', ref: 'Vergleich', pts: 6,
       q: 'Züchtung oder natürliche Evolution?',
