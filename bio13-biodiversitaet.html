@@ -1561,6 +1561,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2504,7 +2511,7 @@ class Treibhaus {
     this.rd = tlab(210, 28, '', 'bt2'); this.gas = sv('rect', { x: 10, y: 84, width: 400, height: 32, style: 'fill:#fff0d8' }); this.gt = tlab(396, 104, 'Treibhausgase', 'bt', 'end'); this.g = sv('g'); this.tt = tlab(348, 168, '', 'bt3'); this.l2 = tlab(210, 240, '', 'bt');
     hell(svg); { const N = natur(svg, svg, 10, 38, 400, 188, { hor: 190, seed: 66, klar: 1 }); N.insertBefore(sv('rect', { x: 10, y: 38, width: 400, height: 150, fill: grad(svg, [[0, '#0b1a3e'], [0.4, '#2c5a94'], [1, '#9ccbe0']]) }), N.children[1]); { const r = rnd(5); let d = ''; for (let i = 0; i < 26; i++) d += `M${(14 + r() * 390).toFixed(1)} ${(40 + r() * 34).toFixed(1)}h.01`; N.append(ml(d, '#fff', 1.4, 'opacity:.8')); } }
     svg.append(this.rd, sv('circle', { cx: 46, cy: 62, r: 30, fill: rgrad(svg, [[0, '#ffe88a', 0.7], [1, '#ffe88a', 0]], 0.5, 0.5, 0.5) }), sv('circle', { cx: 46, cy: 62, r: 14, fill: kugel(svg, '#ffc93a') }), this.gas, this.gt, tlab(40, 212, 'Erdoberfläche', 'bt', 'start'), ml('M62 72L96 190M88 182L97 192L99 179', '#ffd43b', 2.6), ml('M76 62L132 190M123 183L133 192L134 179', '#ffd43b', 2.6), tlab(68, 50, 'Sonnenstrahlung', 'bt', 'start'), this.g, tlab(348, 146, 'mittlere Temperatur', 'bt'), this.tt, this.l2);
-    if (!o.fix) partChips(host, 'Lufthülle', ['ohne', '280 ppm', 'über 420 ppm'], k => { this.k = k; this.seen[k] = 1; this.draw(); });
+    if (!o.fix) { this.seen[this.k] = 1; } if (!o.fix) benchRegler(host, 'CO₂', ['ohne', '280 ppm', 'über 420 ppm'].map((_, i) => i), this.k, i => ['ohne', '280 ppm', 'über 420 ppm'][i], k => { this.k = k; this.seen[k] = 1; this.draw(); });
     this.seen[this.k] = 1; this.draw();
   }
   fill() { this.all = 1; }
@@ -2579,9 +2586,9 @@ const COURSE = [
   title: 'Der Mensch verändert das Klima', sub: 'Station 1 · Treibhauseffekt und Folgen', min: 10, acc: '#2b8a3e', acc2: '#dff3e2',
   steps: [
     { id: 'b1e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Die Erde gibt die aufgenommene Sonnenenergie als Wärmestrahlung wieder ab. Treibhausgase halten einen Teil davon zurück. Tippt die drei Zustände an. Was geschieht mit der Wärmestrahlung, wenn der Gehalt an CO₂ steigt?',
+      q: 'Die Erde gibt die aufgenommene Sonnenenergie als Wärmestrahlung wieder ab. Treibhausgase halten einen Teil davon zurück. Erhöht mit dem Regler den Gehalt an CO₂. Was geschieht mit der Wärmestrahlung, wenn der Gehalt an CO₂ steigt?',
       scene: sc(Treibhaus),
-      ui: Task.mc({ gate: sn(0, 2), gateMsg: 'Zuerst unter dem Bild „ohne“ und „über 420 ppm“ antippen.', opts: [{ t: 'Ein größerer Teil wird zurückgehalten.', ok: 1 }, { t: 'Ein größerer Teil entweicht ins All.', fb: 'Zählt die roten Pfeile, die umkehren.' }, { t: 'Nichts ändert sich.', fb: 'Vergleicht die Zahl der umkehrenden Pfeile und die Temperatur.' }],
+      ui: Task.mc({ gate: sn(0, 2), gateMsg: 'Schiebt zuerst den Regler von „ohne“ bis „über 420 ppm“.', opts: [{ t: 'Ein größerer Teil wird zurückgehalten.', ok: 1 }, { t: 'Ein größerer Teil entweicht ins All.', fb: 'Zählt die roten Pfeile, die umkehren.' }, { t: 'Nichts ändert sich.', fb: 'Vergleicht die Zahl der umkehrenden Pfeile und die Temperatur.' }],
         ok: 'Mehr Treibhausgase, mehr zurückgehaltene Wärme: Die mittlere Temperatur steigt.' }) },
     { id: 'b1a', ref: 'Zwei Effekte', pts: 4,
       q: 'Worin unterscheidet sich der anthropogene vom natürlichen Treibhauseffekt?',

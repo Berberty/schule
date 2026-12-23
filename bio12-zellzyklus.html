@@ -1561,6 +1561,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2567,7 +2574,7 @@ class Zyklus {
     this.seg = ZYK.map(([n, fr, c]) => { const b = a + fr * 2 * Math.PI, m = (a + b) / 2, p = ml(`M${(cx + R * Math.cos(a)).toFixed(1)} ${(cy + R * Math.sin(a)).toFixed(1)}A${R} ${R} 0 ${fr > 0.5 ? 1 : 0} 1 ${(cx + R * Math.cos(b - 0.03)).toFixed(1)} ${(cy + R * Math.sin(b - 0.03)).toFixed(1)}`, c, 24, 'stroke-linecap:butt'), t = tlab(cx + R * Math.cos(m), cy + R * Math.sin(m) + 5, n, 'bt2'); t.setAttribute('style', 'fill:#0d1630;font-weight:700;font-size:14px'); const g = sv('g', { class: 'bdim' }, p, t); svg.append(g); a = b; return g; });
     svg.append(ml(`M${cx + 8} ${cy - R - 20}l9 4l-9 5`, '#c8d2ea', 2), tlab(cx, cy - 2, 'Interphase:', 'bt'), tlab(cx, cy + 14, 'G1 + S + G2', 'bt'));
     this.T = [tlab(312, 70, '', 'bt2'), tlab(312, 90, '', 'bt'), tlab(312, 105, '', 'bt'), tlab(312, 206, '', 'bt'), tlab(312, 226, '', 'bt')]; this.T[4].setAttribute('style', 'fill:#f1f4fc;font-weight:700'); this.cg = sv('g'); svg.append(...this.T, this.cg);
-    if (!o.fix) partChips(host, 'Phase', ['G1', 'S', 'G2', 'Mitose'], k => { this.k = k; this.seen[k] = 1; this.draw(); });
+    if (!o.fix) { this.seen[this.k] = 1; } if (!o.fix) benchRegler(host, 'Phase', ['G1', 'S', 'G2', 'Mitose'].map((_, i) => i), this.k, i => ['G1', 'S', 'G2', 'Mitose'][i], k => { this.k = k; this.seen[k] = 1; this.draw(); });
     this.draw();
   }
   fill() { this.all = 1; }
@@ -2593,7 +2600,7 @@ class Mitose {
     svg.append(this.rd, this.l2, this.cell, this.env, ...this.e2, this.sp, ...this.pole);
     const C = ['#ff8a4c', '#5aa2ff', '#ffb98f', '#8fc3ff'], L = [12.5, 12.5, 8.5, 8.5]; this.ch = [];
     for (let i = 0; i < 4; i++) for (let s = 0; s < 2; s++) { const p = sv('g'), f = ml('', '#e4ecfa', 1); p.append(ml('', '#0d1630', 8), ml('', C[i], 6.2), ml('', mixHex(C[i], '#ffffff', 0.6), 1.6, 'opacity:.85')); this.sp.append(f); svg.append(p); this.ch.push({ p, f, i, s, L: L[i], v: null }); }
-    if (!o.fix) partChips(host, 'Phase', ['Prophase', 'Metaphase', 'Anaphase', 'Telophase'], k => { this.k = k; this.seen[k] = 1; });
+    if (!o.fix) { this.seen[this.k] = 1; } if (!o.fix) benchRegler(host, 'Phase', ['Prophase', 'Metaphase', 'Anaphase', 'Telophase'].map((_, i) => i), this.k, i => ['Prophase', 'Metaphase', 'Anaphase', 'Telophase'][i], k => { this.k = k; this.seen[k] = 1; });
     this.q = [0, 0]; this.tick(0);
   }
   fill() { this.all = 1; }
@@ -2682,14 +2689,14 @@ const COURSE = [
   title: 'Der Zellzyklus', sub: 'Station 3 · Interphase und Chromosomen', min: 9, acc: '#7048e8', acc2: '#e5dbff',
   steps: [
     { id: 'z3e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Zwischen zwei Teilungen durchläuft eine Zelle den Zellzyklus. Tippt alle vier Phasen an. In welcher Phase wird die DNA verdoppelt?',
+      q: 'Zwischen zwei Teilungen durchläuft eine Zelle den Zellzyklus. Schiebt den Regler durch alle vier Phasen. In welcher Phase wird die DNA verdoppelt?',
       scene: sc(Zyklus),
-      ui: Task.mc({ gate: sn(0, 1, 2, 3), gateMsg: 'Zuerst unter dem Bild alle vier Phasen antippen.', opts: [{ t: 'in der S-Phase', ok: 1 }, { t: 'in der G1-Phase', fb: 'In der G1-Phase wächst die Zelle. Die DNA-Menge bleibt einfach.' }, { t: 'in der Mitose', fb: 'In der Mitose wird die bereits verdoppelte DNA verteilt.' }],
+      ui: Task.mc({ gate: sn(0, 1, 2, 3), gateMsg: 'Schiebt zuerst den Regler durch alle vier Phasen.', opts: [{ t: 'in der S-Phase', ok: 1 }, { t: 'in der G1-Phase', fb: 'In der G1-Phase wächst die Zelle. Die DNA-Menge bleibt einfach.' }, { t: 'in der Mitose', fb: 'In der Mitose wird die bereits verdoppelte DNA verteilt.' }],
         ok: 'S steht für <b>Synthese</b>: In dieser Phase läuft die Replikation ab.' }) },
     { id: 'z3a', ref: 'Phasen', pts: 4,
       q: 'Was geschieht in welcher Phase?',
       scene: sc(Zyklus),
-      ui: withHint('Tippt die Phasen unter dem Bild an und lest rechts den Text.', Task.match({ heads: ['Phase', 'Vorgang'], pairs: [['G1-Phase', 'Die Zelle wächst und bildet Proteine.'], ['S-Phase', 'Die DNA wird verdoppelt.'], ['G2-Phase', 'Die Zelle bereitet die Teilung vor.'], ['Mitose', 'Der Zellkern teilt sich.']],
+      ui: withHint('Schiebt den Regler durch die Phasen und lest rechts den Text.', Task.match({ heads: ['Phase', 'Vorgang'], pairs: [['G1-Phase', 'Die Zelle wächst und bildet Proteine.'], ['S-Phase', 'Die DNA wird verdoppelt.'], ['G2-Phase', 'Die Zelle bereitet die Teilung vor.'], ['Mitose', 'Der Zellkern teilt sich.']],
         ok: 'G1, S und G2 bilden zusammen die <b>Interphase</b>. Sie dauert viel länger als die Mitose.' })) },
     { id: 'z3b', ref: 'Chromosom', pts: 4,
       q: 'Wie verändert sich ein Chromosom durch die S-Phase?',
@@ -2708,14 +2715,14 @@ const COURSE = [
   title: 'Die Mitose', sub: 'Station 4 · Kernteilung', min: 11, acc: '#e8590c', acc2: '#ffe8cc',
   steps: [
     { id: 'z4e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Die Mitose verteilt die verdoppelte DNA auf zwei Zellkerne. Tippt die vier Phasen der Reihe nach an. In welcher Phase werden die Chromatiden voneinander getrennt?',
+      q: 'Die Mitose verteilt die verdoppelte DNA auf zwei Zellkerne. Schiebt den Regler durch die vier Phasen. In welcher Phase werden die Chromatiden voneinander getrennt?',
       scene: sc(Mitose),
-      ui: Task.mc({ gate: sn(0, 1, 2, 3), gateMsg: 'Zuerst unter dem Bild alle vier Phasen antippen.', opts: [{ t: 'in der Anaphase', ok: 1 }, { t: 'in der Metaphase', fb: 'In der Metaphase liegen die Chromosomen noch vollständig in der Mitte.' }, { t: 'in der Prophase', fb: 'In der Prophase verdichten sich die Chromosomen erst.' }],
+      ui: Task.mc({ gate: sn(0, 1, 2, 3), gateMsg: 'Schiebt zuerst den Regler durch alle vier Phasen.', opts: [{ t: 'in der Anaphase', ok: 1 }, { t: 'in der Metaphase', fb: 'In der Metaphase liegen die Chromosomen noch vollständig in der Mitte.' }, { t: 'in der Prophase', fb: 'In der Prophase verdichten sich die Chromosomen erst.' }],
         ok: 'In der <b>Anaphase</b> ziehen die Spindelfasern je ein Chromatid zu jedem Zellpol.' }) },
     { id: 'z4a', ref: 'Reihenfolge', pts: 4,
       q: 'Ordnet die Vorgänge der Mitose.',
       scene: sc(Mitose),
-      ui: withHint('Tippt die Phasen unter dem Bild von links nach rechts an und lest die Zeile oben.', Task.order({ items: ['Die Chromosomen verdichten sich, die Kernhülle löst sich auf.', 'Die Chromosomen liegen in der Äquatorialebene.', 'Die Chromatiden werden zu den Zellpolen gezogen.', 'Um die Chromatiden bilden sich neue Kernhüllen.'],
+      ui: withHint('Schiebt den Regler langsam nach rechts und lest die Zeile oben.', Task.order({ items: ['Die Chromosomen verdichten sich, die Kernhülle löst sich auf.', 'Die Chromosomen liegen in der Äquatorialebene.', 'Die Chromatiden werden zu den Zellpolen gezogen.', 'Um die Chromatiden bilden sich neue Kernhüllen.'],
         ok: 'Prophase, Metaphase, Anaphase, Telophase. Danach teilt sich das Zellplasma.' })) },
     { id: 'z4b', ref: 'Merkmale', pts: 4,
       q: 'Woran erkennt man welche Phase im Mikroskop?',

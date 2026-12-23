@@ -1561,6 +1561,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2544,7 +2551,7 @@ class System {
     this.rd = tlab(210, 28, '', 'bt2'); svg.append(this.rd); const C = ['#ff8a4c', '#ffc94a', '#5fd17a', '#5cd2ff', '#5aa2ff', '#c3a6ff', '#c8d2ea'];
     this.box = SYS.map(([st, n], i) => { const j = 6 - i, x = 16 + j * 14, y = 40 + j * 22, w = 240 - j * 28, h = 196 - j * 25, g = sv('g', { class: 'bdim' }, sv('rect', { x, y, width: w, height: h, rx: 8, style: `fill:rgba(20,34,70,.6);stroke:${C[i]};stroke-width:1.6` }), tlab(x + 8, y + 15, `${st}: ${n}`, 'bt', 'start')); g.lastChild.setAttribute('style', `fill:${C[i]};font-weight:700;font-size:11px`); return g; });
     [...this.box].reverse().forEach(b => svg.append(b)); this.T = [tlab(336, 96, '', 'bt3'), tlab(336, 120, '', 'bt2'), tlab(336, 142, '', 'bt'), tlab(336, 176, 'In dieser Gruppe:', 'bt'), tlab(336, 194, '', 'bt')]; this.T[4].setAttribute('style', 'fill:#f1f4fc;font-weight:700'); this.T[2].setAttribute('style', 'font-style:italic'); svg.append(...this.T);
-    if (!o.fix) partChips(host, 'Stufe', SYS.map(s => s[0]), k => { this.k = k; this.seen[k] = 1; this.draw(); });
+    if (!o.fix) { this.seen[this.k] = 1; } if (!o.fix) benchRegler(host, 'Stufe', SYS.map(s => s[0]).map((_, i) => i), this.k, i => SYS.map(s => s[0])[i], k => { this.k = k; this.seen[k] = 1; this.draw(); });
     this.seen[this.k] = 1; this.draw();
   }
   fill() { this.all = 1; }
@@ -2626,9 +2633,9 @@ const COURSE = [
   title: 'Ordnung im System', sub: 'Station 3 · Arten benennen und einordnen', min: 10, acc: '#7048e8', acc2: '#e5dbff',
   steps: [
     { id: 'v3e1', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Das natürliche System fasst Arten nach ihrer Abstammung zu immer größeren Gruppen zusammen. Tippt die Stufen an. Welches Tier gehört mit dem Rotfuchs in dieselbe Familie, aber nicht in dieselbe Gattung?',
+      q: 'Das natürliche System fasst Arten nach ihrer Abstammung zu immer größeren Gruppen zusammen. Schiebt den Regler von Stufe zu Stufe. Welches Tier gehört mit dem Rotfuchs in dieselbe Familie, aber nicht in dieselbe Gattung?',
       scene: sc(System),
-      ui: Task.mc({ gate: sn(1, 2), gateMsg: 'Zuerst unter dem Bild „Gattung“ und „Familie“ antippen.', opts: [{ t: 'der Wolf', ok: 1 }, { t: 'der Polarfuchs', fb: 'Der Polarfuchs gehört schon in dieselbe Gattung.' }, { t: 'die Hauskatze', fb: 'Die Hauskatze teilt mit dem Rotfuchs erst die Ordnung der Raubtiere.' }],
+      ui: Task.mc({ gate: sn(1, 2), gateMsg: 'Schiebt zuerst den Regler über „Gattung“ bis „Familie“.', opts: [{ t: 'der Wolf', ok: 1 }, { t: 'der Polarfuchs', fb: 'Der Polarfuchs gehört schon in dieselbe Gattung.' }, { t: 'die Hauskatze', fb: 'Die Hauskatze teilt mit dem Rotfuchs erst die Ordnung der Raubtiere.' }],
         ok: 'Rotfuchs und Wolf gehören zur Familie der Hunde, aber zu verschiedenen Gattungen.' }) },
     { id: 'v3a', ref: 'Stufen', pts: 4,
       q: 'Ordnet die Stufen von der kleinsten zur größten Gruppe.',

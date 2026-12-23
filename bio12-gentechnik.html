@@ -1561,6 +1561,13 @@ function boneLine(g, x1, y1, x2, y2, w = 6) { const d = `M${x1} ${y1}L${x2} ${y2
 function tlines(g, x, y, lines, cls = 'bt', dy = 16, anchor = 'middle') { const ts = lines.map((s, i) => { const t = tlab(x, y + i * dy, s, cls, anchor); g.append(t); return t; }); return ts; }
 /* Auswahl-Leiste unter der Grafik, die gewählte Gruppe wird hervorgehoben */
 function partChips(host, label, parts, on) { return benchChips(host, label, parts.map((p, i) => i), -1, i => parts[i], on); }
+/* Ein Regler statt vieler Knöpfe: gleiche Angaben wie benchChips; die Werte liegen der Reihe nach auf dem Regler */
+function benchRegler(host, label, vals, cur, fmt, on) {
+  const row = el('div', { class: 'sc-row' }), rg = el('input', { type: 'range', min: '0', max: String(vals.length - 1), step: '1', value: String(Math.max(0, vals.indexOf(cur))), 'aria-label': label, class: 'tagr' }), out = el('b', { class: 'tago' });
+  const lang = Math.max(...vals.map(v => String(fmt(v)).length)), z = () => { const t = fmt(vals[+rg.value]); out.textContent = t; rg.setAttribute('aria-valuetext', t); };
+  rg.style.cssText = 'flex:1;min-width:8rem;max-width:17rem;accent-color:#ffc94a;height:2.2rem'; out.style.cssText = `min-width:${(lang * 0.56 + 0.6).toFixed(1)}rem;color:#f1f4fc`;
+  rg.addEventListener('input', () => { z(); on(vals[+rg.value]); }); z(); row.append(el('span', { class: 'sc-lab', text: label }), out, rg); host.append(row); return row;
+}
 function spot(groups, k) { groups.forEach((g, i) => { g.style.opacity = k < 0 || i === k ? 1 : 0.28; g.classList.toggle('bhl', i === k); }); }
 
 /* ===== Edle Zeichnungen: Verläufe, Schatten, Glanz ===== */
@@ -2568,7 +2575,7 @@ class Crispr {
     this.seen = {}; this.st = o.st || 0; this.m = o.m || 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Die Genschere CRISPR/Cas: Das Protein Cas9 wird von einer Leit-RNA zu einer Zielsequenz der DNA geführt und schneidet dort den Doppelstrang'); panel(svg, W, H);
     this.rd = tlab(210, 28, '', 'bt2'); this.g = sv('g'); svg.append(this.rd, this.g);
     if (!o.fix) { const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Nächster Schritt', () => { if (this.st < 3) { this.st++; this.note(); this.draw(); } }); benchBtn(row, 'Neu', () => { this.st = 0; this.draw(); }); host.append(row);
-      benchChips(host, 'Reparatur', [0, 1], this.m, v => v ? 'mit Vorlage' : 'ohne Vorlage', v => { this.m = v; this.note(); this.draw(); }); }
+      if (o.wahl) benchChips(host, 'Reparatur', [0, 1], this.m, v => v ? 'mit Vorlage' : 'ohne Vorlage', v => { this.m = v; this.note(); this.draw(); }); }
     this.draw();
   }
   note() { if (this.st >= 2) this.seen.s2 = 1; if (this.st === 3) this.seen['r' + this.m] = 1; }
@@ -2714,7 +2721,7 @@ const COURSE = [
         ok: 'Den letzten Schritt erledigt die Zelle selbst. Wie sie repariert, entscheidet über das Ergebnis.' })) },
     { id: 'p3e2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Geht bis zum letzten Schritt und vergleicht die Reparatur „ohne Vorlage“ und „mit Vorlage“. Wann wird ein neues DNA-Stück eingebaut?',
-      scene: sc(Crispr, { st: 2 }),
+      scene: sc(Crispr, { st: 2, wahl: 1 }),
       ui: Task.mc({ gate: sn('r0', 'r1'), gateMsg: 'Zuerst „Nächster Schritt“ drücken und dann beide Arten der Reparatur ansehen.', opts: [{ t: 'wenn eine passende Vorlage mitgeliefert wird', ok: 1 }, { t: 'immer', fb: 'Ohne Vorlage fügt die Zelle die Enden nur ungenau zusammen.' }, { t: 'nie', fb: 'Schaltet die Reparatur auf „mit Vorlage“.' }],
         ok: 'Ohne Vorlage gehen Basen verloren: Das Gen fällt aus. Mit Vorlage lässt sich die Basenfolge gezielt ändern.' }) },
     { id: 'p3b', ref: 'Bauteile', pts: 4,
