@@ -62,6 +62,55 @@ const HAND = (() => {
   return { L, pfade, svg, canvas };
 })();
 
+/* FUSS – nackter Fuß in der Seitenansicht für Scherenschnitt- und Papierfiguren (eigene Konstruktion, Religion-Chat 23.12.2026).
+   Ferse, Gewölbe, Spann, Zehen als eigenes Glied; der Übergang zum Unterschenkel folgt dessen Richtung. Eine Quelle für SVG und Canvas, ohne Abhängigkeiten.
+   Grundlage: Knöchel im Ursprung, Zehen nach +x, Sohle bei y = 7, Länge von der Ferse zur großen Zehe FUSS.L.
+
+   innen:   true  Innenseite (Gewölbe, große Zehe vorn): der Fuß, der vom Betrachter weiter weg ist
+            false Außenseite (kleine Zehen vorn): der nähere Fuß
+   stellung: 'flach' | 'ferse' (Ferse angehoben) | 'spitzen' | 'auftritt' (Fersenauftritt) | 'locker' (schwebend)
+            oder frei: neigung (Grad, + = Ferse hoch) und zehen (Grad, − = Zehen nach oben)
+   schenkel: Richtung vom Knöchel zum Knie in Grad auf dem Bild (−90 = senkrecht nach oben), ohne Spiegelung gerechnet
+   x, y Knöchel · laenge Fußlänge · spiegel: true  Blick nach links · farbe
+
+   FUSS.svg({ … }) → Zeichenkette <g>…</g>      FUSS.canvas(ctx, { … })      FUSS.pfade(innen, zehen, schenkel) → Liste von Pfaden (Bogenmaß, im Fuß gemessen)
+   Der untere Teil des Unterschenkels ist dabei (0.54 · laenge über dem Knöchel, dort 0.35 · laenge breit); der eigene Unterschenkel läuft vom Knöchel aus darüber. */
+const FUSS = (() => {
+  const L = 31.6, z = v => +v.toFixed(2), G = Math.PI / 180;
+  const ST = { flach: [0, 0], ferse: [43, -43], spitzen: [58, -58], auftritt: [-21, -24], locker: [35, 6] };
+  /* Vorfuß mit Zehen als eine durchgehende Linie, gedreht um das Grundgelenk (14.2, 4.35). Bewusst ruhig: keine Kuppen, sonst wirkt es wie Warzen (Norbert, 08:52) */
+  const AUSSEN = 'M14.2 1.6C15.6 1.9 16.6 2.2 17.6 2.5C18.8 2.7 20 2.9 21 3.4C22.3 4 23 4.9 22.8 5.8C22.6 6.7 21.6 7.1 20.7 6.9C20.4 7 19.3 7.25 18.6 6.95C18.1 7.15 17.2 7.3 16.4 7.05C15.7 7.2 15 7.15 14.2 7.1Z',
+    INNEN = 'M14.2 1.6C15.6 1.95 16.9 2.45 18.1 2.95C19.3 3.4 20.4 3.55 21.3 3.95C22.4 4.4 22.9 5.15 22.6 5.9C22.2 6.9 21 7.1 19.9 6.98C18.4 6.85 16.4 6.9 14.2 7.1Z';
+  function pfade(innen = false, zehen = 0, w = -Math.PI / 2) {
+    const ux = Math.cos(w), uy = Math.sin(w), P = (d, k, r) => [ux * d - uy * k * r, uy * d + ux * k * r];
+    const sohle = innen ? 'C-2.4 7.2 -.6 6.5 2 5.5C4.8 4.4 7.6 5.6 9.4 6.4' : 'C-2.6 7.2 -.4 6.8 2 6.5C5 6.2 8 6.7 10 7';
+    const D = [`M-3.2 -2.4C-4.4 -.6 -6.4 .6 -7.9 2.4C-9.3 4.2 -8.8 7 -5.4 7.1${sohle}C11.6 7.15 13 7.1 14.2 7.1A2.75 2.75 0 0 0 14.2 1.6C13 1.35 12 .95 11 .5C8 -.6 5 -2 3.4 -3Z`];
+    let a = P(15, 1, 5.3), b = P(3.5, 1, 4.7), e = P(2, -1, 2);
+    D.push(`M${z(a[0])} ${z(a[1])}Q${z(b[0] + .8)} ${z(b[1] + .4)} 11.6 .75L2 3L${z(e[0])} ${z(e[1])}Z`);
+    const S = [P(-1, 1, 4.6), P(17, 1, 5.45), P(17, -1, 5.45), P(-1, -1, 4.6)];
+    D.push('M' + S.map(p => z(p[0]) + ' ' + z(p[1])).join('L') + 'Z');
+    a = P(17, -1, 5.4); b = P(5, -1, 3.9);
+    D.push(`M${z(a[0])} ${z(a[1])}Q${z(b[0] - .3)} ${z(b[1] + .4)} -8.15 2.8L-2 4L0 0Z`);
+    const c = Math.cos(zehen), t = Math.sin(zehen);
+    D.push((innen ? INNEN : AUSSEN).replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => { x -= 14.2; y -= 4.35; return z(14.2 + x * c - y * t) + ' ' + z(4.35 + x * t + y * c); }));
+    return D;
+  }
+  const V = { x: 0, y: 0, laenge: 31, innen: false, stellung: 'flach', schenkel: -90, spiegel: false, farbe: '#1a1430' };
+  function lage(o) {
+    const q = { ...V, ...o }, [n, t] = ST[q.stellung] || ST.flach; q.neigung = o.neigung ?? n; q.zehen = o.zehen ?? t; q.k = q.laenge / L;
+    q.d = pfade(q.innen, q.zehen * G, (q.schenkel - q.neigung) * G); return q;
+  }
+  function svg(o) {
+    const q = lage(o);
+    return `<g fill="${q.farbe}" transform="translate(${z(q.x)} ${z(q.y)}) scale(${+(q.spiegel ? -q.k : q.k).toFixed(4)} ${+q.k.toFixed(4)}) rotate(${z(q.neigung)})">${q.d.map(d => `<path d="${d}"/>`).join('')}</g>`;
+  }
+  function canvas(c, o) {
+    const q = lage(o); c.save(); c.translate(q.x, q.y); c.scale(q.spiegel ? -q.k : q.k, q.k); c.rotate(q.neigung * G); c.fillStyle = q.farbe;
+    for (const d of q.d) c.fill(new Path2D(d)); c.restore();
+  }
+  return { L, STELLUNGEN: Object.keys(ST), pfade, svg, canvas };
+})();
+
 /* ===================== SCHNITT: bewegte Scherenschnitte für Vokabeln =====================
    Alles selbst gezeichnet. Eine Szene ist eine reine Funktion der Zeit: zeichne(t) → SVG-Text (t in Sekunden).
    Bühne 360 × 220, Boden y = 192. Tinte schwarz, Papier creme, genau EINE Akzentfarbe zeigt das, was das Wort bedeutet.
@@ -106,14 +155,16 @@ const SCHNITT = (() => {
   const handmarke = h => { HD[HN = (HN + 1) % 4000] = h; return `<h-${HN}/>`; };
   const handform = (w, vor) => { if (vor != null) return vor; const [a, b] = w, m = (a + b) / 2, v = m < 35 ? 0 : m < 100 ? (m - 35) / 65 : 1 + Math.min(.4, (m - 100) / 130); return b - a > 65 ? Math.min(.35, v) : v; };
   const haende = s => { const D = {}; s = s.replace(/<h-(\d+)\/>/g, (_, i) => { const h = HD[i], f = h.vor === 'frei' ? h.offen : h.vor != null ? h.vor : h.zu ? 'zu' : h.offen, zu = f === 'zu', o = zu ? 0 : Math.round(f * 10) / 10, id = 'hd' + (zu ? 'z' : Math.round(o * 10)); D[id] = D[id] || (typeof HAND === 'undefined' ? EINFACH : HAND.pfade(o, zu)); const q = h.l / 31; return `<g transform="translate(${r1(h.x)} ${r1(h.y)}) rotate(${r1(h.a)}) scale(${q.toFixed(3)} ${(h.f > 0 ? q : -q).toFixed(3)})"><use href="#${id}"/><use href="#${id}" stroke="none"/>${zu && !h.rand ? `<use href="#${id}f" stroke="${P}" stroke-opacity=".55" stroke-width="1" fill="none"/>` : ''}</g>`; }); const k = Object.keys(D); return (k.length ? '<defs>' + k.map(i => `<path id="${i}" d="${D[i].flaeche}"/>` + (D[i].fugen ? `<path id="${i}f" d="${D[i].fugen}"/>` : '')).join('') + '</defs>' : '') + s; };
+  /* Fuß: Neigung aus der Richtung des Unterschenkels (+ = Ferse hoch), Tiefe der Sohle unter dem Knöchel in Fußlängen */
+  const neigung = (u, zeh) => { const n = zeh != null ? zeh : u < -60 ? Math.min(150, 45 + (-u - 60) * 4.4) : u < 0 ? -u * .75 : -Math.min(17, u * .7); return Math.abs(n) < 5 ? 0 : n; }, tiefe = n => { const a = rad(n), c = Math.cos(a), s = Math.sin(a); return Math.max(14.2 * s + 7.1 * c, 7.1 * c - 5 * s) / 31.6; };
   function mensch(o) {
     const g = o.g || 15, f = o.blick || 1, bv = o.bv || [6, 0], bh = o.bh || [-6, -4], av = o.av || [8, 18], ah = o.ah || [-8, 6], rumpf = o.rumpf || 0, q = o.f || I, E = o.teil || {};
     const dir = a => [Math.sin(rad(a)), Math.cos(rad(a))], bein = o.kind === false ? 1.95 : 1.75;
-    const L = [[bh, -.12], [bv, .12]].map(([w0, d]) => { const w = gelenk(w0, bein, bein, -1); const h = [d * g, 0], a = dir(w[0]), b = dir(w[1]), kn = [h[0] + a[0] * bein * g, h[1] + a[1] * bein * g]; return { h, kn, an: [kn[0] + b[0] * bein * g, kn[1] + b[1] * bein * g], fw: o.zeh == null ? Math.max(-60, Math.min(0, w[1] * .7)) : -o.zeh }; });
-    const hy = o.huefte != null ? o.huefte : o.y - Math.max(L[0].an[1], L[1].an[1]) - .22 * g, T = p => [o.x + f * p[0], hy + p[1]];
+    const L = [[bh, -.12], [bv, .12]].map(([w0, d]) => { const w = gelenk(w0, bein, bein, -1); const h = [d * g, 0], a = dir(w[0]), b = dir(w[1]), kn = [h[0] + a[0] * bein * g, h[1] + a[1] * bein * g]; return { h, kn, an: [kn[0] + b[0] * bein * g, kn[1] + b[1] * bein * g], nei: neigung(w[1], o.zeh) }; });
+    const hy = o.huefte != null ? o.huefte : o.y - Math.max(L[0].an[1] + tiefe(L[0].nei) * g, L[1].an[1] + tiefe(L[1].nei) * g), T = p => [o.x + f * p[0], hy + p[1]];
     const S = [], add = (p, m, w) => S.push(pf(glatt(p.map(T), w), m));
     const pd = (A, C, pr, m) => { const s = glied(T(A), T(C), f > 0 ? pr : pr.map(([u, v, w]) => [u, w, v]), g); return pf(s, m); };
-    for (const b of L) { S.push(pd(b.h, b.kn, [[-.05, .38, .42], [.4, .36, .36], [.85, .27, .26], [1.05, .25, .23]]), pd(b.kn, b.an, [[-.05, .25, .23], [.25, .23, .32], [.5, .2, .24], [.85, .15, .16], [1.03, .14, .15]])); const c = Math.cos(rad(b.fw)), s = -Math.sin(rad(b.fw)); add([[-.16, -.12], [.2, -.04], [.8, .12], [.84, .22], [-.2, .22]].map(([x, y]) => [b.an[0] + (x * c - y * s) * g, b.an[1] + (x * s + y * c) * g]), E.fuss); }
+    for (const b of L) { S.push(pd(b.h, b.kn, [[-.05, .38, .42], [.4, .36, .36], [.85, .27, .26], [1.05, .25, .23]]), pd(b.kn, b.an, [[-.05, .25, .23], [.25, .23, .32], [.5, .2, .24], [.85, .15, .16], [1.03, .14, .15]])); const K0 = T(b.an); S.push(FUSS.svg({ x: r1(K0[0]), y: r1(K0[1]), laenge: g, innen: b === L[0], neigung: Math.round(b.nei), zehen: b.nei > 0 ? -Math.round(b.nei * Math.max(0, Math.min(1, (70 - b.nei) / 22))) : b.nei < 0 ? -8 : 0, schenkel: Math.round(Math.atan2(b.kn[1] - b.an[1], b.kn[0] - b.an[0]) * 180 / Math.PI), spiegel: f < 0, farbe: E.fuss || q })); }
     const c = Math.cos(rad(rumpf)), s = Math.sin(rad(rumpf)), R = (v, u) => [(v * c + u * s) * g, (v * s - u * c) * g];
     const br = o.haar && o.haar !== 'kurz' && o.haar !== 'locken' && g > 16 ? .64 : .52;
     add([[-.52, .05], [.46, .05], [.38, 1.1], [br, 1.8], [.4, 2.4], [.16, 2.72], [-.2, 2.72], [-.48, 2.45], [-.46, 1.7], [-.42, 1.1]].map(p => R(...p)), E.jacke);
@@ -127,7 +178,7 @@ const SCHNITT = (() => {
       return { h, hd: T([wr[0] + b[0] * .4 * g, wr[1] + b[1] * .4 * g]), svg: s + m[0] + handmarke(h) + m[1] }; };
     const A2 = arm(ah, -.05, o.hh), A1 = arm(av, .06, o.hv);
     /* der vordere Arm bekommt eine schmale Schnittkante aus Papier, damit er vor dem Körper lesbar bleibt */
-    const svg = `<g fill="${q}">${A2.svg}${o.hinten || ''}${S.join('')}${o.mitte || ''}<g stroke="${P}" stroke-width="2.4" stroke-linejoin="round">${A1.svg}</g>${A1.svg}</g>`;
+    const svg = `<g fill="${q}">${A2.svg}${o.hinten || ''}${S.join('')}${o.mitte || ''}<g stroke="${P}" stroke-width="1.7" stroke-linejoin="round">${A1.svg}</g>${kreis(...T(R(.03, 2.32)), .36 * g, E.jacke)}${A1.svg}</g>`;
     return { svg, get hand() { A1.h.zu = true; return A1.hd; }, get hand2() { A2.h.zu = true; return A2.hd; }, ruecken: T(R(-.5, 1.7)), schulter: T(R(0, 2.4)), kopf: T(kc), huefte: T([0, 0]), bauch: T(R(.4, 1)) };
   }
   /* Schrittfolge: ph = zurückgelegter Weg / Schrittlänge */
