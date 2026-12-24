@@ -1883,7 +1883,7 @@ function personSide(c, o = {}) {
   const lgF = nackt ? prof([[0, 5.0], [0.1, 5.1], [0.3, 4.4], [0.44, 3.6], [0.5, 3.5], [0.6, 3.05], [0.8, 2.35], [0.94, 1.85], [1, 1.85]]) : prof([[0, 5.3], [0.1, 5.5], [0.3, 4.95], [0.43, 4.25], [0.5, 4.2], [0.58, 3.75], [0.76, 3.4], [1, 3.45]]),
     lgB = nackt ? prof([[0, 5.6], [0.07, 5.9], [0.2, 5.2], [0.4, 4.0], [0.5, 3.55], [0.6, 4.25], [0.7, 4.1], [0.84, 2.7], [0.95, 2.0], [1, 2.0]]) : prof([[0, 5.9], [0.07, 6.25], [0.2, 5.6], [0.4, 4.55], [0.5, 4.1], [0.62, 4.75], [0.74, 4.5], [0.9, 3.75], [1, 3.7]]);
   /* Arm: 0 = Schulter, 0,532 = Ellbogen, 1 = Handgelenk. Vorn Armbeuger, hinten Armstrecker, Unterarm zum Handgelenk schmal */
-  const arF = prof([[0, 2.9], [0.12, 3.1], [0.28, 3.15], [0.46, 2.6], [0.54, 2.55], [0.65, 2.7], [0.86, 2.0], [1, 1.75]]), arB = prof([[0, 3.2], [0.15, 3.15], [0.35, 2.85], [0.5, 2.5], [0.58, 2.5], [0.7, 2.4], [0.88, 1.85], [1, 1.65]]);
+  const arF = prof([[0, 2.9], [0.12, 3.1], [0.28, 3.15], [0.46, 2.6], [0.54, 2.55], [0.65, 2.7], [0.86, 1.9], [0.93, 1.5], [1, 1.2]]), arB = prof([[0, 3.2], [0.15, 3.15], [0.35, 2.85], [0.5, 2.5], [0.58, 2.5], [0.7, 2.4], [0.86, 1.8], [0.93, 1.45], [1, 1.2]]);
   const slF = prof([[0, 3.75], [1, 3.65]]), slB = prof([[0, 3.9], [1, 3.5]]), pvF = prof([[0, 5.3], [1, 5.5]]), pvB = prof([[0, 6.2], [0.5, 5.6], [1, 4.7]]), nkF = prof([[0, 3.5], [0.45, 3.1], [1, 3.2]]), nkB = prof([[0, 3.9], [0.4, 3.5], [1, 3.5]]);
   /* Turnschuh von der Seite: Knöchel bei 0,−5,5; Schaft, Zehenkappe, weiße Zwischensohle, dunkle Laufsohle */
   const shoeG = col => sv('g', {}, sv('path', { d: 'M-4.5 -1.5C-5.1 -3.6 -5 -6.2 -4.1 -8C-3.3 -8.5 -2.5 -8.1 -2.1 -7.4H2.3C3.3 -5.8 5.4 -4.7 8 -4C10.3 -3.4 11.9 -2.6 12.1 -1.5Z', fill: col }),
@@ -2755,12 +2755,31 @@ const HAND = (() => {
     }
     return d;
   }
+  /* Daumen als eine ruhige, durchgehende Linie (Norbert, 24.12.2026: „Bitte beachte, wie schmal der Daumen eigentlich ist“): Mittellinie aus len/win, r = Halbmesser je Punkt; der erste Punkt liegt im Handgelenk */
+  function zug(P, r) {
+    const n = P.length, A = [], B = [];
+    P.forEach(([x, y], i) => {
+      const [a, b] = P[Math.max(0, i - 1)], [e, f] = P[Math.min(n - 1, i + 1)], h = Math.hypot(e - a, f - b), u = -(f - b) / h * r[i], v = (e - a) / h * r[i];
+      A.push([x - u, y - v]); B.unshift([x + u, y + v]);
+    });
+    const kurve = Q => Q.slice(1).map((q, i) => {
+      const o = Q[Math.max(0, i - 1)], a = Q[i], w = Q[Math.min(n - 1, i + 2)];
+      return `C${z(a[0] + (q[0] - o[0]) / 6)} ${z(a[1] + (q[1] - o[1]) / 6)} ${z(q[0] - (w[0] - a[0]) / 6)} ${z(q[1] - (w[1] - a[1]) / 6)} ${z(q[0])} ${z(q[1])}`;
+    }).join('');
+    const t = z(r[n - 1]);
+    return `M${z(A[0][0])} ${z(A[0][1])}${kurve(A)}A${t} ${t} 0 0 1 ${z(B[0][0])} ${z(B[0][1])}${kurve(B)}Z`;
+  }
+  function daumen(len, win, r) {
+    const P = [[-3.6, -.9], [2.7, -1.9]];
+    len.forEach((l, i) => { const [x, y] = P[P.length - 1]; P.push([x + Math.cos(win[i]) * l, y + Math.sin(win[i]) * l]); });
+    return zug(P, r);
+  }
   const kreis = (x, y, r) => `M${z(x - r)} ${y}A${r} ${r} 0 0 1 ${z(x + r)} ${y}A${r} ${r} 0 0 1 ${z(x - r)} ${y}Z`;
   function pfade(offen = 0, zu = false) {
     let d = `M-7 -3.7C-3 -3.8 -1 -4.8 2 -6C6 -7.4 10 -7 13.6 -6.6L${zu ? 12 : 15.4} 0L12.4 6.6C8 7.4 3 6.2 0 4.6C-3 3.7 -5 3.7 -7 3.7Z`;
     if (zu) {
       for (const [x, y, r] of [[12.6, -4, 3.3], [13.8, -.8, 3.4], [13.3, 2.5, 3.2], [11.6, 5.2, 2.8]]) d += kreis(x, y, r);
-      d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 3.1, 2);
+      d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 2.8, 1.7);
       return { flaeche: d };
     }
     const o = Math.max(0, Math.min(1.5, offen)), e = Math.min(1, o), w = Math.max(0, o - 1);
@@ -2769,7 +2788,7 @@ const HAND = (() => {
       d += kette(x, y, len, a.map((v, m) => mix(v, b[m], e) + s), k === 3 ? 2.1 : 2.4, k === 3 ? 1.35 : 1.55);
     });
     const s = w * .3;
-    d += kette(2.7, -1.9, [4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], 3.9, 1.65);
+    d += daumen([4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], [2.9, 4.25, 3.3, 2.45, 2.1, 1.95, 1.4]);
     return { flaeche: d };
   }
   const V = { x: 0, y: 0, winkel: 0, laenge: 27, offen: 0, zu: false, spiegel: false, farbe: '#1a1430' };
