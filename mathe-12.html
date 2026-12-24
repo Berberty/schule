@@ -819,7 +819,7 @@ body.at-start .top{display:none}
 .erk>*+*,.erk-in>*+*{margin-top:.3rem}
 .erk .erk-sl input{height:1.5rem}
 .erk .erk-o{font-size:.9rem;line-height:1.45;margin-top:.35rem;padding:.3rem .55rem}
-.erk .erk-svg{max-height:112px;width:100%;padding:.2rem;margin-top:.3rem}
+.erk .erk-svg{max-height:200px;width:100%;padding:.2rem;margin-top:.3rem}
 .erk .erk-sl{grid-template-columns:auto minmax(0,1fr) auto;gap:0 .5rem;margin-top:.2rem}
 .erk .erk-sl input{grid-column:auto;order:2}
 .erk .erk-sl .erk-v{order:3;font-size:.85rem;min-width:2.2em;padding:.05rem .35rem}
@@ -2547,9 +2547,9 @@ const COURSE = [
     steps: [
       {
         id: 'h01', pts: 1, ein: 1,
-        q: `Zum Einstieg: Aus Klasse 5 kennst du das Koordinatensystem. Wie weit liegt ${Z('P(4 | 2)')} rechts vom Ursprung?`,
-        ui: Task.num({ sym: 'Einheiten', v: 4, tol: 0, nopm: true, diag: v => v === 2 ? '2 ist die zweite Koordinate, sie zählt nach oben.' : null,
-          ok: `Die erste Koordinate zählt nach rechts, die zweite nach oben. Im Raum kommt eine dritte Richtung dazu.` })
+        q: `Zum Einstieg: Du startest im Ursprung (0 | 0) und willst zum Punkt ${Z('P(4 | 2)')}. Wie viele Kästchen gehst du nach rechts?`,
+        ui: Task.num({ sym: 'Kästchen nach rechts', v: 4, tol: 0, nopm: true, diag: v => v === 2 ? '2 ist die zweite Koordinate. So viele Kästchen gehst du nach oben.' : null,
+          ok: `4 Kästchen nach rechts, dann 2 nach oben. Die erste Koordinate zählt nach rechts, die zweite nach oben. Im Raum kommt gleich eine dritte Richtung dazu.` })
       },
       {
         id: 'h1', pts: 2,
@@ -3233,19 +3233,27 @@ const exRange = (a, b, s) => { const r = []; for (let v = a; v <= b + 1e-9; v +=
 const exOut = d => { const p = el('p', { class: 'erk-o' }); d.append(p); return p; };
 const exSvg = (d, w, h, lab) => { const s = sv('svg', { viewBox: `0 0 ${w} ${h}`, class: 'erk-svg', role: 'img', 'aria-label': lab }); d.append(s); return s; };
 const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf6', i: 'currentColor' };
-/* kleines Koordinatensystem: gibt Umrechnung und Grundgerüst zurück */
-const exKS = (w, h, x0, x1, y0, y1) => { const X = x => 24 + (x - x0) / (x1 - x0) * (w - 34), Y = y => h - 18 - (y - y0) / (y1 - y0) * (h - 28); let g = '';
-  for (let x = Math.ceil(x0); x <= x1; x++) g += `<line x1="${X(x)}" y1="${Y(y0)}" x2="${X(x)}" y2="${Y(y1)}" style="stroke:currentColor;opacity:.12"/>`;
-  for (let y = Math.ceil(y0); y <= y1; y++) g += `<line x1="${X(x0)}" y1="${Y(y)}" x2="${X(x1)}" y2="${Y(y)}" style="stroke:currentColor;opacity:.12"/>`;
-  if (y0 <= 0 && y1 >= 0) g += `<line x1="${X(x0)}" y1="${Y(0)}" x2="${X(x1)}" y2="${Y(0)}" style="stroke:currentColor;opacity:.7"/>`;
-  if (x0 <= 0 && x1 >= 0) g += `<line x1="${X(0)}" y1="${Y(y0)}" x2="${X(0)}" y2="${Y(y1)}" style="stroke:currentColor;opacity:.7"/>`;
+/* kleines Koordinatensystem: gibt Umrechnung und Grundgerüst zurück. Beide Achsen tragen Zahlen, Pfeil und Namen
+   (Norbert 24.12.2026: „Achsenbeschriftung fehlt“). nx, ny = Achsennamen, null = ohne Beschriftung. */
+const exKS = (w, h, x0, x1, y0, y1, nx = '<tspan font-style="italic">x</tspan>', ny = '<tspan font-style="italic">y</tspan>') => { const L = 34, R = 26, O = 22, U = 24, X = x => L + (x - x0) / (x1 - x0) * (w - L - R), Y = y => h - U - (y - y0) / (y1 - y0) * (h - O - U); let g = '';
+  const st = (a, b, px, min) => [.2, .5, 1, 2, 5, 10, 20, 50, 100].find(s => s / (b - a) * px >= min) || b - a, sx = st(x0, x1, w - L - R, 24), sy = st(y0, y1, h - O - U, 17), gx = Math.max(1, sx / 2), gy = sy < 1 ? sy : Math.max(1, sy / 2);
+  const von = (a, s) => Math.ceil(a / s - 1e-9) * s, li = (a, b, c, d, op, wd = 1) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" style="stroke:currentColor;stroke-width:${wd};opacity:${op}"/>`, zt = (x, y, t, an) => `<text x="${x}" y="${y}" text-anchor="${an}" style="fill:currentColor;font-size:12px;opacity:.85">${t}</text>`;
+  for (let x = von(x0, gx); x <= x1 + 1e-9; x += gx) g += li(X(x), Y(y0), X(x), Y(y1), .13);
+  for (let y = von(y0, gy); y <= y1 + 1e-9; y += gy) g += li(X(x0), Y(y), X(x1), Y(y), .13);
+  const ax = Math.min(Math.max(0, y0), y1), ay = Math.min(Math.max(0, x0), x1), xe = X(x1) + 14, ye = Y(y1) - 12;
+  g += li(X(x0), Y(ax), xe - 4, Y(ax), .8, 1.4) + li(X(ay), Y(y0), X(ay), ye + 4, .8, 1.4) + `<path d="M${xe} ${Y(ax)}l-8 -4v8z M${X(ay)} ${ye}l-4 8h8z" style="fill:currentColor;opacity:.8"/>`;
+  if (nx) g += `<text x="${xe - 1}" y="${Y(ax) - 7}" text-anchor="end" style="fill:currentColor;font-size:14px;font-weight:600">${nx}</text>`; if (ny) g += `<text x="${X(ay) + 9}" y="${ye + 9}" style="fill:currentColor;font-size:14px;font-weight:600">${ny}</text>`;
+  if (nx) for (let x = von(x0, sx); x <= x1 + 1e-9; x += sx) if (Math.abs(x) > 1e-9) g += li(X(x), Y(ax) - 3, X(x), Y(ax) + 3, .8) + zt(X(x), Y(ax) + 14, exF(x, 1), 'middle');
+  if (ny) for (let y = von(y0, sy); y <= y1 + 1e-9; y += sy) if (Math.abs(y) > 1e-9 && !(y < 0 && nx && Y(y) - Y(0) < 22)) g += li(X(ay) - 3, Y(y), X(ay) + 3, Y(y), .8) + zt(X(ay) - 6, Y(y) + 4, exF(y, 1), 'end');
+  if (nx && x0 <= 0 && y0 <= 0) g += zt(X(0) - 6, Y(0) + 14, '0', 'end');
   const kurve = (f, c, a = x0, b = x1) => { const S = [], cut = (p, q) => { const yb = q[1] > y1 || p[1] > y1 ? y1 : y0; return [p[0] + (q[0] - p[0]) * (yb - p[1]) / (q[1] - p[1]), yb]; }, inn = y => isFinite(y) && y >= y0 && y <= y1; let L = null, cur = null;
     for (let i = 0; i <= 240; i++) { const x = a + (b - a) * i / 240, y = f(x), P = [x, y];
       if (inn(y)) { if (!cur) { cur = []; S.push(cur); if (L && isFinite(L[1])) cur.push(cut(P, L)); } cur.push(P); }
       else { if (cur && isFinite(y)) cur.push(cut(L, P)); cur = null; }
       L = P; }
     return S.filter(s => s.length > 1).map(s => `<polyline points="${s.map(([x, y]) => X(x).toFixed(1) + ',' + Y(y).toFixed(1)).join(' ')}" style="fill:none;stroke:${c};stroke-width:3;stroke-linecap:round"/>`).join(''); };
-  const pkt = (x, y, c, t) => `<circle cx="${X(x)}" cy="${Y(y)}" r="5" style="fill:${c};stroke:#fff;stroke-width:1.5"/>` + (t ? `<text x="${X(x) + 8}" y="${Y(y) - 7}" style="fill:${c};font-size:12px;font-weight:700">${t}</text>` : '');
+  /* Name des Punktes: oberhalb, bei Punkten unter der x-Achse darunter; am rechten Rand links davon. Ausserhalb des Bildes: nichts. */
+  const pkt = (x, y, c, t) => { if (y > y1 + 1e-9 || y < y0 - 1e-9) return ''; const re = X(x) + 9 + (t ? t.length * 7 : 0) > w, un = y < 0; return `<circle cx="${X(x)}" cy="${Y(y)}" r="5" style="fill:${c};stroke:#fff;stroke-width:1.5"/>` + (t ? `<text x="${X(x) + (re ? -9 : 9)}" y="${un ? Math.max(Y(y) + 17, Y(0) + 29) : Math.max(13, Y(y) - 7)}" text-anchor="${re ? 'end' : 'start'}" style="fill:${c};font-size:14px;font-weight:700">${t}</text>` : ''); };
   return { X, Y, g, kurve, pkt }; };
 let exDone = false;
 function exAttach() { if (exDone || typeof EX === 'undefined') return; exDone = true;
@@ -3258,13 +3266,13 @@ const exK = v => v < 0 ? '(' + exF(v) + ')' : exF(v);
 const EX = {
   /* 1 Stammfunktion */
   a01: { t: `Fahre mit dem Punkt über ${Z('<i>f</i>(<i>x</i>) = <i>x</i>²')}. Die Tangentensteigung ist der Wert der Ableitung.`, b: d => {
-    const s = exSvg(d, 340, 130, 'Normalparabel mit Tangente'), o = exOut(d), K = exKS(340, 130, -3, 3, -1, 9);
+    const s = exSvg(d, 340, 170, 'Normalparabel mit Tangente'), o = exOut(d), K = exKS(340, 170, -3, 3, -1, 9);
     const zeig = x => { s.innerHTML = K.g + K.kurve(t => t * t, EXC.y) + K.kurve(t => x * x + 2 * x * (t - x), EXC.b) + K.pkt(x, x * x, EXC.r);
       o.innerHTML = `${Z(`<i>f</i> ′(${exF(x)}) = 2 · ${exK(x)} = ${exF(2 * x)}`)}: So steil ist die Tangente an dieser Stelle.`; };
     exSl(d, Z('<i>x</i>'), [-2, -1, -0.5, 0, 0.5, 1, 2, 2.5], 1, v => exF(v), zeig); zeig(1); } },
   /* 2 Die e-Funktion und ln */
   a21: { t: `Stelle Basis und Exponent ein. Alle Graphen ${Z('<i>a</i><sup><i>x</i></sup>')} gehen durch denselben Punkt.`, b: d => {
-    const s = exSvg(d, 340, 130, 'Exponentialfunktion'), o = exOut(d), K = exKS(340, 130, -2.5, 2.5, -1, 8); let a = 4, x = 0;
+    const s = exSvg(d, 340, 170, 'Exponentialfunktion'), o = exOut(d), K = exKS(340, 170, -2.5, 2.5, -1, 8); let a = 4, x = 0;
     const zeig = () => { s.innerHTML = K.g + K.kurve(t => a ** t, EXC.y) + K.pkt(0, 1, EXC.b, '(0 | 1)') + K.pkt(x, a ** x, EXC.r);
       o.innerHTML = `${Z(`${exF(a, 1)}<sup>${exF(x)}</sup> = ${exF(a ** x, 3)}`)}${x === 0 ? ': Hoch 0 ergibt immer 1.' : '.'}`; };
     exSl(d, 'Basis', [0.5, 1.5, 4, 5], 4, v => exF(v, 1), v => { a = v; zeig(); }); exSl(d, 'Exponent', [-2, -1, 0, 1, 1.5], 0, v => exF(v), v => { x = v; zeig(); }); zeig(); } },
@@ -3275,7 +3283,7 @@ const EX = {
     exSl(d, 'erste', exRange(1, 4, 1), 3, v => v, v => { m = v; zeig(); }); exSl(d, 'zweite', [1, 2, 4], 4, v => v, v => { n = v; zeig(); }); zeig(); } },
   /* 4 Kettenregel */
   b31: { t: `Stelle den Faktor ${Z('<i>k</i>')} in ${Z('<i>g</i>(<i>x</i>) = <i>f</i>(<i>k</i><i>x</i>)')} ein. Der Graph wird in x-Richtung gestaucht oder gestreckt.`, b: d => {
-    const s = exSvg(d, 340, 130, 'Gestauchte Parabel'), o = exOut(d), K = exKS(340, 130, -3, 3, -1, 5), f = x => x * x;
+    const s = exSvg(d, 340, 170, 'Gestauchte Parabel'), o = exOut(d), K = exKS(340, 170, -3, 3, -1, 5), f = x => x * x;
     const zeig = k => { s.innerHTML = K.g + K.kurve(f, 'currentColor') + K.kurve(x => f(k * x), EXC.y) + K.pkt(2, 4, 'currentColor') + K.pkt(2 / k, 4, EXC.r);
       o.innerHTML = `Der Wert ${Z('<i>f</i>(2)')} steht bei ${Z('<i>g</i>')} schon an der Stelle ${Z('<i>x</i> = ')}${exB(2, exF(k))}${Z(` = ${exF(2 / k, 2)}`)}, denn ${Z(`${exF(k)} · ${exF(2 / k, 2)} = 2`)}.`; };
     exSl(d, Z('<i>k</i>'), [0.5, 1, 3, 4], 4, v => exF(v), zeig); zeig(4); } },
@@ -3287,7 +3295,7 @@ const EX = {
     exSl(d, Z('<i>a</i>'), exRange(2, 4, 1), 2, v => v, v => { a = v; zeig(); }); exSl(d, Z('<i>b</i>'), exRange(2, 4, 1), 3, v => v, v => { b = v; zeig(); }); zeig(); } },
   /* 6 Umkehrfunktion und Wurzel */
   d01: { t: 'Stelle eine Zahl ein. Quadrieren und Wurzelziehen heben sich auf.', b: d => {
-    const s = exSvg(d, 340, 130, 'Parabel und Wurzelgraph'), o = exOut(d), K = exKS(340, 130, 0, 6, 0, 6);
+    const s = exSvg(d, 340, 170, 'Parabel und Wurzelgraph'), o = exOut(d), K = exKS(340, 170, 0, 6, 0, 6);
     const zeig = a => { s.innerHTML = K.g + exLn(K, 0, 0, 6, 6, 'currentColor', 'stroke-dasharray:4 4;opacity:.5') + K.kurve(x => x * x, EXC.y) + K.kurve(x => Math.sqrt(x), EXC.b) + (a * a <= 6 ? K.pkt(a, a * a, EXC.y) + K.pkt(a * a, a, EXC.b) : '');
       o.innerHTML = `${Z(`${exF(a, 1)}² = ${exF(a * a, 2)}`)} und ${Z(`√${exF(a * a, 2)} = ${exF(a, 1)}`)}. Die beiden Punkte liegen spiegelbildlich zur gestrichelten Geraden.`; };
     exSl(d, 'Zahl', [0.5, 1, 1.5, 2, 2.4], 2, v => exF(v, 1), zeig); zeig(2); } },
@@ -3326,9 +3334,9 @@ const EX = {
     exSl(d, 'Grenze', [8, 11, 16], 11, v => v, v => { k = v; zeig(); }); exSl(d, 'links', [0.1, 0.3, 0.65, 0.9], 0.3, v => exF(v), v => { a = v; zeig(); }); zeig(); } },
   /* 13 Punkte und Vektoren */
   h01: { t: 'Stelle die Koordinaten ein. Die erste sagt, wie weit nach rechts, die zweite, wie weit nach oben.', b: d => {
-    const s = exSvg(d, 340, 130, 'Punkt im Koordinatensystem'), o = exOut(d), K = exKS(340, 130, -1, 6, -1, 5); let x = 3, y = 1;
+    const s = exSvg(d, 340, 210, 'Punkt im Koordinatensystem'), o = exOut(d), K = exKS(340, 210, -1, 6, -1, 5); let x = 3, y = 1;
     const zeig = () => { s.innerHTML = K.g + exLn(K, 0, 0, x, 0, EXC.b) + exLn(K, x, 0, x, y, EXC.r) + K.pkt(x, y, EXC.y, `P(${x} | ${y})`);
-      o.innerHTML = `${x} nach rechts (blau), dann ${y} nach oben (rot). Im Raum kommt eine dritte Koordinate dazu.`; };
+      o.innerHTML = `${x} nach rechts (blau), dann ${y} nach oben (rot). So liest man P(${x} | ${y}).`; };
     exSl(d, 'rechts', [1, 2, 3, 5], 3, v => v, v => { x = v; zeig(); }); exSl(d, 'oben', [1, 3, 4], 1, v => v, v => { y = v; zeig(); }); zeig(); } },
   /* 14 Skalarprodukt */
   i01: { t: 'Wähle einen zweiten Vektor. Es werden die zusammengehörenden Koordinaten malgenommen und addiert.', b: d => {

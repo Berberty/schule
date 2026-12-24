@@ -819,7 +819,7 @@ body.at-start .top{display:none}
 .erk>*+*,.erk-in>*+*{margin-top:.3rem}
 .erk .erk-sl input{height:1.5rem}
 .erk .erk-o{font-size:.9rem;line-height:1.45;margin-top:.35rem;padding:.3rem .55rem}
-.erk .erk-svg{max-height:112px;width:100%;padding:.2rem;margin-top:.3rem}
+.erk .erk-svg{max-height:200px;width:100%;padding:.2rem;margin-top:.3rem}
 .erk .erk-sl{grid-template-columns:auto minmax(0,1fr) auto;gap:0 .5rem;margin-top:.2rem}
 .erk .erk-sl input{grid-column:auto;order:2}
 .erk .erk-sl .erk-v{order:3;font-size:.85rem;min-width:2.2em;padding:.05rem .35rem}
@@ -3255,19 +3255,27 @@ const exRange = (a, b, s) => { const r = []; for (let v = a; v <= b + 1e-9; v +=
 const exOut = d => { const p = el('p', { class: 'erk-o' }); d.append(p); return p; };
 const exSvg = (d, w, h, lab) => { const s = sv('svg', { viewBox: `0 0 ${w} ${h}`, class: 'erk-svg', role: 'img', 'aria-label': lab }); d.append(s); return s; };
 const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf6', i: 'currentColor' };
-/* kleines Koordinatensystem: gibt Umrechnung und Grundgerüst zurück */
-const exKS = (w, h, x0, x1, y0, y1) => { const X = x => 24 + (x - x0) / (x1 - x0) * (w - 34), Y = y => h - 18 - (y - y0) / (y1 - y0) * (h - 28); let g = '';
-  for (let x = Math.ceil(x0); x <= x1; x++) g += `<line x1="${X(x)}" y1="${Y(y0)}" x2="${X(x)}" y2="${Y(y1)}" style="stroke:currentColor;opacity:.12"/>`;
-  for (let y = Math.ceil(y0); y <= y1; y++) g += `<line x1="${X(x0)}" y1="${Y(y)}" x2="${X(x1)}" y2="${Y(y)}" style="stroke:currentColor;opacity:.12"/>`;
-  if (y0 <= 0 && y1 >= 0) g += `<line x1="${X(x0)}" y1="${Y(0)}" x2="${X(x1)}" y2="${Y(0)}" style="stroke:currentColor;opacity:.7"/>`;
-  if (x0 <= 0 && x1 >= 0) g += `<line x1="${X(0)}" y1="${Y(y0)}" x2="${X(0)}" y2="${Y(y1)}" style="stroke:currentColor;opacity:.7"/>`;
+/* kleines Koordinatensystem: gibt Umrechnung und Grundgerüst zurück. Beide Achsen tragen Zahlen, Pfeil und Namen
+   (Norbert 24.12.2026: „Achsenbeschriftung fehlt“). nx, ny = Achsennamen, null = ohne Beschriftung. */
+const exKS = (w, h, x0, x1, y0, y1, nx = '<tspan font-style="italic">x</tspan>', ny = '<tspan font-style="italic">y</tspan>') => { const L = 34, R = 26, O = 22, U = 24, X = x => L + (x - x0) / (x1 - x0) * (w - L - R), Y = y => h - U - (y - y0) / (y1 - y0) * (h - O - U); let g = '';
+  const st = (a, b, px, min) => [.2, .5, 1, 2, 5, 10, 20, 50, 100].find(s => s / (b - a) * px >= min) || b - a, sx = st(x0, x1, w - L - R, 24), sy = st(y0, y1, h - O - U, 17), gx = Math.max(1, sx / 2), gy = sy < 1 ? sy : Math.max(1, sy / 2);
+  const von = (a, s) => Math.ceil(a / s - 1e-9) * s, li = (a, b, c, d, op, wd = 1) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" style="stroke:currentColor;stroke-width:${wd};opacity:${op}"/>`, zt = (x, y, t, an) => `<text x="${x}" y="${y}" text-anchor="${an}" style="fill:currentColor;font-size:12px;opacity:.85">${t}</text>`;
+  for (let x = von(x0, gx); x <= x1 + 1e-9; x += gx) g += li(X(x), Y(y0), X(x), Y(y1), .13);
+  for (let y = von(y0, gy); y <= y1 + 1e-9; y += gy) g += li(X(x0), Y(y), X(x1), Y(y), .13);
+  const ax = Math.min(Math.max(0, y0), y1), ay = Math.min(Math.max(0, x0), x1), xe = X(x1) + 14, ye = Y(y1) - 12;
+  g += li(X(x0), Y(ax), xe - 4, Y(ax), .8, 1.4) + li(X(ay), Y(y0), X(ay), ye + 4, .8, 1.4) + `<path d="M${xe} ${Y(ax)}l-8 -4v8z M${X(ay)} ${ye}l-4 8h8z" style="fill:currentColor;opacity:.8"/>`;
+  if (nx) g += `<text x="${xe - 1}" y="${Y(ax) - 7}" text-anchor="end" style="fill:currentColor;font-size:14px;font-weight:600">${nx}</text>`; if (ny) g += `<text x="${X(ay) + 9}" y="${ye + 9}" style="fill:currentColor;font-size:14px;font-weight:600">${ny}</text>`;
+  if (nx) for (let x = von(x0, sx); x <= x1 + 1e-9; x += sx) if (Math.abs(x) > 1e-9) g += li(X(x), Y(ax) - 3, X(x), Y(ax) + 3, .8) + zt(X(x), Y(ax) + 14, exF(x, 1), 'middle');
+  if (ny) for (let y = von(y0, sy); y <= y1 + 1e-9; y += sy) if (Math.abs(y) > 1e-9 && !(y < 0 && nx && Y(y) - Y(0) < 22)) g += li(X(ay) - 3, Y(y), X(ay) + 3, Y(y), .8) + zt(X(ay) - 6, Y(y) + 4, exF(y, 1), 'end');
+  if (nx && x0 <= 0 && y0 <= 0) g += zt(X(0) - 6, Y(0) + 14, '0', 'end');
   const kurve = (f, c, a = x0, b = x1) => { const S = [], cut = (p, q) => { const yb = q[1] > y1 || p[1] > y1 ? y1 : y0; return [p[0] + (q[0] - p[0]) * (yb - p[1]) / (q[1] - p[1]), yb]; }, inn = y => isFinite(y) && y >= y0 && y <= y1; let L = null, cur = null;
     for (let i = 0; i <= 240; i++) { const x = a + (b - a) * i / 240, y = f(x), P = [x, y];
       if (inn(y)) { if (!cur) { cur = []; S.push(cur); if (L && isFinite(L[1])) cur.push(cut(P, L)); } cur.push(P); }
       else { if (cur && isFinite(y)) cur.push(cut(L, P)); cur = null; }
       L = P; }
     return S.filter(s => s.length > 1).map(s => `<polyline points="${s.map(([x, y]) => X(x).toFixed(1) + ',' + Y(y).toFixed(1)).join(' ')}" style="fill:none;stroke:${c};stroke-width:3;stroke-linecap:round"/>`).join(''); };
-  const pkt = (x, y, c, t) => `<circle cx="${X(x)}" cy="${Y(y)}" r="5" style="fill:${c};stroke:#fff;stroke-width:1.5"/>` + (t ? `<text x="${X(x) + 8}" y="${Y(y) - 7}" style="fill:${c};font-size:12px;font-weight:700">${t}</text>` : '');
+  /* Name des Punktes: oberhalb, bei Punkten unter der x-Achse darunter; am rechten Rand links davon. Ausserhalb des Bildes: nichts. */
+  const pkt = (x, y, c, t) => { if (y > y1 + 1e-9 || y < y0 - 1e-9) return ''; const re = X(x) + 9 + (t ? t.length * 7 : 0) > w, un = y < 0; return `<circle cx="${X(x)}" cy="${Y(y)}" r="5" style="fill:${c};stroke:#fff;stroke-width:1.5"/>` + (t ? `<text x="${X(x) + (re ? -9 : 9)}" y="${un ? Math.max(Y(y) + 17, Y(0) + 29) : Math.max(13, Y(y) - 7)}" text-anchor="${re ? 'end' : 'start'}" style="fill:${c};font-size:14px;font-weight:700">${t}</text>` : ''); };
   return { X, Y, g, kurve, pkt }; };
 let exDone = false;
 function exAttach() { if (exDone || typeof EX === 'undefined') return; exDone = true;
@@ -3279,25 +3287,25 @@ const exLn = (K, a, b, c, d, f, s = '') => `<line x1="${K.X(a)}" y1="${K.Y(b)}" 
 const EX = {
   /* 1 Grenzwerte und Symmetrie */
   a01: { t: 'Stelle die Basis und den Exponenten ein. Was geschieht, wenn eine Zahl zwischen 0 und 1 immer wieder mit sich selbst malgenommen wird?', b: d => {
-    const s = exSvg(d, 340, 130, 'Graph einer fallenden Exponentialfunktion'), o = exOut(d), K = exKS(340, 130, 0, 7, 0, 1); let a = 0.6, n = 2;
+    const s = exSvg(d, 340, 170, 'Graph einer fallenden Exponentialfunktion'), o = exOut(d), K = exKS(340, 170, 0, 7, 0, 1, '<tspan font-style="italic">n</tspan>', '<tspan font-style="italic">aⁿ</tspan>'); let a = 0.6, n = 2;
     const zeig = () => { s.innerHTML = K.g + K.kurve(x => a ** x, EXC.y) + K.pkt(n, a ** n, EXC.r);
       o.innerHTML = `${Z(`${exF(a, 1)}<sup>${n}</sup> = ${exF(a ** n, 4)}`)}. Je größer der Exponent, desto näher liegt der Wert an 0.`; };
     exSl(d, 'Basis', [0.2, 0.3, 0.6, 0.8, 0.9], 0.6, v => exF(v, 1), v => { a = v; zeig(); }); exSl(d, 'Exponent', exRange(1, 7, 1), 2, v => v, v => { n = v; zeig(); }); zeig(); } },
   /* 2 Graphen verändern */
   b01: { t: `Stelle ${Z('<i>d</i>')} und ${Z('<i>e</i>')} in ${Z('<i>f</i>(<i>x</i>) = (<i>x</i> − <i>d</i>)² + <i>e</i>')} ein und beobachte den Scheitel.`, b: d => {
-    const s = exSvg(d, 340, 130, 'Verschobene Normalparabel'), o = exOut(d), K = exKS(340, 130, -4, 4, -3, 5); let a = 1, e = -1;
+    const s = exSvg(d, 340, 170, 'Verschobene Normalparabel'), o = exOut(d), K = exKS(340, 170, -4, 4, -3, 5); let a = 1, e = -1;
     const zeig = () => { s.innerHTML = K.g + K.kurve(x => x * x, 'currentColor') + K.kurve(x => (x - a) ** 2 + e, EXC.y) + K.pkt(a, e, EXC.r, `S(${exF(a)} | ${exF(e)})`);
       o.innerHTML = `${Z(`<i>f</i>(<i>x</i>) = (<i>x</i> ${a < 0 ? '+ ' + exF(-a) : '− ' + exF(a)})² ${e < 0 ? '− ' + exF(-e) : '+ ' + exF(e)}`)}: ${a > 0 ? 'nach rechts' : 'nach links'} um ${exF(Math.abs(a))}, ${e > 0 ? 'nach oben' : 'nach unten'} um ${exF(Math.abs(e))}.`; };
     exSl(d, Z('<i>d</i>'), [-3, -2, -1, 1, 3], 1, v => exF(v), v => { a = v; zeig(); }); exSl(d, Z('<i>e</i>'), [-2, -1, 2, 3], -1, v => exF(v), v => { e = v; zeig(); }); zeig(); } },
   /* 3 Definitionslücken und Polstellen */
   c01: { t: 'Verschiebe die Stelle, an der der Nenner null wird.', b: d => {
-    const s = exSvg(d, 340, 130, 'Hyperbel mit Polstelle'), o = exOut(d), K = exKS(340, 130, -4, 4, -4, 4);
+    const s = exSvg(d, 340, 170, 'Hyperbel mit Polstelle'), o = exOut(d), K = exKS(340, 170, -4, 4, -4, 4);
     const zeig = a => { s.innerHTML = K.g + exLn(K, a, -4, a, 4, EXC.r, 'stroke-dasharray:4 4') + K.kurve(x => 1 / (x - a), EXC.y);
       o.innerHTML = `${ZF([1, `<i>x</i> ${a < 0 ? '+ ' + exF(-a) : '− ' + exF(a)}`])}: Für ${Z(`<i>x</i> = ${exF(a)}`)} wird der Nenner null. Dort ist der Term nicht definiert, der Graph hat eine Polstelle.`; };
     exSl(d, 'Nennernullstelle', [-2, -1, 1, 3], 1, v => exF(v), zeig); zeig(1); } },
   /* 4 Asymptoten */
   d01: { t: `Stelle ${Z('<i>x</i>')} ein und kürze den Bruch.`, b: d => {
-    const s = exSvg(d, 340, 120, 'Waagrechte Gerade mit Loch'), o = exOut(d), K = exKS(340, 120, -3, 3, -1, 4);
+    const s = exSvg(d, 340, 160, 'Waagrechte Gerade mit Loch'), o = exOut(d), K = exKS(340, 160, -3, 3, -1, 4);
     const zeig = x => { s.innerHTML = K.g + exLn(K, -3, 3, 3, 3, EXC.y) + `<circle cx="${K.X(0)}" cy="${K.Y(3)}" r="5" style="fill:#0b1430;stroke:${EXC.y};stroke-width:2"/>` + (x ? K.pkt(x, 3, EXC.r) : '');
       o.innerHTML = x ? `${ZF([`3 · ${x < 0 ? '(' + exF(x) + ')' : exF(x)}`, x < 0 ? '(' + exF(x) + ')' : exF(x)], ' = 3')}: Der Bruch hat überall den Wert 3.` : `Für ${Z('<i>x</i> = 0')} steht im Nenner 0. Dort ist ${ZF(['3<i>x</i>', '<i>x</i>'])} nicht definiert: Der Graph hat ein Loch.`; };
     exSl(d, Z('<i>x</i>'), exRange(-3, 3, 1), 2, v => exF(v), zeig); zeig(2); } },
@@ -3317,7 +3325,7 @@ const EX = {
     exSl(d, 'blau', B, B[2], v => v[0] + '/' + v[1], v => { [c, e] = v; zeig(); }); zeig(); } },
   /* 7 Von der Sekante zur Tangente */
   g01: { t: `Der Punkt P(1 | 1) bleibt fest. Verschiebe Q und lies die Steigung am Steigungsdreieck ab.`, b: d => {
-    const s = exSvg(d, 340, 130, 'Gerade mit Steigungsdreieck'), o = exOut(d), K = exKS(340, 130, -1, 6, -1, 6); let x = 4, y = 3;
+    const s = exSvg(d, 340, 170, 'Gerade mit Steigungsdreieck'), o = exOut(d), K = exKS(340, 170, -1, 6, -1, 6); let x = 4, y = 3;
     const zeig = () => { const m = (y - 1) / (x - 1), f = t => 1 + m * (t - 1);
       s.innerHTML = K.g + K.kurve(f, EXC.y) + exLn(K, 1, 1, x, 1, EXC.b) + exLn(K, x, 1, x, y, EXC.r) + K.pkt(1, 1, EXC.y, 'P') + K.pkt(x, y, EXC.y, 'Q');
       o.innerHTML = `${Z('<i>m</i> = ')}${ZF([`${exF(y)} − 1`, `${exF(x)} − 1`], ' = ')}${exBr(y - 1, x - 1)}: Höhenunterschied (rot) durch Längenunterschied (blau).`; };
@@ -3329,31 +3337,31 @@ const EX = {
     exSl(d, Z('<i>a</i>'), [2, 3, 4, 5], 3, v => v, v => { a = v; zeig(); }); exSl(d, Z('<i>h</i>'), [0.1, 0.2, 0.5, 2], 0.5, v => exF(v, 1), v => { h = v; zeig(); }); zeig(); } },
   /* 9 Ableitungsfunktion und Regeln */
   h01: { t: 'Fahre mit dem Punkt über die Parabel. Die Gerade berührt den Graphen dort.', b: d => {
-    const s = exSvg(d, 340, 130, 'Parabel mit Tangente'), o = exOut(d), K = exKS(340, 130, -2, 4, -1, 6), f = x => (x - 1) ** 2;
+    const s = exSvg(d, 340, 170, 'Parabel mit Tangente'), o = exOut(d), K = exKS(340, 170, -2, 4, -1, 6), f = x => (x - 1) ** 2;
     const zeig = x => { const m = 2 * (x - 1); s.innerHTML = K.g + K.kurve(f, EXC.y) + K.kurve(t => f(x) + m * (t - x), EXC.b) + K.pkt(x, f(x), EXC.r);
       o.innerHTML = `Tangentensteigung ${Z(`<i>m</i> = ${exF(m)}`)}: ${m > 0 ? 'Die Tangente steigt.' : m < 0 ? 'Die Tangente fällt.' : 'Die Tangente ist waagrecht.'}`; };
     exSl(d, Z('<i>x</i>'), exRange(-1, 3, 0.5), 2.5, v => exF(v), zeig); zeig(2.5); } },
   /* 10 Tangente, Winkel, Geschwindigkeit */
   h31: { t: `Die Gerade ${Z('<i>y</i> = <i>m</i><i>x</i> + <i>t</i>')} soll durch P(1 | 4) gehen. Stelle die Steigung ein, ${Z('<i>t</i>')} folgt aus der Punktprobe.`, b: d => {
-    const s = exSvg(d, 340, 130, 'Gerade durch einen festen Punkt'), o = exOut(d), K = exKS(340, 130, -2, 4, -2, 8);
+    const s = exSvg(d, 340, 170, 'Gerade durch einen festen Punkt'), o = exOut(d), K = exKS(340, 170, -2, 4, -2, 8);
     const zeig = m => { const t = 4 - m; s.innerHTML = K.g + K.kurve(x => m * x + t, EXC.y) + K.pkt(0, t, EXC.b, `t = ${exF(t)}`) + K.pkt(1, 4, EXC.r, 'P');
       o.innerHTML = `Punktprobe: ${Z(`4 = ${exF(m)} · 1 + <i>t</i>`)}, also ${Z(`<i>t</i> = 4 − ${m < 0 ? '(' + exF(m) + ')' : exF(m)} = ${exF(t)}`)}.`; };
     exSl(d, Z('<i>m</i>'), [-2, -1, 0, 1, 2, 4], 2, v => exF(v), zeig); zeig(2); } },
   /* 11 Monotonie und Extrempunkte */
   i01: { t: 'Fahre mit dem Punkt über den Graphen und beobachte, ob er steigt oder fällt.', b: d => {
-    const s = exSvg(d, 340, 130, 'Nach unten geöffnete Parabel'), o = exOut(d), K = exKS(340, 130, -1, 5, -1, 5), f = x => 4 - (x - 2) ** 2;
+    const s = exSvg(d, 340, 170, 'Nach unten geöffnete Parabel'), o = exOut(d), K = exKS(340, 170, -1, 5, -1, 5), f = x => 4 - (x - 2) ** 2;
     const zeig = x => { s.innerHTML = K.g + K.kurve(f, EXC.y) + K.pkt(x, f(x), EXC.r);
       o.innerHTML = x < 2 ? `Bei ${Z(`<i>x</i> = ${exF(x)}`)} steigt der Graph noch.` : x > 2 ? `Bei ${Z(`<i>x</i> = ${exF(x)}`)} fällt der Graph schon.` : `Bei ${Z('<i>x</i> = 2')} hört das Steigen auf, danach fällt der Graph. Kein Punkt liegt höher.`; };
     exSl(d, Z('<i>x</i>'), exRange(0, 4, 0.5), 0.5, v => exF(v), zeig); zeig(0.5); } },
   /* 12 Krümmung und Wendepunkte */
   j01: { t: 'Fahre die Kurve von links nach rechts ab und achte darauf, in welche Richtung du lenkst.', b: d => {
-    const s = exSvg(d, 340, 130, 'Kurve mit Rechts- und Linkskurve'), o = exOut(d), K = exKS(340, 130, -2.5, 2.5, -3, 3), f = x => x ** 3 / 2 - 1.5 * x;
+    const s = exSvg(d, 340, 170, 'Kurve mit Rechts- und Linkskurve'), o = exOut(d), K = exKS(340, 170, -2.5, 2.5, -3, 3), f = x => x ** 3 / 2 - 1.5 * x;
     const zeig = x => { s.innerHTML = K.g + K.kurve(f, EXC.y) + K.pkt(x, f(x), EXC.r);
       o.innerHTML = x < 0 ? 'Hier lenkst du nach rechts: Rechtskurve.' : x > 0 ? 'Hier lenkst du nach links: Linkskurve.' : 'Hier stehst du kurz geradeaus: Die Krümmung wechselt.'; };
     exSl(d, Z('<i>x</i>'), exRange(-2, 2, 0.5), -1.5, v => exF(v), zeig); zeig(-1.5); } },
   /* 13 Kurvendiskussion und Newton-Verfahren */
   j41: { t: `Stelle ${Z('<i>x</i>')} ein und berechne den Funktionswert von ${Z('<i>f</i>(<i>x</i>) = <i>x</i>³ − 3<i>x</i>²')}.`, b: d => {
-    const s = exSvg(d, 340, 130, 'Graph von x hoch 3 minus 3 x Quadrat'), o = exOut(d), K = exKS(340, 130, -1.5, 4, -6, 4), f = x => x ** 3 - 3 * x * x;
+    const s = exSvg(d, 340, 170, 'Graph von x hoch 3 minus 3 x Quadrat'), o = exOut(d), K = exKS(340, 170, -1.5, 4, -6, 4), f = x => x ** 3 - 3 * x * x;
     const zeig = x => { const k = x < 0 ? '(' + exF(x) + ')' : exF(x); s.innerHTML = K.g + K.kurve(f, EXC.y) + K.pkt(x, f(x), EXC.r);
       o.innerHTML = `${Z(`<i>f</i>(${exF(x)}) = ${k}³ − 3 · ${k}² = ${exF(x ** 3, 3)} − ${exF(3 * x * x, 2)} = ${exF(f(x), 3)}`)}.`; };
     exSl(d, Z('<i>x</i>'), [-1, -0.5, 0, 1, 1.5, 2.5, 3, 3.5], 3, v => exF(v), zeig); zeig(3); } }
