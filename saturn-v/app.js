@@ -19,6 +19,11 @@ const DATEI = n => new URL(n, import.meta.url).href;      // alle Daten liegen n
 // Die Wege nach draußen (Impressum, Datenschutz, Logo) stehen auf der Startansicht
 { const z = document.querySelector('.npm-zeile'), f = document.querySelector('.npm-fuss'); if (z) $('intro').prepend(z); if (f) $('intro').append(f); }
 
+// Ohne WebGL 2 kann die Seite nichts zeigen: dann eine klare Meldung statt eines endlosen „Lädt …“
+{ const probe = document.createElement('canvas').getContext('webgl2');
+  if (!probe) { const g = $('go'); g.textContent = 'Dieses Gerät kann die 3D-Ansicht nicht zeigen (WebGL 2 fehlt).'; g.style.cssText += ';white-space:normal;text-align:left;line-height:1.3;padding:12px 20px;height:auto;max-width:100%'; throw new Error('WebGL 2 fehlt'); }
+  const weg = probe.getExtension('WEBGL_lose_context'); if (weg) weg.loseContext(); }
+
 // ---- Renderer, Szene, Licht ----
 const ren = new THREE.WebGLRenderer({canvas: $('gl'), antialias: false, powerPreference: 'high-performance'});
 ren.toneMapping = THREE.NoToneMapping; ren.outputColorSpace = THREE.LinearSRGBColorSpace; ren.autoClear = false;
@@ -539,7 +544,7 @@ function draw() {
   skyB.position.copy(cam.position); skyB.material.uniforms.alt.value = ss(1500, 9000, cam.position.y); scene.fog.density = .000085 * (1 - .6 * ss(500, 6000, cam.position.y));
   // Abgasstrahl
   const L = mix(14, h < 4 ? 34 : Math.min(230, 34 + h * 1.5), fm) * (1 + .35 * ss(3000, 8000, h));
-  pU.L.value = L; pU.rb.value = (8 + L * .075) * (1 + .6 * ss(2500, 8000, h)); pU.t.value = simClock % 600; pU.mp.value = fm; pU.hy.value = h > 210 ? 1e5 : rp.y; pU.pw.value = [0, 1, 2, 3, 4].map(i => flame(i, t)); pU.steps.value = Q.steps;
+  pU.L.value = L; pU.rb.value = (8 + L * .075) * (1 + .6 * ss(2500, 8000, h)); pU.t.value = simClock % 600; pU.mp.value = fm; pU.hy.value = h > 210 ? 1e5 : rp.y; pU.pw.value = [0, 1, 2, 3, 4].map(i => flame(i, t)); pU.steps.value = Q.steps; U.pw.value = pU.pw.value; U.gt.value = pU.t.value;
   plume.visible = fm > .01; plume.matrixAutoUpdate = false; plume.matrix.copy(rocket.matrixWorld).multiply(M4.makeScale(pU.rb.value, L, pU.rb.value)); plume.matrixWorldNeedsUpdate = true;
   vA.copy(cam.position); pU.cl.value.copy(rocket.worldToLocal(vA)); cam.getWorldDirection(pU.fwd.value);
   // Rauchvolumen auf den Stand der Zeit bringen
