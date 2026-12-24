@@ -231,8 +231,8 @@ const SCHNITT = (() => {
       if (naechst < HP.length && t >= HP[naechst].t) return warte();
       mal(); if (t >= sz.dauer) { an = false; knopf(); if (o.onEnd) o.onEnd(); return; } id = requestAnimationFrame(tick); };
     const api = {
-      start() { if (t >= sz.dauer) { t = 0; naechst = 0; } if (o.onStart && t === 0) o.onStart(); if (wart >= 0 && o.onTipp) o.onTipp(wart); wart = -1; ziel();
-        if (ruhig) { if (naechst < HP.length) return warte(); t = sz.schluss == null ? sz.dauer : sz.schluss; mal(); t = sz.dauer; knopf(); if (o.onEnd) o.onEnd(); return; }
+      start(selbst) { if (t >= sz.dauer) { t = 0; naechst = 0; } if (o.onStart && t === 0) o.onStart(); if (wart >= 0 && o.onTipp) o.onTipp(wart); wart = -1; ziel();
+        if (ruhig && selbst === true) { if (naechst < HP.length) return warte(); t = sz.schluss == null ? sz.dauer : sz.schluss; mal(); t = sz.dauer; knopf(); if (o.onEnd) o.onEnd(); return; }
         an = true; zl = 0; knopf(); id = requestAnimationFrame(tick); },
       halt() { an = false; cancelAnimationFrame(id); knopf(); } };
     b.addEventListener('click', () => an ? api.halt() : api.start()); z.addEventListener('click', () => api.start());
