@@ -38,13 +38,15 @@ function ballen(n = 64) {
 export class Rauch {
   constructor(ren) {
     this.ren = ren; this.any = false; this.k = -1; this.dirty = false;
-    const atlas = () => {
-      const t = new THREE.Texture();
-      t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    // Ein Filmbild liegt als Textur vor: entweder als Videobild (die Grafikkarte kopiert es) oder als reine Helligkeitswerte (ein Kanal)
+    this.atlas = roh => {
+      const t = roh ? new THREE.DataTexture(new Uint8Array(FW * FH), FW, FH, THREE.RedFormat, THREE.UnsignedByteType) : new THREE.Texture();
+      if (!roh) t.format = THREE.RGBAFormat;
+      t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false;
       t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.idx = -1;
       return t;
     };
-    this.lo = atlas(); this.hi = atlas();
+    this.roh = false; this.lo = this.atlas(false); this.hi = this.atlas(false);
     // Das aktuelle Volumen; die Verkleinerungsstufen (Mipmaps) dienen als Grobsuche und für weiches Licht
     const C = this.C = new THREE.WebGL3DRenderTarget(NX, NZ, NS, {depthBuffer: false});
     C.texture.minFilter = THREE.LinearMipmapLinearFilter; C.texture.magFilter = THREE.LinearFilter; C.texture.generateMipmaps = false;
@@ -52,7 +54,7 @@ export class Rauch {
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false;
     this.szene = new THREE.Scene(); this.szene.add(this.quad);
-    const lesen = `vec4 rd(sampler2D t,vec2 u){return vec4(texture2D(t,u).g,texture2D(t,u+vec2(0.,.25)).g,texture2D(t,u+vec2(0.,.5)).g,texture2D(t,u+vec2(0.,.75)).g);}`;
+    const lesen = `vec4 rd(sampler2D t,vec2 u){return vec4(texture2D(t,u).r,texture2D(t,u+vec2(0.,.25)).r,texture2D(t,u+vec2(0.,.5)).r,texture2D(t,u+vec2(0.,.75)).r);}`;
     // Zwei Filmbilder mischen und als eine Schicht ins Volumen schreiben
     this.mMisch = new THREE.ShaderMaterial({depthTest: false, depthWrite: false,
       uniforms: {a: {value: this.lo}, b: {value: this.hi}, s: {value: 0}, f: {value: 0}, cal: {value: new THREE.Vector2(0, 1)}},
@@ -63,7 +65,7 @@ export class Rauch {
     // Schwarz- und Weißwert des Films messen (Videos werden je nach Gerät leicht verschieden umgerechnet)
     this.mEich = new THREE.ShaderMaterial({depthTest: false, depthWrite: false, uniforms: {a: {value: this.hi}},
       vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `uniform sampler2D a;void main(){vec2 u=vec2(1122.5/${FW}.,322.5/${FH}.);gl_FragColor=vec4(texture2D(a,gl_FragCoord.x<1.?u:u+vec2(0.,.5)).g);}`});
+      fragmentShader: `uniform sampler2D a;void main(){vec2 u=vec2(1122.5/${FW}.,322.5/${FH}.);gl_FragColor=vec4(texture2D(a,gl_FragCoord.x<1.?u:u+vec2(0.,.5)).r);}`});
     this.rEich = new THREE.WebGLRenderTarget(2, 1, {depthBuffer: false});
     for (let s = 0; s < NS; s++) { ren.setRenderTarget(C, s); ren.clear(); }
     this.mips(); ren.setRenderTarget(null);
@@ -74,16 +76,78 @@ export class Rauch {
     gl.generateMipmap(gl.TEXTURE_3D);
     this.ren.state.unbindTexture();
   }
+  // Die 40 Schichten werden in rohem WebGL geschrieben. Über three.js kostete das je Bild 40 volle Zeichenaufrufe
+  // und damit mehrere Millisekunden Rechenzeit im Hauptprozess – auf Telefonen der größte einzelne Posten.
+  rohProgramm() {
+    const gl = this.ren.getContext(), sh = (art, q) => { const x = gl.createShader(art); gl.shaderSource(x, q); gl.compileShader(x); return x; };
+    const p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(float(gl_VertexID&1)*4.-1.,float(gl_VertexID>>1)*4.-1.,0.,1.);}'));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;uniform sampler2D a,b;uniform float s,f;uniform vec2 cal;out vec4 o;
+vec4 rd(sampler2D t,vec2 u){return vec4(texture(t,u).r,texture(t,u+vec2(0.,.25)).r,texture(t,u+vec2(0.,.5)).r,texture(t,u+vec2(0.,.75)).r);}
+void main(){vec2 u=(vec2(mod(s,8.),floor(s/8.))*vec2(${NX}.,${NZ}.)+gl_FragCoord.xy)/vec2(${FW}.,${FH}.);
+vec4 v=clamp((mix(rd(a,u),rd(b,u),f)-cal.x)*cal.y,0.,1.);v.r=max(0.,v.r-.014)/.986;o=v;}`));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('Rauch: rohes Programm', gl.getProgramInfoLog(p)); return null; }
+    const u = {}; for (const n of ['a', 'b', 's', 'f', 'cal']) u[n] = gl.getUniformLocation(p, n);
+    return {p, u, vao: gl.createVertexArray(), fbo: gl.createFramebuffer()};
+  }
+  // Mischt die beiden Filmbilder a und b (Anteil k) in alle Schichten des Volumens. Liefert false, wenn der schnelle Weg nicht geht.
+  schichtenRoh(a, b, k) {
+    if (this.R === undefined) this.R = this.rohProgramm();
+    const R = this.R, ren = this.ren, gl = ren.getContext(), E = ren.properties;
+    const ta = E.get(a).__webglTexture, tb = E.get(b).__webglTexture, tc = E.get(this.C.texture).__webglTexture;
+    if (!R || !ta || !tb || !tc) return false;
+    const cal = this.mMisch.uniforms.cal.value;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); gl.viewport(0, 0, NX, NZ);
+    for (const c of [gl.BLEND, gl.DEPTH_TEST, gl.SCISSOR_TEST, gl.STENCIL_TEST, gl.CULL_FACE]) gl.disable(c);
+    gl.colorMask(true, true, true, true);
+    gl.useProgram(R.p); gl.bindVertexArray(R.vao);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tb); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ta);
+    gl.uniform1i(R.u.a, 0); gl.uniform1i(R.u.b, 1); gl.uniform1f(R.u.f, k); gl.uniform2f(R.u.cal, cal.x, cal.y);
+    for (let s = 0; s < NS; s++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tc, 0, s); gl.uniform1f(R.u.s, s); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    gl.bindTexture(gl.TEXTURE_3D, tc); gl.generateMipmap(gl.TEXTURE_3D);
+    ren.resetState();            // three.js seinen Zustand neu aufbauen lassen
+    return true;
+  }
   get tex() { return this.C.texture; }
   leer() { this.lo.idx = this.hi.idx = -1; this.any = false; this.k = -1; }
-  laden(t, r) { t.image = r.img; t.needsUpdate = true; this.ren.initTexture(t); t.idx = r.idx; this.dirty = true; }
+  // Art der Atlas-Texturen wechseln (Videobild oder Helligkeitswerte). Die Eichung wird umgerechnet: Helligkeitswerte liegen
+  // im Film zwischen 16 und 235 von 255, Videobilder rechnet der Browser auf 0 bis 255 um.
+  art(roh, umrechnen = false) {
+    if (roh === this.roh) return;
+    this.lo.dispose(); this.hi.dispose();
+    this.roh = roh; this.lo = this.atlas(roh); this.hi = this.atlas(roh); this.leer();
+    if (umrechnen) { const c = this.mMisch.uniforms.cal.value, s = c.x, w = s + 1 / c.y, f = v => roh ? v * 219 / 255 + 16 / 255 : (v - 16 / 255) * 255 / 219; c.set(f(s), 1 / (f(w) - f(s))); }
+  }
+  laden(t, r) {
+    const t0 = performance.now();
+    if (!!r.bytes !== this.roh) { this.art(!!r.bytes, true); t = this.hi; }
+    if (r.bytes) t.image = {data: r.bytes.subarray(0, FW * FH), width: FW, height: FH}; else t.image = r.img;
+    t.needsUpdate = true; this.ren.initTexture(t); t.idx = r.idx; this.dirty = true;
+    this.msFilm = Math.max(this.msFilm || 0, performance.now() - t0);
+  }
   pass(m, ziel, schicht) { this.quad.material = m; this.ren.setRenderTarget(ziel, schicht); this.ren.render(this.szene, this.cam); }
 
-  async eichen(film) {
+  async eichen(film, weg = '') {
     let r = null;
     for (let i = 0; i < 400 && !(r = film.get(-1, 0)); i++) await new Promise(q => setTimeout(q, 15));
     if (!r) return false;
     this.laden(this.hi, r);
+    // Wie lange hält das Hochladen eines Videobilds den Hauptprozess auf? Mehr als gut 2 ms heißt: Der Browser rechnet selbst um.
+    if (film.kannRoh(r)) {
+      let ms = 1e9;
+      for (let i = 0; i < 2; i++) { const t0 = performance.now(); this.laden(this.hi, r); ms = Math.min(ms, performance.now() - t0); }
+      this.msDirekt = ms;
+      if (weg !== 'direkt' && (ms > 2.2 || weg === 'roh')) {
+        film.rohAn(); r = null;
+        for (let i = 0; i < 400 && !((r = film.get(-1, 0)) && r.bytes); i++) { if (r && !r.bytes && i > 60) break; r = null; await new Promise(q => setTimeout(q, 15)); }
+        if (!r) return false;
+        this.art(!!r.bytes); this.laden(this.hi, r);
+      }
+    }
+    this.msFilm = 0;
+    this.mEich.uniforms.a.value = this.hi;
     this.pass(this.mEich, this.rEich);
     const px = new Uint8Array(8);
     this.ren.readRenderTargetPixels(this.rEich, 0, 0, 2, 1, px);
@@ -110,11 +174,13 @@ export class Rauch {
     if (this.hi.idx < 0) return false;
     const k = this.lo.idx < 0 ? 1 : Math.min(1, Math.max(0, (f - this.lo.idx) / (this.hi.idx - this.lo.idx)));
     if (zwang || this.dirty || Math.abs(k - this.k) > .015) {
-      const u = this.mMisch.uniforms;
-      u.a.value = this.lo.idx < 0 ? this.hi : this.lo; u.b.value = this.hi; u.f.value = k;
-      for (let s = 0; s < NS; s++) { u.s.value = s; this.pass(this.mMisch, this.C, s); }
-      this.mips();
-      this.ren.setRenderTarget(null);
+      const u = this.mMisch.uniforms, a = this.lo.idx < 0 ? this.hi : this.lo;
+      if (!this.schichtenRoh(a, this.hi, k)) {
+        u.a.value = a; u.b.value = this.hi; u.f.value = k;
+        for (let s = 0; s < NS; s++) { u.s.value = s; this.pass(this.mMisch, this.C, s); }
+        this.mips();
+        this.ren.setRenderTarget(null);
+      }
       this.k = k; this.dirty = false; this.any = true;
     }
     return this.hi.idx >= f;
