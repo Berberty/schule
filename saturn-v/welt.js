@@ -34,7 +34,8 @@ function noise3(n = 48) {
 // Gemeinsame Größen aller Oberflächen. vk: x = Rauchvolumen aktiv, y = Stärke des Feuerscheins. rs.x = Verrußung (wächst beim Brennen)
 export const U = {
   noi: {value: noise3()}, vol: {value: null}, vk: {value: new THREE.Vector2(0, 1)}, rs: {value: new THREE.Vector2(.5, 0)},
-  nah: {value: null}, fern: {value: null}, wasser: {value: null}, sD: {value: SUN}, rI: {value: new THREE.Matrix4()}
+  nah: {value: null}, fern: {value: null}, wasser: {value: null}, sD: {value: SUN}, rI: {value: new THREE.Matrix4()},
+  pw: {value: [0, 0, 0, 0, 0]}, gt: {value: 0}                    // Schub der fünf Triebwerke (0…1) und laufende Zeit, für das Glühen in den Düsen
 };
 
 export const SKY = `vec3 sky(vec3 d,vec3 s){float h=max(d.y,0.);vec3 c=mix(vec3(.55,.66,.76),vec3(.085,.215,.53),pow(h,.44));float m=max(dot(d,s),0.);c+=vec3(1.,.82,.58)*(pow(m,5.)*.13+pow(m,70.)*.5);return c;}`;
@@ -63,8 +64,19 @@ const GEBRAUCH = mode => `{vec3 p=lP;vec2 c=length(p.xz)<2.1?vec2(0.):sign(p.xz)
   : `uH=n2*.014+n3*.006;col=mix(col,vec3(.19,.085,.035),smoothstep(.50,.80,n1*.5+n3*.5)*.6);col*=.7+.5*n2;uSoot=(1.-smoothstep(.25,.70,st))*mix(.45,.9,rs.x);`}
  uSoot*=mix(.55,1.,smoothstep(0.,.6,rs.x))*(.72+.5*n3);uSoot=clamp(uSoot,0.,.96);diffuseColor.rgb=mix(col,vec3(.017,.015,.014),uSoot*(.45+.55*rs.x));}`;
 
+// Das Innere einer brennenden F-1-Düse: Am Düsenansatz liegt der dunkle, fette Abgasfilm der Turbine an der Wand, darüber leuchtet das Gas,
+// Düsenhals und Einspritzkopf sind weißgelb. Die Helligkeit des Gases wächst mit dem Weg des Sehstrahls durch die Düse.
+const GLUT = `{vec2 q=lP.xz;float kw=length(q)<2.1?pw[0]:(q.x>0.?(q.y<0.?pw[1]:pw[4]):(q.y<0.?pw[2]:pw[3]));
+ if(kw>.003){vec3 rd=normalize(mat3(rI)*(wP-cameraPosition));float y=max(lP.y,0.);float L=min(y/max(rd.y,.04),3.8);
+  float st=texture(noi,vec3(lP.x*1.5,lP.y*.10+gt*2.,lP.z*1.5)).g,fl=texture(noi,vec3(lP.x*.45,lP.y*.22+gt*7.,lP.z*.45)).r;
+  float film=1.-smoothstep(1.6,2.5,y+(st-.5)*.9);
+  vec3 gf=vec3(1.,.24,.035)*(.30+1.5*st)*(.5+.5*smoothstep(0.,1.9,y))+vec3(1.,.40,.10)*.8*(1.-exp(-.4*L));
+  vec3 gg=mix(vec3(1.,.42,.10),vec3(1.,.66,.30),smoothstep(2.2,3.6,y))*(2.2+5.*smoothstep(2.,3.7,y))*(1.35-exp(-.6*L));
+  vec3 g=mix(gg,gf,film)+vec3(1.,.80,.56)*46.*smoothstep(3.1,4.05,y);
+  totalEmissiveRadiance+=g*kw*kw*(.78+.44*fl);}}`;
+
 export function einbau(m, o = {}) {
-  m.customProgramCacheKey = () => 'w' + JSON.stringify(o);
+  m.customProgramCacheKey = () => 'w' + JSON.stringify(o, (k, v) => k === 'uni' ? Object.keys(v) : v);      // Schlüssel ohne die laufenden Werte: sonst würde bei jeder Änderung neu übersetzt
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, {noi: U.noi, vol: U.vol, vk: U.vk, rs: U.rs, nah: U.nah, rI: U.rI});
     if (o.uni) Object.assign(s.uniforms, o.uni);
@@ -108,7 +120,7 @@ export const MT = {
   // Rakete
   paint: S([1, 1, 1], .40, 0, {used: 2, rak: 1}), sm: S([1, 1, 1], .30, .55, {}, {envMapIntensity: 1.1}), bpc: S([.84, .84, .82], .42, 0),
   les: S([.80, .80, .78], .45, .05), lestruss: S([.42, .43, .44], .45, .6), fair: S([.82, .82, .81], .42, 0, {used: 2, rak: 1}), fin: S([.80, .80, .79], .42, .05, {used: 2, rak: 1}),
-  heat: S([.30, .28, .25], .7, .2, {used: 2, rak: 1}), bell: S([.55, .52, .48], .40, .75, {used: 0, rak: 1}, {envMapIntensity: 1.1}), bellin: S([.10, .085, .075], .8, .3, {used: 1, rak: 1}, {side: D2}),
+  heat: S([.30, .28, .25], .7, .2, {used: 2, rak: 1}), bell: S([.55, .52, .48], .40, .75, {used: 0, rak: 1}, {envMapIntensity: 1.1}), bellin: S([.10, .085, .075], .8, .3, {used: 1, rak: 1, uni: {pw: U.pw, gt: U.gt}, decl: 'uniform float pw[5];uniform float gt;uniform mat4 rI;', nach: GLUT}, {side: D2}),
   duct: S([.40, .37, .33], .5, .7, {used: 3, rak: 1}), rod: S([.50, .49, .47], .38, .85, {used: 3, rak: 1}), dark: S([.035, .035, .04], .6, .2),
   // Startplattform
   deck: S([.25, .255, .26], .88, .05, {dirt: [.4, .11], russ: [34, 6, 0],
