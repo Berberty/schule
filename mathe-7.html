@@ -820,7 +820,7 @@ body.at-start .top{display:none}
 .erk>*+*,.erk-in>*+*{margin-top:.3rem}
 .erk .erk-sl input{height:1.5rem}
 .erk .erk-o{font-size:.9rem;line-height:1.45;margin-top:.35rem;padding:.3rem .55rem}
-.erk .erk-svg{max-height:112px;width:100%;padding:.2rem;margin-top:.3rem}
+.erk .erk-svg{max-height:200px;width:100%;padding:.2rem;margin-top:.3rem}
 .erk .erk-sl{grid-template-columns:auto minmax(0,1fr) auto;gap:0 .5rem;margin-top:.2rem}
 .erk .erk-sl input{grid-column:auto;order:2}
 .erk .erk-sl .erk-v{order:3;font-size:.85rem;min-width:2.2em;padding:.05rem .35rem}
@@ -3243,19 +3243,27 @@ const exRange = (a, b, s) => { const r = []; for (let v = a; v <= b + 1e-9; v +=
 const exOut = d => { const p = el('p', { class: 'erk-o' }); d.append(p); return p; };
 const exSvg = (d, w, h, lab) => { const s = sv('svg', { viewBox: `0 0 ${w} ${h}`, class: 'erk-svg', role: 'img', 'aria-label': lab }); d.append(s); return s; };
 const EXC = { y: '#e8a400', b: '#2f7bf6', r: '#e5484d', g: '#2f9e44', v: '#8b5cf6', i: 'currentColor' };
-/* kleines Koordinatensystem: gibt Umrechnung und Grundgerüst zurück */
-const exKS = (w, h, x0, x1, y0, y1) => { const X = x => 24 + (x - x0) / (x1 - x0) * (w - 34), Y = y => h - 18 - (y - y0) / (y1 - y0) * (h - 28); let g = '';
-  for (let x = Math.ceil(x0); x <= x1; x++) g += `<line x1="${X(x)}" y1="${Y(y0)}" x2="${X(x)}" y2="${Y(y1)}" style="stroke:currentColor;opacity:.12"/>`;
-  for (let y = Math.ceil(y0); y <= y1; y++) g += `<line x1="${X(x0)}" y1="${Y(y)}" x2="${X(x1)}" y2="${Y(y)}" style="stroke:currentColor;opacity:.12"/>`;
-  if (y0 <= 0 && y1 >= 0) g += `<line x1="${X(x0)}" y1="${Y(0)}" x2="${X(x1)}" y2="${Y(0)}" style="stroke:currentColor;opacity:.7"/>`;
-  if (x0 <= 0 && x1 >= 0) g += `<line x1="${X(0)}" y1="${Y(y0)}" x2="${X(0)}" y2="${Y(y1)}" style="stroke:currentColor;opacity:.7"/>`;
+/* kleines Koordinatensystem: gibt Umrechnung und Grundgerüst zurück. Beide Achsen tragen Zahlen, Pfeil und Namen
+   (Norbert 24.12.2026: „Achsenbeschriftung fehlt“). nx, ny = Achsennamen, null = ohne Beschriftung. */
+const exKS = (w, h, x0, x1, y0, y1, nx = '<tspan font-style="italic">x</tspan>', ny = '<tspan font-style="italic">y</tspan>') => { const L = 34, R = 26, O = 22, U = 24, X = x => L + (x - x0) / (x1 - x0) * (w - L - R), Y = y => h - U - (y - y0) / (y1 - y0) * (h - O - U); let g = '';
+  const st = (a, b, px, min) => [.2, .5, 1, 2, 5, 10, 20, 50, 100].find(s => s / (b - a) * px >= min) || b - a, sx = st(x0, x1, w - L - R, 24), sy = st(y0, y1, h - O - U, 17), gx = Math.max(1, sx / 2), gy = sy < 1 ? sy : Math.max(1, sy / 2);
+  const von = (a, s) => Math.ceil(a / s - 1e-9) * s, li = (a, b, c, d, op, wd = 1) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" style="stroke:currentColor;stroke-width:${wd};opacity:${op}"/>`, zt = (x, y, t, an) => `<text x="${x}" y="${y}" text-anchor="${an}" style="fill:currentColor;font-size:12px;opacity:.85">${t}</text>`;
+  for (let x = von(x0, gx); x <= x1 + 1e-9; x += gx) g += li(X(x), Y(y0), X(x), Y(y1), .13);
+  for (let y = von(y0, gy); y <= y1 + 1e-9; y += gy) g += li(X(x0), Y(y), X(x1), Y(y), .13);
+  const ax = Math.min(Math.max(0, y0), y1), ay = Math.min(Math.max(0, x0), x1), xe = X(x1) + 14, ye = Y(y1) - 12;
+  g += li(X(x0), Y(ax), xe - 4, Y(ax), .8, 1.4) + li(X(ay), Y(y0), X(ay), ye + 4, .8, 1.4) + `<path d="M${xe} ${Y(ax)}l-8 -4v8z M${X(ay)} ${ye}l-4 8h8z" style="fill:currentColor;opacity:.8"/>`;
+  if (nx) g += `<text x="${xe - 1}" y="${Y(ax) - 7}" text-anchor="end" style="fill:currentColor;font-size:14px;font-weight:600">${nx}</text>`; if (ny) g += `<text x="${X(ay) + 9}" y="${ye + 9}" style="fill:currentColor;font-size:14px;font-weight:600">${ny}</text>`;
+  if (nx) for (let x = von(x0, sx); x <= x1 + 1e-9; x += sx) if (Math.abs(x) > 1e-9) g += li(X(x), Y(ax) - 3, X(x), Y(ax) + 3, .8) + zt(X(x), Y(ax) + 14, exF(x, 1), 'middle');
+  if (ny) for (let y = von(y0, sy); y <= y1 + 1e-9; y += sy) if (Math.abs(y) > 1e-9 && !(y < 0 && nx && Y(y) - Y(0) < 22)) g += li(X(ay) - 3, Y(y), X(ay) + 3, Y(y), .8) + zt(X(ay) - 6, Y(y) + 4, exF(y, 1), 'end');
+  if (nx && x0 <= 0 && y0 <= 0) g += zt(X(0) - 6, Y(0) + 14, '0', 'end');
   const kurve = (f, c, a = x0, b = x1) => { const S = [], cut = (p, q) => { const yb = q[1] > y1 || p[1] > y1 ? y1 : y0; return [p[0] + (q[0] - p[0]) * (yb - p[1]) / (q[1] - p[1]), yb]; }, inn = y => isFinite(y) && y >= y0 && y <= y1; let L = null, cur = null;
     for (let i = 0; i <= 240; i++) { const x = a + (b - a) * i / 240, y = f(x), P = [x, y];
       if (inn(y)) { if (!cur) { cur = []; S.push(cur); if (L && isFinite(L[1])) cur.push(cut(P, L)); } cur.push(P); }
       else { if (cur && isFinite(y)) cur.push(cut(L, P)); cur = null; }
       L = P; }
     return S.filter(s => s.length > 1).map(s => `<polyline points="${s.map(([x, y]) => X(x).toFixed(1) + ',' + Y(y).toFixed(1)).join(' ')}" style="fill:none;stroke:${c};stroke-width:3;stroke-linecap:round"/>`).join(''); };
-  const pkt = (x, y, c, t) => `<circle cx="${X(x)}" cy="${Y(y)}" r="5" style="fill:${c};stroke:#fff;stroke-width:1.5"/>` + (t ? `<text x="${X(x) + 8}" y="${Y(y) - 7}" style="fill:${c};font-size:12px;font-weight:700">${t}</text>` : '');
+  /* Name des Punktes: oberhalb, bei Punkten unter der x-Achse darunter; am rechten Rand links davon. Ausserhalb des Bildes: nichts. */
+  const pkt = (x, y, c, t) => { if (y > y1 + 1e-9 || y < y0 - 1e-9) return ''; const re = X(x) + 9 + (t ? t.length * 7 : 0) > w, un = y < 0; return `<circle cx="${X(x)}" cy="${Y(y)}" r="5" style="fill:${c};stroke:#fff;stroke-width:1.5"/>` + (t ? `<text x="${X(x) + (re ? -9 : 9)}" y="${un ? Math.max(Y(y) + 17, Y(0) + 29) : Math.max(13, Y(y) - 7)}" text-anchor="${re ? 'end' : 'start'}" style="fill:${c};font-size:14px;font-weight:700">${t}</text>` : ''); };
   return { X, Y, g, kurve, pkt }; };
 let exDone = false;
 function exAttach() { if (exDone || typeof EX === 'undefined') return; exDone = true;
