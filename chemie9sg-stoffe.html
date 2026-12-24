@@ -1711,6 +1711,11 @@ const XBECHER = (x, y, w, h, lv, col, op = 0.6) => { const ly = y + h * (1 - lv)
     + `<path d="M${x + 6} ${y + 12}V${y + h - 12}" stroke="#fff" stroke-opacity=".35" stroke-width="2.6" stroke-linecap="round"/>`;
   for (let i = 1; i <= 4; i++) g += `<path d="M${x + w - 18} ${(y + h - i * (h - 10) / 5).toFixed(1)}h${i % 2 ? 7 : 11}" stroke="#eef3ff" stroke-opacity=".5"/>`;
   return g; };
+/* Umgedrehtes Einmachglas: glatter Rand sitzt rundum auf der Gummimatte (Oberkante y = 389), kein Ausguss, es strömt keine Luft nach. x Mitte, w Breite, h Höhe */
+const XEINMACH = (x, w, h) => { const l = x - w / 2, r = x + w / 2, o = 389 - h; return `<path d="M${l + 5} 382V${o + 14}q0 -14 14 -14H${r - 19}q14 0 14 14V382Z" fill="url(#x-gl)"/><path d="M${l + 5} 376V${o + 14}q0 -14 14 -14H${r - 19}q14 0 14 14V376" fill="none" stroke="#d6e6ff" stroke-opacity=".85" stroke-width="2.2"/>`
+  + `<path d="M${l + 14} ${o + 22}V362" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/><path d="M${l + 18} ${o + 5}H${r - 18}" stroke="#d6e6ff" stroke-opacity=".35" stroke-width="1.4"/>`
+  + `<rect x="${l}" y="375" width="${w}" height="14" rx="4" fill="#bcd4ff" fill-opacity=".28" stroke="#d6e6ff" stroke-opacity=".9" stroke-width="1.6"/><path d="M${l + 3} 382H${r - 3}" stroke="#d6e6ff" stroke-opacity=".5"/>`; };
+const XMATTE = (x, w) => `<rect x="${x - w / 2}" y="389" width="${w}" height="6" rx="2" fill="#b8503c"/><path d="M${x - w / 2 + 2} 390.5H${x + w / 2 - 2}" stroke="#e08a70" stroke-width="1"/>`;
 /* Reagenzglas mit Bördelrand; Boden bei y + h, Inhalt von Höhe f (Anteil) in Farbe col, darunter Bodensatz bs (Anteil) in Farbe bc */
 const XRG = (x, y, h, w, f, col, op = 0.8, bs = 0, bc = '#b8401c') => { const r = w / 2, ly = y + h - f * h, by = y + h - bs * h; let g = '';
   if (f > 0) g += `<path d="M${x - r + 2} ${ly}V${y + h - r}a${r - 2} ${r - 2} 0 0 0 ${w - 4} 0V${ly}Z" fill="${col}" opacity="${op}"/>`;
@@ -2104,16 +2109,25 @@ const ALLCOURSE = [
         q: 'Ein aufgeschnittener Apfel wird an der Luft braun. Welche Frage lässt sich mit einem Versuch beantworten?',
         how: 'Lass die Zeit laufen und vergleiche die beiden Hälften.',
         scene: ctx => {
-          const s = board(ctx, 420, 210, 'Zwei Apfelhälften, eine davon mit Zitronensaft beträufelt');
-          const half = x => { const g = sv('g', {}); g.append(sv('circle', { cx: x, cy: 110, r: 64, fill: '#c8303a' })); const flesh = sv('circle', { cx: x, cy: 110, r: 58, fill: '#f6efc8' }); g.append(flesh); [[-10, 0], [10, 0], [0, -12]].forEach(([dx, dy]) => g.append(sv('ellipse', { cx: x + dx, cy: 110 + dy, rx: 4, ry: 7, fill: '#4a2a14' }))); s.append(g); return flesh; };
-          const f1 = half(110), f2 = half(310); tx(s, 110, 200, 'ohne', 'sm'); tx(s, 310, 200, 'mit Zitronensaft', 'sm');
-          [[-20, -30], [24, 20], [-30, 22]].forEach(([dx, dy]) => s.append(sv('circle', { cx: 310 + dx, cy: 110 + dy, r: 6, fill: '#f0e070', opacity: 0.6 })));
+          const s = board(ctx, 420, 210, 'Zwei quer aufgeschnittene Apfelhälften mit sternförmigem Kernhaus, eine davon mit Zitronensaft beträufelt');
+          /* Querschnitt: Schale, Fruchtfleisch, Kernhauslinie mit zehn Leitbündeln, fünf Fächer in Sternform mit je einem Kern (Spitze zur Mitte) */
+          const Y = 98, half = (x, dreh) => { const g = sv('g', { transform: `translate(${x} ${Y}) rotate(${dreh})` });
+            const rund = (r, w, n, o) => { let d = ''; for (let k = 0; k <= 120; k++) { const a = k * Math.PI / 60, q = r + w * Math.cos(n * a + o); d += `${k ? 'L' : 'M'}${(q * Math.sin(a)).toFixed(1)} ${(-q * Math.cos(a)).toFixed(1)}`; } return d + 'Z'; };
+            g.append(sv('path', { d: rund(76, 0.35, 5, 0), fill: '#b3202c' }), sv('path', { d: rund(73, 0.35, 5, 0), fill: '#e8c9a0' }));
+            const flesh = sv('path', { d: rund(71.5, 0.35, 5, 0), fill: '#f6efc8' }); g.append(flesh, sv('path', { d: rund(39, 1.9, 5, 0), fill: '#8a9a3a', 'fill-opacity': 0.1, stroke: '#7d8a3a', 'stroke-opacity': 0.5, 'stroke-width': 1 }));
+            for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5, q = k % 2 ? 37.1 : 40.9; g.append(sv('circle', { cx: (q * Math.sin(a)).toFixed(1), cy: (-q * Math.cos(a)).toFixed(1), r: 1.5, fill: '#7d8a3a', opacity: 0.75 })); }
+            for (let k = 0; k < 5; k++) { const f = sv('g', { transform: `rotate(${k * 72})` });
+              f.append(sv('path', { d: 'M0 -4C11 -10 11 -22 0 -34C-11 -22 -11 -10 0 -4Z', fill: '#d9c27c', stroke: '#a8823e', 'stroke-width': 1.3, 'stroke-linejoin': 'round' }), sv('path', { d: 'M0 -7C8 -12 8 -21 0 -30C-8 -21 -8 -12 0 -7Z', fill: '#8a6a34', 'fill-opacity': 0.45 }),
+                sv('path', { d: 'M0 -8.5C5 -13 6 -22 0 -25C-6 -22 -5 -13 0 -8.5Z', fill: '#4e2912' }), sv('path', { d: 'M-1.8 -14C-2.6 -17 -2.6 -20 -1.4 -22', fill: 'none', stroke: '#a8714a', 'stroke-width': 1.1, 'stroke-linecap': 'round' })); g.append(f); }
+            g.append(sv('circle', { r: 2, fill: '#a8823e', opacity: 0.7 })); s.append(g); return flesh; };
+          const f1 = half(110, 0), f2 = half(310, 14); tx(s, 110, 200, 'ohne', 'sm'); tx(s, 310, 200, 'mit Zitronensaft', 'sm');
+          [[-34, -46, 4.5], [50, -22, 5.5], [44, 34, 4], [-52, 18, 5], [-8, 56, 4.5], [20, -56, 3.5]].forEach(([dx, dy, r]) => s.append(sv('circle', { cx: 310 + dx, cy: Y + dy, r, fill: '#fff6a0', 'fill-opacity': 0.55, stroke: '#d8c84a', 'stroke-opacity': 0.8, 'stroke-width': 0.8 }), sv('circle', { cx: 310 + dx - r * 0.3, cy: Y + dy - r * 0.35, r: r * 0.28, fill: '#fff' })));
           const mix = (a, b, k) => '#' + [0, 2, 4].map(i => Math.round(parseInt(a.substr(i + 1, 2), 16) * (1 - k) + parseInt(b.substr(i + 1, 2), 16) * k).toString(16).padStart(2, '0')).join('');
           const set = t => { f1.setAttribute('fill', mix('#f6efc8', '#b08040', t / 60)); f2.setAttribute('fill', mix('#f6efc8', '#d8c890', t / 60)); };
           slider(ctx, { label: 'Zeit', min: 0, max: 60, step: 10, value: 0, fmt: v => v + ' min', on: set }); set(0);
           return s;
         },
-        ui: Task.mc({ opts: [{ t: 'Bleibt er heller, wenn man Zitronensaft daraufträufelt?', ok: 1 }, { t: 'Sieht ein brauner Apfel hässlich aus?', fb: 'Das ist Geschmackssache. Kein Versuch kann das entscheiden.' }, { t: 'Warum mag niemand braune Äpfel?', fb: 'Das ist keine Frage an die Chemie.' }],
+        ui: Task.mc({ opts: [{ t: 'Bleibt er heller, wenn man Zitronensaft daraufträufelt?', ok: 1 }, { t: 'Sieht ein brauner Apfel hässlich aus?', fb: 'Das ist Geschmackssache. Kein Versuch kann das entscheiden.' }, { t: 'Soll man braune Äpfel wegwerfen?', fb: 'Das ist eine Entscheidung. Ein Versuch liefert dafür höchstens Hinweise.' }],
           ok: 'Eine gute Forscherfrage lässt sich durch Beobachten oder Messen beantworten. Daraus wird eine Hypothese, die man mit einem Versuch prüft.' })
       },
       /*@/ein*/
@@ -2121,23 +2135,23 @@ const ALLCOURSE = [
         id: 'b1', pts: 2, erst: 1,
         q: 'Ordne den Forschungsweg.',
         scene: ctx => {
-          const s = XBILD(ctx, 'Brennende Kerze auf dem Labortisch, ein Becherglas wird umgedreht darübergestülpt', 150, 290);
-          xg(s, XKERZE(260, 70, false) + XL(120, 356, 'Kerze', 248, 356));
+          const s = XBILD(ctx, 'Brennende Kerze auf dem Labortisch, ein Einmachglas wird umgedreht dicht darübergestülpt', 150, 290);
+          xg(s, XKERZE(260, 70, false) + XMATTE(260, 210) + XL(60, 340, 'Kerze', 248, 350) + XL(386, 356, 'Gummimatte', 352, 391, 'dichtet unten ab'));
           const f = XFLAMME(s, 260, 310);
-          const glass = sv('g', { style: 'transition:transform .8s', transform: 'translate(0 -260)' }); xg(glass, `<g transform="rotate(180 260 300)">${XBECHER(195, 206, 130, 188, 0, 'none')}</g>`); s.append(glass);
+          const glass = sv('g', { style: 'transition:transform .8s', transform: 'translate(0 -260)' }); xg(glass, XEINMACH(260, 136, 186)); s.append(glass);
           const gl = xg(s, '');
-          sbtn(ctx, 'Glas darüberstülpen', b => { b.disabled = true; glass.setAttribute('transform', 'translate(0 0)'); gl.innerHTML = XL(340, 220, 'Becherglas', 328, 240, 'umgedreht');
+          sbtn(ctx, 'Glas darüberstülpen', b => { b.disabled = true; glass.setAttribute('transform', 'translate(0 0)'); gl.innerHTML = XL(350, 226, 'Einmachglas', 324, 244, 'umgedreht');
             let k = 1; const o = ctx.add({ tick(dt) { k = Math.max(0, k - dt / 5); f.style.transform = `scale(${(0.35 + 0.65 * k).toFixed(2)},${k.toFixed(2)})`; if (k === 0) { TICK.delete(o); ctx.cap('Nach wenigen Sekunden ist die Kerze aus.'); } } }); if (REDUCED) { f.style.transform = 'scale(0)'; ctx.cap('Nach wenigen Sekunden ist die Kerze aus.'); } });
           return s;
         },
         ui: Task.slots({ keep: true, sym: false,
-          html: '[[0]] Warum erlischt sie?<br>[[1]] Sie braucht Luft.<br>[[2]] Gläser vergleichen.<br>[[3]] Großes Glas: länger.',
+          html: '[[0]] Warum erlischt die Kerze unter dem Glas?<br>[[1]] Vielleicht geht ihr die Luft aus.<br>[[2]] Ein kleines und ein großes Glas darüberstülpen und die Zeit messen.<br>[[3]] Unter dem großen Glas brannte sie länger. Das stützt die Vermutung.',
           chips: [C('Frage', 'Frage'), C('Hypothese', 'Hypothese'), C('Versuch', 'Versuch'), C('Auswertung', 'Auswertung')], want: ['Frage', 'Hypothese', 'Versuch', 'Auswertung'],
           ok: 'Ein Versuch (Experiment) prüft eine Hypothese. Das Ergebnis stützt sie oder widerlegt sie.' })
       },
       {
         id: 'b13', pts: 2, erst: 4,
-        q: 'Welche Fragen lassen sich mit chemischen Methoden beantworten?',
+        q: 'Wie weit hilft die Chemie bei diesen Fragen?',
         how: 'Tippe auf ein Werkzeug: Was kann man damit herausfinden?',
         scene: ctx => {
           const s = board(ctx, 420, 180, 'Vier Werkzeuge der Chemie: Waage, Thermometer, Nachweismittel, Indikator');
@@ -2148,9 +2162,9 @@ const ALLCOURSE = [
           T.forEach(([n, h, draw], i) => { const x = 54 + i * 104, g = sv('g', {}); g.append(sv('rect', { x: x - 48, y: 20, width: 96, height: 130, rx: 10, fill: '#101a3a', stroke: '#3a4a80' })); draw(g, x); s.append(g); tx(s, x, 170, n, 'sm'); tap(g, () => ctx.cap(h), n); });
           return s;
         },
-        ui: Task.classify({ cats: ['chemisch beantwortbar', 'nicht chemisch beantwortbar'],
-          items: [{ t: 'Enthält dieses Mineralwasser Kochsalz?', a: 0 }, { t: 'Welches Mineralwasser schmeckt am besten?', a: 1, fb: 'Geschmack ist persönlich. Messen lässt er sich nicht.' }, { t: 'Bei welcher Temperatur siedet Ethanol?', a: 0 }, { t: 'Ist es richtig, Plastikflaschen zu verbieten?', a: 1, fb: 'Chemie liefert dafür Daten. Die Entscheidung verlangt aber eine Abwägung von Werten.' }, { t: 'Ist der Saft sauer?', a: 0 }],
-          ok: 'Chemie beantwortet Fragen, die sich messen oder nachweisen lassen. Bei Geschmack und bei Wertfragen liefert sie Fakten, die Entscheidung trifft man selbst.' })
+        ui: Task.classify({ cats: ['beantwortet sie', 'liefert Hinweise', 'hilft nicht'],
+          items: [{ t: 'Enthält dieses Mineralwasser Kochsalz?', a: 0 }, { t: 'Welches Flaschenetikett ist am schönsten?', a: 2, fb: 'Schönheit lässt sich weder messen noch nachweisen.' }, { t: 'Bei welcher Temperatur siedet Ethanol?', a: 0 }, { t: 'Ist es richtig, Plastikflaschen zu verbieten?', a: 1, fb: 'Die Chemie misst zum Beispiel, wie langsam Plastik zerfällt. Die Entscheidung hängt aber auch von Kosten und Werten ab.' }, { t: 'Ist der Saft sauer?', a: 0 }, { t: 'Soll die Gemeinde im Winter Salz streuen?', a: 1, fb: 'Die Chemie misst, wie viel Salz im Boden ankommt. Abwägen muss die Gemeinde.' }],
+          ok: 'Was sich messen oder nachweisen lässt, beantwortet die Chemie. Bei Entscheidungen liefert ihre Analyse wichtige Hinweise, abwägen müssen die Menschen selbst.' })
       },
       {
         id: 'b2', pts: 2, erst: 2,
@@ -2162,18 +2176,18 @@ const ALLCOURSE = [
           tap(eye, () => { eye.style.transform = 'scaleY(.12)'; ctx.later(() => { eye.style.transform = ''; }, 160); ctx.cap('Beobachten: Was sehe, höre, rieche oder messe ich?'); }, 'Auge');
           let an = false; tap(bg, () => { an = !an; bulb.setAttribute('fill', an ? '#ffc52e' : '#5b6788'); glow.setAttribute('opacity', an ? 0.22 : 0); ctx.cap(an ? 'Deuten: Wie lässt sich das erklären?' : ''); }, 'Glühbirne'); return s; },
         ui: Task.classify({ cats: ['Beobachtung', 'Deutung'],
-          items: [{ t: 'Die Kerze erlischt nach 8 Sekunden.', a: 0 }, { t: 'Unter dem Glas fehlt bald Sauerstoff.', a: 1 }, { t: 'Das Kalkwasser wird trüb.', a: 0 }, { t: 'Bei der Verbrennung entsteht Kohlenstoffdioxid.', a: 1 }],
-          ok: 'Was man sieht oder misst, ist Beobachtung. Die Erklärung dazu ist Deutung, und die kann sich als falsch herausstellen.' })
+          items: [{ t: 'Die Kerze erlischt nach 8 Sekunden.', a: 0 }, { t: 'Grund für das Erlöschen: Der Kerze fehlt Sauerstoff.', a: 1, fb: 'Ein Grund erklärt, was man gesehen hat. Das ist eine Deutung.' }, { t: 'Das Kalkwasser wird trüb.', a: 0, fb: 'Die Trübung sieht man mit bloßem Auge.' }, { t: 'Das trübe Kalkwasser zeigt: Es ist Kohlenstoffdioxid entstanden.', a: 1, fb: 'Sehen kann man nur die Trübung. Auf Kohlenstoffdioxid schließt man daraus.' }],
+          ok: 'Was man sieht oder misst, ist Beobachtung. Die Erklärung dazu ist Deutung, und die kann sich als falsch herausstellen. Ein Nachweis braucht beides: Man beobachtet die Trübung und schließt auf Kohlenstoffdioxid.' })
       },
       {
         id: 'b3', pts: 2, erst: 1,
         q: 'Brennt eine Kerze unter einem größeren Glas länger? Was tun mit den Größen?',
         scene: ctx => {
-          const s = XBILD(ctx, 'Zwei gleiche Kerzen unter einem kleinen und einem großen umgedrehten Becherglas, darüber je eine Stoppuhr', 40, 400);
-          xg(s, XKERZE(170, 60, false) + XKERZE(390, 60, false) + `<g transform="rotate(180 170 314)">${XBECHER(130, 234, 80, 160, 0, 'none')}</g><g transform="rotate(180 390 254)">${XBECHER(320, 114, 140, 280, 0, 'none')}</g>`
-            + XL(14, 210, 'Becherglas 250 mL', 136, 250, '', 1) + XL(140, 96, 'Becherglas 1000 mL', 326, 140, '', 1));
+          const s = XBILD(ctx, 'Zwei gleiche Kerzen unter einem kleinen und einem großen umgedrehten Einmachglas auf Gummimatten, darüber je eine Stoppuhr', 40, 400);
+          xg(s, XKERZE(170, 60, false) + XKERZE(390, 60, false) + XMATTE(170, 130) + XMATTE(390, 184) + XEINMACH(170, 92, 138) + XEINMACH(390, 146, 219)
+            + `<text x="170" y="424" font-size="14" fill="#dfe6f5" text-anchor="middle">Einmachglas 250 mL</text><text x="390" y="424" font-size="14" fill="#dfe6f5" text-anchor="middle">Einmachglas 1000 mL</text>` + XL(241, 336, 'Gummimatte', 231, 391, 'dichtet ab'));
           const f1 = XFLAMME(s, 170, 320), f2 = XFLAMME(s, 390, 320), uh = xg(s, '');
-          const uhr = (a, b2) => { uh.innerHTML = XLCD(150, 160, 100, a + ' s', '', 'STOPPUHR') + XLCD(340, 46, 100, b2 + ' s', '', 'STOPPUHR'); }; uhr(0, 0);
+          const uhr = (a, b2) => { uh.innerHTML = XLCD(120, 170, 100, a + ' s', '', 'STOPPUHR') + XLCD(340, 88, 100, b2 + ' s', '', 'STOPPUHR'); }; uhr(0, 0);
           const k = (f, v) => { f.style.transform = `scale(${(0.35 + 0.65 * v).toFixed(2)},${v.toFixed(2)})`; };
           sbtn(ctx, 'Uhr starten', b => { b.disabled = true; if (REDUCED) { k(f1, 0); k(f2, 0); uhr(8, 20); return; } let t = 0; const o = ctx.add({ tick(dt) { t = Math.min(20, t + dt * 4); k(f1, Math.max(0, 1 - t / 8)); k(f2, Math.max(0, 1 - t / 20)); uhr(Math.floor(Math.min(t, 8)), Math.floor(t)); if (t >= 20) { TICK.delete(o); ctx.cap('Im Zeitraffer, viermal so schnell.'); } } }); }); return s; },
         ui: Task.classify({ cats: ['ändern', 'messen', 'gleich lassen'],
@@ -2185,38 +2199,41 @@ const ALLCOURSE = [
         q: 'Ordne die Teile des Versuchsprotokolls.',
         how: 'Miss die Brenndauer unter allen drei Gläsern.',
         scene: ctx => {
-          const s = XBILD(ctx, 'Drei gleiche Kerzen unter umgedrehten Bechergläsern mit 250, 500 und 1000 Millilitern, darüber je eine Stoppuhr', 40, 400), P = PROT(ctx, 'Brenndauer');
-          const V = [[250, 8, 84, 76, 140], [500, 12, 240, 100, 184], [1000, 20, 424, 126, 244]];
-          xg(s, V.map(([v, , x, w, h]) => XKERZE(x, 50, false) + `<g transform="rotate(180 ${x} ${394 - h / 2})">${XBECHER(x - w / 2, 394 - h, w, h, 0, 'none')}</g><text x="${x}" y="424" font-size="14" fill="#dfe6f5" text-anchor="middle">${v} mL</text>`).join(''));
+          const s = XBILD(ctx, 'Drei gleiche Kerzen auf Gummimatten unter umgedrehten Einmachgläsern mit 250, 500 und 1000 Millilitern, darüber je eine Stoppuhr', 40, 400), P = PROT(ctx, 'Brenndauer');
+          const V = [[250, 8, 84, 92, 138], [500, 12, 236, 116, 174], [1000, 20, 420, 146, 219]];
+          xg(s, V.map(([v, , x, w, h]) => XKERZE(x, 50, false) + XMATTE(x, w + 36) + XEINMACH(x, w, h) + `<text x="${x}" y="424" font-size="14" fill="#dfe6f5" text-anchor="middle">${v} mL</text>`).join(''));
           const F = V.map(v => XFLAMME(s, v[2], 330)), uh = xg(s, ''), Z0 = [0, 0, 0];
           const uhr = () => { uh.innerHTML = V.map((v, i) => XLCD(v[2] - 50, 394 - v[4] - 78, 100, Math.floor(Z0[i]) + ' s', '', 'STOPPUHR')).join(''); }; uhr();
           const k = (i, v) => { F[i].style.transform = `scale(${(0.35 + 0.65 * v).toFixed(2)},${v.toFixed(2)})`; };
           V.forEach((v, i) => sbtn(ctx, `Glas mit ${v[0]} mL`, () => { const fertig = () => { Z0[i] = v[1]; k(i, 0); uhr(); P(`${v[0]} mL`, `${v[1]} s`); };
             if (REDUCED) { fertig(); return; } Z0[i] = 0; k(i, 1); const o = ctx.add({ tick(dt) { Z0[i] += dt * 10; if (Z0[i] >= v[1]) { TICK.delete(o); fertig(); } else { k(i, 1 - Z0[i] / v[1]); uhr(); } } }); }));
-          ctx.cap('Im Zeitraffer, zehnmal so schnell.'); return s; },
-        ui: Task.order({ items: ['Brennt eine Kerze unter einem größeren Glas länger?', 'drei gleiche Kerzen, drei Bechergläser, Stoppuhr', 'Glas über die Kerze stülpen und die Zeit bis zum Erlöschen messen', '250 mL: 8 s, 500 mL: 12 s, 1000 mL: 20 s', 'Je größer das Glas, desto länger brennt die Kerze.'],
+          ctx.cap('Der glatte Rand sitzt auf der Gummimatte: Es strömt keine Luft nach. Im Zeitraffer, zehnmal so schnell.'); return s; },
+        ui: Task.order({ items: ['Brennt eine Kerze unter einem größeren Glas länger?', 'drei gleiche Kerzen, drei Einmachgläser, Gummimatte als Dichtung, Stoppuhr', 'Glas dicht über die Kerze stülpen und die Zeit bis zum Erlöschen messen', '250 mL: 8 s, 500 mL: 12 s, 1000 mL: 20 s', 'Je größer das Glas, desto länger brennt die Kerze.'],
           labels: ['Ziel', 'Aufbau', 'Beschreibung', 'Messwerte', 'Auswertung'],
           no: 'Dieser Teil kommt erst später. Die Formel hilft: ZABMA.',
           ok: 'ZABMA: <b>Z</b>iel, <b>A</b>ufbau, <b>B</b>eschreibung, <b>M</b>esswerte, <b>A</b>uswertung. Messwerte stehen immer mit Einheit da.' })
       },
       {
-        id: 'b5', pts: 2, erst: { n: 2, oft: 1 },
-        q: 'Wie viel Wasser ist im Messzylinder?',
+        id: 'b5', pts: 2, erst: { n: 3, oft: 1 },
+        q: 'Wie viel Wasser ist im Messzylinder?<span style="display:block;margin-top:.45em;font-weight:400;font-size:.86em;color:var(--ink2)">Abgelesen wird am tiefsten Punkt der gewölbten Oberfläche, auf ganze mL.</span>',
         how: 'Stelle die Augenhöhe ein: Wo trifft der Blick die Skala?',
         scene: ctx => {
-          const s = board(ctx, 420, 230, 'Vergrößerter Messzylinder mit gewölbter Wasseroberfläche, links ein Auge'), x0 = 190, w = 60, Y = v => 200 - (v - 30) * 16;
-          s.append(sv('rect', { x: x0 + 2, y: Y(36) + 6, width: w - 4, height: 214 - Y(36) - 6, fill: '#7fb0ff', opacity: 0.55 }), sv('path', { d: `M${x0 + 2} ${Y(36) - 3}Q${x0 + w / 2} ${Y(36) + 14} ${x0 + w - 2} ${Y(36) - 3}V${Y(36) + 8}H${x0 + 2}z`, fill: '#7fb0ff', opacity: 0.55 }));
-          s.append(sv('path', { d: `M${x0} 10V214M${x0 + w} 10V214`, stroke: '#d4dcf0', 'stroke-width': 2.4 }));
-          for (let v = 30; v <= 41; v++) { s.append(sv('line', { x1: x0 + w, y1: Y(v), x2: x0 + w + (v % 5 ? 10 : 18), y2: Y(v), stroke: '#d4dcf0', 'stroke-width': 1.4 })); if (!(v % 5)) tx(s, x0 + w + 24, Y(v) + 5, v, 'sm', 'start'); }
-          tx(s, x0 + w + 50, Y(40) + 5, 'mL', 'dim sm', 'start');
+          /* tiefster Punkt der Wölbung genau auf dem Teilstrich 36 (Norbert, 24.12.2026: „Der Wert ist nicht eindeutig.“); Skala auf der Augenseite: von oben liest man zu viel ab, von unten zu wenig */
+          const s = board(ctx, 420, 230, 'Vergrößerter Messzylinder mit gewölbter Wasseroberfläche, links ein Auge'), x0 = 200, w = 130, xm = x0 + w / 2, Y = v => 190 - (v - 32) * 22, y0 = Y(36);
+          s.append(sv('path', { d: `M${x0 + 1} ${y0 - 12}Q${xm} ${y0 + 12} ${x0 + w - 1} ${y0 - 12}V214H${x0 + 1}z`, fill: '#7fb0ff', opacity: 0.5 }), sv('path', { d: `M${x0 + 1} ${y0 - 12}Q${xm} ${y0 + 12} ${x0 + w - 1} ${y0 - 12}`, fill: 'none', stroke: '#cfe3ff', 'stroke-width': 1.6 }));
+          s.append(sv('path', { d: `M${x0} 4V214M${x0 + w} 4V214`, stroke: '#d4dcf0', 'stroke-width': 2.4 }));
+          for (let v = 32; v <= 40; v++) { s.append(sv('line', { x1: x0, y1: Y(v), x2: x0 + (v % 5 ? 12 : 22), y2: Y(v), stroke: '#fff', 'stroke-width': v % 5 ? 1.6 : 2.2 })); if (!(v % 5)) tx(s, x0 + 28, Y(v) + 5, v, 'sm', 'start'); }
+          tx(s, x0 + 48, Y(40) + 5, 'mL', 'sm', 'start');
+          const ray = sv('line', { stroke: '#ffc52e', 'stroke-width': 1.8, 'stroke-dasharray': '5 4', x1: 84, x2: xm, y2: y0 }), tief = sv('circle', { cx: xm, cy: y0, r: 3, fill: '#ffc52e' }), treff = sv('circle', { cx: x0, r: 5, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.2 }); s.append(ray, tief, treff);
           const eye = sv('g', {}); eye.append(sv('path', { d: 'M-22 0q22 -16 44 0q-22 16 -44 0z', fill: '#0a1126', stroke: '#7fb0ff', 'stroke-width': 2 }), sv('circle', { r: 6, fill: '#7fb0ff' })); s.append(eye);
-          const ray = sv('line', { stroke: '#ffc52e', 'stroke-width': 1.6, 'stroke-dasharray': '5 4' }); s.append(ray);
-          const set = h => { const ey = Y(36) + 6 - h * 26; eye.setAttribute('transform', `translate(60 ${ey})`); const yt = Y(36) + 6 + (ey - (Y(36) + 6)) * -0.9; ray.setAttribute('x1', 82); ray.setAttribute('y1', ey); ray.setAttribute('x2', x0 + w + 8); ray.setAttribute('y2', (Y(36) + 6 + (Y(36) + 6 - ey) * 0.5).toFixed(1)); ctx.cap(h === 0 ? 'Augenhöhe: Der Blick trifft den tiefsten Punkt der Wölbung.' : 'Von schräg oben oder unten verschiebt sich die Ablesung.'); };
+          const set = h => { const d = h * 11 * (xm - 84) / (xm - x0); eye.setAttribute('transform', `translate(60 ${(y0 - d).toFixed(1)})`); ray.setAttribute('y1', (y0 - d).toFixed(1)); treff.setAttribute('cy', (y0 - h * 11).toFixed(1));
+            ctx.cap(h === 0 ? 'Das Auge ist auf gleicher Höhe mit dem tiefsten Punkt. Lies am gelben Kreis ab.' : h > 0 ? 'Schräg von oben: Der gelbe Kreis auf der Skala sitzt zu weit oben.' : 'Schräg von unten: Der gelbe Kreis auf der Skala sitzt zu weit unten.'); };
           slider(ctx, { label: 'Augenhöhe', min: -2, max: 2, step: 1, value: 2, fmt: v => v > 0 ? 'zu hoch' : v < 0 ? 'zu tief' : 'richtig', on: set }); set(2);
+          ctx.hint('Stelle den Regler auf „richtig“. Suche den Strich mit der 35 und zähle nach oben bis zum gelben Kreis: Jeder kleine Strich steht für 1 mL.');
           return s;
         },
-        ui: Task.num({ sym: '<i>V</i>', post: 'mL', v: 36, tol: 0, nopm: true, diag: v => v === 37 ? 'Das ist der Rand der Wölbung. Abgelesen wird am tiefsten Punkt.' : v === 35 ? 'Lies auf Augenhöhe ab.' : null,
-          ok: 'Man liest auf Augenhöhe am tiefsten Punkt der gewölbten Oberfläche ab, dem Meniskus. Schräger Blick verfälscht das Ergebnis.' })
+        ui: Task.num({ sym: '<i>V</i>', post: 'mL', v: 36, tol: 0, nopm: true, diag: v => v >= 36.4 && v <= 37 ? 'So viel liest man schräg von oben ab. Stelle den Regler auf „richtig“.' : v >= 35 && v < 35.9 ? 'Stelle den Regler auf „richtig“ und zähle vom Strich 35 aus nach oben.' : 'Der Strich mit der Zahl zeigt 35 mL. Zähle von dort: Jeder kleine Strich steht für 1 mL.',
+          ok: 'Man liest auf Augenhöhe am tiefsten Punkt der gewölbten Oberfläche ab, dem Meniskus. Ein Strich über 35 mL sind 36 mL. Schräger Blick verfälscht das Ergebnis.' })
       },
       {
         id: 'b6', pts: 2, erst: { n: 3, oft: 1 },
@@ -2303,7 +2320,7 @@ const ALLCOURSE = [
             + XL(20, 176, 'Mundstück', 56, 136, 'ausgeatmete Luft', 1) + XL(460, 186, 'Gummiball', 480, 150, 'pumpt Raumluft') + XL(214, 300, 'Kalkwasser', 186, 330) + XL(250, 216, 'Glasrohr', 345, 250, '', 1); };
           zeig();
           sbtn(ctx, 'Luft durchleiten', b => { b.disabled = true; an = true; zeig(); let t = 0; const o = ctx.add({ tick(dt) { t += dt; tr = Math.min(1, t / 2.5); zeig(); if (tr >= 1) { TICK.delete(o); an = false; zeig(); ctx.cap('Links wird das Kalkwasser trüb, rechts bleibt es klar.'); } } }); if (REDUCED) { tr = 1; an = false; zeig(); ctx.cap('Links wird das Kalkwasser trüb, rechts bleibt es klar.'); } }); return s; },
-        ui: Task.mc({ opts: [{ t: 'Sie zeigt, dass die Trübung ohne ausgeatmete Luft nicht auftritt.', ok: 1 }, { t: 'Sie spart Kalkwasser.', fb: 'Sie braucht sogar zusätzliches.' }, { t: 'Sie misst den Sauerstoff der Raumluft.', fb: 'Kalkwasser zeigt Kohlenstoffdioxid an, keinen Sauerstoff.' }],
+        ui: Task.mc({ opts: [{ t: 'Er zeigt, dass die Trübung ohne ausgeatmete Luft nicht auftritt.', ok: 1 }, { t: 'Er spart Kalkwasser.', fb: 'Er braucht sogar zusätzliches.' }, { t: 'Er misst den Sauerstoff der Raumluft.', fb: 'Kalkwasser zeigt Kohlenstoffdioxid an, keinen Sauerstoff.' }],
           ok: 'Das ist eine negative Blindprobe. Eine positive Blindprobe prüft mit reinem Kohlenstoffdioxid, ob der Nachweis überhaupt anspricht. Erst beide zusammen machen das Ergebnis sicher.' })
       },
       {
@@ -2336,7 +2353,7 @@ const ALLCOURSE = [
           return s;
         },
         ui: Task.classify({ cats: ['ökologisch', 'ökonomisch', 'sozial'],
-          items: [{ t: 'Salz schädigt Straßenbäume und Böden.', a: 0 }, { t: 'Splitt muss im Frühjahr teuer zusammengekehrt werden.', a: 1 }, { t: 'Gehwege müssen für ältere Menschen sicher bleiben.', a: 2 }, { t: 'Salzwasser lässt Autos und Brücken rosten.', a: 1 }, { t: 'Salz gelangt ins Grundwasser.', a: 0 }],
+          items: [{ t: 'Salz schädigt Straßenbäume und Böden.', a: 0 }, { t: 'Splitt muss im Frühjahr teuer zusammengekehrt werden.', a: 1 }, { t: 'Gehwege müssen für ältere Menschen sicher bleiben.', a: 2 }, { t: 'Durch Salz rosten Brücken, die Reparatur ist teuer.', a: 1 }, { t: 'Salz gelangt ins Grundwasser.', a: 0 }],
           ok: 'Nachhaltig ist eine Lösung, die Umwelt, Kosten und Menschen zugleich im Blick hat. Die Chemie liefert die Fakten, abwägen muss man selbst.' })
       }
     ]
