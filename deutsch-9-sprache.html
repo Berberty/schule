@@ -3151,7 +3151,7 @@ function figurBauen(o, n) {
   const haut = o.haut || HAUT[(n * 3 + 1) % HAUT.length], v = [[-3, 'locker', 0], [2, 0, 1], [0, 0, 0], [4, 'locker', 1], [-1, 0, 0], [3, 0, 'locker']][n % 6];
   if (o.seite) {
     const g = antikSide(o.kleid || '#c8503a', { hair: o.frisur === 'lang' ? 'zopf' : undefined, hairC: hc, bart, helm: o.helm, umhang: o.umhang, krone: o.krone, kranz: o.kranz, skin: haut, wehen: o.wehen, maske: o.maske });
-    g.pose(Object.assign({ head: [-2, 3, 0, 4, -3, 1][n % 6], sp: [[-2, -3, 5], [-1, -2, 6], [-3, -4, 4]][n % 3], ankleF: [-1.1, 1, -.4][n % 3], ankleB: [1.3, -.6, .8][n % 3] }, o.pose || {}));
+    g.basis = Object.assign({ head: [-2, 3, 0, 4, -3, 1][n % 6], sp: [[-2, -3, 5], [-1, -2, 6], [-3, -4, 4]][n % 3], ankleF: [-1.1, 1, -.4][n % 3], ankleB: [1.3, -.6, .8][n % 3] }, o.pose || {}); g.pose(g.basis);   /* g.basis: Grundhaltung, für spätere Bewegung mit g.pose({ ...g.basis, … }) */
     g.setAttribute('transform', `scale(${(.435 * h).toFixed(3)})`); return g;
   }
   const g = antik(o.kleid || '#c8503a', { hair: o.frisur === 'lang' ? 'lang' : undefined, hairC: hc, bart, helm: o.helm, umhang: o.umhang, krone: o.krone, kranz: o.kranz, skin: haut,
@@ -3369,12 +3369,31 @@ const HAND = (() => {
     }
     return d;
   }
+  /* Daumen als eine ruhige, durchgehende Linie (Norbert, 24.12.2026: „Bitte beachte, wie schmal der Daumen eigentlich ist“): Mittellinie aus len/win, r = Halbmesser je Punkt; der erste Punkt liegt im Handgelenk */
+  function zug(P, r) {
+    const n = P.length, A = [], B = [];
+    P.forEach(([x, y], i) => {
+      const [a, b] = P[Math.max(0, i - 1)], [e, f] = P[Math.min(n - 1, i + 1)], h = Math.hypot(e - a, f - b), u = -(f - b) / h * r[i], v = (e - a) / h * r[i];
+      A.push([x - u, y - v]); B.unshift([x + u, y + v]);
+    });
+    const kurve = Q => Q.slice(1).map((q, i) => {
+      const o = Q[Math.max(0, i - 1)], a = Q[i], w = Q[Math.min(n - 1, i + 2)];
+      return `C${z(a[0] + (q[0] - o[0]) / 6)} ${z(a[1] + (q[1] - o[1]) / 6)} ${z(q[0] - (w[0] - a[0]) / 6)} ${z(q[1] - (w[1] - a[1]) / 6)} ${z(q[0])} ${z(q[1])}`;
+    }).join('');
+    const t = z(r[n - 1]);
+    return `M${z(A[0][0])} ${z(A[0][1])}${kurve(A)}A${t} ${t} 0 0 1 ${z(B[0][0])} ${z(B[0][1])}${kurve(B)}Z`;
+  }
+  function daumen(len, win, r) {
+    const P = [[-3.6, -.9], [2.7, -1.9]];
+    len.forEach((l, i) => { const [x, y] = P[P.length - 1]; P.push([x + Math.cos(win[i]) * l, y + Math.sin(win[i]) * l]); });
+    return zug(P, r);
+  }
   const kreis = (x, y, r) => `M${z(x - r)} ${y}A${r} ${r} 0 0 1 ${z(x + r)} ${y}A${r} ${r} 0 0 1 ${z(x - r)} ${y}Z`;
   function pfade(offen = 0, zu = false) {
     let d = `M-7 -3.7C-3 -3.8 -1 -4.8 2 -6C6 -7.4 10 -7 13.6 -6.6L${zu ? 12 : 15.4} 0L12.4 6.6C8 7.4 3 6.2 0 4.6C-3 3.7 -5 3.7 -7 3.7Z`;
     if (zu) {
       for (const [x, y, r] of [[12.6, -4, 3.3], [13.8, -.8, 3.4], [13.3, 2.5, 3.2], [11.6, 5.2, 2.8]]) d += kreis(x, y, r);
-      d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 3.1, 2);
+      d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 2.8, 1.7);
       return { flaeche: d };
     }
     const o = Math.max(0, Math.min(1.5, offen)), e = Math.min(1, o), w = Math.max(0, o - 1);
@@ -3383,7 +3402,7 @@ const HAND = (() => {
       d += kette(x, y, len, a.map((v, m) => mix(v, b[m], e) + s), k === 3 ? 2.1 : 2.4, k === 3 ? 1.35 : 1.55);
     });
     const s = w * .3;
-    d += kette(2.7, -1.9, [4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], 3.9, 1.65);
+    d += daumen([4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], [2.9, 4.25, 3.3, 2.45, 2.1, 1.95, 1.4]);
     return { flaeche: d };
   }
   const V = { x: 0, y: 0, winkel: 0, laenge: 27, offen: 0, zu: false, spiegel: false, farbe: '#1a1430' };
