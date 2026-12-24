@@ -195,7 +195,7 @@ layout(location=1) out vec4 oF;
 uniform sampler2D dp;uniform vec2 nf;
 uniform vec3 cp,cr,cu,cf,sun,pp,pn,fogc,fp;
 uniform sampler3D vol,bn;
-uniform float zo,T,steps,jit,fi,aus,dr;
+uniform float zo,T,steps,jit,fi,aus,dr,fq;
 ${VOLQ}
 const vec3 B0=vec3(-520.,-27.,-263.25),B1=vec3(520.,389.,256.75);
 // Genäherte Strömung: entlang des Flammengrabens, weiter draußen radial und nach oben. Damit wandern die Ballen mit.
@@ -249,6 +249,6 @@ void main(){
   }
   t+=ds;
  }
- float A=1.-trN,m=mN/max(A,1e-4);oN=vec4(mix(aN,fogc*A,1.-exp(-m*m*7.2e-9)),A);
- A=1.-trF;m=mF/max(A,1e-4);oF=vec4(mix(aF,fogc*A,1.-exp(-m*m*7.2e-9)),A);
+ float A=1.-trN,m=mN/max(A,1e-4);oN=vec4(mix(aN,fogc*A,1.-exp(-m*m*fq)),A);
+ A=1.-trF;m=mF/max(A,1e-4);oF=vec4(mix(aF,fogc*A,1.-exp(-m*m*fq)),A);
 }`;

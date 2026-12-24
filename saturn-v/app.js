@@ -41,6 +41,7 @@ if (phone) {
 const Q = {dpr: Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75), fx: .5, steps: phone ? 22 : 32, cap: phone ? 700 : 1200, vs: phone ? .4 : .5, vst: phone ? 56 : 96, aa: 4, sch: phone ? 2 : 1};
 const scene = new THREE.Scene(), fxS = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .4, 40000);
 scene.fog = new THREE.FogExp2(FOG, .000085);
+const fq = {value: 7.2e-9};            // Quadrat der Trübung, für die eigenen Shader
 const SUNC = new THREE.Color(1, .93, .82), sun = new THREE.DirectionalLight(SUNC, 4.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .12;
 Object.assign(sun.shadow.camera, {left: -115, right: 115, top: 112, bottom: -112, near: 10, far: 720});
@@ -91,7 +92,7 @@ const PRE = {transparent: true, depthTest: false, depthWrite: false, blending: T
 const RA = new Rauch(ren), v3 = () => ({value: new V3()});
 let film = null;
 U.vol.value = RA.tex;
-const rU = {dp: {value: null}, nf: gU.nf, cp: v3(), cr: v3(), cu: v3(), cf: v3(), sun: {value: SUN}, pp: v3(), pn: v3(), fogc: {value: FOG}, fp: v3(), vol: {value: RA.tex}, bn: {value: RA.noise},
+const rU = {dp: {value: null}, nf: gU.nf, cp: v3(), cr: v3(), cu: v3(), cf: v3(), sun: {value: SUN}, pp: v3(), pn: v3(), fogc: {value: FOG}, fq, fp: v3(), vol: {value: RA.tex}, bn: {value: RA.noise},
   zo: {value: 1}, T: {value: 0}, steps: {value: Q.vst}, jit: {value: 0}, fi: {value: 0}, aus: {value: 1}, dr: {value: 0}};
 const mVol = new THREE.ShaderMaterial({glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, vertexShader: VS, fragmentShader: MARSCH, uniforms: rU});
 // Auflegen der niedriger aufgelösten Rauchlagen: kantenbewusst, Ränder nachgeschärft
@@ -136,21 +137,21 @@ const mkG = () => {
   for (const n of ['iA', 'iB']) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(MAXP * 4), 4).setUsage(THREE.DynamicDrawUsage));
   g.instanceCount = 0; return g;
 };
-const sU = {...gU, noi: U.noi, vol: U.vol, vk: U.vk, t: pU.t, fi2: {value: 0}, sA: {value: null}, sB: {value: null}, sL: {value: null}, sun: {value: SUN}, fp: {value: new V3()}, fi: {value: 0}, fogc: {value: FOG}};
+const sU = {...gU, noi: U.noi, vol: U.vol, vk: U.vk, t: pU.t, fi2: {value: 0}, sA: {value: null}, sB: {value: null}, sL: {value: null}, sun: {value: SUN}, fp: {value: new V3()}, fi: {value: 0}, fogc: {value: FOG}, fq};
 const sM = new THREE.ShaderMaterial({...PRE, uniforms: sU, vertexShader: `attribute vec4 iA,iB;varying vec3 wq;varying vec2 sh;uniform float fi2;varying vec2 uvv,qq;varying vec4 B;varying float tc,vz,sz;varying vec3 l1,l2,f1,f2;uniform vec3 sun,fp;uniform float fi;uniform highp sampler3D vol;uniform vec2 vk;${VOLQ}
  void ax(vec3 w,mat3 b,out vec3 p,out vec3 m){vec3 l=vec3(dot(w,b[0]),dot(w,b[1]),-dot(w,b[2]));vec3 q=l*l;p=q*step(0.,l);m=q*step(l,vec3(0.));}
  void main(){vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]),f=cross(r,u);float kk=floor(iB.y),c=cos(iB.x),s=sin(iB.x);vec3 R=r*c+u*s,Uu=u*c-r*s;mat3 b=mat3(R,Uu,f);
  vec3 w=iA.xyz+(R*position.x+Uu*position.y)*iA.w;vec4 v=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*v;vz=-v.z;sz=iA.w;ax(sun,b,l1,l2);vec3 d=fp-iA.xyz;float dd=length(d);ax(d/max(dd,.1),b,f1,f2);float g=fi/(1.+pow(dd/28.,1.7));f1=(f1+.12)*g;f2=(f2+.12)*g;
  vec3 q=volq(iA.xyz);float S=vk.x*volin(q)>.5?textureLod(vol,q,1.).b:1.;sh=vec2(S,.5+.5*S);wq=w;
  qq=position.xy;uvv=(vec2(mod(kk,4.),1.-floor(kk/4.))+(position.xy*.49+.5))*vec2(.25,.5);B=iB;tc=fract(iB.y)*1.25;}`,
-  fragmentShader: `${GEOM}varying vec2 uvv,qq;varying vec4 B;varying float tc,vz,sz;varying vec3 l1,l2,f1,f2;uniform sampler2D sA,sB,sL;uniform vec3 fogc;varying vec3 wq;varying vec2 sh;uniform highp sampler3D noi;uniform float t;
+  fragmentShader: `${GEOM}varying vec2 uvv,qq;varying vec4 B;varying float tc,vz,sz;varying vec3 l1,l2,f1,f2;uniform sampler2D sA,sB,sL;uniform vec3 fogc;uniform float fq;varying vec3 wq;varying vec2 sh;uniform highp sampler3D noi;uniform float t;
  void main(){float a=texture2D(sL,uvv).r,a0=a;if(a0<=.04||dot(qq,qq)>=1.)discard;      // durchsichtiger Rand: nichts weiter rechnen
  float zf=clamp((scD()-vz)/(sz*.35),0.,1.)*clamp((vz-2.)/(sz*.9+11.),0.,1.);if(zf<=0.)discard;      // hinter der Szene oder direkt vor der Kamera
  vec3 nq=wq*.030+vec3(B.y*.13,-t*.05,B.x*.1);float n1=texture(noi,nq).r,n2=texture(noi,wq*.105+vec3(t*.06,B.y*.3,-t*.09)).g,nn=n1*.6+n2*.4;a=smoothstep(.10,.60,a-(nn-.42)*1.25*(1.-a*.88));if(tc>.995)a=a0*a0*a0*smoothstep(.22,.72,nn);a*=smoothstep(.04,.30,a0)*B.z*(1.-smoothstep(.8,1.,length(qq)))*zf;if(a<.004)discard;vec3 A=texture2D(sA,uvv).rgb,C=texture2D(sB,uvv).rgb;
  float s=dot(A,l1)+dot(C,l2),amb=dot(A+C,vec3(.12))+.30*A.g+.12*C.g;vec3 alb=mix(vec3(.17,.13,.10),vec3(.93,.93,.92),min(tc,1.));
  float cv=.30+1.4*nn;vec3 c=alb*(s*sh.x*cv*vec3(3.9,3.4,2.8)+amb*sh.y*cv*vec3(.40,.47,.60)+(dot(A,f1)+dot(C,f2))*vec3(1.,.29,.055));
  float h=B.w;if(h>0.){float k=h*(.15+.75*a+.85*(nn-.35)*1.6);k=max(k,0.);c+=mix(vec3(1.,.16,.02),vec3(1.,.40,.08),clamp(k*1.1-.25,0.,1.))*k*k*17.;}
- c=mix(c,fogc,1.-exp(-vz*vz*7.2e-9));gl_FragColor=vec4(c*a,a);}`});
+ c=mix(c,fogc,1.-exp(-vz*vz*fq));gl_FragColor=vec4(c*a,a);}`});
 const sF = new THREE.Mesh(mkG(), sM), sN = new THREE.Mesh(mkG(), sM);
 sF.renderOrder = 0; sN.renderOrder = 2;
 for (const m of [sF, sN]) { m.frustumCulled = false; fxS.add(m); }
@@ -170,7 +171,7 @@ fkG.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1,
 const FK = {};
 for (const n of ['a0', 'a1', 'a2']) { FK[n] = new THREE.InstancedBufferAttribute(new Float32Array(FN * 4), 4).setUsage(THREE.DynamicDrawUsage); fkG.setAttribute(n, FK[n]); }
 fkG.instanceCount = FN;
-const fkU = {t: {value: -20}, pxk: {value: .001}, rp: v3(), sun: {value: SUN}, fp: sU.fp, fi: sU.fi, fogc: {value: FOG}, vol: U.vol, vk: U.vk, thr: {value: 0}};
+const fkU = {t: {value: -20}, pxk: {value: .001}, rp: v3(), sun: {value: SUN}, fp: sU.fp, fi: sU.fi, fogc: {value: FOG}, fq, vol: U.vol, vk: U.vk, thr: {value: 0}};
 const flocken = new THREE.Mesh(fkG, new THREE.ShaderMaterial({side: THREE.DoubleSide, uniforms: fkU,
   vertexShader: `attribute vec4 a0,a1,a2;uniform float t,pxk,thr;uniform vec3 rp;varying vec2 q;varying float sd,fd;varying vec3 nn,wp;
  vec3 dreh(vec3 v,vec3 A,float c,float s){return v*c+cross(A,v)*s+A*dot(A,v)*(1.-c);}
@@ -183,12 +184,12 @@ const flocken = new THREE.Mesh(fkG, new THREE.ShaderMaterial({side: THREE.Double
   float cs=cos(th),sn=sin(th);vec3 Uu=dreh(u0,A,cs,sn),Vv=dreh(v0,A,cs,sn);nn=normalize(cross(Uu,Vv));
   vec4 mv=viewMatrix*vec4(c,1.);float px=-mv.z*pxk,s=a1.w,s2=max(s,px*.8);fd=s*s/(s2*s2);
   vec3 w=c+(Uu*position.x+Vv*position.y*.8)*s2;wp=w;q=position.xy;sd=a2.w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-  fragmentShader: `varying vec2 q;varying float sd,fd;varying vec3 nn,wp;uniform vec3 sun,fp,fogc;uniform float fi;uniform highp sampler3D vol;uniform vec2 vk;${VOLQ}
+  fragmentShader: `varying vec2 q;varying float sd,fd;varying vec3 nn,wp;uniform vec3 sun,fp,fogc;uniform float fi,fq;uniform highp sampler3D vol;uniform vec2 vk;${VOLQ}
  void main(){float r=length(q),an=atan(q.y,q.x);if(r>.60+.21*sin(an*3.+sd*40.)+.13*sin(an*7.+sd*91.)+.05*sin(an*13.+sd*17.))discard;if(fract(sd*57.31)>fd*1.3+.04)discard;
   vec3 N=normalize(nn),v=cameraPosition-wp;float d=length(v);v/=d;if(dot(N,v)<0.)N=-N;
   vec3 c=volq(wp);float S=vk.x*volin(c)>.5?textureLod(vol,c,1.).b:1.;
   float df=length(wp-fp);vec3 col=vec3(.84,.91,.97)*(vec3(4.2,3.9,3.4)*(.28+.72*abs(dot(N,sun)))*S+vec3(.45,.55,.72)+fi/(1.+df*df/500.)*vec3(1.,.32,.07)*.6)*.30+vec3(1.,.95,.86)*pow(max(dot(N,normalize(sun+v)),0.),160.)*9.*S;
-  gl_FragColor=vec4(mix(col,fogc,1.-exp(-d*d*7.2e-9)),1.);}`}));
+  gl_FragColor=vec4(mix(col,fogc,1.-exp(-d*d*fq)),1.);}`}));
 flocken.frustumCulled = false; scene.add(flocken);
 let fkI = 0, fkLo = FN, fkHi = -1;
 const iv = new V3(), ip = new V3();
@@ -306,9 +307,12 @@ const CAMS = [
   {n: 'An der Rakete', ...camW([5.6, 58, -8.6], [2.4, 0, -3.6], 62, {ex: .48, sh: .75, ride: 1})},
   {n: 'Rampenrand', ...camW([84, 46, -172], [-4, 42, 0], 50, {ex: .27, sh: .95})},
   {n: 'Eis', ...camW([10.8, 22.5, -11.6], [.4, 32.5, -1.2], 64, {ex: .42, sh: .8})},
-  {n: 'Frei', ...camW([0, 0, 0], [0, 45, 0], 50, {ex: .46, sh: .2, free: 1})}];
+  {n: 'Frei', ...camW([0, 0, 0], [0, 45, 0], 50, {ex: .46, sh: .2, free: 1})},
+  // Erste Einstellung: 1,8 km entfernt mit langer Brennweite über das Wasser hinweg. Aus dieser Entfernung fällt am wenigsten auf,
+  // dass das Bild gerechnet ist; der Dunst (dunst = Vielfaches der üblichen Trübung) gehört zu einem Sommermorgen in Florida.
+  {n: 'Ferne', ...camW([1062, -22, -1452], [0, 80, 0], 6.4, {ex: .58, sh: .05, dunst: 2.8, nah: 20, vor: [15, 10]})}];      // vor: Blickhöhe und Bildwinkel im Vorspann (Rakete steht über dem Text)
 const FR = 11;
-const REG = [[-20, 6], [-15.5, 4], [-12, 2], [-9.3, 1], [-5.5, 10], [-3.7, 9], [-2.7, 3], [-1.8, 2], [.95, 1], [2.9, 9], [5.4, 6], [7.6, 5], [10.2, 4], [12.2, 6], [18, 7], [27, 8], [38, 7], [52, 8], [60, 7]];
+const REG = [[-20, 12], [-5, 10], [-3.7, 9], [-2.7, 3], [-1.8, 2], [.95, 1], [2.9, 9], [5.4, 6], [7.6, 5], [10.2, 4], [12.2, 6], [18, 7], [27, 8], [38, 7], [52, 8], [60, 7]];
 // Freier Standort: a Richtung, d Abstand, y Höhe, yl Blickhöhe an der Rakete, fly = mitfliegen
 const fr = {a: -1.15, d: 60, y: 20, yl: 30, fly: false, snap: true}, cE = new V3(), cT = new V3();
 let cF = 60;
@@ -351,7 +355,7 @@ function reset() {
   for (const c of CELL) c.st = 0;
   flockenLeer(); emA.fill(0); U.rs.value.y = 0; ren.shadowMap.needsUpdate = true;
 }
-const again = () => { reset(); while (F.t < -7) F.step(1 / 120); pose(); camera.cut = true; fr.snap = true; M.ruhe = Math.max(M.ruhe, .4); M.aus = 3; };
+const again = () => { reset(); while (F.t < -8) F.step(1 / 120); pose(); camera.cut = true; fr.snap = true; M.ruhe = Math.max(M.ruhe, .4); M.aus = 3; };
 const hist = [], due = [], emA = new Float64Array(12);
 const HITS = [[-6.4, 'boom', 1.5, 1], [-6.1, 'boom', 1.6, .92], [-5.85, 'boom', 1.8, .85], [-4.7, 'boom', 1.3, .7], [.3, 'clang', 1.2, 1], [.36, 'boom', 1.7, .75], [.75, 'clang', 1, .8], [3.2, 'clang', .8, .7], [3.35, 'clang', .7, .62]];
 const tick = (i, rate, dt) => { emA[i] += rate * dt; const n = emA[i] | 0; emA[i] -= n; return n; };
@@ -493,6 +497,12 @@ function camera(dt) {
   const c = CAMS[i], rp = rocket.position, h = F.h;
   eye.set(...c.p); tgt.set(...c.l);
   let f = c.f;
+  // Vorspann: weiter gefasst, die Rakete steht über dem Text. Ab dem Start (T−8) fährt die Kamera ruhig heran und schwenkt nach oben.
+  if (c.vor) {
+    const k = ss(-8, -6.8, F.t), quer = cam.aspect >= 1;      // erst der Schwenk, dann die Fahrt heran
+    tgt.y = mix(c.vor[0], c.l[1] - (quer ? 18 : 0), k); f = mix(c.vor[1], c.f, ss(-8, -5.4, F.t));      // im Querformat bleibt die Rampe im Bild
+    if (quer) tgt.addScaledVector(tmp.subVectors(tgt, eye).cross(cam.up).normalize(), -95 * (1 - k));      // Vorspann im Querformat: Rakete rechts, Text links
+  }
   cam.up.set(0, 1, 0);
   if (c.ride) { eye.applyMatrix4(rocket.matrixWorld); tgt.applyMatrix4(rocket.matrixWorld); }
   if (c.track) {
@@ -539,7 +549,7 @@ function camera(dt) {
   const near1 = c.track || i === 6 || c.free ? 1 : .55;
   cam.position.x += w(71, 127, 4) * A * .09 * near1; cam.position.y += w(89, 139, 5) * A * .13 * near1 + J.x.p * .2; cam.fov *= 1 + w(47, 79, 6) * A * .018;
   mv.set(ry * fz - mvl.x, -(rx * fz - mvl.y)); mvl.set(ry * fz, rx * fz); mv.multiplyScalar(-1 / (cam.fov / 57.3)); mv.multiplyScalar(Math.min(1, .008 / Math.max(.004, rawDt))); if (mv.length() > .026) mv.setLength(.026);
-  cam.near = c.track ? 20 : i === 6 || (c.free && fr.d > 150) ? 3 : .5; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  cam.near = c.nah || (c.track ? 20 : i === 6 || (c.free && fr.d > 150) ? 3 : .5); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   const fm = (flame(0, F.t) + flame(1, F.t) + flame(2, F.t) + flame(3, F.t) + flame(4, F.t)) / 5;
   const ziel = mix(1.02, (i === 4 || i === 5) ? c.ex * (1 - .5 * ss(20, 70, h) * (1 - ss(150, 400, h) * .7)) : ex, ss(.02, .6, Math.max(F.throttle, fm)));
   exNow = camera.cut ? ziel : mix(exNow, ziel, 1 - Math.exp(-dt * 2.2)); camera.cut = false;
@@ -554,7 +564,7 @@ function draw() {
   feuer[0].position.copy(rp).addScaledVector(ax, -Math.min(24, 5 + h * .4)); feuer[0].position.y = Math.max(h < 30 ? .9 : 2, feuer[0].position.y); feuer[0].intensity = fm * (h < 25 ? 620 : 2600) * fk;
   for (const i of [1, 2]) { feuer[i].position.set((i === 1 ? 1 : -1) * 46, -17, 0); feuer[i].intensity = fm * 1500 * fk * (1 - ss(50, 190, h)); }
   U.it.value = t; U.cr.value = ss(-6.4, -5, t); U.rs.value.x = mix(.33, 1, ss(-6, 7, t));
-  skyB.position.copy(cam.position); skyB.material.uniforms.alt.value = ss(1500, 9000, cam.position.y); scene.fog.density = .000085 * (1 - .6 * ss(500, 6000, cam.position.y));
+  skyB.position.copy(cam.position); skyB.material.uniforms.alt.value = ss(1500, 9000, cam.position.y); scene.fog.density = .000085 * (CAMS[camera.i].dunst || 1) * (1 - .6 * ss(500, 6000, cam.position.y)); fq.value = scene.fog.density ** 2;
   // Abgasstrahl
   const L = mix(14, h < 4 ? 34 : Math.min(230, 34 + h * 1.5), fm) * (1 + .35 * ss(3000, 8000, h));
   pU.L.value = L; pU.rb.value = (8 + L * .075) * (1 + .6 * ss(2500, 8000, h)); pU.t.value = simClock % 600; pU.mp.value = fm; pU.hy.value = h > 210 ? 1e5 : rp.y; pU.pw.value = [0, 1, 2, 3, 4].map(i => flame(i, t)); pU.steps.value = Q.steps; U.pw.value = pU.pw.value; U.gt.value = pU.t.value;
