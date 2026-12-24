@@ -65,10 +65,17 @@ class Bildfolge {
   constructor(buf, m) {
     Object.assign(this, m);
     this.buf = buf; this.n = m.bilder.length; this.da = new Map(); this.lauf = 0; this.bad = false;
+    this.roh = false; this.frei = [];
     this.spring(0);
   }
+  // Zweite Betriebsart: Von jedem Bild wird sofort nur die Helligkeitsebene als Bytes geholt. Nötig, wenn das Gerät den Film
+  // ohne Hardware entschlüsselt: Dann müsste der Browser jedes Bild beim Hochladen im Hauptprozess in Farbe umrechnen,
+  // und das Bild stockt 15-mal je Sekunde.
+  kannRoh(f) { return typeof VideoFrame !== 'undefined' && f instanceof VideoFrame && /^(I420|I420A|I422|I444|NV12)$/.test(f.format || '') && f.codedWidth >= this.w; }
+  rohAn() { if (!this.roh) { this.roh = true; this.spring(Math.max(0, this.von)); } }
+  weg(f) { if (!f) return; if (f.bytes) { if (this.frei.length < 12) this.frei.push(f.bytes); } else f.close(); }
   spring(i) {
-    for (const f of this.da.values()) f.close();
+    for (const f of this.da.values()) this.weg(f);
     this.da.clear();
     try { this.dec?.close(); } catch (e) {}
     const lauf = ++this.lauf;
@@ -76,9 +83,17 @@ class Bildfolge {
       output: f => {
         if (lauf !== this.lauf) { f.close(); return; }
         const k = Math.round(f.timestamp / 1000);
-        this.da.get(k)?.close();
-        this.da.set(k, f);
         if (k > this.max) this.max = k;
+        if (!this.roh) { this.weg(this.da.get(k)); this.da.set(k, f); return; }
+        let b = this.frei.pop(), z = 0;
+        try { z = f.allocationSize(); } catch (e) { this.roh = false; this.weg(this.da.get(k)); this.da.set(k, f); return; }      // Bild lässt sich nicht auslesen: direkter Weg
+        if (!b || b.length < z) b = new Uint8Array(z);
+        f.copyTo(b).then(lage => {
+          f.close();
+          if (lauf !== this.lauf) { this.frei.push(b); return; }
+          if (!lage[0] || lage[0].offset !== 0 || lage[0].stride !== this.w) { this.roh = false; this.spring(this.von); return; }      // unerwartete Anordnung: zurück zum direkten Weg
+          this.weg(this.da.get(k)); this.da.set(k, {bytes: b});
+        }, () => { try { f.close(); } catch (e) {} if (lauf === this.lauf) { this.roh = false; this.spring(this.von); } });
       },
       error: e => { if (lauf === this.lauf) { console.warn('Filmdecoder', e); this.bad = true; } }
     });
@@ -103,9 +118,11 @@ class Bildfolge {
     } catch (e) { console.warn('Filmdecoder', e); this.bad = true; return null; }
     let best = -1;
     for (const k of this.da.keys()) if (k <= b && k > best) best = k;
-    for (const [k, f] of this.da) if (k < best) { f.close(); this.da.delete(k); }
+    for (const [k, f] of this.da) if (k < best) { this.weg(f); this.da.delete(k); }
     if (best > this.von) this.von = best;
-    return best > a ? {img: this.da.get(best), idx: best} : null;
+    if (best <= a) return null;
+    const f = this.da.get(best);
+    return f.bytes ? {bytes: f.bytes, idx: best} : {img: f, idx: best};
   }
   wecken() {}
 }
@@ -155,4 +172,6 @@ export class Film {
   }
   spring(i) { this.q.spring(i); }
   wecken() { this.q.wecken(); }
+  kannRoh(r) { return this.art === 'webcodecs' && !!r && !!r.img && this.q.kannRoh(r.img); }
+  rohAn() { if (this.art === 'webcodecs') this.q.rohAn(); }
 }
