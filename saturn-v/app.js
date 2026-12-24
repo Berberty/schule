@@ -28,8 +28,17 @@ const DATEI = n => new URL(n, import.meta.url).href;      // alle Daten liegen n
 const ren = new THREE.WebGLRenderer({canvas: $('gl'), antialias: false, powerPreference: 'high-performance'});
 ren.toneMapping = THREE.NoToneMapping; ren.outputColorSpace = THREE.LinearSRGBColorSpace; ren.autoClear = false;
 ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false;
-// Güte: dpr Auflösung, vs Auflösung des Rauchs, vst Schritte durch den Rauch, steps Schritte im Abgasstrahl, cap Rauchballen, fl Eisflocken
-const Q = {dpr: Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75), fx: .5, steps: phone ? 22 : 32, cap: phone ? 700 : 1200, vs: phone ? .4 : .5, vst: phone ? 56 : 96};
+if (phone) {
+  const c = THREE.ShaderChunk.shadowmap_pars_fragment, i = c.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), j = c.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )');
+  if (i > 0 && j > i) THREE.ShaderChunk.shadowmap_pars_fragment = c.slice(0, i) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+   vec2 texelSize = vec2( 1.0 ) / shadowMapSize; vec2 uv = shadowCoord.xy; vec2 f = fract( uv * shadowMapSize + 0.5 ); uv -= f * texelSize;
+   shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( texelSize.x, 0.0 ), shadowCoord.z ), f.x ),
+    mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );
+  ` + c.slice(j);
+}
+// Güte: dpr Auflösung, vs Auflösung des Rauchs, vst Schritte durch den Rauch, steps Schritte im Abgasstrahl, cap Rauchballen,
+// aa Kantenglättung (Abtastwerte je Bildpunkt), sch Schattentakt (jedes wievielte Bild die Schatten neu gerechnet werden)
+const Q = {dpr: Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75), fx: .5, steps: phone ? 22 : 32, cap: phone ? 700 : 1200, vs: phone ? .4 : .5, vst: phone ? 56 : 96, aa: 4, sch: phone ? 2 : 1};
 const scene = new THREE.Scene(), fxS = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .4, 40000);
 scene.fog = new THREE.FogExp2(FOG, .000085);
 const SUNC = new THREE.Color(1, .93, .82), sun = new THREE.DirectionalLight(SUNC, 4.2);
@@ -69,6 +78,7 @@ const mOut = fs(`uniform sampler2D a,b,c,e;uniform float ex,t,bl;vec3 aces(vec3 
 let W = 1, Hh = 1;
 function size() {
   W = innerWidth; Hh = innerHeight; ren.setPixelRatio(Q.dpr); ren.setSize(W, Hh, false);
+  if (R0.samples !== Q.aa) { R0.samples = Q.aa; R0.dispose(); }
   const w = W * Q.dpr | 0, h = Hh * Q.dpr | 0;
   R0.setSize(w, h); R1.setSize(Math.max(2, w * Q.fx | 0), Math.max(2, h * Q.fx | 0)); VR.setSize(Math.max(2, w * Q.vs | 0), Math.max(2, h * Q.vs | 0));
   for (const [a, k] of [[B1, 6], [B2, 6], [C1, 24], [C2, 24]]) a.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0));
@@ -104,9 +114,10 @@ const plume = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1).translat
  float zf=dot(normalize(vw-cameraPosition),fwd);float t1=min(tl,scD()/zf);if(t1<=t0)discard;
  float dt=(t1-t0)/steps,j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))+t*7.13));vec3 acc=vec3(0.);float tr=1.;
  for(float i=0.;i<steps;i++){vec3 p=cl+rd*(t0+(i+j)*dt);float s=-p.y,wy=p.y+hy;if(wy<0.&&max(abs(p.x),abs(p.z))>6.8)continue;
-  vec3 q=vec3(p.x*.050,(s-t*150.)*.0115,p.z*.050);vec2 n=texture(noi,q).rg;float n2=texture(noi,vec3(p.x*.16,(s-t*190.)*.035,p.z*.16)).g;float nn=n.x*.65+n2*.35;
   float w=smoothstep(3.,16.,s),dj=jet(p.xz,s),R=(6.1+.050*s*(1.-.25*s/L))*mix(.4,1.,mp),dm=length(p.xz)-R;
-  float amp=mix(.25,.42*R,smoothstep(1.,45.,s));float d=mix(dj,dm,w)+(nn-.42)*amp*2.;
+  float amp=mix(.25,.42*R,smoothstep(1.,45.,s)),d0=mix(dj,dm,w);if(d0-.84*amp>=.35)continue;      // sicher außerhalb des Strahls: das Rauschen gar nicht erst lesen
+  vec3 q=vec3(p.x*.050,(s-t*150.)*.0115,p.z*.050);vec2 n=texture(noi,q).rg;float n2=texture(noi,vec3(p.x*.16,(s-t*190.)*.035,p.z*.16)).g;float nn=n.x*.65+n2*.35;
+  float d=d0+(nn-.42)*amp*2.;
   float in_=1.-smoothstep(-.9-.10*R*w,.35,d);if(in_<=0.)continue;
   float tail=1.-smoothstep(.30*L,L,s*(.75+.6*n.y));float hot=smoothstep(.2,4.2,s+n2*1.2-.5);   // dunkler, fetter Abgasfilm direkt unter der Düse
   float core=sat(-d/(.55*R));
@@ -133,7 +144,9 @@ const sM = new THREE.ShaderMaterial({...PRE, uniforms: sU, vertexShader: `attrib
  vec3 q=volq(iA.xyz);float S=vk.x*volin(q)>.5?textureLod(vol,q,1.).b:1.;sh=vec2(S,.5+.5*S);wq=w;
  qq=position.xy;uvv=(vec2(mod(kk,4.),1.-floor(kk/4.))+(position.xy*.49+.5))*vec2(.25,.5);B=iB;tc=fract(iB.y)*1.25;}`,
   fragmentShader: `${GEOM}varying vec2 uvv,qq;varying vec4 B;varying float tc,vz,sz;varying vec3 l1,l2,f1,f2;uniform sampler2D sA,sB,sL;uniform vec3 fogc;varying vec3 wq;varying vec2 sh;uniform highp sampler3D noi;uniform float t;
- void main(){float a=texture2D(sL,uvv).r,a0=a;vec3 nq=wq*.030+vec3(B.y*.13,-t*.05,B.x*.1);float n1=texture(noi,nq).r,n2=texture(noi,wq*.105+vec3(t*.06,B.y*.3,-t*.09)).g,nn=n1*.6+n2*.4;a=smoothstep(.10,.60,a-(nn-.42)*1.25*(1.-a*.88));if(tc>.995)a=a0*a0*a0*smoothstep(.22,.72,nn);a*=smoothstep(.04,.30,a0)*B.z*(1.-smoothstep(.8,1.,length(qq)));float z=scD();a*=clamp((z-vz)/(sz*.35),0.,1.)*clamp((vz-2.)/(sz*.9+11.),0.,1.);if(a<.004)discard;vec3 A=texture2D(sA,uvv).rgb,C=texture2D(sB,uvv).rgb;
+ void main(){float a=texture2D(sL,uvv).r,a0=a;if(a0<=.04||dot(qq,qq)>=1.)discard;      // durchsichtiger Rand: nichts weiter rechnen
+ float zf=clamp((scD()-vz)/(sz*.35),0.,1.)*clamp((vz-2.)/(sz*.9+11.),0.,1.);if(zf<=0.)discard;      // hinter der Szene oder direkt vor der Kamera
+ vec3 nq=wq*.030+vec3(B.y*.13,-t*.05,B.x*.1);float n1=texture(noi,nq).r,n2=texture(noi,wq*.105+vec3(t*.06,B.y*.3,-t*.09)).g,nn=n1*.6+n2*.4;a=smoothstep(.10,.60,a-(nn-.42)*1.25*(1.-a*.88));if(tc>.995)a=a0*a0*a0*smoothstep(.22,.72,nn);a*=smoothstep(.04,.30,a0)*B.z*(1.-smoothstep(.8,1.,length(qq)))*zf;if(a<.004)discard;vec3 A=texture2D(sA,uvv).rgb,C=texture2D(sB,uvv).rgb;
  float s=dot(A,l1)+dot(C,l2),amb=dot(A+C,vec3(.12))+.30*A.g+.12*C.g;vec3 alb=mix(vec3(.17,.13,.10),vec3(.93,.93,.92),min(tc,1.));
  float cv=.30+1.4*nn;vec3 c=alb*(s*sh.x*cv*vec3(3.9,3.4,2.8)+amb*sh.y*cv*vec3(.40,.47,.60)+(dot(A,f1)+dot(C,f2))*vec3(1.,.29,.055));
  float h=B.w;if(h>0.){float k=h*(.15+.75*a+.85*(nn-.35)*1.6);k=max(k,0.);c+=mix(vec3(1.,.16,.02),vec3(1.,.40,.08),clamp(k*1.1-.25,0.,1.))*k*k*17.;}
@@ -338,7 +351,7 @@ function reset() {
   for (const c of CELL) c.st = 0;
   flockenLeer(); emA.fill(0); U.rs.value.y = 0; ren.shadowMap.needsUpdate = true;
 }
-const again = () => { reset(); while (F.t < -7) F.step(1 / 120); pose(); camera.cut = true; fr.snap = true; };
+const again = () => { reset(); while (F.t < -7) F.step(1 / 120); pose(); camera.cut = true; fr.snap = true; M.ruhe = Math.max(M.ruhe, .4); M.aus = 3; };
 const hist = [], due = [], emA = new Float64Array(12);
 const HITS = [[-6.4, 'boom', 1.5, 1], [-6.1, 'boom', 1.6, .92], [-5.85, 'boom', 1.8, .85], [-4.7, 'boom', 1.3, .7], [.3, 'clang', 1.2, 1], [.36, 'boom', 1.7, .75], [.75, 'clang', 1, .8], [3.2, 'clang', .8, .7], [3.35, 'clang', .7, .62]];
 const tick = (i, rate, dt) => { emA[i] += rate * dt; const n = emA[i] | 0; emA[i] -= n; return n; };
@@ -580,7 +593,7 @@ function draw() {
   lab('lT', aT, AK * F.T / 1e6); lab('lG', aG, -AK * F.W / 1e6 + 4); lab('lR', aR, AK * F.m * F.a / 2e6);
   // Szene
   draw.n = (draw.n || 0) + 1;
-  if (run || draw.n < 4) { if (h < 140 || draw.n < 4) ren.shadowMap.needsUpdate = !phone || draw.n % 2 === 0 || draw.n < 4; }
+  if (run || draw.n < 4) { if (h < 140 || draw.n < 4) ren.shadowMap.needsUpdate = draw.n % Q.sch === 0 || draw.n < 4; }
   ren.setRenderTarget(R0); ren.clear(); ren.render(scene, cam);
   gU.dep.value = R0.depthTexture; gU.res.value.set(R1.width, R1.height); gU.nf.value.set(cam.near, cam.far);
   const pass = (m, o) => { fsM.material = m; ren.setRenderTarget(o); ren.render(fsS, fsC); };
@@ -640,7 +653,7 @@ $('again').onclick = () => { again(); setRun(true); };
 $('loop').onclick = () => { loop = !loop; press($('loop'), loop); };
 $('vec').onclick = () => { vec = !vec; press($('vec'), vec); if (vec && ![6, 7, 11].includes(camera.i)) pick(6); };
 $('snd').onclick = () => { ton.on = !ton.on; press($('snd'), ton.on); };
-$('go').onclick = () => { $('intro').hidden = true; document.body.classList.remove('idle'); began = true; try { ton.start(); ton.c?.resume?.(); } catch (e) {} film?.wecken(); again(); setRun(true); };
+$('go').onclick = () => { $('intro').hidden = true; document.body.classList.remove('idle'); began = true; M.ruhe = 1; M.aus = 3; try { ton.start(); ton.c?.resume?.(); } catch (e) {} film?.wecken(); again(); setRun(true); };
 const pt = new Map(), cv = $('gl');
 let pinch = 0, mid = 0, moved = 0;
 cv.onpointerdown = e => { pt.set(e.pointerId, [e.clientX, e.clientY]); if (pt.size === 1) moved = 0; pinch = 0; try { cv.setPointerCapture(e.pointerId); } catch (_) {} };
@@ -683,22 +696,74 @@ function rumble(now) {
 $('bb').onclick = () => { beben = !beben; press($('bb'), beben); };
 press($('bb'), beben);
 
-// ---- Schleife; wird das Gerät zu langsam, sinkt erst die Auflösung des Rauchs, dann die des Bildes ----
-let slow = 0;
+// ---- Schleife und Güteregelung ----
+// Etwa jede halbe Sekunde wird Bilanz gezogen: mittlerer Abstand der Bilder und Rechenzeit im Hauptprozess.
+// Schafft das Gerät keine rund 45 Bilder je Sekunde, sinkt die Güte stufenweise: solange Rauch im Bild ist, abwechselnd die des Rauchs
+// und die des Bildes, sonst nur die des Bildes (Auflösung, Kantenglättung). Liegt es am Rechnen statt am Zeichnen, hilft weniger
+// Auflösung nicht; dann sinken Teilchenzahl und Schattentakt.
+const RAUCH_ST = [[.34, 48, 20], [.30, 42, 18], [.26, 34, 14], [.22, 28, 12]];        // Auflösung des Rauchs, Schritte durch den Rauch, Schritte im Abgasstrahl
+const BILD_ST = [q => { q.aa = Math.min(q.aa, 2); }, q => { q.dpr = Math.min(q.dpr, 1.4); q.cap = Math.min(q.cap, 500); }, q => { q.dpr = Math.min(q.dpr, 1.25); }, q => { q.dpr = Math.min(q.dpr, 1.1); q.cap = Math.min(q.cap, 380); },
+  q => { q.dpr = Math.min(q.dpr, 1); }, q => { q.aa = 0; }, q => { q.dpr = Math.min(q.dpr, .85); }];
+const Q0 = {...Q};
+const RECHEN_ST = [q => { q.cap = Math.min(q.cap, 400); q.sch = Math.max(q.sch, 3); }, q => { q.cap = Math.min(q.cap, 250); q.sch = Math.max(q.sch, 4); }];
+const M = {dts: [], t: 0, js: 0, ruhe: 1.2, aus: 3, bps: 0, ms: 0, schlecht: 0, r: 0, b: 0, c: 0, dran: 0};
+function stufe(rechnen) {
+  const vor = JSON.stringify(Q), kappe = Q.cap;
+  const bild = () => { while (M.b < BILD_ST.length && JSON.stringify(Q) === vor) BILD_ST[M.b++](Q); };
+  const rauch = () => { while (M.r < RAUCH_ST.length && JSON.stringify(Q) === vor) { const [vs, vst, st] = RAUCH_ST[M.r++]; Q.vs = Math.min(Q.vs, vs); Q.vst = Math.min(Q.vst, vst); Q.steps = Math.min(Q.steps, st); } };
+  if (rechnen) { while (M.c < RECHEN_ST.length && JSON.stringify(Q) === vor) RECHEN_ST[M.c++](Q); }
+  else if (RA.any && (M.dran++ % 2 === 0 || M.b >= BILD_ST.length)) { rauch(); bild(); }
+  else { bild(); if (RA.any) rauch(); }
+  if (JSON.stringify(Q) === vor) return false;
+  if (Q.cap < kappe) { pi = 0; for (let i = Q.cap; i < MAXP; i++) P[i].on = 0; }
+  size(); return true;
+}
+function regeln(raw, js) {
+  const neu = () => { M.dts.length = 0; M.t = M.js = 0; };
+  if (raw > 1.5 || document.hidden) { M.ruhe = Math.max(M.ruhe, .5); M.aus = 2; neu(); return; }      // Pause oder anderer Tab
+  if (M.ruhe > 0 || M.aus > 0) { M.ruhe -= raw; M.aus--; neu(); return; }                             // nach Start oder Stufenwechsel kurz nicht messen
+  M.dts.push(raw); M.t += raw; M.js += js;
+  if (M.t < .5 || M.dts.length < 3) return;
+  // Maßgeblich ist der Abstand, den sieben von zehn Bildern einhalten: Einzelne Ruckler zählen nicht, regelmäßig verpasste Bilder schon.
+  const n = M.dts.length, ms = M.js / n; M.bps = n / M.t; M.ms = ms;
+  const dt = M.dts.sort((x, y) => x - y)[Math.min(n - 1, Math.floor(n * .7))]; neu();
+  if (dt > .0235) {                                                               // langsamer als etwa 43 Bilder je Sekunde
+    if (!M.fest && (++M.schlecht >= (M.b + M.r + M.c > 0 ? 1 : 2) || dt > .036)) {      // der erste Schritt braucht zwei schlechte Messungen, danach genügt eine
+      M.schlecht = 0; const rechnen = ms > dt * 550;                              // über die Hälfte der Zeit geht im Hauptprozess drauf
+      if (M.dt0 === undefined) M.dt0 = dt;
+      if (!rechnen && (Q.dpr / Q0.dpr) ** 2 <= .55 && dt > M.dt0 * .9) {
+        // Halb so viele Bildpunkte und trotzdem nicht schneller: Das Gerät begrenzt selbst (Stromsparen: 30 Bilder je Sekunde).
+        // Dann bringt weniger Güte nichts; gute Güte wiederherstellen und dabei bleiben.
+        Object.assign(Q, {dpr: Math.min(Q0.dpr, 1.4), aa: 2, vs: Math.min(Q0.vs, .34), vst: Math.min(Q0.vst, 48), steps: Math.min(Q0.steps, 20), cap: Math.min(Q0.cap, 500)}); M.fest = true; size();
+      } else if (stufe(rechnen) && dt > .055 && !rechnen) stufe(false);           // weit weg vom Ziel: zwei Stufen auf einmal
+      M.ruhe = .35; M.aus = 3;
+    }
+  } else M.schlecht = 0;
+  messZeile();
+}
+// Tippen auf die Uhr blendet die Messwerte ein: Bilder je Sekunde, Rechenzeit je Bild, Zeit für ein Filmbild, Gütestufe, Grafikkarte
+let messEl = null, messGpu = '';
+function messZeile() {
+  if (!messEl) return;
+  messEl.textContent = `${Math.round(M.bps)} Bilder/s · Rechnen ${M.ms.toFixed(0)} ms · Film ${(RA.msFilm || 0).toFixed(1)} ms${RA.roh ? ' (Helligkeit)' : ''}\nGüte ${Q.dpr.toFixed(2)} · Rauch ${Q.vs.toFixed(2)}/${Q.vst} · Glättung ${Q.aa} · Ballen ${Q.cap}${M.fest ? ' · fest' : ''}\n${messGpu}`;
+  RA.msFilm = 0;
+}
+$('clock').style.pointerEvents = 'auto';
+$('clock').addEventListener('click', () => {
+  if (messEl) { messEl.remove(); messEl = null; return; }
+  if (!messGpu) { try { const gl = ren.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); messGpu = String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).slice(0, 60) + ' · Film: ' + (film ? film.art : '–'); } catch (e) { messGpu = '–'; } }
+  messEl = document.createElement('div'); messEl.style.cssText = 'font-size:12px;line-height:1.35;opacity:.9;margin-top:4px;white-space:pre-line;max-width:74vw';
+  $('ev').after(messEl); messZeile();
+});
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000; last = now;
+  const t0 = performance.now();
   const dt = Math.min(.06, Math.max(0, raw)); rawDt = dt;
   if (run) { sim(dt * speed); if (loop && F.t > 11) again(); else if (F.t > 70) { setRun(false); $('play').textContent = 'Ende'; } }
   else if (!began) simClock += dt;
   camera(dt * speed); draw(); if (began) hud(); rumble(now); ton.set(camera.p || 0, dist, speed, run);
-  if (raw > .036 && raw < .5) slow++; else slow = Math.max(0, slow - 1);
-  if (slow > 22) {
-    slow = 0;
-    if (Q.vs > .3) { Q.vs = Math.max(.3, Q.vs * .84); Q.vst = Math.max(44, Q.vst - 10); size(); }
-    else if (Q.dpr > .85) { Q.dpr = Math.max(.85, Q.dpr * .85); Q.steps = Math.max(14, Q.steps - 4); Q.vst = Math.max(36, Q.vst - 6); size(); }
-    else if (Q.cap > 400) { Q.cap = 400; pi = 0; for (let i = 400; i < MAXP; i++) P[i].on = 0; }
-  }
+  regeln(raw, performance.now() - t0);
 }
 
 // ---- Laden ----
