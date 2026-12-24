@@ -31,12 +31,31 @@ const HAND = (() => {
     }
     return d;
   }
+  /* Daumen als eine ruhige, durchgehende Linie (Norbert, 24.12.2026: „Bitte beachte, wie schmal der Daumen eigentlich ist“): Mittellinie aus len/win, r = Halbmesser je Punkt; der erste Punkt liegt im Handgelenk */
+  function zug(P, r) {
+    const n = P.length, A = [], B = [];
+    P.forEach(([x, y], i) => {
+      const [a, b] = P[Math.max(0, i - 1)], [e, f] = P[Math.min(n - 1, i + 1)], h = Math.hypot(e - a, f - b), u = -(f - b) / h * r[i], v = (e - a) / h * r[i];
+      A.push([x - u, y - v]); B.unshift([x + u, y + v]);
+    });
+    const kurve = Q => Q.slice(1).map((q, i) => {
+      const o = Q[Math.max(0, i - 1)], a = Q[i], w = Q[Math.min(n - 1, i + 2)];
+      return `C${z(a[0] + (q[0] - o[0]) / 6)} ${z(a[1] + (q[1] - o[1]) / 6)} ${z(q[0] - (w[0] - a[0]) / 6)} ${z(q[1] - (w[1] - a[1]) / 6)} ${z(q[0])} ${z(q[1])}`;
+    }).join('');
+    const t = z(r[n - 1]);
+    return `M${z(A[0][0])} ${z(A[0][1])}${kurve(A)}A${t} ${t} 0 0 1 ${z(B[0][0])} ${z(B[0][1])}${kurve(B)}Z`;
+  }
+  function daumen(len, win, r) {
+    const P = [[-3.6, -.9], [2.7, -1.9]];
+    len.forEach((l, i) => { const [x, y] = P[P.length - 1]; P.push([x + Math.cos(win[i]) * l, y + Math.sin(win[i]) * l]); });
+    return zug(P, r);
+  }
   const kreis = (x, y, r) => `M${z(x - r)} ${y}A${r} ${r} 0 0 1 ${z(x + r)} ${y}A${r} ${r} 0 0 1 ${z(x - r)} ${y}Z`;
   function pfade(offen = 0, zu = false) {
     let d = `M-7 -3.7C-3 -3.8 -1 -4.8 2 -6C6 -7.4 10 -7 13.6 -6.6L${zu ? 12 : 15.4} 0L12.4 6.6C8 7.4 3 6.2 0 4.6C-3 3.7 -5 3.7 -7 3.7Z`;
     if (zu) {
       for (const [x, y, r] of [[12.6, -4, 3.3], [13.8, -.8, 3.4], [13.3, 2.5, 3.2], [11.6, 5.2, 2.8]]) d += kreis(x, y, r);
-      d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 3.1, 2);
+      d += kette(3, -4.6, [5.4, 5, 3.6], [-.5, .12, .75], 2.8, 1.7);
       return { flaeche: d };
     }
     const o = Math.max(0, Math.min(1.5, offen)), e = Math.min(1, o), w = Math.max(0, o - 1);
@@ -45,7 +64,7 @@ const HAND = (() => {
       d += kette(x, y, len, a.map((v, m) => mix(v, b[m], e) + s), k === 3 ? 2.1 : 2.4, k === 3 ? 1.35 : 1.55);
     });
     const s = w * .3;
-    d += kette(2.7, -1.9, [4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], 3.9, 1.65);
+    d += daumen([4.7, 4.1, 3.6, 2.4, 2.2], [mix(-.62, -.72, e), mix(-.42, -.62, e) - s, mix(-.16, -.54, e) - s, mix(-.2, -.74, e) - s, mix(-.34, -1.02, e) - s], [2.9, 4.25, 3.3, 2.45, 2.1, 1.95, 1.4]);
     return { flaeche: d };
   }
   const V = { x: 0, y: 0, winkel: 0, laenge: 27, offen: 0, zu: false, spiegel: false, farbe: '#1a1430' };
@@ -230,6 +249,7 @@ const SCHNITT = (() => {
     const tick = n => { if (!an || !host.isConnected) return; if (zl) t = Math.min(sz.dauer, t + Math.min(.1, (n - zl) / 1000)); zl = n;
       if (naechst < HP.length && t >= HP[naechst].t) return warte();
       mal(); if (t >= sz.dauer) { an = false; knopf(); if (o.onEnd) o.onEnd(); return; } id = requestAnimationFrame(tick); };
+    /* ↻: Kommt die erste Tippstelle in der ersten Sekunde, gilt der Tipp auf ↻ schon für sie; sonst stünde das Bild nach dem Wiederholen still. */
     const api = {
       start(selbst) { if (t >= sz.dauer) { t = 0; naechst = 0; if (selbst !== true && HP.length && HP[0].t < 1) wart = naechst++; } if (o.onStart && t === 0) o.onStart(); if (wart >= 0 && o.onTipp) o.onTipp(wart); wart = -1; ziel();
         if (ruhig && selbst === true) { if (naechst < HP.length) return warte(); t = sz.schluss == null ? sz.dauer : sz.schluss; mal(); t = sz.dauer; knopf(); if (o.onEnd) o.onEnd(); return; }
@@ -402,12 +422,20 @@ const rr = (s, w = 2.6) => s.replace(/<(path|rect|circle|ellipse)([^>]*?)fill="#
 /* Hand führt das Werkzeug (Norbert, 23.12.2026, 13:43: „Hand und Pinselbewegung passen nicht zusammen“): Was entsteht, entsteht genau an der Spitze, und die Spitze hängt an der Hand.
    armzu: Armwinkel [Ober-, Unterarm], damit die Handmitte im Ziel liegt (sch = m.schulter einer Figur mit rumpf 0; Reichweite rund 3 g).
    strichweg(Punkte)(u): Punkt p nach dem Anteil u der Weglänge und Pfad d bis dorthin.
-   fuehrt(spitze, x, o): Figur bei x, deren vordere Hand o.stift ('stift' | 'rot' | 'kreide' | 'feder' | 'meissel') an der Spitze hält; o.griff = Hand neben der Spitze [zur Figur hin negativ, nach unten positiv], ohne Angabe je nach Höhe; das Werkzeug reicht immer genau bis zur Spitze, Abstand Hand–Spitze daher prüfen; o.los (0…1) blendet zur Armhaltung o.dann über. */
+   fuehrt(spitze, x, o): Figur bei x, deren vordere Hand o.stift ('stift' | 'rot' | 'kreide' | 'feder' | 'meissel' oder Funktion (spitze, hand) => svg) an der Spitze hält; o.griff = Hand neben der Spitze [zur Figur hin negativ, nach unten positiv], ohne Angabe je nach Höhe; das Werkzeug reicht immer genau bis zur Spitze, Abstand Hand–Spitze daher prüfen; o.los (0…1) blendet zur Armhaltung o.dann über. */
 const armzu = (sch, ziel, g, f = 1, v = .06) => { const dx = (ziel[0] - sch[0]) * f - v * g, dy = ziel[1] - sch[1] - .05 * g, A = 1.42 * g, C = 1.65 * g, d = Math.max(C - A + .5, Math.min(A + C - .5, Math.hypot(dx, dy))), phi = Math.atan2(dx, dy), o = phi - Math.acos((A * A + d * d - C * C) / (2 * A * d)), G = 180 / Math.PI; return [o * G, Math.atan2(Math.sin(phi) * d - Math.sin(o) * A, Math.cos(phi) * d - Math.cos(o) * A) * G]; };
 const strichweg = Q => { const L = [0], r = v => Math.round(v * 10) / 10; for (let i = 1; i < Q.length; i++) L.push(L[i - 1] + Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1])); return u => { const s = Math.max(0, Math.min(1, u)) * L[L.length - 1]; let i = 1; while (i < Q.length - 1 && L[i] < s) i++; const q = (s - L[i - 1]) / (L[i] - L[i - 1]), p = [0, 1].map(a => Q[i - 1][a] + (Q[i][a] - Q[i - 1][a]) * q); return { p, d: 'M' + [...Q.slice(0, i), p].map(a => r(a[0]) + ' ' + r(a[1])).join('L') }; }; };
 const fuehrt = (sp, x, o = {}) => { const f = o.blick || 1, g = o.g || 17, gr = o.griff || [-11, Math.max(-13, Math.min(8, (100 - sp[1]) * .32))], e = { y: B, haar: 'kurz', ...o, g, x }, z = o.los || 0, a = armzu(mensch(e).schulter, [sp[0] + f * gr[0], sp[1] + gr[1]], g, f), n = o.dann || [30, 60], m = mensch({ ...e, av: [0, 1].map(i => a[i] + (n[i] - a[i]) * z), hv: 'zu' }), h = m.hand, r = [0, 1].map(i => (sp[i] - h[i]) * (1 - z) + [-f * gr[0], -gr[1]][i] * z), at = q => `${(h[0] + r[0] * q).toFixed(1)} ${(h[1] + r[1] * q).toFixed(1)}`, st = o.stift || 'stift';
-  const w = st === 'feder' ? D.feder(...at(1).split(' ').map(Number), Math.atan2(-r[1], -r[0]) * 180 / Math.PI, 1.05, I) : st === 'kreide' ? linie(`M${at(.35)}L${at(1)}`, 4, o.auf || P) : st === 'meissel' ? linie(`M${at(-.75)}L${at(.7)}`, 5) + linie(`M${at(.7)}L${at(1)}`, 3) : linie(`M${at(-.7)}L${at(.8)}`, 3.6) + linie(`M${at(.8)}L${at(1)}`, 3.6, st === 'rot' ? ROT : I);
+  const w = typeof st === 'function' ? st(at(1).split(' ').map(Number), h) : st === 'feder' ? D.feder(...at(1).split(' ').map(Number), Math.atan2(-r[1], -r[0]) * 180 / Math.PI, 1.05, I) : st === 'kreide' ? linie(`M${at(.35)}L${at(1)}`, 4, o.auf || P) : st === 'meissel' ? linie(`M${at(-.75)}L${at(.7)}`, 5) + linie(`M${at(.7)}L${at(1)}`, 3) : linie(`M${at(-.7)}L${at(.8)}`, 3.6) + linie(`M${at(.8)}L${at(1)}`, 3.6, st === 'rot' ? ROT : I);
   return { m, h, svg: o.unter ? w + m.svg : m.svg + w }; };
+/* Sitzhaltung für fuehrt() */
+const SITZT = { huefte: B - 40, boden: B, bv: [86, 0], bh: [80, -5] };
+/* schlag(t, takt): Ausholen und Zuschlagen, 0 = oben, 1 = aufgetroffen. schwingt(x, p, o): Figur schwingt ein Werkzeug (o.werk 'hacke' | 'spitzhacke' | 'hammer'), das bei p = 1 im Ziel o.ziel auftrifft; o.zwei = beide Hände am Stiel */
+const schlag = (t, takt = 1.3) => { const u = ((t / takt) % 1 + 1) % 1; return u < .5 ? 1 - S5(u / .5) : u < .64 ? ((u - .5) / .14) ** 2 : 1; }, S5 = u => u * u * (3 - 2 * u);
+const schwingt = (x, p, o = {}) => { const f = o.blick || 1, g = o.g || 18, l = o.l || 56, z = o.ziel, w1 = o.w1 == null ? 58 : o.w1, w0 = o.w0 == null ? -62 : o.w0, w = (w0 + (w1 - w0) * p) * PI / 180, h1 = [z[0] - f * l * cos(w1 * PI / 180), z[1] - l * sin(w1 * PI / 180)], h0 = o.oben || [x + f * 1.5 * g, h1[1] - 2.6 * g], hd = [0, 1].map(i => h0[i] + (h1[i] - h0[i]) * p), d = [f * cos(w), sin(w)], e = { y: B, haar: 'kurz', ...o, g, x, rumpf: o.rumpf == null ? 4 + 12 * p : o.rumpf }, sch = mensch(e).schulter, hh = o.zwei === false ? null : [hd[0] - d[0] * g * .9, hd[1] - d[1] * g * .9];
+  const m = mensch({ ...e, av: armzu(sch, hd, g, f), hv: 'zu', ...(hh ? { ah: armzu(sch, hh, g, f, -.05), hh: 'zu' } : {}) }), h = m.hand, r = v => v.toFixed(1), sp = [h[0] + d[0] * l, h[1] + d[1] * l], gr = w * 180 / PI, K = o.werk || 'hacke', an = hh ? 1.5 * g : 8;
+  const kopf = K === 'hammer' ? kasten(-8, -13, 16, 26, I, 2) : K === 'spitzhacke' ? linie('M-9 -20Q5 0 -9 20', 5) : vieleck([[-3, -3], [3, -3], [2, 17], [-9, 15]], I);
+  return { m, h, spitze: sp, svg: linie(`M${r(h[0] - d[0] * an)} ${r(h[1] - d[1] * an)}L${r(sp[0])} ${r(sp[1])}`, 4) + setz(sp[0], sp[1], kopf, { k: f, ky: 1, dreh: f > 0 ? gr : -gr }) + m.svg }; };
 /* ===== Wortschatz 5 · Familie und Schule ===== */
 Object.assign(SZENEN, {
   /* Kind stößt sich das Knie, Mama kommt mit dem Arztkoffer, klebt ein Pflaster, Umarmung */
