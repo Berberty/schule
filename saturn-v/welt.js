@@ -88,7 +88,7 @@ export function einbau(m, o = {}) {
     let farbe = '';
     if (o.karte) farbe += `diffuseColor.rgb*=texture2D(nah,(wP.xz+700.)/1400.).rgb*1.12;`;
     if (o.dirt) { const [amt, sc] = o.dirt; farbe += `{float a=texture(noi,wP*${sc}).r,b=texture(noi,wP*${sc * .13}).g,c=texture(noi,wP*vec3(${sc * 2},${sc * .12},${sc * 2})).g;diffuseColor.rgb*=1.+${amt}*((a-.5)*.6+(b-.5)*.9+(c-.5)*.7);}`; }
-    if (o.fugen) farbe += `{float bx=abs(fract(wP.y*1.1)-.5),by=abs(fract((wP.x+floor(wP.y*1.1)*.45)*.55)-.5);diffuseColor.rgb*=1.-.35*max(smoothstep(.44,.49,bx),smoothstep(.46,.49,by));}`;
+    if (o.fugen) farbe += `{float dn=length(cameraPosition-wP),k=1.-smoothstep(30.,110.,dn),r_=floor(wP.y/.3);vec2 q=vec2((wP.x+r_*.31)/.62,wP.y/.3),f=abs(fract(q)-.5);float fu=max(smoothstep(.42,.49,f.y),smoothstep(.46,.49,f.x)),id=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5);diffuseColor.rgb*=mix(1.,(.8+.4*id)*(1.-.4*fu),k);}`;
     if (o.used !== undefined) farbe += GEBRAUCH(o.used, o.extra);
     // Ruß und Hitzespuren durch den Start: nahe am Flammenweg, wächst mit der Brenndauer
     if (o.russ) farbe += `{float n=texture(noi,wP*.07).r*.6+texture(noi,wP*.31).g*.4;float nah_=1.-smoothstep(${o.russ[1].toFixed(1)},${o.russ[0].toFixed(1)},length(wP.xz*vec2(1.,1.25))+wP.y*${(o.russ[2] || 0).toFixed(2)});
@@ -147,7 +147,7 @@ export const MT = {
   // Startplattform
   deck: S([.25, .255, .26], .88, .05, {dirt: [.4, .11], russ: [34, 6, 0],
     // Stahlplatten mit Stößen, jede Platte etwas anders gealtert, feine Riffelung
-    farbe: `{vec2 g=wP.xz/2.44,f=abs(fract(g)-.5);float naht=smoothstep(.46,.495,max(f.x,f.y)),id=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5);diffuseColor.rgb*=(.84+.26*id)*(1.-.5*naht)*(.86+.28*texture(noi,wP*2.1).r);uR+=.1*id;}`}, {envMapIntensity: .3}), mlpan: S([.56, .575, .57], .62, .15, {dirt: [.5, .09], russ: [30, 12, 1.2]}), mlrib: S([.47, .485, .48], .6, .2, {dirt: [.5, .2], russ: [30, 12, 1.2]}),
+    farbe: `{vec2 g=wP.xz/2.44,f=abs(fract(g)-.5);float naht=smoothstep(.46,.495,max(f.x,f.y)),id=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5);diffuseColor.rgb*=(.84+.26*id)*(1.-.5*naht)*(.86+.28*texture(noi,wP*2.1).r);uR+=.1*id;}`}, {envMapIntensity: .3}), mlpan: S([.56, .575, .57], .62, .15, {dirt: [.5, .09], russ: [30, 12, 1.2], farbe: `{float st=smoothstep(.5,.8,texture(noi,vec3(wP.x*1.7,wP.y*.05,wP.z*1.7)).r);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.52,.40),st*.5);float nh=abs(fract(wP.y/1.9)-.5);diffuseColor.rgb*=1.-.22*smoothstep(.487,.497,nh);}`}), mlrib: S([.47, .485, .48], .6, .2, {dirt: [.5, .2], russ: [30, 12, 1.2]}),
   steel: S([.33, .34, .34], .7, .3, {dirt: [.8, .2], russ: [40, 10, 0]}), rail: S([.62, .53, .12], .6, .2), conc: S([.50, .48, .43], .95, 0, {dirt: [.7, .045]}), pipe: S([.52, .54, .56], .35, .6, {used: 3, welt: 1}),
   wpipe: S([.78, .78, .76], .45, .1), grey: S([.40, .42, .43], .6, .3, {dirt: [.6, .2]}), white: S([.80, .80, .78], .5, 0, {dirt: [.3, .1]}),
   hold: S([.60, .47, .10], .6, .25, {used: 3, welt: 1}), holdarm: S([.66, .53, .12], .55, .25, {used: 3, welt: 1}), tsm: S([.74, .70, .58], .55, .1, {dirt: [.6, .3], russ: [22, 6, 0]}),
@@ -155,8 +155,8 @@ export const MT = {
   lut: S([.50, .085, .05], .6, .15, {dirt: [.4, .1], russ: [70, 16, 2.2]}), lutd: S([.33, .07, .045], .7, .15, {russ: [70, 16, 2.2]}), shaft: S([.40, .115, .08], .8, .1, {dirt: [.4, .1]}), grate: S([.16, .085, .07], .9, .2, {}, {side: D2}),
   teal: S([.10, .34, .33], .5, .1), yellow: S([.78, .58, .07], .5, .1, {dirt: [.3, .2]}), craner: S([.50, .09, .05], .6, .2), arm: S([.52, .13, .07], .6, .2), armdark: S([.20, .07, .05], .7, .2),
   // Rampe
-  pad: S([1, 1, 1], .93, 0, {karte: 1, dirt: [.35, .5]}), padwall: S([.47, .455, .42], .95, 0, {dirt: [.8, .05], russ: [130, 30, 0]}), brick: S([.40, .34, .28], .95, 0, {dirt: [.8, .08], fugen: 1, russ: [150, 40, 0]}, {side: D2}),
-  defl: S([.36, .31, .26], .8, .1, {dirt: [1.2, .12], russ: [60, 0, 0]})
+  pad: S([1, 1, 1], .93, 0, {karte: 1, dirt: [.35, .5], farbe: `{float dn=length(cameraPosition-wP),k=1.-smoothstep(50.,190.,dn);vec2 f=abs(fract(wP.xz/7.6)-.5);diffuseColor.rgb*=1.-.3*k*smoothstep(.492,.499,max(f.x,f.y));}`}), padwall: S([.47, .455, .42], .95, 0, {dirt: [.8, .05], russ: [130, 30, 0]}), brick: S([.40, .34, .28], .95, 0, {dirt: [.8, .08], fugen: 1, russ: [150, 40, 0]}, {side: D2}),
+  defl: S([.43, .385, .33], .85, .05, {dirt: [.45, .3], russ: [60, 0, 0], farbe: `{float sx=abs(wP.x);vec2 q=vec2(wP.z/2.57,(sx+wP.y*.7)/2.3),f=abs(fract(q)-.5);float fu=max(smoothstep(.475,.495,f.x),smoothstep(.475,.495,f.y)),id=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5),st=texture(noi,vec3(wP.z*1.2,wP.y*.08+sx*.05,.3)).r;diffuseColor.rgb*=(1.-.45*fu)*(.72+.42*st)*(.9+.2*id);}`})
 };
 
 // ---- Himmel ----
