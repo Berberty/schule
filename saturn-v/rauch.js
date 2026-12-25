@@ -208,8 +208,9 @@ float W(vec3 p,vec3 v,float tz){
  if(tz<420.)f+=(mix(texture(bn,q/33.).g,texture(bn,r/33.).g,m)-.42)*.30*(1.-tz/420.);
  if(tz<90.)f+=(mix(texture(bn,q/9.).g,texture(bn,r/9.).g,m)-.42)*.18*(1.-tz/90.);
  return (f-.43)*inversesqrt(m*m+(1.-m)*(1.-m))+.43;}
-// Die grobe Dichte der Simulation wird vom Rauschen angefressen: scharfe, gewölbte Ränder statt Nebel
-float dens(float e,float w){return smoothstep(0.,.07,e-.13-(1.-w)*.46*smoothstep(.0,.3,e));}
+// Die grobe Dichte der Simulation wird vom Rauschen angefressen: gewölbte Ballen. Der Rand ist breit und weich, und um die Ballen
+// liegt ein dünner Schleier, damit die Wolke in den Raum ausklingt statt wie ausgeschnitten zu wirken.
+float dens(float e,float w){float k=smoothstep(0.,.17,e-.095-(1.-w)*.46*smoothstep(.0,.3,e));return max(k*k*(1.6-.6*k),.085*smoothstep(.035,.26,e)*(.4+.6*w));}
 void main(){
  float z=texture2D(dp,u).r;z=nf.x*nf.y/(nf.y-z*(nf.y-nf.x));
  vec3 ray=cf+cr*(u.x*2.-1.)+cu*(u.y*2.-1.);float ln=length(ray);vec3 rd=ray/ln+1e-6;
