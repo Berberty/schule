@@ -670,6 +670,8 @@ function lab(id, a, y) {
   e.hidden = vA.z > 1 || Math.abs(vA.x) > 1.1; e.style.transform = `translate(${(vA.x * .5 + .5) * W + 10}px,${(-vA.y * .5 + .5) * Hh - 10}px)`;
 }
 const last_ = {}, put = (i, v) => { if (last_[i] !== v) { last_[i] = v; $(i).textContent = v; } };
+// Dritter Balken: jede Kraft hat ihre eigene Farbe. Blau ist wie beim Kraftpfeil der Resultierenden.
+const DRITTE = {Auflage: '#4b8b5a', Haltekraft: '#ff2fa0', Resultierende: '#4fb3e8'};
 function hud() {
   const t = F.t;
   put('clock', 'T' + (t < 0 ? '−' : '+') + de(Math.abs(t)));
@@ -677,9 +679,11 @@ function hud() {
   put('dh', F.h < 1000 ? Math.round(F.h) + ' m' : de(F.h / 1000, 1) + ' km'); put('dv', Math.round(F.speed() * 3.6) + ' km/h'); put('da', de(F.free ? F.a : 0) + ' m/s²');
   const hp = camera.p || 0;
   put('ds', hp > .01 ? '≈ ' + Math.round(Math.min(172, 204 + 10 * Math.log10(hp) - 10 * Math.log10(2 * Math.PI * dist * dist))) + ' dB hier' : '');
-  const T = F.T / 1e6, Wt = (F.W || F.m * 9.81) / 1e6, hold = F.hold > 1e4, x = (F.h > .15 ? Math.abs(F.m * F.a) : hold ? F.hold : F.support) / 1e6;
+  const T = F.T / 1e6, Wt = (F.W || F.m * 9.81) / 1e6, hold = F.hold > 1e4, x = (hold ? F.hold : F.free ? Math.abs(F.m * F.a) : F.support) / 1e6;
   for (const [i, v] of [[1, T], [2, Wt], [3, x]]) { put('n' + i, de(v) + ' MN'); $('b' + i).style.width = cl(v / 40) * 100 + '%'; }
-  put('l3', F.h > .15 ? 'Resultierende' : hold ? 'Haltekraft' : 'Auflage');
+  const art = hold ? 'Haltekraft' : F.free ? 'Resultierende' : 'Auflage';      // Resultierende erst, wenn nichts mehr hält
+  if (last_.l3 !== art) $('b3').style.background = DRITTE[art];
+  put('l3', art);
 }
 
 // ---- Bedienung ----
