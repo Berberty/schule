@@ -321,7 +321,7 @@ def baue_orte(gelesen, einordnung, raeume, stich, bilder, melde, reihe=()):
     benutzt = set()
     for o in orte:
         d = seiten[o.seite][0]
-        schluessel = [('seiten', d if not o.nr else f'{d}#st={o.nr}')]
+        schluessel = [('seiten', d)] if not o.nr else [('seiten', f'{d}#{o.titel}'), ('seiten', f'{d}#st={o.nr}')]
         if o.ziel:
             schluessel += [('museum', o.ziel[1:])] if d == MUSEUMSSEITE else [('experimente', d + o.ziel), ('seiten', d + o.ziel)]
         for a in dict.fromkeys(schluessel):
