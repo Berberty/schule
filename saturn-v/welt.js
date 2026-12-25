@@ -2,6 +2,7 @@
 // Koordinaten: Deck der Startplattform y = 0, Gelände y = -27; Norden bei -x (dort steht der Turm), Osten (Meer, Sonne) bei -z.
 import * as THREE from 'three';
 import {VOLQ} from './rauch.js';
+import {FE, FEUER_DECL, FEUER_FLAECHE} from './feuer.js';
 
 export const GY = -27;
 // Sonnenstand: 36,5° hoch, Azimut 83,6° (fast genau im Osten)
@@ -83,7 +84,7 @@ const GLUT = `{vec2 q=lP.xz;float kw=length(q)<2.1?pw[0]:(q.x>0.?(q.y<0.?pw[1]:p
 export function einbau(m, o = {}) {
   m.customProgramCacheKey = () => 'w' + JSON.stringify(o, (k, v) => k === 'uni' ? Object.keys(v) : v);      // Schlüssel ohne die laufenden Werte: sonst würde bei jeder Änderung neu übersetzt
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, {noi: U.noiF, vol: U.vol, vk: U.vk, rs: U.rs, nah: U.nah, rI: U.rI});
+    Object.assign(s.uniforms, {noi: U.noiF, vol: U.vol, vk: U.vk, rs: U.rs, nah: U.nah, rI: U.rI, ...FE});
     if (o.uni) Object.assign(s.uniforms, o.uni);
     let farbe = '';
     if (o.karte) farbe += `diffuseColor.rgb*=texture2D(nah,(wP.xz+700.)/1400.).rgb*1.12;`;
@@ -103,14 +104,15 @@ wq=instanceMatrix*wq;
 #endif
 wP=(modelMatrix*wq).xyz;${o.rak ? 'lP=(rI*vec4(wP,1.)).xyz;' : o.welt ? 'lP=wP;' : ''}}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 wP;varying vec3 lP;uniform highp sampler3D noi;uniform highp sampler3D vol;uniform sampler2D nah;uniform vec2 vk,rs;vec3 uG=vec3(0.);float uH=0.,uSoot=0.,uR=0.;vec4 vS;${VOLQ}
+varying vec3 wP;varying vec3 lP;uniform highp sampler3D noi;uniform highp sampler3D vol;uniform sampler2D nah;uniform vec2 vk,rs;vec3 uG=vec3(0.);float uH=0.,uSoot=0.,uR=0.;vec4 vS;${VOLQ}${FEUER_DECL}
 ${o.decl || ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${o.vor || ''}${farbe}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (o.used !== undefined ? 'roughnessFactor=clamp(roughnessFactor+uR+uSoot*.42+(texture(noi,lP*.9).g-.5)*.35,.16,1.);' : 'roughnessFactor=clamp(roughnessFactor+uR,.05,1.);') + (o.rauh || ''))
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-uSoot*.75;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.used !== undefined || o.buckel ? BUCKEL(o.buckel || '.8') : ''))
       .replace('#include <lights_fragment_begin>', `{vec3 q=volq(wP+vec3(0.,1.,0.));vS=vk.x*volin(q)>.5?textureLod(vol,q,.5):vec4(0.,0.,1.,0.);}
-${LICHT.replace(DIR, DIR + 'directLight.color*=vS.b;')}`)
+${LICHT.replace(DIR, DIR + 'directLight.color*=vS.b;')}
+${FEUER_FLAECHE}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {vec3 q=volq(wP+vec3(0.,3.,0.));float hb=vk.x*volin(q)>.5?textureLod(vol,q,2.6).g:0.;reflectedLight.directDiffuse+=material.diffuseColor*hb*hb*vk.y*vec3(36.,10.,1.7);}
 ${o.nach || ''}`);

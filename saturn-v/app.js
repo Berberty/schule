@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {Flug, flame, pitchAt, yawAt} from './physik.js';
+import {flame} from './physik.js';
+import {bahn, HOCH, ZEIT0, ZEIT1} from './zeit.js';
 import {Ton} from './ton.js';
 import {Film} from './film.js';
 import {Rauch, MARSCH, VOLQ, FILM_T0} from './rauch.js';
+import {strahl, zuendfeuer, feuerStand} from './feuer.js';
 import {GY, SUN, FOG, U, SKY, MT, einbau, himmel, gelaende} from './welt.js';
 
 const $ = i => document.getElementById(i), V3 = THREE.Vector3;
@@ -13,7 +15,6 @@ const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => 
 const ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const rnd = (a = 1, b) => b === undefined ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a);
 const phone = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const HOCH = 1.5;      // die Düsen hängen 1,5 m unter der Deckkante im Abgasschacht
 const DECK = {x0: -35.05, x1: 13.72, z: 20.57, loch: 6.86};
 const DATEI = n => new URL(n, import.meta.url).href;      // alle Daten liegen neben diesem Skript
 // Die Wege nach draußen (Impressum, Datenschutz, Logo) stehen auf der Startansicht
@@ -47,7 +48,6 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0
 Object.assign(sun.shadow.camera, {left: -115, right: 115, top: 112, bottom: -112, near: 10, far: 720});
 sun.position.copy(SUN).multiplyScalar(320).add(new V3(-8, 28, 0)); sun.target.position.set(-8, 28, 0); scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(new THREE.Color(.55, .72, 1), new THREE.Color(.34, .31, .24), .35); scene.add(hemi);
-const feuer = [0, 1, 2].map(() => { const l = new THREE.PointLight(new THREE.Color(1, .43, .12), 0, 0, 1.3); scene.add(l); return l; });
 const skyB = himmel(scene);
 gelaende(scene);
 
@@ -101,32 +101,10 @@ const mLay = fs(`uniform sampler2D a,dp;uniform vec2 rs,nf;float ld(vec2 q){floa
  s/=ws;float A=s.a,B=mix(A,smoothstep(.06,.94,A),.12);gl_FragColor=s*(A>1e-4?B/A:0.);}`, {a: {}, dp: {}, rs: {value: new THREE.Vector2()}, nf: gU.nf});
 Object.assign(mLay, PRE);
 
-// ---- Abgasstrahl der fünf F-1: Durchlaufen eines Zylinders im Raketensystem ----
+// ---- Abgasstrahl der fünf F-1 und Zündfeuer (feuer.js) ----
 const GEOM = `uniform sampler2D dep;uniform vec2 res;uniform vec2 nf;float scD(){float z=texture2D(dep,gl_FragCoord.xy/res).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}`;
-const pU = {...gU, noi: U.noi, t: {value: 0}, L: {value: 10}, pw: {value: [0, 0, 0, 0, 0]}, mp: {value: 0}, hy: {value: 0}, cl: {value: new V3()}, steps: {value: Q.steps}, fwd: {value: new V3()}, rb: {value: 12}};
-const plume = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1).translate(0, -.5, 0), new THREE.ShaderMaterial({...PRE, side: THREE.BackSide, uniforms: pU,
-  vertexShader: 'varying vec3 lp;varying vec3 vw;void main(){lp=position;vec4 q=modelMatrix*vec4(position,1.);vw=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
-  fragmentShader: `precision highp sampler3D;${GEOM}varying vec3 lp;varying vec3 vw;uniform sampler3D noi;uniform float t,L,mp,hy,rb;uniform float pw[5];uniform vec3 cl,fwd;uniform float steps;
- float jet(vec2 q,float s){float w=1.72+.13*s,d=1e3;d=min(d,length(q)-w+(1.-pw[0])*4.);const float k=3.267;d=min(d,length(q-vec2(k,-k))-w+(1.-pw[1])*4.);d=min(d,length(q-vec2(-k,-k))-w+(1.-pw[2])*4.);d=min(d,length(q-vec2(-k,k))-w+(1.-pw[3])*4.);d=min(d,length(q-vec2(k,k))-w+(1.-pw[4])*4.);return d;}
- float sat(float x){return clamp(x,0.,1.);}
- void main(){vec3 lpp=vec3(lp.x*rb,lp.y*L,lp.z*rb);vec3 rd=lpp-cl;float tl=length(rd);rd/=tl;
- // Eintritt in den Zylinder
- float A=dot(rd.xz,rd.xz),B=dot(cl.xz,rd.xz),C=dot(cl.xz,cl.xz)-rb*rb,D=B*B-A*C;float t0=0.;if(D>0.&&A>1e-6&&C>0.)t0=max(t0,(-B-sqrt(D))/A);if(cl.y>0.&&rd.y<0.)t0=max(t0,-cl.y/rd.y);if(cl.y<-L&&rd.y>0.)t0=max(t0,(-L-cl.y)/rd.y);
- float zf=dot(normalize(vw-cameraPosition),fwd);float t1=min(tl,scD()/zf);if(t1<=t0)discard;
- float dt=(t1-t0)/steps,j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))+t*7.13));vec3 acc=vec3(0.);float tr=1.;
- for(float i=0.;i<steps;i++){vec3 p=cl+rd*(t0+(i+j)*dt);float s=-p.y,wy=p.y+hy;if(wy<0.&&max(abs(p.x),abs(p.z))>6.8)continue;
-  float w=smoothstep(3.,16.,s),dj=jet(p.xz,s),R=(6.1+.050*s*(1.-.25*s/L))*mix(.4,1.,mp),dm=length(p.xz)-R;
-  float amp=mix(.25,.42*R,smoothstep(1.,45.,s)),d0=mix(dj,dm,w);if(d0-.84*amp>=.35)continue;      // sicher außerhalb des Strahls: das Rauschen gar nicht erst lesen
-  vec3 q=vec3(p.x*.050,(s-t*150.)*.0115,p.z*.050);vec2 n=texture(noi,q).rg;float n2=texture(noi,vec3(p.x*.16,(s-t*190.)*.035,p.z*.16)).g;float nn=n.x*.65+n2*.35;
-  float d=d0+(nn-.42)*amp*2.;
-  float in_=1.-smoothstep(-.9-.10*R*w,.35,d);if(in_<=0.)continue;
-  float tail=1.-smoothstep(.30*L,L,s*(.75+.6*n.y));float hot=smoothstep(.2,4.2,s+n2*1.2-.5);   // dunkler, fetter Abgasfilm direkt unter der Düse
-  float core=sat(-d/(.55*R));
-  vec3 e=mix(vec3(1.,.19,.02),vec3(1.,.46,.11),clamp(core*1.5+.25*n2,0.,1.));e=mix(e,vec3(1.,.72,.38),smoothstep(.75,1.,core)*(1.-smoothstep(10.,.5*L,s)));
-  float E=mix(.10,1.,hot)*mix(.10,1.,tail)*(9.+27.*core)*(.25+1.5*nn);float sg=in_*mix(.55,.20,smoothstep(5.,70.,s))*tail*mix(.6,1.,hot);
-  float a=1.-exp(-sg*dt);acc+=tr*a*e*E;tr*=1.-a;if(tr<.02)break;}
- gl_FragColor=vec4(acc*mp,(1.-tr)*min(1.,mp*2.));}`}));
-plume.frustumCulled = false; plume.renderOrder = 1; fxS.add(plume);
+const {m: plume, u: pU} = strahl(gU, U.noi, Q.steps), zuend = zuendfeuer(gU, U.noi), uhr = {value: 0};      // uhr: laufende Zeit für das Rauschen
+fxS.add(plume, zuend.m);
 
 // ---- Einzelne Rauch- und Dampfballen (Reifschleier, Entlüftung, Zündschlag): Bilder mit aus sechs Richtungen gebackenem Licht ----
 const MAXP = 1400, P = [];
@@ -137,7 +115,7 @@ const mkG = () => {
   for (const n of ['iA', 'iB']) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(MAXP * 4), 4).setUsage(THREE.DynamicDrawUsage));
   g.instanceCount = 0; return g;
 };
-const sU = {...gU, noi: U.noi, vol: U.vol, vk: U.vk, t: pU.t, fi2: {value: 0}, sA: {value: null}, sB: {value: null}, sL: {value: null}, sun: {value: SUN}, fp: {value: new V3()}, fi: {value: 0}, fogc: {value: FOG}, fq};
+const sU = {...gU, noi: U.noi, vol: U.vol, vk: U.vk, t: uhr, fi2: {value: 0}, sA: {value: null}, sB: {value: null}, sL: {value: null}, sun: {value: SUN}, fp: {value: new V3()}, fi: {value: 0}, fogc: {value: FOG}, fq};
 const sM = new THREE.ShaderMaterial({...PRE, uniforms: sU, vertexShader: `attribute vec4 iA,iB;varying vec3 wq;varying vec2 sh;uniform float fi2;varying vec2 uvv,qq;varying vec4 B;varying float tc,vz,sz;varying vec3 l1,l2,f1,f2;uniform vec3 sun,fp;uniform float fi;uniform highp sampler3D vol;uniform vec2 vk;${VOLQ}
  void ax(vec3 w,mat3 b,out vec3 p,out vec3 m){vec3 l=vec3(dot(w,b[0]),dot(w,b[1]),-dot(w,b[2]));vec3 q=l*l;p=q*step(0.,l);m=q*step(l,vec3(0.));}
  void main(){vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]),f=cross(r,u);float kk=floor(iB.y),c=cos(iB.x),s=sin(iB.x);vec3 R=r*c+u*s,Uu=u*c-r*s;mat3 b=mat3(R,Uu,f);
@@ -290,7 +268,9 @@ const arrow = c => {
 const AK = 1.5, aT = arrow(new THREE.Color(3, .75, .08)), aG = arrow(new THREE.Color(1.6, 1.6, 1.6)), aR = arrow(new THREE.Color(.12, .9, 2.6));
 
 // ---- Zustand ----
-let loop = true, F = new Flug(), run = false, speed = .1, camI = 0, auto = true, vec = false, simClock = 0, began = false, last = 0;
+// F ist der Flugzustand zur Zeit F.t. Alles im Bild folgt aus F.t (und simClock = F.t + 20 für Rauschen und Flackern), nichts wird von
+// Bild zu Bild weitergezählt: Nur so lässt sich die Zeit mit dem Regler vor- und zurückstellen (zeit, springe).
+let loop = true, F = bahn.bei(bahn.T0), run = false, speed = .1, camI = 0, auto = true, vec = false, simClock = 0, began = false, last = 0;
 const ton = new Ton(), rocket = new THREE.Group(), parts = {};
 const F1 = [0, 1, 2, 3, 4].map(i => ({fein: [], grob: [], nah: null, d: 0, p: new V3(i ? 4.62 * Math.cos((i - .5) * Math.PI / 2) : 0, 2.2, i ? -4.62 * Math.sin((i - .5) * Math.PI / 2) : 0)})), STUMM = new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false});
 scene.add(rocket);
@@ -365,41 +345,38 @@ function grab() {
 const EVT = [[-20, 'Interne Stromversorgung, Tanks unter Druck'], [-16.2, 'Schwenkarm 2 fährt zurück'], [-8.9, 'Startsequenz der Triebwerke'], [-6.4, 'Zündung: Mitteltriebwerk'], [-6.1, 'Zündung: Außentriebwerke, paarweise'], [-5, 'Der Eispanzer reißt von den Tanks'], [-3.2, 'Schub steigt, Haltearme halten'], [-1.6, 'Alle Triebwerke mit vollem Schub'], [.3, 'Haltearme frei'], [1.0, 'Abheben'], [2.5, 'Ausweichen vom Turm'], [12, 'Turm passiert'], [14, 'Neigung nach Osten'], [28, 'Leichter und schneller: Treibstoff verbrennt'], [70, 'Ende der Simulation, die Stufe brennt noch 92 s']];
 const de = (x, n = 1) => x.toFixed(n).replace('.', ',').replace('-', '−');
 
-function reset() {
-  F = new Flug(); simClock = 0; RA.leer(); hist.length = 0; due.length = 0; kick = 0;
+// Alles auf die Zeit t stellen
+function zeit(t) {
+  bahn.bei(t, F); simClock = t - bahn.T0; pose();
+  U.rs.value.y = ss(-6.2, 4, t) * (.35 + .65 * (flame(0, t) + flame(1, t) + flame(2, t) + flame(3, t) + flame(4, t)) / 5);
+}
+// Sprung auf eine beliebige Zeit, vorwärts oder rückwärts
+function springe(t) {
+  zeit(t); kick = 0; for (const q of ['x', 'y', 'z']) J[q].p = J[q].v = 0;
+  sprung = schatten = true; M.ruhe = Math.max(M.ruhe, .4); M.aus = 3;
   for (const p of P) p.on = 0;
   for (const i of I) i.on = 0;
-  for (const c of CELL) c.st = 0;
-  flockenLeer(); emA.fill(0); U.rs.value.y = 0; ren.shadowMap.needsUpdate = true;
+  for (const c of CELL) c.st = t >= c.T ? 1 : 0;
+  flockenLeer(); emA.fill(0);
 }
-const again = () => { reset(); while (F.t < -8) F.step(1 / 120); pose(); camera.cut = true; fr.snap = true; M.ruhe = Math.max(M.ruhe, .4); M.aus = 3; };
-const hist = [], due = [], emA = new Float64Array(12);
+const again = () => { RA.leer(); springe(ZEIT0); camera.cut = true; fr.snap = true; };
+let sprung = false, schatten = true;      // Bild ist gesprungen; Schatten müssen neu gerechnet werden
+const emA = new Float64Array(12);
 const HITS = [[-6.4, 'boom', 1.5, 1], [-6.1, 'boom', 1.6, .92], [-5.85, 'boom', 1.8, .85], [-4.7, 'boom', 1.3, .7], [.3, 'clang', 1.2, 1], [.36, 'boom', 1.7, .75], [.75, 'clang', 1, .8], [3.2, 'clang', .8, .7], [3.35, 'clang', .7, .62]];
 const tick = (i, rate, dt) => { emA[i] += rate * dt; const n = emA[i] | 0; emA[i] -= n; return n; };
 const fp = new V3(), ax = new V3();
 
 // ---- Ein Zeitschritt der ganzen Szene ----
 function sim(dt) {
-  const n = Math.max(1, Math.ceil(dt * 120)), tb = F.t;
-  for (let i = 0; i < n; i++) F.step(dt / n);
-  const t = F.t;
-  // Schläge: der Schall läuft mit 340 m/s zur Kamera
-  for (const [a, k, v, r] of HITS) if (tb < a && t >= a) {
-    const d = dist / 340 / speed, nr = Math.pow(Math.min(1, 120 / dist), .5);
-    if (run) ton.event(k, d, v * nr, r * Math.pow(speed, .45));
-    due.push([a + dist / 340, k === 'boom' ? v : .5 * v]);
+  const tb = F.t, t = Math.min(ZEIT1, tb + dt);
+  zeit(t); if (F.h < 140) schatten = true;
+  // Schläge: der Schall läuft mit 340 m/s zur Kamera, Ton und Stoß kommen entsprechend später an
+  for (const [a, k, v, r] of HITS) {
+    if (run && tb < a && t >= a) ton.event(k, dist / 340 / speed, v * Math.pow(Math.min(1, 120 / dist), .5), r * Math.pow(speed, .45));
+    const an = a + dist / 340; if (tb < an && t >= an) kick += k === 'boom' ? v : .5 * v;
   }
-  for (let i = due.length - 1; i >= 0; i--) if (t >= due[i][0]) { kick += due[i][1]; due.splice(i, 1); }
-  simClock += dt; hist.push([t, F.throttle]); if (hist.length > 4000) hist.shift();
-  pose();
   const h = F.h, p = F.throttle, rp = rocket.position, k = Q.cap / 1200;
   const fm = (flame(0, t) + flame(1, t) + flame(2, t) + flame(3, t) + flame(4, t)) / 5;
-  U.rs.value.y = Math.max(U.rs.value.y, ss(-6.2, 4, t) * (.35 + .65 * fm));
-  // Zündschlag: Feuerbälle und fetter Rauch schlagen um die Düsen hoch
-  for (let i = tick(0, 70 * k * ss(-6.35, -5.8, t) * (1 - ss(-4.4, -3.0, t)), dt); i > 0; i--) {
-    const a = rnd(3.14), r = rnd(4.5, 6.6);
-    emit({x: Math.cos(a) * r, y: -1, z: Math.sin(a) * r, vx: Math.cos(a) * rnd(4, 20), vy: rnd(6, 22), vz: Math.sin(a) * rnd(4, 20), s: rnd(1.2, 2.6), g: rnd(6, 12), smax: rnd(6, 12), L: rnd(.5, 1.3), h: rnd(.9, 1.7), hc: 1.3, c: rnd(.02, .2), o: .75, dr: 1.6, b: 9, vr: rnd(2)});
-  }
   // Reif platzt in Schleiern von den Tanks
   if (t > -6.3 && h < 400) for (let i = tick(1, 70 * k * p * (1 - .6 * ss(2, 8, t)), dt); i > 0; i--) {
     const a = rnd(3.14), z = Math.random() < .65 ? rnd(25, 39) : rnd(48, 63);
@@ -484,8 +461,7 @@ function sim(dt) {
 // ---- Stellung von Rakete, Turm, Armen ----
 const achse = new V3();
 function pose() {
-  const t = F.t, th = pitchAt(t) * (t > 13 ? 1 : 0), ya = yawAt(t);
-  rocket.position.set(F.x, F.h - HOCH, -F.e); rocket.rotation.set(-th, 0, -ya);
+  const t = F.t; bahn.lage(t, rocket.position, rocket.rotation, F);
   ax.set(0, 1, 0).applyEuler(rocket.rotation); rocket.updateMatrixWorld(true); U.rI.value.copy(rocket.matrixWorld).invert();
   // der Turm zittert im Schalldruck
   const T = parts.tower, z = F.throttle * (1 - ss(60, 260, F.h)), n = simClock;
@@ -502,7 +478,7 @@ function pose() {
 }
 
 // ---- Kamera ----
-const thrAt = t => { for (let i = hist.length - 1; i >= 0; i--) if (hist[i][0] <= t) return hist[i][1]; return 0; };
+const tempo = () => Math.hypot(F.v, F.vx, F.ve);
 const eye = new V3(), tgt = new V3(), tmp = new V3();
 let shakeN = 0, dist = 100, exNow = 1, beben = !calm, kick = 0, rawDt = .016;
 const J = {x: {p: 0, v: 0}, y: {p: 0, v: 0}, z: {p: 0, v: 0}}, mv = new THREE.Vector2(), mvl = new THREE.Vector2();
@@ -548,7 +524,7 @@ function camera(dt) {
   cam.fov = Math.min(100, f);
   // Schall läuft mit 340 m/s: Erschütterung und Ton kommen verspätet an
   fp.copy(rp).addScaledVector(ax, -20); dist = c.ride ? 45 : Math.max(10, eye.distanceTo(fp));
-  const pd = thrAt(F.t - dist / 340) * (c.ride ? 1 - ss(290, 345, F.speed()) : 1); camera.p = pd;
+  const pd = bahn.schub(F.t - dist / 340) * (c.ride ? 1 - ss(290, 345, tempo()) : 1); camera.p = pd;
   const A = (beben ? 1 : .06) * sh * Math.pow(pd, .8) * Math.pow(Math.min(1, 70 / dist), .18) * (c.ride ? 1 : 1 - ss(400, 2500, h) * .75); camera.A = A;
   // Stöße: unregelmäßige Schläge auf ein gedämpftes Feder-System, dazu Zittern
   if (run && dt > 0) {
@@ -566,11 +542,11 @@ function camera(dt) {
   cam.rotateX(rx * fz); cam.rotateY(ry * fz); cam.rotateZ(rz);
   const near1 = c.track || i === 6 || c.free ? 1 : .55;
   cam.position.x += w(71, 127, 4) * A * .09 * near1; cam.position.y += w(89, 139, 5) * A * .13 * near1 + J.x.p * .2; cam.fov *= 1 + w(47, 79, 6) * A * .018;
-  mv.set(ry * fz - mvl.x, -(rx * fz - mvl.y)); mvl.set(ry * fz, rx * fz); mv.multiplyScalar(-1 / (cam.fov / 57.3)); mv.multiplyScalar(Math.min(1, .008 / Math.max(.004, rawDt))); if (mv.length() > .026) mv.setLength(.026);
+  mv.set(ry * fz - mvl.x, -(rx * fz - mvl.y)); mvl.set(ry * fz, rx * fz); mv.multiplyScalar(-1 / (cam.fov / 57.3)); mv.multiplyScalar(Math.min(1, .008 / Math.max(.004, rawDt))); if (mv.length() > .026) mv.setLength(.026); if (sprung) mv.set(0, 0);
   cam.near = c.nah || (c.track ? 20 : i === 6 || (c.free && fr.d > 150) ? 3 : .5); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   const fm = (flame(0, F.t) + flame(1, F.t) + flame(2, F.t) + flame(3, F.t) + flame(4, F.t)) / 5;
   const ziel = mix(1.02, (i === 4 || i === 5) ? c.ex * (1 - .5 * ss(20, 70, h) * (1 - ss(150, 400, h) * .7)) : ex, ss(.02, .6, Math.max(F.throttle, fm)));
-  exNow = camera.cut ? ziel : mix(exNow, ziel, 1 - Math.exp(-dt * 2.2)); camera.cut = false;
+  exNow = camera.cut || sprung ? ziel : mix(exNow, ziel, 1 - Math.exp(-dt * 2.2)); camera.cut = sprung = false;      // bei Schnitt und Sprung sofort auf den Zielwert
 }
 
 // Feines Triebwerksmodell nur zeigen, wenn ein Meter dort genug Bildpunkte füllt; auf Telefonen höchstens die drei nächsten
@@ -587,22 +563,27 @@ function feinheit() {
 }
 
 // ---- Ein Bild ----
+// Maße des Abgasstrahls zur Zeit t: Länge L, Radien des Kegels, Feuer auf dem Deck, Lauf der Wirbel (n = laufende Zeit, Weg je Sekunde mal Feinheit)
+function strahlStand(L, fm, h, y) {
+  const u = pU, wt = 1 + .6 * ss(2500, 8000, h), n = simClock;
+  u.L.value = L; u.wt.value = wt; u.mp.value = fm; u.hy.value = h > 260 ? 1e5 : y; u.steps.value = Q.steps;
+  u.sp.value = 3 * ss(1, 6, h) * (1 - ss(45, 110, h)); u.r0.value = 7.4 * wt + u.sp.value; u.r1.value = (9.5 + L * .115) * wt + u.sp.value;
+  u.ph.value.set(n * 330 * .018 % 1, n * 170 * .0165 % 1, n * 260 * .06 % 1, n * 190 * .034 % 1);
+}
 const vA = new V3(), vB = new V3(), ord = [], M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), S3 = new V3();
 function draw() {
   const t = F.t, h = F.h, p = F.throttle || 0, rp = rocket.position;
   const fm = cl([0, 1, 2, 3, 4].reduce((a, i) => a + flame(i, t), 0) / 5), fk = 1 + .16 * Math.sin(simClock * 57) + .12 * Math.sin(simClock * 91 + 2) + .10 * Math.sin(simClock * 23);
-  // Feuerlicht
-  feuer[0].position.copy(rp).addScaledVector(ax, -Math.min(24, 5 + h * .4)); feuer[0].position.y = Math.max(h < 30 ? .9 : 2, feuer[0].position.y); feuer[0].intensity = fm * (h < 25 ? 620 : 2600) * fk;
-  for (const i of [1, 2]) { feuer[i].position.set((i === 1 ? 1 : -1) * 46, -17, 0); feuer[i].intensity = fm * 1500 * fk * (1 - ss(50, 190, h)); }
   U.it.value = t; U.cr.value = ss(-6.4, -5, t); U.rs.value.x = mix(.33, 1, ss(-6, 7, t));
   skyB.position.copy(cam.position); skyB.material.uniforms.alt.value = ss(1500, 9000, cam.position.y); scene.fog.density = .000085 * (CAMS[camera.i].dunst || 1) * (1 - .6 * ss(500, 6000, cam.position.y)); fq.value = scene.fog.density ** 2;
   // Abgasstrahl
   const L = mix(14, h < 4 ? 34 : Math.min(230, 34 + h * 1.5), fm) * (1 + .35 * ss(3000, 8000, h));
-  pU.L.value = L; pU.rb.value = (8 + L * .075) * (1 + .6 * ss(2500, 8000, h)); pU.t.value = simClock % 600; pU.mp.value = fm; pU.hy.value = h > 210 ? 1e5 : rp.y; pU.pw.value = [0, 1, 2, 3, 4].map(i => flame(i, t)); pU.steps.value = Q.steps; U.pw.value = pU.pw.value; U.gt.value = pU.t.value;
-  plume.visible = fm > .01; plume.matrixAutoUpdate = false; plume.matrix.copy(rocket.matrixWorld).multiply(M4.makeScale(pU.rb.value, L, pU.rb.value)); plume.matrixWorldNeedsUpdate = true;
-  vA.copy(cam.position); pU.cl.value.copy(rocket.worldToLocal(vA)); cam.getWorldDirection(pU.fwd.value);
+  uhr.value = U.gt.value = simClock % 600; U.pw.value = pU.pw.value = [0, 1, 2, 3, 4].map(i => flame(i, t));
+  strahlStand(L, fm, h, rp.y); feuerStand({t, h, L, fm, fk, rp, ax});
+  plume.visible = fm > .01; plume.matrix.copy(rocket.matrixWorld); plume.matrixWorldNeedsUpdate = true;
+  vA.copy(cam.position); pU.cl.value.copy(rocket.worldToLocal(vA)); cam.getWorldDirection(pU.fwd.value); zuend.stand(t, simClock, pU.fwd.value, Q.steps, 1 - ss(22, 50, vA.length()));
   // Rauchvolumen auf den Stand der Zeit bringen
-  if (film && (run || draw.n < 3)) RA.update(t, film);
+  if (film) RA.update(t, film);
   U.vk.value.set(RA.any ? 1 : 0, 1);
   // Einzelne Ballen sortieren: hinter und vor der Rakete
   const fw = pU.fwd.value, cp = cam.position; ord.length = 0;
@@ -634,7 +615,7 @@ function draw() {
   lab('lT', aT, AK * F.T / 1e6); lab('lG', aG, -AK * F.W / 1e6 + 4); lab('lR', aR, AK * F.m * F.a / 2e6);
   // Szene
   draw.n = (draw.n || 0) + 1;
-  if (run || draw.n < 4) { if (h < 140 || draw.n < 4) ren.shadowMap.needsUpdate = draw.n % Q.sch === 0 || draw.n < 4; }
+  if (draw.n < 4 || (schatten && draw.n % Q.sch === 0)) { ren.shadowMap.needsUpdate = true; schatten = false; }
   feinheit(); ren.setRenderTarget(R0); ren.clear(); ren.render(scene, cam);
   gU.dep.value = R0.depthTexture; gU.res.value.set(R1.width, R1.height); gU.nf.value.set(cam.near, cam.far);
   const pass = (m, o) => { fsM.material = m; ren.setRenderTarget(o); ren.render(fsS, fsC); };
@@ -676,7 +657,7 @@ function hud() {
   const t = F.t;
   put('clock', 'T' + (t < 0 ? '−' : '+') + de(Math.abs(t)));
   let e = ''; for (const [a, s] of EVT) if (t >= a) e = s; put('ev', e);
-  put('dh', F.h < 1000 ? Math.round(F.h) + ' m' : de(F.h / 1000, 1) + ' km'); put('dv', Math.round(F.speed() * 3.6) + ' km/h'); put('da', de(F.free ? F.a : 0) + ' m/s²');
+  put('dh', F.h < 1000 ? Math.round(F.h) + ' m' : de(F.h / 1000, 1) + ' km'); put('dv', Math.round(tempo() * 3.6) + ' km/h'); put('da', de(F.free ? F.a : 0) + ' m/s²');
   const hp = camera.p || 0;
   put('ds', hp > .01 ? '≈ ' + Math.round(Math.min(172, 204 + 10 * Math.log10(hp) - 10 * Math.log10(2 * Math.PI * dist * dist))) + ' dB hier' : '');
   const T = F.T / 1e6, Wt = (F.W || F.m * 9.81) / 1e6, hold = F.hold > 1e4, x = (hold ? F.hold : F.free ? Math.abs(F.m * F.a) : F.support) / 1e6;
@@ -693,7 +674,7 @@ const pick = i => { auto = i === 0; camI = i || 6; CAMS.forEach((_, j) => press(
 CAMS.forEach((_, i) => $('c' + i).onclick = () => pick(i));
 [[1, 1], [2, .25], [3, .1]].forEach(([i, v]) => $('s' + i).onclick = () => { speed = v; [1, 2, 3].forEach(j => press($('s' + j), j === i)); });
 const setRun = v => { run = v; $('play').textContent = v ? 'Pause' : 'Weiter'; };
-$('play').onclick = () => { if (F.t > 70) again(); setRun(!run); };
+$('play').onclick = () => { if (F.t >= ZEIT1) again(); setRun(!run); };
 $('again').onclick = () => { again(); setRun(true); };
 $('loop').onclick = () => { loop = !loop; press($('loop'), loop); };
 $('vec').onclick = () => { vec = !vec; press($('vec'), vec); if (vec && ![6, 7, 11].includes(camera.i)) pick(6); };
@@ -807,7 +788,11 @@ function frame(now) {
   const raw = (now - last) / 1000; last = now;
   const t0 = performance.now();
   const dt = Math.min(.06, Math.max(0, raw)); rawDt = dt;
-  if (run) { sim(dt * speed); if (loop && F.t > 11) again(); else if (F.t > 70) { setRun(false); $('play').textContent = 'Ende'; } }
+  if (run) {
+    const vor = F.t; sim(dt * speed);
+    // Die Schleife beginnt bei T+11 s von vorn. Wer weiter vorgezogen hat, sieht den Flug bis zum Ende.
+    if (loop && (vor <= 11 && F.t > 11 || F.t >= ZEIT1)) again(); else if (F.t >= ZEIT1) { setRun(false); $('play').textContent = 'Ende'; }
+  }
   else if (!began) simClock += dt;
   camera(dt * speed); draw(); if (began) hud(); rumble(now); ton.set(camera.p || 0, dist, speed, run);
   regeln(raw, performance.now() - t0);
@@ -856,7 +841,7 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
     // Rauchfilm
     film = await Film.oeffnen(await filmBlob.arrayBuffer());
     await RA.eichen(film);
-    size(); pose(); sim(1e-3); reset(); pose(); camera(0);
+    size(); pose(); sim(1e-3); springe(bahn.T0); camera(0);
     // Shader vorab übersetzen, damit der Start nicht ruckt (höchstens 10 s warten)
     $('go').textContent = 'Bereitet vor …';
     await Promise.race([Promise.all([ren.compileAsync(scene, cam), ren.compileAsync(fxS, cam)]).catch(() => {}), new Promise(r => setTimeout(r, 10000))]);
