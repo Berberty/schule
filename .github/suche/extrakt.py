@@ -51,6 +51,7 @@ BUCHST = re.compile(r'[^\W\d_]{3,}')
 
 UNTER1 = re.compile(r"\(\s*(?:\d+\s*,\s*)?'(?:[^'\\]|\\.)*'\s*,\s*'((?:[^'\\]|\\.)*)'")
 UNTER2 = re.compile(r"\bsub\s*:\s*'((?:[^'\\]|\\.)*)'")
+KUERZEL = re.compile(r'^[A-Z][a-z]?\d+(?:/\d+)?(?: (SG|WWG|eA|gA))?(?: \d+(?:\.\d+)*(?:(?:,| und| bis) \d+(?:\.\d+)*)*)?(?:\s*·\s*|$)')   # »C9 SG 3«, »G12 eA 4«, »M1/2 1.1 und 1.2«, »F12/13 · Kultur«
 RESTE = re.compile(r'[\w:\-]+\s*=\s*"[^"]*"?|\b(?:stroke|fill|font|display|width|height|opacity|margin|padding|color|background|transform|text|letter|max|min|flex|grid|border|position|top|left)(?:-[a-z]+)*\s*:\s*[^;\s][^;]*;?(?=\s*$|\s*[a-z\-]+\s*:)')
 TECH = set('''middle none dim hidden canvas num multi tile start end auto left right center top bottom button click change input keydown keyup
 pointerdown pointermove pointerup touchstart true false null undefined string number object function block flex grid inline absolute relative
@@ -291,7 +292,9 @@ def seite(name, roh, nur_karten=False, lies_datei=None):
         for f in SKRIPTDATEI.findall(s):
             t = lies_datei(f)
             if t: skripte.append(t)
-    js = '\n;\n'.join(skripte); art = aus['art'] = adressart(name, js); aus['kurs'] = bool(KURS.search(js))
+    js = '\n;\n'.join(skripte)
+    for m in re.finditer(r"\bconst ([A-Z]{3,}) = [^;'\"\n]{1,60} \? '([^'\n]{1,30})' : '([^'\n]{1,30})';", js): js = js.replace('${' + m.group(1) + '}', m.group(3))   # ${SPRN} -> Python
+    art = aus['art'] = adressart(name, js); aus['kurs'] = bool(KURS.search(js))
     if art == 'id':                                                       # Experimente, die als Abschnitt im HTML stehen
         reste = []; p = 0
         for m in ABSCHNITT.finditer(dom):
@@ -338,6 +341,7 @@ def skripttexte(js, name, art, einheiten, texte):
             m = UNTER1.match(js, o) or UNTER2.search(js, o, min(e, o + 500))
             u = sauber(entschluesselt(m.group(1))) if m else ''
             u = re.sub(r'^(?:Station|Kapitel|Teil)\s*\d+\s*(?:·\s*|$)', '', u)
+            u = KUERZEL.sub(lambda m: 'eA-Kurs' if m.group(1) == 'eA' else '', u)
             if u and MARK not in u and not re.fullmatch(r'[A-Za-z]{1,3}\d*(?: ?\d+(?:[.,]\d+)*)?(?: ?[·,].*)?', u): einheiten[-1].append(u)
     if art == 'raum':
         raeume, weitere, unbenutzt = lies_rundgang(Quelle(js, strs, obj)); fremd += unbenutzt
@@ -434,6 +438,8 @@ est sunt esse erat erant fuit non sed atque neque nec enim autem etiam quod quae
 daß muß mußt wußte läßt ließ laß
 nbsp http https www html com org svg img
 '''.split())
+ELEMENT = '(?:He|Li|Be|Ne|Na|Mg|Al|Si|Cl|Ar|Ca|Ti|Cr|Mn|Fe|Co|Ni|Cu|Zn|Br|Ag|Sn|Ba|Pt|Au|Hg|Pb|[HBCNOFPSKI])'
+SUMMENFORMEL = re.compile(r'(?=.*\d)(?:' + ELEMENT + r'\d{0,2}){2,}')         # H2SO4, C6H12O6, CaCO3
 VOKAL = re.compile(r'[aeiouyäöüáàâéèêëíìîïóòôúùûœæāēīōūAEIOUYÄÖÜ]')
 ANFANG = re.compile(r'(?:^|[.!?:;·•|…' + MARK + r'])[\s„“”»«›‹"\'‚‘’(\[–—-]*$')
 KENNUNG = re.compile(r'[a-zäöüß][A-ZÄÖÜ]|(.)\1\1\1|^(.)\2\2|(.)\3\3$')     # zusammengeklebte Bezeichner, »aaaah«
@@ -448,7 +454,7 @@ _urteil = {}
 
 
 def _brauchbar(w):
-    if w in FORMEL or w in KURZ_OK: return True
+    if w in FORMEL or w in KURZ_OK or SUMMENFORMEL.fullmatch(w): return True
     if len(w) < MIN_LEN or len(w) > 45 or not w.isalpha() or KENNUNG.search(w): return False
     if not VOKAL.search(w) and not (w.isupper() and len(w) <= 5): return False
     k = w.lower()
@@ -460,7 +466,8 @@ def woerter(t):
     aus = []
     t = t.translate(TIEF)
     for m in WORTZIFFER.finditer(t):
-        w = m.group(0)
+        w = m.group(0).rstrip('¹²³⁴⁵⁶⁷⁸⁹⁰')                                   # SO₄²⁻
+        if not w: continue
         g = _urteil.get(w)
         if g is None: g = _urteil[w] = _brauchbar(w)
         if not g and len(w) <= 14 and w.isalpha() and ABKUERZUNG.search(w) and t.count(' ') > 1 and w.lower() not in STOPP:

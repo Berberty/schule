@@ -29,16 +29,16 @@ Findet eine Suche etwas nicht, weil das Wort dort nirgends steht (im Museumsraum
     {
       "museum":      { "blutbahn": ["Blutkreislauf", "Blutzirkulation"] },
       "experimente": { "museum-mitmachen-herz.html#kreislauf": ["Körperkreislauf"] },
-      "seiten":      { "bio5-mensch.html#st=7": ["Blutgefäß"], "latein7-caesar.html": ["Rubikon"] },
+      "seiten":      { "bio5-mensch.html#Atmung und Blutkreislauf": ["Blutgefäß"], "latein7-caesar.html": ["Rubikon"] },
       "gleich":      [ ["Leukozyt", "weißes Blutkörperchen"] ]
     }
 
 - `museum`: Kennung des Raums (der Teil hinter `museum.html#`)
 - `experimente`: Seite mit `#` und Kennung des Experiments
-- `seiten`: eine ganze Seite, oder mit `#st=N` ihre N-te Station (auch wenn die Seite den Sprung noch nicht kann)
+- `seiten`: eine ganze Seite, oder mit `#` und dem Titel eine ihrer Stationen. Der Titel hält, auch wenn vorne eine Station dazukommt; `#st=N` (die N-te Station) geht ebenfalls, verrutscht dann aber
 - `gleich`: Wörter, die dasselbe meinen; wer eines sucht, findet auch die anderen
 
-Gibt es einen Schlüssel nicht (mehr), meldet der Lauf eine Warnung und macht weiter.
+Gibt es einen Schlüssel nicht (mehr), etwa weil eine Station umbenannt wurde, meldet der Lauf eine Warnung und macht weiter.
 
 ## Wenn etwas nicht stimmt
 

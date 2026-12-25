@@ -44,7 +44,7 @@ main{flex:1 0 auto;display:flex;flex-direction:column}main>.w,main>.leiste{flex:
 .wahl button[aria-pressed=true]{background:var(--gold);color:var(--bg)}
 .wahl button:focus-visible{outline-offset:-5px}.wahl button[aria-pressed=true]:focus-visible{outline-color:var(--bg)}
 .wahl button:disabled{opacity:.45;cursor:default}
-.statt{margin:14px 0 0;color:var(--ink2)}.statt b{color:var(--ink);font-weight:600}
+.statt{margin:14px 0 0;color:var(--ink2);overflow-wrap:anywhere}.statt b{color:var(--ink);font-weight:600}
 .link{border:0;background:none;padding:6px 0;color:var(--gold);cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 /* Treffer */
 .spalten{display:grid;gap:22px;padding-top:18px}
@@ -149,7 +149,9 @@ const Suche = (() => {
     uber unter durch nach vor als bis wie was ist sind war wird wer wo wann warum wieso weshalb welche welcher welches wozu woher man ich du er sie es wir ihr mein meine kann hat haben
     gibt geht macht bedeutet funktioniert funktionieren entsteht entstehen heisst nicht sich so the of and to is are how what why thema aufgabe aufgaben ubung ubungen uben lernen lernseite
     erklarung erklart erklaren einfach definition zusammenfassung referat hausaufgabe hausaufgaben bitte
-    da el la le les waren wurde wurden gab ging hatte hatten lebte lebten passierte schreibt unser unsere lange noch schon viel viele`.split(/\s+/));
+    da el la le les waren wurde wurden gab ging hatte hatten lebte lebten passierte schreibt unser unsere lange noch schon viel viele zwischen unterschied unterschiede passiert`.split(/\s+/));
+  // „schulaufgabe chemie 8“: so ein Wort sagt, wofür gelernt wird, nicht was; mit einem Fach daneben zählt das Fach
+  const PRUEF = new Set('schulaufgabe schulaufgaben klassenarbeit klassenarbeiten schularbeit klausur klausuren stegreifaufgabe stegreifaufgaben extemporale extemporalen ex test tests probe proben arbeitsblatt arbeitsblatter ubungsblatt ubungsblatter ubungsaufgabe ubungsaufgaben'.split(' '));
   const ZAHL = { 3: 'drei', 4: 'vier', 5: 'fünf', 6: 'sechs', 7: 'sieben', 8: 'acht', 9: 'neun', 10: 'zehn', 12: 'zwölf' };
   const BEUGUNG = /^(e|en|n|s|es|er|em|ern|ns|se|sen|ses|nen|a|ae|i|um|us|is)$/;
 
@@ -159,7 +161,7 @@ const Suche = (() => {
     const { seiten, orte, arten, gleich } = kopf;
     // Alle Wörter aus Titeln, Stichwörtern usw. einmal nummeriert: je Suchwort wird jedes nur einmal verglichen
     const nummer = new Map(), KK = [], KD = [];
-    const f = s => teile(s).map(w => {
+    const f = s => teile(s.normalize('NFKC')).map(w => {
       const d = w.toLowerCase(); let n = nummer.get(d);
       if (n === undefined) { n = KK.length; nummer.set(d, n); KK.push(falte(w)); KD.push(d); }
       return n;
@@ -170,7 +172,7 @@ const Suche = (() => {
     }));
     const O = orte.map(([s, titel, ziel, zusatz, bild, stich]) => {
       const [hand, tafel] = (stich + '¦').split('¦');
-      return { s, titel, ziel, zusatz, bild, tTitel: f(titel), tHand: f(hand), tTafel: f(tafel), tZusatz: f(zusatz), hand: hand ? hand.split('|') : [], handF: hand ? hand.split('|').map(x => teile(x).map(falte).join(' ')) : [] };
+      return { s, titel, ziel, zusatz, bild, titelF: teile((titel || kopf.seiten[s][1]).normalize('NFKC')).map(falte).join(' '), tTitel: f(titel), tHand: f(hand), tTafel: f(tafel), tZusatz: f(zusatz), hand: hand ? hand.split('|') : [], handF: hand ? hand.split('|').map(x => teile(x.normalize('NFKC')).map(falte).join(' ')) : [] };
     });
     const erster = new Int32Array(S.length).fill(-1); O.forEach((o, i) => { if (erster[o.s] < 0) erster[o.s] = i; });
     const gl = new Map();                                       // gefaltete Form -> Gruppe
@@ -193,6 +195,7 @@ const Suche = (() => {
     }
     const ab = new Int32Array(key.length + 1); let p = 1; key.forEach((k, i) => { ab[i] = p; p += k.length + 1; }); ab[key.length] = p;
     db.W = { wort, key, stellen, ab, alles: '\n' + key.join('\n') + '\n' };
+    db.kl = new Set(); wort.forEach((x, i) => { if (/^\p{Ll}/u.test(x)) db.kl.add(key[i]); });
     db.U = new Set(w.u || []); db.V = new Set(key); for (const k of db.KK) db.V.add(k); for (const k of db.U) db.V.add(falte(k)); db.merk.clear();
   }
   // Nummern aller Wörter im Text, in denen t vorkommt (ein Durchgang durch eine lange Zeichenkette statt 60 000 Vergleiche)
@@ -207,6 +210,7 @@ const Suche = (() => {
 
   // Ein Wortteil zählt nur, wenn auch der übrige Teil ein Wort oder eine Ableitungssilbe ist: „Netz|haut“ ja, „gesc|haut“ und „Darstel|lunge|n“ nein
   const links = (V, x) => x.length > 2 && !/^(ver|vert|ges|gest|bes|sch|abs|ans|uns)$/.test(x) && (V.has(x) || V.has(x + 'e') || V.has(x + 'en') || V.has(x.replace(/[sne]$/, '')) || V.has(x.replace(/(es|en|er)$/, '')));
+  const VOR = /^(ei|ur|um|un|an|ab|be|ge|er|in|im|zu|ol|ex|bi|re|so|da)$/;
   const ABL = /^(in|innen|chen|lein|isch|lich|ung|ismus|ist|itat|heit|keit|schaft|bar|haft|los|ig|ier|iker|al|ell|or)(e|en|er|es|em|n|s)?$/;
   const rechts = (V, x) => ABL.test(x) || x.length > 2 && (V.has(x) || V.has(x.replace(/^[sne]/, '')) || V.has(x.replace(/^(es|en|er)/, '')));
 
@@ -224,13 +228,15 @@ const Suche = (() => {
       if (rest === 0) return gleich ? 1 : art.genau ? .45 : .9;
       if (t.length < 3 || /\d/.test(t)) return 0;
       const hinten = k.slice(t.length);
+      if (art.ersatz && /^(a|ae|i|um|us|is)$/.test(hinten)) return 0;         // Außerirdische sind keine „aliena“
       if (BEUGUNG.test(hinten)) return gleich ? .92 : art.genau && !/^en?$/.test(hinten) ? .45 : .72;   // Städte zu Stadt ja, Bürger zu Burg kaum
       if (art.ersatz) return 0;
       if (art.genau && art.V && !rechts(art.V, hinten)) return .18;
       return gleich ? (t.length < 4 && art.genau ? .2 : .6) : .18;
     }
     if (t.length < 4 || !gleich || art.ersatz) return 0;
-    if (i > 2 && art.V && !links(art.V, k.slice(0, i))) return .04;
+    if (i < 3 && !VOR.test(k.slice(0, i))) return 0;           // „Osmose“ hat nichts mit Mose zu tun, „COVID“ nichts mit Ovid
+    if (i > 2 && art.V && !links(art.V, k.slice(0, i))) return rest ? 0 : .04;
     if (rest === 0) return i > 2 ? .55 : .1;
     if (rest <= 2 && BEUGUNG.test(k.slice(i + t.length))) return i > 2 ? .5 : .08;
     return t.length < 5 ? 0 : .16;
@@ -302,7 +308,7 @@ const Suche = (() => {
       if (!W) continue;
       for (const j of enthaelt(W, t)) {                         // Wörter im Text der Seiten
         let q = guete(W.key[j], W.wort[j].toLowerCase(), t, od, art);
-        if (roh && q < .9) q = 0;
+        if (roh && q < .9 || q && q < .6 && W.key[j].indexOf(t) > 0 && /^\p{Ll}/u.test(W.wort[j]) && !db.kl.has(t)) q = 0;   // „wichtiger“ ist kein Tiger
         if (!q) continue; q *= gew; if (q > ganz) ganz = q;
         const kopf = q >= .9 ? 1 : q;
         for (const x of fundstellen(W.stellen[j])) {
@@ -331,6 +337,7 @@ const Suche = (() => {
     });
     const w = teile(a), wf = w.map(falte);
     if (klasse && wf.every(x => FUELL.has(x))) return { klasse, begriffe, gebunden, nackt: false, weg };     // „Klasse 8“
+    const alles = wf.join(' ');
     const leer = i => FUELL.has(wf[i]) || wf[i].length < 2, rest = wf.some((x, i) => !leer(i));
     for (let i = 0; i < w.length;) {
       let n = 0, gruppe = null;                                 // längste Gleichsetzung ab hier
@@ -347,7 +354,7 @@ const Suche = (() => {
       if (!(leer(i) && rest) && !kurz && !begriffe.some(b => b.text === w[i])) begriffe.push({ text: w[i], alts: [{ woerter: [w[i]], w: 1 }] });
       i++;
     }
-    return { klasse, begriffe, gebunden, nackt, weg };
+    return { klasse, begriffe, gebunden, nackt, weg, alles };
   }
 
   // Tippfehler: nächstes Wort im Bestand (Abstand 1, ab acht Buchstaben 2)
@@ -365,10 +372,13 @@ const Suche = (() => {
     }
     return v[b.length];
   }
+  const laut = s => s.replace(/ph/g, 'f').replace(/([tr])h/g, '$1').replace(/ck/g, 'k').replace(/y/g, 'i').replace(/(.)\1+/g, '$1');      // „fysik“, „teater“, „paralel“: klingt gleich
   function naechstes(db, o) {               // -> [Wort, Abstand]
     const t = falte(o); if (t.length < 5 || !db.W || /\d/.test(t)) return null;
     const max = t.length >= 8 ? 2 : 1; let best = null, bw = 99, bd = 9;
     const { key, wort, stellen } = db.W;
+    if (!db.laut) { db.laut = new Map(); key.forEach((k, i) => { const l = laut(k), j = db.laut.get(l); if (j === undefined || stellen[i].length > stellen[j].length) db.laut.set(l, i); }); }
+    const gl = db.laut.get(laut(t)); if (gl !== undefined && key[gl] !== t) return [wort[gl], 1];
     for (let i = 0; i < key.length; i++) {
       const k = key[i]; if (Math.abs(k.length - t.length) > max) continue;
       const d = abstand(t, k, max); if (d > max || d === 2 && k[0] !== t[0]) continue;                  // „Hologramm“ ist kein Tippfehler für „Kilogramm“
@@ -394,12 +404,12 @@ const Suche = (() => {
   const groesster = L => { let m = 0; for (let i = 0; i < L.length; i++) if (L[i] > m) m = L[i]; return m; };
 
   // locker = true: auch Orte, die nur einen kleinen Teil der Anfrage enthalten (wenn es sonst gar nichts gäbe)
-  function lauf(db, { klasse, begriffe }, nurSo, locker) {
+  function lauf(db, { klasse, begriffe, alles: getippt }, nurSo, locker) {
     const { S, O, erster } = db;
     let treffer = begriffe.map(b => {
       let r = begriff(db, b.statt ? [{ woerter: [b.statt.toLowerCase()], w: 1 }] : b.teile ? [{ woerter: b.teile, w: .8 }] : b.alts);
       if (b.statt || b.teile) return r;
-      if (!nurSo && db.W && r.ganz < .5 && !db.U.has(falte(b.text)) && groesster(r.wert) <= 25) {
+      if (!nurSo && db.W && r.ganz < .5 && !db.U.has(falte(b.text)) && b.alts.length < 2 && groesster(r.wert) <= 25) {
         const n = naechstes(db, b.text), zt = !n || n[1] > 1 ? zerteilt(db, b.text) : null;
         if (zt) { const r3 = begriff(db, [{ woerter: zt, w: .8 }]); if (groesster(r3.wert) > 12) { b.teile = zt; return r3; } }
         if (n) { const r2 = begriff(db, [{ woerter: [n[0].toLowerCase()], w: 1 }]); if (groesster(r2.wert) > 12) { r = r2; b.statt = n[0]; } }
@@ -415,9 +425,11 @@ const Suche = (() => {
     const passt = s => !klasse || s.bereich === 'M' || (!s.kmin && nB > 0) || (s.kmin && s.kmin <= klasse && klasse <= s.kmax);
     const eng = s => !klasse ? 1 : s.kmin === klasse && s.kmax === klasse ? 1.15 : s.kmax - s.kmin > 3 ? .6 : 1;
     // Im Museum stehen keine Fachnamen: „bio 8 auge“ sucht dort nur nach „auge“
-    const nurFach = begriffe.map(b => !!FACH[falte(b.text)] || falte(b.text) === 'museum'), mitFach = nurFach.some(x => x) && nurFach.some(x => !x);
+    const nurFach = begriffe.map(b => !!FACH[falte(b.statt || b.text)] || falte(b.text) === 'museum'), mitFach = nurFach.some(x => x) && nurFach.some(x => !x);
     const alleM = mitFach ? gew.reduce((a, x, b) => a + (nurFach[b] ? 0 : x), 0) : alle, nM = mitFach ? nurFach.filter(x => !x).length : nB;
     const ganzF = begriffe.map(b => falte(b.statt || b.text)).join(' ');
+    // „a-Deklination“, „y und en“, „ER-Diagramm“: ein Stichwort von Hand ist genau die Eingabe, von der oben Buchstaben und Füllwörter weggefallen sind
+    const handF = nB && getippt && getippt !== begriffe.map(b => falte(b.text)).join(' ') ? getippt : null;
     const museum = [], schule = [], nS = new Array(S.length);
     const fehlt = i => begriffe.filter((b, n) => !treffer[n].wert[i] && !(nurFach[n] && S[O[i].s].bereich === 'M') && !db.U.has(falte(b.text))).map(b => b.text);
     for (let i = 0; i < O.length; i++) {
@@ -429,31 +441,36 @@ const Suche = (() => {
       if (!g || g < soll * all) continue;
       const voll = g > .995 * all; if (!voll) p *= .85 * g / all;
       if (voll && t === nn && (o.titel ? o.tTitel.length : s.tName.length) <= nn + 1) p *= 1.12;      // Titel ist fast genau die Anfrage
+      if (nB > 1 && o.titelF === getippt) p *= 1.3;               // „physik kompass“: genau so heißt es
       if (M) {
         const h = voll ? o.handF.indexOf(ganzF) : -1; if (h >= 0) p += nn * Math.max(3, 9 - h * .5);    // ein Stichwort ist genau die Anfrage, das erste zählt am meisten
         if (s.datei !== 'museum.html' || o.titel) museum.push({ i, p: p * (o.bild ? 1.08 : .96), voll }); continue; }
+      if (handF && o.handF.includes(handF)) { p *= 1.6; st.hand = true; }
       if (voll) st.n++; if (p > st.p) { st.p = p; st.ort = i; st.voll = voll; }
       if (o.titel && voll) {                                    // Station, die selbst davon handelt (nicht nur ihre Seite)
         let e = 0; for (const r of treffer) e += r.eigen[i]; if (e > st.eigen) { st.eigen = e; st.station = i; }
       }
     }
+    const gef = mitFach ? begriffe.map(b => FACH[falte(b.text)]).filter(x => x) : [];      // „präpositionen englisch“: Seiten anderer Fächer erst danach
     // Nur ein Fach (und vielleicht eine Klasse) getippt: Fachseite und Klassenseiten zuerst, in der Reihenfolge der Jahrgangsstufen
     const listen = [];                                          // Übersichten aller Themen: nur mit passendem Titel oder Stichwort, sonst als Notnagel
-    const faecher = nB && begriffe.every(b => FACH[falte(b.text)]) ? begriffe.map(b => FACH[falte(b.text)]) : null;
+    const faecher = nB && begriffe.every(b => FACH[falte(b.statt || b.text)] || PRUEF.has(falte(b.text))) && begriffe.some(b => FACH[falte(b.statt || b.text)]) ? begriffe.map(b => FACH[falte(b.statt || b.text)]) : null;
+    const geprueft = faecher && begriffe.some(b => PRUEF.has(falte(b.text)));
     nS.forEach((st, k) => {
       const s = S[k]; if (s.bereich === 'M') return;
       if (faecher && s.kurz.length === 1 && faecher.includes(s.kurz[0])) {
         const v = s.art === 'Fachseite' ? (klasse ? 280 : 400) : s.art === 'Klassenseite' ? 400 - (klasse ? 0 : 5 * (s.kmin || 1)) - (s.etikett.length > s.name.length + 4 ? 1 : 0) : 0;
         if (v) { schule.push({ i: erster[k], p: v, voll: true }); return; }
       }
-      let { p, ort: i, voll } = st;
+      if (geprueft && s.art === 'Schulaufgabentrainer' && s.kurz.some(x => faecher.includes(x))) { schule.push({ i: erster[k], p: klasse ? 390 : 399, voll: true }); return; }   // „schulaufgabe mathe 8“: gleich hinter der Klasse
+      let { p, ort: i, voll } = st; if (faecher && st.hand) p = 450;      // „Deutsch lernen“: von Hand bei DaZ eingetragen
       if (!voll && nB > 1) {                                    // alle Wörter auf der Seite, aber an verschiedenen Stellen
         let q = 0; for (let b = 0; b < nB; b++) { if (!st.max[b]) { q = 0; break; } q += st.max[b] * gew[b]; }
         if (q) { voll = true; if (q * .55 > p) p = q * .55; if (i < 0) i = erster[k]; }
       }
-      if (i === erster[k] && st.station >= 0 && st.eigen >= 27 * nB && !treffer.every(r => r.titel[i])) i = st.station;
+      if (i === erster[k] && st.station >= 0 && st.eigen >= 27 * nB && !st.hand && !treffer.every(r => r.titel[i])) i = st.station;
       const ziel = s.art === 'Übersicht' && !treffer.every(r => r.titel[erster[k]]) && !treffer.every(r => r.wert[erster[k]] >= 70) ? listen : schule;
-      if (p) ziel.push({ i, p: (p + Math.min(14, 3 * Math.max(0, st.n - 1))) * (s.art === 'Klassenseite' && O[i].titel ? 1 : s.faktor) * eng(s), voll });
+      if (p) ziel.push({ i, p: (p + Math.min(14, 3 * Math.max(0, st.n - 1))) * (s.art === 'Klassenseite' && O[i].titel ? 1 : s.faktor) * eng(s) * (gef.length && s.kurz.length && !gef.some(x => s.kurz.includes(x)) ? .5 : 1), voll });
     });
     if (!schule.length && !museum.length) schule.push(...listen);
     const fertig = l => l.map(x => {
@@ -468,7 +485,11 @@ const Suche = (() => {
   // Eine bloße Zahl am Ende („bruch 6“, „apollo 11“) gilt als Klasse, außer es gibt ohne sie viel bessere Treffer
   function suchen(db, anfrage, nurSo) {
     const z = zerlegen(db, anfrage); if (!z.begriffe.length && !z.klasse) return NICHTS();
-    const r = suche(db, anfrage, z, nurSo, false); if (!z.nackt || !z.begriffe.length || z.begriffe.every(b => FACH[falte(b.text)])) return r;
+    const r = suche(db, anfrage, z, nurSo, false);
+    if (z.klasse && z.begriffe.length && !r.schule.some(x => x.voll)) {      // in dieser Klasse steht es nicht: lieber eine andere Klasse als ein anderes Fach
+      const o = suche(db, anfrage, zerlegen(db, anfrage), nurSo, true); if (o.schule.some(x => x.voll)) return o;
+    }
+    if (!z.nackt || !z.begriffe.length || z.begriffe.every(b => FACH[falte(b.text)])) return r;
     const frei = suche(db, anfrage, zerlegen(db, anfrage), nurSo, true), oben = l => l.length ? l[0].punkte : 0;
     return oben(frei.schule) > 1.8 * oben(r.schule) ? frei : r;
   }
@@ -503,6 +524,7 @@ const Suche = (() => {
   'use strict';
   const $ = id => document.getElementById(id), q = $('q');
   const BEISPIELE = ['Blutkreislauf', 'Bruch', 'Römer', 'Vulkan', 'Konjunktiv', 'Raumstation'];
+  const STUMM = /^(Natur und Technik|NT)$/;                     // danach darf gesucht werden, auf der Seite steht es nie (Norbert: „Physik“, „Biologie“, „Informatik“)
   const KURZ = 3, BREIT = 6, SCHUB = 30;
   const KOLBEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6.5L4.8 18.4A1.8 1.8 0 0 0 6.4 21h11.2a1.8 1.8 0 0 0 1.6-2.6L14 9.5V3"/><path d="M7.6 14.5h8.8"/></svg>';
   let db = null, wo = 'alles', mehr = { schule: 0, museum: 0 }, letzte = null, raum = '', vonMuseum = false;
@@ -520,7 +542,7 @@ const Suche = (() => {
     kaputt = fehlt = false; geduld = true; zeigen();
     const w = holen('suche-woerter.json', neu, 90).catch(() => null);
     let kopf;
-    try { kopf = await holen('suche-orte.json', neu, 25); db = Suche.laden(kopf); } catch (e) { db = null; kaputt = true; zeigen(); return; }
+    try { kopf = await holen('suche-orte.json', neu, 25); db = Suche.laden(kopf); } catch (e) { if (db) { fehlt = true; geduld = false; } else kaputt = true; zeigen(); return; }   // was schon da ist, bleibt stehen
     const uhr = setTimeout(() => { geduld = false; zeigen(); }, 1200);           // lieber kurz warten als eine Liste zeigen, die sich gleich umsortiert
     let worte = await w; clearTimeout(uhr);
     if (worte && worte.stand !== kopf.stand) { if (!neu) return laden(true); worte = null; }   // zwischen zwei Ständen geladen
@@ -588,7 +610,7 @@ const Suche = (() => {
     gold(z, teil.join(' · '), res);
     if (!x.imTitel) {                                           // woher der Treffer kommt, wenn er nicht im Titel steht
       const passt = h => { const w = Suche.teile(h).map(Suche.falte), ganz = w.join(' '); return res.begriffe.some(b => { const t = Suche.falte(b.text); return t.length > 4 ? ganz.includes(t) : w.some(x => x.startsWith(t)); }); };
-      const hand = o.hand.find(passt) || x.wort, schon = Suche.teile(teil.join(' ')).map(Suche.falte);
+      const hand = o.hand.some(h => STUMM.test(h) && passt(h)) ? '' : o.hand.find(passt) || x.wort, schon = Suche.teile(teil.join(' ')).map(Suche.falte);
       if (hand && !Suche.teile(hand).every(w => schon.includes(Suche.falte(w)))) { z.append(' · '); gold(z, hand, res); }
     }
     if (x.fehlt.length) z.append(' · ohne „' + x.fehlt.join('“, „') + '“');
@@ -636,7 +658,7 @@ const Suche = (() => {
       if (wo !== 'museum') L.append(gruppe('schule', res));
       if (wo !== 'schule') L.append(gruppe('museum', res));
     }
-    sage(!da ? (db.W ? 'Dazu gibt es noch nichts.' : 'Die Suche lädt noch.') : (res.statt ? `Treffer für ${res.statt}: ` : '') + `${nS} ${nS === 1 ? 'Lernseite' : 'Lernseiten'} und ${nM} Treffer im Museum`);
+    sage(!da ? (db.W ? 'Dazu gibt es noch nichts.' : fehlt ? 'Die Suche ist noch nicht vollständig geladen.' : 'Die Suche lädt noch.') : (res.statt ? `Treffer für ${res.statt}: ` : '') + `${nS} ${nS === 1 ? 'Lernseite' : 'Lernseiten'} und ${nM} Treffer im Museum`);
   }
   const sage = t => { if ($('ansage').textContent !== t) $('ansage').textContent = t; };
   const nochmal = k => { const b = el('button', k, 'Noch einmal versuchen'); b.type = 'button'; b.onclick = () => { laden(true); if (!finger) q.focus({ preventScroll: true }); }; return b; };
@@ -648,12 +670,19 @@ const Suche = (() => {
     if (!db || !db.W && geduld) {
       $('wo').hidden = $('statt').hidden = true; $('liste').className = 'spalten'; $('liste').textContent = ''; $('liste').append(el('p', 'nix', 'Einen Augenblick …')); return sage('Die Suche lädt noch.');
     }
-    const vorher = nachgeladen && letzte && scrollY > 60 ? letzte : null; letzte = Suche.suchen(db, v);
+    const reihen = () => [...document.querySelectorAll('#liste .t')], ziel = t => { const h = t.getAttribute('href'); return h.startsWith('museum') ? h : h.split('#')[0]; };
+    const alt = nachgeladen ? reihen() : [], an = alt.find(t => t === document.activeElement), vorher = nachgeladen && !stelle && letzte && (scrollY > 60 || an) ? letzte : null;
+    const mitte = vorher && alt.find(t => t.getBoundingClientRect().bottom > innerHeight / 2), hoehe = mitte && mitte.getBoundingClientRect().top;
+    letzte = Suche.suchen(db, v);
     if (vorher) for (const k of ['schule', 'museum']) {         // wer schon liest, behält die gezeigten Zeilen oben
-      const alt = new Map(vorher[k].map((x, i) => [x.ort.s + (k === 'museum' ? x.ort.ziel : ''), i])), platz = x => alt.get(x.ort.s + (k === 'museum' ? x.ort.ziel : '')) ?? 1e9;
+      const war = new Map(vorher[k].map((x, i) => [x.ort.s + (k === 'museum' ? x.ort.ziel : ''), i])), platz = x => war.get(x.ort.s + (k === 'museum' ? x.ort.ziel : '')) ?? 1e9;
       letzte[k].sort((a, b) => platz(a) - platz(b));
     }
     zeichnen(letzte);
+    if (vorher) for (const t of reihen()) {                     // die Zeile in der Bildmitte und der Fokus bleiben, wo sie waren
+      if (mitte && ziel(t) === ziel(mitte)) scrollBy({ top: t.getBoundingClientRect().top - hoehe, behavior: 'instant' });
+      if (an && ziel(t) === ziel(an)) t.focus({ preventScroll: true });
+    }
     if (stelle) { scrollTo({ top: stelle.y, behavior: 'instant' }); if (db.W) stelle = null; }
   }
   function beispiele(ul) { BEISPIELE.forEach(t => { const li = el('li'), b = el('button', '', t); b.type = 'button'; b.onclick = () => { q.value = t; neu(); if (!finger) q.focus({ preventScroll: true }); }; li.append(b); ul.append(li); }); }
