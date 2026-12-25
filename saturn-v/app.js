@@ -6,8 +6,9 @@ import {flame} from './physik.js';
 import {bahn, HOCH, ZEIT0, ZEIT1} from './zeit.js';
 import {Ton} from './ton.js';
 import {Film} from './film.js';
-import {Rauch, MARSCH, VOLQ, FILM_T0} from './rauch.js';
-import {strahl, zuendfeuer, feuerStand} from './feuer.js';
+import {Rauch, MARSCH, VOLQ, wirbel, rauchStand, ausklang} from './rauch.js';
+import {Schwaden} from './schwaden.js';
+import {strahl, zuendfeuer, feuerStand, FE} from './feuer.js';
 import {Eis} from './eis.js';
 import {GY, SUN, FOG, U, SKY, MT, einbau, himmel, gelaende} from './welt.js';
 import {pflanzen} from './umland.js';
@@ -18,7 +19,7 @@ const ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x);
 const rnd = (a = 1, b) => b === undefined ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a);
 const phone = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const DECK = {x0: -35.05, x1: 13.72, z: 20.57, loch: 6.86};
-const STAND = {"apollo.glb": "9b93b49e", "saturn.jpg": "49f92064", "karte_nah.jpg": "eff3db76", "karte_fern.jpg": "7f70f47c", "karte_wasser.jpg": "07b44ad7", "himmel.webp": "a60df84d", "pflanzen.webp": "35ea51bd", "rauch.mp4": "e02679ad", "rauch_a.jpg": "11192405", "rauch_b.jpg": "0a81964d", "rauch_alpha.jpg": "63d3bce3"};
+const STAND = {"apollo.glb": "9b93b49e", "saturn.jpg": "49f92064", "karte_nah.jpg": "eff3db76", "karte_fern.jpg": "7f70f47c", "karte_wasser.jpg": "07b44ad7", "himmel.webp": "a60df84d", "pflanzen.webp": "35ea51bd", "rauch.mp4": "9374ef23", "wirbel.jpg": "3c8347c4"};
 const DATEI = n => new URL(n + '?v=' + STAND[n], import.meta.url).href;      // alle Daten liegen neben diesem Skript
 // Die Wege nach draußen (Impressum, Datenschutz, Logo) stehen auf der Startansicht
 { const z = document.querySelector('.npm-zeile'), f = document.querySelector('.npm-fuss'); if (z) $('intro').prepend(z); if (f) $('intro').append(f); }
@@ -40,9 +41,9 @@ if (phone) {
     mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );
   ` + c.slice(j);
 }
-// Güte: dpr Auflösung, vs Auflösung des Rauchs, vst Schritte durch den Rauch, steps Schritte im Abgasstrahl, cap Rauchballen,
+// Güte: dpr Auflösung, vs Auflösung des Rauchs, vst Schritte durch den Rauch, steps Schritte im Abgasstrahl,
 // aa Kantenglättung (Abtastwerte je Bildpunkt), sch Schattentakt (jedes wievielte Bild die Schatten neu gerechnet werden)
-const Q = {dpr: Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75), fx: .5, steps: phone ? 22 : 32, cap: phone ? 700 : 1200, vs: phone ? .4 : .5, vst: phone ? 56 : 96, aa: 4, sch: phone ? 2 : 1};
+const Q = {dpr: Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75), fx: .5, steps: phone ? 22 : 32, vs: phone ? .4 : .5, vst: phone ? 48 : 96, aa: 4, sch: phone ? 2 : 1};
 const scene = new THREE.Scene(), fxS = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .4, 40000);
 scene.fog = new THREE.FogExp2(FOG, .00015);
 const fq = {value: 7.2e-9};            // Quadrat der Trübung, für die eigenen Shader
@@ -55,38 +56,61 @@ const skyB = himmel(scene);
 gelaende(scene); let wiese = null;      // Pflanzen kommen dazu, sobald die Karten geladen sind
 
 // ---- Render-Ziele und Nachbearbeitung ----
-const gU = {dep: {value: null}, res: {value: new THREE.Vector2()}, nf: {value: new THREE.Vector2()}};
+const gU = {dep: {value: null}, res: {value: new THREE.Vector2()}, nf: {value: new THREE.Vector2()}, zm: {value: 1e4}};      // zm: dahinter liegt kein Bodenrauch mehr
 const HF = THREE.HalfFloatType, rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, {type: HF, depthBuffer: false, ...o});
 const R0 = rt({depthBuffer: true, samples: 4}); R0.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
 const VR = rt({count: 2}), R1 = rt(), B1 = rt(), B2 = rt(), C1 = rt(), C2 = rt();
+// An den Kanten schmaler Flächen rechnet die Kantenglättung Eckenfarben über den Rand hinaus weiter: schwarze und bunte Punkte. Deshalb begrenzt.
+THREE.ShaderChunk.color_fragment = THREE.ShaderChunk.color_fragment.replace(/\bvColor\b/g, 'clamp(vColor,0.,1.)');
+// Jedes Bauteil schreibt seine Entfernung z als z/(z+60) in den Alphakanal. Die Kantenglättung mittelt sie mit; so ist später an jedem
+// Bildpunkt bekannt, zu welchem Anteil ihn eine dünne Strebe bedeckt (siehe mOut).
+THREE.ShaderChunk.opaque_fragment += '\n#ifdef OPAQUE\ngl_FragColor.a=1./(1.+60.*gl_FragCoord.w);\n#endif\n';
+// Tiefe für die gröber gerechneten Lagen: im Schachbrett abwechselnd der nächste und der fernste Punkt der überdeckten Bildpunkte.
+// So kommt auch dünner Stahl vor dem Rauch sicher vor, ebenso das, was dahinter liegt.
+const tief = () => { const r = new THREE.WebGLRenderTarget(4, 4, {depthBuffer: true}); r.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); return r; }, T1 = tief(), T2 = tief();
 const fsC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), fsM = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), fsS = new THREE.Scene();
 fsM.frustumCulled = false; fsS.add(fsM);
 const VS = 'varying vec2 u;varying vec2 u0;void main(){u=uv;u0=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const fs = (f, u) => new THREE.ShaderMaterial({depthTest: false, depthWrite: false, vertexShader: VS, fragmentShader: (f.includes('u=u0') ? 'varying vec2 u0;' : 'varying vec2 u;') + f, uniforms: u});
+const mTief = fs(`uniform sampler2D dp;uniform vec2 px;uniform int n;void main(){vec2 c=floor(gl_FragCoord.xy);float s=mod(c.x+c.y,2.)<.5?1.:-1.,z=-9.;float m=float(n-1)*.5;for(int i=0;i<n*n;i++)z=max(z,s*texture2D(dp,u+px*vec2(float(i%n)-m,float(i/n)-m)).r);gl_FragDepth=z*s;gl_FragColor=vec4(1.);}`, {dp: {}, px: {value: new THREE.Vector2()}, n: {value: 3}});      // n × n Abtastungen: genug, dass keine Bildspalte ausfällt
+Object.assign(mTief, {depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, colorWrite: false});
 // Helle Stellen herausziehen, weichzeichnen (Überstrahlung)
 const mDown = fs(`uniform sampler2D a,b;uniform vec2 px;uniform float th;void main(){vec3 s=vec3(0.);for(int i=0;i<4;i++){vec2 o=u+px*vec2(float(i&1)-.5,float(i>>1)-.5);vec4 f=texture2D(b,o);s+=min(texture2D(a,o).rgb*(1.-f.a)+f.rgb,vec3(24.));}s*=.25;float l=max(s.r,max(s.g,s.b));gl_FragColor=vec4(s*smoothstep(th,th*2.5,l),1.);}`, {a: {}, b: {}, px: {value: new THREE.Vector2()}, th: {value: 1.6}});
 const mBlur = fs(`uniform sampler2D a;uniform vec2 d;void main(){vec3 s=texture2D(a,u).rgb*.227;s+=(texture2D(a,u+d*1.385).rgb+texture2D(a,u-d*1.385).rgb)*.316;s+=(texture2D(a,u+d*3.231).rgb+texture2D(a,u-d*3.231).rgb)*.0703;gl_FragColor=vec4(s,1.);}`, {a: {}, d: {value: new THREE.Vector2()}});
-// Endbild: Druckwellen und Hitzeflimmern verzerren das Bild (Wellen nur, wo sie gröber als das Bildraster sind), Kamerazittern, Bewegungsunschärfe, Belichtung, Filmkorn
+// Endbild: Druckwellen und Hitzeflimmern verzerren das Bild (Wellen nur, wo sie gröber als das Bildraster sind), Kamerazittern, Bewegungsunschärfe, Belichtung, Filmkorn.
+// Liegen in einem Bildpunkt dünner Stahl und Hintergrund zusammen, bekommt jeder Anteil den Rauch, der zu seiner Entfernung gehört.
+// Sonst zerfielen Masten und Streben vor der Wolke zu Strichlinien.
 // Belichtung wie auf den Startfotos: Himmel und Rakete bleiben taghell (exh), nur was heller ist als weiße Flächen in der Sonne, wird zur
 // Blende des Feuers (ex) hin gestaucht. Der Übergang läuft stetig über gut drei Blendenstufen.
 const mOut = fs(`uniform sampler2D a,b,c,e;uniform float ex,exh,t,bl;vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
- uniform sampler2D dp;uniform vec2 rf,nf,mv;uniform float A,wv,wt;uniform vec3 sr,cp,cr,cu,cf;uniform highp sampler3D noi;float ld(vec2 q){float z=texture2D(dp,q).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
+ uniform sampler2D dp,dt;uniform vec2 rf,ra,nf,mv;uniform float A,wv,wt,zm;uniform vec3 sr,cp,cr,cu,cf;uniform highp sampler3D noi;float lz(float z){return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}float ld(vec2 q){return lz(texture2D(dp,q).r);}
+ vec4 rauch(vec2 u,float z0){z0=min(z0,zm);vec2 gg=u*rf-.5,i=floor(gg),k=gg-i;vec4 f=vec4(0.);float ws=0.;for(int n=0;n<4;n++){vec2 o=vec2(float(n&1),float(n>>1)),q=(i+o+.5)/rf;float w=((o.x>.5?k.x:1.-k.x)*(o.y>.5?k.y:1.-k.y)+.02)/(1.+40.*max(0.,abs(min(zm,lz(texture2D(dt,q).r))-z0)/z0-.1));f+=texture2D(b,q)*w;ws+=w;}return f/ws;}
+ float G(float z){return z/(z+60.);}
+ // Bild und Rauch an einer Stelle zusammensetzen, an Kanten nach Anteilen getrennt
+ vec3 farbe(vec2 u){float z0=ld(u);vec4 g0=texture2D(a,u),f=rauch(u,z0);vec3 c0=g0.rgb*(1.-f.a)+f.rgb;
+ if(abs(g0.a-G(z0))>.004){float zn=z0,zf=z0;vec2 fern=u;for(int n=0;n<9;n++){vec2 q=u+vec2(float(n%3)-1.,float(n/3)-1.)/ra;float z=ld(q);zn=min(zn,z);if(z>zf){zf=z;fern=q;}}
+  if(zf<zn*1.1&&g0.a<G(z0))for(int n=0;n<9;n++)zn=min(zn,lz(texture2D(dt,u+vec2(float(n%3)-1.,float(n/3)-1.)/rf).r));      // Strebe schmaler als ein Bildpunkt: ihre Entfernung steht ein Stück weiter
+  if(zf>zn*1.1){float an=clamp((G(zf)-g0.a)/(G(zf)-G(zn)),0.,1.);if(z0<zn*1.1&&an<.1)an=1.;      // Reif und Pflanzen lassen im Alphakanal die Entfernung dahinter stehen
+   vec4 fn=rauch(u,zn),ff=rauch(u,zf);c0=max(vec3(0.),g0.rgb*(1.-fn.a)+an*fn.rgb+(1.-an)*(ff.rgb+texture2D(a,fern).rgb*(fn.a-ff.a)));}}
+ return c0;}
+ // Dasselbe für die Bewegungsunschärfe: abseits von Kanten genügt der einfach ausgelesene Rauch
+ vec3 rasch(vec2 u){vec4 f=texture2D(b,u);if(f.a>.02){vec2 i=floor(u*rf-.5);float p=1e9,q=0.;for(int n=0;n<4;n++){float z=min(zm,lz(texture2D(dt,(i+vec2(float(n&1),float(n>>1))+.5)/rf).r));p=min(p,z);q=max(q,z);}if(q>p*1.1)return farbe((floor(u*ra)+.5)/ra);}return texture2D(a,u).rgb*(1.-f.a)+f.rgb;}
  void main(){vec2 u=u0;float zq=ld(u);vec3 ray=cf+cr*(u.x*2.-1.)+cu*(u.y*2.-1.);vec3 wp=cp+ray*min(zq,900.)-sr;float r=length(wp);
  float ph=(r-340.*wt)/17.,en=texture(noi,vec3((r-340.*wt)*.0045,wp.x*.0012,wp.z*.0012)).r;float fade=wv*exp(-r/260.)*smoothstep(6.,40.,r)*(1.-smoothstep(500.,850.,zq))*(1.-smoothstep(.04,.12,fwidth(r)/17.));float sw=sin(6.2832*ph)*(.35+1.4*en);
  u+=vec2(cr.x*wp.x+cr.z*wp.z,wp.y)/max(r,1.)*sw*fade*.0035;
  vec2 hz=vec2(texture(noi,vec3(u*vec2(1.25,.9),wt*1.3)).r,texture(noi,vec3(u*vec2(1.25,.9)+3.,wt*1.5)).g)-.5;u+=hz*.0050*wv*(1.-smoothstep(30.,150.,r));
  u.x+=A*(sin(u.y*23.+wt*171.)*.0017+sin(u.y*61.-wt*233.)*.0008);u.y+=A*sin(u.y*37.+wt*197.)*.0010;
- float z0=ld(u);vec2 gg=u*rf-.5,i=floor(gg),k=gg-i;vec4 f=vec4(0.);float ws=0.;for(int n=0;n<4;n++){vec2 o=vec2(float(n&1),float(n>>1)),q=(i+o+.5)/rf;float w=((o.x>.5?k.x:1.-k.x)*(o.y>.5?k.y:1.-k.y)+.02)/(1.+40.*max(0.,abs(ld(q)-z0)/z0-.1));f+=texture2D(b,q)*w;ws+=w;}f/=ws;
- vec3 c0=texture2D(a,u).rgb*(1.-f.a)+f.rgb;float ml=length(mv);if(ml>.0012){vec3 sm=c0;for(int n=1;n<7;n++){vec2 q=u+mv*((float(n)-3.5)/6.);vec4 h=texture2D(b,q);sm+=texture2D(a,q).rgb*(1.-h.a)+h.rgb;}c0=sm/7.;}
+ vec3 c0=farbe(u);
+ float ml=length(mv);if(ml>.0012){vec3 sm=c0;for(int n=1;n<7;n++){sm+=rasch(u+mv*((float(n)-3.5)/6.));}c0=sm/7.;}
  c0*=1.+sw*fade*.12;c0+=(texture2D(c,u).rgb*.09+texture2D(e,u).rgb*.12)*bl;vec2 q=u-.5;c0*=exh*pow(ex/exh,smoothstep(-.4,1.7,log(max(max(c0.r,max(c0.g,c0.b)),1e-4))))*(1.-.55*dot(q,q));vec3 o=pow(aces(c0),vec3(1./2.2));
  float g=fract(sin(dot(gl_FragCoord.xy+t*61.,vec2(12.9898,78.233)))*43758.5453);gl_FragColor=vec4(o+(g-.5)*.022,1.);}`,
- {a: {}, b: {}, c: {}, e: {}, ex: {value: 1}, exh: {value: 1}, t: {value: 0}, bl: {value: 1}, dp: {}, rf: gU.res, nf: gU.nf, noi: U.noi, mv: {value: new THREE.Vector2()}, A: {value: 0}, wv: {value: 0}, wt: {value: 0}, sr: {value: new V3()}, cp: {value: new V3()}, cr: {value: new V3()}, cu: {value: new V3()}, cf: {value: new V3()}});
+ {a: {}, b: {}, c: {}, e: {}, ex: {value: 1}, exh: {value: 1}, t: {value: 0}, bl: {value: 1}, dp: {}, dt: {}, rf: gU.res, zm: gU.zm, ra: {value: new THREE.Vector2()}, nf: gU.nf, noi: U.noi, mv: {value: new THREE.Vector2()}, A: {value: 0}, wv: {value: 0}, wt: {value: 0}, sr: {value: new V3()}, cp: {value: new V3()}, cr: {value: new V3()}, cu: {value: new V3()}, cf: {value: new V3()}});
 let W = 1, Hh = 1;
 function size() {
   W = innerWidth; Hh = innerHeight; ren.setPixelRatio(Q.dpr); ren.setSize(W, Hh, false);
   if (R0.samples !== Q.aa) { R0.samples = Q.aa; R0.dispose(); }
   const w = W * Q.dpr | 0, h = Hh * Q.dpr | 0;
-  R0.setSize(w, h); R1.setSize(Math.max(2, w * Q.fx | 0), Math.max(2, h * Q.fx | 0)); VR.setSize(Math.max(2, w * Q.vs | 0), Math.max(2, h * Q.vs | 0));
+  R0.setSize(w, h); for (const [a, k] of [[R1, Q.fx], [T1, Q.fx], [VR, Q.vs], [T2, Q.vs]]) a.setSize(Math.max(2, w * k | 0), Math.max(2, h * k | 0));
   for (const [a, k] of [[B1, 6], [B2, 6], [C1, 24], [C2, 24]]) a.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0));
   cam.aspect = W / Hh;
 }
@@ -97,13 +121,13 @@ const PRE = {transparent: true, depthTest: false, depthWrite: false, blending: T
 const RA = new Rauch(ren), v3 = () => ({value: new V3()});
 let film = null;
 U.vol.value = RA.tex;
-const rU = {dp: {value: null}, nf: gU.nf, cp: v3(), cr: v3(), cu: v3(), cf: v3(), sun: {value: SUN}, pp: v3(), pn: v3(), fogc: {value: FOG}, fq, fp: v3(), vol: {value: RA.tex}, bn: {value: RA.noise},
-  zo: {value: 1}, T: {value: 0}, steps: {value: Q.vst}, jit: {value: 0}, fi: {value: 0}, aus: {value: 1}, dr: {value: 0}};
+const rU = {dp: {value: null}, nf: gU.nf, cp: v3(), cr: v3(), cu: v3(), cf: v3(), sun: {value: SUN}, pp: v3(), pn: v3(), fogc: {value: FOG}, fq, ...RA.felder,
+  zo: {value: 1}, T: {value: 0}, steps: {value: Q.vst}, jit: {value: 0}, st0: {value: new THREE.Vector4()}, aus: {value: 1}, dr: {value: 0}, ...FE};
 const mVol = new THREE.ShaderMaterial({glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, vertexShader: VS, fragmentShader: MARSCH, uniforms: rU});
-// Auflegen der niedriger aufgelösten Rauchlagen: kantenbewusst, Ränder nachgeschärft
-const mLay = fs(`uniform sampler2D a,dp;uniform vec2 rs,nf;float ld(vec2 q){float z=texture2D(dp,q).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
- void main(){float z0=ld(u);vec4 s=vec4(0.);float ws=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y)),q=u+o/rs;float w=(1.-.5*abs(o.x))*(1.-.5*abs(o.y))/(1.+40.*max(0.,abs(ld(q)-z0)/z0-.1));s+=texture2D(a,q)*w;ws+=w;}
- s/=ws;float A=s.a,B=mix(A,smoothstep(.06,.94,A),.12);gl_FragColor=s*(A>1e-4?B/A:0.);}`, {a: {}, dp: {}, rs: {value: new THREE.Vector2()}, nf: gU.nf});
+// Auflegen der niedriger aufgelösten Rauchlagen, ohne über die Kanten der Bauteile zu verschmieren
+const mLay = fs(`uniform sampler2D a,dp,dz;uniform vec2 rs,nf;uniform float zm;float lz(float z){return min(zm,nf.x*nf.y/(nf.y-z*(nf.y-nf.x)));}
+ void main(){float z0=lz(texture2D(dz,u).r);vec4 s=vec4(0.);float ws=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y)),q=u+o/rs;float w=(1.-.5*abs(o.x))*(1.-.5*abs(o.y))/(1.+40.*max(0.,abs(lz(texture2D(dp,q).r)-z0)/z0-.1));s+=texture2D(a,q)*w;ws+=w;}
+ gl_FragColor=s/ws;}`, {a: {}, dp: {}, dz: {}, rs: {value: new THREE.Vector2()}, nf: gU.nf, zm: gU.zm});
 Object.assign(mLay, PRE);
 
 // ---- Abgasstrahl der fünf F-1 und Zündfeuer (feuer.js) ----
@@ -111,40 +135,10 @@ const GEOM = `uniform sampler2D dep;uniform vec2 res;uniform vec2 nf;float scD()
 const {m: plume, u: pU} = strahl(gU, U.noi, Q.steps), zuend = zuendfeuer(gU, U.noi), uhr = {value: 0};      // uhr: laufende Zeit für das Rauschen
 fxS.add(plume, zuend.m);
 
-// ---- Einzelne Rauch- und Dampfballen (Reifschleier, Entlüftung, Zündschlag): Bilder mit aus sechs Richtungen gebackenem Licht ----
-const MAXP = 1400, P = [];
-for (let i = 0; i < MAXP; i++) P.push({on: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 1, g: 0, smax: 9, a: 0, L: 1, r: 0, vr: 0, k: 0, h: 0, hc: 1, c: 1, o: 1, d: 0, dr: .3, b: 0, deck: 0});
-const mkG = () => {
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-  for (const n of ['iA', 'iB']) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(MAXP * 4), 4).setUsage(THREE.DynamicDrawUsage));
-  g.instanceCount = 0; return g;
-};
-const sU = {...gU, noi: U.noi, vol: U.vol, vk: U.vk, t: uhr, fi2: {value: 0}, sA: {value: null}, sB: {value: null}, sL: {value: null}, sun: {value: SUN}, fp: {value: new V3()}, fi: {value: 0}, fogc: {value: FOG}, fq};
-const sM = new THREE.ShaderMaterial({...PRE, uniforms: sU, vertexShader: `attribute vec4 iA,iB;varying vec3 wq;varying vec2 sh;uniform float fi2;varying vec2 uvv,qq;varying vec4 B;varying float tc,vz,sz;varying vec3 l1,l2,f1,f2;uniform vec3 sun,fp;uniform float fi;uniform highp sampler3D vol;uniform vec2 vk;${VOLQ}
- void ax(vec3 w,mat3 b,out vec3 p,out vec3 m){vec3 l=vec3(dot(w,b[0]),dot(w,b[1]),-dot(w,b[2]));vec3 q=l*l;p=q*step(0.,l);m=q*step(l,vec3(0.));}
- void main(){vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]),f=cross(r,u);float kk=floor(iB.y),c=cos(iB.x),s=sin(iB.x);vec3 R=r*c+u*s,Uu=u*c-r*s;mat3 b=mat3(R,Uu,f);
- vec3 w=iA.xyz+(R*position.x+Uu*position.y)*iA.w;vec4 v=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*v;vz=-v.z;sz=iA.w;ax(sun,b,l1,l2);vec3 d=fp-iA.xyz;float dd=length(d);ax(d/max(dd,.1),b,f1,f2);float g=fi/(1.+pow(dd/28.,1.7));f1=(f1+.12)*g;f2=(f2+.12)*g;
- vec3 q=volq(iA.xyz);float S=vk.x*volin(q)>.5?textureLod(vol,q,1.).b:1.;sh=vec2(S,.5+.5*S);wq=w;
- qq=position.xy;uvv=(vec2(mod(kk,4.),1.-floor(kk/4.))+(position.xy*.49+.5))*vec2(.25,.5);B=iB;tc=fract(iB.y)*1.25;}`,
-  fragmentShader: `${GEOM}varying vec2 uvv,qq;varying vec4 B;varying float tc,vz,sz;varying vec3 l1,l2,f1,f2;uniform sampler2D sA,sB,sL;uniform vec3 fogc;uniform float fq;varying vec3 wq;varying vec2 sh;uniform highp sampler3D noi;uniform float t;
- void main(){float a=texture2D(sL,uvv).r,a0=a;if(a0<=.04||dot(qq,qq)>=1.)discard;      // durchsichtiger Rand: nichts weiter rechnen
- float zf=clamp((scD()-vz)/(sz*.35),0.,1.)*clamp((vz-2.)/(sz*.9+11.),0.,1.);if(zf<=0.)discard;      // hinter der Szene oder direkt vor der Kamera
- vec3 nq=wq*.030+vec3(B.y*.13,-t*.05,B.x*.1);float n1=texture(noi,nq).r,n2=texture(noi,wq*.105+vec3(t*.06,B.y*.3,-t*.09)).g,nn=n1*.6+n2*.4;{float x=a-(nn-.42)*1.25*(1.-a*.88),k=smoothstep(.0,.85,x);a=max(k*k*(1.5-.5*k),.30*a0*a0);}if(tc>.995)a=a0*a0*a0*smoothstep(.22,.72,nn);a*=smoothstep(.04,.42,a0)*B.z*(1.-smoothstep(.55,1.,length(qq)))*zf;if(a<.004)discard;vec3 A=texture2D(sA,uvv).rgb,C=texture2D(sB,uvv).rgb;
- float s=dot(A,l1)+dot(C,l2),amb=dot(A+C,vec3(.12))+.30*A.g+.12*C.g;vec3 alb=mix(vec3(.17,.13,.10),vec3(.93,.93,.92),min(tc,1.));
- float cv=.30+1.4*nn;vec3 c=alb*(s*sh.x*cv*vec3(3.9,3.4,2.8)+amb*sh.y*cv*vec3(.40,.47,.60)+(dot(A,f1)+dot(C,f2))*vec3(1.,.29,.055));
- float h=B.w;if(h>0.){float k=h*(.15+.75*a+.85*(nn-.35)*1.6);k=max(k,0.);c+=mix(vec3(1.,.16,.02),vec3(1.,.40,.08),clamp(k*1.1-.25,0.,1.))*k*k*17.;}
- c=mix(c,fogc,1.-exp(-vz*vz*fq));gl_FragColor=vec4(c*a,a);}`});
-const sF = new THREE.Mesh(mkG(), sM), sN = new THREE.Mesh(mkG(), sM);
-sF.renderOrder = 0; sN.renderOrder = 2;
-for (const m of [sF, sN]) { m.frustumCulled = false; fxS.add(m); }
-let pi = 0;
-function emit(o) {
-  let p = P[pi];
-  for (let j = 0; j < 60 && p.on; j++) { pi = (pi + 1) % Q.cap; p = P[pi]; }
-  pi = (pi + 1) % Q.cap;
-  Object.assign(p, {on: 1, a: 0, r: rnd(3.14), vr: rnd(.25), k: Math.random() * 8 | 0, h: 0, hc: 1, c: 1, o: 1, dr: .35, b: 1, deck: 0}, o);
-}
+// ---- Kleiner Dampf ----
+const sU = {fp: v3(), fi: {value: 0}};      // Ort und Stärke des Feuerscheins, für Schwaden und Eis
+// Kalter Dampf an den Tanks und Abgasfahne: folgen allein aus der Zeit
+const schwaden = new Schwaden(fxS, PRE, {...gU, bn: rU.bn, vol: U.vol, vk: U.vk, sun: {value: SUN}, fogc: {value: FOG}, fq, fp: sU.fp, fi: sU.fi});
 
 // ---- Eis: Reif, Schollen, Krümel, Reifschleier (eis.js). Jedes Bild folgt allein aus der Zeit. ----
 let eis = null;      // entsteht beim Laden, während die Daten unterwegs sind: Das Zerbrechen der Reifschicht kostet einmal etwa eine Sekunde Rechenzeit
@@ -247,21 +241,10 @@ function zeit(t) {
 function springe(t) {
   zeit(t); ton.still(); kick = 0; for (const q of ['x', 'y', 'z']) J[q].p = J[q].v = 0;
   sprung = schatten = true; M.ruhe = Math.max(M.ruhe, .4); M.aus = 3;
-  for (const p of P) p.on = 0;
-  emA.fill(0);
-}
-// Übergang, solange die Rauchballen noch Bild für Bild gerechnet werden: nach dem Ziehen die letzten Sekunden rasch nachrechnen,
-// damit beides wieder in der Luft ist. Fällt weg, sobald alles direkt aus der Zeit folgt.
-function nachholen(t) {
-  const r = run; run = false; springe(Math.max(ZEIT0, t - 1.8));
-  while (F.t < t - 1e-6) sim(Math.min(.075, t - F.t));
-  run = r; kick = 0; sprung = schatten = true;
 }
 const again = () => { RA.leer(); springe(ZEIT0); camera.cut = true; fr.snap = true; };
 let sprung = false, schatten = true;      // Bild ist gesprungen; Schatten müssen neu gerechnet werden
-const emA = new Float64Array(12);
 const HITS = [[-6.4, 'boom', 1.5, 1], [-6.1, 'boom', 1.6, .92], [-5.85, 'boom', 1.8, .85], [-4.7, 'boom', 1.3, .7], [.3, 'clang', 1.2, 1], [.36, 'boom', 1.7, .75], [.75, 'clang', 1, .8], [3.2, 'clang', .8, .7], [3.35, 'clang', .7, .62]];
-const tick = (i, rate, dt) => { emA[i] += rate * dt; const n = emA[i] | 0; emA[i] -= n; return n; };
 const fp = new V3(), ax = new V3();
 
 // ---- Ein Zeitschritt der ganzen Szene ----
@@ -272,35 +255,6 @@ function sim(dt) {
   for (const [a, k, v, r] of HITS) {
     if (run && tb < a && t >= a) ton.event(k, dist / 340 / speed, v * Math.pow(Math.min(1, 120 / dist), .5), r * Math.pow(speed, .45));
     const an = a + dist / 340; if (tb < an && t >= an) kick += k === 'boom' ? v : .5 * v;
-  }
-  const h = F.h, p = F.throttle, rp = rocket.position, k = Q.cap / 1200;
-  const fm = (flame(0, t) + flame(1, t) + flame(2, t) + flame(3, t) + flame(4, t)) / 5;
-  // Löschwasser sprüht über das Deck und verdampft
-  if (t > -1 && h < 260) for (let i = tick(2, 30 * k, dt); i > 0; i--) {
-    const s = Math.random() < .5 ? -1 : 1;
-    emit({x: rnd(-9, 9.5), y: 1.4, z: s * 7.6, vx: rnd(3), vy: rnd(2, 5), vz: -s * rnd(3, 8), s: .8, g: rnd(3, 6), smax: rnd(6, 12), L: rnd(1.5, 3.5), c: 1, o: .5, dr: 1, b: 2, deck: 1});
-  }
-  // Entlüftung der Tanks: kalter Sauerstoff und Wasserstoff wehen als dünne Fahnen weg
-  if (t < 4) for (let i = tick(3, 30 * k, dt); i > 0; i--) {
-    const e = [[40.3, 5.1], [65.5, 5.1], [83.6, 3.4]][Math.random() * 3 | 0], a = rnd(-1, .9);
-    emit({x: rp.x + Math.cos(a) * e[1], y: rp.y + e[0], z: rp.z - Math.sin(a) * e[1] - .4, vx: rnd(-2.6, -.6), vy: rnd(-1.6, .2), vz: rnd(.4, 2.2), s: .7, g: rnd(1.1, 2.2), smax: 9, L: rnd(3, 6), c: 1, o: .045, dr: .4, b: -.5});
-  }
-  // Abgasfahne oberhalb des berechneten Bodenrauchs
-  if (h > 330) {
-    const L = pU.L.value;
-    for (let i = tick(4, 34 * k * (1 - ss(4500, 7500, h)), dt); i > 0; i--) {
-      const q = L * rnd(.72, .98);
-      emit({x: rp.x - ax.x * q + rnd(4), y: rp.y - ax.y * q + rnd(4), z: rp.z - ax.z * q + rnd(4), vx: rnd(3) - ax.x * 30, vy: rnd(3) - ax.y * 30, vz: rnd(3) - ax.z * 30, s: rnd(12, 18), g: rnd(7, 11), smax: 42, L: rnd(6, 10), h: rnd(.1, .5), hc: 3, c: rnd(.35, .7), o: .15, dr: .9, b: .3});
-    }
-  }
-  for (const q of P) if (q.on) {
-    q.a += dt; if (q.a > q.L) { q.on = 0; continue; }
-    const e = Math.exp(-q.dr * dt);
-    q.vx = q.vx * e - 1.4 * dt; q.vz = q.vz * e + 1.4 * dt; q.vy = q.vy * e + q.b * (1 + 1.6 * q.h) * dt;
-    const w = .5 * Math.sin(q.a * .9 + q.k * 5);
-    q.x += (q.vx + w) * dt; q.y += q.vy * dt; q.z += (q.vz + w) * dt; q.s = Math.min(q.smax, q.s + q.g * dt * (1 - .7 * q.s / q.smax)); q.h *= Math.exp(-q.hc * dt); q.r += q.vr * dt;
-    const fy = (aufDeck(q.x, q.z) && q.y > -4 ? 0 : boden(q.x, q.z)) + q.s * .38;
-    if (q.y < fy) { q.y = mix(q.y, fy, Math.min(1, dt * 6)); if (q.vy < 0) q.vy *= -.15; }
   }
 }
 
@@ -416,7 +370,7 @@ function strahlStand(L, fm, h, y) {
   u.sp.value = 3 * ss(1, 6, h) * (1 - ss(45, 110, h)); u.r0.value = 7.4 * wt + u.sp.value; u.r1.value = (9.5 + L * .115) * wt + u.sp.value;
   u.ph.value.set(n * 330 * .018 % 1, n * 170 * .0165 % 1, n * 260 * .06 % 1, n * 190 * .034 % 1);
 }
-const vA = new V3(), vB = new V3(), ord = [], M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), S3 = new V3();
+const vA = new V3(), M4 = new THREE.Matrix4();
 function draw() {
   const t = F.t, h = F.h, p = F.throttle || 0, rp = rocket.position;
   const fm = cl([0, 1, 2, 3, 4].reduce((a, i) => a + flame(i, t), 0) / 5), fk = 1 + .16 * Math.sin(simClock * 57) + .12 * Math.sin(simClock * 91 + 2) + .10 * Math.sin(simClock * 23);
@@ -429,24 +383,10 @@ function draw() {
   plume.visible = fm > .01; plume.matrix.copy(rocket.matrixWorld); plume.matrixWorldNeedsUpdate = true;
   vA.copy(cam.position); pU.cl.value.copy(rocket.worldToLocal(vA)); cam.getWorldDirection(pU.fwd.value); zuend.stand(t, simClock, pU.fwd.value, Q.steps, 1 - ss(22, 50, vA.length()));
   // Rauchvolumen auf den Stand der Zeit bringen
-  if (film) RA.update(t, film);
+  if (film) { RA.traege = run && speed < .5; RA.update(t, film); }      // in der Zeitlupe genügt es, die Volumen jedes zweite Bild neu zu mischen
   U.vk.value.set(RA.any ? 1 : 0, 1);
-  // Einzelne Ballen sortieren: hinter und vor der Rakete
-  const fw = pU.fwd.value, cp = cam.position; ord.length = 0;
-  for (const q of P) if (q.on) { q.d = (q.x - cp.x) * fw.x + (q.y - cp.y) * fw.y + (q.z - cp.z) * fw.z; if (q.d > -q.s) ord.push(q); }
-  ord.sort((a, b) => b.d - a.d);
-  vB.copy(rp); if (h > 30) vB.addScaledVector(ax, -Math.min(60, h * .5));
-  const pd = vB.sub(cp).dot(fw); let a = 0, b = 0;
-  for (const q of ord) {
-    const far = q.d > pd, g = (far ? sF : sN).geometry, j = far ? a++ : b++, A = g.attributes.iA.array, B = g.attributes.iB.array, u = q.a / q.L;
-    A[j * 4] = q.x; A[j * 4 + 1] = q.y; A[j * 4 + 2] = q.z; A[j * 4 + 3] = q.s;
-    B[j * 4] = q.r; B[j * 4 + 1] = q.k + cl(q.c) * .8; B[j * 4 + 2] = q.o * Math.min(1, q.a * 9) * (1 - ss(.45, 1, u)); B[j * 4 + 3] = q.h;
-  }
-  for (const [m, n] of [[sF, a], [sN, b]]) {
-    m.geometry.instanceCount = n; m.visible = n > 0;
-    for (const k of ['iA', 'iB']) { const at = m.geometry.attributes[k]; at.clearUpdateRanges(); at.addUpdateRange(0, n * at.itemSize); at.needsUpdate = true; }
-  }
-  sU.fp.value.set(rp.x, h < 40 ? mix(-14, h - 20, ss(5, 40, h)) : h - 30, rp.z); sU.fi.value = fm * (h < 30 ? 11 : 17) * fk; sU.fi2.value = fm * 15 * fk * (1 - ss(60, 200, h));
+  schwaden.zeit(t);
+  sU.fp.value.set(rp.x, h < 40 ? mix(-14, h - 20, ss(5, 40, h)) : h - 30, rp.z); sU.fi.value = fm * (h < 30 ? 11 : 17) * fk;
   // Eis
   eis.zeige(t, rocket, h, p, cam, Hh * Q.dpr);
   // Kraftpfeile, Angriffspunkt etwa im Schwerpunkt; 1,5 m je MN
@@ -461,20 +401,21 @@ function draw() {
   if (draw.n < 4 || (schatten && draw.n % Q.sch === 0)) { ren.shadowMap.needsUpdate = true; schatten = false; }
   U.sp.value.set(rp.x, rp.y, rp.z, fm * fk); if (wiese) wiese(cam, Q.aa);
   feinheit(); ren.setRenderTarget(R0); ren.clear(); ren.render(scene, cam);
-  gU.dep.value = R0.depthTexture; gU.res.value.set(R1.width, R1.height); U.bp.value = 2 / R0.height; gU.nf.value.set(cam.near, cam.far);
+  gU.dep.value = T1.depthTexture; gU.res.value.set(R1.width, R1.height); U.bp.value = 2 / R0.height; gU.nf.value.set(cam.near, cam.far); gU.zm.value = cam.position.length() + 900;
   const pass = (m, o) => { fsM.material = m; ren.setRenderTarget(o); ren.render(fsS, fsC); };
+  const tiefe = r => { mTief.uniforms.dp.value = R0.depthTexture; const n = Math.max(3, Math.ceil(R0.width / r.width - .01)); mTief.uniforms.n.value = n; mTief.uniforms.px.value.set(1 / n / r.width, 1 / n / r.height); pass(mTief, r); };
+  tiefe(T1);
   const tv = Math.tan(cam.fov / 114.592), e = cam.matrixWorld.elements, o = mOut.uniforms;
   for (const w of [o, rU]) { w.cp.value.copy(cam.position); w.cr.value.set(e[0], e[1], e[2]).multiplyScalar(tv * cam.aspect); w.cu.value.set(e[4], e[5], e[6]).multiplyScalar(tv); w.cf.value.set(-e[8], -e[9], -e[10]); }
   ren.setClearColor(0, 0);
   // Rauch: ein Durchlauf, zwei Lagen (hinter und vor der Rakete)
   if (RA.any) {
-    rU.dp.value = R0.depthTexture; rU.zo.value = Math.min(1, cam.fov / 45); rU.T.value = simClock % 260; rU.jit.value = run ? (draw.n % 2) * .125 : 0; rU.steps.value = Q.vst;
+    tiefe(T2); rU.dp.value = T2.depthTexture; rU.zo.value = Math.min(1, cam.fov / 45); rU.T.value = simClock % 260; rU.jit.value = run && speed > .5 ? (draw.n % 2) * .125 : 0; rU.steps.value = Q.vst;
     rU.pp.value.copy(rp); rU.pn.value.set(cam.position.x - rp.x, 0, cam.position.z - rp.z).normalize();
-    rU.fp.value.set(rp.x, h < 40 ? mix(-14, h - 20, ss(5, 40, h)) : h - 40, rp.z); rU.fi.value = fm * 9 * fk;
-    rU.aus.value = 1 - .8 * ss(22, 70, t); rU.dr.value = cl(t - 20, 0, 50);
+    rauchStand(t, rU.st0.value); rU.aus.value = ausklang(t); rU.dr.value = cl(t - 20, 0, 50);
     pass(mVol, VR);
   }
-  const lay = x => { mLay.uniforms.a.value = x; mLay.uniforms.dp.value = R0.depthTexture; mLay.uniforms.rs.value.set(VR.width, VR.height); pass(mLay, R1); };
+  const lay = x => { mLay.uniforms.a.value = x; mLay.uniforms.dp.value = T2.depthTexture; mLay.uniforms.dz.value = T1.depthTexture; mLay.uniforms.rs.value.set(VR.width, VR.height); pass(mLay, R1); };
   ren.setRenderTarget(R1); ren.clear();
   if (RA.any) lay(VR.textures[1]);
   ren.setRenderTarget(R1); ren.render(fxS, cam);
@@ -483,7 +424,7 @@ function draw() {
   mDown.uniforms.a.value = R0.texture; mDown.uniforms.b.value = R1.texture; mDown.uniforms.px.value.set(1 / B1.width, 1 / B1.height); mDown.uniforms.th.value = 1.3 / Math.max(.3, exNow); pass(mDown, B1);
   const bl = (s, d, x, y) => { mBlur.uniforms.a.value = s.texture; mBlur.uniforms.d.value.set(x / d.width, y / d.height); pass(mBlur, d); };
   bl(B1, B2, 1.5, 0); bl(B2, B1, 0, 1.5); bl(B1, C1, 1, 0); bl(C1, C2, 0, 1); bl(C2, C1, 2, 0); bl(C1, C2, 0, 2);
-  o.a.value = R0.texture; o.dp.value = R0.depthTexture; o.b.value = R1.texture; o.c.value = B1.texture; o.e.value = C2.texture;
+  o.a.value = R0.texture; o.dp.value = R0.depthTexture; o.dt.value = T1.depthTexture; o.ra.value.set(R0.width, R0.height); o.b.value = R1.texture; o.c.value = B1.texture; o.e.value = C2.texture;
   o.ex.value = exNow * (1 + (camera.A || 0) * .05 * Math.sin(simClock * 140)); o.exh.value = Math.max(o.ex.value, Math.min(.72, o.ex.value * 1.4 + 4 * Math.max(0, o.ex.value - .12))); o.mv.value.copy(mv); o.A.value = camera.A || 0; o.wv.value = beben ? p * (1 - ss(150, 600, h)) : p * .3; o.wt.value = simClock % 300;
   o.sr.value.set(rp.x, Math.max(-8, h - 12), rp.z); o.t.value = performance.now() % 997 / 997;
   pass(mOut, null);
@@ -593,22 +534,21 @@ press($('bb'), beben);
 // Etwa jede halbe Sekunde wird Bilanz gezogen: mittlerer Abstand der Bilder und Rechenzeit im Hauptprozess.
 // Schafft das Gerät keine rund 45 Bilder je Sekunde, sinkt die Güte stufenweise: solange Rauch im Bild ist, abwechselnd die des Rauchs
 // und die des Bildes, sonst nur die des Bildes (Auflösung, Kantenglättung). Liegt es am Rechnen statt am Zeichnen, hilft weniger
-// Auflösung nicht; dann sinken Teilchenzahl und Schattentakt.
+// Auflösung nicht; dann werden die Schatten seltener neu gerechnet.
 const RAUCH_ST = [[.34, 48, 20], [.30, 42, 18], [.26, 34, 14], [.22, 28, 12]];        // Auflösung des Rauchs, Schritte durch den Rauch, Schritte im Abgasstrahl
-const BILD_ST = [q => { q.aa = Math.min(q.aa, 2); }, q => { q.dpr = Math.min(q.dpr, 1.4); q.cap = Math.min(q.cap, 500); }, q => { q.dpr = Math.min(q.dpr, 1.25); }, q => { q.dpr = Math.min(q.dpr, 1.1); q.cap = Math.min(q.cap, 380); },
+const BILD_ST = [q => { q.aa = Math.min(q.aa, 2); }, q => { q.dpr = Math.min(q.dpr, 1.4); }, q => { q.dpr = Math.min(q.dpr, 1.25); }, q => { q.dpr = Math.min(q.dpr, 1.1); },
   q => { q.dpr = Math.min(q.dpr, 1); }, q => { q.aa = 0; }, q => { q.dpr = Math.min(q.dpr, .85); }];
 const Q0 = {...Q};
-const RECHEN_ST = [q => { q.cap = Math.min(q.cap, 400); q.sch = Math.max(q.sch, 3); }, q => { q.cap = Math.min(q.cap, 250); q.sch = Math.max(q.sch, 4); }];
+const RECHEN_ST = [q => { q.sch = Math.max(q.sch, 3); }, q => { q.sch = Math.max(q.sch, 4); }];
 const M = {dts: [], t: 0, js: 0, ruhe: 1.2, aus: 3, bps: 0, ms: 0, schlecht: 0, r: 0, b: 0, c: 0, dran: 0};
 function stufe(rechnen) {
-  const vor = JSON.stringify(Q), kappe = Q.cap;
+  const vor = JSON.stringify(Q);
   const bild = () => { while (M.b < BILD_ST.length && JSON.stringify(Q) === vor) BILD_ST[M.b++](Q); };
   const rauch = () => { while (M.r < RAUCH_ST.length && JSON.stringify(Q) === vor) { const [vs, vst, st] = RAUCH_ST[M.r++]; Q.vs = Math.min(Q.vs, vs); Q.vst = Math.min(Q.vst, vst); Q.steps = Math.min(Q.steps, st); } };
   if (rechnen) { while (M.c < RECHEN_ST.length && JSON.stringify(Q) === vor) RECHEN_ST[M.c++](Q); }
   else if (RA.any && (M.dran++ % 2 === 0 || M.b >= BILD_ST.length)) { rauch(); bild(); }
   else { bild(); if (RA.any) rauch(); }
   if (JSON.stringify(Q) === vor) return false;
-  if (Q.cap < kappe) { pi = 0; for (let i = Q.cap; i < MAXP; i++) P[i].on = 0; }
   size(); return true;
 }
 function regeln(raw, js) {
@@ -627,7 +567,7 @@ function regeln(raw, js) {
       if (!rechnen && (Q.dpr / Q0.dpr) ** 2 <= .55 && dt > M.dt0 * .9) {
         // Halb so viele Bildpunkte und trotzdem nicht schneller: Das Gerät begrenzt selbst (Stromsparen: 30 Bilder je Sekunde).
         // Dann bringt weniger Güte nichts; gute Güte wiederherstellen und dabei bleiben.
-        Object.assign(Q, {dpr: Math.min(Q0.dpr, 1.4), aa: 2, vs: Math.min(Q0.vs, .34), vst: Math.min(Q0.vst, 48), steps: Math.min(Q0.steps, 20), cap: Math.min(Q0.cap, 500)}); M.fest = true; size();
+        Object.assign(Q, {dpr: Math.min(Q0.dpr, 1.4), aa: 2, vs: Math.min(Q0.vs, .34), vst: Math.min(Q0.vst, 48), steps: Math.min(Q0.steps, 20)}); M.fest = true; size();
       } else if (stufe(rechnen) && dt > .055 && !rechnen) stufe(false);           // weit weg vom Ziel: zwei Stufen auf einmal
       M.ruhe = .35; M.aus = 3;
     }
@@ -638,7 +578,7 @@ function regeln(raw, js) {
 let messEl = null, messGpu = '';
 function messZeile() {
   if (!messEl) return;
-  messEl.textContent = `${Math.round(M.bps)} Bilder/s · Rechnen ${M.ms.toFixed(0)} ms · Film ${(RA.msFilm || 0).toFixed(1)} ms${RA.roh ? ' (Helligkeit)' : ''}\nGüte ${Q.dpr.toFixed(2)} · Rauch ${Q.vs.toFixed(2)}/${Q.vst} · Glättung ${Q.aa} · Ballen ${Q.cap}${M.fest ? ' · fest' : ''}\n${messGpu}`;
+  messEl.textContent = `${Math.round(M.bps)} Bilder/s · Rechnen ${M.ms.toFixed(0)} ms · Film ${(RA.msFilm || 0).toFixed(1)} ms${RA.roh ? ' (Helligkeit)' : ''}\nGüte ${Q.dpr.toFixed(2)} · Rauch ${Q.vs.toFixed(2)}/${Q.vst} · Glättung ${Q.aa}${M.fest ? ' · fest' : ''}\n${messGpu}`;
   RA.msFilm = 0;
 }
 $('clock').style.pointerEvents = 'auto';
@@ -653,7 +593,7 @@ function frame(now) {
   const raw = (now - last) / 1000; last = now;
   const t0 = performance.now();
   const dt = Math.min(.06, Math.max(0, raw)); rawDt = dt;
-  if (gewollt !== null) { (zieht ? springe : nachholen)(gewollt); gewollt = null; }
+  if (gewollt !== null) { springe(gewollt); gewollt = null; }
   if (run) {
     const vor = F.t; sim(dt * speed);
     // Die Schleife beginnt bei T+11 s von vorn. Wer weiter vorgezogen hat, sieht den Flug bis zum Ende.
@@ -675,15 +615,15 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
 }
 (async () => {
   try {
-    const bilder = [img('saturn.jpg', true), img('rauch_a.jpg'), img('rauch_b.jpg'), img('rauch_alpha.jpg'), img('karte_nah.jpg', true), img('karte_fern.jpg', true), img('karte_wasser.jpg')];
+    const bilder = [img('saturn.jpg', true), img('karte_nah.jpg', true), img('karte_fern.jpg', true), img('karte_wasser.jpg'), img('wirbel.jpg')];
     const umland = [img('himmel.webp'), img('pflanzen.webp')].map(p => p.catch(e => (console.warn('Himmel oder Pflanzen fehlen', e), null)));      // ohne sie läuft die Seite trotzdem
     const eisFertig = eisBauen(); eisFertig.catch(() => {});      // ein Fehler wird unten beim Warten gemeldet
     await MeshoptDecoder.ready;          // das Modell ist komprimiert
     const [modell, filmBlob] = await Promise.all([hole('apollo.glb'), hole('rauch.mp4')]);
     const glb = await modell.arrayBuffer();
-    const [haut, A, B, AL, nah, fern, wasser] = await Promise.all(bilder);
+    const [haut, nah, fern, wasser, wirbelbild] = await Promise.all(bilder);
     const [wolken, gruen] = await Promise.all(umland);
-    sU.sA.value = A; sU.sB.value = B; sU.sL.value = AL;
+    rU.bn.value = wirbel(wirbelbild.image, SUN.toArray()); wirbelbild.dispose();
     for (const t of [nah, fern, wasser]) { t.flipY = false; t.anisotropy = 8; t.needsUpdate = true; }
     U.nah.value = nah; U.fern.value = fern; U.wasser.value = wasser;
     if (wolken) { wolken.wrapS = THREE.RepeatWrapping; wolken.generateMipmaps = false; wolken.minFilter = THREE.LinearFilter; wolken.format = THREE.RedFormat; U.himmel.value = wolken; }
@@ -710,6 +650,8 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
     const pm = new THREE.PMREMGenerator(ren), es = new THREE.Scene(), gr = new THREE.Mesh(new THREE.CircleGeometry(900, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: new THREE.Color(.16, .16, .11)}));
     es.add(skyB.clone()); gr.position.y = -20; es.add(gr);
     scene.environment = pm.fromScene(es, 0, .1, 40000).texture; scene.environmentIntensity = .75;
+    // Gibt das Telefon die Grafik nach einem App-Wechsel zurück, sind Umgebungslicht und Schatten leer: neu rechnen
+    ren.domElement.addEventListener('webglcontextrestored', () => { scene.environment = new THREE.PMREMGenerator(ren).fromScene(es, 0, .1, 40000).texture; draw.n = 0; schatten = true; });
     // Rauchfilm
     film = await Film.oeffnen(await filmBlob.arrayBuffer());
     await RA.eichen(film);
