@@ -98,7 +98,7 @@ const mVol = new THREE.ShaderMaterial({glslVersion: THREE.GLSL3, depthTest: fals
 // Auflegen der niedriger aufgelösten Rauchlagen: kantenbewusst, Ränder nachgeschärft
 const mLay = fs(`uniform sampler2D a,dp;uniform vec2 rs,nf;float ld(vec2 q){float z=texture2D(dp,q).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
  void main(){float z0=ld(u);vec4 s=vec4(0.);float ws=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y)),q=u+o/rs;float w=(1.-.5*abs(o.x))*(1.-.5*abs(o.y))/(1.+40.*max(0.,abs(ld(q)-z0)/z0-.1));s+=texture2D(a,q)*w;ws+=w;}
- s/=ws;float A=s.a,B=mix(A,smoothstep(.06,.94,A),.6);gl_FragColor=s*(A>1e-4?B/A:0.);}`, {a: {}, dp: {}, rs: {value: new THREE.Vector2()}, nf: gU.nf});
+ s/=ws;float A=s.a,B=mix(A,smoothstep(.06,.94,A),.12);gl_FragColor=s*(A>1e-4?B/A:0.);}`, {a: {}, dp: {}, rs: {value: new THREE.Vector2()}, nf: gU.nf});
 Object.assign(mLay, PRE);
 
 // ---- Abgasstrahl der fünf F-1: Durchlaufen eines Zylinders im Raketensystem ----
@@ -147,7 +147,7 @@ const sM = new THREE.ShaderMaterial({...PRE, uniforms: sU, vertexShader: `attrib
   fragmentShader: `${GEOM}varying vec2 uvv,qq;varying vec4 B;varying float tc,vz,sz;varying vec3 l1,l2,f1,f2;uniform sampler2D sA,sB,sL;uniform vec3 fogc;uniform float fq;varying vec3 wq;varying vec2 sh;uniform highp sampler3D noi;uniform float t;
  void main(){float a=texture2D(sL,uvv).r,a0=a;if(a0<=.04||dot(qq,qq)>=1.)discard;      // durchsichtiger Rand: nichts weiter rechnen
  float zf=clamp((scD()-vz)/(sz*.35),0.,1.)*clamp((vz-2.)/(sz*.9+11.),0.,1.);if(zf<=0.)discard;      // hinter der Szene oder direkt vor der Kamera
- vec3 nq=wq*.030+vec3(B.y*.13,-t*.05,B.x*.1);float n1=texture(noi,nq).r,n2=texture(noi,wq*.105+vec3(t*.06,B.y*.3,-t*.09)).g,nn=n1*.6+n2*.4;a=smoothstep(.10,.60,a-(nn-.42)*1.25*(1.-a*.88));if(tc>.995)a=a0*a0*a0*smoothstep(.22,.72,nn);a*=smoothstep(.04,.30,a0)*B.z*(1.-smoothstep(.8,1.,length(qq)))*zf;if(a<.004)discard;vec3 A=texture2D(sA,uvv).rgb,C=texture2D(sB,uvv).rgb;
+ vec3 nq=wq*.030+vec3(B.y*.13,-t*.05,B.x*.1);float n1=texture(noi,nq).r,n2=texture(noi,wq*.105+vec3(t*.06,B.y*.3,-t*.09)).g,nn=n1*.6+n2*.4;{float x=a-(nn-.42)*1.25*(1.-a*.88),k=smoothstep(.0,.85,x);a=max(k*k*(1.5-.5*k),.30*a0*a0);}if(tc>.995)a=a0*a0*a0*smoothstep(.22,.72,nn);a*=smoothstep(.04,.42,a0)*B.z*(1.-smoothstep(.55,1.,length(qq)))*zf;if(a<.004)discard;vec3 A=texture2D(sA,uvv).rgb,C=texture2D(sB,uvv).rgb;
  float s=dot(A,l1)+dot(C,l2),amb=dot(A+C,vec3(.12))+.30*A.g+.12*C.g;vec3 alb=mix(vec3(.17,.13,.10),vec3(.93,.93,.92),min(tc,1.));
  float cv=.30+1.4*nn;vec3 c=alb*(s*sh.x*cv*vec3(3.9,3.4,2.8)+amb*sh.y*cv*vec3(.40,.47,.60)+(dot(A,f1)+dot(C,f2))*vec3(1.,.29,.055));
  float h=B.w;if(h>0.){float k=h*(.15+.75*a+.85*(nn-.35)*1.6);k=max(k,0.);c+=mix(vec3(1.,.16,.02),vec3(1.,.40,.08),clamp(k*1.1-.25,0.,1.))*k*k*17.;}
