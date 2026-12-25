@@ -290,7 +290,7 @@ const arrow = c => {
 const AK = 1.5, aT = arrow(new THREE.Color(3, .75, .08)), aG = arrow(new THREE.Color(1.6, 1.6, 1.6)), aR = arrow(new THREE.Color(.12, .9, 2.6));
 
 // ---- Zustand ----
-let loop = true, F = new Flug(), run = false, speed = 1, camI = 0, auto = true, vec = false, simClock = 0, began = false, last = 0;
+let loop = true, F = new Flug(), run = false, speed = .1, camI = 0, auto = true, vec = false, simClock = 0, began = false, last = 0;
 const ton = new Ton(), rocket = new THREE.Group(), parts = {};
 const F1 = [0, 1, 2, 3, 4].map(i => ({fein: [], grob: [], nah: null, d: 0, p: new V3(i ? 4.62 * Math.cos((i - .5) * Math.PI / 2) : 0, 2.2, i ? -4.62 * Math.sin((i - .5) * Math.PI / 2) : 0)})), STUMM = new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false});
 scene.add(rocket);
@@ -316,7 +316,8 @@ const CAMS = [
   // Ganz nah an einem Außentriebwerk, fliegt mit; der Finger dreht um dieses Triebwerk
   {n: 'Triebwerk nah', ...camW([0, 0, 0], [0, 0, 0], 54, {ex: .12, sh: .8, ride: 1, um: 1})}];      // vor: Blickhöhe und Bildwinkel im Vorspann (Rakete steht über dem Text)
 const FR = 11, NF = 13;
-const REG = [[-20, 12], [-5, 10], [-3.7, 9], [-2.7, 3], [-1.8, 2], [-.4, 13], [.95, 1], [2.9, 9], [5.4, 6], [7.6, 5], [10.2, 4], [12.2, 6], [18, 7], [27, 8], [38, 7], [52, 8], [60, 7]];
+// Regie: bis zum Abheben nur weite Einstellungen, in denen die ganze Rakete zu sehen ist; eine einzige Nahaufnahme (Triebwerke) beim Abheben
+const REG = [[-20, 12], [-5, 6], [-3.2, 9], [-1.6, 3], [.1, 1], [1.6, 9], [4.2, 6], [7.6, 5], [10.2, 4], [12.2, 6], [18, 7], [27, 8], [38, 7], [52, 8], [60, 7]];
 // Freier Standort: a Richtung, d Abstand, y Höhe, yl Blickhöhe an der Rakete, fly = mitfliegen
 const fr = {a: -1.15, d: 60, y: 20, yl: 30, fly: false, snap: true}, cE = new V3(), cT = new V3();
 let cF = 60;
