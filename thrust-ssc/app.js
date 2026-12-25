@@ -8,14 +8,16 @@ import * as Ton from './ton.js';
 { const f = document.querySelector('.npm-fuss'); if (f) document.getElementById('intro').append(f); }      // die Fußzeile steht auf der Startansicht
 const $ = i => document.getElementById(i), DATEI = n => new URL(n, import.meta.url).href;
 const TA = -6, TE = 6, START = -3.2, ENDE = 4.6, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const ren = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); ren.outputColorSpace = THREE.LinearSRGBColorSpace; ren.toneMapping = THREE.NoToneMapping; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false; ren.autoClear = false;
+const ren = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); ren.outputColorSpace = THREE.LinearSRGBColorSpace; ren.toneMapping = THREE.NoToneMapping; ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false; ren.autoClear = false; ren.setClearColor(0, 0);
 const szene = new THREE.Scene(), kam = new THREE.PerspectiveCamera(40, 1, .1, 4000);
 const FSG = new THREE.PlaneGeometry(2, 2), hg = new THREE.Mesh(FSG, hintergrund); hg.frustumCulled = false; hg.renderOrder = -9; szene.add(hg, auto, flamme);
 const fsS = new THREE.Scene(), fsM = new THREE.Mesh(FSG); fsM.frustumCulled = false; fsS.add(fsM);
 const HF = THREE.HalfFloatType, rt = o => new THREE.WebGLRenderTarget(4, 4, { type: HF, depthBuffer: false, ...o });
 const R0 = rt({ depthBuffer: true, samples: 4 }); R0.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
+const RP = rt({ samples: 4, type: THREE.UnsignedByteType });      // Kraftpfeile, geglättet; wird erst angelegt, wenn sie eingeschaltet sind
 const RS = rt(), B1 = rt(), B2 = rt(), B3 = rt(), B4 = rt();
 const bloom = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null }, d: { value: new THREE.Vector2() }, s: { value: 0 } }, vertexShader: VS, fragmentShader: 'uniform sampler2D t;uniform vec2 d;uniform float s;varying vec2 vUv;void main(){vec3 c=vec3(0.);float w=0.;for(int i=-5;i<=5;i++){float g=exp(-float(i*i)/9.);vec3 q=texture2D(t,vUv+d*float(i)).rgb;if(s>0.){q=min(q,vec3(9.));q*=smoothstep(1.5,3.2,max(q.r,max(q.g,q.b)));}c+=q*g;w+=g;}gl_FragColor=vec4(c/w,1.);}' });
+const ueber = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { t: { value: RP.texture } }, vertexShader: VS, fragmentShader: 'uniform sampler2D t;varying vec2 vUv;void main(){gl_FragColor=texture2D(t,vUv);}' });
 const ende = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { ...U, ...cam, t0: { value: R0.texture }, tT: { value: R0.depthTexture }, tS: { value: RS.texture }, b1: { value: B2.texture }, b2: { value: B4.texture }, uPS: { value: new THREE.Vector2() }, uNF: staub.uniforms.uNF, uBel: { value: .74 }, uSig2: { value: 0 }, uAsp: { value: 1 } }, vertexShader: VS,
   fragmentShader: HIMMEL + STRAHL + `uniform sampler2D t0,tT,tS,b1,b2;uniform vec2 uPS,uNF;uniform float uBel,uM,uKreise,uZeit,uAsp;
   float tf(vec2 u){float n=texture2D(tT,u).r*2.-1.;return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-n*(uNF.y-uNF.x));}
@@ -42,7 +44,7 @@ const ende = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uni
     float n=fract(sin(dot(gl_FragCoord.xy+fract(uZeit*60.)*61.,vec2(12.9898,78.233)))*43758.5453);col+=(n-.5)*.022*(1.-.5*col.g);
     gl_FragColor=vec4(col,1.);}` });
 let W = 1, H = 1, stufe = 0, bereit = false; const GUETE = [[1, .5, 44], [.85, .45, 36], [.72, .4, 30], [.6, .34, 24]];
-function mass() { const g = GUETE[stufe], d = Math.min(devicePixelRatio || 1, 2) * g[0], mx = Math.min(1, Math.sqrt(2.6e6 / (innerWidth * innerHeight * d * d))); W = Math.round(innerWidth * d * mx); H = Math.round(innerHeight * d * mx); ren.setPixelRatio(1); ren.setSize(W, H, false); R0.setSize(W, H); const sw = Math.ceil(W * g[1]), sh = Math.ceil(H * g[1]); RS.setSize(sw, sh); ende.uniforms.uPS.value.set(1 / sw, 1 / sh); for (const [r, k] of [[B1, 4], [B2, 4], [B3, 16], [B4, 16]]) r.setSize(Math.ceil(W / k), Math.ceil(H / k)); kam.aspect = W / H; ende.uniforms.uAsp.value = W / H; if (staub.defines.N !== g[2]) { staub.defines.N = g[2]; staub.needsUpdate = true; } neu = true; }
+function mass() { const g = GUETE[stufe], d = Math.min(devicePixelRatio || 1, 2) * g[0], mx = Math.min(1, Math.sqrt(2.6e6 / (innerWidth * innerHeight * d * d))); W = Math.round(innerWidth * d * mx); H = Math.round(innerHeight * d * mx); ren.setPixelRatio(1); ren.setSize(W, H, false); R0.setSize(W, H); RP.setSize(W, H); const sw = Math.ceil(W * g[1]), sh = Math.ceil(H * g[1]); RS.setSize(sw, sh); ende.uniforms.uPS.value.set(1 / sw, 1 / sh); for (const [r, k] of [[B1, 4], [B2, 4], [B3, 16], [B4, 16]]) r.setSize(Math.ceil(W / k), Math.ceil(H / k)); kam.aspect = W / H; ende.uniforms.uAsp.value = W / H; if (staub.defines.N !== g[2]) { staub.defines.N = g[2]; staub.needsUpdate = true; } neu = true; }
 // ---- Zeit und Kameras ----
 let t = START, laeuft = false, rate = .1, neu = true, k0 = 0, dreh = { a: 0, h: 0, z: 1 }, wellen = 0, kraefte = false, ton = false, knallT = 0;
 const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mi = (a, b, f) => a + (b - a) * f;
@@ -69,8 +71,8 @@ function regie(t) {
 }
 function kamera(t) {
   let k = KAM[k0].f(t); const hoch = innerHeight > innerWidth, breit = kam.aspect;
-  if (k.kr) { const w = k.w + dreh.a, h = Math.min(1.45, Math.max(.012, k.h + dreh.h)), d = k.d * dreh.z * (hoch ? (kraefte ? 2.1 : document.body.classList.contains('idle') ? 1.95 : 1.7) : 1); k = { ...k, p: V3(k.z.x + Math.cos(w) * Math.cos(h) * d, k.z.y + Math.sin(h) * d, k.z.z + Math.sin(w) * Math.cos(h) * d), r: .25 }; if (k.p.y < .35) k.p.y = .35; }
-  else { const r = k.z.clone().sub(k.p), L = r.length(); let a = Math.atan2(r.z, r.x) - dreh.a, h = Math.asin(r.y / L) + dreh.h; h = Math.min(1.4, Math.max(-1.4, h)); k = { ...k, z: V3(k.p.x + Math.cos(h) * Math.cos(a) * L, k.p.y + Math.sin(h) * L, k.p.z + Math.cos(h) * Math.sin(a) * L), f: k.f * Math.min(1.5, Math.max(.3, dreh.z)) }; }
+  if (k.kr) { const w = k.w + dreh.a, h = Math.min(1.45, Math.max(.012, k.h + dreh.h)), d = Math.max(Math.cos(w) < 0 ? 11 * (Math.cos(w) * Math.cos(h)) ** 4 : 0, k.d * dreh.z * (hoch ? (kraefte ? 2.1 : document.body.classList.contains('idle') ? 1.95 : 1.7) : 1)); dreh.h = h - k.h; /* genau von hinten nicht ins Heck */ k = { ...k, p: V3(k.z.x + Math.cos(w) * Math.cos(h) * d, k.z.y + Math.sin(h) * d, k.z.z + Math.sin(w) * Math.cos(h) * d), r: .25 }; if (k.p.y < .35) k.p.y = .35; }
+  else { const r = k.z.clone().sub(k.p), L = r.length(); const a = Math.atan2(r.z, r.x) - dreh.a, h0 = Math.asin(r.y / L), h = Math.min(1.4, Math.max(-1.4, h0 + dreh.h)); dreh.h = h - h0; k = { ...k, z: V3(k.p.x + Math.cos(h) * Math.cos(a) * L, k.p.y + Math.sin(h) * L, k.p.z + Math.cos(h) * Math.sin(a) * L), f: k.f * Math.min(1.5, Math.max(.3, dreh.z)) }; }
   if (k.r) { const s = k.r * .012; k.p.x += zit(t, 1) * s; k.p.y += zit(t, 5) * s; k.p.z += zit(t, 9) * s; }
   if (k.fest) { const e = t - knallT, s = e > 0 ? .10 * Math.exp(-e * 9) : 0; k.p.y += zit(t * 1.4, 2) * s; k.z.y += zit(t * 1.4, 6) * s * 4; }
   kam.position.copy(k.p); kam.lookAt(k.z); kam.fov = hoch ? Math.min(75, 2 * Math.atan(Math.tan(k.f * Math.PI / 360) * (k.kr ? 1.12 : 1.45)) * 180 / Math.PI) : k.f; { // Bildmitte in den freien Bereich zwischen Anzeigen und Knöpfen rücken
@@ -82,17 +84,23 @@ const LAB = {}; for (const [n, tx, f] of [['schub', 'Schub', '#ff8a2b'], ['luft'
 function meldung(m, k) {
   if (kraefte && !k.fest) return `Die Luft hält mit ${de(luft(tempo(t)) / 1e3)} kN dagegen. So viel wiegen ${de(luft(tempo(t)) / 9810)} Tonnen.`; if (wellen > .5) return 'Blaue Kreise: ausgesandter Schall. In Wirklichkeit ist er unsichtbar.';
   if (k.fest) { if (t < knallT) return 'Hier ist es fast still: Das Auto kommt so schnell an wie sein Schall.'; if (t < knallT + .3) return 'Doppelknall: Bugwelle und Heckwelle.'; return 'Erst jetzt folgt das Dröhnen der Triebwerke.'; }
-  if (m < .93) return 'Beide Nachbrenner laufen: 110 000 PS.'; if (m < .97) return 'Am Auto wird die Luft schon schneller als der Schall. Stoßwellen entstehen.'; if (m < .999) return 'Die Stoßwelle schlägt seitlich Staub aus dem Boden.';
+  if (m < .93) return 'Beide Nachbrenner laufen mit voller Kraft.'; if (m < .98) return 'Am Auto wird die Luft schon schneller als der Schall. Stoßwellen entstehen.'; if (m < .999) return 'Die Stoßwelle schlägt seitlich Staub aus dem Boden.';
   if (m < 1.004) return 'Mach 1: Das Auto holt seinen eigenen Schall ein.'; return 'Schneller als der Schall: Die Bugwelle läuft voraus und schiebt die Luft zusammen.';
 }
 let gk = null;
 function anzeige(k) {
   const v = tempo(t), m = v / C, a = besch(v), F = [schub(v), luft(v), boden(v), M * a].map(x => x / 1e3);
   $('kmh').innerHTML = de(v * 3.6) + '<small>km/h</small>'; $('mach').textContent = 'Mach ' + de(m, 3); $('mach').classList.toggle('ja', m >= 1); $('da').textContent = 'a = ' + de(a, 1) + ' m/s²'; $('dt').textContent = (t < 0 ? '−' : '+') + de(Math.abs(t), 1) + ' s';
-  F.forEach((x, i) => { $('b' + (i + 1)).style.width = x / 2.4 + '%'; $('n' + (i + 1)).textContent = de(x) + ' kN'; }); const e = meldung(m, k); if (e !== gk) $('ev').textContent = gk = e; if (document.activeElement !== $('t') || laeuft) $('t').value = t;
+  F.forEach((x, i) => { $('b' + (i + 1)).style.width = x / 2.4 + '%'; $('n' + (i + 1)).textContent = de(x) + ' kN'; }); const e = meldung(m, k); if (e !== gk) { $('ev').textContent = gk = e; if (kraefte) neu = true; /* Schilder nach dem neuen Text ausrichten */ } if (document.activeElement !== $('t') || laeuft) $('t').value = t;
 }
 const P = V3(0, 0, 0);
-function marken(F) { for (const n in LAB) { const e = LAB[n]; if (!kraefte) { e.hidden = true; continue; } const g = pfeil[n]; P.copy(g.position); P.x += F[n] * (n === 'rest' ? 1 : .62); P.y += n === 'rest' ? .75 : .38; P.project(kam); e.hidden = P.z > 1 || Math.abs(P.x) > 1.25 || Math.abs(P.y) > 1 || !g.visible; if (!e.hidden) { const w = e.offsetWidth; e.style.transform = `translate(${Math.min(innerWidth - w - 8, Math.max(8, (P.x * .5 + .5) * innerWidth - w / 2))}px,${(-P.y * .5 + .5) * innerHeight - 16}px)`; } } }
+function marken(F) {
+  const L = [], nah = kraefte && 8.5 * innerHeight / 2 / Math.tan(kam.fov * Math.PI / 360) / kam.position.distanceTo(MITTE) > 90;      // ist das Auto nur klein im Bild, genügen die Farben und die Werte unten
+  for (const n in LAB) { const e = LAB[n]; if (!nah) { e.hidden = true; continue; } const g = pfeil[n]; P.copy(g.position); P.x += F[n] * (n === 'rest' ? 1 : .62); P.y += n === 'rest' ? .75 : .38; const dicht = P.distanceTo(kam.position) < 2; P.project(kam); e.hidden = dicht || P.z > 1 || Math.abs(P.x) > 1.25 || Math.abs(P.y) > 1 || !g.visible; if (!e.hidden) { const w = e.offsetWidth; L.push({ e, w, x: Math.min(innerWidth - w - 8, Math.max(8, (P.x * .5 + .5) * innerWidth - w / 2)), y: (-P.y * .5 + .5) * innerHeight - 16 }); } }
+  if (L.length) { const b = document.createRange(); b.selectNodeContents($('ev')); const q = b.getBoundingClientRect(); for (const a of L) if (a.y < q.bottom + 30 && a.x < q.right + 8) a.x = Math.min(innerWidth - a.w - 8, q.right + 8); }      // neben den Hinweistext rücken
+  L.sort((a, b) => b.y - a.y).forEach((a, i) => { for (const b of L.slice(0, i)) if (a.x < b.x + b.w + 6 && b.x < a.x + a.w + 6) a.y = Math.min(a.y, b.y - 19); });      // was sich deckt, rückt eine Zeile höher
+  for (const a of L) a.e.style.transform = `translate(${a.x}px,${a.y}px)`;
+}
 const pass = (m, z) => { fsM.material = m; ren.setRenderTarget(z); ren.render(fsS, kam); };
 function zeichne() {
   const v = tempo(t), m = v / C, k = kamera(t);
@@ -104,7 +112,7 @@ function zeichne() {
   pass(staub, RS);
   const b = bloom.uniforms; for (const [q, z, x, y, s] of [[R0, B1, 1 / B1.width, 0, 1], [B1, B2, 0, 1 / B1.height, 0], [B2, B3, .5 / B3.width, 0, 0], [B3, B4, 0, 1 / B3.height, 0]]) { b.t.value = q.texture; b.d.value.set(x, y); b.s.value = s; pass(bloom, z); }
   pass(ende, null);
-  if (kraefte) { const f = { schub: stelle('schub', schub(v) / 1e3), luft: stelle('luft', -luft(v) / 1e3), boden: stelle('boden', -boden(v) / 1e3), rest: stelle('rest', M * besch(v) / 1e3) }; ren.setRenderTarget(null); ren.render(pfeile, kam); marken(f); } else marken({});
+  if (kraefte) { const f = { schub: stelle('schub', schub(v) / 1e3), luft: stelle('luft', -luft(v) / 1e3), boden: stelle('boden', -boden(v) / 1e3), rest: stelle('rest', M * besch(v) / 1e3) }; ren.setRenderTarget(RP); ren.clear(); ren.render(pfeile, kam); pass(ueber, null); marken(f); } else marken({});
   return k;
 }
 // ---- Ablauf ----
@@ -115,23 +123,24 @@ function bild(j) {
   if (!neu) { Ton.regle(ton && laeuft, 0, 1, 1); return; } neu = false; const k = zeichne(); if (!document.body.classList.contains('idle')) anzeige(k);
   if (ton) { const fest = !!k.fest; if (fest && laeuft && warT < knallT && t >= knallT) Ton.knall(1, Math.min(.9, .087 / rate)); if (fest) { const [l, dp] = Ton.anOrt(ORTF[0], -ORTF[2], t); Ton.regle(laeuft, l, dp, false); } else Ton.regle(laeuft, .8, 1, true); }
 }
-function regeln(d) { dts.push(d); if (dts.length < 45) return; const s = dts.sort((a, b) => a - b)[31]; dts = []; if (s > .030 && stufe < GUETE.length - 1) { stufe++; mass(); } }
-const halt = () => { laeuft = false; $('play').textContent = t >= ENDE ? 'Nochmal' : 'Weiter'; }, los = () => { if (t >= ENDE - .01) t = START; laeuft = true; $('play').textContent = 'Pause'; dts = []; };
+function regeln(d) { dts.push(d); if (dts.length < 45) return; const s = dts.sort((a, b) => a - b)[31]; dts = []; if (s > .036 /* 30 Bilder je Sekunde (iPhone im Stromsparmodus) genügen */ && stufe < GUETE.length - 1) { stufe++; mass(); } }
+const halt = () => { laeuft = false; Ton.regle(false, 0, 1, 1); /* sofort: im verdeckten Tab ruht bild() */ $('play').textContent = t >= ENDE - .01 ? 'Nochmal' : 'Weiter'; }, los = () => { if (t >= ENDE - .01) t = START; if (ton) Ton.start(); laeuft = true; $('play').textContent = 'Pause'; dts = []; };
 const waehle = i => { k0 = i; dreh = { a: 0, h: 0, z: 1 }; neu = true;[...$('cams').children].forEach((b, n) => b.setAttribute('aria-pressed', n === i)); };
 KAM.forEach((k, i) => { const b = document.createElement('button'); b.textContent = k.n; b.onclick = () => waehle(i); $('cams').append(b); });
 $('play').onclick = () => laeuft ? halt() : los(); $('neu').onclick = () => { t = START; los(); neu = true; };
 $('tempo').onclick = () => { const L = [[.1, 'Zeitlupe ⅒'], [.25, 'Zeitlupe ¼'], [1, 'Echtzeit']]; const i = (L.findIndex(q => q[0] === rate) + 1) % 3; rate = L[i][0]; $('tempo').textContent = L[i][1]; neu = true; };
 const schalt = (b, f) => { $(b).onclick = () => { const a = $(b).getAttribute('aria-pressed') !== 'true'; $(b).setAttribute('aria-pressed', a); f(a); neu = true; }; };
 schalt('pf', a => kraefte = a); schalt('wl', a => wellen = a ? 1 : 0); schalt('inf', a => { $('info').hidden = !a; }); schalt('ton', a => { ton = a; if (a) Ton.start(); else Ton.regle(false, 0, 1, 1); });
-const r = $('t'); r.min = TA; r.max = TE; r.oninput = () => { if (laeuft) halt(); t = +r.value; $('play').textContent = 'Weiter'; neu = true; }; { const q = -TA / (TE - TA); $('zeit').style.setProperty('--m1', q * 100 + '%'); $('m1').style.left = `calc(${q * 100}% )`; }
+const r = $('t'); r.min = TA; r.max = TE; r.oninput = () => { t = +r.value; halt(); neu = true; }; { const q = -TA / (TE - TA); $('zeit').style.setProperty('--m1', q * 100 + '%'); $('m1').style.left = `calc(${q * 100}% )`; }
 // Ziehen dreht, zwei Finger oder Mausrad zoomen
 { const Z = new Map(); let ab = 0, ziehtAb = [0, 0]; const c = $('gl');
   c.onpointerdown = e => { Z.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); ziehtAb = [e.clientX, e.clientY]; };
   c.onpointermove = e => { const a = Z.get(e.pointerId); if (!a || document.body.classList.contains('idle')) return; if (k0 === 0) { if (Math.hypot(e.clientX - ziehtAb[0], e.clientY - ziehtAb[1]) < 8) return; waehle(1); }/* wer in der Regie zieht, übernimmt die Kamera */ const dx = e.clientX - a[0], dy = e.clientY - a[1]; Z.set(e.pointerId, [e.clientX, e.clientY]); if (Z.size === 1) { const kr = KAM[k0].f(t).kr, s = kr ? .0052 : .0028; dreh.a += dx * s; dreh.h += dy * s * (kr ? 1 : 1); } else { const [p, q] = [...Z.values()], n = Math.hypot(p[0] - q[0], p[1] - q[1]); if (ab) dreh.z = Math.min(8, Math.max(.35, dreh.z * ab / n)); ab = n; } neu = true; };
   const weg_ = e => { Z.delete(e.pointerId); ab = 0; }; c.onpointerup = c.onpointercancel = weg_; c.onwheel = e => { e.preventDefault(); dreh.z = Math.min(8, Math.max(.35, dreh.z * Math.exp(e.deltaY * .001))); neu = true; }; }
+$('gl').addEventListener('webglcontextrestored', () => { const e = umgebung(ren); auto.traverse(o => { if (o.material && o.material.envMap) o.material.envMap = e; }); ren.shadowMap.needsUpdate = true; neu = true; });      // Browser hat den Grafikspeicher geleert: Spiegelung und Schatten neu rechnen
 addEventListener('resize', mass); addEventListener('orientationchange', mass);
 document.addEventListener('visibilitychange', () => { if (document.hidden && laeuft) halt(); });
-addEventListener('keydown', e => { if (e.target === r || document.body.classList.contains('idle')) return; if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { halt(); t = Math.min(TE, Math.max(TA, t + (e.code === 'ArrowLeft' ? -.05 : .05))); neu = true; } });
+addEventListener('keydown', e => { if (e.target === r || document.body.classList.contains('idle')) return; if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { t = Math.min(TE, Math.max(TA, t + (e.code === 'ArrowLeft' ? -.05 : .05))); halt(); neu = true; } });
 $('go').onclick = () => { document.body.classList.remove('idle'); $('intro').hidden = true; t = START; ton = true; $('ton').setAttribute('aria-pressed', true); Ton.start(); waehle(0); los(); };
 // ---- Laden ----
 (async () => {
