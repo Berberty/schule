@@ -1,0 +1,127 @@
+# Hält das Verzeichnis der Suche (suche.html) aktuell: liest die fertigen Seiten und das Museum auf main
+# und schreibt suche-orte.json, suche-woerter.json und suche-bilder/ neu, wenn sich Inhalte geändert haben.
+# Nur dieser Ablauf schreibt diese Dateien. In Pull Requests nie anfassen, dann gibt es dort keine Konflikte.
+name: Suchverzeichnis
+
+on:
+  # Tagsüber alle zwei Stunden (Weltzeit) statt bei jedem Push, damit die Seite nicht doppelt so oft neu
+  # veröffentlicht wird und das Repo klein bleibt. Krumme Minute, weil Läufe zur vollen Stunde oft verspätet starten.
+  schedule:
+    - cron: '23 4-22/2 * * *'
+  # Sofort neu bauen, wenn sich das Skript oder dieser Ablauf ändert.
+  push:
+    branches: [main]
+    paths:
+      - '.github/suche/**'
+      - '.github/workflows/suchindex.yml'
+  # Knopf "Run workflow" im Reiter Actions.
+  workflow_dispatch:
+
+# Alles andere ist damit "none".
+permissions:
+  contents: write   # das Verzeichnis nach main pushen
+  pages: write      # Pages-Bau anfordern, falls der Push keinen auslöst
+  actions: read     # nachsehen, ob schon ein Pages-Lauf für den Commit existiert
+
+# Höchstens ein laufender und ein wartender Lauf. Der laufende wird nie abgebrochen.
+concurrency:
+  group: suchverzeichnis
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DATEIEN: suche-orte.json suche-woerter.json suche-bilder
+  SKRIPT: .github/suche/suchindex.py
+
+jobs:
+  verzeichnis:
+    # Nicht in Kopien (Forks) des Repos laufen.
+    if: github.repository == 'Berberty/schule' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ref: main nimmt den neuesten Stand, auch wenn der Lauf in der Warteschlange stand.
+      # sparse-checkout lädt nur, was das Verzeichnis braucht, nicht die ganze Seite.
+      - name: Neuesten Stand holen
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*.html
+            /*.json
+            /museum-bilder/
+            /latein-rom/*.js
+            /latein-rom/*-rund.jpg
+            /saturn-v/app.js
+            /suche-bilder/
+            /.github/
+
+      # Nur für die kleinen Vorschaubilder neuer Museumsräume. Ohne Pillow läuft alles andere trotzdem.
+      - name: Bildwerkzeug
+        run: python3 -c 'import PIL' 2>/dev/null || python3 -m pip install --quiet --user --break-system-packages pillow || echo '::warning::Pillow fehlt, neue Museumsräume bekommen vorerst kein Bild.'
+
+      - name: Verzeichnis erzeugen und pushen
+        id: push
+        run: |
+          set -euo pipefail
+          git config user.name  'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          python3 "$SKRIPT"          # bricht mit Fehler ab, bevor es etwas überschreibt, wenn das Ergebnis nicht stimmen kann
+          mkdir -p suche-bilder      # git add verlangt den Ordner, auch wenn er leer ist
+
+          if [ -z "$(git status --porcelain -- $DATEIEN)" ]; then
+            echo "Verzeichnis unverändert, nichts zu tun."
+            exit 0
+          fi
+
+          git add -A -- $DATEIEN
+          git commit --quiet -m "Suchverzeichnis aktualisiert"
+
+          for versuch in 1 2 3 4 5; do
+            if git push --quiet origin HEAD:refs/heads/main; then
+              echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              echo "Gepusht im Versuch $versuch."
+              exit 0
+            fi
+
+            # Nur dieser Ablauf schreibt die Dateien, der Commit lässt sich deshalb immer umsetzen.
+            # Was dazwischen auf main kam, nimmt der nächste Lauf mit.
+            echo "main hat sich bewegt (Versuch $versuch), setze den Commit um."
+            git fetch --quiet --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+            git rebase --quiet --onto refs/remotes/origin/main HEAD~1
+          done
+
+          echo "::error::Verzeichnis nach 5 Versuchen nicht gepusht."
+          exit 1
+
+      # Laut Doku löst ein Push mit GITHUB_TOKEN keinen Pages-Bau aus, Berichte sagen teils das Gegenteil.
+      # Deshalb erst nachsehen und nur bei Bedarf anfordern (sonst entstünden zwei Bauten).
+      - name: Pages-Bau sicherstellen
+        if: steps.push.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.push.outputs.sha }}
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            sleep 20
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA" \
+                 --jq '[.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment")] | length')
+            if [ "$n" -gt 0 ]; then
+              echo "Pages-Bau läuft bereits von selbst."
+              exit 0
+            fi
+          done
+          # Ist main schon weiter, baut der neuere Merge das Verzeichnis mit.
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" != "$SHA" ]; then
+            echo "main ist schon weiter, der neuere Bau nimmt das Verzeichnis mit."
+            exit 0
+          fi
+          echo "Kein automatischer Bau gefunden, fordere einen an."
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
