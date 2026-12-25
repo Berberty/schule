@@ -1,0 +1,18 @@
+// Ton: alles aus Rauschen gerechnet. Mitfahrend dröhnt es dauernd; am Wüstenrand gilt die Laufzeit des Schalls: erst Stille, dann Doppelknall, dann Dröhnen.
+import { weg, tempo, C } from './physik.js';
+let A = null, aus, tief, mitte, zisch, gT, gM, gZ, rausch;
+export function start() {
+  if (A) { A.resume(); return; } A = new (window.AudioContext || window.webkitAudioContext)(); const n = A.sampleRate * 4, b = A.createBuffer(1, n, A.sampleRate), d = b.getChannelData(0); let l = 0, k = 0;
+  for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; l = (l + .02 * w) / 1.02; if (Math.random() < .0009) k = (Math.random() * .8 + .3) * (Math.random() < .5 ? -1 : 1); k *= .93; d[i] = l * 3.2 + w * .10 + k * .35; } for (let i = 0; i < 4000; i++) { const f = i / 4000; d[i] = d[i] * f + d[n - 4000 + i] * (1 - f); }
+  rausch = b; aus = A.createGain(); aus.gain.value = 0; const v = A.createDynamicsCompressor(); v.threshold.value = -14; aus.connect(v); v.connect(A.destination);
+  const zweig = (typ, f, q, rate) => { const s = A.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = 4 - 4000 / A.sampleRate; s.playbackRate.value = rate; const F = A.createBiquadFilter(); F.type = typ; F.frequency.value = f; F.Q.value = q; const g = A.createGain(); g.gain.value = 0; s.connect(F); F.connect(g); g.connect(aus); s.start(); return [g, F, s]; };
+  [gT, tief] = zweig('lowpass', 190, .7, .7); [gM, mitte] = zweig('bandpass', 520, .6, 1); [gZ, zisch] = zweig('bandpass', 2600, 2.2, 1.3);
+}
+export function knall(st, pause) { if (!A) return; for (const d of [0, pause])      // Bugwelle, dann Heckwelle
+   { const t = A.currentTime + d + .01, s = A.createBufferSource(); s.buffer = rausch; s.playbackRate.value = .5; const f = A.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(60, t + .35); const g = A.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(2.6 * st, t + .004); g.gain.exponentialRampToValueAtTime(.001, t + .7); s.connect(f); f.connect(g); g.connect(aus); s.start(t, Math.random() * 2, .8);
+  const o = A.createOscillator(), h = A.createGain(); o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(26, t + .25); h.gain.setValueAtTime(0, t); h.gain.linearRampToValueAtTime(1.5 * st, t + .005); h.gain.exponentialRampToValueAtTime(.001, t + .45); o.connect(h); h.connect(aus); o.start(t); o.stop(t + .5); } }
+// Schall an einem festen Ort (Welt-x, seitlicher Abstand): Summe über alle Aussendezeiten, deren Schall gerade ankommt
+export function anOrt(X, D, t) { let s = 0, f0 = null, dop = 1; for (let te = t; te > t - 7; te -= .02) { const dx = weg(te) - 5 - X, r = Math.hypot(dx, D), f = te + r / C - t; if (f0 !== null && f * f0 <= 0) { const v = tempo(te), k = Math.abs(1 + v / C * dx / r); s += 26 / r / Math.max(.25, k) ** .7; dop = 1 / Math.max(.4, k); } f0 = f; } return [Math.min(1.6, s), Math.min(1.8, dop)]; }
+// Wann die Bugwelle den Standort erreicht: Welle vor dem Auto, seitlich nach dem Machwinkel zurückgebogen (wie in welt.js)
+export const ankunft = (X, D) => { for (let t = .2; t < 8; t += .002) { const q = (tempo(t) / C) ** 2 - 1; if (weg(t) + 5.2 + .62 * q ** (-2 / 3) - (Math.hypot(D, 6) - 6) * Math.sqrt(q) >= X) return t; } return 8; };
+export function regle(an, laut, dop, innen) { if (!A) return; const t = A.currentTime, s = (p, v, z = .06) => p.setTargetAtTime(v, t, z); s(aus.gain, an ? .8 : 0, .05); s(gT.gain, laut * 1.5); s(gM.gain, laut * (innen ? .22 : .7)); s(gZ.gain, laut * (innen ? .30 : .12)); s(tief.frequency, 170 * dop); s(mitte.frequency, 520 * dop); s(zisch.frequency, 2500 * dop); }
