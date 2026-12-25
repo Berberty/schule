@@ -16,7 +16,8 @@ const ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x);
 const rnd = (a = 1, b) => b === undefined ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a);
 const phone = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const DECK = {x0: -35.05, x1: 13.72, z: 20.57, loch: 6.86};
-const DATEI = n => new URL(n, import.meta.url).href;      // alle Daten liegen neben diesem Skript
+const STAND = {"apollo.glb": "e8d77274", "saturn.jpg": "49f92064", "karte_nah.jpg": "3a91b76e", "karte_fern.jpg": "7f70f47c", "karte_wasser.jpg": "07b44ad7", "rauch.mp4": "e02679ad", "rauch_a.jpg": "11192405", "rauch_b.jpg": "0a81964d", "rauch_alpha.jpg": "63d3bce3"};
+const DATEI = n => new URL(n + '?v=' + STAND[n], import.meta.url).href;      // alle Daten liegen neben diesem Skript
 // Die Wege nach draußen (Impressum, Datenschutz, Logo) stehen auf der Startansicht
 { const z = document.querySelector('.npm-zeile'), f = document.querySelector('.npm-fuss'); if (z) $('intro').prepend(z); if (f) $('intro').append(f); }
 
@@ -64,7 +65,9 @@ const fs = (f, u) => new THREE.ShaderMaterial({depthTest: false, depthWrite: fal
 const mDown = fs(`uniform sampler2D a,b;uniform vec2 px;uniform float th;void main(){vec3 s=vec3(0.);for(int i=0;i<4;i++){vec2 o=u+px*vec2(float(i&1)-.5,float(i>>1)-.5);vec4 f=texture2D(b,o);s+=min(texture2D(a,o).rgb*(1.-f.a)+f.rgb,vec3(24.));}s*=.25;float l=max(s.r,max(s.g,s.b));gl_FragColor=vec4(s*smoothstep(th,th*2.5,l),1.);}`, {a: {}, b: {}, px: {value: new THREE.Vector2()}, th: {value: 1.6}});
 const mBlur = fs(`uniform sampler2D a;uniform vec2 d;void main(){vec3 s=texture2D(a,u).rgb*.227;s+=(texture2D(a,u+d*1.385).rgb+texture2D(a,u-d*1.385).rgb)*.316;s+=(texture2D(a,u+d*3.231).rgb+texture2D(a,u-d*3.231).rgb)*.0703;gl_FragColor=vec4(s,1.);}`, {a: {}, d: {value: new THREE.Vector2()}});
 // Endbild: Druckwellen und Hitzeflimmern verzerren das Bild (Wellen nur, wo sie gröber als das Bildraster sind), Kamerazittern, Bewegungsunschärfe, Belichtung, Filmkorn
-const mOut = fs(`uniform sampler2D a,b,c,e;uniform float ex,t,bl;vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
+// Belichtung wie auf den Startfotos: Himmel und Rakete bleiben taghell (exh), nur was heller ist als weiße Flächen in der Sonne, wird zur
+// Blende des Feuers (ex) hin gestaucht. Der Übergang läuft stetig über gut drei Blendenstufen.
+const mOut = fs(`uniform sampler2D a,b,c,e;uniform float ex,exh,t,bl;vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
  uniform sampler2D dp;uniform vec2 rf,nf,mv;uniform float A,wv,wt;uniform vec3 sr,cp,cr,cu,cf;uniform highp sampler3D noi;float ld(vec2 q){float z=texture2D(dp,q).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
  void main(){vec2 u=u0;float zq=ld(u);vec3 ray=cf+cr*(u.x*2.-1.)+cu*(u.y*2.-1.);vec3 wp=cp+ray*min(zq,900.)-sr;float r=length(wp);
  float ph=(r-340.*wt)/17.,en=texture(noi,vec3((r-340.*wt)*.0045,wp.x*.0012,wp.z*.0012)).r;float fade=wv*exp(-r/260.)*smoothstep(6.,40.,r)*(1.-smoothstep(500.,850.,zq))*(1.-smoothstep(.04,.12,fwidth(r)/17.));float sw=sin(6.2832*ph)*(.35+1.4*en);
@@ -73,9 +76,9 @@ const mOut = fs(`uniform sampler2D a,b,c,e;uniform float ex,t,bl;vec3 aces(vec3 
  u.x+=A*(sin(u.y*23.+wt*171.)*.0017+sin(u.y*61.-wt*233.)*.0008);u.y+=A*sin(u.y*37.+wt*197.)*.0010;
  float z0=ld(u);vec2 gg=u*rf-.5,i=floor(gg),k=gg-i;vec4 f=vec4(0.);float ws=0.;for(int n=0;n<4;n++){vec2 o=vec2(float(n&1),float(n>>1)),q=(i+o+.5)/rf;float w=((o.x>.5?k.x:1.-k.x)*(o.y>.5?k.y:1.-k.y)+.02)/(1.+40.*max(0.,abs(ld(q)-z0)/z0-.1));f+=texture2D(b,q)*w;ws+=w;}f/=ws;
  vec3 c0=texture2D(a,u).rgb*(1.-f.a)+f.rgb;float ml=length(mv);if(ml>.0012){vec3 sm=c0;for(int n=1;n<7;n++){vec2 q=u+mv*((float(n)-3.5)/6.);vec4 h=texture2D(b,q);sm+=texture2D(a,q).rgb*(1.-h.a)+h.rgb;}c0=sm/7.;}
- c0*=1.+sw*fade*.12;c0+=(texture2D(c,u).rgb*.09+texture2D(e,u).rgb*.12)*bl;vec2 q=u-.5;c0*=ex*(1.-.55*dot(q,q));vec3 o=pow(aces(c0),vec3(1./2.2));
+ c0*=1.+sw*fade*.12;c0+=(texture2D(c,u).rgb*.09+texture2D(e,u).rgb*.12)*bl;vec2 q=u-.5;c0*=exh*pow(ex/exh,smoothstep(-.4,1.7,log(max(max(c0.r,max(c0.g,c0.b)),1e-4))))*(1.-.55*dot(q,q));vec3 o=pow(aces(c0),vec3(1./2.2));
  float g=fract(sin(dot(gl_FragCoord.xy+t*61.,vec2(12.9898,78.233)))*43758.5453);gl_FragColor=vec4(o+(g-.5)*.022,1.);}`,
- {a: {}, b: {}, c: {}, e: {}, ex: {value: 1}, t: {value: 0}, bl: {value: 1}, dp: {}, rf: gU.res, nf: gU.nf, noi: U.noi, mv: {value: new THREE.Vector2()}, A: {value: 0}, wv: {value: 0}, wt: {value: 0}, sr: {value: new V3()}, cp: {value: new V3()}, cr: {value: new V3()}, cu: {value: new V3()}, cf: {value: new V3()}});
+ {a: {}, b: {}, c: {}, e: {}, ex: {value: 1}, exh: {value: 1}, t: {value: 0}, bl: {value: 1}, dp: {}, rf: gU.res, nf: gU.nf, noi: U.noi, mv: {value: new THREE.Vector2()}, A: {value: 0}, wv: {value: 0}, wt: {value: 0}, sr: {value: new V3()}, cp: {value: new V3()}, cr: {value: new V3()}, cu: {value: new V3()}, cf: {value: new V3()}});
 let W = 1, Hh = 1;
 function size() {
   W = innerWidth; Hh = innerHeight; ren.setPixelRatio(Q.dpr); ren.setSize(W, Hh, false);
@@ -352,12 +355,19 @@ function zeit(t) {
 }
 // Sprung auf eine beliebige Zeit, vorwärts oder rückwärts
 function springe(t) {
-  zeit(t); kick = 0; for (const q of ['x', 'y', 'z']) J[q].p = J[q].v = 0;
+  zeit(t); ton.still(); kick = 0; for (const q of ['x', 'y', 'z']) J[q].p = J[q].v = 0;
   sprung = schatten = true; M.ruhe = Math.max(M.ruhe, .4); M.aus = 3;
   for (const p of P) p.on = 0;
   for (const i of I) i.on = 0;
   for (const c of CELL) c.st = t >= c.T ? 1 : 0;
   flockenLeer(); emA.fill(0);
+}
+// Übergang, solange Eis und Ballen noch Bild für Bild gerechnet werden: nach dem Ziehen die letzten Sekunden rasch nachrechnen,
+// damit beides wieder in der Luft ist. Fällt weg, sobald alles direkt aus der Zeit folgt.
+function nachholen(t) {
+  const r = run; run = false; springe(Math.max(ZEIT0, t - 1.8));
+  while (F.t < t - 1e-6) sim(Math.min(.075, t - F.t));
+  run = r; kick = 0; sprung = schatten = true;
 }
 const again = () => { RA.leer(); springe(ZEIT0); camera.cut = true; fr.snap = true; };
 let sprung = false, schatten = true;      // Bild ist gesprungen; Schatten müssen neu gerechnet werden
@@ -640,7 +650,7 @@ function draw() {
   const bl = (s, d, x, y) => { mBlur.uniforms.a.value = s.texture; mBlur.uniforms.d.value.set(x / d.width, y / d.height); pass(mBlur, d); };
   bl(B1, B2, 1.5, 0); bl(B2, B1, 0, 1.5); bl(B1, C1, 1, 0); bl(C1, C2, 0, 1); bl(C2, C1, 2, 0); bl(C1, C2, 0, 2);
   o.a.value = R0.texture; o.dp.value = R0.depthTexture; o.b.value = R1.texture; o.c.value = B1.texture; o.e.value = C2.texture;
-  o.ex.value = exNow * (1 + (camera.A || 0) * .05 * Math.sin(simClock * 140)); o.mv.value.copy(mv); o.A.value = camera.A || 0; o.wv.value = beben ? p * (1 - ss(150, 600, h)) : p * .3; o.wt.value = simClock % 300;
+  o.ex.value = exNow * (1 + (camera.A || 0) * .05 * Math.sin(simClock * 140)); o.exh.value = Math.max(o.ex.value, Math.min(.72, o.ex.value * 1.4 + 4 * Math.max(0, o.ex.value - .12))); o.mv.value.copy(mv); o.A.value = camera.A || 0; o.wv.value = beben ? p * (1 - ss(150, 600, h)) : p * .3; o.wt.value = simClock % 300;
   o.sr.value.set(rp.x, Math.max(-8, h - 12), rp.z); o.t.value = performance.now() % 997 / 997;
   pass(mOut, null);
 }
@@ -665,6 +675,7 @@ function hud() {
   const art = hold ? 'Haltekraft' : F.free ? 'Resultierende' : 'Auflage';      // Resultierende erst, wenn nichts mehr hält
   if (last_.l3 !== art) $('b3').style.background = DRITTE[art];
   put('l3', art);
+  if (!zieht) zrZeigen(t);
 }
 
 // ---- Bedienung ----
@@ -673,13 +684,32 @@ $('cams').innerHTML = CAMS.map((c, i) => `<button id="c${i}" aria-pressed="${!i}
 const pick = i => { auto = i === 0; camI = i || 6; CAMS.forEach((_, j) => press($('c' + j), j === i)); $('c' + i).scrollIntoView({block: 'nearest', inline: 'center'}); };
 CAMS.forEach((_, i) => $('c' + i).onclick = () => pick(i));
 [[1, 1], [2, .25], [3, .1]].forEach(([i, v]) => $('s' + i).onclick = () => { speed = v; [1, 2, 3].forEach(j => press($('s' + j), j === i)); });
-const setRun = v => { run = v; $('play').textContent = v ? 'Pause' : 'Weiter'; };
-$('play').onclick = () => { if (F.t >= ZEIT1) again(); setRun(!run); };
+let will = false, zieht = false;      // will: soll laufen (Pause-Knopf); solange am Zeitregler gezogen wird, steht der Lauf (run) trotzdem
+const setRun = v => { will = v; run = v && !zieht; $('play').textContent = v ? 'Pause' : 'Weiter'; };
+$('play').onclick = () => { if (F.t >= ZEIT1) again(); setRun(!will); };
 $('again').onclick = () => { again(); setRun(true); };
 $('loop').onclick = () => { loop = !loop; press($('loop'), loop); };
 $('vec').onclick = () => { vec = !vec; press($('vec'), vec); if (vec && ![6, 7, 11].includes(camera.i)) pick(6); };
 $('snd').onclick = () => { ton.on = !ton.on; press($('snd'), ton.on); };
 $('go').onclick = () => { $('intro').hidden = true; document.body.classList.remove('idle'); began = true; M.ruhe = 1; M.aus = 3; try { ton.start(); ton.c?.resume?.(); } catch (e) {} film?.wecken(); again(); setRun(true); };
+// ---- Zeitregler ----
+// Der spannende Teil bis zum Verlassen des Turms bekommt fast drei Viertel des Weges, der lange Flug danach den Rest.
+const KNICK = [12, .73], REGLER = 1000, zr = $('zr'), zb = $('zeit');
+const ort = t => t < KNICK[0] ? (t - ZEIT0) / (KNICK[0] - ZEIT0) * KNICK[1] : KNICK[1] + (t - KNICK[0]) / (ZEIT1 - KNICK[0]) * (1 - KNICK[1]);
+const ortZeit = x => x < KNICK[1] ? ZEIT0 + x / KNICK[1] * (KNICK[0] - ZEIT0) : KNICK[0] + (x - KNICK[1]) / (1 - KNICK[1]) * (ZEIT1 - KNICK[0]);
+for (const m of zb.querySelectorAll('[data-t]')) m.style.left = ort(+m.dataset.t) * 100 + '%';
+let gewollt = null, zrPos = -1;      // vom Regler gewünschte Zeit; umgesetzt wird sie einmal je Bild
+const zrText = t => zr.setAttribute('aria-valuetext', (t < 0 ? de(-t) + ' Sekunden vor' : de(t) + ' Sekunden nach') + ' dem Abheben');
+function zrZeigen(t) { const p = Math.round(ort(t) * REGLER); if (p !== zrPos) { zrPos = p; zr.value = p; zb.style.setProperty('--p', p / REGLER); if (document.activeElement !== zr) zrText(t); } }
+function stelle(t) { gewollt = cl(t, ZEIT0, ZEIT1); zrZeigen(gewollt); zrText(gewollt); if ($('play').textContent === 'Ende') setRun(false); }
+const greifen = v => { zieht = RA.knapp = v; zb.classList.toggle('zieht', v); run = will && !v; if (!v) stelle(gewollt ?? F.t); };
+const zrOrt = e => { const r = $('zbahn').getBoundingClientRect(); if (r.width) stelle(ortZeit(cl((e.clientX - r.left) / r.width))); };
+zb.onpointerdown = e => { if (e.button) return; e.preventDefault(); try { zb.setPointerCapture(e.pointerId); } catch (_) {} zb._p = e.pointerId; greifen(true); zrOrt(e); };
+zb.onpointermove = e => { if (zieht && e.pointerId === zb._p) zrOrt(e); };
+zb.onpointerup = zb.onpointercancel = zb.onlostpointercapture = e => { if (zieht && e.pointerId === zb._p) greifen(false); };
+zr.onfocus = () => zrText(F.t);
+zr.oninput = () => stelle(ortZeit(zr.value / REGLER));      // Vorleseprogramme verstellen den Regler ohne Finger
+
 const pt = new Map(), cv = $('gl');
 let pinch = 0, mid = 0, moved = 0;
 cv.onpointerdown = e => { pt.set(e.pointerId, [e.clientX, e.clientY]); if (pt.size === 1) moved = 0; pinch = 0; try { cv.setPointerCapture(e.pointerId); } catch (_) {} };
@@ -697,7 +727,7 @@ cv.onpointermove = e => {
   if (pt.size === 1 && camera.i === NF) { nf.a += dx * .006; nf.y += dy * .014; }
   else if (pt.size === 1) { fr.a += dx * .0075; fr.y += dy * (.05 + .0045 * Math.min(260, fr.d)); }
 };
-cv.onpointerup = cv.onpointercancel = e => { pt.delete(e.pointerId); pinch = 0; if (moved < 6 && began && !pt.size) document.body.classList.toggle('clean'); };
+cv.onpointerup = cv.onpointercancel = e => { pt.delete(e.pointerId); pinch = 0; if (moved < 6 && began && !pt.size && !zieht) document.body.classList.toggle('clean'); };      // nicht, solange der andere Finger am Zeitregler zieht
 cv.addEventListener('wheel', e => { e.preventDefault(); if (!began) return; grab(); (camera.i === NF ? nf : fr).d *= Math.exp(e.deltaY * .0011); }, {passive: false});
 // Standortfeld: waagerecht Abstand (logarithmisch), senkrecht Höhe
 const PW = 132, PH = 168, pX = d => 26 + Math.log(d / 7.6) / Math.log(1500 / 7.6) * (PW - 36), pY = y => PH - 20 - (y + 14) / 152 * (PH - 30), pad = $('pad');
@@ -712,7 +742,8 @@ pad.onpointerdown = e => { e.preventDefault(); try { pad.setPointerCapture(e.poi
 pad.onpointermove = e => { if (pad._d) spot(e); };
 pad.onpointerup = pad.onpointercancel = () => { pad._d = 0; };
 $('fly').onclick = () => { grab(); fr.fly = !fr.fly; fr.y += (fr.fly ? -1 : 1) * rocket.position.y; press($('fly'), fr.fly); };
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && e.key === ' ') return; if (e.key === ' ') { e.preventDefault(); setRun(!run); } if (e.key >= '0' && e.key <= '9') pick(+e.key); if (e.key === 'r') again(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && e.key === ' ') return; if (e.key === ' ') { e.preventDefault(); setRun(!will); } if (e.key >= '0' && e.key <= '9') pick(+e.key); if (e.key === 'r') again();
+  const d = {ArrowLeft: -.25, ArrowRight: .25, PageDown: -2, PageUp: 2}[e.key]; if (d && began && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); stelle((gewollt ?? F.t) + d); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && began) setRun(false); });
 // Vibrationsmotor (Android) und zitternde Anzeige
 let vt = 0;
@@ -788,6 +819,7 @@ function frame(now) {
   const raw = (now - last) / 1000; last = now;
   const t0 = performance.now();
   const dt = Math.min(.06, Math.max(0, raw)); rawDt = dt;
+  if (gewollt !== null) { (zieht ? springe : nachholen)(gewollt); gewollt = null; }
   if (run) {
     const vor = F.t; sim(dt * speed);
     // Die Schleife beginnt bei T+11 s von vorn. Wer weiter vorgezogen hat, sieht den Flug bis zum Ende.
