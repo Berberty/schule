@@ -7,6 +7,7 @@ import {bahn, HOCH, ZEIT0, ZEIT1} from './zeit.js';
 import {Ton} from './ton.js';
 import {Film} from './film.js';
 import {Rauch, MARSCH, VOLQ, FILM_T0} from './rauch.js';
+import {strahl, zuendfeuer, feuerStand} from './feuer.js';
 import {Eis} from './eis.js';
 import {GY, SUN, FOG, U, SKY, MT, einbau, himmel, gelaende} from './welt.js';
 
@@ -49,7 +50,6 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0
 Object.assign(sun.shadow.camera, {left: -115, right: 115, top: 112, bottom: -112, near: 10, far: 720});
 sun.position.copy(SUN).multiplyScalar(320).add(new V3(-8, 28, 0)); sun.target.position.set(-8, 28, 0); scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(new THREE.Color(.55, .72, 1), new THREE.Color(.34, .31, .24), .35); scene.add(hemi);
-const feuer = [0, 1, 2].map(() => { const l = new THREE.PointLight(new THREE.Color(1, .43, .12), 0, 0, 1.3); scene.add(l); return l; });
 const skyB = himmel(scene);
 gelaende(scene);
 
@@ -66,7 +66,9 @@ const fs = (f, u) => new THREE.ShaderMaterial({depthTest: false, depthWrite: fal
 const mDown = fs(`uniform sampler2D a,b;uniform vec2 px;uniform float th;void main(){vec3 s=vec3(0.);for(int i=0;i<4;i++){vec2 o=u+px*vec2(float(i&1)-.5,float(i>>1)-.5);vec4 f=texture2D(b,o);s+=min(texture2D(a,o).rgb*(1.-f.a)+f.rgb,vec3(24.));}s*=.25;float l=max(s.r,max(s.g,s.b));gl_FragColor=vec4(s*smoothstep(th,th*2.5,l),1.);}`, {a: {}, b: {}, px: {value: new THREE.Vector2()}, th: {value: 1.6}});
 const mBlur = fs(`uniform sampler2D a;uniform vec2 d;void main(){vec3 s=texture2D(a,u).rgb*.227;s+=(texture2D(a,u+d*1.385).rgb+texture2D(a,u-d*1.385).rgb)*.316;s+=(texture2D(a,u+d*3.231).rgb+texture2D(a,u-d*3.231).rgb)*.0703;gl_FragColor=vec4(s,1.);}`, {a: {}, d: {value: new THREE.Vector2()}});
 // Endbild: Druckwellen und Hitzeflimmern verzerren das Bild (Wellen nur, wo sie gröber als das Bildraster sind), Kamerazittern, Bewegungsunschärfe, Belichtung, Filmkorn
-const mOut = fs(`uniform sampler2D a,b,c,e;uniform float ex,t,bl;vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
+// Belichtung wie auf den Startfotos: Himmel und Rakete bleiben taghell (exh), nur was heller ist als weiße Flächen in der Sonne, wird zur
+// Blende des Feuers (ex) hin gestaucht. Der Übergang läuft stetig über gut drei Blendenstufen.
+const mOut = fs(`uniform sampler2D a,b,c,e;uniform float ex,exh,t,bl;vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
  uniform sampler2D dp;uniform vec2 rf,nf,mv;uniform float A,wv,wt;uniform vec3 sr,cp,cr,cu,cf;uniform highp sampler3D noi;float ld(vec2 q){float z=texture2D(dp,q).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
  void main(){vec2 u=u0;float zq=ld(u);vec3 ray=cf+cr*(u.x*2.-1.)+cu*(u.y*2.-1.);vec3 wp=cp+ray*min(zq,900.)-sr;float r=length(wp);
  float ph=(r-340.*wt)/17.,en=texture(noi,vec3((r-340.*wt)*.0045,wp.x*.0012,wp.z*.0012)).r;float fade=wv*exp(-r/260.)*smoothstep(6.,40.,r)*(1.-smoothstep(500.,850.,zq))*(1.-smoothstep(.04,.12,fwidth(r)/17.));float sw=sin(6.2832*ph)*(.35+1.4*en);
@@ -75,9 +77,9 @@ const mOut = fs(`uniform sampler2D a,b,c,e;uniform float ex,t,bl;vec3 aces(vec3 
  u.x+=A*(sin(u.y*23.+wt*171.)*.0017+sin(u.y*61.-wt*233.)*.0008);u.y+=A*sin(u.y*37.+wt*197.)*.0010;
  float z0=ld(u);vec2 gg=u*rf-.5,i=floor(gg),k=gg-i;vec4 f=vec4(0.);float ws=0.;for(int n=0;n<4;n++){vec2 o=vec2(float(n&1),float(n>>1)),q=(i+o+.5)/rf;float w=((o.x>.5?k.x:1.-k.x)*(o.y>.5?k.y:1.-k.y)+.02)/(1.+40.*max(0.,abs(ld(q)-z0)/z0-.1));f+=texture2D(b,q)*w;ws+=w;}f/=ws;
  vec3 c0=texture2D(a,u).rgb*(1.-f.a)+f.rgb;float ml=length(mv);if(ml>.0012){vec3 sm=c0;for(int n=1;n<7;n++){vec2 q=u+mv*((float(n)-3.5)/6.);vec4 h=texture2D(b,q);sm+=texture2D(a,q).rgb*(1.-h.a)+h.rgb;}c0=sm/7.;}
- c0*=1.+sw*fade*.12;c0+=(texture2D(c,u).rgb*.09+texture2D(e,u).rgb*.12)*bl;vec2 q=u-.5;c0*=ex*(1.-.55*dot(q,q));vec3 o=pow(aces(c0),vec3(1./2.2));
+ c0*=1.+sw*fade*.12;c0+=(texture2D(c,u).rgb*.09+texture2D(e,u).rgb*.12)*bl;vec2 q=u-.5;c0*=exh*pow(ex/exh,smoothstep(-.4,1.7,log(max(max(c0.r,max(c0.g,c0.b)),1e-4))))*(1.-.55*dot(q,q));vec3 o=pow(aces(c0),vec3(1./2.2));
  float g=fract(sin(dot(gl_FragCoord.xy+t*61.,vec2(12.9898,78.233)))*43758.5453);gl_FragColor=vec4(o+(g-.5)*.022,1.);}`,
- {a: {}, b: {}, c: {}, e: {}, ex: {value: 1}, t: {value: 0}, bl: {value: 1}, dp: {}, rf: gU.res, nf: gU.nf, noi: U.noi, mv: {value: new THREE.Vector2()}, A: {value: 0}, wv: {value: 0}, wt: {value: 0}, sr: {value: new V3()}, cp: {value: new V3()}, cr: {value: new V3()}, cu: {value: new V3()}, cf: {value: new V3()}});
+ {a: {}, b: {}, c: {}, e: {}, ex: {value: 1}, exh: {value: 1}, t: {value: 0}, bl: {value: 1}, dp: {}, rf: gU.res, nf: gU.nf, noi: U.noi, mv: {value: new THREE.Vector2()}, A: {value: 0}, wv: {value: 0}, wt: {value: 0}, sr: {value: new V3()}, cp: {value: new V3()}, cr: {value: new V3()}, cu: {value: new V3()}, cf: {value: new V3()}});
 let W = 1, Hh = 1;
 function size() {
   W = innerWidth; Hh = innerHeight; ren.setPixelRatio(Q.dpr); ren.setSize(W, Hh, false);
@@ -103,32 +105,10 @@ const mLay = fs(`uniform sampler2D a,dp;uniform vec2 rs,nf;float ld(vec2 q){floa
  s/=ws;float A=s.a,B=mix(A,smoothstep(.06,.94,A),.12);gl_FragColor=s*(A>1e-4?B/A:0.);}`, {a: {}, dp: {}, rs: {value: new THREE.Vector2()}, nf: gU.nf});
 Object.assign(mLay, PRE);
 
-// ---- Abgasstrahl der fünf F-1: Durchlaufen eines Zylinders im Raketensystem ----
+// ---- Abgasstrahl der fünf F-1 und Zündfeuer (feuer.js) ----
 const GEOM = `uniform sampler2D dep;uniform vec2 res;uniform vec2 nf;float scD(){float z=texture2D(dep,gl_FragCoord.xy/res).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}`;
-const pU = {...gU, noi: U.noi, t: {value: 0}, L: {value: 10}, pw: {value: [0, 0, 0, 0, 0]}, mp: {value: 0}, hy: {value: 0}, cl: {value: new V3()}, steps: {value: Q.steps}, fwd: {value: new V3()}, rb: {value: 12}};
-const plume = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1).translate(0, -.5, 0), new THREE.ShaderMaterial({...PRE, side: THREE.BackSide, uniforms: pU,
-  vertexShader: 'varying vec3 lp;varying vec3 vw;void main(){lp=position;vec4 q=modelMatrix*vec4(position,1.);vw=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
-  fragmentShader: `precision highp sampler3D;${GEOM}varying vec3 lp;varying vec3 vw;uniform sampler3D noi;uniform float t,L,mp,hy,rb;uniform float pw[5];uniform vec3 cl,fwd;uniform float steps;
- float jet(vec2 q,float s){float w=1.72+.13*s,d=1e3;d=min(d,length(q)-w+(1.-pw[0])*4.);const float k=3.267;d=min(d,length(q-vec2(k,-k))-w+(1.-pw[1])*4.);d=min(d,length(q-vec2(-k,-k))-w+(1.-pw[2])*4.);d=min(d,length(q-vec2(-k,k))-w+(1.-pw[3])*4.);d=min(d,length(q-vec2(k,k))-w+(1.-pw[4])*4.);return d;}
- float sat(float x){return clamp(x,0.,1.);}
- void main(){vec3 lpp=vec3(lp.x*rb,lp.y*L,lp.z*rb);vec3 rd=lpp-cl;float tl=length(rd);rd/=tl;
- // Eintritt in den Zylinder
- float A=dot(rd.xz,rd.xz),B=dot(cl.xz,rd.xz),C=dot(cl.xz,cl.xz)-rb*rb,D=B*B-A*C;float t0=0.;if(D>0.&&A>1e-6&&C>0.)t0=max(t0,(-B-sqrt(D))/A);if(cl.y>0.&&rd.y<0.)t0=max(t0,-cl.y/rd.y);if(cl.y<-L&&rd.y>0.)t0=max(t0,(-L-cl.y)/rd.y);
- float zf=dot(normalize(vw-cameraPosition),fwd);float t1=min(tl,scD()/zf);if(t1<=t0)discard;
- float dt=(t1-t0)/steps,j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))+t*7.13));vec3 acc=vec3(0.);float tr=1.;
- for(float i=0.;i<steps;i++){vec3 p=cl+rd*(t0+(i+j)*dt);float s=-p.y,wy=p.y+hy;if(wy<0.&&max(abs(p.x),abs(p.z))>6.8)continue;
-  float w=smoothstep(3.,16.,s),dj=jet(p.xz,s),R=(6.1+.050*s*(1.-.25*s/L))*mix(.4,1.,mp),dm=length(p.xz)-R;
-  float amp=mix(.25,.42*R,smoothstep(1.,45.,s)),d0=mix(dj,dm,w);if(d0-.84*amp>=.35)continue;      // sicher außerhalb des Strahls: das Rauschen gar nicht erst lesen
-  vec3 q=vec3(p.x*.050,(s-t*150.)*.0115,p.z*.050);vec2 n=texture(noi,q).rg;float n2=texture(noi,vec3(p.x*.16,(s-t*190.)*.035,p.z*.16)).g;float nn=n.x*.65+n2*.35;
-  float d=d0+(nn-.42)*amp*2.;
-  float in_=1.-smoothstep(-.9-.10*R*w,.35,d);if(in_<=0.)continue;
-  float tail=1.-smoothstep(.30*L,L,s*(.75+.6*n.y));float hot=smoothstep(.2,4.2,s+n2*1.2-.5);   // dunkler, fetter Abgasfilm direkt unter der Düse
-  float core=sat(-d/(.55*R));
-  vec3 e=mix(vec3(1.,.19,.02),vec3(1.,.46,.11),clamp(core*1.5+.25*n2,0.,1.));e=mix(e,vec3(1.,.72,.38),smoothstep(.75,1.,core)*(1.-smoothstep(10.,.5*L,s)));
-  float E=mix(.10,1.,hot)*mix(.10,1.,tail)*(9.+27.*core)*(.25+1.5*nn);float sg=in_*mix(.55,.20,smoothstep(5.,70.,s))*tail*mix(.6,1.,hot);
-  float a=1.-exp(-sg*dt);acc+=tr*a*e*E;tr*=1.-a;if(tr<.02)break;}
- gl_FragColor=vec4(acc*mp,(1.-tr)*min(1.,mp*2.));}`}));
-plume.frustumCulled = false; plume.renderOrder = 1; fxS.add(plume);
+const {m: plume, u: pU} = strahl(gU, U.noi, Q.steps), zuend = zuendfeuer(gU, U.noi), uhr = {value: 0};      // uhr: laufende Zeit für das Rauschen
+fxS.add(plume, zuend.m);
 
 // ---- Einzelne Rauch- und Dampfballen (Reifschleier, Entlüftung, Zündschlag): Bilder mit aus sechs Richtungen gebackenem Licht ----
 const MAXP = 1400, P = [];
@@ -139,7 +119,7 @@ const mkG = () => {
   for (const n of ['iA', 'iB']) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(MAXP * 4), 4).setUsage(THREE.DynamicDrawUsage));
   g.instanceCount = 0; return g;
 };
-const sU = {...gU, noi: U.noi, vol: U.vol, vk: U.vk, t: pU.t, fi2: {value: 0}, sA: {value: null}, sB: {value: null}, sL: {value: null}, sun: {value: SUN}, fp: {value: new V3()}, fi: {value: 0}, fogc: {value: FOG}, fq};
+const sU = {...gU, noi: U.noi, vol: U.vol, vk: U.vk, t: uhr, fi2: {value: 0}, sA: {value: null}, sB: {value: null}, sL: {value: null}, sun: {value: SUN}, fp: {value: new V3()}, fi: {value: 0}, fogc: {value: FOG}, fq};
 const sM = new THREE.ShaderMaterial({...PRE, uniforms: sU, vertexShader: `attribute vec4 iA,iB;varying vec3 wq;varying vec2 sh;uniform float fi2;varying vec2 uvv,qq;varying vec4 B;varying float tc,vz,sz;varying vec3 l1,l2,f1,f2;uniform vec3 sun,fp;uniform float fi;uniform highp sampler3D vol;uniform vec2 vk;${VOLQ}
  void ax(vec3 w,mat3 b,out vec3 p,out vec3 m){vec3 l=vec3(dot(w,b[0]),dot(w,b[1]),-dot(w,b[2]));vec3 q=l*l;p=q*step(0.,l);m=q*step(l,vec3(0.));}
  void main(){vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]),f=cross(r,u);float kk=floor(iB.y),c=cos(iB.x),s=sin(iB.x);vec3 R=r*c+u*s,Uu=u*c-r*s;mat3 b=mat3(R,Uu,f);
@@ -294,11 +274,6 @@ function sim(dt) {
   }
   const h = F.h, p = F.throttle, rp = rocket.position, k = Q.cap / 1200;
   const fm = (flame(0, t) + flame(1, t) + flame(2, t) + flame(3, t) + flame(4, t)) / 5;
-  // Zündschlag: Feuerbälle und fetter Rauch schlagen um die Düsen hoch
-  for (let i = tick(0, 70 * k * ss(-6.35, -5.8, t) * (1 - ss(-4.4, -3.0, t)), dt); i > 0; i--) {
-    const a = rnd(3.14), r = rnd(4.5, 6.6);
-    emit({x: Math.cos(a) * r, y: -1, z: Math.sin(a) * r, vx: Math.cos(a) * rnd(4, 20), vy: rnd(6, 22), vz: Math.sin(a) * rnd(4, 20), s: rnd(1.2, 2.6), g: rnd(6, 12), smax: rnd(6, 12), L: rnd(.5, 1.3), h: rnd(.9, 1.7), hc: 1.3, c: rnd(.02, .2), o: .75, dr: 1.6, b: 9, vr: rnd(2)});
-  }
   // Löschwasser sprüht über das Deck und verdampft
   if (t > -1 && h < 260) for (let i = tick(2, 30 * k, dt); i > 0; i--) {
     const s = Math.random() < .5 ? -1 : 1;
@@ -433,20 +408,25 @@ function feinheit() {
 }
 
 // ---- Ein Bild ----
+// Maße des Abgasstrahls zur Zeit t: Länge L, Radien des Kegels, Feuer auf dem Deck, Lauf der Wirbel (n = laufende Zeit, Weg je Sekunde mal Feinheit)
+function strahlStand(L, fm, h, y) {
+  const u = pU, wt = 1 + .6 * ss(2500, 8000, h), n = simClock;
+  u.L.value = L; u.wt.value = wt; u.mp.value = fm; u.hy.value = h > 260 ? 1e5 : y; u.steps.value = Q.steps;
+  u.sp.value = 3 * ss(1, 6, h) * (1 - ss(45, 110, h)); u.r0.value = 7.4 * wt + u.sp.value; u.r1.value = (9.5 + L * .115) * wt + u.sp.value;
+  u.ph.value.set(n * 330 * .018 % 1, n * 170 * .0165 % 1, n * 260 * .06 % 1, n * 190 * .034 % 1);
+}
 const vA = new V3(), vB = new V3(), ord = [], M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), S3 = new V3();
 function draw() {
   const t = F.t, h = F.h, p = F.throttle || 0, rp = rocket.position;
   const fm = cl([0, 1, 2, 3, 4].reduce((a, i) => a + flame(i, t), 0) / 5), fk = 1 + .16 * Math.sin(simClock * 57) + .12 * Math.sin(simClock * 91 + 2) + .10 * Math.sin(simClock * 23);
-  // Feuerlicht
-  feuer[0].position.copy(rp).addScaledVector(ax, -Math.min(24, 5 + h * .4)); feuer[0].position.y = Math.max(h < 30 ? .9 : 2, feuer[0].position.y); feuer[0].intensity = fm * (h < 25 ? 620 : 2600) * fk;
-  for (const i of [1, 2]) { feuer[i].position.set((i === 1 ? 1 : -1) * 46, -17, 0); feuer[i].intensity = fm * 1500 * fk * (1 - ss(50, 190, h)); }
   U.rs.value.x = mix(.33, 1, ss(-6, 7, t));
   skyB.position.copy(cam.position); skyB.material.uniforms.alt.value = ss(1500, 9000, cam.position.y); scene.fog.density = .000085 * (CAMS[camera.i].dunst || 1) * (1 - .6 * ss(500, 6000, cam.position.y)); fq.value = scene.fog.density ** 2;
   // Abgasstrahl
   const L = mix(14, h < 4 ? 34 : Math.min(230, 34 + h * 1.5), fm) * (1 + .35 * ss(3000, 8000, h));
-  pU.L.value = L; pU.rb.value = (8 + L * .075) * (1 + .6 * ss(2500, 8000, h)); pU.t.value = simClock % 600; pU.mp.value = fm; pU.hy.value = h > 210 ? 1e5 : rp.y; pU.pw.value = [0, 1, 2, 3, 4].map(i => flame(i, t)); pU.steps.value = Q.steps; U.pw.value = pU.pw.value; U.gt.value = pU.t.value;
-  plume.visible = fm > .01; plume.matrixAutoUpdate = false; plume.matrix.copy(rocket.matrixWorld).multiply(M4.makeScale(pU.rb.value, L, pU.rb.value)); plume.matrixWorldNeedsUpdate = true;
-  vA.copy(cam.position); pU.cl.value.copy(rocket.worldToLocal(vA)); cam.getWorldDirection(pU.fwd.value);
+  uhr.value = U.gt.value = simClock % 600; U.pw.value = pU.pw.value = [0, 1, 2, 3, 4].map(i => flame(i, t));
+  strahlStand(L, fm, h, rp.y); feuerStand({t, h, L, fm, fk, rp, ax});
+  plume.visible = fm > .01; plume.matrix.copy(rocket.matrixWorld); plume.matrixWorldNeedsUpdate = true;
+  vA.copy(cam.position); pU.cl.value.copy(rocket.worldToLocal(vA)); cam.getWorldDirection(pU.fwd.value); zuend.stand(t, simClock, pU.fwd.value, Q.steps, 1 - ss(22, 50, vA.length()));
   // Rauchvolumen auf den Stand der Zeit bringen
   if (film) RA.update(t, film);
   U.vk.value.set(RA.any ? 1 : 0, 1);
@@ -502,7 +482,7 @@ function draw() {
   const bl = (s, d, x, y) => { mBlur.uniforms.a.value = s.texture; mBlur.uniforms.d.value.set(x / d.width, y / d.height); pass(mBlur, d); };
   bl(B1, B2, 1.5, 0); bl(B2, B1, 0, 1.5); bl(B1, C1, 1, 0); bl(C1, C2, 0, 1); bl(C2, C1, 2, 0); bl(C1, C2, 0, 2);
   o.a.value = R0.texture; o.dp.value = R0.depthTexture; o.b.value = R1.texture; o.c.value = B1.texture; o.e.value = C2.texture;
-  o.ex.value = exNow * (1 + (camera.A || 0) * .05 * Math.sin(simClock * 140)); o.mv.value.copy(mv); o.A.value = camera.A || 0; o.wv.value = beben ? p * (1 - ss(150, 600, h)) : p * .3; o.wt.value = simClock % 300;
+  o.ex.value = exNow * (1 + (camera.A || 0) * .05 * Math.sin(simClock * 140)); o.exh.value = Math.max(o.ex.value, Math.min(.72, o.ex.value * 1.4 + 4 * Math.max(0, o.ex.value - .12))); o.mv.value.copy(mv); o.A.value = camera.A || 0; o.wv.value = beben ? p * (1 - ss(150, 600, h)) : p * .3; o.wt.value = simClock % 300;
   o.sr.value.set(rp.x, Math.max(-8, h - 12), rp.z); o.t.value = performance.now() % 997 / 997;
   pass(mOut, null);
 }
@@ -730,6 +710,8 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
     // Shader vorab übersetzen, damit der Start nicht ruckt (höchstens 10 s warten)
     $('go').textContent = 'Bereitet vor …';
     await Promise.race([Promise.all([ren.compileAsync(scene, cam), ren.compileAsync(fxS, cam)]).catch(() => {}), new Promise(r => setTimeout(r, 10000))]);
+    // Ein Bild mitten in der Zündung zeichnen: Manches Programm übersetzt der Treiber erst beim ersten Gebrauch, das soll nicht im Lauf geschehen
+    for (const t of [-3, .5]) { springe(t); camera(0); draw(); } RA.leer(); springe(bahn.T0); camera(0); camera.cut = true;
     $('go').textContent = 'Zünden'; $('go').disabled = false;
     requestAnimationFrame(n => { last = n; frame(n); });
   } catch (e) { console.error(e); $('go').textContent = 'Laden fehlgeschlagen: ' + (e.message || e); }
