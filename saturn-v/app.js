@@ -198,7 +198,7 @@ function flocke(a, z, gross) {
   fkI = (fkI + 1) % FN;
   ip.set(r * Math.cos(a), z, r * Math.sin(a)).applyEuler(rocket.rotation).add(rocket.position);
   A0[4 * j] = ip.x; A0[4 * j + 1] = ip.y; A0[4 * j + 2] = ip.z; A0[4 * j + 3] = F.t;
-  A1[4 * j] = Math.cos(a) * sp + rnd(.6); A1[4 * j + 1] = F.v + rnd(-1.5, .4); A1[4 * j + 2] = Math.sin(a) * sp + rnd(.6); A1[4 * j + 3] = gross ? rnd(.12, .32) : .028 + .17 * Math.random() ** 2.2;
+  A1[4 * j] = Math.cos(a) * sp + rnd(.6); A1[4 * j + 1] = F.v + rnd(-1.5, .4); A1[4 * j + 2] = Math.sin(a) * sp + rnd(.6); A1[4 * j + 3] = gross ? rnd(.07, .16) : .028 + .17 * Math.random() ** 2.2;
   A2[4 * j] = Math.random() * 3.14; A2[4 * j + 1] = Math.random() * 6.28; A2[4 * j + 2] = rnd(3, 15) * (Math.random() < .5 ? -1 : 1); A2[4 * j + 3] = Math.random();
   fkLo = Math.min(fkLo, j); fkHi = Math.max(fkHi, j);
 }
