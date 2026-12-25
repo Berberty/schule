@@ -10,7 +10,7 @@ export const FOG = new THREE.Color(.52, .63, .74);
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k;
 
 // ---- Rauschen als 3D-Textur: zwei unabhängige Kanäle, kachelbar ----
-function noise3(n = 48) {
+function noise3(n = 48, stufen = false) {
   const d = new Uint8Array(n * n * n * 2);
   const gitter = (p, s) => { const a = new Float32Array(p * p * p); let x = s; for (let i = 0; i < a.length; i++) { x = (x * 16807) % 2147483647; a[i] = x / 2147483647; } return a; };
   const okt = [[6, .5], [12, .28], [24, .15]].map(([p, w], i) => [p, w, gitter(p, 77 + i * 991), gitter(p, 4711 + i * 77)]);
@@ -26,14 +26,15 @@ function noise3(n = 48) {
     d[o++] = cl((r - .2) * 1.75) * 255; d[o++] = cl((g - .2) * 1.75) * 255;
   }
   const t = new THREE.Data3DTexture(d, n, n, n);
-  t.format = THREE.RGFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.format = THREE.RGFormat; t.type = THREE.UnsignedByteType; t.magFilter = THREE.LinearFilter; t.minFilter = stufen ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = stufen;
   t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
   return t;
 }
 
 // Gemeinsame Größen aller Oberflächen. vk: x = Rauchvolumen aktiv, y = Stärke des Feuerscheins. rs.x = Verrußung (wächst beim Brennen)
 export const U = {
-  noi: {value: noise3()}, vol: {value: null}, vk: {value: new THREE.Vector2(0, 1)}, rs: {value: new THREE.Vector2(.5, 0)},
+  noi: {value: noise3()}, noiF: {value: noise3(48, true)},      // noiF: mit Verkleinerungsstufen für Oberflächen, damit feine Muster in der Ferne nicht flimmern
+  vol: {value: null}, vk: {value: new THREE.Vector2(0, 1)}, rs: {value: new THREE.Vector2(.5, 0)},
   nah: {value: null}, fern: {value: null}, wasser: {value: null}, sD: {value: SUN}, rI: {value: new THREE.Matrix4()},
   pw: {value: [0, 0, 0, 0, 0]}, gt: {value: 0}                    // Schub der fünf Triebwerke (0…1) und laufende Zeit, für das Glühen in den Düsen
 };
@@ -46,21 +47,25 @@ export const SKY = `vec3 sky(vec3 d,vec3 s){float h=max(d.y,0.);vec3 c=mix(vec3(
 const LICHT = THREE.ShaderChunk.lights_fragment_begin;
 const DIR = 'getDirectionalLightInfo( directionalLight, directLight );';
 if (!LICHT.includes(DIR)) console.warn('Lichtbaustein hat sich geändert: Rauchschatten fehlt');
-const BUCKEL = k => `{vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),a=cross(sy,normal),b=cross(normal,sx);float dt=dot(sx,a)*faceDirection;vec3 gr=sign(dt)*(dFdx(uH)*a+dFdy(uH)*b);normal=normalize(abs(dt)*normal-gr*${k});}`;
+const BUCKEL = k => `{vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),a=cross(sy,normal),b=cross(normal,sx);float dt=dot(sx,a)*faceDirection;vec3 gr=sign(dt)*(dFdx(uH)*a+dFdy(uH)*b);normal=normalize(abs(dt)*normal-gr*${k});
+ vec3 g_=(viewMatrix*vec4(uG,0.)).xyz;normal=normalize(normal-(g_-normal*dot(g_,normal)));}`;      // uG: fertig berechnetes Gefälle (feiner als die Ableitung über Bildpunkte)
 
 // Gebrauchsspuren: Kühlrohre, Knitterdämmung, Anlauffarben, Ruß, Schlieren (0 Düse außen, 1 Düse innen, 2 Hitzeschild und Verkleidungen, 3 Metallteile)
-const GEBRAUCH = mode => `{vec3 p=lP;vec2 c=length(p.xz)<2.1?vec2(0.):sign(p.xz)*3.267;vec2 e=p.xz-c;float an=atan(e.y,e.x),y=p.y,id=c.x*.7+c.y*1.3;
+const GEBRAUCH = (mode, extra = '') => `{vec3 p=lP;vec2 c=length(p.xz)<2.1?vec2(0.):sign(p.xz)*3.267;vec2 e=p.xz-c;float an=atan(e.y,e.x),y=p.y,id=c.x*.7+c.y*1.3;
  float n1=texture(noi,p*.23+id).r,n2=texture(noi,p*.9+id).g,n3=texture(noi,p*3.1).r,st=texture(noi,vec3(e.x*.75,y*.045+id,e.y*.75)).r,st2=texture(noi,vec3(e.x*2.6,y*.09,e.y*2.6)).g;
  vec3 col=diffuseColor.rgb;
- ${mode === 0 ? `float ph=an*89.;float aa=clamp(1.-fwidth(ph)*.55,0.,1.);float tube=smoothstep(1.02,1.1,y)*(1.-smoothstep(2.5,2.75,y)),foil=smoothstep(2.5,2.85,y);
-  uH=abs(cos(ph))*.011*tube*aa+(n2*.030+n3*.012)*foil+n3*.0035+n2*.006;
-  col*=mix(1.,.62+.5*abs(cos(ph)),tube*aa);col=mix(col,vec3(.40,.365,.30)*(.5+n2),foil*.75);uR+=foil*.12;
-  float ht=y+(n1-.5)*1.1;vec3 tint=mix(vec3(.17,.185,.225),vec3(.27,.19,.20),smoothstep(.55,.95,ht));tint=mix(tint,vec3(.40,.31,.20),smoothstep(.95,1.5,ht));col=mix(col,tint,(1.-smoothstep(1.5,2.6,ht))*(.45+.5*n2));
-  float run=smoothstep(.56,.80,st2)*(1.-smoothstep(1.8,2.1,y))*smoothstep(.1,1.2,y);col=mix(col,vec3(.20,.075,.02),run*.9);uR+=run*.3;
-  float scr=smoothstep(.70,.95,texture(noi,vec3(an*2.3,p.y*6.,id)).g);col=mix(col,vec3(.60,.56,.50),scr*.4);
-  uSoot=1.-smoothstep(-.7,1.0+rs.x*2.1,y+(st-.5)*2.4+(n2-.5)*.8);`
-  : mode === 1 ? `uH=n2*.02+n3*.006;col=mix(col,vec3(.16,.10,.06),smoothstep(.5,.75,n1)*.6);uSoot=.55+.45*st;`
-  : mode === 2 ? `uH=(n2*.012+n3*.004);float ed=(1.-smoothstep(3.2,3.4+rs.x*5.,y+(st-.5)*3.4));col=mix(col,vec3(.42,.30,.18),ed*.55*rs.x);float chip=smoothstep(.70,.86,n3*.62+n2*.38)*(1.-smoothstep(3.6,8.5,y));col=mix(col,vec3(.24,.225,.21),chip*.7);col*=.86+.26*n2;uSoot=1.-smoothstep(2.6,3.0+rs.x*4.6,y+(st-.5)*3.2+(n1-.5));`
+ ${mode === 0 ? `float s2=an*3.8197,fx=fract(s2),fy=y/.38-.03,aa=clamp(1.-fwidth(s2)*9.,0.,1.);      // Düsenverlängerung: Dämmfelder aus Knitterfolie zwischen den Ringen
+  float rx=min(fx,1.-fx)*.42,ry=abs(fract(fy)-.5),feld=smoothstep(.0,.055,rx),id2=fract(sin(dot(floor(vec2(s2,fy)),vec2(12.9,78.2))+id)*43758.5);
+  float kn=abs(texture(noi,p*1.35+id2).g-.5)+.35*abs(n3-.5);uH=feld*.016*aa+n2*.010;{const float E=.012;vec3 q=p*1.35+id2;float k0=abs(texture(noi,q).g-.5);uG=(vec3(abs(texture(noi,q+vec3(E,0.,0.)).g-.5),abs(texture(noi,q+vec3(0.,E,0.)).g-.5),abs(texture(noi,q+vec3(0.,0.,E)).g-.5))-k0)*(1.35/E)*.040*feld;}+sin(feld*3.14)*.004;
+  col=mix(vec3(.50,.485,.46),vec3(.62,.60,.565),id2)*(.72+.75*n3*n2+.25*id2);col*=mix(1.,.45+.55*feld,aa);
+  float ht=y+(n1-.5)*1.1;vec3 tint=mix(vec3(.20,.215,.255),vec3(.31,.235,.225),smoothstep(.35,.75,ht));tint=mix(tint,vec3(.46,.37,.25),smoothstep(.75,1.3,ht));col=mix(col,tint,(1.-smoothstep(1.2,2.2,ht))*(.30+.45*n2));
+  float run=smoothstep(.60,.84,st2)*smoothstep(.1,1.2,y);col=mix(col,vec3(.17,.115,.07),run*.45);uR+=.10*n3+run*.2;
+  uSoot=(1.-smoothstep(-.7,.75+rs.x*2.1,y+(st-.5)*2.4+(n2-.5)*.8))*.9;`
+  : mode === 4 ? `float ph=an*89.,aa=clamp(1.-fwidth(ph)*.55,0.,1.),w_=abs(cos(ph));uH=w_*.013*aa+n3*.002;      // Brennkammer: 178 Kühlrohre
+  col*=mix(.86,.42+.72*w_,aa);col=mix(col,vec3(.50,.40,.27),smoothstep(.45,.75,n1)*.45);col=mix(col,vec3(.22,.24,.30),smoothstep(.55,.8,n2)*.35);uR+=.12*n3;uSoot=1.-smoothstep(1.2,1.4+rs.x*1.7,y+(st-.5)*1.5);`
+  : mode === 5 ? `uH=n3*.004+n2*.006;float an2=smoothstep(.42,.70,n1*.6+n3*.4);col=mix(col,vec3(.47,.37,.24),an2*.55);col=mix(col,vec3(.24,.25,.33),smoothstep(.62,.82,n2)*.45);col*=.78+.42*n2;uR+=.16*n3;uSoot=(1.-smoothstep(.2,.65,st))*mix(.25,.8,rs.x)*(1.-smoothstep(2.6,4.2,y)*.6);`
+  : mode === 1 ? `float ph=an*89.,aa=clamp(1.-fwidth(ph)*.55,0.,1.);uH=n2*.012+n3*.005+abs(cos(ph))*.012*aa*smoothstep(1.95,2.05,y);uH+=(1.-smoothstep(1.95,2.05,y))*.010*step(.08,abs(fract(y*5.)-.5));col=mix(col,vec3(.16,.10,.06),smoothstep(.5,.75,n1)*.6);uSoot=.55+.45*st;`
+  : mode === 2 ? `uH=(n2*.012+n3*.004);float ed=(1.-smoothstep(3.2,3.4+rs.x*5.,y+(st-.5)*3.4));col=mix(col,vec3(.42,.30,.18),ed*.55*rs.x);float chip=smoothstep(.70,.86,n3*.62+n2*.38)*(1.-smoothstep(3.6,8.5,y));col=mix(col,vec3(.24,.225,.21),chip*.7);col*=.86+.26*n2;uSoot=1.-smoothstep(2.6,3.0+rs.x*4.6,y+(st-.5)*3.2+(n1-.5));${extra}`
   : `uH=n2*.014+n3*.006;col=mix(col,vec3(.19,.085,.035),smoothstep(.50,.80,n1*.5+n3*.5)*.6);col*=.7+.5*n2;uSoot=(1.-smoothstep(.25,.70,st))*mix(.45,.9,rs.x);`}
  uSoot*=mix(.55,1.,smoothstep(0.,.6,rs.x))*(.72+.5*n3);uSoot=clamp(uSoot,0.,.96);diffuseColor.rgb=mix(col,vec3(.017,.015,.014),uSoot*(.45+.55*rs.x));}`;
 
@@ -78,13 +83,13 @@ const GLUT = `{vec2 q=lP.xz;float kw=length(q)<2.1?pw[0]:(q.x>0.?(q.y<0.?pw[1]:p
 export function einbau(m, o = {}) {
   m.customProgramCacheKey = () => 'w' + JSON.stringify(o, (k, v) => k === 'uni' ? Object.keys(v) : v);      // Schlüssel ohne die laufenden Werte: sonst würde bei jeder Änderung neu übersetzt
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, {noi: U.noi, vol: U.vol, vk: U.vk, rs: U.rs, nah: U.nah, rI: U.rI});
+    Object.assign(s.uniforms, {noi: U.noiF, vol: U.vol, vk: U.vk, rs: U.rs, nah: U.nah, rI: U.rI});
     if (o.uni) Object.assign(s.uniforms, o.uni);
     let farbe = '';
     if (o.karte) farbe += `diffuseColor.rgb*=texture2D(nah,(wP.xz+700.)/1400.).rgb*1.12;`;
     if (o.dirt) { const [amt, sc] = o.dirt; farbe += `{float a=texture(noi,wP*${sc}).r,b=texture(noi,wP*${sc * .13}).g,c=texture(noi,wP*vec3(${sc * 2},${sc * .12},${sc * 2})).g;diffuseColor.rgb*=1.+${amt}*((a-.5)*.6+(b-.5)*.9+(c-.5)*.7);}`; }
     if (o.fugen) farbe += `{float bx=abs(fract(wP.y*1.1)-.5),by=abs(fract((wP.x+floor(wP.y*1.1)*.45)*.55)-.5);diffuseColor.rgb*=1.-.35*max(smoothstep(.44,.49,bx),smoothstep(.46,.49,by));}`;
-    if (o.used !== undefined) farbe += GEBRAUCH(o.used);
+    if (o.used !== undefined) farbe += GEBRAUCH(o.used, o.extra);
     // Ruß und Hitzespuren durch den Start: nahe am Flammenweg, wächst mit der Brenndauer
     if (o.russ) farbe += `{float n=texture(noi,wP*.07).r*.6+texture(noi,wP*.31).g*.4;float nah_=1.-smoothstep(${o.russ[1].toFixed(1)},${o.russ[0].toFixed(1)},length(wP.xz*vec2(1.,1.25))+wP.y*${(o.russ[2] || 0).toFixed(2)});
       float k=rs.y*nah_*smoothstep(.25,.7,n+rs.y*.35);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.026,.022),k*.85);uR+=k*.3;}`;
@@ -98,7 +103,7 @@ wq=instanceMatrix*wq;
 #endif
 wP=(modelMatrix*wq).xyz;${o.rak ? 'lP=(rI*vec4(wP,1.)).xyz;' : o.welt ? 'lP=wP;' : ''}}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 wP;varying vec3 lP;uniform highp sampler3D noi;uniform highp sampler3D vol;uniform sampler2D nah;uniform vec2 vk,rs;float uH=0.,uSoot=0.,uR=0.;vec4 vS;${VOLQ}
+varying vec3 wP;varying vec3 lP;uniform highp sampler3D noi;uniform highp sampler3D vol;uniform sampler2D nah;uniform vec2 vk,rs;vec3 uG=vec3(0.);float uH=0.,uSoot=0.,uR=0.;vec4 vS;${VOLQ}
 ${o.decl || ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${o.vor || ''}${farbe}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (o.used !== undefined ? 'roughnessFactor=clamp(roughnessFactor+uR+uSoot*.42+(texture(noi,lP*.9).g-.5)*.35,.16,1.);' : 'roughnessFactor=clamp(roughnessFactor+uR,.05,1.);') + (o.rauh || ''))
@@ -116,12 +121,26 @@ ${o.nach || ''}`);
 
 const S = (c, r, me, o = {}, p = {}) => einbau(new THREE.MeshStandardMaterial({color: new THREE.Color(...c), roughness: r, metalness: me, vertexColors: true, envMapIntensity: .7, ...p}), o);
 const D2 = THREE.DoubleSide;
+// Außenhaut: Längsrippen der Wellblechzonen als Relief (gleich geteilt wie in der Bemalung), Nietreihen an den Stößen der Stufen
+const HAUT = `{float w=atan(p.z,p.x),n=y<66.92?216.:y<72.69?180.:144.,zo=max(max(step(4.4,y)*step(y,9.7),step(18.4,y)*step(y,24.8)),max(step(39.1,y)*step(y,49.7),step(63.7,y)*step(y,74.8)));zo=max(zo,step(81.8,y)*step(y,84.7));
+ float ph=w*n,aa=clamp(1.-fwidth(ph)*.45,0.,1.)*zo;uH+=cos(ph)*.013*aa;col*=1.-.16*aa*(.5-.5*cos(ph));
+ float dn=length(cameraPosition-wP);if(dn<70.){float d=9.;d=min(d,abs(abs(y-9.8)-.24));d=min(d,abs(abs(y-18.3)-.24));d=min(d,abs(abs(y-24.9)-.24));d=min(d,abs(abs(y-39.)-.24));d=min(d,abs(abs(y-42.07)-.24));d=min(d,abs(abs(y-47.64)-.24));d=min(d,abs(abs(y-49.8)-.24));d=min(d,abs(abs(y-63.6)-.24));d=min(d,abs(abs(y-66.92)-.24));d=min(d,abs(abs(y-72.69)-.24));
+  float rr=length(p.xz),q=length(vec2((fract(w*n/12.5664)-.5)*12.5664/n*rr,d)),ni=(1.-smoothstep(.012,.024,q))*(1.-smoothstep(35.,70.,dn));uH+=ni*.014;col*=1.-.22*ni;}}`;
+// Verkleidungen der Triebwerke: Blechstöße mit Nieten
+const VERKL = `{float w=atan(e.y,e.x)*2.8648,dn=length(cameraPosition-wP),r_=length(e),k=1.-smoothstep(30.,90.,dn);float fy=y/1.45+.1,dx=min(fract(w),1.-fract(w))*.349*r_,dy=min(fract(fy),1.-fract(fy))*1.45,s_=min(dx,dy);
+ float fu=1.-smoothstep(.006,.016,s_);float al=dx<dy?y:w*.349*r_,q=length(vec2(s_-.045,(fract(al/.10)-.5)*.10)),ni=1.-smoothstep(.007,.015,q);uH+=(ni*.006-fu*.010)*k;col*=1.-(.45*fu+.25*ni)*k;}`;
+// Hitzeschild: Platten mit Schrauben
+const SCHILD = `if(y<4.6){vec2 g=p.xz/.61,f=min(fract(g),1.-fract(g))*.61;float fu=1.-smoothstep(.008,.02,min(f.x,f.y)),id2=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5),q=length(f-vec2(.075)),sch=1.-smoothstep(.016,.026,q);uH+=sch*.012-fu*.014;col*=(.78+.36*id2)*(1.-.6*fu)*(1.-.35*sch);}`;
 export const MT = {
   // Rakete
-  paint: S([1, 1, 1], .40, 0, {used: 2, rak: 1}), sm: S([1, 1, 1], .30, .55, {}, {envMapIntensity: 1.1}), bpc: S([.84, .84, .82], .42, 0),
-  les: S([.80, .80, .78], .45, .05), lestruss: S([.42, .43, .44], .45, .6), fair: S([.82, .82, .81], .42, 0, {used: 2, rak: 1}), fin: S([.80, .80, .79], .42, .05, {used: 2, rak: 1}),
-  heat: S([.30, .28, .25], .7, .2, {used: 2, rak: 1}), bell: S([.55, .52, .48], .40, .75, {used: 0, rak: 1}, {envMapIntensity: 1.1}), bellin: S([.10, .085, .075], .8, .3, {used: 1, rak: 1, uni: {pw: U.pw, gt: U.gt}, decl: 'uniform float pw[5];uniform float gt;uniform mat4 rI;', nach: GLUT}, {side: D2}),
-  duct: S([.40, .37, .33], .5, .7, {used: 3, rak: 1}), rod: S([.50, .49, .47], .38, .85, {used: 3, rak: 1}), dark: S([.035, .035, .04], .6, .2),
+  paint: S([1, 1, 1], .40, 0, {used: 2, rak: 1, extra: HAUT}), sm: S([1, 1, 1], .30, .55, {}, {envMapIntensity: 1.1}), bpc: S([.84, .84, .82], .42, 0),
+  les: S([.80, .80, .78], .45, .05), lestruss: S([.42, .43, .44], .45, .6), fair: S([.82, .82, .81], .42, 0, {used: 2, rak: 1, extra: VERKL}), fin: S([.80, .80, .79], .42, .05, {used: 2, rak: 1}),
+  heat: S([.34, .32, .285], .7, .2, {used: 2, rak: 1, extra: SCHILD}),
+  // F-1: Dämmung der Düsenverlängerung, Kühlrohre der Brennkammer, Ringe und Sammler aus Nickelstahl, polierte Kolbenstangen, Faltenbalg
+  ext: S([.58, .56, .53], .36, .72, {used: 0, rak: 1}, {envMapIntensity: 1.15}), tube: S([.60, .575, .53], .34, .8, {used: 4, rak: 1}, {envMapIntensity: 1.15}), mani: S([.56, .54, .51], .34, .8, {used: 5, rak: 1}, {envMapIntensity: 1.1}),
+  blank: S([.80, .80, .79], .16, .95, {}, {envMapIntensity: 1.2}), boot: S([.46, .45, .42], .75, .15, {}, {side: D2}),
+  bellin: S([.10, .085, .075], .8, .3, {used: 1, rak: 1, uni: {pw: U.pw, gt: U.gt}, decl: 'uniform float pw[5];uniform float gt;uniform mat4 rI;', nach: GLUT}, {side: D2}),
+  duct: S([.44, .415, .38], .42, .75, {used: 5, rak: 1}), rod: S([.62, .61, .59], .30, .9, {}), dark: S([.035, .035, .04], .6, .2),
   // Startplattform
   deck: S([.25, .255, .26], .88, .05, {dirt: [.4, .11], russ: [34, 6, 0],
     // Stahlplatten mit Stößen, jede Platte etwas anders gealtert, feine Riffelung
