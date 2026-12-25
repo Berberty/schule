@@ -717,6 +717,8 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
     // Shader vorab übersetzen, damit der Start nicht ruckt (höchstens 10 s warten)
     $('go').textContent = 'Bereitet vor …';
     await Promise.race([Promise.all([ren.compileAsync(scene, cam), ren.compileAsync(fxS, cam)]).catch(() => {}), new Promise(r => setTimeout(r, 10000))]);
+    // Ein Bild mitten in der Zündung zeichnen: Manches Programm übersetzt der Treiber erst beim ersten Gebrauch, das soll nicht im Lauf geschehen
+    for (const t of [-3, .5]) { springe(t); camera(0); draw(); } RA.leer(); springe(bahn.T0); camera(0); camera.cut = true;
     $('go').textContent = 'Zünden'; $('go').disabled = false;
     requestAnimationFrame(n => { last = n; frame(n); });
   } catch (e) { console.error(e); $('go').textContent = 'Laden fehlgeschlagen: ' + (e.message || e); }
