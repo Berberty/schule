@@ -145,14 +145,15 @@ class Videofolge {
     v.src = URL.createObjectURL(new Blob([buf], {type: 'video/mp4'}));
   }
   spring() { this.ist = -1; }
-  // Im Lauf gilt auch ein etwas späteres Bild, beim Suchen (Zeitregler) höchstens das nächste: sonst sucht Rauch.update dieselbe Stelle endlos.
+  // Im Lauf gilt auch ein etwas späteres Bild. Beim Suchen (Zeitregler) zählt genau das verlangte: sonst sucht Rauch.update dieselbe
+  // Stelle endlos, und derselbe Zeitpunkt sähe je nach Weg dorthin verschieden aus.
   get(a, b, suche = false) {
     if (this.bad) return null;
     b = Math.max(0, Math.min(b, this.n - 1));
-    if (!this.busy && this.ist > a && this.ist <= b + (suche ? 1 : 2) && this.v.readyState >= 2) return {img: this.v, idx: this.ist};
+    if (!this.busy && this.ist > a && this.ist <= b + (suche ? 0 : 2) && this.v.readyState >= 2) return {img: this.v, idx: this.ist};
     if (!this.busy && this.v.readyState >= 1) {
       this.busy = true;
-      this.ziel = Math.min(this.n - 1, b + (this.ist < 0 ? 0 : 1));
+      this.ziel = Math.min(this.n - 1, b + (suche || this.ist < 0 ? 0 : 1));
       this.v.currentTime = (this.ziel + .5) / this.fps;
     }
     return null;

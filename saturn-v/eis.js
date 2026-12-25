@@ -462,6 +462,7 @@ export class Eis {
      // feine Risse öffnen sich im Beben, bevor das Feld abreißt
      float T=c.r*${(255 / 250 * TSPAN).toFixed(4)}+(${TMIN.toFixed(2)}),ri=weg||c.r>.99?0.:cr*(1.-smoothstep(.004,.030,c.g*.425+(k-.5)*.012))*smoothstep(T-2.6,T,et);col=mix(col,vec3(.30,.37,.42),ri*.75);
      diffuseColor=vec4(col,clamp(a*(weg?.55:mix(.62,.97,smoothstep(.006,.04,h))),0.,.97));uR=.12*(k-.5)-(weg?.2:0.);}`});
+    Object.assign(m, {blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor});      // Farbe wie üblich gemischt, die Entfernung im Alphakanal (mOut in app.js) bleibt
     const o = new THREE.Mesh(g, m); o.receiveShadow = true; this.krusten.add(o);
   }
 
@@ -500,7 +501,7 @@ export class Eis {
  void main(){if(fract(sd*57.31)>fd*1.3+.04)discard;vec3 N=normalize(cross(dFdx(wp),dFdy(wp))),v=cameraPosition-wp;float d=length(v);v/=d;if(dot(N,v)<0.)N=-N;
   vec3 c=volq(wp);float S=sc*(vk.x*volin(c)>.5?textureLod(vol,c,1.).b:1.);float l=dot(N,sun),df=length(wp-fp);
   vec3 col=mix(vec3(.62,.72,.79),vec3(.84,.87,.89),fract(sd*13.7))*(vec3(1.32,1.22,1.05)*(max(l,0.)+.34*max(-l,0.)+.10)*S+vec3(.27,.33,.42)*(.75+.25*N.y)+fi/(1.+df*df/500.)*vec3(1.,.36,.10)*.10*(.6-.4*N.y));
-  col+=vec3(1.,.96,.9)*pow(max(dot(N,normalize(sun+v)),0.),90.)*2.2*S;gl_FragColor=vec4(mix(col,fogc,1.-exp(-d*d*fq)),1.);}`})]);
+  col+=vec3(1.,.96,.9)*pow(max(dot(N,normalize(sun+v)),0.),90.)*2.2*S;gl_FragColor=vec4(mix(col,fogc,1.-exp(-d*d*fq)),1./(1.+60.*gl_FragCoord.w));}`})]);      // Alphakanal: Entfernung, siehe mOut in app.js
     this.krumenM.frustumCulled = false; this.zahl.krumen = n;
   }
 

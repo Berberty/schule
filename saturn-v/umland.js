@@ -63,7 +63,8 @@ void main(){vec4 t=texture2D(bild,u);vec2 q=u*vec2(2048.,512.);float l=max(0.,.5
 export function pflanzen(scene, {U, GY, SUN, FOG, fq, VOLQ, karten, handy}) {
   const uni = {bild: {value: karten.pflanzen}, sD: {value: SUN}, fogc: {value: FOG}, sp: U.sp, fq, gt: U.gt, vol: U.vol, vk: U.vk, nah: U.nah, fern: U.fern, hart: {value: .02}, mitte: {value: new THREE.Vector2()}, blick: {value: new THREE.Vector2(1, 0)}};
   const tafel = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
-  const stoff = (vertexShader, u) => new THREE.ShaderMaterial({uniforms: {...uni, ...u}, vertexShader, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true});
+  const stoff = (vertexShader, u) => new THREE.ShaderMaterial({uniforms: {...uni, ...u}, vertexShader, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor});      // im Alphakanal bleibt die Entfernung (mOut in app.js) stehen
   const out = [];
 
   // 1) Einzelne Sträucher, Palmen und Strandhafer mit festem Platz
