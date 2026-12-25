@@ -128,9 +128,12 @@ const HAUT = `{float w=atan(p.z,p.x),n=y<66.92?216.:y<72.69?180.:144.,zo=max(max
   float rr=length(p.xz),q=length(vec2((fract(w*n/12.5664)-.5)*12.5664/n*rr,d)),ni=(1.-smoothstep(.012,.024,q))*(1.-smoothstep(35.,70.,dn));uH+=ni*.014;col*=1.-.22*ni;}}`;
 // Verkleidungen der Triebwerke: Blechstöße mit Nieten
 const VERKL = `{float w=atan(e.y,e.x)*2.8648,dn=length(cameraPosition-wP),r_=length(e),k=1.-smoothstep(30.,90.,dn);float fy=y/1.45+.1,dx=min(fract(w),1.-fract(w))*.349*r_,dy=min(fract(fy),1.-fract(fy))*1.45,s_=min(dx,dy);
- float fu=1.-smoothstep(.006,.016,s_);float al=dx<dy?y:w*.349*r_,q=length(vec2(s_-.045,(fract(al/.10)-.5)*.10)),ni=1.-smoothstep(.007,.015,q);uH+=(ni*.006-fu*.010)*k;col*=1.-(.45*fu+.25*ni)*k;}`;
+ float fu=1.-smoothstep(.006,.016,s_);float beul=sin(fract(w)*3.1416)*sin(fract(fy)*3.1416);uH+=(beul*.005*(.6+.8*n1)-fu*.006)*k;col*=1.-.30*fu*k;col*=.97+.04*beul;float lauf=smoothstep(.55,.85,texture(noi,vec3(e.x*1.9,y*.07,e.y*1.9)).r);col*=1.-.16*lauf;}`;
 // Hitzeschild: Platten mit Schrauben
-const SCHILD = `if(y<4.6){vec2 g=p.xz/.61,f=min(fract(g),1.-fract(g))*.61;float fu=1.-smoothstep(.008,.02,min(f.x,f.y)),id2=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5),q=length(f-vec2(.075)),sch=1.-smoothstep(.016,.026,q);uH+=sch*.012-fu*.014;col*=(.78+.36*id2)*(1.-.6*fu)*(1.-.35*sch);}`;
+const SCHILD = `if(y<4.6){const float E=.03;vec3 q=p*1.7;float k0=texture(noi,q).r,m_=texture(noi,p*.42+3.).g;      // Hitzeschild: gespachtelte Dämmmasse, fleckig, mit Fugen der Tafeln
+ uG=(vec3(texture(noi,q+vec3(E,0.,0.)).r,texture(noi,q+vec3(0.,E,0.)).r,texture(noi,q+vec3(0.,0.,E)).r)-k0)*(.045/E);
+ vec2 g=p.xz/1.22,f=min(fract(g),1.-fract(g))*1.22;float fu=1.-smoothstep(.004,.022,min(f.x,f.y)),id2=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5);
+ col=mix(vec3(.36,.30,.235),vec3(.47,.43,.37),m_)*(.72+.5*k0)*(.9+.2*id2)*(1.-.4*fu);uR+=.2;}`;
 export const MT = {
   // Rakete
   paint: S([1, 1, 1], .40, 0, {used: 2, rak: 1, extra: HAUT}), sm: S([1, 1, 1], .30, .55, {}, {envMapIntensity: 1.1}), bpc: S([.84, .84, .82], .42, 0),
