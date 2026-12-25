@@ -69,6 +69,7 @@ aquaeductus:[[.2,2.5,'Hoc saxum dūrum est!'],[2.8,5,'Diū iam labōrāmus.'],[5
 cloaca:[[.2,2.4,'Corbis plēnus est.'],[2.7,4.8,'Trahite fūnem!'],[5.1,7.8,'Tandem lūcem videō!']],
 popina:[[.2,2.5,'Dā mihi pultem, quaesō!'],[2.8,5,'Cavē: calida est!'],[5.3,7.8,'Accipe, amīce!']],
 taberna:[[.2,2.4,'Cantāmus, amīcī!'],[2.7,5,'Vīnum bonum est!'],[5.3,7.8,'Nox longa est: cantāte mēcum!']],
-markt:[[.2,2.3,'Ecce māla pulchra!'],[2.6,5.1,'Quantī cōnstant?'],[5.4,7.8,'Duōbus assibus, domina!']]};
+markt:[[.2,2.3,'Ecce māla pulchra!'],[2.6,5.1,'Quantī cōnstant?'],[5.4,7.8,'Duōbus assibus, domina!']],
+atrium:[[.4,2.8,'Salvē, Līvia! Intrā, amīca!'],[3.1,5.8,'Salvē! Quam pulchrum est ātrium tuum!']]};
 const untertitel=(k,t)=>{const z=(UNTERTITEL[k]||[]).find(z=>t>=z[0]&&t<z[1]);return z?z[2]:''};
 if(typeof module!=='undefined')module.exports={ORTE,TAFELN,UNTERTITEL,untertitel};
