@@ -10,6 +10,7 @@ import {Rauch, MARSCH, VOLQ, FILM_T0} from './rauch.js';
 import {strahl, zuendfeuer, feuerStand} from './feuer.js';
 import {Eis} from './eis.js';
 import {GY, SUN, FOG, U, SKY, MT, einbau, himmel, gelaende} from './welt.js';
+import {pflanzen} from './umland.js';
 
 const $ = i => document.getElementById(i), V3 = THREE.Vector3;
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k;
@@ -17,7 +18,7 @@ const ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x);
 const rnd = (a = 1, b) => b === undefined ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a);
 const phone = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const DECK = {x0: -35.05, x1: 13.72, z: 20.57, loch: 6.86};
-const STAND = {"apollo.glb": "e8d77274", "saturn.jpg": "49f92064", "karte_nah.jpg": "3a91b76e", "karte_fern.jpg": "7f70f47c", "karte_wasser.jpg": "07b44ad7", "rauch.mp4": "e02679ad", "rauch_a.jpg": "11192405", "rauch_b.jpg": "0a81964d", "rauch_alpha.jpg": "63d3bce3"};
+const STAND = {"apollo.glb": "9b93b49e", "saturn.jpg": "49f92064", "karte_nah.jpg": "eff3db76", "karte_fern.jpg": "7f70f47c", "karte_wasser.jpg": "07b44ad7", "himmel.webp": "a60df84d", "pflanzen.webp": "35ea51bd", "rauch.mp4": "e02679ad", "rauch_a.jpg": "11192405", "rauch_b.jpg": "0a81964d", "rauch_alpha.jpg": "63d3bce3"};
 const DATEI = n => new URL(n + '?v=' + STAND[n], import.meta.url).href;      // alle Daten liegen neben diesem Skript
 // Die Wege nach draußen (Impressum, Datenschutz, Logo) stehen auf der Startansicht
 { const z = document.querySelector('.npm-zeile'), f = document.querySelector('.npm-fuss'); if (z) $('intro').prepend(z); if (f) $('intro').append(f); }
@@ -43,7 +44,7 @@ if (phone) {
 // aa Kantenglättung (Abtastwerte je Bildpunkt), sch Schattentakt (jedes wievielte Bild die Schatten neu gerechnet werden)
 const Q = {dpr: Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75), fx: .5, steps: phone ? 22 : 32, cap: phone ? 700 : 1200, vs: phone ? .4 : .5, vst: phone ? 56 : 96, aa: 4, sch: phone ? 2 : 1};
 const scene = new THREE.Scene(), fxS = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .4, 40000);
-scene.fog = new THREE.FogExp2(FOG, .000085);
+scene.fog = new THREE.FogExp2(FOG, .00015);
 const fq = {value: 7.2e-9};            // Quadrat der Trübung, für die eigenen Shader
 const SUNC = new THREE.Color(1, .93, .82), sun = new THREE.DirectionalLight(SUNC, 4.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .12;
@@ -51,7 +52,7 @@ Object.assign(sun.shadow.camera, {left: -115, right: 115, top: 112, bottom: -112
 sun.position.copy(SUN).multiplyScalar(320).add(new V3(-8, 28, 0)); sun.target.position.set(-8, 28, 0); scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(new THREE.Color(.55, .72, 1), new THREE.Color(.34, .31, .24), .35); scene.add(hemi);
 const skyB = himmel(scene);
-gelaende(scene);
+gelaende(scene); let wiese = null;      // Pflanzen kommen dazu, sobald die Karten geladen sind
 
 // ---- Render-Ziele und Nachbearbeitung ----
 const gU = {dep: {value: null}, res: {value: new THREE.Vector2()}, nf: {value: new THREE.Vector2()}};
@@ -184,7 +185,7 @@ const CAMS = [
   {n: 'Frei', ...camW([0, 0, 0], [0, 45, 0], 50, {ex: .46, sh: .2, free: 1})},
   // Erste Einstellung: 1,8 km entfernt mit langer Brennweite über das Wasser hinweg. Aus dieser Entfernung fällt am wenigsten auf,
   // dass das Bild gerechnet ist; der Dunst (dunst = Vielfaches der üblichen Trübung) gehört zu einem Sommermorgen in Florida.
-  {n: 'Ferne', ...camW([1062, -22, -1452], [0, 80, 0], 6.4, {ex: .58, sh: .05, dunst: 2.8, nah: 20, vor: [15, 10]})},
+  {n: 'Ferne', ...camW([1062, -22, -1452], [0, 80, 0], 6.4, {ex: .58, sh: .05, dunst: 1.7, nah: 20, vor: [15, 10]})},
   // Ganz nah an einem Außentriebwerk, fliegt mit; der Finger dreht um dieses Triebwerk
   {n: 'Triebwerk nah', ...camW([0, 0, 0], [0, 0, 0], 54, {ex: .12, sh: .8, ride: 1, um: 1})}];      // vor: Blickhöhe und Bildwinkel im Vorspann (Rakete steht über dem Text)
 const FR = 11, NF = 13;
@@ -420,7 +421,7 @@ function draw() {
   const t = F.t, h = F.h, p = F.throttle || 0, rp = rocket.position;
   const fm = cl([0, 1, 2, 3, 4].reduce((a, i) => a + flame(i, t), 0) / 5), fk = 1 + .16 * Math.sin(simClock * 57) + .12 * Math.sin(simClock * 91 + 2) + .10 * Math.sin(simClock * 23);
   U.rs.value.x = mix(.33, 1, ss(-6, 7, t));
-  skyB.position.copy(cam.position); skyB.material.uniforms.alt.value = ss(1500, 9000, cam.position.y); scene.fog.density = .000085 * (CAMS[camera.i].dunst || 1) * (1 - .6 * ss(500, 6000, cam.position.y)); fq.value = scene.fog.density ** 2;
+  skyB.position.copy(cam.position); skyB.material.uniforms.alt.value = ss(1500, 9000, cam.position.y); scene.fog.density = .00015 * (CAMS[camera.i].dunst || 1) * (1 - .6 * ss(500, 6000, cam.position.y)); fq.value = scene.fog.density ** 2;
   // Abgasstrahl
   const L = mix(14, h < 4 ? 34 : Math.min(230, 34 + h * 1.5), fm) * (1 + .35 * ss(3000, 8000, h));
   uhr.value = U.gt.value = simClock % 600; U.pw.value = pU.pw.value = [0, 1, 2, 3, 4].map(i => flame(i, t));
@@ -458,8 +459,9 @@ function draw() {
   // Szene
   draw.n = (draw.n || 0) + 1;
   if (draw.n < 4 || (schatten && draw.n % Q.sch === 0)) { ren.shadowMap.needsUpdate = true; schatten = false; }
+  U.sp.value.set(rp.x, rp.y, rp.z, fm * fk); if (wiese) wiese(cam, Q.aa);
   feinheit(); ren.setRenderTarget(R0); ren.clear(); ren.render(scene, cam);
-  gU.dep.value = R0.depthTexture; gU.res.value.set(R1.width, R1.height); gU.nf.value.set(cam.near, cam.far);
+  gU.dep.value = R0.depthTexture; gU.res.value.set(R1.width, R1.height); U.bp.value = 2 / R0.height; gU.nf.value.set(cam.near, cam.far);
   const pass = (m, o) => { fsM.material = m; ren.setRenderTarget(o); ren.render(fsS, fsC); };
   const tv = Math.tan(cam.fov / 114.592), e = cam.matrixWorld.elements, o = mOut.uniforms;
   for (const w of [o, rU]) { w.cp.value.copy(cam.position); w.cr.value.set(e[0], e[1], e[2]).multiplyScalar(tv * cam.aspect); w.cu.value.set(e[4], e[5], e[6]).multiplyScalar(tv); w.cf.value.set(-e[8], -e[9], -e[10]); }
@@ -674,14 +676,19 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
 (async () => {
   try {
     const bilder = [img('saturn.jpg', true), img('rauch_a.jpg'), img('rauch_b.jpg'), img('rauch_alpha.jpg'), img('karte_nah.jpg', true), img('karte_fern.jpg', true), img('karte_wasser.jpg')];
+    const umland = [img('himmel.webp'), img('pflanzen.webp')].map(p => p.catch(e => (console.warn('Himmel oder Pflanzen fehlen', e), null)));      // ohne sie läuft die Seite trotzdem
     const eisFertig = eisBauen(); eisFertig.catch(() => {});      // ein Fehler wird unten beim Warten gemeldet
     await MeshoptDecoder.ready;          // das Modell ist komprimiert
     const [modell, filmBlob] = await Promise.all([hole('apollo.glb'), hole('rauch.mp4')]);
     const glb = await modell.arrayBuffer();
     const [haut, A, B, AL, nah, fern, wasser] = await Promise.all(bilder);
+    const [wolken, gruen] = await Promise.all(umland);
     sU.sA.value = A; sU.sB.value = B; sU.sL.value = AL;
     for (const t of [nah, fern, wasser]) { t.flipY = false; t.anisotropy = 8; t.needsUpdate = true; }
     U.nah.value = nah; U.fern.value = fern; U.wasser.value = wasser;
+    if (wolken) { wolken.wrapS = THREE.RepeatWrapping; wolken.generateMipmaps = false; wolken.minFilter = THREE.LinearFilter; wolken.format = THREE.RedFormat; U.himmel.value = wolken; }
+    wasser.format = THREE.RedFormat;
+    if (gruen) try { wiese = pflanzen(scene, {U, GY, SUN, FOG, fq, VOLQ, karten: {nah, fern, wasser, pflanzen: gruen}, handy: phone}); } catch (e) { console.warn('Pflanzen fehlen', e); }
     haut.flipY = false; haut.wrapS = THREE.RepeatWrapping; haut.anisotropy = 8;
     const lader = new GLTFLoader(); lader.setMeshoptDecoder(MeshoptDecoder);
     const g = await new Promise((r, j) => lader.parse(glb, '', r, j));
