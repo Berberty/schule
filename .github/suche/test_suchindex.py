@@ -291,6 +291,24 @@ class Verzeichnis(MitSeiten):
         self.assertIn('„gibtsnicht“ gibt es nicht', m)
         self.assertIn('ohne Hand-Stichwörter: herzraum', m)
 
+    def test_stichworte_wandern_mit_der_station(self):
+        """Am Titel festgemacht bleibt das Stichwort bei seiner Station, auch wenn davor eine neue dazukommt."""
+        w = {'seiten': {'bio5-koerper.html#Atmung und Kreislauf': ['Lungenbläschen'], 'bio5-koerper.html#Umbenannt': ['x']}}
+        self.assertEqual(self.lauf(stichworte=w)[0], 0)
+        self.assertEqual(self.treffer('Lungenbläschen'), {('bio5-koerper.html', '#st=2', 'Atmung und Kreislauf'): 1})
+        self.lege({'bio5-koerper.html': kurs('Der Körper Biologie 5', [('Ganz neu', 'Was ist neu?'), ('Das Skelett', 'Wie heißt der längste Knochen?'), ('Atmung und Kreislauf', 'Die Leber entgiftet das Blut.')])})
+        code, m = self.lauf(stichworte=w)
+        self.assertEqual(code, 0, m)
+        self.assertEqual(self.treffer('Lungenbläschen'), {('bio5-koerper.html', '#st=3', 'Atmung und Kreislauf'): 1})
+        self.assertIn('„bio5-koerper.html#Umbenannt“ gibt es nicht', m)
+
+    def test_titel_mit_sprache(self):
+        """`Der Roboter versteht ${SPRN}`: die Voreinstellung der Seite gehört in den Titel."""
+        t = kurs('Der Körper Biologie 5', [('TITEL', 'Was versteht er?')]).replace("'TITEL'", '`Der Roboter versteht ${SPRN}`').replace('const COURSE', "const SPRN = JAVA ? 'Java' : 'Python';\nconst COURSE")
+        self.lege({'bio5-koerper.html': t})
+        self.assertEqual(self.lauf()[0], 0)
+        self.assertIn('Der Roboter versteht Python', {o[1] for o in self.lies()[1]['orte']})
+
     def test_stichworte_fehlen_oder_sind_kaputt(self):
         self.assertEqual(self.lauf()[0], 0)
         a = self.lies()[0]
@@ -363,6 +381,15 @@ class Woerter(unittest.TestCase):
         w = {x for x, _ in extrakt.woerter(extrakt.sauber('Die CO<sub>2</sub>-Menge und 3D-Brillen: H₂O, Blut&shy;kreislauf, 20-mal in der <b>Haupt</b>-Schlagader.'))}
         self.assertTrue({'CO2', 'Menge', '3D', 'H2O', 'Blutkreislauf'} <= w, w)
         self.assertFalse({'und', 'Die', 'der', '20'} & w, w)
+
+    def test_summenformeln(self):
+        w = {x for x, _ in extrakt.woerter('Aus H₂SO₄ und CaCO₃ entsteht SO₄²⁻, aus C₆H₁₂O₆ wird CO₂. Die Variable x2 und Bild3 sind keine Formeln.')}
+        self.assertTrue({'H2SO4', 'CaCO3', 'SO4', 'C6H12O6', 'CO2'} <= w, w)
+        self.assertFalse({'x2', 'Bild3'} & w, w)
+
+    def test_lehrplankuerzel(self):
+        kurz = lambda t: extrakt.KUERZEL.sub(lambda m: 'eA-Kurs' if m.group(1) == 'eA' else '', t)
+        self.assertEqual([kurz(t) for t in ('C9 SG 3', 'G12 eA 4', 'M1/2 1.1 und 1.2', 'F12/13 · Kultur', 'Götter und Gladiatoren', 'CO2 und Klima')], ['', 'eA-Kurs', '', 'Kultur', 'Götter und Gladiatoren', 'CO2 und Klima'])
 
     def test_lehrkraft(self):
         self.assertTrue(taxonomie.ist_lehrkraft('kraft-lehrkraft.html'))
