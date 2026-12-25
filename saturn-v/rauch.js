@@ -247,7 +247,9 @@ void main(){
    // Feuerschein: weichgezeichnete Hitze aus dem Volumen und das Licht des Abgasstrahls
    float df=length(p-fp);L+=gc.g*gc.g*(.3+.9*cr_)*vec3(60.,16.,2.6)+fi/(1.+df*df/1100.)*vec3(1.,.30,.06)*(.3+.7*cr_);
    vec3 col=alb*L;
-   float h=smoothstep(.34,.86,g.g*(.5+1.25*w));
+   // Über dem Deck und nahe der Rakete zeichnet feuer.js das Feuer selbst, die groben Zellen des Volumens gäben dort nur einen Block
+   float nah=smoothstep(-6.,0.,p.y)*(1.-smoothstep(22.,36.,length(p.xz)));
+   float h=smoothstep(.34,.86,g.g*(.5+1.25*w))*(1.-nah);
    col=mix(col,col*.3,h)+mix(vec3(1.,.13,.012),vec3(1.,.42,.09),h)*h*h*26.;
    float al=1.-exp(-d*ds*.30);
    if(t<ts){aN+=trN*al*col;mN+=trN*al*t;trN*=1.-al;}else{aF+=trF*al*col;mF+=trF*al*t;trF*=1.-al;}
