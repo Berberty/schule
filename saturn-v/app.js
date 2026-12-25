@@ -182,10 +182,10 @@ const flocken = new THREE.Mesh(fkG, new THREE.ShaderMaterial({side: THREE.Double
   if(c.y<-26.5||(thr>.3&&c.y<rp.y+1.5&&length(c.xz-rp.xz)<7.5))return;
   float th=a2.w*6.283+a2.z*tau;vec3 A=vec3(sin(a2.x)*cos(a2.y),cos(a2.x),sin(a2.x)*sin(a2.y)),u0=normalize(cross(A,vec3(.31,.77,.55))),v0=normalize(cross(A,u0)+A*.7);
   float cs=cos(th),sn=sin(th);vec3 Uu=dreh(u0,A,cs,sn),Vv=dreh(v0,A,cs,sn);nn=normalize(cross(Uu,Vv));
-  vec4 mv=viewMatrix*vec4(c,1.);float px=-mv.z*pxk,s=a1.w,s2=max(s,px*.8);fd=s*s/(s2*s2);
+  vec4 mv=viewMatrix*vec4(c,1.);if(-mv.z<4.)return;float px=-mv.z*pxk,s=a1.w,s2=max(s,px*.8);fd=s*s/(s2*s2);
   vec3 w=c+(Uu*position.x+Vv*position.y*.8)*s2;wp=w;q=position.xy;sd=a2.w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
   fragmentShader: `varying vec2 q;varying float sd,fd;varying vec3 nn,wp;uniform vec3 sun,fp,fogc;uniform float fi,fq;uniform highp sampler3D vol;uniform vec2 vk;${VOLQ}
- void main(){float r=length(q),an=atan(q.y,q.x);if(r>.60+.21*sin(an*3.+sd*40.)+.13*sin(an*7.+sd*91.)+.05*sin(an*13.+sd*17.))discard;if(fract(sd*57.31)>fd*1.3+.04)discard;
+ void main(){for(int i=0;i<5;i++){float f=float(i),w=f*1.2566+.9*fract(sd*(17.3+f*7.1));if(dot(q,vec2(cos(w),sin(w)))>.34+.42*fract(sd*(31.7+f*13.3)))discard;}if(fract(sd*57.31)>fd*1.3+.04)discard;
   vec3 N=normalize(nn),v=cameraPosition-wp;float d=length(v);v/=d;if(dot(N,v)<0.)N=-N;
   vec3 c=volq(wp);float S=vk.x*volin(c)>.5?textureLod(vol,c,1.).b:1.;
   float df=length(wp-fp);vec3 col=vec3(.84,.91,.97)*(vec3(4.2,3.9,3.4)*(.28+.72*abs(dot(N,sun)))*S+vec3(.45,.55,.72)+fi/(1.+df*df/500.)*vec3(1.,.32,.07)*.6)*.30+vec3(1.,.95,.86)*pow(max(dot(N,normalize(sun+v)),0.),160.)*9.*S;
@@ -220,7 +220,7 @@ const scholle = () => {
 };
 const iceM = einbau(new THREE.MeshStandardMaterial({color: 0xe9f2f8, roughness: .38, emissive: 0x1c2830, envMapIntensity: 1.2, flatShading: true}), {buckel: '.9',
   // Reif auf der Außenseite, klares bläuliches Eis an den Bruchflächen, jede Scholle anders gemasert
-  farbe: `{vec3 q=lP*1.3+wP.yzx*.013;float n=texture(noi,q).r,m=texture(noi,q*3.1).g;uH=n*.07+m*.02;vec3 klar=vec3(.56,.70,.80);diffuseColor.rgb=mix(klar,diffuseColor.rgb*(.88+.18*m),smoothstep(.16,.46,n+.4*step(.02,lP.z)));uR=.22*n;}`});
+  farbe: `{vec3 q=lP*1.3+wP.yzx*.013;float n=texture(noi,q).r,m=texture(noi,q*3.1).g;const float E=.02;uG=(vec3(texture(noi,q+vec3(E,0.,0.)).r,texture(noi,q+vec3(0.,E,0.)).r,texture(noi,q+vec3(0.,0.,E)).r)-n)*(.10/E);vec3 klar=vec3(.56,.70,.80);diffuseColor.rgb=mix(klar,diffuseColor.rgb*(.88+.18*m),smoothstep(.16,.46,n+.4*step(.02,lP.z)));uR=.22*n;}`});
 const iceV = [0, 1, 2].map(() => { const m = new THREE.InstancedMesh(scholle(), iceM, Math.ceil(IC / 3)); m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; });
 const I = [];
 for (let i = 0; i < IC; i++) I.push({on: 0, p: new V3(), v: new V3(), r: new THREE.Euler(), w: new V3(), s: 1, ex: 1, ey: 1, br: 9, b: 0});
@@ -253,15 +253,16 @@ for (const [z0, z1, r, n] of [[25.0, 38.9, 5.06, 95], [47.9, 63.5, 5.06, 105], [
   const uni = 'uniform sampler2D ct;uniform float it,cr;uniform vec2 zr;';
   const dick = `float thick(vec3 p){float a=texture(noi,p*vec3(.085,.06,.085)).r,b=texture(noi,p*vec3(.33,.24,.33)+.3).g,s=texture(noi,vec3(p.x*.30,p.y*.028,p.z*.30)).g,c=texture(noi,p*1.1).r;float e=(p.y-zr.x)/(zr.y-zr.x);float w=(texture(noi,vec3(p.x*.5,.2,p.z*.5)).r-.5);
    return (a-.5)*1.5+(b-.5)*.75+(s-.5)*1.15+(c-.5)*.28+.66+.20*(1.-smoothstep(.0,.35,e))-1.3*smoothstep(.93+w*.16,1.02,e)-1.3*(1.-smoothstep(-.01,.055+w*.10,e));}`;
+  const relief = 'float relief(vec3 p){return (texture(noi,p*vec3(.33,.24,.33)+.3).g*.75+texture(noi,vec3(p.x*.30,p.y*.028,p.z*.30)).g*1.15+texture(noi,p*1.1).r*.34)*.17+texture(noi,p*2.7).g*.018;}';
   const m = einbau(new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .62, transparent: true, envMapIntensity: .8, side: THREE.DoubleSide}), {
     kruste: CELL.length, uni: {it: U.it, cr: U.cr, ct: {value: t}, zr: {value: new THREE.Vector2(z0, z1)}},
-    vdecl: 'varying vec2 cU;uniform highp sampler3D noi;' + uni + dick, decl: 'varying vec2 cU;' + uni + dick, buckel: '1.1',
+    vdecl: 'varying vec2 cU;uniform highp sampler3D noi;' + uni + dick, decl: 'varying vec2 cU;' + uni + dick + relief, buckel: '1.1',
     vert: 'cU=uv;{float h=clamp(thick(position),0.,1.4);float T=texture2D(ct,uv).r*11.-6.5;transformed+=normal*(.015+h*.17+smoothstep(T-.5,T,it)*.16);}',
     farbe: `{vec3 p=lP;float n=texture(noi,p*.8).r,n3=texture(noi,p*2.7).g;vec2 q=cU+(vec2(n,n3)-.5)*vec2(.020,.028);vec4 c=texture2D(ct,q);float T=c.r*11.-6.5+(n3-.5)*.12;if(it>T)discard;
-     float h=thick(p),a=smoothstep(.06,.52,h);if(a<.02)discard;uH=clamp(h,0.,1.4)*.17+n3*.022+n*.03;
+     float h=thick(p),a=smoothstep(.06,.52,h);if(a<.02)discard;${phone ? 'uH=clamp(h,0.,1.4)*.17+n3*.022+n*.03;' : `{const float E=.05;uG=(vec3(relief(p+vec3(E,0.,0.)),relief(p+vec3(0.,E,0.)),relief(p+vec3(0.,0.,E)))-relief(p))/E;}`}
      float ed=c.g+(n3-.5)*.25,k=cr*(1.-smoothstep(.0,.20,ed))*smoothstep(T-5.,T-1.,it);
      vec3 col=mix(vec3(.47,.60,.70),vec3(.86,.905,.93),smoothstep(.25,.95,h+(n3-.5)*.5));col*=.80+.34*n;col=mix(col,vec3(.20,.29,.36),k*.75);diffuseColor=vec4(col,clamp(a*(.55+.45*smoothstep(.2,.9,h))+k*.3,0.,.97));}`,
-    rauh: 'roughnessFactor=clamp(.72-uH*1.6+(texture(noi,lP*1.9).g-.5)*.4,.22,1.);'});
+    rauh: 'roughnessFactor=clamp(.72-(uH>0.?uH:.16)*1.6+(texture(noi,lP*1.9).g-.5)*.4,.22,1.);'});
   const o = new THREE.Mesh(g, m); o.receiveShadow = true; crust.add(o);
 }
 function chip(p, v, s, br = 9) {
@@ -291,6 +292,7 @@ const AK = 1.5, aT = arrow(new THREE.Color(3, .75, .08)), aG = arrow(new THREE.C
 // ---- Zustand ----
 let loop = true, F = new Flug(), run = false, speed = 1, camI = 0, auto = true, vec = false, simClock = 0, began = false, last = 0;
 const ton = new Ton(), rocket = new THREE.Group(), parts = {};
+const F1 = [0, 1, 2, 3, 4].map(i => ({fein: [], grob: [], nah: null, d: 0, p: new V3(i ? 4.62 * Math.cos((i - .5) * Math.PI / 2) : 0, 2.2, i ? -4.62 * Math.sin((i - .5) * Math.PI / 2) : 0)})), STUMM = new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false});
 scene.add(rocket);
 
 // Kameras: Position, Blickpunkt, Bildwinkel; ex = Blende bei vollem Feuer, sh = Stärke der Erschütterung
@@ -310,9 +312,11 @@ const CAMS = [
   {n: 'Frei', ...camW([0, 0, 0], [0, 45, 0], 50, {ex: .46, sh: .2, free: 1})},
   // Erste Einstellung: 1,8 km entfernt mit langer Brennweite über das Wasser hinweg. Aus dieser Entfernung fällt am wenigsten auf,
   // dass das Bild gerechnet ist; der Dunst (dunst = Vielfaches der üblichen Trübung) gehört zu einem Sommermorgen in Florida.
-  {n: 'Ferne', ...camW([1062, -22, -1452], [0, 80, 0], 6.4, {ex: .58, sh: .05, dunst: 2.8, nah: 20, vor: [15, 10]})}];      // vor: Blickhöhe und Bildwinkel im Vorspann (Rakete steht über dem Text)
-const FR = 11;
-const REG = [[-20, 12], [-5, 10], [-3.7, 9], [-2.7, 3], [-1.8, 2], [.95, 1], [2.9, 9], [5.4, 6], [7.6, 5], [10.2, 4], [12.2, 6], [18, 7], [27, 8], [38, 7], [52, 8], [60, 7]];
+  {n: 'Ferne', ...camW([1062, -22, -1452], [0, 80, 0], 6.4, {ex: .58, sh: .05, dunst: 2.8, nah: 20, vor: [15, 10]})},
+  // Ganz nah an einem Außentriebwerk, fliegt mit; der Finger dreht um dieses Triebwerk
+  {n: 'Triebwerk nah', ...camW([0, 0, 0], [0, 0, 0], 54, {ex: .12, sh: .8, ride: 1, um: 1})}];      // vor: Blickhöhe und Bildwinkel im Vorspann (Rakete steht über dem Text)
+const FR = 11, NF = 13;
+const REG = [[-20, 12], [-5, 10], [-3.7, 9], [-2.7, 3], [-1.8, 2], [-.4, 13], [.95, 1], [2.9, 9], [5.4, 6], [7.6, 5], [10.2, 4], [12.2, 6], [18, 7], [27, 8], [38, 7], [52, 8], [60, 7]];
 // Freier Standort: a Richtung, d Abstand, y Höhe, yl Blickhöhe an der Rakete, fly = mitfliegen
 const fr = {a: -1.15, d: 60, y: 20, yl: 30, fly: false, snap: true}, cE = new V3(), cT = new V3();
 let cF = 60;
@@ -339,7 +343,19 @@ function freeEye() {
   tgt.set(rp.x, rp.y + fr.yl, rp.z);
   return 2 * Math.atan(Math.tan(.52) * Math.pow(Math.min(1, 75 / fr.d), .72)) * 57.3;
 }
+// Standort am Triebwerk: a Richtung, y Höhe über der Düsenmündung, d Abstand von der Düsenachse; e = geglättet
+const NAH0 = {a: -.62, y: 3.1, d: 4.6}, nf = {...NAH0, e: {...NAH0}}, NX = 3.267, NZ = -3.267;
+function naheEye() {
+  nf.d = cl(nf.d, 2.75, 7.5); nf.a = cl(nf.a, -1.95, Math.asin(Math.min(1, 1.1 / nf.d))); nf.d = Math.max(nf.d, 2.75 + .9 * ss(-1.35, -1.8, nf.a));      // Platz für Haltearm und Turbopumpe
+  nf.y = cl(nf.y, -3.2, 4.6);
+  const q = camera.cut ? 1 : 1 - Math.exp(-rawDt * 10), e = nf.e; for (const k of ['a', 'y', 'd']) e[k] += (nf[k] - e[k]) * q;
+  const x = NX + Math.cos(e.a) * e.d, z = NZ + Math.sin(e.a) * e.d;
+  let y = e.y; if (rocket.position.y < 9) y = Math.max(y, mix(-9, .75 - rocket.position.y, ss(5.7, 6.7, Math.max(Math.abs(x), Math.abs(z)))));      // über Deck bleiben, im Schacht frei
+  const n = 1 - (e.d - 2.75) / 4.75;
+  eye.set(x, y, z); tgt.set(NX * (1 - .12 * (1 - n)), mix(2.2, 2.55, n), NZ * (1 - .12 * (1 - n)));
+}
 function grab() {
+  if (camera.i === NF) { if (auto) pick(NF); return; }
   if (camera.i === FR) return;
   const c = CAMS[camera.i || 6], rp = rocket.position, ox = c.ride ? rp.x : 0, oz = c.ride ? rp.z : 0;
   fr.fly = !!c.ride; fr.a = Math.atan2(eye.z - oz, eye.x - ox); fr.d = Math.hypot(eye.x - ox, eye.z - oz); fr.y = eye.y - (c.ride ? rp.y : 0); fr.yl = cl(tgt.y - rp.y, 1, 100);
@@ -493,7 +509,7 @@ camera.rp = new V3();
 function camera(dt) {
   let i = camI;
   if (auto) { i = 6; for (const [a, c] of REG) if (F.t >= a) i = c; }
-  if (i !== camera.i) { camera.i = i; camera.cut = true; }
+  if (i !== camera.i) { camera.i = i; camera.cut = true; document.body.classList.toggle('nah', i === NF); }
   const c = CAMS[i], rp = rocket.position, h = F.h;
   eye.set(...c.p); tgt.set(...c.l);
   let f = c.f;
@@ -504,6 +520,7 @@ function camera(dt) {
     if (quer) tgt.addScaledVector(tmp.subVectors(tgt, eye).cross(cam.up).normalize(), -95 * (1 - k));      // Vorspann im Querformat: Rakete rechts, Text links
   }
   cam.up.set(0, 1, 0);
+  if (c.um) naheEye();
   if (c.ride) { eye.applyMatrix4(rocket.matrixWorld); tgt.applyMatrix4(rocket.matrixWorld); }
   if (c.track) {
     tgt.set(rp.x, rp.y + 35, rp.z).addScaledVector(ax, -18 * ss(20, 200, h));
@@ -555,6 +572,19 @@ function camera(dt) {
   exNow = camera.cut ? ziel : mix(exNow, ziel, 1 - Math.exp(-dt * 2.2)); camera.cut = false;
 }
 
+// Feines Triebwerksmodell nur zeigen, wenn ein Meter dort genug Bildpunkte füllt; auf Telefonen höchstens die drei nächsten
+const f1p = new V3();
+function feinheit() {
+  const k = Hh * Q.dpr / (2 * Math.tan(cam.fov / 114.592)), grenze = Q.dpr < 1 ? 60 : 13;
+  for (const T of F1) { f1p.copy(T.p).applyMatrix4(rocket.matrixWorld); T.d = cam.position.distanceTo(f1p); }
+  const D = phone ? F1.map(T => T.d).sort((a, b) => a - b)[2] : 1e9;
+  for (const T of F1) {
+    const n = T.d <= D && k / Math.max(1, T.d) > (T.nah ? .85 : 1) * grenze;
+    if (n === T.nah) continue;
+    T.nah = n; for (const o of T.fein) o.visible = n; for (const o of T.grob) o.material = n ? STUMM : o.userData.mat;
+  }
+}
+
 // ---- Ein Bild ----
 const vA = new V3(), vB = new V3(), ord = [], M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), S3 = new V3();
 function draw() {
@@ -604,7 +634,7 @@ function draw() {
   // Szene
   draw.n = (draw.n || 0) + 1;
   if (run || draw.n < 4) { if (h < 140 || draw.n < 4) ren.shadowMap.needsUpdate = draw.n % Q.sch === 0 || draw.n < 4; }
-  ren.setRenderTarget(R0); ren.clear(); ren.render(scene, cam);
+  feinheit(); ren.setRenderTarget(R0); ren.clear(); ren.render(scene, cam);
   gU.dep.value = R0.depthTexture; gU.res.value.set(R1.width, R1.height); gU.nf.value.set(cam.near, cam.far);
   const pass = (m, o) => { fsM.material = m; ren.setRenderTarget(o); ren.render(fsS, fsC); };
   const tv = Math.tan(cam.fov / 114.592), e = cam.matrixWorld.elements, o = mOut.uniforms;
@@ -674,13 +704,15 @@ cv.onpointermove = e => {
   pt.set(e.pointerId, [e.clientX, e.clientY]); grab();
   if (pt.size === 2) {
     const [p, q] = [...pt.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]), m = (p[1] + q[1]) / 2;
-    if (pinch) { fr.d *= pinch / d; fr.yl = cl(fr.yl + (m - mid) * .0022 * Math.min(120, fr.d + 15), -10, 115); }
+    if (pinch && camera.i === NF) nf.d *= pinch / d;
+    else if (pinch) { fr.d *= pinch / d; fr.yl = cl(fr.yl + (m - mid) * .0022 * Math.min(120, fr.d + 15), -10, 115); }
     pinch = d; mid = m; return;
   }
-  if (pt.size === 1) { fr.a += dx * .0075; fr.y += dy * (.05 + .0045 * Math.min(260, fr.d)); }
+  if (pt.size === 1 && camera.i === NF) { nf.a += dx * .006; nf.y += dy * .014; }
+  else if (pt.size === 1) { fr.a += dx * .0075; fr.y += dy * (.05 + .0045 * Math.min(260, fr.d)); }
 };
 cv.onpointerup = cv.onpointercancel = e => { pt.delete(e.pointerId); pinch = 0; if (moved < 6 && began && !pt.size) document.body.classList.toggle('clean'); };
-cv.addEventListener('wheel', e => { e.preventDefault(); if (!began) return; grab(); fr.d *= Math.exp(e.deltaY * .0011); }, {passive: false});
+cv.addEventListener('wheel', e => { e.preventDefault(); if (!began) return; grab(); (camera.i === NF ? nf : fr).d *= Math.exp(e.deltaY * .0011); }, {passive: false});
 // Standortfeld: waagerecht Abstand (logarithmisch), senkrecht Höhe
 const PW = 132, PH = 168, pX = d => 26 + Math.log(d / 7.6) / Math.log(1500 / 7.6) * (PW - 36), pY = y => PH - 20 - (y + 14) / 152 * (PH - 30), pad = $('pad');
 function showDot() { $('dot').setAttribute('cx', cl(pX(fr.d), 26, PW - 8)); $('dot').setAttribute('cy', cl(pY(fr.y), 8, PH - 20)); }
@@ -806,7 +838,11 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
         if (alt && (name === 'paint' || name === 'sm') && !neu.map) { const t = haut.clone(); t.offset.copy(alt.offset); t.repeat.copy(alt.repeat); t.needsUpdate = true; neu.map = t; }
         m.material = neu; m.castShadow = m.receiveShadow = true;
       });
-      if (o.name === 'rocket') rocket.add(o, crust); else { scene.add(o); parts[o.name] = o; }
+      if (o.name === 'rocket') rocket.add(o, crust);
+      else if (o.name.startsWith('f1')) {
+        rocket.add(o); const T = F1[+o.name.slice(-1)], L = o.name.startsWith('f1fein') ? T.fein : T.grob;
+        o.traverse(m => { if (m.isMesh) { m.userData.mat = m.material; L.push(m); if (L === T.fein) m.castShadow = false; } });
+      } else { scene.add(o); parts[o.name] = o; }
     }
     // Umgebungslicht aus dem Himmel
     const pm = new THREE.PMREMGenerator(ren), es = new THREE.Scene(), gr = new THREE.Mesh(new THREE.CircleGeometry(900, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: new THREE.Color(.16, .16, .11)}));
