@@ -2,11 +2,13 @@
 // Koordinaten: Deck der Startplattform y = 0, Gelände y = -27; Norden bei -x (dort steht der Turm), Osten (Meer, Sonne) bei -z.
 import * as THREE from 'three';
 import {VOLQ} from './rauch.js';
+import {NAHRAU, WASSER, HFARBE} from './umland.js';
+import {FE, FEUER_DECL, FEUER_FLAECHE} from './feuer.js';
 
 export const GY = -27;
 // Sonnenstand: 36,5° hoch, Azimut 83,6° (fast genau im Osten)
 export const SUN = new THREE.Vector3(-.089, .595, -.799).normalize();
-export const FOG = new THREE.Color(.52, .63, .74);
+export const FOG = new THREE.Color(.60, .69, .77);
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k;
 
 // ---- Rauschen als 3D-Textur: zwei unabhängige Kanäle, kachelbar ----
@@ -36,10 +38,11 @@ export const U = {
   noi: {value: noise3()}, noiF: {value: noise3(48, true)},      // noiF: mit Verkleinerungsstufen für Oberflächen, damit feine Muster in der Ferne nicht flimmern
   vol: {value: null}, vk: {value: new THREE.Vector2(0, 1)}, rs: {value: new THREE.Vector2(.5, 0)},
   nah: {value: null}, fern: {value: null}, wasser: {value: null}, sD: {value: SUN}, rI: {value: new THREE.Matrix4()},
-  pw: {value: [0, 0, 0, 0, 0]}, gt: {value: 0}                    // Schub der fünf Triebwerke (0…1) und laufende Zeit, für das Glühen in den Düsen
+  pw: {value: [0, 0, 0, 0, 0]}, gt: {value: 0},                   // Schub der fünf Triebwerke (0…1) und laufende Zeit, für das Glühen in den Düsen
+  sp: {value: new THREE.Vector4(0, 0, 0, 0)}, himmel: {value: null}, bp: {value: .002}      // bp: 2 / Bildhöhe in Punkten; Ort der Rakete und Feuerstärke; Wolkenbild
 };
 
-export const SKY = `vec3 sky(vec3 d,vec3 s){float h=max(d.y,0.);vec3 c=mix(vec3(.55,.66,.76),vec3(.085,.215,.53),pow(h,.44));float m=max(dot(d,s),0.);c+=vec3(1.,.82,.58)*(pow(m,5.)*.13+pow(m,70.)*.5);return c;}`;
+export const SKY = `${HFARBE}vec3 sky(vec3 d,vec3 s){vec3 c=hfarbe(d.y);float m=max(dot(d,s),0.);c+=vec3(1.,.82,.58)*(pow(m,5.)*.13+pow(m,70.)*.5);return c;}`;
 
 // ---- Werkstoffe ----
 // Jede Oberfläche bekommt: Weltposition, Schatten des Rauchs auf dem Sonnenlicht, Feuerschein aus dem Rauchvolumen.
@@ -83,7 +86,7 @@ const GLUT = `{vec2 q=lP.xz;float kw=length(q)<2.1?pw[0]:(q.x>0.?(q.y<0.?pw[1]:p
 export function einbau(m, o = {}) {
   m.customProgramCacheKey = () => 'w' + JSON.stringify(o, (k, v) => k === 'uni' ? Object.keys(v) : v);      // Schlüssel ohne die laufenden Werte: sonst würde bei jeder Änderung neu übersetzt
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, {noi: U.noiF, vol: U.vol, vk: U.vk, rs: U.rs, nah: U.nah, rI: U.rI});
+    Object.assign(s.uniforms, {noi: U.noiF, vol: U.vol, vk: U.vk, rs: U.rs, nah: U.nah, rI: U.rI, ...FE});
     if (o.uni) Object.assign(s.uniforms, o.uni);
     let farbe = '';
     if (o.karte) farbe += `diffuseColor.rgb*=texture2D(nah,(wP.xz+700.)/1400.).rgb*1.12;`;
@@ -92,7 +95,7 @@ export function einbau(m, o = {}) {
     if (o.used !== undefined) farbe += GEBRAUCH(o.used, o.extra);
     // Ruß und Hitzespuren durch den Start: nahe am Flammenweg, wächst mit der Brenndauer
     if (o.russ) farbe += `{float n=texture(noi,wP*.07).r*.6+texture(noi,wP*.31).g*.4;float nah_=1.-smoothstep(${o.russ[1].toFixed(1)},${o.russ[0].toFixed(1)},length(wP.xz*vec2(1.,1.25))+wP.y*${(o.russ[2] || 0).toFixed(2)});
-      float k=rs.y*nah_*smoothstep(.25,.7,n+rs.y*.35);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.026,.022),k*.85);uR+=k*.3;}`;
+      float k=rs.y*nah_*smoothstep(.25,.7,n+rs.y*.35);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.026,.022),k*${(o.russ[3] ?? .85).toFixed(2)});uR+=k*.3;}`;
     if (o.farbe) farbe += o.farbe;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wP;varying vec3 lP;uniform mat4 rI;' + (o.vdecl || ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nlP=position;' + (o.vert || ''))
@@ -103,14 +106,15 @@ wq=instanceMatrix*wq;
 #endif
 wP=(modelMatrix*wq).xyz;${o.rak ? 'lP=(rI*vec4(wP,1.)).xyz;' : o.welt ? 'lP=wP;' : ''}}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 wP;varying vec3 lP;uniform highp sampler3D noi;uniform highp sampler3D vol;uniform sampler2D nah;uniform vec2 vk,rs;vec3 uG=vec3(0.);float uH=0.,uSoot=0.,uR=0.;vec4 vS;${VOLQ}
+varying vec3 wP;varying vec3 lP;uniform highp sampler3D noi;uniform highp sampler3D vol;uniform sampler2D nah;uniform vec2 vk,rs;vec3 uG=vec3(0.);float uH=0.,uSoot=0.,uR=0.;vec4 vS;${VOLQ}${FEUER_DECL}
 ${o.decl || ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${o.vor || ''}${farbe}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (o.used !== undefined ? 'roughnessFactor=clamp(roughnessFactor+uR+uSoot*.42+(texture(noi,lP*.9).g-.5)*.35,.16,1.);' : 'roughnessFactor=clamp(roughnessFactor+uR,.05,1.);') + (o.rauh || ''))
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-uSoot*.75;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.used !== undefined || o.buckel ? BUCKEL(o.buckel || '.8') : ''))
       .replace('#include <lights_fragment_begin>', `{vec3 q=volq(wP+vec3(0.,1.,0.));vS=vk.x*volin(q)>.5?textureLod(vol,q,.5):vec4(0.,0.,1.,0.);}
-${LICHT.replace(DIR, DIR + 'directLight.color*=vS.b;')}`)
+${LICHT.replace(DIR, DIR + 'directLight.color*=vS.b;')}
+${FEUER_FLAECHE}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {vec3 q=volq(wP+vec3(0.,3.,0.));float hb=vk.x*volin(q)>.5?textureLod(vol,q,2.6).g:0.;reflectedLight.directDiffuse+=material.diffuseColor*hb*hb*vk.y*vec3(36.,10.,1.7);}
 ${o.nach || ''}`);
@@ -134,6 +138,44 @@ const SCHILD = `if(y<4.6){const float E=.03;vec3 q=p*1.7;float k0=texture(noi,q)
  uG=(vec3(texture(noi,q+vec3(E,0.,0.)).r,texture(noi,q+vec3(0.,E,0.)).r,texture(noi,q+vec3(0.,0.,E)).r)-k0)*(.045/E);
  vec2 g=p.xz/1.22,f=min(fract(g),1.-fract(g))*1.22;float fu=1.-smoothstep(.004,.022,min(f.x,f.y)),id2=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5);
  col=mix(vec3(.36,.30,.235),vec3(.47,.43,.37),m_)*(.72+.5*k0)*(.9+.2*id2)*(1.-.4*fu);uR+=.2;}`;
+// lat: Breite eines Bildpunkts auf der Oberfläche in Metern (quer zum Blick), danach richten sich alle feinen Muster
+const LAT = 'lat=min(length(dFdx(wP)),length(dFdy(wP)))+1e-4;';
+// Beton der Rampe: Platten von 7,62 m, jede aus einem anderen Guss, mit Besenstrich, Rostläufen, Rissen, vergossenen Fugen und Gras darin
+const BETON = `{${LAT}vec2 g=(wP.xz+3.)/7.62,z=floor(g),e=abs(fract(g)-.5);float id=fract(sin(dot(z,vec2(12.9,78.2)))*43758.5),id2=fract(id*57.31),dn=length(cameraPosition-wP);
+ bool hang=wP.y<-14.42;vec2 A=abs(wP.xz);float quer=A.y>50.&&(A.y-50.)*40.>(A.x-68.5)*42.?wP.x:wP.z,tal=hang?-wP.y:wP.x*.4;      // quer: entlang der Höhenlinie, tal: Falllinie
+ float a1=nl(wP*.028+.3,.028),a2=nl(wP*.13+id,.13),a3=nl(wP*.9,.9),a4=nl(wP*5.5,5.5),a5=nl(wP*23.,23.);
+ vec3 c=diffuseColor.rgb;c*=(.90+.18*id)*mix(vec3(1.02,1.,.96),vec3(.97,1.,1.03),id2);c*=(.93+.14*a2)*(.94+.12*a3)*(.86+.28*a4)*(.86+.28*a5);
+ float be=sin((fract(id*9.)>.5?wP.x:wP.z)*78.);c*=1.+.035*be*(1.-smoothstep(.006,.02,lat));      // Besenstrich
+ // Regen zieht dunkle Bahnen die Böschung hinab, unter den Fugen beginnen Rost und Kalk
+ float b1=nl(vec3(quer*.35,tal*.022,.2),.35),b2=nl(vec3(quer*1.3,tal*.05,.7),1.3),bahn=smoothstep(.50,.78,b1*.6+b2*.4);c*=1.-(hang?.30:.10)*bahn;c=mix(c,c*vec3(1.05,.86,.68),smoothstep(.62,.85,b2)*(hang?.35:.12));
+ c*=1.-.26*smoothstep(.56,.80,a1*.55+a2*.45);      // alte Flecken
+ // Fuge: Vergussmasse, daneben abgeplatzte Kanten und Gras
+ float d=(.5-max(e.x,e.y))*7.62,w=.022,fu=(1.-smoothstep(w,w+lat*1.4,d))*min(1.,2.6*w/lat+.12),kan=1.-smoothstep(.02,.16+.2*a3,d);c*=1.-.16*kan*(1.-smoothstep(.05,.3,lat));c=mix(c,min(c*.55,vec3(.12,.112,.10)),fu*.85);
+ float gn=nl(wP*.6+4.,.6),gras=smoothstep(.62,.72,gn)*smoothstep(.40,.62,a5*.6+a4*.4+.10*(1.-smoothstep(0.,.05,d)))*(1.-smoothstep(.04,.05+.16*a4,d))*(hang?1.:.35);c=mix(c,vec3(.13,.15,.05)*(.6+.9*a5),gras*.85*(1.-smoothstep(.08,.4,lat)));
+ // Risse laufen quer durch einzelne Platten, leicht verwackelt
+ if(dn<130.&&id2>.74){vec2 fr=fract(g);float r_=abs((id>.5?fr.x:fr.y)-.28-.44*fract(id*31.)+(a3-.5)*.10+(nl(wP*.33+id*7.,.33)-.5)*.34+(a4-.5)*.016)*7.62;c*=1.-.55*(1.-smoothstep(.006,.006+lat*1.3,r_))*min(1.,.02/lat)*(1.-smoothstep(70.,130.,dn));}
+ uR+=(a4-.5)*.1;diffuseColor.rgb=c;}`;
+// Wände aus Ortbeton: Lagen der Schalung, Ankerlöcher, Läufe vom Kopf der Wand
+const WAND = `{${LAT}float u=abs(normalize(cross(dFdx(wP),dFdy(wP))).z)>.6?wP.x:wP.z,y=wP.y+27.;vec2 g=vec2(u/2.44,y/1.22),z=floor(g),e=abs(fract(g)-.5);float id=fract(sin(dot(z,vec2(12.9,78.2)))*43758.5);
+ float a2=nl(wP*.17,.17),a3=nl(wP*1.1,1.1),a4=nl(wP*6.,6.),b1=nl(vec3(u*.42,y*.03,.3),.42),b2=nl(vec3(u*1.7,y*.07,.8),1.7);vec3 c=diffuseColor.rgb;c*=(.91+.17*id)*(.84+.3*a2)*(.92+.16*a3)*(.92+.16*a4);
+ float d=min((.5-e.x)*2.44,(.5-e.y)*1.22);c*=1.-.30*(1.-smoothstep(.012,.012+lat*1.4,d))*min(1.,.03/lat+.1);
+ vec2 l=vec2(e.x-.25,e.y-.16)*vec2(2.44,1.22);c*=1.-.55*(1.-smoothstep(.022,.026+lat,length(l)))*min(1.,.04/lat);
+ c*=1.-.42*smoothstep(.48,.80,b1*.55+b2*.45);c=mix(c,c*vec3(1.06,.82,.62),smoothstep(.60,.85,b2)*.45);c*=mix(1.,.72,(1.-smoothstep(0.,1.4,y+a3))*.8);diffuseColor.rgb=c;}`;
+// Seitenwände der Startplattform: weiche Schatten in den Ecken der Felder (Spanten alle gut 3 m, drei Gurte), Rostläufe unter den Gurten, geschweißte Bleche
+const PLATTE = `{${LAT}bool sx=abs(wP.x+35.05)<.2||abs(wP.x-13.72)<.2;float bw=sx?3.1646:3.0481,u=(sx?wP.z+20.57:wP.x+35.05)/bw,fu=fract(u)*bw,id=fract(sin(floor(u)*12.9+(sx?3.1:0.)+(wP.y<-3.8?7.7:0.)+(wP.x>0.?1.3:0.))*43758.5);
+ float o=wP.y>-3.8?-.64-wP.y:-4.-wP.y,un=wP.y>-3.8?wP.y+3.6:wP.y+6.96,se=min(fu,bw-fu)-.05,a2=nl(wP*.21,.21),a3=nl(wP*1.4,1.4),b1=nl(vec3(wP.x*1.5,wP.y*.05,wP.z*1.5),1.5),b2=nl(vec3(wP.x*4.7,wP.y*.12,wP.z*4.7),4.7);
+ vec3 c=diffuseColor.rgb*(.93+.14*id)*(.88+.24*a2)*(.94+.12*a3);
+ c*=(1.-.52*exp(-max(o,0.)/.42))*(1.-.30*exp(-max(un,0.)/.24))*(1.-.42*exp(-max(se,0.)/.27));
+ float lauf=smoothstep(.50,.76,b1*.6+b2*.4)*exp(-max(o,0.)/1.7);c=mix(c,c*vec3(.70,.44,.27),lauf*.75);c=mix(c,vec3(.20,.115,.065),smoothstep(.62,.80,a3*.5+b2*.5)*exp(-max(un,0.)/.35)*.6);c=mix(c,c*vec3(.72,.62,.52),smoothstep(.55,.8,b1)*.30);
+ float na=abs(fu-bw*.5);c*=1.-.14*(1.-smoothstep(.012,.012+lat*1.4,na))*min(1.,.03/lat);uR+=lauf*.25;diffuseColor.rgb=c;}`;
+// Deck der Plattform: Riffelblech in Tafeln von 2,44 m, Schweißnähte, abgetretener grauer Anstrich mit Rost, Wasserlachen
+const DECK = `{${LAT}vec2 g=wP.xz/2.44,e=.5-abs(fract(g)-.5);float d=min(e.x,e.y)*2.44,id=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5),a2=nl(wP*.37+id,.37),a3=nl(wP*1.9,1.9),a4=nl(wP*9.,9.);vec3 c=diffuseColor.rgb*(.82+.30*id)*(.80+.40*a2)*(.88+.24*a3);
+ float fern=1.-smoothstep(.003,.009,lat);if(fern>0.){vec2 r=wP.xz/.052,f=fract(r)-.5;bool w=mod(floor(r.x)+floor(r.y),2.)>.5;vec2 q=w?f:f.yx;q=vec2(q.x+q.y,q.x-q.y)*.707;float h=(1.-smoothstep(.16,.26,length(q*vec2(.42,1.5))))*fern;uH+=h*.0016;c*=1.+.16*h;}
+ float na=(1.-smoothstep(.008,.022+lat,d))*min(1.,.03/lat);uH+=na*.004*fern;c=mix(c,vec3(.17,.12,.085),na*.55);
+ float ro=smoothstep(.56,.78,a3*.5+a2*.3+a4*.2+.12*(1.-smoothstep(.0,.25,d)));c=mix(c,vec3(.20,.105,.055)*(.7+.6*a4),ro*.75);c=mix(c,vec3(.36,.355,.34),smoothstep(.60,.74,a4*.6+a2*.4)*.35*(1.-ro));uR+=ro*.1;
+ float na2=smoothstep(.50,.62,nl(wP*.21+.4,.21)*.7+nl(wP*.8,.8)*.3+.05*(1.-smoothstep(0.,.2,d)));c*=1.-.42*na2;uR-=.68*na2;uH*=1.-.8*na2;diffuseColor.rgb=c;}`;
+// Anstrich des Turms: Zinnober, vom Seewind stumpf und fleckig, Rostnasen nach unten
+const ANSTRICH = `{${LAT}float a2=nl(wP*.16,.16),a3=nl(wP*1.7,1.7),b=nl(vec3(wP.x*2.3,wP.y*.12,wP.z*2.3),2.3);vec3 c=diffuseColor.rgb*(.82+.34*a2)*(.90+.2*a3);c=mix(c,vec3(dot(c,vec3(.5,.35,.15)))*vec3(1.35,.95,.8),smoothstep(.45,.75,a2)*.28);c=mix(c,vec3(.17,.075,.04),smoothstep(.60,.82,b*.6+a3*.4)*.55);uR+=(a3-.5)*.2;diffuseColor.rgb=c;}`;
 export const MT = {
   // Rakete
   paint: S([1, 1, 1], .40, 0, {used: 2, rak: 1, extra: HAUT}), sm: S([1, 1, 1], .30, .55, {}, {envMapIntensity: 1.1}), bpc: S([.84, .84, .82], .42, 0),
@@ -145,37 +187,31 @@ export const MT = {
   bellin: S([.10, .085, .075], .8, .3, {used: 1, rak: 1, uni: {pw: U.pw, gt: U.gt}, decl: 'uniform float pw[5];uniform float gt;uniform mat4 rI;', nach: GLUT}, {side: D2}),
   duct: S([.44, .415, .38], .42, .75, {used: 5, rak: 1}), rod: S([.62, .61, .59], .30, .9, {}), dark: S([.035, .035, .04], .6, .2),
   // Startplattform
-  deck: S([.25, .255, .26], .88, .05, {dirt: [.4, .11], russ: [34, 6, 0],
-    // Stahlplatten mit Stößen, jede Platte etwas anders gealtert, feine Riffelung
-    farbe: `{vec2 g=wP.xz/2.44,f=abs(fract(g)-.5);float naht=smoothstep(.46,.495,max(f.x,f.y)),id=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5);diffuseColor.rgb*=(.84+.26*id)*(1.-.5*naht)*(.86+.28*texture(noi,wP*2.1).r);uR+=.1*id;}`}, {envMapIntensity: .3}), mlpan: S([.56, .575, .57], .62, .15, {dirt: [.5, .09], russ: [30, 12, 1.2], farbe: `{float st=smoothstep(.5,.8,texture(noi,vec3(wP.x*1.7,wP.y*.05,wP.z*1.7)).r);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.52,.40),st*.5);float nh=abs(fract(wP.y/1.9)-.5);diffuseColor.rgb*=1.-.22*smoothstep(.487,.497,nh);}`}), mlrib: S([.47, .485, .48], .6, .2, {dirt: [.5, .2], russ: [30, 12, 1.2]}),
-  steel: S([.33, .34, .34], .7, .3, {dirt: [.8, .2], russ: [40, 10, 0]}), rail: S([.62, .53, .12], .6, .2), conc: S([.50, .48, .43], .95, 0, {dirt: [.7, .045]}), pipe: S([.52, .54, .56], .35, .6, {used: 3, welt: 1}),
+  deck: S([.27, .272, .27], .86, .05, {decl: NAHRAU, buckel: '1.', russ: [34, 6, 0, .5], farbe: DECK}, {envMapIntensity: .45}), mlpan: S([.58, .59, .575], .62, .12, {decl: NAHRAU, russ: [30, 12, 1.2], farbe: PLATTE}), mlrib: S([.52, .53, .515], .6, .15, {decl: NAHRAU, russ: [30, 12, 1.2], farbe: `{${LAT}float a2=nl(wP*.4,.4),a3=nl(wP*2.3,2.3),b=nl(vec3(wP.x*3.,wP.y*.2,wP.z*3.),3.);vec3 c=diffuseColor.rgb*(.84+.28*a2)*(.92+.16*a3);c=mix(c,c*vec3(.62,.38,.24),smoothstep(.56,.80,b*.55+a3*.45)*.6);diffuseColor.rgb=c;}`}),
+  steel: S([.33, .34, .34], .7, .3, {dirt: [.8, .2], russ: [40, 10, 0]}), rail: S([.50, .45, .19], .6, .1, {uni: {bp: U.bp}, decl: 'uniform float bp;', vdecl: 'uniform float bp;', vert: '{float w=length((modelViewMatrix*vec4(position,1.)).xyz)*bp/projectionMatrix[1][1];transformed+=normal*max(0.,w*.55-.025);}', farbe: '{float w=length(cameraPosition-wP)*bp*.35;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.39,.36),.8*clamp(1.-.05/max(w,.05),0.,1.));}'}), conc: S([.50, .48, .43], .95, 0, {dirt: [.7, .045]}), pipe: S([.52, .54, .56], .35, .6, {used: 3, welt: 1}),
   wpipe: S([.78, .78, .76], .45, .1), grey: S([.40, .42, .43], .6, .3, {dirt: [.6, .2]}), white: S([.80, .80, .78], .5, 0, {dirt: [.3, .1]}),
   hold: S([.60, .47, .10], .6, .25, {used: 3, welt: 1}), holdarm: S([.66, .53, .12], .55, .25, {used: 3, welt: 1}), tsm: S([.74, .70, .58], .55, .1, {dirt: [.6, .3], russ: [22, 6, 0]}),
   // Turm und Schwenkarme
-  lut: S([.50, .085, .05], .6, .15, {dirt: [.4, .1], russ: [70, 16, 2.2]}), lutd: S([.33, .07, .045], .7, .15, {russ: [70, 16, 2.2]}), shaft: S([.40, .115, .08], .8, .1, {dirt: [.4, .1]}), grate: S([.16, .085, .07], .9, .2, {}, {side: D2}),
-  teal: S([.10, .34, .33], .5, .1), yellow: S([.78, .58, .07], .5, .1, {dirt: [.3, .2]}), craner: S([.50, .09, .05], .6, .2), arm: S([.52, .13, .07], .6, .2), armdark: S([.20, .07, .05], .7, .2),
+  lut: S([.62, .105, .048], .62, .08, {decl: NAHRAU, farbe: ANSTRICH, russ: [70, 16, 2.2]}), lutd: S([.47, .085, .043], .7, .08, {decl: NAHRAU, farbe: ANSTRICH, russ: [70, 16, 2.2]}), shaft: S([.50, .12, .07], .8, .05, {decl: NAHRAU, farbe: ANSTRICH}), grate: S([.27, .12, .085], .9, .15, {}, {side: D2}),
+  teal: S([.10, .34, .33], .5, .1), yellow: S([.78, .58, .07], .5, .1, {dirt: [.3, .2]}), craner: S([.60, .10, .05], .6, .1), arm: S([.60, .13, .06], .6, .1, {decl: NAHRAU, farbe: ANSTRICH}), armdark: S([.20, .07, .05], .7, .2),
   // Rampe
-  pad: S([1, 1, 1], .93, 0, {karte: 1, dirt: [.35, .5], farbe: `{float dn=length(cameraPosition-wP),k=1.-smoothstep(50.,190.,dn);vec2 f=abs(fract(wP.xz/7.6)-.5);diffuseColor.rgb*=1.-.3*k*smoothstep(.492,.499,max(f.x,f.y));}`}), padwall: S([.47, .455, .42], .95, 0, {dirt: [.8, .05], russ: [130, 30, 0]}), brick: S([.40, .34, .28], .95, 0, {dirt: [.8, .08], fugen: 1, russ: [150, 40, 0]}, {side: D2}),
+  pad: S([1, 1, 1], .93, 0, {karte: 1, decl: NAHRAU, farbe: BETON}), padwall: S([.47, .455, .42], .95, 0, {decl: NAHRAU, farbe: WAND, russ: [130, 30, 0]}), brick: S([.40, .34, .28], .95, 0, {dirt: [.8, .08], fugen: 1, russ: [150, 40, 0]}, {side: D2}),
   defl: S([.43, .385, .33], .85, .05, {dirt: [.45, .3], russ: [60, 0, 0], farbe: `{float sx=abs(wP.x);vec2 q=vec2(wP.z/2.57,(sx+wP.y*.7)/2.3),f=abs(fract(q)-.5);float fu=max(smoothstep(.475,.495,f.x),smoothstep(.475,.495,f.y)),id=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5),st=texture(noi,vec3(wP.z*1.2,wP.y*.08+sx*.05,.3)).r;diffuseColor.rgb*=(1.-.45*fu)*(.72+.42*st)*(.9+.2*id);}`})
 };
 
 // ---- Himmel ----
 export function himmel(scene) {
-  const m = new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, uniforms: {s: {value: SUN}, noi: U.noi, alt: {value: 0}},
+  const m = new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, uniforms: {s: {value: SUN}, noi: U.noi, wolken: U.himmel, alt: {value: 0}},
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `precision highp sampler3D;varying vec3 d;uniform vec3 s;uniform sampler3D noi;uniform float alt;${SKY}
+    fragmentShader: `precision highp sampler3D;varying vec3 d;uniform vec3 s;uniform sampler3D noi;uniform sampler2D wolken;uniform float alt;${SKY}
     void main(){vec3 n=normalize(d);vec3 c=sky(n,s);c*=mix(1.,.55,alt*max(n.y,0.));
-     if(n.y>.012){vec2 p=n.xz/(n.y+.09);
-      // hoher, dünner Schleier und ein paar flache Haufenwolken über dem Meer (Wetter des Starttags)
-      float ci=texture(noi,vec3(p.x*.03+p.y*.012,p.y*.011-p.x*.004,.4)).r*.62+texture(noi,vec3(p*.085,.1)).g*.38;
-      float veil=smoothstep(.30,.78,ci)*smoothstep(.0,.22,n.y)*(1.-alt);
-      c=mix(c,vec3(.84,.89,.95)*(1.+.7*pow(max(dot(n,s),0.),3.)),veil*.30);
-      float a=texture(noi,vec3(p*.055,.2)).r*.6+texture(noi,vec3(p*.17,.6)).g*.3+texture(noi,vec3(p*.6,.3)).r*.13;
-      float k=smoothstep(.60,.82,a)*smoothstep(.015,.07,n.y)*(1.-smoothstep(.12,.36,n.y));float l=texture(noi,vec3((p+s.xz*.5)*.055,.2)).r;
-      c=mix(c,vec3(1.02,1.,.97)*(1.15-.55*l),k*.72);}
+     // Wolken des Starttags, vorab gerechnet (wolken.mjs): Deckung in der oberen, Helligkeit in der unteren Bildhälfte
+     if(n.y>.0004){vec2 q=vec2(fract(atan(n.z,n.x)/6.2831853),pow(n.y,.45));vec2 e=vec2(texture(noi,n*vec3(9.,26.,9.)).r,texture(noi,n*vec3(21.,60.,21.)).g)-.5;q+=e.xy*vec2(.0011,.0045);q.y=clamp(q.y,.002,.998);
+      float a=textureLod(wolken,vec2(q.x,.5+.5*q.y),0.).r,l=textureLod(wolken,vec2(q.x,.5*q.y),0.).r*1.6;a=clamp(a*(1.+.9*(e.x+e.y)*(1.-a)*smoothstep(.35,.7,a)),0.,1.)*(1.-alt);
+      c=mix(c,mix(vec3(.55,.62,.72),vec3(1.02,1.01,.98),clamp(l,0.,1.25)),a*.92);}
      c+=vec3(30.,26.,20.)*smoothstep(.99996,.99999,dot(n,s));gl_FragColor=vec4(c,1.);}`});
   const o = new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 16), m);
-  o.frustumCulled = false; o.renderOrder = -1; scene.add(o);
+  o.frustumCulled = false; o.renderOrder = 4; scene.add(o);      // zuletzt: verdeckte Himmelspunkte werden so gar nicht erst gerechnet
   return o;
 }
 
@@ -185,23 +221,31 @@ export function gelaende(scene) {
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y) / 29000, k = Math.pow(r, 2.2) / Math.max(r, 1e-6); p.setXY(i, x * k, y * k); }
   g.rotateX(-Math.PI / 2);
   const m = einbau(new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 1}), {
-    uni: {fern: U.fern, wasser: U.wasser, sD: U.sD},
-    decl: 'uniform sampler2D fern,wasser;uniform vec3 sD;float wat;',
+    uni: {fern: U.fern, wasser: U.wasser, sD: U.sD, sp: U.sp, gt: U.gt, fogc: {value: FOG}},
+    decl: 'uniform sampler2D fern,wasser;uniform vec3 sD,fogc;float wat,ufer=1.;' + NAHRAU + WASSER,
     farbe: `{vec2 p=wP.xz,uf=(p+8000.)/16000.;float n1=texture(noi,vec3(p*.00022,.1)).r,n4=texture(noi,vec3(p*.07,.2)).g,n5=texture(noi,vec3(p*.33,.5)).r;
-     const vec3 FK=vec3(1.6,1.42,1.5);vec3 c=texture2D(fern,uf).rgb*FK;wat=smoothstep(.45,.62,texture2D(wasser,uf).r);c=mix(c,textureLod(fern,uf,3.5).rgb*(.92+.16*n1),wat);
-     float nb=1.-smoothstep(585.,700.,max(abs(p.x),abs(p.y)));if(nb>0.){vec2 un=(p+700.)/1400.;vec3 cn=texture2D(nah,un,-.7).rgb;
+     const vec3 FK=vec3(1.6,1.42,1.5);vec3 c=texture2D(fern,uf).rgb*FK;lat=length(dFdx(p));ufer=texture2D(wasser,uf).r+(n5-.5)*.10;wat=smoothstep(.47,.56,ufer);c=mix(c,textureLod(fern,uf,3.5).rgb*(.92+.16*n1),wat);
+     float nb=1.-smoothstep(585.,700.,max(abs(p.x),abs(p.y)));if(nb>0.){vec2 un=(p+700.)/1400.;vec3 cn=texture2D(nah,un,-.7).rgb;float blau=smoothstep(.10,.30,(cn.b-cn.r)/max(cn.b,.003));      // Wasser ist bläulich, Asphalt grau
       // zum Rand hin an die Helligkeit der Umgebungskarte angleichen, damit kein Rahmen sichtbar wird
-      cn*=mix(vec3(1.),clamp(textureLod(fern,uf,2.5).rgb*FK/max(textureLod(nah,un,5.).rgb,vec3(.03)),.5,1.6),smoothstep(240.,640.,max(abs(p.x),abs(p.y))));c=mix(c,cn,nb);wat=mix(wat,1.-smoothstep(.065,.105,dot(cn,vec3(.3,.5,.2))),nb);}
+      cn*=mix(vec3(1.),clamp(textureLod(fern,uf,2.5).rgb*FK/max(textureLod(nah,un,5.).rgb,vec3(.03)),.5,1.6),smoothstep(240.,640.,max(abs(p.x),abs(p.y))));c=mix(c,cn,nb);wat=mix(wat,(1.-smoothstep(.065,.105,dot(cn,vec3(.3,.5,.2))))*blau,nb);}
      // jenseits der Karte: Meer im Osten, sonst Lagunen und flaches Land
      float aus=smoothstep(7000.,7900.,max(abs(p.x),abs(p.y)));if(aus>0.){float sea=1.-smoothstep(-1300.,-900.,p.y+(n1-.5)*300.);float w2=max(sea,smoothstep(.52,.56,n1));c=mix(c,mix(vec3(.095,.115,.05),mix(vec3(.02,.05,.07),vec3(.02,.085,.14),sea),w2),aus);wat=mix(wat,w2,aus);}
      float dn=length(cameraPosition-wP);
-     // feine Körnung von Gras und Sand, in der Ferne ausgeblendet
-     c*=mix(.74+.32*n4+.24*n5,1.,wat);c*=mix(1.,.60+.52*texture(noi,vec3(p*1.7,.3)).r+.34*texture(noi,vec3(p*6.3,.8)).g,(1.-wat)*(1.-smoothstep(30.,240.,dn)));
+     // Boden im Nahen und Mittleren: Grasbüschel, kahle sandige Stellen, Laub. Gras streut dunkler, Sand heller
+     float land=1.-wat,gr=smoothstep(.25,.55,(c.g-c.b)/max(c.g,.01));if(land>0.){float quer=lat;lat=sqrt(lat*max(lat,length(dFdy(p))));float a1=nl(vec3(p*.021,.3),.021),a2=nl(vec3(p*.11+a1,.6),.11),a3=nl(vec3(p*.52,.2),.52),a4=nl(vec3(p*2.3,.8),2.3),a5=nl(vec3(p*8.,.4),8.);
+      float bu=a2*.40+a3*.34+a4*.26;vec3 cg=c*mix(.60,1.30,smoothstep(.22,.78,bu))*(.74+.52*a5)*(.62+.76*a4);cg=mix(cg,cg*vec3(1.30,1.12,.80),smoothstep(.45,.75,a1));cg=mix(cg,vec3(.40,.345,.235)*(.75+.5*a5),smoothstep(.63,.80,a1*.5+a2*.5)*.55);
+      cg*=mix(vec3(1.),vec3(.80,.62,.38),gr*(1.-smoothstep(60.,420.,dn))*(1.-smoothstep(12.,30.,cameraPosition.y-wP.y)));      // zwischen den Büscheln liegt schattige, trockene Streu
+      vec3 co=c*(.80+.24*a3+.16*a5);c=mix(c,mix(co,cg,gr),land);lat=quer;}
+     // Boden des Flammengrabens: feuerfester Beton in Bahnen, gegen die Mitte schwarz gebrannt, Pfützen vom Löschwasser
+     vec2 ap=abs(p);if(ap.y<8.9&&ap.x<108.6){lat=max(lat,1e-3);vec2 g=vec2(p.x/3.05,(p.y+8.85)/2.95),e=abs(fract(g)-.5);float id=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5),d=min((.5-e.x)*3.05,(.5-e.y)*2.95);
+      float b1=nl(vec3(p*vec2(.02,.11),.4),.11),b2=nl(vec3(p*vec2(.3,.9),.9),.9),b3=nl(vec3(p*4.,.1),4.),br=exp(-ap.x/62.);
+      c=mix(vec3(.42,.385,.33),vec3(.13,.112,.095),clamp(br*1.2+(b1-.5)*.9,0.,1.))*(.82+.3*id)*(.78+.44*b2)*(.86+.28*b3);c=mix(c,vec3(.33,.19,.10),smoothstep(.60,.80,b1*.4+b2*.6)*.35);c*=1.-.5*(1.-smoothstep(.02,.02+lat*1.4,d))*min(1.,.05/lat+.1);
+      float sch=min(abs(ap.y-4.9),abs(ap.y-6.4));c=mix(c,vec3(.21,.15,.115)*(.7+.6*b3),1.-smoothstep(.07,.07+lat,sch));      // Schienen des Flammenabweisers
+      float rin=1.-smoothstep(.35,1.1,abs(ap.y-8.1));wat=smoothstep(.55,.63,nl(vec3(p*vec2(.022,.045),.8),.045)*.72+nl(vec3(p*.3,.5),.3)*.28+rin*.09)*.5*(1.-smoothstep(96.,108.,ap.x));c*=1.-.45*smoothstep(.0,.72,wat);}
      diffuseColor.rgb=c;}`,
-    ende: `if(wat>0.){vec3 v=normalize(cameraPosition-wP);float wd=length(cameraPosition-wP),wk=.26*(1.-smoothstep(500.,3500.,wd));vec2 wa=wP.xz*mat2(.8,.6,-.6,.8);vec3 n=normalize(vec3((texture(noi,vec3(wa*.0113,.3)).r+texture(noi,vec3(wP.xz*.0031,.6)).g-1.)*wk,1.,(texture(noi,vec3(wa*.0147,.8)).g+texture(noi,vec3(wP.zx*.0037,.2)).r-1.)*wk));float f=.03+.97*pow(1.-max(dot(n,v),0.),5.);vec3 rr=reflect(-v,n);
-     outgoingLight=mix(outgoingLight,mix(outgoingLight,vec3(.44,.56,.70)*(.35+.65*vS.b),f)+vec3(1.,.85,.6)*pow(max(dot(rr,sD),0.),140.)*1.6*vS.b,wat);}`});
+    ende: `if(wat>0.)outgoingLight=mix(outgoingLight,wasserfarbe(diffuseColor.rgb,ufer,vS.b,fogc),wat);`});
   const o = new THREE.Mesh(g, m);
-  o.position.y = GY - .12; o.receiveShadow = true; scene.add(o);
+  o.position.y = GY - .12; o.receiveShadow = true; o.renderOrder = 3; scene.add(o);      // nach Bauten und Pflanzen, aus demselben Grund
   // Montagehalle (VAB), 5,2 km entfernt im Südwesten – 1969 noch ohne Flagge
   const c = document.createElement('canvas'); c.width = 512; c.height = 384;
   const x = c.getContext('2d');
