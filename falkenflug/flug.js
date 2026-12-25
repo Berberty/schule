@@ -6,7 +6,7 @@ export const cwA = f => mi(.0085, .0020, ss(0, 1, Math.pow(f, .8))), spann = f =
 export const vEnd = f => Math.sqrt(2 * MASSE * g / (RHO * cwA(f)));
 export function fliege(o = {}) {
   const nMax = o.last ?? 7, fSturz = o.falt ?? 1, win = (o.winkel ?? 68) * G, yZiel = o.ziel ?? 16, dt = 1 / 240, T = [], tB = o.tB ?? 4.2;
-  let t = 0, x = o.x ?? -112, y = o.y ?? 676, z = o.z ?? 420, v = 17, th = -4 * G, psi = (o.psi ?? 86) * G, n = 1, ph = 0, phv = 0, f = .06, phase = 0, tC = 0, tD = 0, tE = 0, tende = 1e9;
+  let t = 0, x = o.x ?? -136, y = o.y ?? 676, z = o.z ?? 420, v = 17, th = -4 * G, psi = (o.psi ?? 86) * G, n = 1, ph = 0, phv = 0, f = .06, phase = 0, tC = 0, tD = 0, tE = 0, tende = 1e9;
   const zug = (n1, dn, dt) => n1 + Math.max(-dn * dt, Math.min(dn * dt, 0));
   while (t < 60 && t < tende) {
     // Steuerung: gewuenschte Last n (Auftrieb / Gewicht), Schraeglage ph, Faltung f
