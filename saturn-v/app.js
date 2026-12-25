@@ -7,6 +7,7 @@ import {bahn, HOCH, ZEIT0, ZEIT1} from './zeit.js';
 import {Ton} from './ton.js';
 import {Film} from './film.js';
 import {Rauch, MARSCH, VOLQ, FILM_T0} from './rauch.js';
+import {Eis} from './eis.js';
 import {GY, SUN, FOG, U, SKY, MT, einbau, himmel, gelaende} from './welt.js';
 
 const $ = i => document.getElementById(i), V3 = THREE.Vector3;
@@ -164,121 +165,9 @@ function emit(o) {
   Object.assign(p, {on: 1, a: 0, r: rnd(3.14), vr: rnd(.25), k: Math.random() * 8 | 0, h: 0, hc: 1, c: 1, o: 1, dr: .35, b: 1, deck: 0}, o);
 }
 
-// ---- Eis ----
-// 1) Feiner Schauer: tausende dünne Plättchen und Reifflocken. Ihre Bahn (Schwerkraft, Luftwiderstand, Taumeln) rechnet die Grafikkarte aus Startort und -zeit.
-const FN = phone ? 3500 : 6500;
-const fkG = new THREE.InstancedBufferGeometry();
-fkG.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); fkG.setIndex([0, 1, 2, 0, 2, 3]);
-const FK = {};
-for (const n of ['a0', 'a1', 'a2']) { FK[n] = new THREE.InstancedBufferAttribute(new Float32Array(FN * 4), 4).setUsage(THREE.DynamicDrawUsage); fkG.setAttribute(n, FK[n]); }
-fkG.instanceCount = FN;
-const fkU = {t: {value: -20}, pxk: {value: .001}, rp: v3(), sun: {value: SUN}, fp: sU.fp, fi: sU.fi, fogc: {value: FOG}, fq, vol: U.vol, vk: U.vk, thr: {value: 0}};
-const flocken = new THREE.Mesh(fkG, new THREE.ShaderMaterial({side: THREE.DoubleSide, uniforms: fkU,
-  vertexShader: `attribute vec4 a0,a1,a2;uniform float t,pxk,thr;uniform vec3 rp;varying vec2 q;varying float sd,fd;varying vec3 nn,wp;
- vec3 dreh(vec3 v,vec3 A,float c,float s){return v*c+cross(A,v)*s+A*dot(A,v)*(1.-c);}
- void main(){float tau=t-a0.w;gl_Position=vec4(2.,2.,2.,1.);if(tau<0.||tau>8.||a1.w<=0.)return;
-  float k=mix(.95,.45,clamp(a1.w*4.,0.,1.));vec3 vt=vec3(-.8,-9.81/k,.8);float e=exp(-k*tau);vec3 c=a0.xyz+vt*tau+(a1.xyz-vt)*(1.-e)/k;
-  // auf dem Deck bleibt nichts liegen, im Abgasstrahl verdampft das Eis
-  if(c.y<.06&&c.y>-4.&&c.x>${DECK.x0.toFixed(2)}&&c.x<${DECK.x1.toFixed(2)}&&abs(c.z)<${DECK.z.toFixed(2)}&&max(abs(c.x),abs(c.z))>${DECK.loch.toFixed(2)})return;
-  if(c.y<-26.5||(thr>.3&&c.y<rp.y+1.5&&length(c.xz-rp.xz)<7.5))return;
-  float th=a2.w*6.283+a2.z*tau;vec3 A=vec3(sin(a2.x)*cos(a2.y),cos(a2.x),sin(a2.x)*sin(a2.y)),u0=normalize(cross(A,vec3(.31,.77,.55))),v0=normalize(cross(A,u0)+A*.7);
-  float cs=cos(th),sn=sin(th);vec3 Uu=dreh(u0,A,cs,sn),Vv=dreh(v0,A,cs,sn);nn=normalize(cross(Uu,Vv));
-  vec4 mv=viewMatrix*vec4(c,1.);if(-mv.z<4.)return;float px=-mv.z*pxk,s=a1.w,s2=max(s,px*.8);fd=s*s/(s2*s2);
-  vec3 w=c+(Uu*position.x+Vv*position.y*.8)*s2;wp=w;q=position.xy;sd=a2.w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-  fragmentShader: `varying vec2 q;varying float sd,fd;varying vec3 nn,wp;uniform vec3 sun,fp,fogc;uniform float fi,fq;uniform highp sampler3D vol;uniform vec2 vk;${VOLQ}
- void main(){for(int i=0;i<5;i++){float f=float(i),w=f*1.2566+.9*fract(sd*(17.3+f*7.1));if(dot(q,vec2(cos(w),sin(w)))>.34+.42*fract(sd*(31.7+f*13.3)))discard;}if(fract(sd*57.31)>fd*1.3+.04)discard;
-  vec3 N=normalize(nn),v=cameraPosition-wp;float d=length(v);v/=d;if(dot(N,v)<0.)N=-N;
-  vec3 c=volq(wp);float S=vk.x*volin(c)>.5?textureLod(vol,c,1.).b:1.;
-  float df=length(wp-fp);vec3 col=vec3(.84,.91,.97)*(vec3(4.2,3.9,3.4)*(.28+.72*abs(dot(N,sun)))*S+vec3(.45,.55,.72)+fi/(1.+df*df/500.)*vec3(1.,.32,.07)*.6)*.30+vec3(1.,.95,.86)*pow(max(dot(N,normalize(sun+v)),0.),160.)*9.*S;
-  gl_FragColor=vec4(mix(col,fogc,1.-exp(-d*d*fq)),1.);}`}));
-flocken.frustumCulled = false; scene.add(flocken);
-let fkI = 0, fkLo = FN, fkHi = -1;
-const iv = new V3(), ip = new V3();
-function flocke(a, z, gross) {
-  const j = fkI, r = z > 73 ? 3.38 : 5.12, sp = rnd(.3, 2.6), A0 = FK.a0.array, A1 = FK.a1.array, A2 = FK.a2.array;
-  fkI = (fkI + 1) % FN;
-  ip.set(r * Math.cos(a), z, r * Math.sin(a)).applyEuler(rocket.rotation).add(rocket.position);
-  A0[4 * j] = ip.x; A0[4 * j + 1] = ip.y; A0[4 * j + 2] = ip.z; A0[4 * j + 3] = F.t;
-  A1[4 * j] = Math.cos(a) * sp + rnd(.6); A1[4 * j + 1] = F.v + rnd(-1.5, .4); A1[4 * j + 2] = Math.sin(a) * sp + rnd(.6); A1[4 * j + 3] = gross ? rnd(.07, .16) : .028 + .17 * Math.random() ** 2.2;
-  A2[4 * j] = Math.random() * 3.14; A2[4 * j + 1] = Math.random() * 6.28; A2[4 * j + 2] = rnd(3, 15) * (Math.random() < .5 ? -1 : 1); A2[4 * j + 3] = Math.random();
-  fkLo = Math.min(fkLo, j); fkHi = Math.max(fkHi, j);
-}
-function flockenLeer() { const a = FK.a0.array; for (let i = 0; i < FN; i++) a[4 * i + 3] = -1e9; fkLo = 0; fkHi = FN - 1; fkI = 0; }
-function flockenHoch() {
-  if (fkHi < fkLo) return;
-  for (const n of ['a0', 'a1', 'a2']) { const at = FK[n]; at.clearUpdateRanges(); at.addUpdateRange(fkLo * 4, (fkHi - fkLo + 1) * 4); at.needsUpdate = true; }
-  fkLo = FN; fkHi = -1;
-}
-
-// 2) Schollen: drei zufällig gezackte Formen, jede beim Fallen eigens verzerrt; sie brechen in der Luft und zersplittern auf dem Deck
-const IC = phone ? 900 : 1500;
-const scholle = () => {
-  const n = 9 + (Math.random() * 5 | 0);
-  const h = new THREE.Shape(Array.from({length: n}, (_, i) => { const a = (i + rnd(.36)) / n * 6.2832, r = .40 + .17 * Math.random(); return new THREE.Vector2(Math.cos(a) * r * 1.25, Math.sin(a) * r); }));
-  const g = new THREE.ExtrudeGeometry(h, {depth: .1, bevelEnabled: true, bevelThickness: .03, bevelSize: .045, bevelSegments: 1, steps: 1}).translate(0, 0, -.05), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, p.getZ(i) * (.55 + .9 * Math.abs(Math.sin(x * 5.1 + y * 3.3))) + .06 * Math.sin(x * 4 + y * 2.6)); }
-  g.computeVertexNormals(); return g;
-};
-const iceM = einbau(new THREE.MeshStandardMaterial({color: 0xe9f2f8, roughness: .38, emissive: 0x1c2830, envMapIntensity: 1.2, flatShading: true}), {buckel: '.9',
-  // Reif auf der Außenseite, klares bläuliches Eis an den Bruchflächen, jede Scholle anders gemasert
-  farbe: `{vec3 q=lP*1.3+wP.yzx*.013;float n=texture(noi,q).r,m=texture(noi,q*3.1).g;const float E=.02;uG=(vec3(texture(noi,q+vec3(E,0.,0.)).r,texture(noi,q+vec3(0.,E,0.)).r,texture(noi,q+vec3(0.,0.,E)).r)-n)*(.10/E);vec3 klar=vec3(.56,.70,.80);diffuseColor.rgb=mix(klar,diffuseColor.rgb*(.88+.18*m),smoothstep(.16,.46,n+.4*step(.02,lP.z)));uR=.22*n;}`});
-const iceV = [0, 1, 2].map(() => { const m = new THREE.InstancedMesh(scholle(), iceM, Math.ceil(IC / 3)); m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; });
-const I = [];
-for (let i = 0; i < IC; i++) I.push({on: 0, p: new V3(), v: new V3(), r: new THREE.Euler(), w: new V3(), s: 1, ex: 1, ey: 1, br: 9, b: 0});
-let ii = 0;
-
-// 3) Eiskruste: durchgehende Schicht mit schwankender Dicke auf den kalten Tanks (Sauerstoff der 1. Stufe, 2. und 3. Stufe).
-// Zufällige, verbogene Bruchzellen sehr verschiedener Größe legen fest, wann welche Scholle abgeht.
-const crust = new THREE.Group(), CELL = [];
-U.it = {value: -20}; U.cr = {value: 0};
-for (const [z0, z1, r, n] of [[25.0, 38.9, 5.06, 95], [47.9, 63.5, 5.06, 105], [75.0, 82.9, 3.33, 48]]) {
-  const Sx = [], w = 6.2832 * r, H = z1 - z0;
-  for (let i = 0; i < n; i++) {
-    const big = Math.random() < .22, c = Math.random() < .45 && Sx.length ? Sx[Math.random() * Sx.length | 0] : null;
-    const x = c ? (c.x + rnd(1.7) + w) % w : Math.random() * w, y = c ? cl(c.y + rnd(1.7), 0, H) : Math.random() * H, an = x / r, z = z0 + y, f = .5 + .5 * Math.sin(an * 2 + z * .21) * Math.cos(an * 3 - z * .13);
-    Sx.push({x, y, k: big ? rnd(.7, 1.9) : rnd(0, .5), T: cl(-6.0 + f * 4.6 + Math.random() ** 1.7 * 4.4, -6.1, 3.8), n: 0, a: an, z, r, st: 0});
-  }
-  const X = phone ? 320 : 448, Y = phone ? 160 : 224, d = new Uint8Array(X * Y * 4), q = Array.from({length: 8}, () => rnd(3.1));
-  const wr = (u, v, s) => .55 * Math.sin(u * 1.3 + q[s] + 1.1 * Math.sin(v * 1.7 + q[s + 1])) + .28 * Math.sin(v * 3.1 + q[s + 2] + 1.4 * Math.sin(u * 2.7 + q[s + 3])) + .13 * Math.sin(u * 7.3 + v * 5.9 + q[s]);
-  for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) {
-    const u0 = i / X * w, v0 = j / Y * H, e = Math.min(1, Math.min(u0, w - u0) / 1.5), u = u0 + wr(u0, v0, 0) * .75 * e, v = v0 + wr(v0, u0, 4) * .75 * e;
-    let a = 9e9, b = 9e9, m = 0;
-    for (let c = 0; c < n; c++) { const s = Sx[c]; let x = Math.abs(u - s.x); if (x > w / 2) x = w - x; const y = v - s.y, D = Math.sqrt(x * x * .8 + y * y * 1.15) - s.k; if (D < a) { b = a; a = D; m = c; } else if (D < b) b = D; }
-    const o = 4 * (i + X * j);
-    d[o] = (Sx[m].T + 6.5) / 11 * 255; d[o + 1] = Math.min(255, (b - a) * 200); d[o + 2] = (m * 67) % 256; d[o + 3] = 255; Sx[m].n++;
-  }
-  for (const s of Sx) { s.s = Math.sqrt(s.n / (X * Y) * w * H); if (s.n) CELL.push(s); }
-  const t = new THREE.DataTexture(d, X, Y, THREE.RGBAFormat); t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
-  const g = new THREE.CylinderGeometry(r, r, H, phone ? 120 : 180, phone ? 40 : 64, true).translate(0, (z0 + z1) / 2, 0), p = g.attributes.position, uv = g.attributes.uv, nm = g.attributes.normal;
-  for (let i = 0; i < p.count; i++) { const an = uv.getX(i) * 6.283185; p.setX(i, Math.cos(an) * r); p.setZ(i, -Math.sin(an) * r); nm.setXYZ(i, Math.cos(an), 0, -Math.sin(an)); }
-  const uni = 'uniform sampler2D ct;uniform float it,cr;uniform vec2 zr;';
-  const dick = `float thick(vec3 p){float a=texture(noi,p*vec3(.085,.06,.085)).r,b=texture(noi,p*vec3(.33,.24,.33)+.3).g,s=texture(noi,vec3(p.x*.30,p.y*.028,p.z*.30)).g,c=texture(noi,p*1.1).r;float e=(p.y-zr.x)/(zr.y-zr.x);float w=(texture(noi,vec3(p.x*.5,.2,p.z*.5)).r-.5);
-   return (a-.5)*1.5+(b-.5)*.75+(s-.5)*1.15+(c-.5)*.28+.66+.20*(1.-smoothstep(.0,.35,e))-1.3*smoothstep(.93+w*.16,1.02,e)-1.3*(1.-smoothstep(-.01,.055+w*.10,e));}`;
-  const relief = 'float relief(vec3 p){return (texture(noi,p*vec3(.33,.24,.33)+.3).g*.75+texture(noi,vec3(p.x*.30,p.y*.028,p.z*.30)).g*1.15+texture(noi,p*1.1).r*.34)*.17+texture(noi,p*2.7).g*.018;}';
-  const m = einbau(new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .62, transparent: true, envMapIntensity: .8, side: THREE.DoubleSide}), {
-    kruste: CELL.length, uni: {it: U.it, cr: U.cr, ct: {value: t}, zr: {value: new THREE.Vector2(z0, z1)}},
-    vdecl: 'varying vec2 cU;uniform highp sampler3D noi;' + uni + dick, decl: 'varying vec2 cU;' + uni + dick + relief, buckel: '1.1',
-    vert: 'cU=uv;{float h=clamp(thick(position),0.,1.4);float T=texture2D(ct,uv).r*11.-6.5;transformed+=normal*(.015+h*.17+smoothstep(T-.5,T,it)*.16);}',
-    farbe: `{vec3 p=lP;float n=texture(noi,p*.8).r,n3=texture(noi,p*2.7).g;vec2 q=cU+(vec2(n,n3)-.5)*vec2(.020,.028);vec4 c=texture2D(ct,q);float T=c.r*11.-6.5+(n3-.5)*.12;if(it>T)discard;
-     float h=thick(p),a=smoothstep(.06,.52,h);if(a<.02)discard;${phone ? 'uH=clamp(h,0.,1.4)*.17+n3*.022+n*.03;' : `{const float E=.05;uG=(vec3(relief(p+vec3(E,0.,0.)),relief(p+vec3(0.,E,0.)),relief(p+vec3(0.,0.,E)))-relief(p))/E;}`}
-     float ed=c.g+(n3-.5)*.25,k=cr*(1.-smoothstep(.0,.20,ed))*smoothstep(T-5.,T-1.,it);
-     vec3 col=mix(vec3(.47,.60,.70),vec3(.86,.905,.93),smoothstep(.25,.95,h+(n3-.5)*.5));col*=.80+.34*n;col=mix(col,vec3(.20,.29,.36),k*.75);diffuseColor=vec4(col,clamp(a*(.55+.45*smoothstep(.2,.9,h))+k*.3,0.,.97));}`,
-    rauh: 'roughnessFactor=clamp(.72-(uH>0.?uH:.16)*1.6+(texture(noi,lP*1.9).g-.5)*.4,.22,1.);'});
-  const o = new THREE.Mesh(g, m); o.receiveShadow = true; crust.add(o);
-}
-function chip(p, v, s, br = 9) {
-  const o = I[ii]; ii = (ii + 1) % IC;
-  o.on = 1; o.p.copy(p); o.v.copy(v); o.w.set(rnd(4), rnd(4), rnd(4)); o.r.set(rnd(3), rnd(3), rnd(3)); o.s = s; o.ex = rnd(.6, 1.35); o.ey = rnd(.65, 1.3); o.br = br; o.b = 0;
-  return o;
-}
-function shatter(o, n, sp) {
-  for (let i = 0; i < n; i++) {
-    iv.copy(o.v).multiplyScalar(.75).add(ip.set(rnd(sp), rnd(sp) * .7, rnd(sp)));
-    const f = chip(o.p, iv, o.s * rnd(.22, .62), o.s > .9 ? rnd(.25, .9) : 9);
-    f.p.add(ip.set(rnd(.4), rnd(.4), rnd(.4)).multiplyScalar(o.s));
-  }
-  emit({x: o.p.x, y: o.p.y, z: o.p.z, vx: o.v.x + rnd(1), vy: o.v.y * .8, vz: o.v.z + rnd(1), s: o.s * .5, g: rnd(2, 4), smax: rnd(2, 4.5), L: rnd(.5, 1.1), c: 1, o: .05, dr: .6, b: -5});
-}
+// ---- Eis: Reif, Schollen, Krümel, Reifschleier (eis.js). Jedes Bild folgt allein aus der Zeit. ----
+let eis = null;      // entsteht beim Laden, während die Daten unterwegs sind: Das Zerbrechen der Reifschicht kostet einmal etwa eine Sekunde Rechenzeit
+const eisBauen = () => new Promise((r, j) => setTimeout(() => { try { eis = new Eis({scene, fxS, phone, DECK, GEOM, gU, PRE, fq, fp: sU.fp, fi: sU.fi}); r(); } catch (e) { j(e); } }, 60));
 
 // ---- Kraftpfeile ----
 const arrow = c => {
@@ -378,11 +267,9 @@ function springe(t) {
   zeit(t); ton.still(); kick = 0; for (const q of ['x', 'y', 'z']) J[q].p = J[q].v = 0;
   sprung = schatten = true; M.ruhe = Math.max(M.ruhe, .4); M.aus = 3;
   for (const p of P) p.on = 0;
-  for (const i of I) i.on = 0;
-  for (const c of CELL) c.st = t >= c.T ? 1 : 0;
-  flockenLeer(); emA.fill(0);
+  emA.fill(0);
 }
-// Übergang, solange Eis und Ballen noch Bild für Bild gerechnet werden: nach dem Ziehen die letzten Sekunden rasch nachrechnen,
+// Übergang, solange die Rauchballen noch Bild für Bild gerechnet werden: nach dem Ziehen die letzten Sekunden rasch nachrechnen,
 // damit beides wieder in der Luft ist. Fällt weg, sobald alles direkt aus der Zeit folgt.
 function nachholen(t) {
   const r = run; run = false; springe(Math.max(ZEIT0, t - 1.8));
@@ -412,11 +299,6 @@ function sim(dt) {
     const a = rnd(3.14), r = rnd(4.5, 6.6);
     emit({x: Math.cos(a) * r, y: -1, z: Math.sin(a) * r, vx: Math.cos(a) * rnd(4, 20), vy: rnd(6, 22), vz: Math.sin(a) * rnd(4, 20), s: rnd(1.2, 2.6), g: rnd(6, 12), smax: rnd(6, 12), L: rnd(.5, 1.3), h: rnd(.9, 1.7), hc: 1.3, c: rnd(.02, .2), o: .75, dr: 1.6, b: 9, vr: rnd(2)});
   }
-  // Reif platzt in Schleiern von den Tanks
-  if (t > -6.3 && h < 400) for (let i = tick(1, 70 * k * p * (1 - .6 * ss(2, 8, t)), dt); i > 0; i--) {
-    const a = rnd(3.14), z = Math.random() < .65 ? rnd(25, 39) : rnd(48, 63);
-    emit({x: rp.x + Math.cos(a) * 5.4, y: rp.y + z, z: rp.z + Math.sin(a) * 5.4, vx: Math.cos(a) * rnd(1, 4), vy: F.v - rnd(2, 8), vz: Math.sin(a) * rnd(1, 4), s: rnd(.8, 1.8), g: rnd(3, 6), smax: rnd(4, 8), L: rnd(1, 2.4), c: 1, o: .04, dr: .3, b: -13});
-  }
   // Löschwasser sprüht über das Deck und verdampft
   if (t > -1 && h < 260) for (let i = tick(2, 30 * k, dt); i > 0; i--) {
     const s = Math.random() < .5 ? -1 : 1;
@@ -443,53 +325,6 @@ function sim(dt) {
     q.x += (q.vx + w) * dt; q.y += q.vy * dt; q.z += (q.vz + w) * dt; q.s = Math.min(q.smax, q.s + q.g * dt * (1 - .7 * q.s / q.smax)); q.h *= Math.exp(-q.hc * dt); q.r += q.vr * dt;
     const fy = (aufDeck(q.x, q.z) && q.y > -4 ? 0 : boden(q.x, q.z)) + q.s * .38;
     if (q.y < fy) { q.y = mix(q.y, fy, Math.min(1, dt * 6)); if (q.vy < 0) q.vy *= -.15; }
-  }
-  // Eiskruste: Schollen schälen sich ab
-  for (const o of CELL) if (!o.st && t >= o.T) {
-    o.st = 1;
-    const m = o.s > 2.4 ? 3 + (Math.random() * 3 | 0) : o.s > 1.3 ? 2 : 1;
-    for (let i = 0; i < m; i++) {
-      const g = o.s * .42, an = o.a + rnd(g) / o.r * (m > 1 ? 1 : 0), z = o.z + rnd(g) * (m > 1 ? 1 : 0), q = rnd(.7, 3);
-      ip.set(Math.cos(an) * (o.r + .4), z, -Math.sin(an) * (o.r + .4)).applyEuler(rocket.rotation).add(rp);
-      iv.set(Math.cos(an) * q + rnd(.5), F.v - rnd(.4, 2.4), -Math.sin(an) * q + rnd(.5));
-      const c = chip(ip, iv, Math.min(2.1, o.s * (m > 1 ? rnd(.3, .7) : .9)), rnd(.2, 1.1));
-      c.r.set(rnd(.5), Math.PI / 2 + an, rnd(3.1)); c.w.set(rnd(1.7), rnd(1.2), rnd(1.7));
-    }
-    // der Abriss staubt: Reif und ein Schwung Flocken
-    if (o.s > 1.2) emit({x: ip.x, y: ip.y, z: ip.z, vx: iv.x, vy: iv.y - 2, vz: iv.z, s: o.s * .5, g: 3, smax: 5, L: rnd(.8, 1.6), c: 1, o: .10, dr: .5, b: -7});
-    for (let i = Math.min(26, o.s * o.s * 4 | 0); i > 0; i--) flocke(-o.a + rnd(.5 * o.s / o.r), o.z + rnd(.5 * o.s), Math.random() < .2);
-  }
-  // Dauerschauer aus Reif und dünnen Plättchen, solange die Rakete bebt; davor rieselt es nur
-  const zone = () => { const q = Math.random(); return q < .55 ? rnd(25, 38.8) : q < .9 ? rnd(48, 63.4) : rnd(75, 82.8); };
-  const rate = t > -6.3 && h < 900 ? (t < 9 ? 1 : .35) * FN / 8 * .8 * (.2 + .8 * p) : 5;
-  for (let i = tick(5, rate, dt); i > 0; i--) flocke(rnd(3.1416), zone(), false);
-  // größere Brocken
-  for (let i = tick(6, t > -6.2 && h < 700 ? (t < 9 ? 1 : .25) * 60 * p + 3 : 0, dt); i > 0; i--) {
-    const a = rnd(3.14), z = zone(), r = z > 73 ? 3.5 : 5.2;
-    ip.set(r * Math.cos(a), z, r * Math.sin(a)).applyEuler(rocket.rotation).add(rp);
-    iv.set(Math.cos(a) * rnd(.2, 1.2), F.v * .98, Math.sin(a) * rnd(.2, 1.2));
-    chip(ip, iv, .07 + .4 * Math.random() ** 2);
-  }
-  for (const o of I) if (o.on) {
-    o.v.y -= 9.81 * dt;
-    const v = o.v.length();
-    o.v.multiplyScalar(1 - Math.min(.5, (o.s > .8 ? .006 : .012) * v * dt)); o.p.addScaledVector(o.v, dt);
-    o.r.x += o.w.x * dt; o.r.y += o.w.y * dt; o.r.z += o.w.z * dt; o.br -= dt;
-    const R = Math.hypot(o.p.x, o.p.z);
-    if (o.br <= 0 && o.s > .35) { o.on = 0; shatter(o, 3 + (Math.random() * 3 | 0), 2.2); continue; }
-    // im Abgasstrahl verdampft das Eis schlagartig
-    if (p > .3 && Math.hypot(o.p.x - rp.x, o.p.z - rp.z) < 8 && o.p.y < rp.y + 1) {
-      o.on = 0;
-      if (o.s > .3) emit({x: o.p.x, y: o.p.y, z: o.p.z, vx: rnd(6), vy: rnd(-10, 2), vz: rnd(6), s: .8, g: 8, smax: 5, L: .6, c: 1, o: .4, dr: 1, b: 3});
-      continue;
-    }
-    if (o.p.y < .12 && o.p.y > -3 && Math.max(Math.abs(o.p.x), Math.abs(o.p.z)) > DECK.loch && o.p.x > DECK.x0 && o.p.x < DECK.x1 && Math.abs(o.p.z) < DECK.z) {
-      o.p.y = .12;
-      if (o.s > .3) { o.on = 0; o.v.y = Math.abs(o.v.y) * .22; shatter(o, 5, Math.min(9, v * .28)); }
-      else if (o.b++ > 2) o.on = 0;
-      else { o.v.y *= -.3; o.v.x += o.p.x / R * p * 14; o.v.z += o.p.z / R * p * 14; }
-    }
-    if (o.p.y < GY) o.on = 0;
   }
 }
 
@@ -605,7 +440,7 @@ function draw() {
   // Feuerlicht
   feuer[0].position.copy(rp).addScaledVector(ax, -Math.min(24, 5 + h * .4)); feuer[0].position.y = Math.max(h < 30 ? .9 : 2, feuer[0].position.y); feuer[0].intensity = fm * (h < 25 ? 620 : 2600) * fk;
   for (const i of [1, 2]) { feuer[i].position.set((i === 1 ? 1 : -1) * 46, -17, 0); feuer[i].intensity = fm * 1500 * fk * (1 - ss(50, 190, h)); }
-  U.it.value = t; U.cr.value = ss(-6.4, -5, t); U.rs.value.x = mix(.33, 1, ss(-6, 7, t));
+  U.rs.value.x = mix(.33, 1, ss(-6, 7, t));
   skyB.position.copy(cam.position); skyB.material.uniforms.alt.value = ss(1500, 9000, cam.position.y); scene.fog.density = .000085 * (CAMS[camera.i].dunst || 1) * (1 - .6 * ss(500, 6000, cam.position.y)); fq.value = scene.fog.density ** 2;
   // Abgasstrahl
   const L = mix(14, h < 4 ? 34 : Math.min(230, 34 + h * 1.5), fm) * (1 + .35 * ss(3000, 8000, h));
@@ -632,10 +467,7 @@ function draw() {
   }
   sU.fp.value.set(rp.x, h < 40 ? mix(-14, h - 20, ss(5, 40, h)) : h - 30, rp.z); sU.fi.value = fm * (h < 30 ? 11 : 17) * fk; sU.fi2.value = fm * 15 * fk * (1 - ss(60, 200, h));
   // Eis
-  fkU.t.value = t; fkU.pxk.value = 2 * Math.tan(cam.fov / 114.592) / (Hh * Q.dpr); fkU.rp.value.copy(rp); fkU.thr.value = p; flockenHoch();
-  const cn = [0, 0, 0];
-  I.forEach((o, i) => { if (!o.on) return; const v = i % 3; M4.compose(o.p, Q4.setFromEuler(o.r), S3.set(o.s * o.ex, o.s * o.ey, Math.min(1.3, .35 + o.s * .7))); iceV[v].setMatrixAt(cn[v]++, M4); });
-  iceV.forEach((m, v) => { m.count = cn[v]; m.instanceMatrix.needsUpdate = true; });
+  eis.zeige(t, rocket, h, p, cam, Hh * Q.dpr);
   // Kraftpfeile, Angriffspunkt etwa im Schwerpunkt; 1,5 m je MN
   if (vec && F.W && !CAMS[camera.i].ride) {
     const by = rp.y + 48, x = rp.x + 11;
@@ -862,6 +694,7 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
 (async () => {
   try {
     const bilder = [img('saturn.jpg', true), img('rauch_a.jpg'), img('rauch_b.jpg'), img('rauch_alpha.jpg'), img('karte_nah.jpg', true), img('karte_fern.jpg', true), img('karte_wasser.jpg')];
+    const eisFertig = eisBauen(); eisFertig.catch(() => {});      // ein Fehler wird unten beim Warten gemeldet
     await MeshoptDecoder.ready;          // das Modell ist komprimiert
     const [modell, filmBlob] = await Promise.all([hole('apollo.glb'), hole('rauch.mp4')]);
     const glb = await modell.arrayBuffer();
@@ -872,7 +705,7 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
     haut.flipY = false; haut.wrapS = THREE.RepeatWrapping; haut.anisotropy = 8;
     const lader = new GLTFLoader(); lader.setMeshoptDecoder(MeshoptDecoder);
     const g = await new Promise((r, j) => lader.parse(glb, '', r, j));
-    g.scene.updateMatrixWorld(true);
+    g.scene.updateMatrixWorld(true); await eisFertig;
     for (const o of [...g.scene.children]) {
       o.traverse(m => {
         if (!m.isMesh) return;
@@ -880,7 +713,7 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
         if (alt && (name === 'paint' || name === 'sm') && !neu.map) { const t = haut.clone(); t.offset.copy(alt.offset); t.repeat.copy(alt.repeat); t.needsUpdate = true; neu.map = t; }
         m.material = neu; m.castShadow = m.receiveShadow = true;
       });
-      if (o.name === 'rocket') rocket.add(o, crust);
+      if (o.name === 'rocket') rocket.add(o, eis.krusten);
       else if (o.name.startsWith('f1')) {
         rocket.add(o); const T = F1[+o.name.slice(-1)], L = o.name.startsWith('f1fein') ? T.fein : T.grob;
         o.traverse(m => { if (m.isMesh) { m.userData.mat = m.material; L.push(m); if (L === T.fein) m.castShadow = false; } });
