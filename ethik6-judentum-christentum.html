@@ -2756,16 +2756,27 @@ ALLCOURSE.push(
 function gesicht(s, x, y, mund, col = '#ffc52e', r = 22) { const g = sv('g', {}); g.append(sv('circle', { cx: x, cy: y, r, fill: col, stroke: '#0d1630', 'stroke-width': 1.5 }), sv('circle', { cx: x - r * 0.35, cy: y - r * 0.2, r: 2.6, fill: '#0d1630' }), sv('circle', { cx: x + r * 0.35, cy: y - r * 0.2, r: 2.6, fill: '#0d1630' }), sv('path', { d: `M${x - r * 0.4} ${y + r * 0.35}Q${x} ${y + r * 0.35 + mund * r * 0.4} ${x + r * 0.4} ${y + r * 0.35}`, stroke: '#0d1630', 'stroke-width': 2.2, fill: 'none', 'stroke-linecap': 'round' })); s.append(g); return g; }
 
 function HERO3(host) {
-  const ctx = heroCtx(host), s = board(host, 600, 300, 'Eine Brücke spannt sich über einen Fluss; von beiden Ufern gehen Figuren aufeinander zu');
+  const ctx = heroCtx(host), s = board(host, 600, 300, 'Eine Brücke spannt sich über einen Fluss; von beiden Ufern gehen zwei Menschen aufeinander zu und geben sich in der Mitte die Hand');
   s.append(sv('rect', { x: 0, y: 0, width: 600, height: 300, rx: 12, fill: nightDef(s, gid('n')) })); sky(ctx, s, 50, 10, 10, 580, 120, 9);
-  s.append(sv('path', { d: 'M0 190Q300 230 600 190V300H0Z', fill: '#1f4f9a' }), sv('path', { d: 'M0 180H140V300H0ZM460 180H600V300H460Z', fill: '#2f5a3a' }));
-  s.append(sv('path', { d: 'M120 180Q300 90 480 180', stroke: '#c8955a', 'stroke-width': 12, fill: 'none' }));
-  for (let i = 1; i < 8; i++) { const x = 120 + i * 45, y = 180 - 90 * Math.sin(Math.PI * i / 8) * 0.95; s.append(sv('path', { d: `M${x} ${y.toFixed(1)}V${(y + 26).toFixed(1)}`, stroke: '#8a5a2c', 'stroke-width': 4 })); }
-  const L = figurSeite(s, 0, 0, '#ffc52e', 1.3, 'geht'), R = figurSeite(s, 0, 0, '#5aa2ff', 1.3, 'geht', { links: 1 });
+  s.append(sv('path', { d: 'M0 200Q300 236 600 200V300H0Z', fill: '#1f4f9a' }), sv('path', { d: 'M0 184H132V300H0ZM468 184H600V300H468Z', fill: '#2f5a3a' }));
+  /* Oberkante der Brücke: genau die Linie, auf der die Figuren gehen */
+  const oben = x => { const t = (x - 110) / 380; return t < 0 || t > 1 ? 184 : 184 - 44 * Math.sin(Math.PI * t) ** 2; };
+  const X = [...Array(39)].map((_, i) => 110 + i * 10), P = (v, d) => v.map(x => `${x} ${(oben(x) + d).toFixed(1)}`).join('L');
+  for (let i = 1; i < 6; i++) { const x = 132 + i * 56, y = oben(x); s.append(sv('path', { d: `M${x} ${(y + 8).toFixed(1)}V236`, stroke: '#8a5a2c', 'stroke-width': 8 })); }
+  s.append(sv('path', { d: `M${P(X, 0)}L${P(X.slice().reverse(), 14)}Z`, fill: '#c8955a' }));
+  const K = 1.8, L = figurSeite(s, 0, 0, '#ffc52e', K, 'geht'), R = figurSeite(s, 0, 0, '#5aa2ff', K, 'geht', { links: 1 });
   host.append(el('div', { class: 'sc-cap', text: 'Wer auf andere zugeht, baut Brücken.' }));
-  const lage = k => { const xa = lerp(70, 280, k), xb = lerp(530, 320, k), y = x => x < 120 || x > 480 ? 180 : 180 - 90 * Math.sin(Math.PI * (x - 120) / 360) * 0.95; L.setAttribute('transform', `translate(${xa.toFixed(1)} ${y(xa).toFixed(1)}) scale(1.3)`); R.setAttribute('transform', `translate(${xb.toFixed(1)} ${y(xb).toFixed(1)}) scale(1.3)`); };
-  lage(1); if (REDUCED) return;
-  ctx.add({ t: 0, tick(dt) { this.t += dt; lage(0.5 - 0.5 * Math.cos(this.t * 0.5)); } });
+  const lage = k => {
+    const u = Math.min(1, k / 0.88), e = u < 0.9 ? u / 0.95 : 1 - (1 - u) ** 2 * 5.263, h = Math.max(0, Math.min(1, (k - 0.86) / 0.14)), weg = 222 * e;
+    [[L, 55 + weg, 1], [R, 545 - weg, -1]].forEach(([f, x, m], i) => {
+      f.setAttribute('transform', `translate(${x.toFixed(1)} ${oben(x).toFixed(1)}) scale(${K})`);
+      const q = (weg / 30 + i * 0.3) % 1, a = (1 - ease(h)) * Math.min(1, (1 - u) * 12 + 0.12), st = v => (v < 0.5 ? 1 - 4 * v : 4 * v - 3) * 9 * a, vor = st(q), rueck = st((q + 0.5) % 1), S = [0, -36];
+      const pose = { sp: [-1, -2, 6], ankleF: vor, ankleB: rueck, wristF: [4 + rueck * 0.7, -48], wristB: [2 + vor * 0.7, -48] };
+      if (h > 0) greif(f, [m * lerp(4, 23 / K, ease(h)), lerp(-19, -27, ease(h))], null, { pose, offen: h < 0.95 }); else f.f.pose(pose);
+    });
+  };
+  if (REDUCED) { lage(1); return; } lage(0);
+  ctx.add({ t: 0, tick(dt) { if (this.t >= 9) return; this.t = Math.min(9, this.t + dt); lage(this.t / 9); } });
 }
 
 ALLCOURSE.push(
@@ -3660,14 +3671,31 @@ function gegen(g, ...e) { g.prepend(...e); return e[0]; }
 /* Schuhe aus dem gemeinsamen Baustein SCHUH (schuh.js, fuss.js) an eine Figur von der Seite; art null = barfuß. Die eigene Farbe gilt nur dem Schuh. */
 function schuhe(g, art, farbe) {
   const f = g.f; f.schuhG = f.schuhG || [f.gBack, f.gLegs].map(G => [...G.children].find(e => e.tagName === 'g' && !e.gr && /^M-4\.[25] -1\.[56]/.test(e.firstElementChild?.getAttribute('d') || ''))).filter(Boolean);
-  const L = 15.5; f.schuhG.forEach((e, i) => { e.innerHTML = art ? SCHUH.svg({ x: 0, y: -SCHUH.tiefe(art) * L / 31.6, laenge: L, art, farbe: farbe || '#000', haut: '#010101' }) : FUSS.svg({ x: 0, y: -7.1 * L / 31.6, laenge: L, innen: i === 0, farbe: '#010101' });
+  f.schuhArt = art; f.schuhFarbe = farbe; schuhBild(f); return g;
+}
+/* der Schaft folgt dem Unterschenkel: Richtung Knöchel → Knie aus der Haltung (f.schuhW: hinten, vorn) */
+function schuhBild(f) {
+  const L = 15.5, art = f.schuhArt, farbe = f.schuhFarbe;
+  f.schuhG.forEach((e, i) => { const w = (f.schuhW || [-90, -90])[i]; e.innerHTML = art ? SCHUH.svg({ x: 0, y: -SCHUH.tiefe(art) * L / 31.6, laenge: L, art, schenkel: w, farbe: farbe || '#000', haut: '#010101' }) : FUSS.svg({ x: 0, y: -7.1 * L / 31.6, laenge: L, schenkel: w, innen: i === 0, farbe: '#010101' });
     if (art && farbe) e.querySelectorAll('path').forEach(p => { if (p.getAttribute('fill') === farbe) { p.style.setProperty('fill', farbe, 'important'); p.style.setProperty('stroke', farbe, 'important'); } }); });
-  return g;
 }
 /* leerer Schuh (Regal, Schaufenster); x Knöchel, y Boden */
 function schuhLeer(s, x, y, laenge, art, farbe, spiegel) { const g = sv('g', {}); g.innerHTML = SCHUH.svg({ x, y: y - SCHUH.tiefe(art) * laenge / 31.6, laenge, art, farbe, fuss: false, spiegel: !!spiegel }); s.append(g); return g; }
 /* Schuhe haben die Farbe der Person (Norbert, 24.12.2026): am Fuß schuhe(g, art) ohne Farbe; ausgezogene Schuhe bekommen mit wieFigur(schuh, figur) dieselbe Papierfarbe. */
 function wieFigur(e, g) { const q = g.querySelector('.pp-um') || g, c = getComputedStyle(q).getPropertyValue('--ppc').trim(); if (c) { e.classList.add('pp-um'); e.style.setProperty('--ppc', c); e.querySelectorAll('*').forEach(n => { if (n.style.getPropertyValue('--ppc')) n.style.setProperty('--ppc', c); }); } }
+/* Alle Figuren von der Seite (Norbert, 24.12.2026): heutige tragen den gemeinsamen Turnschuh in ihrer Farbe, antike sind barfuß.
+   Ausnahmen je Figur mit o.schuhe (Art oder null = barfuß), je Folie in SCHUHWERK: Szenen aus alter Zeit, im Bett oder in der Meditation barfuß, Sagen und Märchen des Mittelalters mit Halbschuhen. */
+const SCHUHWERK = { q1d1: null, q2a1e: null, r1c1: null, r2a1e: null, r2c1e: null, s1b1e: null, s1b3: null, s2a1e: null, p1a1e: null, p1a3: null, p1c2: null, p1c3: null, p2b1e: null, o2b1e: null, m1b1e: null, q4a1e: null, r3b1e: null, r3c1e: null, n1s1: 'sandale', k3b3: 'halbschuh', n2b2: 'halbschuh', d2k: 'halbschuh', m3b3: 'halbschuh', k2b2: 'halbschuh', m4a2: 'halbschuh' };
+if (typeof BIO !== 'undefined' && typeof SCHUH !== 'undefined') {
+  let folie; const V = [['personSide', 'turnschuh'], ['antikSide', null]];
+  V.forEach(([n, art]) => { const f0 = BIO[n]; BIO[n] = (c, o = {}) => {
+    const g = f0(c, o), p0 = g.pose; schuhe({ f: g }, o.schuhe !== undefined ? o.schuhe : folie !== undefined ? folie : art);
+    g.pose = (p = {}) => { const J = p0(p); if (J && J.H) { const W = [p.ankleB ?? 1.3, p.ankleF ?? -1.1].map(x => { const K = BIO.FK.ik2(J.H, [x, -5.5], 23, 22.6, -1); return Math.max(-150, Math.min(-30, Math.atan2(K[1] + 5.5, K[0] - x) * 180 / Math.PI)); }); if (!g.schuhW || W.some((w, i) => Math.abs(w - g.schuhW[i]) > 2)) { g.schuhW = W; schuhBild(g); } } return J; };
+    return g; }; });
+  ALLCOURSE.forEach(b => b.steps.forEach(st => { if (!(st.id in SCHUHWERK) || !st.scene) return; const f = st.scene; st.scene = ctx => { folie = SCHUHWERK[st.id]; try { return f(ctx); } finally { folie = undefined; } }; }));
+}
+/* Ordnet figTiefe zwei Figuren um, muss ihr Schatten mitgehen; sonst liegt er über der Figur und sie wird dunkel (24.12.2026). */
+if (typeof figTiefe === 'function') { const f0 = figTiefe; figTiefe = p => { f0(p); if (p) [...p.children].forEach(e => { if (e.ppS && e.previousSibling !== e.ppS) p.insertBefore(e.ppS, e); }); }; }
 
 /* ===== App: Zustand, Ablauf, Auswertung ===== */
 /* Prüfansicht: true = alle Folien offen, Weiter ohne Lösen. Für die Schüler auf false setzen. */
