@@ -1,7 +1,7 @@
 // Raketenlärm: Tiefbass, böiger Körper, hart übersteuertes Brüllen, Knattern aus steilen Druckstößen, dazu Zündschläge.
 // Obertöne aus der Übersteuerung machen den Bass auch auf kleinen Lautsprechern hörbar. Schall läuft mit 340 m/s zur Kamera.
 export class Ton{
-  constructor(){this.on=true}
+  constructor(){this.on=true;this.laut=new Set()}
   start(){if(this.c)return;const C=window.AudioContext||window.webkitAudioContext;if(C)this.build(new C())}
   build(c){
     this.c=c;const sr=c.sampleRate,n=sr*6,R=Math.random;
@@ -27,7 +27,9 @@ export class Ton{
     const one=(T,f)=>{const m=sr*T|0,b=c.createBuffer(2,m,sr);for(let q=0;q<2;q++)f(b.getChannelData(q),m);return b};
     this.boom=one(2.2,(d,m)=>{let y=0,ph=0;for(let i=0;i<m;i++){const t=i/sr;y=y*.985+(R()*2-1)*.09;ph+=2*Math.PI*(28+75*Math.exp(-t*9))/sr;d[i]=(Math.sin(ph)*1.1*Math.exp(-t*2.6)+y*2.2*Math.exp(-t*3.2)+(R()*2-1)*1.2*Math.exp(-t*45))*Math.min(1,i/40)}});
     const F=[143,217,389,561,883,1310,1970,2740];this.clang=one(1.8,(d,m)=>{const p=F.map(()=>R()*6);for(let i=0;i<m;i++){const t=i/sr;let v=(R()*2-1)*Math.exp(-t*60);F.forEach((f,k)=>v+=Math.sin(2*Math.PI*f*t+p[k])*Math.exp(-t*(3+k*1.6))*.32);d[i]=v*Math.min(1,i/20)}})}
-  event(kind,delay,vol,rate=1){const c=this.c;if(!c)return;const s=c.createBufferSource(),g=c.createGain();s.buffer=this[kind];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(this.hit);s.start(c.currentTime+Math.max(0,delay))}
+  event(kind,delay,vol,rate=1){const c=this.c;if(!c)return;const s=c.createBufferSource(),g=c.createGain();s.buffer=this[kind];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(this.hit);s.start(c.currentTime+Math.max(0,delay));this.laut.add(s);s.onended=()=>this.laut.delete(s)}
+  // Zeit verstellt: Schläge, die noch unterwegs sind oder nachklingen, gehören nicht mehr dazu
+  still(){for(const s of this.laut)try{s.stop()}catch(e){}this.laut.clear()}
   // p: Schub (0..1) zu der Zeit, als der jetzt eintreffende Schall entstand
   set(p,dist,speed,run,at){if(!this.c)return;const t=at??this.c.currentTime,s=(a,v,k=.04)=>a.setTargetAtTime(v,t,k);
     const near=Math.min(1,Math.pow(90/Math.max(90,dist),.42));s(this.mix.gain,run?Math.pow(p,.7)*(.07+.50*near):0);s(this.gc.gain,.75+.55*Math.min(1,dist/500));

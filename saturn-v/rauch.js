@@ -37,7 +37,8 @@ function ballen(n = 64) {
 
 export class Rauch {
   constructor(ren) {
-    this.ren = ren; this.any = false; this.k = -1; this.dirty = false;
+    this.ren = ren; this.any = false; this.k = -1; this.dirty = false; this.such = -1; this.seit = 0;
+    this.knapp = false;      // solange am Zeitregler gezogen wird: nichts auf Vorrat entschlüsseln
     // Ein Filmbild liegt als Textur vor: entweder als Videobild (die Grafikkarte kopiert es) oder als reine Helligkeitswerte (ein Kanal)
     this.atlas = roh => {
       const t = roh ? new THREE.DataTexture(new Uint8Array(FW * FH), FW, FH, THREE.RedFormat, THREE.UnsignedByteType) : new THREE.Texture();
@@ -111,7 +112,7 @@ vec4 v=clamp((mix(rd(a,u),rd(b,u),f)-cal.x)*cal.y,0.,1.);v.r=max(0.,v.r-.014)/.9
     return true;
   }
   get tex() { return this.C.texture; }
-  leer() { this.lo.idx = this.hi.idx = -1; this.any = false; this.k = -1; }
+  leer() { this.lo.idx = this.hi.idx = -1; this.any = false; this.k = -1; this.such = -1; }
   // Art der Atlas-Texturen wechseln (Videobild oder Helligkeitswerte). Die Eichung wird umgerechnet: Helligkeitswerte liegen
   // im Film zwischen 16 und 235 von 255, Videobilder rechnet der Browser auf 0 bis 255 um.
   art(roh, umrechnen = false) {
@@ -158,22 +159,25 @@ vec4 v=clamp((mix(rd(a,u),rd(b,u),f)-cal.x)*cal.y,0.,1.);v.r=max(0.,v.r-.014)/.9
     return true;
   }
 
-  // Volumen auf die Zeit t (Sekunden relativ zum Abheben) bringen. Liefert true, wenn beide Nachbarbilder da sind.
+  // Volumen auf die Zeit t (Sekunden relativ zum Abheben) bringen, vorwärts wie rückwärts. Liefert true, wenn der Stand genau zu t gehört.
+  // Nach einem Sprung (Zeitregler) muss der Decoder das Bild erst suchen. Solange bleibt der letzte Rauch stehen, statt zu verschwinden.
+  // Eine angefangene Suche läuft zu Ende, auch wenn der Finger schon weiter ist: So kommen beim Ziehen laufend neue Bilder an.
   update(t, film, zwang = false) {
-    if (t < FILM_T0 - .02) { if (this.any || this.hi.idx >= 0) this.leer(); return true; }
-    const f = Math.min(film.n - 1, (t - FILM_T0) * FILM_FPS), soll = Math.min(film.n - 1, Math.ceil(f));
-    // Sprung zurück oder weit voraus: neu ansetzen
-    if (this.hi.idx >= 0 && (f < (this.lo.idx >= 0 ? this.lo.idx : this.hi.idx - 1) - .01 || f > this.hi.idx + 12)) this.leer();
-    if (this.hi.idx < soll) {
-      const r = film.get(this.hi.idx, soll);
-      if (r) {
-        if (this.hi.idx >= 0) { const x = this.lo; this.lo = this.hi; this.hi = x; }
-        this.laden(this.hi, r);
-      }
+    if (t < FILM_T0 - .02) { if (this.any || this.hi.idx >= 0 || this.such >= 0) this.leer(); return true; }
+    const f = Math.min(film.n - 1, Math.max(0, (t - FILM_T0) * FILM_FPS)), soll = Math.ceil(f);
+    const unten = this.lo.idx >= 0 ? this.lo.idx : this.hi.idx - 1;
+    if (this.such < 0 && (this.hi.idx < 0 || f < unten - .01 || f > this.hi.idx + 12)) { this.such = Math.max(0, soll - 1); this.seit = performance.now(); }
+    if (this.such >= 0) {
+      const lang = performance.now() - this.seit > 1500;      // das gesuchte Bild fehlt: dann genügt eins davor
+      const r = film.get(lang ? -1 : this.such - 1, this.such, true);
+      if (r) { this.lo.idx = -1; this.laden(this.hi, r); this.such = -1; }
+    } else if (this.hi.idx < soll) {
+      const r = film.get(this.hi.idx, soll, this.knapp);
+      if (r) { const x = this.lo; this.lo = this.hi; this.hi = x; this.laden(this.hi, r); }
     }
     if (this.hi.idx < 0) return false;
     const k = this.lo.idx < 0 ? 1 : Math.min(1, Math.max(0, (f - this.lo.idx) / (this.hi.idx - this.lo.idx)));
-    if (zwang || this.dirty || Math.abs(k - this.k) > .015) {
+    if (zwang || this.dirty || (this.such < 0 && Math.abs(k - this.k) > .015)) {
       const u = this.mMisch.uniforms, a = this.lo.idx < 0 ? this.hi : this.lo;
       if (!this.schichtenRoh(a, this.hi, k)) {
         u.a.value = a; u.b.value = this.hi; u.f.value = k;
@@ -183,7 +187,7 @@ vec4 v=clamp((mix(rd(a,u),rd(b,u),f)-cal.x)*cal.y,0.,1.);v.r=max(0.,v.r-.014)/.9
       }
       this.k = k; this.dirty = false; this.any = true;
     }
-    return this.hi.idx >= f;
+    return this.such < 0 && this.hi.idx >= f && f >= (this.lo.idx >= 0 ? this.lo.idx : this.hi.idx - 1) - .01;
   }
 }
 
