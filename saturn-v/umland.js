@@ -76,7 +76,7 @@ export function pflanzen(scene, {U, GY, SUN, FOG, fq, VOLQ, karten, handy}) {
   const innen = (x, y) => Math.max(Math.abs(x) / 470, Math.abs(y) / 440, (Math.abs(x) / 470 + Math.abs(y) / 440) / 1.42);
   const P = [], Q = [];
   const setze = (x, y, art, groesse, ton) => { P.push(x, GY - .06, y, FELD[art] * groesse); Q.push(art, ton, r(), 0); };
-  const buesche = (x, y) => { const q = r(); setze(x, y, q < .74 ? 8 + (r() * 4 | 0) : q < .982 ? 12 + (r() * 2 | 0) : 14 + (r() * 2 | 0), .45 + .95 * r() ** 1.4, .6 + .6 * r()); };
+  const buesche = (x, y) => { const q = r(); setze(x, y, q < .74 ? 8 + (r() * 4 | 0) : q < .982 || Math.hypot(x, y) < 1900 ? 12 + (r() * 2 | 0) : 14 + (r() * 2 | 0), .45 + .95 * r() ** 1.4, .6 + .6 * r()); };
   const viel = handy ? .6 : 1;
   // Buschinseln außerhalb des Zauns, nahe der Rampe dichter
   for (let k = 0; k < 900 * viel; k++) {
@@ -108,9 +108,9 @@ void main(){const float Z=${zelle.toFixed(2)},R=${(zelle * n * .5).toFixed(1)};g
  vec2 A=abs(b);if(A.x<113.&&A.y<96.||b.x>60.&&b.x<332.&&A.y<27.)return;      // Hügel der Rampe und Auffahrt
  bool nk=max(A.x,A.y)<640.;vec3 c=nk?textureLod(nah,(b+700.)/1400.,1.5).rgb:textureLod(fern,(b+8000.)/16000.,0.).rgb*vec3(1.6,1.42,1.5);float gr=(c.g-c.b)/max(c.g,.01);float fl=vn(b/23.)*.6+vn(b/7.+31.)*.4;if(gr<.26||c.g<.04||r1>smoothstep(.12,.62,fl+(gr-.55)*1.4)*.7+.3)return;      // Flecken: mal dicht und hoch, mal schütter und sandig
  float inn=max(max(A.x/470.,A.y/440.),(A.x/470.+A.y/440.)/1.42),d=distance(b,cameraPosition.xz),rand=(1.-smoothstep(R*1.2,R*1.85,d))*hoch;vec2 kk=abs(b-mitte-blick*R*.86)/R;rand*=1.-smoothstep(.78,.98,max(kk.x,kk.y));if(rand<=0.||d<1.6)return;
- float art=r2<.40?0.:r2<.56?1.:r2<.86?2.:r2<.90?7.:inn>1.?(r3<.5?3.:6.):(r3<.12?3.:7.),w=${gr.toFixed(2)}*(.6+.8*r3)*(inn>1.?1.35:.85)*(1.+.55*smoothstep(${(GY + 4).toFixed(1)},${(GY + 13).toFixed(1)},cameraPosition.y))*rand*mix(.62,1.30,smoothstep(.25,.75,fl));
+ float art=r2<.40?0.:r2<.56?1.:r2<.86?2.:r2<.90?7.:inn>1.?(r3<.5?3.:6.):(r3<.12?3.:7.),w=${gr.toFixed(2)}*(.6+.8*r3)*(inn>1.?1.35:.70)*(1.+.55*smoothstep(${(GY + 4).toFixed(1)},${(GY + 13).toFixed(1)},cameraPosition.y))*rand*mix(.62,1.30,smoothstep(.25,.75,fl));
  float hh=art<.5?.50:art<1.5?.36:art<2.5?.59:art>6.5?.26:.86;vec2 p=vec2(position.x,position.y*hh);vec3 B=vec3(b.x,${(GY - .13).toFixed(2)},b.y);vec3 W=tafel(B,vec2(p.x*(h.x>.5?1.:-1.),p.y),w*1.7,0.);u=(vec2(art,1.)+vec2(p.x+.5,p.y))*vec2(.125,.5);
- vec3 f=c*mix(vec3(1.),vec3(1.40,1.18,.80),clamp(r2*r2*.8+.9*(1.-smoothstep(.25,.55,fl)),0.,1.))*mix(1.75,2.6,r3)*(1.+.35*smoothstep(${(GY + 10).toFixed(1)},${(GY + 26).toFixed(1)},cameraPosition.y));licht(B,f,p.y);gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`)));
+ vec3 f=c*(inn>1.?vec3(1.):vec3(1.10,.97,.82))*mix(vec3(1.),vec3(1.40,1.18,.80),clamp(r2*r2*.8+.9*(1.-smoothstep(.25,.55,fl)),0.,1.))*mix(1.75,2.6,r3)*(1.+.35*smoothstep(${(GY + 10).toFixed(1)},${(GY + 26).toFixed(1)},cameraPosition.y));licht(B,f,p.y);gl_Position=projectionMatrix*viewMatrix*vec4(W,1.);}`)));
   }
   for (const m of out) { m.frustumCulled = false; m.renderOrder = 1; scene.add(m); }
   const d = new THREE.Vector3();

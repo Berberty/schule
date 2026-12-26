@@ -144,13 +144,13 @@ const LAT = 'lat=min(length(dFdx(wP)),length(dFdy(wP)))+1e-4;';
 const BETON = `{${LAT}vec2 g=(wP.xz+3.)/7.62,z=floor(g),e=abs(fract(g)-.5);float id=fract(sin(dot(z,vec2(12.9,78.2)))*43758.5),id2=fract(id*57.31),dn=length(cameraPosition-wP);
  bool hang=wP.y<-14.42;vec2 A=abs(wP.xz);float quer=A.y>50.&&(A.y-50.)*40.>(A.x-68.5)*42.?wP.x:wP.z,tal=hang?-wP.y:wP.x*.4;      // quer: entlang der Höhenlinie, tal: Falllinie
  float a1=nl(wP*.028+.3,.028),a2=nl(wP*.13+id,.13),a3=nl(wP*.9,.9),a4=nl(wP*5.5,5.5),a5=nl(wP*23.,23.);
- vec3 c=diffuseColor.rgb;c*=(.90+.18*id)*mix(vec3(1.02,1.,.96),vec3(.97,1.,1.03),id2);c*=(.93+.14*a2)*(.94+.12*a3)*(.86+.28*a4)*(.86+.28*a5);
+ vec3 c=diffuseColor.rgb;c*=(.90+.18*id)*mix(vec3(1.02,1.,.96),vec3(.97,1.,1.03),id2);c*=(.93+.14*a2)*(.94+.12*a3)*(.86+.28*a4)*(.86+.28*a5);if(hang)c=mix(c,diffuseColor.rgb*vec3(.97,.94,.89)*(.95+.1*a2)*(.88+.24*a5),.55);      // Böschung auf dem Startfoto: warm grau und fast glatt
  float be=sin((fract(id*9.)>.5?wP.x:wP.z)*78.);c*=1.+.035*be*(1.-smoothstep(.006,.02,lat));      // Besenstrich
  // Regen zieht dunkle Bahnen die Böschung hinab, unter den Fugen beginnen Rost und Kalk
- float b1=nl(vec3(quer*.35,tal*.022,.2),.35),b2=nl(vec3(quer*1.3,tal*.05,.7),1.3),bahn=smoothstep(.50,.78,b1*.6+b2*.4);c*=1.-(hang?.30:.10)*bahn;c=mix(c,c*vec3(1.05,.86,.68),smoothstep(.62,.85,b2)*(hang?.35:.12));
- c*=1.-.26*smoothstep(.56,.80,a1*.55+a2*.45);      // alte Flecken
+ float b1=nl(vec3(quer*.35,tal*.022,.2),.35),b2=nl(vec3(quer*1.3,tal*.05,.7),1.3),bahn=smoothstep(.50,.78,b1*.6+b2*.4);c*=1.-(hang?.17:.10)*bahn;c=mix(c,c*vec3(1.05,.86,.68),smoothstep(.62,.85,b2)*(hang?.35:.12));
+ c*=1.-(hang?.13:.26)*smoothstep(.56,.80,a1*.55+a2*.45);      // alte Flecken
  // Fuge: Vergussmasse, daneben abgeplatzte Kanten und Gras
- float d=(.5-max(e.x,e.y))*7.62,w=.022,fu=(1.-smoothstep(w,w+lat*1.4,d))*min(1.,2.6*w/lat+.12),kan=1.-smoothstep(.02,.16+.2*a3,d);c*=1.-.16*kan*(1.-smoothstep(.05,.3,lat));c=mix(c,min(c*.55,vec3(.12,.112,.10)),fu*.85);
+ float d=(.5-max(e.x,e.y))*7.62,w=.022,fu=(1.-smoothstep(w,w+lat*1.4,d))*min(1.,2.6*w/lat+.12),kan=1.-smoothstep(.02,.16+.2*a3,d);c*=1.-.16*kan*(1.-smoothstep(.05,.3,lat));c=mix(c,min(c*.55,vec3(.12,.112,.10)),fu*(hang?.42:.85));
  float gn=nl(wP*.6+4.,.6),gras=smoothstep(.62,.72,gn)*smoothstep(.40,.62,a5*.6+a4*.4+.10*(1.-smoothstep(0.,.05,d)))*(1.-smoothstep(.04,.05+.16*a4,d))*(hang?1.:.35);c=mix(c,vec3(.13,.15,.05)*(.6+.9*a5),gras*.85*(1.-smoothstep(.08,.4,lat)));
  // Risse laufen quer durch einzelne Platten, leicht verwackelt
  if(dn<130.&&id2>.74){vec2 fr=fract(g);float r_=abs((id>.5?fr.x:fr.y)-.28-.44*fract(id*31.)+(a3-.5)*.10+(nl(wP*.33+id*7.,.33)-.5)*.34+(a4-.5)*.016)*7.62;c*=1.-.55*(1.-smoothstep(.006,.006+lat*1.3,r_))*min(1.,.02/lat)*(1.-smoothstep(70.,130.,dn));}
@@ -163,7 +163,7 @@ const WAND = `{${LAT}float u=abs(normalize(cross(dFdx(wP),dFdy(wP))).z)>.6?wP.x:
  c*=1.-.42*smoothstep(.48,.80,b1*.55+b2*.45);c=mix(c,c*vec3(1.06,.82,.62),smoothstep(.60,.85,b2)*.45);c*=mix(1.,.72,(1.-smoothstep(0.,1.4,y+a3))*.8);diffuseColor.rgb=c;}`;
 // Seitenwände der Startplattform: weiche Schatten in den Ecken der Felder (Spanten alle gut 3 m, drei Gurte), Rostläufe unter den Gurten, geschweißte Bleche
 const PLATTE = `{${LAT}bool sx=abs(wP.x+35.05)<.2||abs(wP.x-13.72)<.2;float bw=sx?3.1646:3.0481,u=(sx?wP.z+20.57:wP.x+35.05)/bw,fu=fract(u)*bw,id=fract(sin(floor(u)*12.9+(sx?3.1:0.)+(wP.y<-3.8?7.7:0.)+(wP.x>0.?1.3:0.))*43758.5);
- float o=wP.y>-3.8?-.64-wP.y:-4.-wP.y,un=wP.y>-3.8?wP.y+3.6:wP.y+6.96,se=min(fu,bw-fu)-.05,a2=nl(wP*.21,.21),a3=nl(wP*1.4,1.4),b1=nl(vec3(wP.x*1.5,wP.y*.05,wP.z*1.5),1.5),b2=nl(vec3(wP.x*4.7,wP.y*.12,wP.z*4.7),4.7);
+ bool gl=wP.x>13.6;float o=gl||wP.y>-3.8?-.64-wP.y:-4.-wP.y,un=wP.y>-3.8&&!gl?wP.y+3.6:wP.y+6.96,se=min(fu,bw-fu)-.05,a2=nl(wP*.21,.21),a3=nl(wP*1.4,1.4),b1=nl(vec3(wP.x*1.5,wP.y*.05,wP.z*1.5),1.5),b2=nl(vec3(wP.x*4.7,wP.y*.12,wP.z*4.7),4.7);
  vec3 c=diffuseColor.rgb*(.93+.14*id)*(.88+.24*a2)*(.94+.12*a3);
  c*=(1.-.52*exp(-max(o,0.)/.42))*(1.-.30*exp(-max(un,0.)/.24))*(1.-.42*exp(-max(se,0.)/.27));
  float lauf=smoothstep(.50,.76,b1*.6+b2*.4)*exp(-max(o,0.)/1.7);c=mix(c,c*vec3(.70,.44,.27),lauf*.75);c=mix(c,vec3(.20,.115,.065),smoothstep(.62,.80,a3*.5+b2*.5)*exp(-max(un,0.)/.35)*.6);c=mix(c,c*vec3(.72,.62,.52),smoothstep(.55,.8,b1)*.30);
@@ -192,8 +192,9 @@ export const MT = {
   wpipe: S([.78, .78, .76], .45, .1), grey: S([.40, .42, .43], .6, .3, {dirt: [.6, .2]}), white: S([.80, .80, .78], .5, 0, {dirt: [.3, .1]}),
   hold: S([.60, .47, .10], .6, .25, {used: 3, welt: 1}), holdarm: S([.66, .53, .12], .55, .25, {used: 3, welt: 1}), tsm: S([.74, .70, .58], .55, .1, {dirt: [.6, .3], russ: [22, 6, 0]}),
   // Turm und Schwenkarme
+  lutg: S([.47, .475, .46], .62, .15, {decl: NAHRAU, russ: [50, 14, 1.4], farbe: `{${LAT}float a2=nl(wP*.3,.3),b=nl(vec3(wP.x*2.3,wP.y*.12,wP.z*2.3),2.3);vec3 c=diffuseColor.rgb*(.80+.36*a2);c=mix(c,vec3(.19,.10,.055),smoothstep(.60,.84,b*.65+a2*.35)*.5);diffuseColor.rgb=c;}`}),      // unterstes Stockwerk: grau wie die Plattform
   lut: S([.62, .105, .048], .62, .08, {decl: NAHRAU, farbe: ANSTRICH, russ: [70, 16, 2.2]}), lutd: S([.47, .085, .043], .7, .08, {decl: NAHRAU, farbe: ANSTRICH, russ: [70, 16, 2.2]}), shaft: S([.50, .12, .07], .8, .05, {decl: NAHRAU, farbe: ANSTRICH}), grate: S([.27, .12, .085], .9, .15, {}, {side: D2}),
-  teal: S([.10, .34, .33], .5, .1), yellow: S([.78, .58, .07], .5, .1, {dirt: [.3, .2]}), craner: S([.60, .10, .05], .6, .1), arm: S([.60, .13, .06], .6, .1, {decl: NAHRAU, farbe: ANSTRICH}), armdark: S([.20, .07, .05], .7, .2),
+  teal: S([.10, .34, .33], .5, .1), yellow: S([.78, .58, .07], .5, .1, {dirt: [.3, .2]}), craner: S([.60, .10, .05], .6, .1), oliv: S([.50, .385, .125], .58, .06, {dirt: [.35, .12]}), olivd: S([.27, .215, .08], .6, .1), arm: S([.60, .13, .06], .6, .1, {decl: NAHRAU, farbe: ANSTRICH}), armdark: S([.20, .07, .05], .7, .2),
   // Rampe
   pad: S([1, 1, 1], .93, 0, {karte: 1, decl: NAHRAU, farbe: BETON}), padwall: S([.47, .455, .42], .95, 0, {decl: NAHRAU, farbe: WAND, russ: [130, 30, 0]}), brick: S([.40, .34, .28], .95, 0, {dirt: [.8, .08], fugen: 1, russ: [150, 40, 0]}, {side: D2}),
   defl: S([.43, .385, .33], .85, .05, {dirt: [.45, .3], russ: [60, 0, 0], farbe: `{float sx=abs(wP.x);vec2 q=vec2(wP.z/2.57,(sx+wP.y*.7)/2.3),f=abs(fract(q)-.5);float fu=max(smoothstep(.475,.495,f.x),smoothstep(.475,.495,f.y)),id=fract(sin(dot(floor(q),vec2(12.9,78.2)))*43758.5),st=texture(noi,vec3(wP.z*1.2,wP.y*.08+sx*.05,.3)).r;diffuseColor.rgb*=(1.-.45*fu)*(.72+.42*st)*(.9+.2*id);}`})
@@ -234,7 +235,7 @@ export function gelaende(scene) {
      // Boden im Nahen und Mittleren: Grasbüschel, kahle sandige Stellen, Laub. Gras streut dunkler, Sand heller
      float land=1.-wat,gr=smoothstep(.25,.55,(c.g-c.b)/max(c.g,.01));if(land>0.){float quer=lat;lat=sqrt(lat*max(lat,length(dFdy(p))));float a1=nl(vec3(p*.021,.3),.021),a2=nl(vec3(p*.11+a1,.6),.11),a3=nl(vec3(p*.52,.2),.52),a4=nl(vec3(p*2.3,.8),2.3),a5=nl(vec3(p*8.,.4),8.);
       float bu=a2*.40+a3*.34+a4*.26;vec3 cg=c*mix(.60,1.30,smoothstep(.22,.78,bu))*(.74+.52*a5)*(.62+.76*a4);cg=mix(cg,cg*vec3(1.30,1.12,.80),smoothstep(.45,.75,a1));cg=mix(cg,vec3(.40,.345,.235)*(.75+.5*a5),smoothstep(.63,.80,a1*.5+a2*.5)*.55);
-      cg*=mix(vec3(1.),vec3(.80,.62,.38),gr*(1.-smoothstep(60.,420.,dn))*(1.-smoothstep(12.,30.,cameraPosition.y-wP.y)));      // zwischen den Büscheln liegt schattige, trockene Streu
+      cg*=mix(vec3(1.),vec3(.84,.74,.46),gr*(1.-smoothstep(60.,420.,dn))*(1.-smoothstep(12.,30.,cameraPosition.y-wP.y)));      // zwischen den Büscheln liegt schattige, trockene Streu
       vec3 co=c*(.80+.24*a3+.16*a5);c=mix(c,mix(co,cg,gr),land);lat=quer;}
      // Boden des Flammengrabens: feuerfester Beton in Bahnen, gegen die Mitte schwarz gebrannt, Pfützen vom Löschwasser
      vec2 ap=abs(p);if(ap.y<8.9&&ap.x<108.6){lat=max(lat,1e-3);vec2 g=vec2(p.x/3.05,(p.y+8.85)/2.95),e=abs(fract(g)-.5);float id=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5),d=min((.5-e.x)*3.05,(.5-e.y)*2.95);
