@@ -24,6 +24,12 @@ export const VOLQ = `
 vec3 volq(vec3 p){float Y=max(p.y+27.,0.);return vec3((p.x+${fl(LX / 2)})/${fl(LX)},(p.z+${fl(LZ / 2)})/${fl(LZ)},(sqrt(${fl(+(SA * SA).toFixed(4))}+${fl(4 * SB)}*Y)-${fl(SA)})/${fl(+(2 * SB * NS).toFixed(4))});}
 float volin(vec3 q){vec3 e=min(q,1.-q);return step(0.,min(e.x,min(e.y,e.z)));}`;
 
+// Licht aus dem Rauchkasten (g = Feuerschein, b = Sonne) für eine Stelle p. Wer außerhalb steht, kann trotzdem im Schatten der Wolke liegen:
+// Dann zählt, was dort ankommt, wo der Strahl zur Sonne in den Kasten eintritt. So endet der Schatten nicht an der Wand des Kastens. s = Richtung zur Sonne
+export const VOLICHT = `vec4 volicht(vec3 p,vec3 s){if(vk.x<.5)return vec4(0.,0.,1.,0.);vec3 q=volq(p);if(volin(q)>.5)return textureLod(vol,q,.5);
+ vec3 a=(vec3(-520.,-27.,-260.)-p)/s,b=(vec3(520.,310.,260.)-p)/s,m=min(a,b),n=max(a,b);float t0=max(m.x,max(m.y,m.z)),t1=min(n.x,min(n.y,n.z));if(t0<0.||t1<t0+4.)return vec4(0.,0.,1.,0.);
+ return vec4(0.,0.,textureLod(vol,volq(p+s*(t0+2.)),.5).b,0.);}`;
+
 // Verwirbelung: 96³ Punkte, in alle Richtungen kachelbar, drei unabhängige Felder; als Bild mit 12 × 8 Schichten gespeichert.
 // Der vierte Kanal ist das erste Feld, ein Stück (9 von 118 m) zur Sonne hin verschoben: Der Unterschied der beiden zeigt, ob eine
 // Schliere im Licht liegt oder von der nächsten beschattet wird, ohne dass dafür noch einmal gelesen werden muss.
@@ -271,7 +277,8 @@ void main(){
   float w=ww.x;
   float rand_=1.-smoothstep(.0,.30,E);                       // 1 am dünnen Rand, 0 im dichten Kern
   float k=mix(2.8,5.5,rand_),d=kern(g.r)*exp(k*w-k*k*.022)*st0.x;
-  vec3 eg=min(c,1.-c);d*=smoothstep(0.,.05,min(eg.x,eg.y))*(1.-smoothstep(.76,1.,c.z+n.y*.25))*smoothstep(1.5,14.,t)*aus;
+  // Zum Rand des Kastens läuft die Wolke aus: breit, rund und verwirbelt, nach oben schmäler. Sonst sähe man von oben ein Rechteck und von der Seite eine Wand
+  vec3 eg=min(c,1.-c);d*=smoothstep(0.,.05,min(eg.x,eg.y))*(1.-smoothstep(70.,165.,length(max(150.+140.*c.z-eg.xy*vec2(1040.,520.),0.))+n.x*110.+52.*sin(q.x*.0121+.7)+38.*sin(q.x*.0273+q.y*.02+2.)))*(1.-smoothstep(.76,1.,c.z+n.y*.25))*smoothstep(1.5,14.,t)*aus;
   // Licht: grobe Schatten aus der Rechnung; zur Sonne hin eine Probe mit derselben Verwirbelung für die Zeichnung im Rauch
   vec4 gv_=textureLod(vol,c2,0.);
   float d2=d<.05?d:dichte(volq(q+n.yzx*vec3(34.,26.,34.)+sun*9.),lod)*exp(k*ww.y-k*k*.022);
