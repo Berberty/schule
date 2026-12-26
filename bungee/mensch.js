@@ -1,6 +1,6 @@
 // Der Springer: Netze mit Knochen, Haltungen aus Gelenkwinkeln, dazu das Gummiseil.
 import * as THREE from 'three';
-import {N as NS, ANKER, LA} from './physik.js';
+import {N as NS, ANKER, LA} from './physik.js?v=7a262e50';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const J = {huefte: [0, -.02, 0], ruecken: [0, .10, -.01], brust: [0, .27, -.01], hals: [0, .475, -.012], kopf: [0, .575, 0], oarmL: [.180, .405, -.012], uarmL: [.455, .405, -.022], handL: [.705, .405, -.004], oarmR: [-.180, .405, -.012], uarmR: [-.455, .405, -.022], handR: [-.705, .405, -.004], schenkelL: [.088, -.075, 0], schieneL: [.084, -.485, .012], fussL: [.074, -.905, -.018], schenkelR: [-.088, -.075, 0], schieneR: [-.084, -.485, .012], fussR: [-.074, -.905, -.018]};
 const REIHE = Object.keys(J), ELT = {ruecken: 'huefte', brust: 'ruecken', hals: 'brust', kopf: 'hals', oarmL: 'brust', uarmL: 'oarmL', handL: 'uarmL', oarmR: 'brust', uarmR: 'oarmR', handR: 'uarmR', schenkelL: 'huefte', schieneL: 'schenkelL', fussL: 'schieneL', schenkelR: 'huefte', schieneR: 'schenkelR', fussR: 'schieneR'};
