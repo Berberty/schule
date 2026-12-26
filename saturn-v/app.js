@@ -368,7 +368,7 @@ function camera(dt) {
   mv.set(ry * fz - mvl.x, -(rx * fz - mvl.y)); mvl.set(ry * fz, rx * fz); mv.multiplyScalar(-1 / (cam.fov / 57.3)); mv.multiplyScalar(Math.min(1, .008 / Math.max(.004, rawDt))); if (mv.length() > .026) mv.setLength(.026); if (sprung) mv.set(0, 0);
   cam.near = nah || c.nah || (c.track ? 20 : i === 6 ? 3 : .5); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   const fm = (flame(0, F.t) + flame(1, F.t) + flame(2, F.t) + flame(3, F.t) + flame(4, F.t)) / 5;
-  const ziel = mix(1.02, (i === 4 || i === 5) ? c.ex * (1 - .5 * ss(20, 70, h) * (1 - ss(150, 400, h) * .7)) : ex + (i === NF ? .012 * Math.min(1.5, U.ruz.value) : 0), ss(.02, .6, Math.max(F.throttle, fm)));
+  const ziel = mix(1.02, (i === 4 || i === 5) ? c.ex * (1 - .5 * ss(20, 70, h) * (1 - ss(150, 400, h) * .7)) : ex + (i === NF ? .015 * ss(.5, 1.5, U.ruz.value) : 0), ss(.02, .6, Math.max(F.throttle, fm)));
   exNow = camera.cut || sprung ? ziel : mix(exNow, ziel, 1 - Math.exp(-dt * 2.2)); camera.cut = sprung = false;      // bei Schnitt und Sprung sofort auf den Zielwert
 }
 
