@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Baut offline-pakete.json: welche Dateien zu welcher Klasse und welchem Fach gehoeren.
-  python3 pakete.py <klon von schule>
+  python3 pakete.py <klon von schule> [dateiliste.json]
 Liest die Faecherliste aus index.html, folgt den Verweisen der Klassenseiten und nimmt Groesse und Fassung (Hash)
 aus git, ohne die Dateien selbst zu lesen. Museum, Mathe-Stadt, Audio-Guide und Suche-Bilder bleiben draussen (zu gross).
 Aufbau: {"d": [[pfad, bytes, hash], ...], "basis": [nr, ...], "k": {"8": [[fachname, kuerzel, farbe, [nr, ...]], ...]}}"""
@@ -9,6 +9,7 @@ import json, multiprocessing, os, re, subprocess, sys
 DRAUSSEN = {'museum.html', 'mathe-stadt.html', 'audio-guide-ising.html', 'app.html', 'suche.html'}
 BASIS = ['index.html', 'app.html', 'impressum.html', 'datenschutz.html', 'schulaufgabentrainer.html', 'suche.html',
          'suche-orte.json', 'suche-woerter.json', 'lernen-app.webmanifest', 'lernen_app_180.png', 'lernen_app_192.png', 'lernen_app_512.png', 'museum_app2_512.png']
+BASIS_BILDER = re.compile(r'start-bilder/(museum-nacht|h_)')   # Bilder, die die Startseite selbst zeigt
 ENDUNGEN = tuple('.' + e for e in 'html js mjs css mp3 mp4 webm webp jpg png json bin glb svg pdf'.split())
 TON = ('deutsch-ton', 'englisch-ton', 'franzoesisch-ton')
 
@@ -19,13 +20,19 @@ def lesen(pfad):
     toene = [t for t in TON if t + '/' in s]
     return worte, set(re.findall(r'(?<![0-9a-f])[0-9a-f]{12}(?![0-9a-f])', s)) if toene else set(), toene
 
-def main(klon):
-    git = subprocess.run(['git', '-C', klon, 'ls-tree', '-r', '-l', '-z', 'HEAD'], capture_output=True, check=True).stdout.decode()
+def main(klon, baum=None):
     da = {}
-    for z in git.split('\0'):
-        if not z: continue
-        kopf, pfad = z.split('\t', 1); _, art, sha, gr = kopf.split()
-        if art == 'blob': da[pfad] = (int(gr), sha[:10])
+    if baum:   # Dateiliste von GitHub (git/trees?recursive=1). In der Action noetig: dort fehlen die Dateien, und git wuerde fuer jede Groesse einzeln nachladen
+        liste = json.load(open(baum, encoding='utf8'))
+        if liste['truncated']: sys.exit('Die Dateiliste von GitHub ist abgeschnitten.')
+        for z in liste['tree']:
+            if z['type'] == 'blob': da[z['path']] = (z['size'], z['sha'][:10])
+    else:
+        git = subprocess.run(['git', '-C', klon, 'ls-tree', '-r', '-l', '-z', 'HEAD'], capture_output=True, check=True).stdout.decode()
+        for z in git.split('\0'):
+            if not z: continue
+            kopf, pfad = z.split('\t', 1); _, art, sha, gr = kopf.split()
+            if art == 'blob': da[pfad] = (int(gr), sha[:10])
     for pfad in ('app.html', 'offline-pakete.json'):   # vor dem ersten Hochladen noch nicht in git
         p = os.path.join(klon, pfad)
         if pfad not in da and pfad == 'app.html' and os.path.isfile(p): da[pfad] = (os.path.getsize(p), 'neu')
@@ -63,7 +70,8 @@ def main(klon):
     def num(f):
         if f not in nr: nr[f] = len(d); d.append([f, *da[f]])
         return nr[f]
-    aus = {'d': d, 'basis': [num(f) for f in BASIS if f in da], 'k': {}}
+    basis = [f for f in BASIS if f in da] + sorted(f for f in da if BASIS_BILDER.match(f))
+    aus = {'d': d, 'basis': [num(f) for f in basis], 'k': {}}
     for n in range(5, 14):
         zeilen = []
         for f in D['fa']:
@@ -82,4 +90,4 @@ def main(klon):
         alle = set().union(*[set(x[3]) for x in z])
         print(f'Klasse {n}: {len(alle)} Dateien, {mb(alle):.0f} MB:', ', '.join(f'{x[1]} {mb(x[3]):.0f}' for x in z))
 
-if __name__ == '__main__': main(sys.argv[1])
+if __name__ == '__main__': main(*sys.argv[1:3])
