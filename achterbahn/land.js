@@ -1,6 +1,6 @@
 // Der Bergsee: Himmel, ferne Berge (Rundbild auf grober Form), nahes Ufer, Wasser, Bäume, Gras.
 import * as THREE from '../saturn-v/lib/three.module.min.js';
-import {U, LUFT, HIMMEL, SCHATTEN, SONNE, FELD} from './licht.js';
+import {U, LUFT, HIMMEL, SCHATTEN, SONNE, FELD} from './licht.js?v=41f00d09';
 const u = (...n) => Object.fromEntries(n.map(k => [k, U[k]])), SO = `vec3(${SONNE.map(x => x.toFixed(3))})`, SCH = ['schS', 'schD', 'mS', 'mD', 'sAn'];
 export function himmel(scene) {
   const m = new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, uniforms: u('sun', 'himmel', 'ferne'), vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
@@ -79,35 +79,64 @@ export function wasser(scene) {
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 6; scene.add(o); return o;
 }
 // ---- Bäume aus Zweigkarten, Licht je Baum vorberechnet ----
+// Jeder Baum hat genau eine Gestalt. Je kleiner er im Bild ist, desto weniger seiner Zweige werden gezeichnet, dafür breitere; das geht stufenlos (Anteil F),
+// damit beim Näherkommen nichts aufspringt. Die Zweige sind so gereiht, dass jeder Anfang der Reihe die ganze Krone gleichmäßig füllt.
+const FMIN = .14, FACH = [1, .74, .55, .4, .28, .2, FMIN], UEBER = 1.15, GERADE = 2, BREIT = 512;      // ab Fach 2 sind die Zweige gerade (halb so viele Dreiecke)
+function baumnetz(v, ix, fichte) {
+  const n = v.n, P = new Float32Array(n * 3), N = new Float32Array(n * 3), T = new Float32Array(n * 2), A = new Float32Array(n), S = new Float32Array(n), F = new Float32Array(n * 3), Q = new Float32Array(n * 3), Z = new Float32Array(n), dv = new DataView(v.daten.buffer, v.daten.byteOffset, n * 16), I = new Uint32Array(ix.daten.buffer, ix.daten.byteOffset, ix.n);
+  for (let q = 0; q < n; q++) { const o = q * 16; for (let c = 0; c < 3; c++) { P[3 * q + c] = dv.getInt16(o + 2 * c, true) / 20000; N[3 * q + c] = dv.getInt8(o + 8 + c) / 127; } A[q] = dv.getUint16(o + 6, true) / 65535; S[q] = dv.getInt8(o + 11) / 127; T[2 * q] = dv.getUint16(o + 12, true) / 65535; T[2 * q + 1] = dv.getUint16(o + 14, true) / 65535; }
+  // zusammenhängende Teile: Stamm, Äste, Zweigkarten
+  const u = Uint32Array.from({length: n}, (_, i) => i), f = x => { while (u[x] !== x) x = u[x] = u[u[x]]; return x; }; for (let i = 0; i < I.length; i += 3) { u[f(I[i])] = f(I[i + 1]); u[f(I[i + 1])] = f(I[i + 2]); }
+  const M = new Map(), hol = i => { const k = f(i); if (!M.has(k)) M.set(k, {p: [], d: []}); return M.get(k); }; for (let i = 0; i < n; i++) hol(i).p.push(i); for (let i = 0; i < I.length; i += 3) hol(I[i]).d.push(I[i], I[i + 1], I[i + 2]);
+  const ort = (B, i) => [B[3 * i], B[3 * i + 1], B[3 * i + 2]], mitte = (B, L) => L.reduce((a, i) => a.map((x, c) => x + B[3 * i + c] / L.length), [0, 0, 0]), karten = [], holz = [];
+  for (const t of M.values()) { t.m = mitte(P, t.p); (S[t.p[0]] > .5 ? holz : karten).push(t); } const kr = [0, 1, 2].map(c => karten.reduce((a, t) => a + t.m[c] / karten.length, 0));
+  for (const t of karten) {
+    if (fichte) {      // Fichtenzweig: drei Paare vom Stamm zur Spitze, er wird nur quer breiter
+      const L = [...t.p].sort((a, b) => T[2 * b + 1] - T[2 * a + 1]), paar = [L.slice(0, 2), L.slice(2, 4), L.slice(4, 6)], m = paar.map(q => mitte(P, q)); paar.forEach((q, j) => { for (const i of q) { F.set(m[j], 3 * i); if (j === 1) Q.set(m[0].map((x, c) => (x + m[2][c]) / 2 - m[1][c]), 3 * i); } });
+      t.z = m[2]; t.w = Math.abs(P[3 * L[4] + 1] - P[3 * L[5] + 1]) > .7 * Math.hypot(...[0, 1, 2].map(c => P[3 * L[4] + c] - P[3 * L[5] + c])) ? .55 : 1; const e = i => paar[0].includes(i) ? 0 : paar[1].includes(i) ? 1 : 2, un = paar[0], ob = paar[2], x = i => T[2 * i]; un.sort((a, b) => x(a) - x(b)); ob.sort((a, b) => x(a) - x(b)); if (t.w < 1) { un.sort((a, b) => P[3 * b + 1] - P[3 * a + 1]); ob.sort((a, b) => P[3 * b + 1] - P[3 * a + 1]); } t.g = [un[0], un[1], ob[1], un[0], ob[1], ob[0]];
+    } else { const r = t.m.map((x, c) => x - kr[c]), l = Math.hypot(...r) || 1, h = Math.max(...t.p.map(i => Math.abs(ort(P, i).reduce((a, x, c) => a + (x - t.m[c]) * r[c] / l, 0)))); for (const i of t.p) F.set(t.m.map((x, c) => x + r[c] / l * h * .7), 3 * i); t.z = t.m; t.w = 1; t.g = t.d; }
+  }
+  // Reihe: immer der Zweig als Nächster, der von allen bisherigen am weitesten entfernt ist
+  let d = karten.map(() => 9), j = karten.reduce((a, t, i) => t.z[1] > karten[a].z[1] ? i : a, 0); const reihe = []; for (let k = 0; k < karten.length; k++) { const t = karten[j]; t.r = k / karten.length; reihe.push(t); d[j] = -1; let b = -1; karten.forEach((q, i) => { if (d[i] < 0) return; const e = Math.hypot(q.z[0] - t.z[0], (q.z[1] - t.z[1]) * (fichte ? .8 : 1), q.z[2] - t.z[2]) * q.w; if (e < d[i]) d[i] = e; if (b < 0 || d[i] > d[b]) b = i; }); j = b; }
+  // Stamm immer, Äste nur bei großen Bäumen: Sie schwinden nacheinander zum Astfuß hin und werden nie breiter als echt
+  holz.sort((a, b) => b.p.length - a.p.length).forEach((t, i) => { t.r = i ? .17 + .02 * i : -1; t.g = t.d; const fuss = mitte(P, [...t.p].sort((a, b) => P[3 * a + 1] - P[3 * b + 1]).slice(0, t.p.length / 2)); for (const q of t.p) F.set(i ? fuss : ort(P, q), 3 * q); reihe.push(t); }); reihe.sort((a, b) => a.r - b.r);
+  const K = [], G = []; for (const t of reihe) { for (const i of t.p) Z[i] = t.r; K.push(...t.d); G.push(...t.g); t.nk = K.length; t.ng = G.length; }
+  // Ecken in der Reihenfolge des Index neu zählen: Manche Handys (Mali) rechnen alle Ecken zwischen kleinster und größter Nummer, auch ungenutzte
+  const nr = new Map(); for (const i of K) if (!nr.has(i)) nr.set(i, nr.size); const um = (B, c) => { const X = new Float32Array(B.length); for (const [a, b] of nr) for (let j = 0; j < c; j++) X[c * b + j] = B[c * a + j]; return X; };
+  const zahl = FACH.map((x, i) => { let e = 0; for (const t of reihe) if (t.r < x * UEBER) e = i < GERADE ? t.nk : t.ng; return e; }), at = {position: [P, 3], normal: [N, 3], uv: [T, 2], ao: [A, 1], st: [S, 1], fest: [F, 3], ger: [Q, 3], rang: [Z, 1]};
+  return {krumm: new THREE.BufferAttribute(new Uint16Array(K.map(i => nr.get(i))), 1), gerade: new THREE.BufferAttribute(new Uint16Array(G.map(i => nr.get(i))), 1), zahl, at: Object.fromEntries(Object.entries(at).map(([a, b]) => [a, new THREE.BufferAttribute(um(...b), b[1])]))};
+}
 export function baeume(scene, D, bild) {
-  const k = D.orte, n = k.n, B = new DataView(k.daten.buffer, k.daten.byteOffset, n * 16), gr = new THREE.Group();
-  const mat = new THREE.ShaderMaterial({side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {map: {value: bild}, ...u('sun', 't', 'wind')},
-    vertexShader: `attribute vec4 iO,iL;attribute vec2 iT;attribute float ao,st;varying vec2 vu;varying vec3 wP,wN;varying float A,S,H,St,To;uniform float t,wind;
-     void main(){vu=uv;A=ao;St=st;To=iT.y;float c=cos(iT.x),s=sin(iT.x);vec3 p=position;float w=wind*(1.-st),ph=iO.x*.7+iO.z*.9;p.x+=w*(sin(t*1.3+ph+p.y*3.)*.006*p.y*p.y+sin(t*3.7+ph*3.+p.z*40.)*.0016);p.z+=w*sin(t*1.1+ph*1.7+p.x*30.)*.004*p.y;
-      p=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c)*iO.w;wN=vec3(normal.x*c+normal.z*s,normal.y,-normal.x*s+normal.z*c);wP=p+iO.xyz;float h=position.y;S=h<.5?mix(iL.x,iL.y,h*2.):mix(iL.y,iL.z,h*2.-1.);H=iL.w;gl_Position=projectionMatrix*viewMatrix*vec4(wP,1.);}`,
+  const k = D.orte, n = k.n, B = new DataView(k.daten.buffer, k.daten.byteOffset, n * 16), gr = new THREE.Group(), H = Math.ceil(n / BREIT), X = new Float32Array(BREIT * 3 * H * 4), art = new Uint8Array(n);
+  // je Baum drei Bildpunkte: Ort und Höhe; Drehung und Ton; Licht
+  for (const [g, , a, m] of k.gruppen) art.fill(g, a, a + m);
+  for (let i = 0; i < n; i++) { const o = i * 16; for (let c = 0; c < 3; c++) X[12 * i + c] = k.lo[c] + (k.hi[c] - k.lo[c]) * B.getUint16(o + 2 * c, true) / 65535; X[12 * i + 3] = B.getUint16(o + 8, true) / 2000; X[12 * i + 4] = B.getUint16(o + 6, true) / 65535 * 6.2832; X[12 * i + 5] = B.getUint8(o + 10) / 255; for (let c = 0; c < 4; c++) X[12 * i + 8 + c] = B.getUint8(o + 12 + c) / 255; }
+  const daten = new THREE.DataTexture(X, BREIT * 3, H, THREE.RGBAFormat, THREE.FloatType); daten.needsUpdate = true; const fein = {value: new THREE.Vector4(0, 0, 0, 1)};
+  const mat = new THREE.ShaderMaterial({side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {map: {value: bild}, daten: {value: daten}, fein, ...u('sun', 't', 'wind')},
+    vertexShader: `attribute float nr,ao,st,rang;attribute vec3 fest,ger;varying vec2 vu;varying vec3 wP,wN;varying float A,S,H,St,To;uniform float t,wind;uniform vec4 fein;uniform highp sampler2D daten;
+     vec4 hol(int i,int c){return texelFetch(daten,ivec2(i%${BREIT}*3+c,i/${BREIT}),0);}
+     void main(){int i=int(nr+.5);vec4 iO=hol(i,0),iT=hol(i,1),iL=hol(i,2);vu=uv;A=ao;St=st;To=iT.y;
+      float F=clamp(fein.w*iO.w/max(.01,distance(iO.xyz+vec3(0.,.5*iO.w,0.),fein.xyz)),${FMIN},1.),da=clamp((F*${UEBER}-rang)/(${(UEBER - 1).toFixed(2)}*F),0.,1.)*(st>.5?1.:pow(F,-.5));if(rang<0.)da=1.;
+      vec3 p=fest+ger*smoothstep(.74,.56,F)+(position-fest)*da;
+      float c=cos(iT.x),s=sin(iT.x),w=wind*(1.-st),ph=iO.x*.7+iO.z*.9;p.x+=w*(sin(t*1.3+ph+p.y*3.)*.006*p.y*p.y+sin(t*3.7+ph*3.+p.z*40.)*.0016);p.z+=w*sin(t*1.1+ph*1.7+p.x*30.)*.004*p.y;float h=p.y;
+      p=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c)*iO.w;wN=vec3(normal.x*c+normal.z*s,normal.y,-normal.x*s+normal.z*c);wP=p+iO.xyz;S=h<.5?mix(iL.x,iL.y,h*2.):mix(iL.y,iL.z,h*2.-1.);H=iL.w;gl_Position=projectionMatrix*viewMatrix*vec4(wP,1.);}`,
     fragmentShader: `varying vec2 vu;varying vec3 wP,wN;varying float A,S,H,St,To;uniform sampler2D map;${LUFT}
      void main(){vec4 q=texture2D(map,vu);vec3 c=q.rgb;float a=q.a;if(St>.5){c=vec3(.13,.105,.08);a=1.;}else{vec2 e=vu*vec2(2048.,1024.);vec2 dx=dFdx(e),dy=dFdy(e);float mip=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))));a*=1.+mip*.24;a=clamp((a-.42)/max(fwidth(a),.0001)+.5,0.,1.);}
       if(a<.06)discard;float gr=dot(c,vec3(.3,.6,.1));c=mix(c,vec3(gr),.16)*mix(vec3(.74,.86,.80),vec3(1.10,1.0,.90),To);vec3 n=normalize(wN),v=normalize(wP-cameraPosition);float d=dot(n,sun);
       float di=clamp((d+.35)/1.35,0.,1.),tr=pow(max(dot(v,sun),0.),3.)*.55*(1.-St)+max(-d,0.)*.22*(1.-St);
       vec3 li=${SO}*1.12*S*(di*(.25+.75*A)+tr*A)+mix(vec3(.10,.115,.085),vec3(.185,.245,.33),n.y*.5+.5)*(.25+.75*H)*A*1.1;gl_FragColor=vec4(aus(luft(c*li,wP)),a);}`});
-  const cache = {}, hol = (g, s) => cache[g + '_' + s] ||= (() => {
-    const nm = ['fichte0', 'fichte1', 'laub0', 'laub1', 'strauch0', 'strauch1'][g] + '_' + s, v = D[nm + '_v'], i = D[nm + '_i'], P = new Float32Array(v.n * 3), N = new Float32Array(v.n * 3), T = new Float32Array(v.n * 2), A = new Float32Array(v.n), S = new Float32Array(v.n), dv = new DataView(v.daten.buffer, v.daten.byteOffset, v.n * 16);
-    for (let q = 0; q < v.n; q++) { const o = q * 16; for (let c = 0; c < 3; c++) { P[3 * q + c] = dv.getInt16(o + 2 * c, true) / 20000; N[3 * q + c] = dv.getInt8(o + 8 + c) / 127; } A[q] = dv.getUint16(o + 6, true) / 65535; S[q] = dv.getInt8(o + 11) / 127; T[2 * q] = dv.getUint16(o + 12, true) / 65535; T[2 * q + 1] = dv.getUint16(o + 14, true) / 65535; }
-    const G = {position: [P, 3], normal: [N, 3], uv: [T, 2], ao: [A, 1], st: [S, 1]}; return {index: new THREE.BufferAttribute(new Uint32Array(i.daten.buffer, i.daten.byteOffset, i.n).slice(), 1), at: Object.fromEntries(Object.entries(G).map(([a, b]) => [a, new THREE.BufferAttribute(...b)]))}; })();
-  const stufen = [], orte = [];
-  for (const [g, s, a, m] of k.gruppen) {
-    const fach = {};
-    for (let i = a; i < a + m; i++) { const o = i * 16, p = [0, 1, 2].map(c => k.lo[c] + (k.hi[c] - k.lo[c]) * B.getUint16(o + 2 * c, true) / 65535), w = s ? 95 : 48, key = Math.round(p[0] / w) + '_' + Math.round(p[2] / w); (fach[key] ||= []).push([...p, B.getUint16(o + 8, true) / 2000, B.getUint16(o + 6, true) / 65535 * 6.2832, B.getUint8(o + 10) / 255, ...[0, 1, 2, 3].map(c => B.getUint8(o + 12 + c) / 255)]); if (!s) orte.push([...p, B.getUint16(o + 8, true) / 2000]); }
-    for (const L of Object.values(fach)) {
-      const O = new Float32Array(L.length * 4), T = new Float32Array(L.length * 2), Li = new Float32Array(L.length * 4), bx = new THREE.Box3(), st = [];
-      L.forEach((x, i) => { O.set(x.slice(0, 4), i * 4); T[2 * i] = x[4]; T[2 * i + 1] = x[5]; Li.set(x.slice(6), i * 4); bx.expandByPoint(new THREE.Vector3(x[0] - 5, x[1] - 1, x[2] - 5)); bx.expandByPoint(new THREE.Vector3(x[0] + 5, x[1] + x[3], x[2] + 5)); });
-      const aO = new THREE.InstancedBufferAttribute(O, 4), aT = new THREE.InstancedBufferAttribute(T, 2), aL = new THREE.InstancedBufferAttribute(Li, 4), ku = bx.getBoundingSphere(new THREE.Sphere());
-      for (let e = s; e < 3; e++) { const b = hol(g, e), q = new THREE.InstancedBufferGeometry(); q.index = b.index; for (const nm in b.at) q.setAttribute(nm, b.at[nm]); q.setAttribute('iO', aO); q.setAttribute('iT', aT); q.setAttribute('iL', aL); q.instanceCount = L.length; q.boundingSphere = ku; const m = new THREE.Mesh(q, mat); m.renderOrder = 1; m.visible = e === s; gr.add(m); st[e] = m; }
-      stufen.push({bx, s, st});
-    }
+  // je Baumart und Fach ein Netz; welche Bäume hineingehören, sagt eine Liste von Nummern
+  const F = []; FACH.forEach((_, e) => { for (let g = 0; g < 6; g++) { const nm = ['fichte0', 'fichte1', 'laub0', 'laub1', 'strauch0', 'strauch1'][g], b = F[g] ? F[g].b : baumnetz(D[nm + '_0_v'], D[nm + '_0_i'], g < 2); F[g] ||= {b, e: []}; const q = new THREE.InstancedBufferGeometry(); q.index = e < GERADE ? b.krumm : b.gerade; for (const a in b.at) q.setAttribute(a, b.at[a]); const nr = new THREE.InstancedBufferAttribute(new Uint16Array(art.reduce((a, x) => a + (x === g), 0)), 1); nr.setUsage(THREE.DynamicDrawUsage); q.setAttribute('nr', nr); q.setDrawRange(0, b.zahl[e]); q.instanceCount = 0; const m = new THREE.Mesh(q, mat); m.renderOrder = 1; m.frustumCulled = false; m.visible = false; gr.add(m); F[g].e.push({m, q, nr, n: 0}); } });
+  const VM = new THREE.Matrix4(), ST = new THREE.Frustum(), ALT = new Float32Array(20).fill(NaN);
+  // scharf: ab welcher Größe im Bild ein Baum alle Zweige bekommt (größer = mehr Zweige); ohne Kamera (rundum) zählt nur der Ort
+  function waehle(cam, scharf = 1) {
+    const o = cam.position, rund = !cam.isCamera, x0 = 2.5 * scharf / (rund ? 1 : Math.tan(cam.fov * Math.PI / 360)); if (!rund) { VM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); let gleich = ALT[16] === Math.fround(x0) && ALT[17] === Math.fround(o.x) && ALT[18] === Math.fround(o.y) && ALT[19] === Math.fround(o.z); for (let i = 0; i < 16; i++) if (ALT[i] !== Math.fround(VM.elements[i])) { gleich = false; ALT[i] = VM.elements[i]; } if (gleich) return; ALT[16] = x0; ALT[17] = o.x; ALT[18] = o.y; ALT[19] = o.z; ST.setFromProjectionMatrix(VM); } else ALT.fill(NaN);
+    fein.value.set(o.x, o.y, o.z, x0); for (const a of F) for (const e of a.e) e.n = 0; const E = ST.planes;
+    for (let i = 0; i < n; i++) { const j = 12 * i, h = X[j + 3], x = X[j], y = X[j + 1] + .5 * h, z = X[j + 2], r = (art[i] > 3 ? .9 : .72) * h; if (!rund) { let da = true; for (let q = 0; q < 6; q++) { const p = E[q], v = p.normal; if (v.x * x + v.y * y + v.z * z + p.constant < -r) { da = false; break; } } if (!da) continue; }
+      const f = x0 * h / Math.max(.01, Math.hypot(x - o.x, y - o.y, z - o.z)) * 1.0001; let e = 0; while (e < FACH.length - 1 && f <= FACH[e + 1]) e++; const a = F[art[i]].e[e]; a.nr.array[a.n++] = i; }
+    for (const a of F) for (const e of a.e) { e.m.visible = e.n > 0; e.q.instanceCount = e.n; if (e.n) { e.nr.clearUpdateRanges(); e.nr.addUpdateRange(0, e.n); e.nr.needsUpdate = true; } }
   }
-  const waehle = (cam, k = 1) => { const f = k * Math.min(1.6, 38 / cam.fov + .35); for (const c of stufen) { const d = c.bx.distanceToPoint(cam.position), e = Math.max(c.s, d < 30 * f ? 0 : d < 125 * f ? 1 : 2); for (let q = c.s; q < 3; q++) c.st[q].visible = q === e; } };
-  scene.add(gr); return {gruppe: gr, mat, waehle, orte};
+  scene.add(gr); return {gruppe: gr, mat, waehle, rundum: ort => waehle({position: ort}, .4), F};
 }
 
 // ---- Gras und Blumen dicht an der niedrigen Bahn: nur dort, wo man im Vorbeifahren hinsieht ----

@@ -1,11 +1,11 @@
 // Der Zug: sechs Wagen mit Laufrädern über, neben und unter den Schienen, Sitzschalen, Bügel; auf allen 24 Plätzen Dummies.
 // Wagenkoordinaten: x rechts, y nach oben ab Schienenmitte, −z nach vorn.
 import * as THREE from '../saturn-v/lib/three.module.min.js';
-import {Netz, F, vek, TEIL, ecken} from './netz.js';
-import {stahl, SPUR, RS} from './bahn.js';
-import {stoff} from './licht.js';
-import {dummyNetz, dummyStoff, dummyTiefe, ohneKopf} from './dummy.js';
-import {NW, WS, VORN, SEIT} from './physik.js';
+import {Netz, F, vek, TEIL, ecken} from './netz.js?v=41f00d09';
+import {stahl, SPUR, RS} from './bahn.js?v=41f00d09';
+import {stoff} from './licht.js?v=41f00d09';
+import {dummyNetz, dummyStoff, dummyTiefe, ohneKopf} from './dummy.js?v=41f00d09';
+import {NW, WS, VORN, SEIT} from './physik.js?v=41f00d09';
 const {ad} = vek, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], REIHEN = [-VORN, .80], HUEFT = [.985, .10];      // Reihen (z des Schwerpunkts), Hüfte: Höhe, hinter dem Schwerpunkt
 const LACK = [.016, .075, .27, 0, .22], STREIF = [.80, .55, .04, 0, .3], HELL = [.62, .64, .66, 0, .32];
 const glatt = (P, n) => { const R = []; for (let i = 0; i < P.length - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; R.push(b.map((_, q) => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t2 + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t3))); } } R.push(P[P.length - 1]); return R; };

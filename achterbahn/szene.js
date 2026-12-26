@@ -1,9 +1,9 @@
 // Alles zusammensetzen
 import * as THREE from '../saturn-v/lib/three.module.min.js';
-import {lies} from './physik.js';
-import {U, SUN, Schatten, stoff} from './licht.js';
-import {baueBahn} from './bahn.js';
-import {Zug} from './zug.js';
+import {lies} from './physik.js?v=41f00d09';
+import {U, SUN, Schatten, stoff} from './licht.js?v=41f00d09';
+import {baueBahn} from './bahn.js?v=41f00d09';
+import {Zug} from './zug.js?v=41f00d09';
 export function umwelt(ren, scene, ort, gr = 128) { const z = new THREE.WebGLCubeRenderTarget(gr, {type: THREE.HalfFloatType}), c = new THREE.CubeCamera(.5, 28000, z); c.position.copy(ort); c.update(ren, scene); return z; }
 export async function baueSzene(ren, scene, D, weg, st, boden, S, klein = false) {
   const B = lies(weg), bahn = baueBahn(B, st, boden.hoehe, klein); scene.add(bahn.gemeinsam, bahn.tropfen, bahn.kreis); bahn.kreis.visible = false;
