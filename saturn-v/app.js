@@ -19,7 +19,7 @@ const ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x);
 const rnd = (a = 1, b) => b === undefined ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a);
 const phone = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const DECK = {x0: -35.05, x1: 13.72, z: 20.57, loch: 6.86};
-const STAND = {"apollo.glb": "9b93b49e", "saturn.jpg": "49f92064", "karte_nah.jpg": "eff3db76", "karte_fern.jpg": "7f70f47c", "karte_wasser.jpg": "07b44ad7", "himmel.webp": "a60df84d", "pflanzen.webp": "35ea51bd", "rauch.mp4": "9374ef23", "wirbel.jpg": "3c8347c4"};
+const STAND = {"apollo.glb": "8c18134a", "saturn.jpg": "49f92064", "karte_nah.jpg": "eff3db76", "karte_fern.jpg": "7f70f47c", "karte_wasser.jpg": "07b44ad7", "himmel.webp": "a60df84d", "pflanzen.webp": "35ea51bd", "rauch.mp4": "9374ef23", "wirbel.jpg": "3c8347c4"};
 const DATEI = n => new URL(n + '?v=' + STAND[n], import.meta.url).href;      // alle Daten liegen neben diesem Skript
 // Die Wege nach draußen (Impressum, Datenschutz, Logo) stehen auf der Startansicht
 { const z = document.querySelector('.npm-zeile'), f = document.querySelector('.npm-fuss'); if (z) $('intro').prepend(z); if (f) $('intro').append(f); }
@@ -260,6 +260,14 @@ function sim(dt) {
 
 // ---- Stellung von Rakete, Turm, Armen ----
 const achse = new V3();
+// Schwenkarme: 1, 3 und 9 sind längst weg und liegen an der Ostseite des Turms, 2 fährt bei T−16,2 s in 8 s zurück, 4 bis 8 schwingen mit dem ersten
+// Zentimeter Flug los und brauchen 6,4 bis 9 s (Zeiten: Technical Information Summary AS-506). Zuerst ziehen sie den Kopf mit den Steckplatten ein (s),
+// weil das Drehlager seitlich versetzt sitzt und die Spitze sonst in die steigende Rakete schwenkt. Prüfen: node arm_frei.mjs
+const armLage = (i, t) => {
+  if (i < 4 || i > 8) return {a: i === 9 ? 2.85 : i === 2 ? ss(-16.2, -8.2, t) * 3.12 : 3.12, s: 1};
+  const von = .02 + .02 * i, d = [6.4, 7.4, 7.7, 8.4, 9][i - 4], nach = t - von - d * .93;
+  return {a: ss(von, von + d, t) * 3.12 + (nach > 0 ? .03 * Math.sin(nach * 7) * Math.exp(-nach * 1.1) : 0), s: 1 - .10 * ss(0, .9, t)};
+};
 function pose() {
   const t = F.t; bahn.lage(t, rocket.position, rocket.rotation, F);
   ax.set(0, 1, 0).applyEuler(rocket.rotation); rocket.updateMatrixWorld(true); U.rI.value.copy(rocket.matrixWorld).invert();
@@ -267,11 +275,9 @@ function pose() {
   const T = parts.tower, z = F.throttle * (1 - ss(60, 260, F.h)), n = simClock;
   if (T) { T.rotation.z = z * (Math.sin(n * 31) * .0007 + Math.sin(n * 83) * .0005); T.rotation.x = z * (Math.sin(n * 37 + 1) * .0006 + Math.sin(n * 71) * .0004); T.position.y = z * Math.sin(n * 97) * .05; }
   rocket.rotation.z += z * (F.h < 1 ? 1 : .3) * Math.sin(n * 67) * .0004;
-  // Schwenkarme: 1, 3 und 9 sind längst weg, 2 fährt bei T−16 s zurück, 4 bis 8 schwingen mit dem ersten Zentimeter Flug
   for (let i = 1; i <= 9; i++) {
     const o = parts['arm' + i]; if (!o) continue;
-    const mit = i >= 4 && i <= 8, k = i === 2 ? ss(-16.2, -9.5, t) : mit ? ss(.05 + .05 * i, 3.1 + .1 * i, t) : 1, e = k * k * (3 - 2 * k);
-    o.rotation.y = e * (mit ? 2.25 : 2.85) + (mit && t > 3.2 ? .055 * Math.sin((t - 3.2) * 9) * Math.exp(-(t - 3.2) * 1.4) : 0) + z * .004 * Math.sin(n * (53 + i * 7) + i);
+    const q = armLage(i, t); o.rotation.y = q.a + z * .004 * Math.sin(n * (53 + i * 7) + i); o.scale.x = q.s;
   }
   for (let i = 0; i < 4; i++) { const o = parts['hold' + i], a = i * Math.PI / 2; if (o) o.setRotationFromAxisAngle(achse.set(-Math.sin(a), 0, -Math.cos(a)), ss(.3, .75, t) * .78); }
   for (let i = 0; i < 3; i++) { const o = parts['tsm' + i], a = i * Math.PI / 2 + .35; if (o) o.setRotationFromAxisAngle(achse.set(-Math.sin(a), 0, -Math.cos(a)), ss(.3, 2.2, t) * .95); }
