@@ -53,6 +53,12 @@ vec3 bodenfarbe(vec3 ro,vec3 rd,float t,vec2 gx,vec2 gy,out vec2 sch){
   // alte Fahrspuren neben der Bahn: helle Streifen, leicht gekrümmt
   float sp=0.;for(int i=0;i<5;i++){float f=float(i),z=(f-1.6)*21.+7.*sin(f*2.7)+5.*sin(w.x*.0021+f*1.9)+1.2*sin(w.x*.011+f);if(abs(z)>4.){float e=abs(abs(w.y-z)-(i==2?1.48:.82));float br=max(.13,.7*length(gy));sp+=(1.-smoothstep(br*.5,br*1.5,e))*(.35+.65*fbm(vec2(w.x*.05,f*3.)))*.13/br*.9;}}
   hell*=1.+.26*min(sp,1.);
+  // Spuren von Begleitfahrzeugen, die quer über die Bahn führen: je Abschnitt von 90 m eine, jede anders schräg
+  { float qs=0.;for(int i=0;i<2;i++){float c0=floor(w.x/90.)+float(i)-.5+sign(fract(w.x/90.)-.5)*.5,z1=fract(sin(c0*12.9898)*43758.5453),z2=fract(z1*57.31);if(z1<.25)continue;float e=abs(abs((w.x-(c0+.5)*90.-(z1-.6)*50.)*cos((z2-.5)*1.5)-(w.y+6.*sin(w.y*.013+c0))*sin((z2-.5)*1.5))-.8),br=max(.14,.7*(length(gx)+uBlur+.3*length(gy)));qs+=(1.-smoothstep(br*.5,br*1.5,e))*min(1.,.14/br*1.6);}hell*=1.+.30*min(qs,1.)*(.5+.5*mit); }
+  // weiße Leitlinie: an ihr hielt der Fahrer das Auto auf Kurs
+  { float e=abs(w.y+.03*sin(w.x*.05)),br=max(.07,.7*length(gy));hell*=1.+1.1*(1.-smoothstep(br*.6,br*1.5,e))*min(1.,.10/br)*(.45+.55*fbm(vec2(w.x*.35,w.y*5.)))*smoothstep(-3.,1.5,q.x); }
+  // bei hohem Tempo verwischt die Kruste zu Schlieren längs der Fahrt
+  { float st=smoothstep(.5,2.6,uBlur)*(1.-smoothstep(.02,.16,length(gy)));if(st>0.)hell*=1.+st*.8*(fbm(vec2(w.x*.10,w.y*7.))-.48)+st*.55*(fbm(vec2(w.x*.22+9.,w.y*19.))-.48); }
   // die eigene Bahn: hinter dem Auto ist die Kruste gepflügt und zu Mehl zermahlen
   float hin=smoothstep(.0,-.4,q.x)*(1.-smoothstep(.12,.16,abs(abs(q.y)-1.486)))+smoothstep(-6.5,-14.,q.x)*(1.-smoothstep(1.5,2.3,abs(q.y)+.5*(fbm(w*1.3)-.5)));hin=clamp(hin,0.,1.);
   hell*=1.-.20*hin*(.6+.8*fbm(w*vec2(1.2,6.)));
@@ -88,6 +94,18 @@ export const cam = { uIP: { value: new THREE.Matrix4() }, uCW: { value: new THRE
 export const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}';
 export const hintergrund = new THREE.ShaderMaterial({ uniforms: { ...U, ...cam }, vertexShader: VS, depthTest: false, depthWrite: false,
   fragmentShader: HIMMEL + BODEN + STRAHL + 'void main(){vec3 rd=strahl(vUv);gl_FragColor=vec4(welt(cameraPosition,rd,true),1.);}' });
+// Fähnchen am Streckenrand, alle 50 m eines auf jeder Seite: an ihnen sieht man das Tempo. Sie stehen am Boden fest, das Auto zieht daran vorbei.
+export const FAHNE = 50, faehnchen = (() => {
+  const pos = [], art = [], idx = []; const viereck = (P, a) => { const n = pos.length / 3; P.forEach(p => { pos.push(...p); art.push(a); }); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+  viereck([[-1, 0, 0], [1, 0, 0], [1, 1.5, 0], [-1, 1.5, 0]], 0); viereck([[0, 0, -1], [0, 0, 1], [0, 1.5, 1], [0, 1.5, -1]], 1);      // Stab als Kreuz
+  viereck([[0, .95, 0], [-.42, 1.08, -.36], [-.42, 1.38, -.36], [0, 1.5, 0]], 2); viereck([[-1, 0, 0], [1, 0, 0], [1, 1, 0], [-1, 1, 0]], 4);      // Tuch, Schatten
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('art', new THREE.Float32BufferAttribute(art, 1)); g.setIndex(idx); const o = []; for (let i = -14; i <= 40; i++) o.push(i, -1, i, 1); g.setAttribute('ort', new THREE.InstancedBufferAttribute(new Float32Array(o), 2)); g.instanceCount = o.length / 2;
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uWeg: U.uWeg, uBlur: U.uBlur, uPix: { value: .001 } }, vertexShader: `attribute float art;attribute vec2 ort;uniform float uWeg,uBlur,uPix;varying vec4 c;
+    void main(){vec3 b=vec3(ort.x*50.-mod(uWeg,50.),0.,ort.y*15.5),p=position;float e=max(1.,distance(cameraPosition,b)),hw=max(.022,e*uPix*.6),a=min(1.,.022/hw*1.4);vec3 f=vec3(.30,.27,.23);
+      if(art<.5){p.x=p.x*(hw+uBlur*.5);a*=hw/(hw+uBlur*.5);}else if(art<1.5)p.z*=hw;
+      else if(art<2.5){f=vec3(1.25,.20,.02);p.x+=(p.x<-.1?-.5:.5)*uBlur;a=.55/(.55+uBlur);}      else{f=vec3(.05,.035,.02);float l=p.y*1.5;p=vec3(-.763*l+p.x*(hw+uBlur*.5),.012,1.635*l);a*=.55*hw/(hw+uBlur*.5);}
+      a*=1.-smoothstep(1300.,1900.,e);c=vec4(f,a);gl_Position=projectionMatrix*viewMatrix*vec4(b+p,1.);}`, fragmentShader: 'varying vec4 c;void main(){gl_FragColor=c;}' });
+  const n = new THREE.Mesh(g, m); n.frustumCulled = false; n.renderOrder = 5; return n; })();
 // Umgebung für Spiegelungen im Lack: Himmel, Berge und ein ruhiger, heller Boden
 export function umgebung(ren) {
   const m = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: U, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
