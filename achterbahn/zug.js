@@ -1,10 +1,10 @@
-// Der Zug: sechs Wagen mit Laufrädern über, neben und unter den Schienen, Sitzschalen, Bügel; vorn zwei Testfahrer, dahinter Wasserpuppen.
+// Der Zug: sechs Wagen mit Laufrädern über, neben und unter den Schienen, Sitzschalen, Bügel; auf allen 24 Plätzen Dummies.
 // Wagenkoordinaten: x rechts, y nach oben ab Schienenmitte, −z nach vorn.
 import * as THREE from '../saturn-v/lib/three.module.min.js';
 import {Netz, F, vek, TEIL, ecken} from './netz.js';
 import {stahl, SPUR, RS} from './bahn.js';
 import {stoff} from './licht.js';
-import {Springer} from './mensch.js';
+import {dummyNetz, dummyStoff, dummyTiefe, ohneKopf} from './dummy.js';
 import {NW, WS, VORN, SEIT} from './physik.js';
 const {ad} = vek, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], REIHEN = [-VORN, .80], HUEFT = [.985, .10];      // Reihen (z des Schwerpunkts), Hüfte: Höhe, hinter dem Schwerpunkt
 const LACK = [.016, .075, .27, 0, .22], STREIF = [.80, .55, .04, 0, .3], HELL = [.62, .64, .66, 0, .32];
@@ -47,32 +47,26 @@ function wagen(vorn) {
   }
   return N.geo();
 }
-// ---- Wasserpuppe: Kunststoffkörper ohne Kopf und Arme, mit Wasser gefüllt, Deckel oben ----
-function puppe() {
-  const N = new Netz(), P = glatt([[-.11, .13, .09], [-.115, .165, .115], [-.02, .172, .125], [.12, .155, .112], [.28, .172, .112], [.42, .188, .108], [.50, .165, .098], [.555, .085, .07], [.575, .05, .05]], TEIL.k < 1 ? 2 : 4), f = [.30, .50, .62, 0, .16];
-  N.haut(P.map(([y, a, b]) => Array.from({length: ecken(24)}, (_, k) => { const w = k / ecken(24) * 6.2832, c = Math.cos(w), s = Math.sin(w), e = 2 / 2.6; return [Math.sign(c) * Math.pow(Math.abs(c), e) * a, y, Math.sign(s) * Math.pow(Math.abs(s), e) * b + .02 + .035 * y]; })), f, true, true);
-  for (const s of [-1, 1]) { const Q = glatt([[.02, .095], [-.12, .092], [-.30, .080], [-.415, .070], [-.44, .035]], TEIL.k < 1 ? 2 : 4); N.haut(Q.map(([z, r]) => Array.from({length: ecken(16)}, (_, k) => { const w = k / ecken(16) * 6.2832; return [s * .092 + Math.cos(w) * r, -.035 + Math.sin(w) * r * .95, z]; })), f, true, false); }
-  N.rohr([0, .57, .04], [0, .615, .042], .042, 16, [.62, .03, .02, 0, .4]); N.rohr([0, .30, -.095], [0, .30, -.100], .055, 20, F.gelb); return N.geo();
-}
 export class Zug {
   constructor(D) {
-    const g = this.g = new THREE.Group(), mat = stahl({zug: 1, name: 'zug', fc: 'float ab=length(vWP-cameraPosition),na=1.-smoothstep(6.,38.,ab);float sm=texture2D(fein,vO*.21).b,kz=.5;diffuseColor.rgb=vF*(.9+.2*sm);'}); this.netze = [[wagen(true), wagen(false), puppe()]]; TEIL.k = .5; this.netze.push([wagen(true), wagen(false), puppe()]); TEIL.k = 1; this.kopf = new THREE.Mesh(this.netze[0][0], mat); this.rest = new THREE.InstancedMesh(this.netze[0][1], mat, NW - 1); this.rest.frustumCulled = false; this.kopf.frustumCulled = false; g.add(this.kopf, this.rest);
-    const pm = stoff(new THREE.MeshPhysicalMaterial({roughness: .14, transmission: 0, clearcoat: .6, clearcoatRoughness: .1}), {zug: 1, name: 'puppe', vk: 'attribute vec4 fa,mr;varying vec3 vF,vL;', vm: 'vF=fa.rgb*fa.rgb;vL=position;', fk: 'varying vec3 vF,vL;', fc: 'diffuseColor.rgb=vF;bool wa=vF.b>vF.r*1.3;if(wa){float st=smoothstep(.455,.462,vL.y+.012*sin(vL.x*20.));diffuseColor.rgb=mix(vec3(.045,.20,.33),vec3(.50,.58,.62),st);}',
-      vorLuft: 'if(vF.b>vF.r*1.3){vec3 vv=normalize(cameraPosition-vWP);float rim=pow(1.-max(dot(vv,vWN0),0.),2.);gl_FragColor.rgb+=vec3(.05,.16,.22)*(rim*.8+.25*max(dot(-vWN0,sun)*.5+.5,0.));}'});
-    this.pu = new THREE.InstancedMesh(this.netze[0][2], pm, NW * 4); this.pu.frustumCulled = false; g.add(this.pu);
-    this.leute = [-1, 1].map((s, i) => { const p = new Springer(D, i ? {anzug: [.05, .10, .30, .78, 0], helm: [.62, .05, .03, .24, 0]} : {}); p.haltung({sitz: 1}, 0); g.add(p.g); return p; }); this.M = new THREE.Matrix4(); this.K = new THREE.Matrix4(); this.plaetze = [];
-    for (let w = 0; w < NW; w++) REIHEN.forEach((z, r) => { for (const s of [-1, 1]) this.plaetze.push([w, s * SEIT, HUEFT[0], z + HUEFT[1], w === 0 && r === 0]); }); this.nurPuppen = false; this.W = [];
+    const g = this.g = new THREE.Group(), mat = stahl({zug: 1, name: 'zug', fc: 'float ab=length(vWP-cameraPosition),na=1.-smoothstep(6.,38.,ab);float sm=texture2D(fein,vO*.21).b,kz=.5;diffuseColor.rgb=vF*(.9+.2*sm);'}); this.netze = [1, .5].map(k => { TEIL.k = k; const n = [wagen(true), wagen(false)]; if (k === 1) { n.push(dummyNetz(D)); TEIL.k = .62; n.push(dummyNetz()); } else { TEIL.k = .34; n.push(dummyNetz()); n.push(n[2].clone()); } TEIL.k = 1; return n; }); this.kopf = new THREE.Mesh(this.netze[0][0], mat); this.rest = new THREE.InstancedMesh(this.netze[0][1], mat, NW - 1); this.rest.frustumCulled = false; this.kopf.frustumCulled = false; g.add(this.kopf, this.rest);
+    // Plätze: der erste ist der, aus dessen Kopf man nach vorn schaut
+    this.plaetze = []; for (let w = 0; w < NW; w++) REIHEN.forEach((z, r) => { for (const s of [-1, 1]) this.plaetze.push([w, s * SEIT, HUEFT[0] + .02, z + HUEFT[1] - .01, w * 2 + r]); });
+    const m = dummyStoff(), tiefe = dummyTiefe(); [this.pu, this.pr] = [[2, 4], [3, NW * 4 - 4]].map(([k, z]) => { const o = new THREE.InstancedMesh(this.netze[0][k], m, z); o.frustumCulled = false; o.userData = {tiefe, iB: new THREE.InstancedBufferAttribute(new Float32Array(z * 3), 3)}; for (const n of this.netze) n[k].setAttribute('iB', o.userData.iB); g.add(o); return o; });      // erster Wagen, übrige Wagen
+    this.M = new THREE.Matrix4(); this.K = new THREE.Matrix4(); this.W = [];
   }
-  // Lage aller Wagen zur Strecke s (Zugmitte)
-  stelle(W, s, t, arme = 0, v = 0) {
+  // Lage aller Wagen zur Strecke s (Zugmitte). last(r): Sitzkraft (in g) in Reihe r = 0 … 11. Dummies halten sich nicht fest: Schwerelos treiben die Arme hoch, unter Last sinkt der Kopf.
+  stelle(W, s, t, last = () => 1, v = 0) {
     const Ms = this.W; for (let i = 0; i < NW; i++) { const q = W.wagen(s + WS(i)), M = Ms[i] ||= new THREE.Matrix4(); M.set(q.r[0], q.u[0], -q.t[0], q.p[0], q.r[1], q.u[1], -q.t[1], q.p[1], q.r[2], q.u[2], -q.t[2], q.p[2], 0, 0, 0, 1); if (i) this.rest.setMatrixAt(i - 1, M); }
     this.kopf.matrixAutoUpdate = false; this.kopf.matrix.copy(Ms[0]); this.rest.instanceMatrix.needsUpdate = true;
-    let n = 0; const H = this.K; for (const [w, x, y, z, v] of this.plaetze) { if (v && !this.nurPuppen) continue; H.makeRotationX(-.10).setPosition(x, y, z); this.pu.setMatrixAt(n++, H.premultiply(Ms[w])); } this.pu.count = this.zahl = n; this.pu.instanceMatrix.needsUpdate = true;
-    this.leute.forEach((p, i) => { p.g.visible = !this.nurPuppen; if (!p.g.visible) return; p.haltung({sitz: 1 - arme, hoch: arme}, t + i * 1.7, .10 + .1 * arme); p.flatter.value = Math.min(1, v / 26) * .8; p.zeit.value = t; H.makeRotationY(Math.PI); H.setPosition((i ? 1 : -1) * SEIT, HUEFT[0] + .02, REIHEN[0] + HUEFT[1] - .01); p.g.matrixAutoUpdate = false; p.g.matrix.copy(H.premultiply(Ms[0])); });
+    const H = this.K, L = Array.from({length: NW * 2}, (_, r) => last(r)), ruettel = Math.min(1, v / 28); this.plaetze.forEach(([w, x, y, z, r], i) => {
+      const o = i < 4 ? this.pu : this.pr, k = i < 4 ? i : i - 4; o.setMatrixAt(k, H.makeTranslation(x, y, z).premultiply(Ms[w])); const q = Math.min(1, Math.max(0, (.75 - L[r]) / .95)), a = q * q * (3 - 2 * q), ph = i * 2.4; o.userData.iB.setXYZ(k, Math.max(0, a * (.93 + .07 * Math.sin(ph)) + (.02 + .05 * a) * ruettel * Math.sin(t * 9.1 + ph)), -Math.max(-.22, Math.min(.34, (L[r] - 1) * .085)) + .018 * ruettel * Math.sin(t * 12.7 + ph * 1.3), i ? 0 : 1); });
+    for (const o of [this.pu, this.pr]) o.instanceMatrix.needsUpdate = o.userData.iB.needsUpdate = true;
     this.g.updateMatrixWorld(true);
   }
   // Feinheit und Zahl der gezeichneten Wagen hinter dem ersten: für die Schattenkarte und den Blick von vorn reicht weniger
-  zeichne(grob, hinten = NW - 1) { const [a, b, c] = this.netze[grob ? 1 : 0]; this.kopf.geometry = a; this.rest.geometry = b; this.pu.geometry = c; this.rest.count = hinten; this.rest.visible = hinten > 0; this.pu.count = hinten >= NW - 1 ? this.zahl : Math.min(this.zahl, hinten * 4 + 4); this.pu.visible = hinten > 0; }
+  zeichne(grob, hinten = NW - 1) { const [a, b, c, d] = this.netze[grob ? 1 : 0]; this.kopf.geometry = a; this.rest.geometry = b; this.pu.geometry = c; this.pr.geometry = d; this.rest.count = hinten; this.rest.visible = hinten > 0; this.pr.count = hinten * 4; this.pr.visible = hinten > 0; }
+  blind(an) { ohneKopf.value = an ? 1 : 0; }
   // Punkt im Wagen w (Wagenkoordinaten) in der Welt
   ort(w, x, y, z, o = new THREE.Vector3()) { return o.set(x, y, z).applyMatrix4(this.W[w]); }
 }
