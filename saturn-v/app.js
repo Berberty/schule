@@ -304,7 +304,7 @@ camera.rp = new V3();
 function camera(dt) {
   let i = camI;
   if (auto) { i = 6; for (const [a, c] of REG) if (F.t >= a) i = c; }
-  if (i !== camera.i) { camera.i = i; camera.cut = true; for (const [k, v] of [['nah', i === NF], ['frei', i === FR], ['fern', !!CAMS[i].fern]]) document.body.classList.toggle(k, v); }
+  if (i !== camera.i) { camera.i = i; camera.cut = true; ansicht(i); }
   const c = CAMS[i], rp = rocket.position, h = F.h;
   eye.set(...c.p); tgt.set(...c.l);
   let f = c.f;
@@ -500,7 +500,8 @@ function tipp() {
   e.textContent = matchMedia('(pointer:coarse)').matches ? 'Ein Finger dreht. Zwei Finger verschieben oder gehen näher und weiter weg, bis zu 24\u00a0km.' : 'Ziehen dreht, die rechte Maustaste verschiebt, das Rad geht näher und weiter weg, bis zu 24\u00a0km.';
   e.classList.add('an'); clearTimeout(tippZeit); tippZeit = setTimeout(() => e.classList.remove('an'), 7000);
 }
-$('cams').innerHTML = CAMS.map((c, i) => `<button id="c${i}" aria-pressed="${!i}">${c.n}</button>`).join('');
+$('cams').insertAdjacentHTML('beforeend', CAMS.map((c, i) => `<button id="c${i}" aria-pressed="${!i}">${c.n}</button>`).join('')); $('c' + FR).after($('zur'), $('um'), $('fly'));      // was „Frei“ zusätzlich kann, steht gleich daneben in derselben Reihe
+function ansicht(i) { for (const [k, v] of [['nah', i === NF], ['frei', i === FR], ['fern', !!CAMS[i].fern]]) document.body.classList.toggle(k, v); }
 let vorher = 0, weitWeg = false;      // vorher: Zeitlupe, die in der Ferne verlassen wurde
 const lauf = v => { speed = v; [1, .25, .1].forEach((q, j) => { const b = $('s' + (j + 1)); press(b, q === v); if (q === v) b.scrollIntoView({block: 'nearest', inline: 'nearest'}); }); };
 // Von weit weg geschieht in der Zeitlupe minutenlang nichts, und der Schall käme erst nach fast drei Minuten: dort läuft alles in Echtzeit,
@@ -510,7 +511,7 @@ function tempoNachOrt(c) {
   weitWeg = w; if (w) { if (speed < 1) { vorher = speed; lauf(1); } } else if (vorher) { lauf(vorher); vorher = 0; }
 }
 const pick = i => { auto = i === 0; camI = i || 6; if (i === FR) tipp(); else $('tipp').classList.remove('an'); press($('fly'), i === FR && frei.fly);
-  CAMS.forEach((_, j) => press($('c' + j), j === i)); $('c' + i).scrollIntoView({block: 'nearest', inline: 'center'}); };
+  CAMS.forEach((_, j) => press($('c' + j), j === i)); if (i) ansicht(i); $('c' + i).scrollIntoView({block: 'nearest', inline: i === FR ? 'start' : 'center'}); };      // „Frei“ an den linken Rand, dann passen seine drei Knöpfe daneben
 CAMS.forEach((_, i) => $('c' + i).onclick = () => pick(i));
 [[1, 1], [2, .25], [3, .1]].forEach(([i, v]) => $('s' + i).onclick = () => { vorher = 0; lauf(v); });
 let will = false, zieht = false;      // will: soll laufen (Pause-Knopf); solange am Zeitregler gezogen wird, steht der Lauf (run) trotzdem
