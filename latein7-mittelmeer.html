@@ -2323,16 +2323,15 @@ function figArmHoch(f, k = 1) { const J = f.pose({}); return f.pose({ wristF: [J
 /* ================= Latein 7 · Kapitel 1: Das Mittelmeer und die Weltwunder ================= */
 BLOCKS = ['Das Mittelmeer und die Weltwunder', 'Alexander, Archimedes und die Griechen', 'Rom gegen Karthago', 'Cicero, Caesar und die Bürgerkriege', 'Augustus und das goldene Zeitalter', 'Mythen von Liebe, Kunst und Schuld'];
 
-/* Leuchtturm von Alexandria: drei Stockwerke, oben ein Feuer; gibt {feuer, strahl(t)} zurück */
+/* Leuchtturm von Alexandria: drei Stockwerke, oben ein offenes Feuer (kein Lichtstrahl, den gab es erst in der Neuzeit); gibt {feuer, leuchte(t, n)} zurück, n = Stärke des Lichtscheins von 0 bis 1 */
 function pharos(s, x, y, k = 1) {
   const g = sv('g', { transform: `translate(${x} ${y}) scale(${k})` });
+  const schein = sv('circle', { cx: 0, cy: -130, r: 80, fill: glowDef(s, '#ffcf6a', gid('pg')), opacity: 0 }); g.append(schein);
   g.append(sv('path', { d: 'M-30 0L-26 -60H26L30 0Z', fill: MARM, stroke: MARM3, 'stroke-width': 1.5 }), sv('path', { d: 'M-20 -60L-17 -100H17L20 -60Z', fill: MARM2, stroke: MARM3, 'stroke-width': 1.5 }), sv('path', { d: 'M-11 -100L-10 -122H10L11 -100Z', fill: MARM, stroke: MARM3, 'stroke-width': 1.5 }));
   for (let i = 0; i < 3; i++) g.append(sv('rect', { x: -4, y: -50 + i * 16 - (i ? 0 : 0), width: 8, height: 10, rx: 4, fill: '#2a2440' }));
   const feuer = sv('path', { d: 'M-7 -122Q-8 -134 0 -142Q8 -134 7 -122Z', fill: '#ffb03a' }); g.append(feuer, sv('circle', { cx: 0, cy: -130, r: 22, fill: glowDef(s, '#ffcf6a', gid('ph')), opacity: 0.9 }));
   s.append(g);
-  const strahl = sv('path', { fill: '#ffe7a0', opacity: 0.3 }); s.insertBefore(strahl, g);
-  const top = [x, y - 130 * k];
-  return { g, feuer, strahl: t => { const c = Math.cos(t), L = 420; strahl.setAttribute('d', `M${top[0]} ${top[1]}L${(top[0] + L * c).toFixed(1)} ${(top[1] - 18 + 4 * Math.sin(t)).toFixed(1)}L${(top[0] + L * c).toFixed(1)} ${(top[1] + 22).toFixed(1)}Z`); strahl.setAttribute('opacity', (0.12 + 0.25 * Math.abs(c)).toFixed(2)); feuer.setAttribute('transform', `scale(1 ${(1 + 0.12 * Math.sin(t * 7)).toFixed(3)})`); feuer.style.transformOrigin = '0 -122px'; } };
+  return { g, feuer, leuchte: (t, n = 1) => { schein.setAttribute('opacity', (n * (0.8 + 0.1 * Math.sin(t * 5))).toFixed(2)); feuer.setAttribute('transform', `scale(1 ${(1 + 0.12 * Math.sin(t * 7)).toFixed(3)})`); feuer.style.transformOrigin = '0 -122px'; } };
 }
 /* Wellen über einer Fläche */
 function wellen(ctx, s, x0, y0, w, n = 6, col = '#5a86d6') {
@@ -2357,8 +2356,8 @@ function HERO(host) {
   wellen(ctx, s, 0, 232, 600, 6);
   const sch = schiff(s, 0.9); let sx = -40;
   host.append(el('div', { class: 'sc-cap', text: 'Mare nostrum: das Meer der Römer und seine Wunder.' }));
-  loop(ctx, (t, dt) => { ph.strahl(t * 0.9); sx = sx > 420 ? -40 : sx + dt * 14; sch.setAttribute('transform', `translate(${sx.toFixed(1)} ${(232 + 2 * Math.sin(t * 2)).toFixed(1)}) scale(0.9)`); });
-  sch.setAttribute('transform', 'translate(200 232) scale(0.9)'); if (REDUCED) ph.strahl(0.4);
+  loop(ctx, (t, dt) => { ph.leuchte(t); sx = sx > 420 ? -40 : sx + dt * 14; sch.setAttribute('transform', `translate(${sx.toFixed(1)} ${(232 + 2 * Math.sin(t * 2)).toFixed(1)}) scale(0.9)`); });
+  sch.setAttribute('transform', 'translate(200 232) scale(0.9)');
 }
 const ROAD_ALL = [];
 
@@ -2374,7 +2373,7 @@ const ALLCOURSE = [
           const glanz = sv('path', { d: kpath(KARTE.med), fill: '#7ab0ff', opacity: 0 }); s.append(glanz);
           kartenPunkt(s, 12.5, 41.9, 'Roma');
           loop(ctx, t => glanz.setAttribute('opacity', (0.12 + 0.1 * Math.sin(t * 1.6)).toFixed(2)));
-          tap(glanz, () => ctx.cap('Rund um dieses Meer lagen am Ende alle Provinzen Roms.'), 'Mittelmeer');
+          tap(glanz, () => ctx.cap('Am Ende gehörten alle Küsten dieses Meeres zum Römischen Reich.'), 'Mittelmeer');
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'unser Meer', ok: 1 }, { t: 'das neue Meer', fb: '„neu“ hieße ' + LA('novum') + '.' }, { t: 'das Meer in der Mitte', fb: 'So heißt es auf Deutsch: Mittel-Meer. Die Römer sagten etwas anderes.' }],
@@ -2427,8 +2426,8 @@ const ALLCOURSE = [
           [[241, 'Sicilia'], [30, 'Aegyptus']].forEach(([j, n]) => { s.append(sv('circle', { cx: X(j), cy: 70, r: 6, fill: '#ff6f9f' })); tx(s, X(j), 50, n, 'sm').setAttribute('style', 'font:italic 700 12px var(--f-body)'); });
           tx(s, 30, 118, '← v. Chr.: Die Zahlen werden nach rechts kleiner', 'dim sm', 'start');
           const m = sv('path', { d: 'M0 0L-7 -12H7Z', fill: '#ffc52e' }); s.append(m); const lab = tx(s, 0, 32, '', 'y sm');
-          const set = v => { m.setAttribute('transform', `translate(${X(v).toFixed(1)} 64)`); lab.setAttribute('x', X(v).toFixed(1)); lab.textContent = `${v} v. Chr.`; };
-          slider(ctx, { label: 'Jahr', min: 0, max: 260, step: 1, value: 241, fmt: v => `${v} v. Chr.`, on: set }); set(241);
+          const set = v => { m.setAttribute('transform', `translate(${X(v).toFixed(1)} 64)`); lab.setAttribute('x', clamp(X(v), 38, 384).toFixed(1)); lab.textContent = `${v} v. Chr.`; };
+          slider(ctx, { label: 'Jahr', min: 1, max: 260, step: 1, value: 241, fmt: v => `${v} v. Chr.`, on: set }); set(241);
           return s;
         },
         ui: Task.num({ sym: 'Jahre', post: '', v: 211, tol: 0, nopm: true, diag: v => v === 271 ? 'Vor Christus zählt man rückwärts: Hier wird nicht addiert.' : null,
@@ -2493,19 +2492,19 @@ const ALLCOURSE = [
         },
         ui: Task.match({
           pairs: [['der Leuchtturm', 'Alexandria'], ['der Koloss', 'Rhodos'], ['das Grabmal des Mausolos', 'Halikarnassos'], ['der Tempel der Artemis', 'Ephesos'], ['die Statue des Zeus', 'Olympia']],
-          ok: 'Dazu kommen die Pyramiden in Ägypten und die Hängenden Gärten von Babylon. Fünf der sieben Wunder standen in griechischen Städten.' })
+          ok: 'Dazu kommen die Pyramiden in Ägypten und die Hängenden Gärten von Babylon. Fünf der sieben Wunder standen in der griechischen Welt.' })
       },
       { id: 'b2', pts: 2,
         q: 'Der Leuchtturm stand auf der Insel Pharos vor Alexandria. Was bedeuten deshalb italienisch „faro“ und französisch „phare“?',
         how: 'Lass es Nacht werden.',
         scene: ctx => {
-          const s = board(ctx, 420, 200, 'Ein Leuchtturm auf einer Insel; wird es dunkel, kreist sein Lichtstrahl über das Meer');
+          const s = board(ctx, 420, 200, 'Ein Leuchtturm auf einer Insel; wird es dunkel, leuchtet sein Feuer weit über das Meer');
           const himmel = sv('rect', { x: 0, y: 0, width: 420, height: 200, fill: '#5a8ad0' }); s.append(himmel);
           const sterne = sv('g', { opacity: 0 }); for (let i = 0; i < 20; i++) sterne.append(sv('circle', { cx: (i * 83) % 420, cy: (i * 37) % 90, r: 1.2, fill: '#fff' })); s.append(sterne);
           s.append(sv('rect', { x: 0, y: 160, width: 420, height: 40, fill: '#14306a' }), sv('path', { d: 'M220 162Q270 140 360 150L380 162Z', fill: '#6a6450' }));
           const ph = pharos(s, 300, 156, 0.9); wellen(ctx, s, 0, 170, 420, 3);
-          let nacht = 0; loop(ctx, t => { if (nacht > 0.5) ph.strahl(t * 1.1); else ph.strahl(Math.PI / 2); });
-          const set = v => { nacht = v / 4; himmel.setAttribute('fill', `rgb(${Math.round(90 - 78 * nacht)},${Math.round(138 - 120 * nacht)},${Math.round(208 - 150 * nacht)})`); sterne.setAttribute('opacity', nacht.toFixed(2)); if (REDUCED) ph.strahl(nacht > 0.5 ? 0.3 : Math.PI / 2); };
+          let nacht = 0; loop(ctx, t => ph.leuchte(t, nacht));
+          const set = v => { nacht = v / 4; himmel.setAttribute('fill', `rgb(${Math.round(90 - 78 * nacht)},${Math.round(138 - 120 * nacht)},${Math.round(208 - 150 * nacht)})`); sterne.setAttribute('opacity', nacht.toFixed(2)); if (REDUCED) ph.leuchte(0, nacht); };
           slider(ctx, { label: 'Tageszeit', min: 0, max: 4, step: 1, value: 0, fmt: v => ['Mittag', 'Nachmittag', 'Abend', 'Dämmerung', 'Nacht'][v], on: set }); set(0);
           return s;
         },
@@ -2651,8 +2650,8 @@ const ALLCOURSE = [
           const s = board(ctx, 420, 110, 'Ein Schiff fährt nachts über das Meer auf einen fernen Leuchtturm zu');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 110, fill: '#0a1126' })); sky(ctx, s, 14, 0, 0, 420, 60, 3); s.append(sv('rect', { x: 0, y: 80, width: 420, height: 30, fill: '#12285a' }));
           const ph = pharos(s, 370, 82, 0.45); const sch = schiff(s, 0.5); wellen(ctx, s, 0, 88, 420, 2);
-          loop(ctx, t => { ph.strahl(t); sch.setAttribute('transform', `translate(${(60 + 20 * Math.sin(t * 0.3)).toFixed(1)} ${(88 + 1.5 * Math.sin(t * 2)).toFixed(1)}) scale(0.5)`); });
-          sch.setAttribute('transform', 'translate(60 88) scale(0.5)'); if (REDUCED) ph.strahl(0.3);
+          loop(ctx, t => { ph.leuchte(t); sch.setAttribute('transform', `translate(${(60 + 20 * Math.sin(t * 0.3)).toFixed(1)} ${(88 + 1.5 * Math.sin(t * 2)).toFixed(1)}) scale(0.5)`); });
+          sch.setAttribute('transform', 'translate(60 88) scale(0.5)');
           laText(ctx, ['Mercator navem in portu Ostiae parat.', 'Multos dies navigat; spes eius magna est.', 'Tandem pharum Alexandriae videt: res mira!', 'Turris alta noctu ignem ostendit, et nautae portum inveniunt.'],
             { mercator: 'der Kaufmann', navem: 'das Schiff (Akk.)', in: 'in', portu: 'dem Hafen (Abl.)', ostiae: 'von Ostia', parat: 'er macht bereit', multos: 'viele', dies: 'Tage (Akk. Pl.)', navigat: 'er segelt', spes: 'die Hoffnung', eius: 'seine', magna: 'groß', est: 'ist', tandem: 'endlich', pharum: 'den Leuchtturm (Akk.)', alexandriae: 'von Alexandria', videt: 'er sieht', res: 'eine Sache', mira: 'wunderbar', turris: 'der Turm', alta: 'hoch', noctu: 'nachts', ignem: 'ein Feuer (Akk.)', ostendit: 'er zeigt', et: 'und', nautae: 'die Seeleute', portum: 'den Hafen (Akk.)', inveniunt: 'sie finden' });
           return s;

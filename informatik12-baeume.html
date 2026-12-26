@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2540,7 +2541,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3675,7 +3676,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3776,7 +3777,7 @@ const COURSE = [
       },
       {
         id: 'b3', pts: 2,
-        q: 'Ausgeglichen oder entartet? Ein Baum mit sieben Knoten sieht so aus. Wie nennt man ihn?',
+        q: 'Ausgeglichen oder entartet? Ein Baum mit vier Knoten sieht so aus. Wie nennt man ihn?',
         scene: ctx => baumBild(ctx, [1, null, [2, null, [3, null, [4, null, null]]]], 190, 'Ein Baum, in dem jeder Knoten nur einen rechten Nachfolger hat', { dy: 44 }),
         ui: Task.mc({ opts: [{ t: 'Entartet: Er gleicht einer Liste', ok: true }, { t: 'Vollständig bis zur letzten Ebene', fb: 'Vollständig hieße: Auf jeder Ebene sind alle Plätze besetzt.' }, { t: 'Ausgeglichen auf beiden Seiten', fb: 'Wie viele Nachfolger hat jeder Knoten hier?' }],
           ok: 'Jeder Knoten hat nur einen Nachfolger. Suchen dauert dann so lange wie in einer Liste.' })
@@ -3789,18 +3790,18 @@ const COURSE = [
         id: 'o1', pts: 1, ein: 1,
         q: 'Im echten Leben: Ich denke mir eine Zahl von 1 bis 100. Du darfst raten, ich sage „größer“ oder „kleiner“. Wie viele Versuche brauchst du höchstens, wenn du klug rätst?',
         scene: ctx => { const s = board(ctx, 420, 70, 'Ein Zahlenstrahl von 1 bis 100, halbiert'); line(s, 20, 40, 400, 40, 'w', 2); [[20, '1'], [210, '50'], [400, '100']].forEach(([x, t]) => tx(s, x, 62, t, 'dim sm')); box(s, 205, 28, 10, 24, 'fill-y', 2); return s; },
-        ui: Task.num({ v: 7, sym: 'Versuche', nopm: true, ph: '?', ok: 'Jede Antwort halbiert den Rest: 100, 50, 25, 13, 7, 4, 2, 1. Nach höchstens 7 Versuchen ist die Zahl gefunden. Ein geordneter Baum nutzt dieselbe Idee.' })
+        ui: Task.num({ v: 7, sym: 'Versuche', nopm: true, ph: '?', ok: 'Mit jeder Antwort bleibt höchstens die Hälfte übrig: 100, 50, 25, 12, 6, 3, 1. Spätestens der 7. Versuch trifft die Zahl. Ein geordneter Baum nutzt dieselbe Idee.' })
       },
       {
         id: 'o1b', pts: 1,
         q: 'Beispiel: Die Zahlen 50, 30, 70, 20, 40, 60, 80 werden nacheinander eingefügt, dann wird 60 gesucht. Tippe dich durch.',
         scene: ctx => { const s = board(ctx, 420, 180, 'Ein geordneter Binärbaum entsteht Zahl für Zahl'); const T = OB.baum(s, B1, { y: 26, dy: 50 }); const V = [50, 30, 70, 20, 40, 60, 80];
           const zeigeBis = n => V.forEach((v, i) => { const k = T.K[v]; k.c.style.opacity = i < n ? 1 : 0; k.t.style.opacity = i < n ? 1 : 0; });
-          const kanten = [...s.querySelectorAll('line')]; const kz = n => kanten.forEach((l, i) => { l.style.opacity = n > 1 ? 1 : 0; });
+          const kanten = [...s.querySelectorAll('line')]; const kz = n => kanten.forEach((l, i) => { l.style.opacity = V.indexOf([30, 20, 40, 70, 60, 80][i]) < n ? 1 : 0; }); /* Kante erst mit ihrem unteren Knoten */
           zeigTeile(ctx, [
             { tu: () => { zeigeBis(1); kz(1); }, t: '50 ist die erste Zahl und wird die Wurzel.' },
             { tu: () => { zeigeBis(3); kz(3); }, t: '30 < 50: nach links. 70 > 50: nach rechts.' },
-            { tu: () => { zeigeBis(7); }, t: '20: kleiner als 50, kleiner als 30, also links von 30. Genauso finden 40, 60 und 80 ihren Platz.' },
+            { tu: () => { zeigeBis(7); kz(7); }, t: '20: kleiner als 50, kleiner als 30, also links von 30. Genauso finden 40, 60 und 80 ihren Platz.' },
             { tu: () => { T.alle(); T.farbe(50, 'fill-y'); }, t: 'Suche nach 60: Vergleich mit der Wurzel 50. 60 ist größer, also rechts weiter.' },
             { tu: () => T.farbe(70, 'fill-y'), t: '60 < 70: links weiter.' },
             { tu: () => T.farbe(60, 'fill-g'), t: 'Gefunden nach 3 Vergleichen, ohne die anderen vier Knoten anzusehen.' }],

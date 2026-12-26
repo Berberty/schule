@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2537,7 +2538,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3975,7 +3976,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -4196,15 +4197,15 @@ const COURSE = [
         scene: ctx => { const s = board(ctx, 420, 168, 'Ein Bergfoto aus dem Netz, seine Lizenz, die Folie mit kurzer Quelle und die Quellenfolie');
           const P = (g, x, y, w) => { GZ.put(g, GZ.foto(x, y, w, w * .64, 0, { rand: 4 })); };
           const g1 = zg(s); P(g1, 12, 12, 110); tx(g1, 67, 96, 'Foto aus dem Netz', 'dim sm');
-          const g2 = zg(s); box(g2, 10, 106, 116, 50, 'tile on', 6); tx(g2, 68, 126, 'freie Lizenz,', 'g sm'); tx(g2, 68, 144, 'Name nennen', 'g sm');
+          const g2 = zg(s); box(g2, 10, 106, 116, 50, 'tile on', 6); tx(g2, 68, 126, 'freie Lizenz', 'g sm'); tx(g2, 68, 144, 'CC BY 4.0', 'g sm');
           const g3 = zg(s); box(g3, 140, 12, 130, 92, 'tile on', 6); P(g3, 160, 20, 90); tx(g3, 205, 94, 'Foto: Anna Berg', 'y sm');
-          const g4 = zg(s); box(g4, 140, 112, 272, 52, 'tile on', 6); tx(g4, 152, 130, 'Quellen: Foto: Anna Berg, „Gipfel“,', 'sm', 'start'); tx(g4, 152, 150, 'bilder.example.org, abgerufen am 7.12.2026', 'sm', 'start');
+          const g4 = zg(s); box(g4, 140, 112, 272, 52, 'tile on', 6); tx(g4, 152, 130, 'Quellen: Foto: Anna Berg, „Gipfel“, CC BY 4.0,', 'sm', 'start'); tx(g4, 152, 150, 'bilder.example.org, abgerufen am 7.12.2026', 'sm', 'start');
           const g5 = zg(s); g5.append(sv('circle', { cx: 112, cy: 22, r: 12, fill: '#ff8a80' })); tx(g5, 112, 27, '?', 'ink');
           zeigTeile(ctx, [
             { zeige: [g1, g5], t: 'Du findest im Netz ein Foto von einem Berg. Erst prüfst du: Wer hat es gemacht, und darf ich es zeigen?' },
-            { weg: [g5], zeige: [g2], t: 'Neben dem Foto steht: freie Lizenz, der Name des Urhebers muss genannt werden. Dann darfst du es zeigen.' },
+            { weg: [g5], zeige: [g2], t: 'Neben dem Foto steht die freie Lizenz CC BY 4.0: Du darfst es zeigen, wenn du Urheber und Lizenz nennst.' },
             { zeige: [g3], t: 'Auf deiner Folie steht direkt unter dem Foto kurz, von wem es stammt.' },
-            { zeige: [g4], t: 'Auf der letzten Folie steht die vollständige Angabe: Urheber, Titel, Internetadresse und Abrufdatum.' }]);
+            { zeige: [g4], t: 'Auf der letzten Folie steht die vollständige Angabe: Urheber, Titel, Lizenz, Internetadresse und Abrufdatum.' }]);
           return s; },
         ui: Task.zeig({ ok: 'Fremde Bilder nur mit Erlaubnis, etwa einer <b>freien Lizenz</b>. Dazu gehört die <b>Quelle</b>: kurz beim Bild, vollständig am Schluss.' })
       },
@@ -4223,12 +4224,12 @@ const COURSE = [
         id: 'q2', pts: 2,
         q: 'Was gehört zu einer vollständigen Quellenangabe für ein Bild aus dem Netz?',
         scene: ctx => { const s = board(ctx, 420, 110, 'Muster einer Quellenangabe, die sich Zeile für Zeile schreibt'); box(s, 10, 12, 400, 84, 'tile on', 8);
-          const L = ['Bild: Name des Urhebers, Titel,', 'Internetadresse, abgerufen am …'], T = L.map((t, i) => tx(s, 24, 42 + i * 28, '', '', 'start')); let li = 0, ci = 0;
+          const L = ['Bild: Name des Urhebers, Titel, Lizenz,', 'Internetadresse, abgerufen am …'], T = L.map((t, i) => tx(s, 24, 42 + i * 28, '', '', 'start')); let li = 0, ci = 0;
           const typ = () => { if (!s.isConnected) return; if (li >= L.length) { gxLater(ctx, () => { T.forEach(t => t.textContent = ''); li = 0; ci = 0; typ(); }, 3500); return; } T[li].textContent = L[li].slice(0, ++ci); if (ci >= L[li].length) { li++; ci = 0; } gxLater(ctx, typ, 45); };
           typ(); return s; },
         ui: Task.classify({ cats: ['gehört dazu', 'nicht nötig'],
           items: [{ t: 'Name des Urhebers', a: 0 }, { t: 'Die genaue Internetadresse', a: 0 }, { t: 'Das Datum, an dem du die Seite aufgerufen hast', a: 0 }, { t: 'Wie lange du gesucht hast', a: 1 }],
-          ok: 'Mit Urheber, Titel, Adresse und Abrufdatum kann jeder die Quelle wiederfinden. Seiten im Netz ändern sich, darum zählt das Datum.' })
+          ok: 'Urheber, Titel, Adresse und Abrufdatum führen zur Quelle. Das Datum zählt, weil sich Seiten ändern, und bei freier Lizenz gehört auch die Lizenz dazu.' })
       },
       {
         id: 'q3', pts: 2,

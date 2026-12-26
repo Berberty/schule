@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2392,7 +2393,10 @@ function pyStage(ctx, src, opt = {}) {
   const W = 420, objsAll = r.steps.reduce((m, s) => Math.max(m, s.objs.length), 0), outMax = Math.max(1, r.out.length + (r.err ? 1 : 0));
   const varsMax = r.steps.reduce((m, s) => Math.max(m, Object.keys(s.g).length), 0);
   const attrsMax = r.steps.reduce((m, s) => Math.max(m, ...s.objs.map(o => Object.keys(o.a).length), 0), 0);
-  const rowH = 22, cardH = 26 + attrsMax * rowH, cols = objsAll > 2 ? 2 : 1, breit = cols === 1 && r.steps.some(s => s.objs.some(o => Object.entries(o.a).some(([k, v]) => { const p = pyVal(v, s.objs); return !p.ref && k.length + p.t.length > 21; }))), objX = cols === 2 || breit ? 150 : 206, cardW = cols === 2 ? 128 : breit ? 254 : 190, cardsH = Math.ceil(objsAll / cols) * (cardH + 10);
+  /* Referenzen in Attributen (1) und in Feldern eines Objekts (2): Dann stehen die Objekte untereinander, rechts bleibt Platz für die Pfeile */
+  const istRef = x => !!x && typeof x === 'object' && 'ref' in x, refs = v => istRef(v) ? [v.ref] : v && v.list ? v.list.filter(istRef).map(x => x.ref) : [];
+  const verw = r.steps.reduce((m, s) => Math.max(m, ...s.objs.map(o => Math.max(0, ...Object.values(o.a).map(v => istRef(v) ? 1 : refs(v).length ? 2 : 0))), 0), 0);
+  const rowH = 22, cardH = 26 + attrsMax * rowH, cols = objsAll > 2 && !verw ? 2 : 1, breit = cols === 1 && (verw === 2 || r.steps.some(s => s.objs.some(o => Object.entries(o.a).some(([k, v]) => { const p = pyVal(v, s.objs); return !p.ref && k.length + p.t.length > 21; })))), objX = cols === 2 || breit ? 150 : 206, cardW = cols === 2 ? 128 : breit ? (verw ? 240 : 254) : 190, cardsH = Math.ceil(objsAll / cols) * (cardH + 10);
   const memH = opt.mem === false ? 0 : Math.max(varsMax * 30 + (opt.types ? varsMax * 12 : 0), cardsH) + 46;
   const H = memH + 30 + outMax * 18 + 10;
   const s = board(ctx, W, H, 'Speicher und Ausgabe des Programms');
@@ -2403,9 +2407,12 @@ function pyStage(ctx, src, opt = {}) {
   s.append(sv('line', { x1: 10, y1: memH + 4, x2: W - 10, y2: memH + 4, stroke: GX.grid, 'stroke-width': 1 })); lab(14, memH + 20, 'AUSGABE');
   const G = sv('g'); s.append(G); const O = sv('g'); s.append(O);
   let prev = null;
+  /* Pfeile, die in einem Attribut oder in einem Feldelement beginnen: Mitte jedes ● im Text, Punkt darüber, Weg, Spitze */
+  const punkte = t => { const z = t.textContent, X = []; for (let i = z.indexOf('●'); i >= 0; i = z.indexOf('●', i + 1)) { try { X.push((t.getStartPositionOfChar(i).x + t.getEndPositionOfChar(i).x) / 2); } catch (e) {} } return X; };
+  const pfeil = (g, x, y, d, sp) => g.append(sv('path', { d, fill: 'none', stroke: PYC.arrow, 'stroke-width': 1.8 }), sv('path', { d: sp, fill: PYC.arrow }), sv('circle', { cx: x, cy: y, r: 4, fill: PYC.arrow }));
   const draw = (st, anim) => {
     G.innerHTML = ''; O.innerHTML = '';
-    const pos = {};
+    const pos = {}, von = [];
     if (memH) {
       st.objs.forEach((o, i) => { const cx = objX + (i % cols) * (cardW + 8), cy = 28 + Math.floor(i / cols) * (cardH + 10); pos[o.id] = [cx, cy];
         const g = sv('g'); const isNew = anim && prev && !prev.objs.some(q => q.id === o.id);
@@ -2415,8 +2422,12 @@ function pyStage(ctx, src, opt = {}) {
           const old = prev && prev.objs.find(q => q.id === o.id); const ch = anim && old && JSON.stringify(old.a[k]) !== JSON.stringify(v);
           if (ch) g.append(sv('rect', { class: 'py-flash', x: cx + 3, y: y + 1, width: cardW - 6, height: rowH - 2, rx: 4, fill: PYC.flash }));
           const t = sv('text', { x: cx + 10, y: y + 15, style: `font:500 12px ${MONO}`, fill: PYC.txt }); t.textContent = k; g.append(t);
-          const t2 = sv('text', { x: cx + cardW - 10, y: y + 15, 'text-anchor': 'end', style: `font:700 12px ${MONO}`, fill: PYC.val }); t2.textContent = pv.ref ? '●' : pv.t; g.append(t2); });
+          const t2 = sv('text', { x: cx + cardW - 10, y: y + 15, 'text-anchor': 'end', style: `font:700 12px ${MONO}`, fill: PYC.val }); t2.textContent = pv.ref ? '●' : pv.t; g.append(t2); if (refs(v).length) von.push([t2, v, cy, y + 11]); });
         if (isNew) g.setAttribute('class', 'py-new'); O.append(g); [...g.querySelectorAll('text[text-anchor=end]')].forEach(t => pySchmal(t, cardW - 26 - t.previousElementSibling.getComputedTextLength())); });
+      von.forEach(([t, v, cy, y]) => { const X = punkte(t), R = objX + cardW, L = R + 12; refs(v).forEach((id, i) => { const p = pos[id], x = X[i]; if (!p || x == null) return;
+        if (v.list && p[1] === cy + cardH + 10) { pfeil(O, x, y, `M${x} ${y}V${p[1] - 5}`, `M${x} ${p[1] + 1}l-4 -7h8z`); return; }
+        const h = v.list ? cy + cardH + 5 : y, ty = p[1] + 11, s1 = ty > h ? 5 : -5;
+        pfeil(O, x, y, (v.list ? `M${x} ${y}V${h - 5}Q${x} ${h} ${x + 5} ${h}` : `M${x} ${y}`) + `H${L - 5}Q${L} ${h} ${L} ${h + s1}V${ty - s1}Q${L} ${ty} ${L - 5} ${ty}H${R + 6}`, `M${R + 1} ${ty}l7 -4v8z`); }); });
       Object.entries(st.g).forEach(([k, v], i) => { const y = 28 + i * (30 + (opt.types ? 12 : 0)); const pv = pyVal(v, st.objs);
         const ch = anim && prev && JSON.stringify(prev.g[k]) !== JSON.stringify(v);
         const g = sv('g'); if (anim && prev && !(k in prev.g)) g.setAttribute('class', 'py-new');
@@ -2426,6 +2437,8 @@ function pyStage(ctx, src, opt = {}) {
         if (pv.ref) { const p = pos[pv.ref]; g.append(sv('circle', { cx: 122, cy: y + 12, r: 4, fill: PYC.arrow }));
           if (p) { const tx = p[0] - 2, ty = p[1] + 11; g.append(sv('path', { d: `M126 ${y + 12}C${(126 + tx) / 2} ${y + 12} ${(126 + tx) / 2} ${ty} ${tx} ${ty}`, fill: 'none', stroke: PYC.arrow, 'stroke-width': 1.8 }), sv('path', { d: `M${tx} ${ty}l-7 -4v8z`, fill: PYC.arrow })); } }
         else { const t = sv('text', { x: vW + 4, y: y + 16, 'text-anchor': 'end', style: `font:700 12px ${MONO}`, fill: ch ? GX.ink : PYC.val }); t.textContent = pv.t.length > vMax ? pv.t.slice(0, vMax - 1) + '…' : pv.t; g.append(t); G.append(g); pyPasst(n, t, pv.t, vW - 22);
+          if (v && v.list && refs(v).length) { const X = punkte(t); refs(v).forEach((id, j) => { const p = pos[id], x = X[j]; if (!p || x == null) return; const tx = p[0] - 2, ty = p[1] + 11, a = ty > y + 12 ? 1 : -1, h = y + 12 + a * 15;
+            pfeil(g, x, y + 12, `M${x} ${y + 12}V${h - a * 5}Q${x} ${h} ${x + 5} ${h}H138C${(138 + tx) / 2} ${h} ${(138 + tx) / 2} ${ty} ${tx} ${ty}`, `M${tx} ${ty}l-7 -4v8z`); }); }
           if (opt.types) { const ty = sv('text', { x: vW + 4, y: y + 36, 'text-anchor': 'end', style: `font:700 11px var(--f-display,sans-serif);letter-spacing:.1em`, fill: '#8fb8ff' }); ty.textContent = pv.ty; g.append(ty); } }
         G.append(g); });
     }
@@ -2538,7 +2551,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3554,7 +3567,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3649,7 +3662,7 @@ function HERO(host) {
 const ROAD = [
   ['I', 'Felder', s => { [0, 1, 2, 3].forEach(i => { box(s, 30 + i * 36, 34, 36, 32, 'tile', 0); tx(s, 48 + i * 36, 86, String(i), 'dim sm'); }); }],
   ['II', 'Referenzen', s => { rnode(s, 50, 56, 70, 'a', 'b'); rnode(s, 150, 56, 70, 'b', 'b'); arrow(s, 86, 56, 112, 56, 'y'); }],
-  ['III', 'Kapselung', s => { box(s, 50, 30, 100, 54, 'tile on', 10); tx(s, 100, 62, '__stand', 'y sm'); }],
+  ['III', 'Kapselung', s => { box(s, PJ(50, 34), 30, PJ(100, 132), 54, 'tile on', 10); tx(s, 100, 62, PJ('__stand', 'private int stand'), 'y sm'); }],
   ['IV', 'Polymorphismus', s => { rnode(s, 100, 26, 80, 'Tier', 'y'); rnode(s, 50, 92, 70, 'Hund'); rnode(s, 150, 92, 70, 'Katze'); arrow(s, 58, 74, 88, 44, 'w', 8); arrow(s, 142, 74, 112, 44, 'w', 8); }]];
 
 const COURSE = [
@@ -3692,8 +3705,8 @@ const COURSE = [
         q: 'Was passiert bei der Anweisung w[5] = 3 ?',
         scene: ctx => { const s = (ctx => arr(ctx, [4, 7, 1, 9, 5], { name: 'w' }))(ctx); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: PJ('Python meldet einen Fehler: Den Index 5 gibt es nicht.', 'Java meldet einen Fehler: Den Index 5 gibt es nicht.'), ok: true }, { t: PJ('Die Liste wird automatisch länger.', 'Das Feld wird automatisch länger.'), fb: 'Von selbst passiert das nicht. Bis zu welchem Index gibt es Plätze?' }, { t: 'Der Wert landet in w[4].', fb: 'Der Computer rät nicht. Welche Indizes gibt es in w?' }],
-          ok: PJ('Eine Liste der Länge 5 hat die Indizes 0 bis 4. Länger wird sie nur mit append.', 'Ein Feld der Länge 5 hat die Indizes 0 bis 4. Seine Länge steht fest, sobald es erzeugt ist.') }),
-        done: ctx => { const s = ctx.s; ovTrace(ctx, s, 5, 56, [[3, 'i = 3'], [4, 'i = 4'], [5, 'w[5] gibt es nicht', '#ff8a80']], { end: () => { const g = sv('g', { class: 'ovshake' }); box(g, 14, 2, 112, 22, 'fill-r', 11); tx(g, 70, 17, 'IndexError', 'ink sm'); s.append(g); } }); }
+          ok: PJ('Eine Liste der Länge 5 hat die Indizes 0 bis 4. Eine Zuweisung macht sie nicht länger, dafür gibt es Befehle wie append.', 'Ein Feld der Länge 5 hat die Indizes 0 bis 4. Seine Länge steht fest, sobald es erzeugt ist.') }),
+        done: ctx => { const s = ctx.s; ovTrace(ctx, s, 5, 56, [[3, 'i = 3'], [4, 'i = 4'], [5, 'w[5] gibt es nicht', '#ff8a80']], { end: () => { const g = sv('g', { class: 'ovshake' }); box(g, 14, 2, 112, 22, 'fill-r', 11); tx(g, 70, 17, PJ('IndexError', 'Fehler: Index 5'), 'ink sm'); s.append(g); } }); }
       },
       {
         id: 'f4', pts: 2,
@@ -3749,8 +3762,8 @@ const COURSE = [
         q: PJ('Die Funktion sucht einen Namen und gibt seinen Index zurück. Was liefert suche("Eva")?', 'Die Methode sucht einen Namen und gibt seinen Index zurück. Texte vergleicht Java mit equals. Was liefert suche("Eva")?'),
         scene: ctx => { const s = (ctx => { code(ctx, PJ(['def suche(n):', '    for i in range(len(m)):', '        if m[i] == n:', '            return i', '    return -1'], ['int suche(String n) {', '    for (int i = 0; i < m.length; i++) {', '        if (n.equals(m[i])) {', '            return i;', '        }', '    }', '    return -1;', '}']), { lh: PJ(19, 15), fs: PJ(13, 12), label: PRGL }); return arr(ctx, ['Ida', 'Tom', NN, 'Ali', NN], { name: 'm' }); })(ctx); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: CODE('-1'), ok: true }, { t: CODE('0'), fb: 'Index 0 gehört Ida. Eva kommt gar nicht vor.' }, { t: CODE(NN), fb: 'Lies die letzte Zeile: Was wird zurückgegeben, wenn niemand gefunden wurde?' }],
-          ok: 'Eva steht nicht im Feld. Die Schleife endet ohne Treffer, und -1 meldet „nicht gefunden“, denn -1 ist nie ein gültiger Index.' }),
-        done: ctx => ovTrace(ctx, ctx.s, 5, 56, [[0, 'Ida == Eva? nein'], [1, 'Tom == Eva? nein'], [2, NN + ' == Eva? nein'], [3, 'Ali == Eva? nein'], [4, 'None == Eva? nein → -1']], { dt: 750 })
+          ok: PJ('Eva steht nicht im Feld. Die Schleife endet ohne Treffer, und -1 meldet „nicht gefunden“, denn jeder Treffer hätte einen Index ab 0.', 'Eva steht nicht im Feld. Die Schleife endet ohne Treffer, und -1 meldet „nicht gefunden“, denn -1 ist nie ein gültiger Index.') }),
+        done: ctx => ovTrace(ctx, ctx.s, 5, 56, [[0, 'Ida == Eva? nein'], [1, 'Tom == Eva? nein'], [2, NN + ' == Eva? nein'], [3, 'Ali == Eva? nein'], [4, NN + ' == Eva? nein → -1']], { dt: 750 })
       }
     ]
   },
@@ -3829,11 +3842,11 @@ const COURSE = [
       {
         id: 'g2', pts: 2,
         q: 'Wie viele Fahrrad-Objekte gibt es nach dieser Anweisung?',
-        scene: ctx => { const s = (ctx => { code(ctx, PJ(['raeder = [None] * 10'], ['Fahrrad[] raeder = new Fahrrad[10];']), { label: PRGL }); return arr(ctx, [NN, NN, NN, NN, NN], { name: 'raeder', u: 62, label: 'Feld mit zehn leeren Plätzen, die ersten fünf gezeigt' }); })(ctx); ctx.s = s; return s; },
+        scene: ctx => { const s = (ctx => { code(ctx, PJ(['raeder = [None] * 10'], ['Fahrrad[] raeder = new Fahrrad[10];']), { label: PRGL }); const s = arr(ctx, [NN, NN, NN, NN, NN], { name: 'raeder', u: 48, label: 'Feld mit zehn leeren Plätzen, die ersten fünf gezeigt' }); tx(s, 346, 52, '…'); s.querySelectorAll('text').forEach(t => { if (t.textContent === 'Index') t.textContent = '… bis Index 9'; }); return s; })(ctx); ctx.s = s; return s; },
         ui: Task.num({ v: 0, sym: 'Objekte', nopm: true, ph: '?',
           diag: v => v === 10 ? PJ('[None] * 10 erzeugt nur die Liste mit zehn leeren Plätzen, nicht die Fahrräder.', 'new Fahrrad[10] erzeugt nur das Feld mit zehn leeren Plätzen, nicht die Fahrräder.') : null,
           ok: PJ('Es entsteht nur eine Liste mit 10 leeren Plätzen, jeder enthält None. Jedes Fahrrad muss einzeln mit Fahrrad() erzeugt werden.', 'Es entsteht nur ein Feld mit 10 leeren Plätzen, jeder enthält null. Jedes Fahrrad muss einzeln mit new Fahrrad() erzeugt werden.') }),
-        done: ctx => { const s = ctx.s; for (let i = 0; i < 5; i++) { const t = ovCell(s, 5, 62, i); if (t) { t.style.transition = 'opacity .5s'; gxLater(ctx, () => t.style.opacity = .25, 150 + i * 150); } } gxLater(ctx, () => { const t = tx(s, 210, 16, 'noch kein einziges Fahrrad', 'y sm'); t.classList.add('ovpop'); }, 1000); }
+        done: ctx => { const s = ctx.s; for (let i = 0; i < 5; i++) { const t = ovCell(s, 5, 48, i); if (t) { t.style.transition = 'opacity .5s'; gxLater(ctx, () => t.style.opacity = .25, 150 + i * 150); } } gxLater(ctx, () => { const t = tx(s, 210, 16, 'noch kein einziges Fahrrad', 'y sm'); t.classList.add('ovpop'); }, 1000); }
       },
       {
         id: 'g3', pts: 2,
@@ -3850,7 +3863,7 @@ const COURSE = [
         ui: Task.slots({ html: CODE('m[[[0]]] = [[1]]' + PJ('', ';')), sym: false,
           chips: [C2('1'), C2('2'), C2(NN), C2('0')], want: [['1'], [NN]],
           ok: PJ('m[1] = None löscht die Referenz. Der Platz ist wieder frei für einfuegen, die anderen Mitglieder behalten ihren Index.', 'm[1] = null löscht die Referenz. Der Platz ist wieder frei für einfuegen, die anderen Mitglieder behalten ihren Index.') }),
-        done: ctx => { const t = ovCell(ctx.s, 5, 56, 1); if (t) { t.textContent = NN; t.setAttribute('class', 't dim'); t.classList.add('ovpop'); } ovTrace(ctx, ctx.s, 5, 56, [[1, 'm[1] = None']]); }
+        done: ctx => { const t = ovCell(ctx.s, 5, 56, 1); if (t) { t.textContent = NN; t.setAttribute('class', 't dim'); t.classList.add('ovpop'); } ovTrace(ctx, ctx.s, 5, 56, [[1, 'm[1] = ' + NN]]); }
       }
     ]
   },

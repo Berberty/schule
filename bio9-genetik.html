@@ -2661,27 +2661,28 @@ class DnaModel {
     const g = this.g, cx = 122, A = 64, y0 = 30, dy = 19, n = this.seq.length; g.innerHTML = '';
     const th = y => this.tw * ((y - y0) / dy) * 0.62 + this.rot;
     const xs = (y, s) => cx + s * A * Math.cos(th(y));
-    const back = [], front = [];
+    const mid = [];
     this.seq.forEach((b, i) => {
-      const y = y0 + 8 + i * dy, x1 = xs(y, 1), x2 = xs(y, -1), xm = (x1 + x2) / 2, z = Math.sin(th(y));
-      const gr = sv('g', { style: `opacity:${(0.55 + 0.45 * (1 - Math.abs(z) * (z < 0 ? 1 : 0))).toFixed(2)}` });
+      const y = y0 + 8 + i * dy, x1 = xs(y, 1), x2 = xs(y, -1), xm = (x1 + x2) / 2, gr = sv('g');
       const bal = (a, c, f) => sv('rect', { x: Math.min(a, c).toFixed(1), y: y - 6.5, width: Math.abs(a - c).toFixed(1), height: 13, rx: 2.4, style: `fill:${walze(this.svg, f)};stroke:#0d1630;stroke-width:.7` }); gr.append(bal(x1, xm, BASE[b]), bal(xm, x2, BASE[PAIR[b]]));
       if (Math.abs(x1 - x2) > 50) gr.append(tlab((x1 + xm) / 2, y + 4, b, 'bt'), tlab((x2 + xm) / 2, y + 4, PAIR[b], 'bt'));
-      (z < 0 ? back : front).push(gr);
+      mid.push(gr);
     });
-    const strand = s => { let d = ''; for (let y = y0; y <= y0 + n * dy + 10; y += 3) d += (d ? 'L' : 'M') + xs(y, s).toFixed(1) + ' ' + y; const q = sv('g'); q.append(ml(d, '#3a4a70', 7), ml(d, '#b9c6e4', 5), ml(d, '#ffffff', 1.4, 'opacity:.7')); for (let i = 0; i <= n; i++) { const y = y0 - 1 + i * dy; q.append(sv('circle', { cx: xs(y, s).toFixed(1), cy: y, r: 4.6, style: `fill:${kugel(this.svg, '#ffb45a')};stroke:#6a3a08;stroke-width:.6` })); } return q; };
-    g.append(...back, strand(1), strand(-1), ...front);
+    /* Strang s, nur die vorderen (v = 1) oder die hinteren Abschnitte (v = 0): So winden sich die Stränge rechtsgängig umeinander */
+    const vorn = (y, s) => s * Math.sin(th(y)) >= 0 ? 1 : 0;
+    const strand = (s, v) => { let d = '', on = 0; for (let y = y0; y <= y0 + n * dy + 7; y += 3) { if (vorn(y + 1.5, s) !== v) { on = 0; continue; } d += (on ? '' : 'M' + xs(y, s).toFixed(1) + ' ' + y) + 'L' + xs(y + 3.3, s).toFixed(1) + ' ' + (y + 3.3); on = 1; } const q = sv('g'), st = 'stroke-linecap:butt'; if (d) q.append(ml(d, '#3a4a70', 7, st), ml(d, '#b9c6e4', 5, st), ml(d, '#ffffff', 1.4, 'opacity:.7;' + st)); for (let i = 0; i <= n; i++) { const y = y0 - 1 + i * dy; if (vorn(y, s) === v) q.append(sv('circle', { cx: xs(y, s).toFixed(1), cy: y, r: 4.6, style: `fill:${kugel(this.svg, '#ffb45a')};stroke:#6a3a08;stroke-width:.6` })); } return q; };
+    g.append(strand(1, 0), strand(-1, 0), ...mid, strand(1, 1), strand(-1, 1));
     g.querySelectorAll('text').forEach(t => t.setAttribute('style', 'fill:#0d1630;font-weight:700'));
   }
   destroy() { this.svg.remove(); }
 }
 
 /* ---------- Vom Gen zum Protein: Abschrift im Zellkern, Übersetzung am Ribosom ---------- */
-const AMC = ['#ff8a7a', '#6fe3b0', '#5cd2ff', '#c3a6ff', '#ffd75e'];
+const AMC = ['#ff8a7a', '#6fe3b0', '#5cd2ff', '#c3a6ff', '#ffd75e'], PKN = [[9, 9], [-1, 11], [-10, 6], [-3, 1], [7, -1], [11, -10], [1, -10], [-9, -7]];
 class ProtSyn {
   constructor(host, o = {}) {
     this.o = o; this.seen = {}; this.ph = 0; this.p = 0; this.w = 0;
-    const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Eine Zelle mit Zellkern: Ein Gen der DNA wird abgeschrieben, die Abschrift wandert ins Zellplasma, ein Ribosom baut daran eine Kette aus Aminosäuren'); panel(svg, W, H);
+    const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Eine Zelle mit Zellkern: Ein Gen der DNA wird abgeschrieben, die Abschrift wandert ins Zellplasma, ein Ribosom baut daran eine Kette aus Aminosäuren, die sich zum Protein faltet'); panel(svg, W, H);
     svg.append(sv('rect', { x: 14, y: 40, width: 392, height: 194, rx: 28, style: `fill:${rgrad(svg, [[0, '#1c3260'], [1, '#0f1c3c']], 0.6, 0.5, 0.8)};stroke:#ffc94a;stroke-width:2` })); { const r = rnd(12); for (let k = 0; k < 18; k++) svg.append(sv('ellipse', { cx: (220 + r() * 170).toFixed(1), cy: (60 + r() * 160).toFixed(1), rx: 2, ry: 1.4, fill: '#8fa0c8', opacity: 0.35 })); }
     svg.append(sv('ellipse', { cx: 112, cy: 138, rx: 86, ry: 68, style: `fill:${rgrad(svg, [[0, '#3a2f6e'], [1, '#1e1840']], 0.45, 0.4, 0.75)};stroke:#c3a6ff;stroke-width:2.4;stroke-dasharray:16 5` }));
     svg.append(tlab(112, 92, 'Zellkern', 'bt'), tlab(352, 62, 'Zellplasma', 'bt'));
@@ -2701,8 +2702,8 @@ class ProtSyn {
   go2() { if (this.ph === 3) { this.ph = 4; this.p = 0; } else if (this.ph < 3) this.rd.textContent = 'Zuerst muss die Abschrift ins Plasma.'; }
   fill() { this.all = 1; this.seen.t = this.seen.u = 1; this.ph = 5; this.p = 1; this.w = 0; }
   tick(dt) {
-    dt = Math.min(dt, 0.05); const sp = [0, 1 / 1.6, 1 / 1.8, 0, 1 / 2.6, 0][this.ph]; this.p = Math.min(1, this.p + dt * sp);
-    if (this.p >= 1 && (this.ph === 1 || this.ph === 2 || this.ph === 4)) { this.ph++; this.p = this.ph === 5 ? 1 : 0; if (this.ph === 3) this.seen.t = 1; if (this.ph === 5) this.seen.u = 1; }
+    dt = Math.min(dt, 0.05); const sp = [0, 1 / 1.6, 1 / 1.8, 0, 1 / 2.6, 1 / 1.8][this.ph]; this.p = Math.min(1, this.p + dt * sp);
+    if (this.p >= 1 && (this.ph === 1 || this.ph === 2 || this.ph === 4)) { this.ph++; this.p = 0; if (this.ph === 3) this.seen.t = 1; if (this.ph === 5) this.seen.u = 1; }
     if (this.o.auto || this.all) { this.w += dt; if (this.ph === 0 && this.w > 1) this.go1(); if (this.ph === 3) this.go2(); if (this.ph === 5 && this.w > 11) this.reset(); }
     const ph = this.ph, e = ease(this.p);
     const len = ph === 0 ? 0 : ph === 1 ? 56 * e : 56, dx = ph <= 1 ? 0 : ph === 2 ? 180 * e : 180;
@@ -2711,8 +2712,9 @@ class ProtSyn {
     const tr = ph === 4 ? e : ph === 5 ? 1 : 0, xr = 264 + 56 * tr, show = ph >= 3;
     this.rib.style.opacity = show ? 1 : 0; this.rib.setAttribute('transform', `translate(${xr.toFixed(1)} 150)`);
     const n = ph >= 4 ? Math.floor(1 + 8 * tr - 1e-6) : 0; this.chain.innerHTML = '';
-    for (let j = 0; j < n; j++) { const k = n - 1 - j; this.chain.append(sv('circle', { cx: (xr - 4 * Math.sin(j * 1.3) - j * 4).toFixed(1), cy: (126 - j * 9.5).toFixed(1), r: 5, style: `fill:${AMC[k % 5]};stroke:#0d1630;stroke-width:1` })); }
-    this.plab.style.opacity = ph === 5 ? 1 : 0; this.plab.setAttribute('x', xr - 70); this.plab.setAttribute('y', 70);
+    const fa = ph === 5 ? e : 0;   /* fertige Kette löst sich vom Ribosom und faltet sich zum Knäuel */
+    for (let j = 0; j < n; j++) { const k = n - 1 - j, q = PKN[j % 8]; this.chain.append(sv('circle', { cx: lerp(xr - 4 * Math.sin(j * 1.3) - j * 4, 250 + q[0], fa).toFixed(1), cy: lerp(126 - j * 9.5, 92 + q[1], fa).toFixed(1), r: 5, style: `fill:${AMC[k % 5]};stroke:#0d1630;stroke-width:1` })); }
+    this.plab.style.opacity = fa; this.plab.setAttribute('x', xr - 70); this.plab.setAttribute('y', 70);
     this.rd.textContent = ['Im Zellkern liegt die DNA mit dem Gen.', 'Das Gen wird abgeschrieben: mRNA.', 'Die mRNA wandert ins Zellplasma.', 'Die mRNA liegt am Ribosom.', 'Das Ribosom knüpft Aminosäuren aneinander.', 'Die fertige Kette faltet sich zum Protein.'][ph];
   }
   destroy() { this.svg.remove(); }
@@ -2736,7 +2738,7 @@ const DIV = [
     [...X2(108, 112), ...X2(292, 112), ...X2(312, 140), ...X2(128, 140)],
     [[60, 118], [156, 118], [252, 118], [348, 118], [266, 134], [362, 134], [74, 134], [170, 134]]],
     C: [[[210, 124, 80]], [[210, 124, 80]], [[210, 124, 80]], [[118, 124, 66], [302, 124, 66]], [[66, 124, 42], [162, 124, 42], [258, 124, 42], [354, 124, 42]]],
-    T: ['Jedes Chromosom besteht aus zwei Chromatiden.', 'Gleiche Chromosomen legen sich paarweise zusammen.', 'Die Partner eines Paares werden getrennt.', '2 Zellen mit je 2 Chromosomen: Satz halbiert', '4 Keimzellen mit je 2 Chromosomen'] }];
+    T: ['Jedes Chromosom besteht aus zwei Chromatiden.', 'Einander entsprechende (homologe) Chromosomen bilden Paare.', 'Die Partner eines Paares werden getrennt.', '2 Zellen mit je 2 Chromosomen: Satz halbiert', '4 Keimzellen mit je 2 Chromosomen'] }];
 class Teil {
   constructor(host, o = {}) {
     this.o = o; this.seen = {}; this.k = o.show || 0; this.f = 0; this.play = 0;
@@ -2957,7 +2959,7 @@ const COURSE = [
     { id: 'g4a', ref: 'Ablauf', pts: 5,
       q: 'Geht die Schritte unter der Grafik durch. Bringt sie in die richtige Reihenfolge.',
       scene: sc(Insulin),
-      ui: withHint('Geht die Schritte unter dem Bild durch: erst schneiden, dann einbauen, dann aufnehmen und vermehren.', Task.order({ items: ['Das Insulin-Gen wird aus menschlicher DNA geschnitten.', 'Ein Plasmid wird mit derselben Genschere geöffnet.', 'Das Gen wird in das Plasmid eingebaut.', 'Bakterien nehmen das veränderte Plasmid auf.', 'Die Bakterien vermehren sich und bilden Insulin.'],
+      ui: withHint('Geht die Schritte unter dem Bild durch: erst DNA gewinnen, dann schneiden, einbauen, aufnehmen und vermehren.', Task.order({ items: ['Menschliche DNA mit dem Insulin-Gen wird gewonnen.', 'Eine Genschere schneidet das Gen heraus und öffnet ein Plasmid.', 'Das Gen wird in das Plasmid eingebaut.', 'Bakterien nehmen das veränderte Plasmid auf.', 'Die Bakterien vermehren sich und bilden Insulin.'],
         ok: 'So entsteht menschliches Insulin in großer Menge für Menschen mit Diabetes.' })) },
     { id: 'g4b', ref: 'Code', pts: 3,
       q: 'Warum kann ein Bakterium menschliches Insulin herstellen?',

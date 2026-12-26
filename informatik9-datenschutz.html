@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2537,7 +2538,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3975,7 +3976,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -4021,7 +4022,7 @@ const PY = (() => {
   return api;
 })();
 
-//{"klasse":9,"titel":"Meine Daten","h1":"Meine <span>Daten</span>","lb":"Lernbereich 4","key":"informatik9-datenschutz","lead":"Wer Daten über dich sammelt, braucht dafür einen Grund und deine Zustimmung. Das Grundrecht auf informationelle Selbstbestimmung und die Datenschutz-Grundverordnung geben dir Rechte."}
+//{"klasse":9,"titel":"Meine Daten","h1":"Meine <span>Daten</span>","lb":"Lernbereich 4","key":"informatik9-datenschutz","lead":"Wer Daten über dich sammelt, braucht dafür einen Zweck und eine Erlaubnis: ein Gesetz oder deine Einwilligung. Das Grundrecht auf informationelle Selbstbestimmung und die Datenschutz-Grundverordnung geben dir Rechte."}
 /* ===================== Die Stationen: Informatik 9, Datenschutz ===================== */
 BLOCKS = ['Personenbezogene Daten', 'Grundsätze und Rechte'];
 function shield(s, x, y, k = 1) { GZ.put(s, GZ.schild(x, y, k)); }
@@ -4062,7 +4063,7 @@ const COURSE = [
         id: 'd0', pts: 1, ein: 1,
         q: 'Im echten Leben: Auf einem Zettel steht nur: „mag Pizza“. Weißt du, um wen es geht?',
         scene: ctx => { const s = board(ctx, 420, 100, 'Ein Zettel mit der Notiz mag Pizza'); GZ.put(s, GZ.zettel(60, 14, 130, 68, 'gelb', -2)); tx(s, 125, 56, 'mag Pizza', 'ink'); ctx.s = s; return s; },
-        ui: Task.mc({ opts: [{ t: 'Nein, der Zettel passt auf viele.', ok: true }, { t: 'Ja, das ist eindeutig.', fb: 'Wie viele Leute kennst du, die Pizza mögen?' }], ok: 'Erst mit einem Namen oder einer Nummer wird daraus eine Angabe über einen bestimmten Menschen.' }),
+        ui: Task.mc({ opts: [{ t: 'Nein, der Zettel passt auf viele.', ok: true }, { t: 'Ja, das ist eindeutig.', fb: 'Wie viele Leute kennst du, die Pizza mögen?' }], ok: 'Erst wenn klar ist, wer gemeint ist, zum Beispiel durch einen Namen, wird daraus eine Angabe über einen bestimmten Menschen.' }),
         done: ctx => { const g = sv('g', { class: 'dspop' }); GZ.put(g, GZ.zettel(230, 12, 160, 72, 'rot', 1)); tx(g, 310, 46, 'Tim Berger, 7b:', 'ink sm'); tx(g, 310, 66, 'mag Pizza', 'ink'); ctx.s.append(g); arrow(ctx.s, 192, 50, 226, 50, 'w', 7); }
       },
       {
@@ -4076,7 +4077,7 @@ const COURSE = [
             { zeige: [g1], t: 'Allein sagt „mag Pizza“ nichts über einen bestimmten Menschen.' },
             { zeige: [g2], t: 'Kommt „Klasse 9b“ dazu, bleiben nur noch die Kinder dieser Klasse übrig.' },
             { zeige: [g3], t: 'Mit „sitzt am Fenster, rote Jacke“ passt es nur noch auf eine Person.' },
-            { zeige: [g4], t: 'Die Angaben lassen sich Lena zuordnen, auch ohne dass du Name dasteht. Damit sind sie personenbezogen.' }]);
+            { zeige: [g4], t: 'Die Angaben lassen sich Lena zuordnen, auch ohne dass ihr Name dasteht. Damit sind sie personenbezogen.' }]);
           return s; },
         ui: Task.zeig({ ok: '<b>Personenbezogen</b> sind Daten, die sich einem bestimmten Menschen zuordnen lassen, oft erst in Kombination.' })
       },
@@ -4156,8 +4157,8 @@ const COURSE = [
       {
         id: 'd4', pts: 4,
         q: 'Die Datenschutz-Grundverordnung (DSGVO) nennt Grundsätze. Ordne zu.',
-        scene: ctx => { const s = board(ctx, 420, 70, 'Vier Grundsätze'); ctx.s = s; ['Zweck', 'Sparsam', 'Zustimmung', 'Löschen'].forEach((t, i) => { box(s, 14 + i * 100, 18, 92, 34, 'tile on', 8); tx(s, 60 + i * 100, 41, t, 'y sm'); }); return s; },
-        ui: Task.match({ pairs: [['Zweckbindung', 'Daten nur für den genannten Zweck nutzen'], ['Datenminimierung', 'nur so viele Daten wie nötig erheben'], ['Einwilligung', 'vorher zustimmen lassen, wo kein Gesetz es erlaubt'], ['Speicherbegrenzung', 'löschen, sobald die Daten nicht mehr gebraucht werden']],
+        scene: ctx => { const s = board(ctx, 420, 70, 'Vier Grundsätze'); ctx.s = s; ['Zweck', 'Sparsam', 'Erlaubnis', 'Löschen'].forEach((t, i) => { box(s, 14 + i * 100, 18, 92, 34, 'tile on', 8); tx(s, 60 + i * 100, 41, t, 'y sm'); }); return s; },
+        ui: Task.match({ pairs: [['Zweckbindung', 'Daten nur für den genannten Zweck nutzen'], ['Datenminimierung', 'nur so viele Daten wie nötig erheben'], ['Rechtmäßigkeit', 'nur mit Erlaubnis: durch Gesetz oder Einwilligung'], ['Speicherbegrenzung', 'löschen, sobald die Daten nicht mehr gebraucht werden']],
           ok: 'Diese Grundsätze gelten in der ganzen Europäischen Union, für Firmen, Vereine und Schulen.' }),
         done: ctx => { [0, 1, 2, 3].forEach(i => gxLater(ctx, () => dsCheck(ctx.s, 100 + i * 100, 18), 150 + i * 300)); }
       },
@@ -4187,7 +4188,7 @@ const COURSE = [
         q: 'Beispiel: Lena schreibt ihrem Sportverein. Tippe dich durch.',
         scene: ctx => { const s = board(ctx, 420, 150, 'Lenas Briefe an den Sportverein und der Datensatz, den der Verein über sie gespeichert hat');
           const L = (g, t1, t2) => { GZ.put(g, GZ.brief(40, 14, 136, 78)); tx(g, 108, 112, t1, 'y sm'); tx(g, 108, 132, t2, 'y sm'); };
-          const g1 = zg(s); L(g1, 'Was hast du über', 'mich gespeichert?'); const g2 = zg(s); L(g2, 'Meine Adresse ist falsch:', 'Hauptstr. 8, nicht 3.'); const g3 = zg(s); L(g3, 'Ich bin ausgetreten.', 'Bitte löscht meine Daten.');
+          const g1 = zg(s); L(g1, 'Was habt ihr über', 'mich gespeichert?'); const g2 = zg(s); L(g2, 'Meine Adresse ist falsch:', 'Hauptstr. 8, nicht 3.'); const g3 = zg(s); L(g3, 'Ich bin ausgetreten.', 'Bitte löscht meine Daten.');
           const gK = zg(s); objCard(gK, 220, 14, 192, 'lena', 'MITGLIED', ['Name = Lena Berg', 'Adresse = Hauptstr. 3', 'Geburtstag = 4. Mai']);
           const gB = zg(s); box(gB, 224, 72, 184, 22, 'tile on', 3); tx(gB, 232, 88, 'Adresse = Hauptstr. 8', 'y', 'start');
           const gL = zg(s); gL.append(sv('rect', { x: 218, y: 12, width: 196, height: 118, rx: 8, fill: '#0d1630', opacity: .94 })); tx(gL, 316, 76, 'gelöscht', 'r');
@@ -4461,7 +4462,7 @@ function showStart() {
     el('p', { class: 'note', text: 'Wertung: volle Punktzahl beim ersten Versuch, die halbe beim zweiten. Eine Folie lässt sich auch überspringen, sie bringt dann keine Punkte. Folien mit dem Vermerk „Einstieg“ führen ins Thema und zählen 1 Punkt, auch im zweiten Versuch; mit „Kann ich schon“ lassen sie sich auslassen. Aufgaben, bei denen Punkte fehlen, lassen sich in der Auswertung noch einmal aufrufen; dann zählt wieder die volle Punktzahl. Gespeichert wird nichts: Der Stand gilt, solange diese Seite offen ist.' }), el('div', { class: 'startbtns' }, go, pick, el('a', { class: 'btn ghost', href: 'informatik9.html', style: 'text-decoration:none', title: 'Zur Klassenseite Informatik 9', text: 'Informatik 9' }), el('a', { class: 'btn plain small', href: 'index.html', style: 'text-decoration:none', title: 'Zur Übersicht aller Lernseiten', text: 'Alle Lernseiten' }))));
   const left = el('div', { style: 'display:flex;flex-direction:column;gap:1rem' },
     el('div', {}, el('div', { class: 'eyebrow', text: "Informatik 9 · Lernbereich 4 · Lernpfad nach LehrplanPLUS" }), el('h1', { html: "Meine <span>Daten</span>" }),
-      el('p', { class: 'lead', text: "Wer Daten über dich sammelt, braucht dafür einen Grund und deine Zustimmung. Das Grundrecht auf informationelle Selbstbestimmung und die Datenschutz-Grundverordnung geben dir Rechte." }),
+      el('p', { class: 'lead', text: "Wer Daten über dich sammelt, braucht dafür einen Zweck und eine Erlaubnis: ein Gesetz oder deine Einwilligung. Das Grundrecht auf informationelle Selbstbestimmung und die Datenschutz-Grundverordnung geben dir Rechte." }),
       el('div', { class: 'facts' }, el('span', { text: `${COURSE.length} Stationen` }), el('span', { text: `${COURSE.reduce((a, c) => a + c.steps.length, 0)} Folien` }), el('span', { text: `${t.m} Punkte` }))), hero);
   right.append(roadmap());
   main.append(el('div', { class: 'start' }, left, right));

@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2539,7 +2540,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3561,7 +3562,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3721,7 +3722,7 @@ const COURSE = [
             { tu: () => { setz(2); st.textContent = 'zwei Brötchen im Regal'; m(4, 5); }, t: 'Platz ist frei: Der Bäcker legt ab, die Anzahl steigt.' },
             { tu: () => { setz(3); st.textContent = 'Regal voll'; m(4, 5); }, t: 'Noch ein Brötchen. Jetzt ist das Regal voll.' },
             { tu: () => { st.textContent = 'Bäcker wartet'; m(3, 3); }, t: 'Der Bäcker will wieder ablegen. Die Bedingung „voll“ stimmt, also ruft er <b>wait()</b>: Er gibt die Sperre ab und schläft.' },
-            { tu: () => { setz(2); st.textContent = 'Kundin nimmt eines und weckt'; pa.mark(-1); }, t: 'Die Kundin nimmt ein Brötchen. Am Ende ihrer Methode ruft sie <b>notifyAll()</b> und weckt den Bäcker.' },
+            { tu: () => { setz(2); st.textContent = 'Kundin nimmt eines und weckt'; pa.mark(-1); }, t: 'Die Kundin nimmt ein Brötchen. Am Ende ihrer Methode ruft sie <b>' + PJ('notify_all()', 'notifyAll()') + '</b> und weckt den Bäcker.' },
             { tu: () => { setz(3); st.textContent = 'Bäcker legt ab'; m(4, 5); }, t: 'Der Bäcker prüft die Bedingung erneut (deshalb while, nicht if), findet Platz und legt ab.' },
             { t: 'Umgekehrt wartet die Kundin, wenn das Regal leer ist, bis der Bäcker sie weckt.' }],
             { reset: () => { setz(1); st.textContent = 'ein Brötchen im Regal'; pa.mark(-1); } });
@@ -3743,12 +3744,12 @@ const COURSE = [
           const msg = (y, a, b, t, cls) => { const g = zg(s); arrow(g, X[a], y, X[b] + (b > a ? -4 : 4), y, cls || 'y', 6); tx(g, (X[a] + X[b]) / 2, y - 6, t, 'sm'); return g; };
           const balken = (i, y, h) => { const g = zg(s); box(g, X[i] - 6, y, 12, h, 'fill-b', 2); return g; };
           const m1 = msg(62, 0, 1, 'ablegen()'), k1 = balken(1, 62, 24), m2 = msg(110, 0, 1, 'ablegen()'), w1 = zg(s); tx(w1, 140, 140, 'voll: bäcker wartet', 'r sm');
-          const m3 = msg(170, 2, 1, 'entnehmen()'), k3 = balken(1, 170, 24), m4 = msg(206, 1, 0, 'weckt (notifyAll)', 'g'), k4 = balken(1, 220, 22);
+          const m3 = msg(170, 2, 1, 'entnehmen()'), k3 = balken(1, 170, 24), m4 = msg(206, 1, 0, PJ('weckt (notify_all)', 'weckt (notifyAll)'), 'g'), k4 = balken(1, 220, 22);
           zeigTeile(ctx, [
             { zeige: [m1, k1], t: 'Der Bäcker ruft ablegen() beim Regal auf. Der blaue Balken zeigt: Das Regal arbeitet.' },
             { zeige: [m2, w1], t: 'Beim nächsten Aufruf ist das Regal voll. Der Bäcker bleibt in wait() stehen.' },
             { zeige: [m3, k3], t: 'Die Kundin ruft entnehmen() auf. Das geht, denn der wartende Bäcker hat die Sperre abgegeben.' },
-            { zeige: [m4, k4], t: 'Mit notifyAll() wird der Bäcker geweckt, sein ablegen() läuft weiter.' }]);
+            { zeige: [m4, k4], t: 'Mit ' + PJ('notify_all()', 'notifyAll()') + ' wird der Bäcker geweckt, sein ablegen() läuft weiter.' }]);
           return s; },
         ui: Task.zeig({ ok: 'Oben stehen die Objekte, ihre Lebenslinien laufen nach unten. Pfeile sind Methodenaufrufe in zeitlicher Reihenfolge.' })
       },
@@ -3775,11 +3776,11 @@ const COURSE = [
         id: 'v1b', pts: 1,
         q: 'Beispiel: Ein Betriebsmittelzuteilungsgraph zeigt, wer was belegt und wer worauf wartet. Kreise sind Prozesse, Rechtecke Betriebsmittel. Tippe dich durch.',
         scene: ctx => { const s = board(ctx, 420, 200, 'Zwei Prozesse, Drucker und Scanner');
-          rnode(s, 90, 50, 70, 'P1', 'b'); rnode(s, 330, 50, 70, 'P2', 'b'); box(s, 50, 140, 80, 36, 'fill-w', 3); tx(s, 90, 163, 'Drucker', 'ink sm'); box(s, 290, 140, 80, 36, 'fill-w', 3); tx(s, 330, 163, 'Scanner', 'ink sm');
+          [['P1', 90], ['P2', 330]].forEach(([n, x]) => { s.append(sv('circle', { cx: x, cy: 50, r: 19, class: 'fill-b' })); tx(s, x, 55, n, 'ink'); }); box(s, 50, 140, 80, 36, 'fill-w', 3); tx(s, 90, 163, 'Drucker', 'ink sm'); box(s, 290, 140, 80, 36, 'fill-w', 3); tx(s, 330, 163, 'Scanner', 'ink sm');
           const g1 = zg(s); arrow(g1, 90, 138, 90, 70, 'g', 7); tx(g1, 60, 108, 'belegt', 'g sm');
           const g2 = zg(s); arrow(g2, 330, 138, 330, 70, 'g', 7); tx(g2, 360, 108, 'belegt', 'g sm');
-          const g3 = zg(s); arrow(g3, 124, 62, 292, 142, 'r', 7); tx(g3, 150, 98, 'fordert', 'r sm');
-          const g4 = zg(s); arrow(g4, 296, 62, 128, 142, 'r', 7); tx(g4, 270, 98, 'fordert', 'r sm');
+          const g3 = zg(s); arrow(g3, 109, 59, 292, 142, 'r', 7); tx(g3, 138, 101, 'fordert', 'r sm');
+          const g4 = zg(s); arrow(g4, 311, 59, 128, 142, 'r', 7); tx(g4, 282, 101, 'fordert', 'r sm');
           zeigTeile(ctx, [
             { zeige: [g1], t: 'P1 hat den Drucker. Der Pfeil zeigt vom Betriebsmittel zum Prozess: <b>belegt</b>.' },
             { zeige: [g2], t: 'P2 hat den Scanner.' },
@@ -3792,8 +3793,8 @@ const COURSE = [
       {
         id: 'v2', pts: 2,
         q: 'P1 belegt den Drucker und fordert den Scanner an. P2 belegt den Scanner und fordert nichts an. Liegt eine Verklemmung vor?',
-        scene: ctx => { const s = board(ctx, 420, 180, 'Kein Pfeil von P2 zum Drucker'); rnode(s, 90, 40, 70, 'P1', 'b'); rnode(s, 330, 40, 70, 'P2', 'b'); box(s, 50, 130, 80, 36, 'fill-w', 3); tx(s, 90, 153, 'Drucker', 'ink sm'); box(s, 290, 130, 80, 36, 'fill-w', 3); tx(s, 330, 153, 'Scanner', 'ink sm');
-          arrow(s, 90, 128, 90, 60, 'g', 7); arrow(s, 330, 128, 330, 60, 'g', 7); arrow(s, 124, 52, 292, 132, 'r', 7); return s; },
+        scene: ctx => { const s = board(ctx, 420, 180, 'Kein Pfeil von P2 zum Drucker'); [['P1', 90], ['P2', 330]].forEach(([n, x]) => { s.append(sv('circle', { cx: x, cy: 40, r: 19, class: 'fill-b' })); tx(s, x, 45, n, 'ink'); }); box(s, 50, 130, 80, 36, 'fill-w', 3); tx(s, 90, 153, 'Drucker', 'ink sm'); box(s, 290, 130, 80, 36, 'fill-w', 3); tx(s, 330, 153, 'Scanner', 'ink sm');
+          arrow(s, 90, 128, 90, 60, 'g', 7); arrow(s, 330, 128, 330, 60, 'g', 7); arrow(s, 109, 49, 292, 132, 'r', 7); return s; },
         ui: Task.mc({ opts: [{ t: 'Nein: P2 wird fertig und gibt den Scanner frei.', ok: true }, { t: 'Ja, denn P1 muss auf ein belegtes Gerät warten.', fb: 'P1 wartet, das stimmt. Wartet P2 auch auf jemanden?' }, { t: 'Ja, denn zwei Betriebsmittel sind belegt.', fb: 'Belegt zu sein genügt nicht. Es müsste jeder auf den anderen warten.' }],
           ok: 'Warten allein ist keine Verklemmung. Erst wenn sich der Kreis schließt, kommt niemand mehr weiter.' })
       },
