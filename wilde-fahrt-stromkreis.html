@@ -392,9 +392,9 @@ function R(z) { if (z < Z.lampIn) return RW; if (z < Z.filIn) return RW + (RF - 
 function inFil(z) { return z < Z.lampIn ? 0 : z < Z.filIn ? sm((z - Z.lampIn) / 10) : z < Z.filOut ? 1 : z < Z.lampOut ? 1 - sm((z - Z.filOut) / 10) : 0; }
 /* Elektronendruck (Druckbild der Spannung): im Draht kaum Gefälle, im Glühdraht fast das ganze */
 function druck(z) {
+  if (S.ui === 0) return .5;
   if (!S.on) return z < Z.sw ? 1 : 0;
   if (S.burnt) return z < 105 ? 1 : 0;   // Glühdraht gerissen: Unterbrechung mitten im Lämpchen
-  if (S.ui === 0) return .5;
   if (z < Z.lampIn) return .97 - .04 * z / Z.lampIn;
   if (z < Z.filIn) return .93 - .02 * (z - Z.lampIn) / 10;
   if (z < Z.filOut) return .91 - .78 * (z - Z.filIn) / (Z.filOut - Z.filIn);
@@ -471,7 +471,7 @@ const HALT = [
   { z: 86, id: 'h4', text: 'Durch die Klamm müssen pro Sekunde genauso viele Elektronen wie durch den breiten Draht, also geht es schneller und wilder. Jeder Stoß bringt die Atomrümpfe stärker zum Schwingen: Der Draht glüht.' },
   { z: Z.lampOut + 2, id: 'h5', zz: true, text: 'Geschafft! Aus dem Glühdraht kommen genauso viele Elektronen heraus, wie hineingehen. Verbraucht wird keines – abgegeben wurde nur Energie.' },
   { z: Z.sw - 2, id: 't2', toast: 'Du fährst durch den Schalter. Ist er offen, fehlt überall im Kreis der Antrieb.' },
-  { z: Z.end, id: 'h6', ende: true, text: 'Peng! Hinter dir ist der Glühdraht durchgebrannt, der Stromkreis ist unterbrochen. Überall im Kreis bleiben die Elektronen im selben Augenblick stehen. Zeit für die Aufgaben!' }
+  { z: Z.end, id: 'h6', ende: true, text: 'Peng! Hinter dir ist der Glühdraht durchgebrannt, der Stromkreis ist unterbrochen. Überall im Kreis geht im selben Augenblick nichts mehr vorwärts, nur das Gewimmel bleibt. Zeit für die Aufgaben!' }
 ];
 function halt(h) {
   st.done.add(h.id);
@@ -527,10 +527,13 @@ $('#r-schalter').onclick = () => setOn(!S.on);
 document.getElementById('mm-sw').addEventListener('click', () => setOn(!S.on));
 function uZeigen() { const b = $('#u-v'); b.textContent = VOLT(); b.className = U() >= 10.5 ? 'warm' : ''; $('#r-u').value = S.ui; }
 $('#r-u').addEventListener('input', e => { S.ui = +e.target.value; uZeigen(); });
+let uVor = S.ui;   // Spannung vor dem Verstellen
 $('#r-u').addEventListener('change', () => {
+  const vor = uVor; uVor = S.ui;
   if (S.burnt) { toast('Das Lämpchen ist durchgebrannt: Es fließt kein Strom mehr.', 3.5, true); return; }
+  if (!S.on || S.ui === vor) return;   // Schalter aus: der Hinweis dazu bleibt stehen
   const u = U();
-  toast(u === 0 ? '0 V: kein Antrieb, kein Strom.' : u < 12 ? 'Mehr Spannung: stärkerer Antrieb, mehr Stöße, heißerer Glühdraht.' : '12 V: volle Fahrt! Dafür ist das Lämpchen gebaut, der Glühdraht glüht weiß.', 4);
+  toast(u === 0 ? '0 V: kein Antrieb, kein Strom.' : S.ui < vor ? 'Weniger Spannung: schwächerer Antrieb, weniger Stöße, kühlerer Glühdraht.' : u < 12 ? 'Mehr Spannung: stärkerer Antrieb, mehr Stöße, heißerer Glühdraht.' : '12 V: volle Fahrt! Dafür ist das Lämpchen gebaut, der Glühdraht glüht weiß.', 4);
 });
 
 let raf = 0, lastT = 0, hudT = 0;
@@ -664,7 +667,7 @@ function hud(dt) {
   const p = druck(z);
   $('#d-fill').style.height = (p * 100).toFixed(1) + '%';
   $('#d-pf').style.bottom = (p * 100).toFixed(1) + '%';
-  $('#d-tx').textContent = !antrieb() ? 'überall gleich' : fz > .5 ? 'fällt steil' : p > .5 ? 'hoch' : 'niedrig';
+  $('#d-tx').textContent = S.ui === 0 ? 'überall gleich' : !antrieb() ? (p > .5 ? 'hoch bis zur Lücke' : 'niedrig hinter der Lücke') : fz > .5 ? 'fällt steil' : p > .5 ? 'hoch' : 'niedrig';
   // Minikarte
   const q = mmPos(z); document.getElementById('mm-du').setAttribute('transform', `translate(${q[0]},${q[1]})`);
   setCircuit('mm', S.on, antrieb() ? Math.min(1, .25 + .12 * U()) : 0);
@@ -727,6 +730,7 @@ const AUFG = [
 const Quiz = {
   start() {
     this.queue = AUFG.map((a, i) => ({ i, zweit: false })); this.pkt = 0; this.stand = AUFG.map(() => '');
+    S.ui = 2;   // Aufgabenbilder immer mit 3,0 V: Dazu passen die 0,24 A
     this.zeig();
   },
   streifen() {

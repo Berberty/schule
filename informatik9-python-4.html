@@ -3050,12 +3050,14 @@ const PY = (() => {
       return n;
     }
     function expr(min) {
-      let l = atom();
+      let l = atom(), vgl = null; /* vgl: letzter Vergleich, für Ketten wie 6 <= x <= 11 */
       for (;;) {
         const t = peek(); if (!t) break;
         const op = t.t === 'op' || (t.t === 'kw' && (t.v === 'and' || t.v === 'or' || t.v === 'is')) ? t.v : null;
         if (op == null || BP[op] == null || BP[op] <= min - (op === '**' ? 1 : 0)) break;
-        take(); let op1 = op; if (op === 'is' && peek() && peek().t === 'kw' && peek().v === 'not') { take(); op1 = 'isnot'; } const r = expr(op === '**' ? BP[op] - 1 : BP[op]); l = { k: 'bin', op: op1, l, r };
+        take(); let op1 = op; if (op === 'is' && peek() && peek().t === 'kw' && peek().v === 'not') { take(); op1 = 'isnot'; } const r = expr(op === '**' ? BP[op] - 1 : BP[op]);
+        if (vgl && BP[op] === 4) l = vgl = { k: 'kette', es: [...(vgl.es || [vgl.l, vgl.r]), r], ops: [...(vgl.ops || [vgl.op]), op1] };
+        else { l = { k: 'bin', op: op1, l, r }; vgl = BP[op] === 4 ? l : null; }
       }
       return l;
     }
@@ -3398,6 +3400,7 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && typeof x === 'number' && typeof y === 'string' && !fa) return y.repeat(Math.max(0, x));
       if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
       if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
@@ -3446,6 +3449,7 @@ const PY = (() => {
         case 'inst': { const v = ev(e.e, env, line); return v instanceof PyObj && isSub(v.cls, e.c); }
         case 'new': { if (e.c === 'ArrayList' || e.c === 'LinkedList') { if (e.args.length) throw new PyErr('new ArrayList<>() bekommt keine Werte in der Klammer', line); return []; } const c = lookup(e.c, env, line); if (!(c instanceof PyClass)) { throw new PyErr(`„${e.c}“ ist keine Klasse`, line); } return makeObj(c, e.args.map(x => ev(x, env, line)), line); }
         case 'newarr': { const n2 = num(ev(e.n, env, line)); if (typeof n2 !== 'number' || n2 < 0) throw new PyErr('Die Länge eines Feldes ist eine ganze Zahl ab 0', line); return Array.from({ length: n2 }, () => defVal(e.t)); }
+        case 'kette': { let a = ev(e.es[0], env, line); for (let q = 0; q < e.ops.length; q++) { const b = ev(e.es[q + 1], env, line); if (!cmp(e.ops[q], a, b, line)) return false; a = b; } return true; }
         case 'bin': {
           if (e.op === 'and') { const l = ev(e.l, env, line); return truth(l, line) ? (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)) : l; }
           if (e.op === 'or') { const l = ev(e.l, env, line); return truth(l, line) ? l : (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)); }
@@ -3577,6 +3581,8 @@ const PY = (() => {
       if (J) { const prog = jparse(src); TY.set(G, {});
         prog.filter(s => s.k === 'jclass').forEach(s => defineClass(s, G));
         prog.filter(s => s.k === 'jdef').forEach(s => { const f = new PyFn(s, null); if (G[s.name] instanceof PyFn) { const g = G[s.name]; g.over = g.over || [g]; g.over.push(f); } else G[s.name] = f; });
+        /* int a = f(…) mit einer void-Methode f lehnt Java schon beim Übersetzen ab: Das Programm startet nicht */
+        prog.forEach(s => { const f = (s.k === 'decl' || (s.k === 'set' && s.op === '=')) && s.e && s.e.k === 'call' && s.e.f.k === 'name' ? G[s.e.f.v] : null; if (f instanceof PyFn && !f.over && f.node.ret === 'void') throw new PyErr(`${f.node.name} ist void und liefert keinen Wert`, s.line); });
         exec(prog.filter(s => s.k !== 'jclass' && s.k !== 'jdef'), G);
         let main = G.main instanceof PyFn ? G.main : null;
         if (!main) for (const c of Object.values(G)) if (c instanceof PyClass && c.m.main && c.m.main.node.stat) { main = c.m.main; break; }
@@ -3683,8 +3689,8 @@ const COURSE = [
         id: 'f5', pts: 2,
         q: PJ('Hier steht print statt return. Führe das Programm aus. Warum steht in der zweiten Zeile None?', 'Hier steht println statt return, die Methode ist void. Führe das Programm aus. Warum meldet Java in Zeile 5 einen Fehler?'),
         scene: show(PJ(P('def doppelt(x):', '    print(2 * x)', '', 'a = doppelt(4)', 'print(a)'), J('void doppelt(int x) {', '    System.out.println(2 * x);', '}', '', 'int a = doppelt(4);', 'System.out.println(a);')), { lh: 20 }),
-        ui: Task.mc({ opts: PJ([{ t: PJ('Die Funktion zeigt 8 nur an, gibt aber nichts zurück. Deshalb bekommt a den Wert None.', 'Die Methode zeigt 8 nur an, gibt aber nichts zurück. Deshalb bekommt a den Wert null.'), ok: true }, { t: PJ('print darf in Funktionen nur einmal vorkommen.', 'println darf in Methoden nur einmal vorkommen.') }, { t: PJ('None bedeutet, dass 2 * 4 nicht berechnet werden konnte.', 'null bedeutet, dass 2 * 4 nicht berechnet werden konnte.') }], [{ t: 'Die Methode zeigt 8 nur an, gibt aber nichts zurück (void). Darum gibt es keinen Wert für a.', ok: true }, { t: 'println darf in Methoden nur einmal vorkommen.' }, { t: '2 * 4 lässt sich in einer Methode nicht berechnen.' }]),
-          ok: PJ('print zeigt etwas für Menschen an. return gibt einen Wert an das Programm zurück, das damit weiterrechnen kann. None heißt: kein Wert.', 'println zeigt etwas für Menschen an. return gibt einen Wert an das Programm zurück, das damit weiterrechnen kann. Dafür steht vor dem Methodennamen der Rückgabetyp, etwa int statt void.') })
+        ui: Task.mc({ opts: PJ([{ t: PJ('Die Funktion zeigt 8 nur an, gibt aber nichts zurück. Deshalb bekommt a den Wert None.', 'Die Methode zeigt 8 nur an, gibt aber nichts zurück. Deshalb bekommt a den Wert null.'), ok: true }, { t: PJ('print darf in Funktionen nur einmal vorkommen.', 'println darf in Methoden nur einmal vorkommen.') }, { t: PJ('None bedeutet, dass 2 * 4 nicht berechnet werden konnte.', 'null bedeutet, dass 2 * 4 nicht berechnet werden konnte.') }], [{ t: 'Die Methode würde 8 nur anzeigen und gibt nichts zurück (void). Darum fehlt der Wert für a.', ok: true }, { t: 'println darf in Methoden nur einmal vorkommen.' }, { t: '2 * 4 lässt sich in einer Methode nicht berechnen.' }]),
+          ok: PJ('print zeigt etwas für Menschen an. return gibt einen Wert an das Programm zurück, das damit weiterrechnen kann. None heißt: kein Wert.', 'println zeigt etwas für Menschen an. return gibt einen Wert an das Programm zurück, dafür steht vor dem Methodennamen etwa int statt void. Java merkt den Fehler schon beim Übersetzen und startet das Programm gar nicht.') })
       },
       {
         id: 'f6', pts: 3,
@@ -3729,7 +3735,7 @@ const COURSE = [
         scene: con(2, ['14']),
         ui: outCode({ start: PJ(P('def quadrat(z):', '    return z * z', '', 'def summe_quadrate(n):', '    ', '', 'print(summe_quadrate(3))'), J('int quadrat(int z) {', '    return z * z;', '}', '', 'int summeQuadrate(int n) {', '    ', '}', '', 'System.out.println(summeQuadrate(3));')), keys: PJ(['s', '=', '0', 'for', 'i', 'in', 'range(', ',', '+', ')', ':', 'quadrat(', 'return', '\n'], ['int s = 0;', 'for (int i = 1; ', 'i <= n', '; i++) {', '}', 's = s + ', 'quadrat(', ')', ';', 'return', '\n']),
           hint: 'Wie in Kurs 3: eine Sammelvariable, eine Schleife von 1 bis n, am Ende return.',
-          test: (r, src) => !/quadrat\(\s*i\s*\)|quadrat\(\s*\w+\s*\)/.test(src.split(PJ('def summe_quadrate', 'int summeQuadrate'))[1] || '') ? PJ('Verwende in summe_quadrate die Funktion quadrat.', 'Verwende in summeQuadrate die Methode quadrat.') : !/\breturn\b/.test(src.split(PJ('def summe_quadrate', 'int summeQuadrate'))[1] || '') ? PJ('summe_quadrate soll ihr Ergebnis mit return zurückgeben.', 'summeQuadrate soll ihr Ergebnis mit return zurückgeben.') : outEq(r, ['14']) ? true : 'Vergleiche deine Ausgabe mit dem Ziel: 1 + 4 + 9 = 14.',
+          test: (r, src) => !/\bquadrat\s*\(/.test(src.split(PJ('def summe_quadrate', 'int summeQuadrate'))[1] || '') ? PJ('Verwende in summe_quadrate die Funktion quadrat.', 'Verwende in summeQuadrate die Methode quadrat.') : !/\breturn\b/.test(src.split(PJ('def summe_quadrate', 'int summeQuadrate'))[1] || '') ? PJ('summe_quadrate soll ihr Ergebnis mit return zurückgeben.', 'summeQuadrate soll ihr Ergebnis mit return zurückgeben.') : outEq(r, ['14']) ? true : 'Vergleiche deine Ausgabe mit dem Ziel: 1 + 4 + 9 = 14.',
           alts: [{ sub: [[PJ(/summe_quadrate\(3\)\)/, /summeQuadrate\(3\)\)/), PJ('summe_quadrate(4))', 'summeQuadrate(4))')]], out: ['30'], name: PJ('summe_quadrate(4)', 'summeQuadrate(4)') }],
           altTip: ' Läuft deine Schleife bis einschließlich n?',
           solution: PJ(P('def quadrat(z):', '    return z * z', '', 'def summe_quadrate(n):', '    s = 0', '    for i in range(1, n + 1):', '        s = s + quadrat(i)', '    return s', '', 'print(summe_quadrate(3))'), J('int quadrat(int z) {', '    return z * z;', '}', '', 'int summeQuadrate(int n) {', '    int s = 0;', '    for (int i = 1; i <= n; i++) {', '        s = s + quadrat(i);', '    }', '    return s;', '}', '', 'System.out.println(summeQuadrate(3));')),
