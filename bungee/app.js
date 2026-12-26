@@ -5,6 +5,7 @@ import {rechne, bei, seil, T0, HZ, G, LK, LA, BODEN, ANKER} from './physik.js';
 import {SUN, U, himmel, gelaende, baeume, bruecke} from './welt.js';
 import {Springer, Seil, lage} from './mensch.js';
 import {Ton} from './ton.js';
+import {kugel} from './planeten.js';
 const body = document.body.classList;
 const $ = i => document.getElementById(i), V = (x, y, z) => new THREE.Vector3(x, y, z), DATEI = n => new URL('daten/' + n, import.meta.url).href;
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -16,14 +17,18 @@ ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.35; r
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(70, 1, .06, 30000);
 const sonne = new THREE.DirectionalLight(new THREE.Color(1, .93, .82), 4.6); sonne.castShadow = true; sonne.shadow.mapSize.set(1024, 1024); sonne.shadow.bias = -.0006; sonne.shadow.normalBias = .012; Object.assign(sonne.shadow.camera, {left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 1, far: 30}); scene.add(sonne, sonne.target);
 const guete = {st: 0, dpr: Math.min(devicePixelRatio || 1, phone ? 1.75 : 1.75), sum: 0, n: 0};
-function groesse() { const w = innerWidth, h = innerHeight; ren.setPixelRatio(guete.dpr); ren.setSize(w, h, false); cam.aspect = w / h; kurveZeichnen(); }
+const rand = {l: 0, u: 0};      // Platz neben den Ansichtsknöpfen, für die Beschriftung der Pfeile
+function groesse() { const w = innerWidth, h = innerHeight; ren.setPixelRatio(guete.dpr); ren.setSize(w, h, false); cam.aspect = w / h; const r = $('sicht').getBoundingClientRect(); rand.l = r.left; rand.u = r.width ? r.bottom + 4 : 0; kurveZeichnen(); }
 
 // ---- Zustand ----
-const HAERTE = [[20, 'sehr weich'], [27, 'weich'], [36, 'mittel'], [48, 'hart'], [75, 'sehr hart']];
-const par = {m: 60, L: 30, D: 27}; let R, S, t = T0, tempo = 1, laeuft = false, blick = 'ich', kraefte = false, fertig = false, springer, gummi, sack, wasserteile, hSchnell = 0, letzteF = 0, herz = 0, warPlatsch = false, haltBei = null, gezeigt = false;
+const HAERTE = [[20, 'sehr weich'], [27, 'weich'], [36, 'mittel'], [48, 'hart'], [75, 'sehr hart'], [120, 'extra hart']];
+// Gleiche Schlucht, gleiche Luft, nur die Fallbeschleunigung g (m/s²) ist eine andere
+const ORTE = {mond: {g: 1.62, n: 'Mond', wie: 'ein Sechstel'}, mars: {g: 3.71, n: 'Mars', wie: 'gut ein Drittel'}, erde: {g: G, n: 'Erde', wie: 'wie gewohnt'}, jupiter: {g: 24.8, n: 'Jupiter', wie: 'das 2½-Fache'}};
+const par = {m: 60, L: 30, D: 27, ort: 'erde', g: G}, seilErde = {L: 30, D: 27}; let R, E, S, t = T0, tempo = 1, laeuft = false, blick = 'ich', kraefte = false, fertig = false, springer, gummi, sack, wasserteile, hSchnell = 0, letzteF = 0, herz = 0, warPlatsch = false, haltBei = null, gezeigt = false, neu = false, tipp = null, geliehen = false;      // geliehen: die Ansicht hat das Programm gewählt, nicht der Finger
 const frei = {ax: 0, ay: 0, r: 4.6, ich: [0, 0]};         // vom Finger verstellte Blickrichtung
 let wald; const ton = new Ton();
-function neuRechnen() { R = rechne(par); S = seil(R); if (gummi) { gummi.L.value = par.L; gummi.dicke = .036 + .0165 * Math.sqrt(par.D / 27); } hSchnell = 0; kurveZeichnen(); }
+const erde = () => par.ort === 'erde', auf = () => erde() ? 'auf der Erde' : 'auf dem ' + ORTE[par.ort].n;
+function neuRechnen() { R = rechne(par); E = erde() ? null : rechne({...par, g: G}); S = seil(R); if (springer) springer.kleid(R.puppe); if (gummi) { gummi.L.value = par.L; gummi.dicke = .036 + .0165 * Math.sqrt(par.D / 27); } hSchnell = 0; kurveZeichnen(); }
 
 // ---- Laden ----
 async function laden() {
@@ -50,20 +55,20 @@ function sandsack() {
 function tropfen() {
   const n = 3600, g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), A = new Float32Array(n * 4); let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
   for (let i = 0; i < n; i++) { const a = r() * 6.283, st = r() < .35, k = st ? r() * .22 : .55 + .45 * Math.pow(r(), .7), fz = Math.floor(a * 3.2) * 1.7, v = (st ? 4 + 8.5 * r() : (2.2 + 4.6 * r()) * (1 + .35 * Math.sin(fz))) , q = r(); A.set([Math.cos(a) * 3.1 * k, v, Math.sin(a) * 3.1 * k, .35 + 1.1 * q * q * q], i * 4); P.set([a, k, r()], i * 3); }
-  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('a', new THREE.BufferAttribute(A, 4)); const u = {zt: {value: -1}, ort: {value: V(0, 0, 0)}, px: {value: 800}};
-  const m = new THREE.ShaderMaterial({transparent: true, depthWrite: false, uniforms: u, vertexShader: 'attribute vec4 a;uniform float zt,px;uniform vec3 ort;varying float al;void main(){float t=zt;vec3 p=ort+vec3(a.x*t,a.y*t-4.9*t*t,a.z*t)+vec3(cos(position.x),0.,sin(position.x))*(.18+.12*position.z);al=step(0.,t)*step(0.,p.y)*(1.-smoothstep(1.1,2.2,t));vec4 q=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;gl_PointSize=clamp(px*.052*a.w*(1.+1.2*t)/-q.z,1.,40.);}', fragmentShader: 'varying float al;void main(){vec2 e=gl_PointCoord-.5;float r=length(e*vec2(2.1,1.));float a=al*smoothstep(.5,.1,r)*.62;if(a<.01)discard;gl_FragColor=vec4(vec3(.80,.88,.91)*(1.05-.5*(e.y+.5)),a);\n#include <colorspace_fragment>\n}'});
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('a', new THREE.BufferAttribute(A, 4)); const u = {zt: {value: -1}, gh: {value: 4.9}, ort: {value: V(0, 0, 0)}, px: {value: 800}};
+  const m = new THREE.ShaderMaterial({transparent: true, depthWrite: false, uniforms: u, vertexShader: 'attribute vec4 a;uniform float zt,px,gh;uniform vec3 ort;varying float al;void main(){float t=zt;vec3 p=ort+vec3(a.x*t,a.y*t-gh*t*t,a.z*t)+vec3(cos(position.x),0.,sin(position.x))*(.18+.12*position.z);al=step(0.,t)*step(0.,p.y)*(1.-smoothstep(1.1,2.2,t));vec4 q=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;gl_PointSize=clamp(px*.052*a.w*(1.+1.2*t)/-q.z,1.,40.);}', fragmentShader: 'varying float al;void main(){vec2 e=gl_PointCoord-.5;float r=length(e*vec2(2.1,1.));float a=al*smoothstep(.5,.1,r)*.62;if(a<.01)discard;gl_FragColor=vec4(vec3(.80,.88,.91)*(1.05-.5*(e.y+.5)),a);\n#include <colorspace_fragment>\n}'});
   const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 12; p.visible = false; return {p, u};
 }
 // ---- Kraftpfeile: setzen im Schwerpunkt an ----
 const PF = {}; const FARBE = {S: 0xff8a2b, G: 0xf6f3ec, L: 0x6fd6e8};
 function pfeileBauen() { for (const k of ['S', 'G', 'L']) { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({color: FARBE[k], toneMapped: false, depthTest: false, transparent: true, opacity: .96}), s = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 14).translate(0, .5, 0), m), h = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 18).translate(0, .5, 0), m); s.renderOrder = h.renderOrder = 20; g.add(s, h); g.visible = false; scene.add(g); PF[k] = {g, s, h}; } }
-function pfeil(k, ort, ri, l, dick) { const p = PF[k]; if (!kraefte || l < .04) { p.g.visible = false; $('l' + k).hidden = true; return; } p.g.visible = true; p.g.position.copy(ort); p.g.quaternion.setFromUnitVectors(V(0, 1, 0), ri); const kopf = Math.min(l * .5, dick * 6.5); p.s.scale.set(dick, l - kopf, dick); p.h.scale.set(dick * 2.5, kopf, dick * 2.5); p.h.position.y = l - kopf; const q = ort.clone().addScaledVector(ri, l * (k === 'L' ? 1.05 : .78)).project(cam), e = $('l' + k); e.hidden = q.z > 1 || blick === 'ich'; const x = (q.x * .5 + .5) * innerWidth + 14, y = (-q.y * .5 + .5) * innerHeight - 9; e.style.transform = `translate(${cl(x, 4, innerWidth - 80)}px,${cl(y, 60, innerHeight - 40)}px)`; }
+function pfeil(k, ort, ri, l, dick, kraft) { const p = PF[k]; if (!kraefte || blick === 'ich' || l < .04) { p.g.visible = false; $('l' + k).hidden = true; return; } p.g.visible = true; p.g.position.copy(ort); p.g.quaternion.setFromUnitVectors(V(0, 1, 0), ri); const kopf = Math.min(l * .5, dick * 6.5); p.s.scale.set(dick, l - kopf, dick); p.h.scale.set(dick * 2.5, kopf, dick * 2.5); p.h.position.y = l - kopf; const q = ort.clone().addScaledVector(ri, l * (k === 'L' ? 1.05 : .78)).project(cam), e = $('l' + k); e.hidden = q.z > 1 || blick === 'ich' || k === 'L' && l < (blick === 'alles' ? 4 : .12); const x = (q.x * .5 + .5) * innerWidth + 14, y = (-q.y * .5 + .5) * innerHeight - 9, zahl = Math.round(kraft / 10) * 10 + ' N', platz = (y < rand.u ? rand.l : innerWidth) - 4 - x, w = e.firstChild.length; e.lastElementChild.textContent = 8.4 * (w + zahl.length) > platz ? '' : zahl; if (7.6 * w > platz + 14) e.hidden = true; e.style.transform = `translate(${cl(x, 4, innerWidth - 80)}px,${cl(y, 60, innerHeight - 40)}px)`; }
 
 // ---- Zeichnen eines Zeitpunkts ----
 const zuletzt = {p: V(), f: 0}; let zoom = 1;
 function zustand(tt) {
   const echt = R.ok, nass = !echt && R.tNass !== undefined && tt > R.tNass ? tt - R.tNass : 0, b = bei(R, nass ? R.tNass : tt); springer.g.visible = echt; sack.visible = !echt; let y = b.y;
-  if (nass) { const k = Math.exp(-nass * 6); y = b.y - .85 * (1 - k); b.v *= k; b.n = 1 + (b.n - 1) * k; b.F *= k; b.W = 0; }      // das Wasser bremst den Sandsack
+  if (nass) { const k = Math.exp(-nass * 6); y = b.y - .85 * (1 - k); b.v *= k; b.n = par.g / G + (b.n - par.g / G) * k; b.F *= k; b.W = 0; }      // das Wasser bremst den Sandsack
   const g = b.F / (par.m * G);
   if (echt) {
     const an = ss(-1.1, -.9, tt), hocke = b.bein, fl = ss(-.22, .25, tt), oben = R.tTief ? ss(.35, .02, g) * ss(R.tTief + .8, R.tTief + 1.8, tt) : 0, z = b.arm;
@@ -74,7 +79,7 @@ function zustand(tt) {
   const tief = ss(8, 34, b.y); sonne.intensity = 4.6 * mix(.05, 1, ss(SCHATT - 1.5, SCHATT + 1.5, b.y)); scene.environmentIntensity = mix(.62, 1.05, ss(5, 80, b.y));
   sonne.target.position.set(0, b.y + .1, b.z); sonne.position.copy(sonne.target.position).addScaledVector(SUN, 14);
   const r = .42 + Math.max(0, b.y) * .0046; U.schat.value.set(-b.y * SUN.x / SUN.y, b.z - b.y * SUN.z / SUN.y, r, b.y > SCHATT ? .85 * Math.min(1, (.5 / r) ** 2) : 0);
-  if (nass) { U.spr.value.set(0, b.z, 0, nass); wasserteile.p.visible = true; wasserteile.u.zt.value = nass; wasserteile.u.ort.value.set(0, 0, U.spr.value.y); wasserteile.u.px.value = innerHeight * guete.dpr; } else { U.spr.value.w = -1; wasserteile.p.visible = false; }
+  if (nass) { U.spr.value.set(0, b.z, 0, nass); wasserteile.p.visible = true; wasserteile.u.zt.value = nass; wasserteile.u.gh.value = par.g / 2; wasserteile.u.ort.value.set(0, 0, U.spr.value.y); wasserteile.u.px.value = innerHeight * guete.dpr; } else { U.spr.value.w = -1; wasserteile.p.visible = false; }
   b.yy = y; b.g = g; return b;
 }
 const SCHATT = 3;
@@ -86,7 +91,7 @@ function kamera(b, dt) {
     const d = V(Math.sin(gi) * Math.cos(phi) + wk[0], -Math.sin(phi), Math.cos(gi) * Math.cos(phi)), up = V(0, Math.cos(phi), Math.sin(phi)); up.applyAxisAngle(d.clone().normalize(), roll);
     const kopf = V(0, b.yy + Math.cos(b.th) * (LK - .13), b.z + Math.sin(b.th) * (LK - .13)); cam.position.copy(kopf).addScaledVector(d, mix(.10, -.24, n)).addScaledVector(up, .13 * n); cam.up.copy(up); cam.lookAt(cam.position.clone().add(d)); fov = (hoch ? 84 : 72) + 5 * ss(14, 28, b.v);
   } else if (blick === 'daneben') {
-    const a = 1.12 + frei.ax, e = .10 + frei.ay, r = frei.r * (hoch ? 1.25 : 1), z = w.clone().add(V(0, kraefte ? .45 : 0, 0)); cam.position.set(Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, Math.cos(a) * Math.cos(e) * r).add(z); if (cam.position.y < .5) cam.position.y = .5; const v = innerHeight, un = body.contains('frei') ? 0 : .12; cam.lookAt(z.add(V(0, -r * un * (hoch ? 1 : .6), 0))); fov = hoch ? 58 : 46;
+    const lang = kraefte ? Math.max(0, b.g * masstab() - 2.6) : 0, a = 1.12 + frei.ax, e = .10 + frei.ay, r = frei.r * (hoch ? 1.25 : 1) * (1 + .22 * lang), z = w.clone().add(V(0, kraefte ? .45 : 0, 0)); cam.position.set(Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, Math.cos(a) * Math.cos(e) * r).add(z); if (cam.position.y < .5) cam.position.y = .5; const v = innerHeight, un = .12 - .055 * lang; cam.lookAt(z.add(V(0, -r * un * (hoch ? 1 : .6), 0))); fov = hoch ? 58 : 46;
   } else if (blick === 'bruecke') {      // über das Geländer gebeugt, neben der Absprungkante
     cam.position.set(1.62 + frei.ax * .15, 101.55, 7.95); const z = w.clone(); z.y -= .3; const k = ss(-.3, 1.3, t), d = cam.position.distanceTo(z), r = z.sub(cam.position).normalize().multiplyScalar(1 - .2 * k).addScaledVector(V(-.03, -1, .02), .2 * k); cam.up.set(0, 1 - k, .25 + .75 * k).normalize(); cam.lookAt(r.add(cam.position)); fov = mix(hoch ? 78 : 62, 24, ss(3, 70, d));
   } else { const a = -.17 + frei.ax * .6; cam.position.set(cl(Math.sin(a) * 100, -26, 22), 47 + frei.ay * 40, 8 + Math.cos(a) * 100); cam.lookAt(0, hoch ? 21 : 33, 6); fov = hoch ? 80 : 76; }
@@ -95,53 +100,90 @@ function kamera(b, dt) {
   for (const n of ['helm', 'visier']) springer.teile[n].visible = blick !== 'ich';
 }
 function anzeigen(b) {
-  const kg = b.n * par.m, k = b.F / G, mx = 260; $('wv').textContent = Math.round(b.v * 3.6); const h = Math.max(0, R.ok ? Math.min(b.y - LA, b.y + Math.cos(b.th) * LK) : b.yy - .45); $('wh').textContent = Math.round(h); $('kg').textContent = Math.round(kg); $('wer').textContent = R.ok ? 'Du fühlst dich' : 'Sack wirkt wie';
-  $('mal').textContent = b.n < .2 ? 'fast schwerelos' : b.n < .93 ? 'leichter' : b.n < 1.08 ? 'normal schwer' : komma(b.n, 1) + '-mal so schwer';
-  const F = [[1, b.F], [2, par.m * G], [3, b.W]]; for (const [i, x] of F) { $('b' + i).style.width = cl(x / (par.m * G) / 3) * 100 + '%'; $('n' + i).textContent = Math.round(x / 10) * 10 + ' N'; } zeiger(kg);
-  const gr = blick === 'alles' ? 9 : .95, di = blick === 'alles' ? .42 : .028, o = V(0, b.yy, b.z), zug = V(0, ANKER[1] - b.fuss[1], ANKER[2] - b.fuss[2]).normalize(), i = Math.min(R.y.length - 2, Math.max(0, (t - T0) * HZ | 0)), ri = V(0, R.y[i] - R.y[i + 1], R.z[i] - R.z[i + 1]); if (ri.length() > 1e-6) ri.normalize(); else ri.set(0, 1, 0);
-  pfeil('S', o, zug, b.g * gr, di); pfeil('G', o, V(0, -1, 0), t < 0 ? 0 : gr, di); pfeil('L', o, ri, b.W / (par.m * G) * gr, di * .8);
+  const kg = b.n * par.m; $('wv').textContent = Math.round(b.v * 3.6); const h = Math.max(0, R.ok ? Math.min(b.y - LA, b.y + Math.cos(b.th) * LK) : b.yy - .45); $('wh').textContent = Math.round(h); $('kg').textContent = Math.round(kg); $('wer').textContent = R.puppe ? 'Puppe wirkt wie' : R.ok ? 'Du fühlst dich' : 'Sack wirkt wie';
+  $('mal').textContent = b.n < .2 * par.g / G ? 'fast schwerelos' : b.n < .93 ? 'leichter' : b.n < 1.08 ? 'normal schwer' : komma(b.n, 1) + '-mal so schwer';
+  const F = [[1, b.F], [2, par.m * par.g], [3, b.W]], voll = Math.max(3, R.FMax / (par.m * G) || 0) * par.m * G; for (const [i, x] of F) { $('b' + i).style.width = cl(x / voll) * 100 + '%'; $('n' + i).textContent = Math.round(x / 10) * 10 + ' N'; } zeiger(kg);
+  const gr = (blick === 'alles' ? 9.47 : 1) * masstab(), di = blick === 'alles' ? .42 : .028, o = V(0, b.yy, b.z), zug = V(0, ANKER[1] - b.fuss[1], ANKER[2] - b.fuss[2]).normalize(), i = Math.min(R.y.length - 2, Math.max(0, (t - T0) * HZ | 0)), ri = V(0, R.y[i] - R.y[i + 1], R.z[i] - R.z[i + 1]); if (ri.length() > 1e-6) ri.normalize(); else ri.set(0, 1, 0);
+  pfeil('S', o, zug, b.g * gr, di, b.F); pfeil('G', o, V(0, -1, 0), t < 0 ? 0 : gr * par.g / G, di, par.m * par.g); pfeil('L', o, ri, b.W / (par.m * G) * gr, di * .8, b.W);
+  const e = $('lE'); e.hidden = blick !== 'alles' || !E || t > (E.tNass ?? E.ende); if (!e.hidden) { const q = bei(E, t), p = V(0, q.y, q.z).project(cam), y = (-p.y * .5 + .5) * innerHeight, re = y < 200; e.className = re ? 'lab re' : 'lab'; e.style.transform = `translate(${(p.x * .5 + .5) * innerWidth}px,${y}px) translate(${re ? 0 : '-100%'},-50%)`; }
 }
+// Länge der Kraftpfeile: Meter je Erdgewicht, auf der Erde .95; bei sehr großen Kräften kleiner, damit sie ins Bild passen
+const masstab = () => .95 * Math.sqrt(Math.min(1, 3.4 / (R.FMax / (par.m * G) || 1)));
 // ---- Waage ----
-const wi = kg => (-225 + 270 * cl(kg / (skala()), 0, 1.02)) * Math.PI / 180; function skala() { return Math.ceil(par.m * 3.5 / 50) * 50; }
+const wi = kg => (-225 + 270 * cl(kg / (skala()), 0, 1.02)) * Math.PI / 180; function skala() { return Math.ceil(par.m * Math.max(3.5, R.nMax * 1.02) / 50) * 50; }
 function waageBauen() {
-  const m = skala(); let h = '<circle cx="60" cy="60" r="57" fill="#0d1a3a" fill-opacity=".82" stroke="#4a62ab" stroke-width="2"/>'; const P = (w, r) => [60 + Math.cos(w) * r, 60 + Math.sin(w) * r].map(x => x.toFixed(1)).join(' ');
-  for (let k = 0; k <= m; k += 10) { const w = wi(k), g = k % 50 === 0; h += `<path d="M${P(w, 53)}L${P(w, g ? 44 : 49)}" stroke="#f4f7ff" stroke-width="${g ? 2.2 : 1}" stroke-opacity="${g ? 1 : .6}"/>`; if (g) { const [x, y] = P(w, 34).split(' '); h += `<text x="${x}" y="${+y + 4}" text-anchor="middle" font-size="12.500" font-weight="600" fill="#f4f7ff" font-family="Barlow Condensed,sans-serif">${k}</text>`; } }
+  const m = skala(), st = m > 350 ? 20 : 10; let h = '<circle cx="60" cy="60" r="57" fill="#0d1a3a" fill-opacity=".82" stroke="#4a62ab" stroke-width="2"/>'; const P = (w, r) => [60 + Math.cos(w) * r, 60 + Math.sin(w) * r].map(x => x.toFixed(1)).join(' ');
+  for (let k = 0; k <= m; k += st) { const w = wi(k), g = k % (st * 5) === 0; h += `<path d="M${P(w, 53)}L${P(w, g ? 44 : 49)}" stroke="#f4f7ff" stroke-width="${g ? 2.2 : 1}" stroke-opacity="${g ? 1 : .6}"/>`; if (g) { const [x, y] = P(w, 34).split(' '); h += `<text x="${x}" y="${+y + 4}" text-anchor="middle" font-size="12.500" font-weight="600" fill="#f4f7ff" font-family="Barlow Condensed,sans-serif">${k}</text>`; } }
   const w = wi(par.m); h += `<path d="M${P(w, 57)}L${P(w - .09, 65)}L${P(w + .09, 65)}Z" fill="#ffc52e" transform="translate(0 0)"/><path d="M${P(w, 54)}L${P(w, 41)}" stroke="#ffc52e" stroke-width="4"/><text x="60" y="98" text-anchor="middle" font-size="13" fill="#f4f7ff" font-family="Barlow,sans-serif">kg</text><g id="nadel"><path d="M57.800 60L60 14L62.200 60Z" fill="#ff8a2b"/><circle cx="60" cy="60" r="5.500" fill="#ff8a2b"/></g>`; $('uhr').innerHTML = h;
 }
 function zeiger(kg) { const n = $('nadel'); if (n) n.setAttribute('transform', `rotate(${(wi(kg) * 180 / Math.PI + 90).toFixed(1)} 60 60)`); }
 // ---- Zeitregler: die Kurve der Seilkraft ist zugleich der Regler ----
 function kurveZeichnen(nur) {
   const c = $('kurve'); if (!R || !c.clientWidth) return; const d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
-  const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); const X = q => 8 + (w - 16) * (q - T0) / (R.ende - T0), mg = par.m * G, mx = Math.max(3, R.nMax) * mg, Y = F => h - 5 - (h - 20) * F / mx;
+  const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); const X = q => 8 + (w - 16) * (q - T0) / (R.ende - T0), mg = par.m * par.g, mx = Math.max(3, R.nMax, E ? E.nMax : 0) * par.m * G, Y = F => h - 5 - (h - 20) * F / mx;
   x.fillStyle = 'rgba(13,26,58,.72)'; x.beginPath(); x.roundRect ? x.roundRect(0, 0, w, h, 10) : x.rect(0, 0, w, h); x.fill();
   const bahn = (bis, f) => { x.beginPath(); x.moveTo(X(T0), Y(0)); for (let i = 0; i < R.t.length; i += 6) { if (R.t[i] > Math.min(bis, R.tNass ?? R.ende)) break; x.lineTo(X(R.t[i]), Y(R.F[i])); } x.lineTo(X(Math.min(bis, R.tNass ?? R.ende)), Y(0)); x.closePath(); x.fillStyle = f; x.fill(); }; bahn(1e9, 'rgba(255,138,43,.30)'); bahn(t, 'rgba(255,138,43,.95)');
-  x.strokeStyle = 'rgba(246,243,236,.85)'; x.setLineDash([5, 4]); x.lineWidth = 1.5; x.beginPath(); x.moveTo(8, Y(mg)); x.lineTo(w - 8, Y(mg)); x.stroke(); x.setLineDash([]); x.fillStyle = '#f6f3ec'; x.font = '600 13px "Barlow Condensed",sans-serif'; x.textAlign = 'left'; x.fillText(R.ok ? 'dein Gewicht' : 'Gewicht', 12, Y(mg) - 4); x.fillStyle = '#ffb070'; if (w > 300) { x.textAlign = 'center'; x.fillText('Kraft im Seil', Math.min(w - 48, X(R.tTief || 5)), 13); }
+  if (E) { let u = 0; x.beginPath(); for (let i = 0; i < E.t.length && E.t[i] < Math.min(R.ende, E.tNass ?? E.ende); i += 6) { x.lineTo(X(E.t[i]), Y(E.F[i])); u = i; } x.strokeStyle = 'rgba(140,190,255,.95)'; x.lineWidth = 1.8; x.stroke(); }
+  x.strokeStyle = 'rgba(246,243,236,.85)'; x.setLineDash([5, 4]); x.lineWidth = 1.5; x.beginPath(); x.moveTo(8, Y(mg)); x.lineTo(w - 8, Y(mg)); x.stroke(); x.setLineDash([]); x.fillStyle = '#f6f3ec'; x.font = '600 13px "Barlow Condensed",sans-serif'; x.textAlign = 'left'; x.fillText(R.ok && !R.puppe ? 'dein Gewicht' : 'Gewicht', 12, Y(mg) - 4); x.fillStyle = '#ffb070'; if (w > 300) { x.textAlign = 'center'; x.fillText('Kraft im Seil', Math.min(w - 48, X(R.tTief || 5)), 13); }
+  if (E && E.ok) { x.fillStyle = '#a9cbff'; const spaet = E.tTief > R.tTief; x.textAlign = spaet ? 'left' : 'right'; x.fillText('Erde', X(E.tTief) + (spaet ? 8 : -8), Math.max(12, Y(E.FMax) - 3)); }
   x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(X(t), 2); x.lineTo(X(t), h - 2); x.stroke(); x.fillStyle = '#ffc52e'; x.beginPath(); x.arc(X(t), h - 9, 7, 0, 7); x.fill();
 }
 $('regler').addEventListener('input', e => { const v = e.target.value / 1000, w = $('kurve').clientWidth; t = T0 + (R.ende - T0) * v; laeuft = false; haltBei = null; knoepfe(); satz(''); });
 // ---- Sätze im Bild ----
 let satzT = 0; function satz(s, d = 1.5) { $('satz').textContent = s || $('satz').textContent; $('satz').classList.toggle('da', !!s); satzT = s ? d : 0; }
-const MARKEN = () => [[.25, 'Freier Fall'], [R.tSeil, 'Das Seil spannt sich'], [R.tVmax, `Am schnellsten: ${Math.round(R.vMax * 3.6)} km/h`], [R.tTief - .25, `${komma(R.nMax, 1)}-faches Gewicht`], [R.tOben - .7, 'Schwerelos']];
-function knoepfe() { $('los').textContent = laeuft ? 'Pause' : t > R.ende - .05 || t <= T0 + .01 ? (R.ok ? 'Springen' : 'Sandsack') : 'Weiter'; $('lupe').setAttribute('aria-pressed', tempo < 1); $('pfeil').setAttribute('aria-pressed', kraefte && blick !== 'ich'); for (const b of $('sicht').children) { b.setAttribute('aria-pressed', b.dataset.k === blick); b.disabled = b.dataset.k === 'ich' && !R.ok; } }
+const MARKEN = () => [[.25, 'Freier Fall'], [R.tSeil, 'Das Seil spannt sich'], [R.tVmax, `Am schnellsten: ${Math.round(R.vMax * 3.6)} km/h`], [R.tTief - .25, erde() ? `${komma(R.nMax, 1)}-faches Gewicht` : `${R.puppe ? 'Die Puppe wirkt' : 'Du fühlst dich'} ${Math.round(R.nMax * par.m)} kg schwer`], [R.tOben - .7, 'Schwerelos']];
+function knoepfe() { $('los').textContent = laeuft ? 'Pause' : t > R.ende - .05 || t <= T0 + .01 ? (R.ok ? 'Springen' : 'Sandsack') : 'Weiter'; $('lupe').setAttribute('aria-pressed', tempo < 1); $('pfeil').setAttribute('aria-pressed', kraefte && blick !== 'ich'); for (const b of $('sicht').children) { b.setAttribute('aria-pressed', b.dataset.k === blick); b.disabled = b.dataset.k === 'ich' && !R.ok; if (b.dataset.k === 'ich') b.textContent = R.puppe ? 'Puppe' : 'Ich'; } }
 function springen() { ton.start(); if (laeuft) { laeuft = false; } else { if (t > R.ende - .05) { t = T0; warPlatsch = false; } laeuft = true; haltBei = null; } knoepfe(); }
-function vonVorn() { t = T0; warPlatsch = false; laeuft = true; haltBei = null; karteZu(); knoepfe(); ton.start(); if (!R.ok) { satz('Seilprobe mit dem Sandsack', 2.6); if (blick === 'ich') sichtWahl('daneben'); } }
+function vonVorn() { t = T0; warPlatsch = false; laeuft = true; haltBei = null; karteZu(); knoepfe(); ton.start(); const a = auf(), A = a[0].toUpperCase() + a.slice(1); if (!R.ok) { satz(erde() ? 'Seilprobe mit dem Sandsack' : A + ': erst der Sandsack', 2.6); if (blick === 'ich') { sichtWahl('daneben'); geliehen = true; } } else if (R.puppe) satz((erde() ? 'Hier' : A) + ' springt die Testpuppe', 2.6); else if (!erde()) satz(A, 1.6); }
 function sichtWahl(k) { blick = k; if (k === 'daneben' || k === 'alles') { if (!gezeigt) { kraefte = true; gezeigt = true; } } frei.ax = frei.ay = 0; frei.ich = [0, 0]; knoepfe(); }
-$('los').onclick = () => { karteZu(); t <= T0 + .01 ? vonVorn() : springen(); }; $('lupe').onclick = () => { tempo = tempo < 1 ? 1 : .25; knoepfe(); }; $('pfeil').onclick = () => { gezeigt = true; if (blick === 'ich') { kraefte = true; sichtWahl('daneben'); } else kraefte = !kraefte; knoepfe(); }; $('ton').onclick = () => { const a = !ton.an; ton.schalte(a); if (a) ton.start(); $('ton').setAttribute('aria-pressed', a); }; $('sicht').onclick = e => { const k = e.target.dataset?.k; if (k) sichtWahl(k); };
+$('los').onclick = () => { karteZu(); t <= T0 + .01 ? vonVorn() : springen(); }; $('lupe').onclick = () => { tempo = tempo < 1 ? 1 : .25; knoepfe(); }; $('pfeil').onclick = () => { gezeigt = true; if (blick === 'ich') { kraefte = true; sichtWahl('daneben'); } else kraefte = !kraefte; knoepfe(); }; $('ton').onclick = () => { const a = !ton.an; ton.schalte(a); if (a) ton.start(); $('ton').setAttribute('aria-pressed', a); }; $('sicht').onclick = e => { const k = e.target.dataset?.k; if (k) { geliehen = false; sichtWahl(k); } };
 // ---- Seil wählen ----
 function wahlText() { $('om').textContent = $('im').value + ' kg'; $('ol').textContent = $('il').value + ' m'; const h = HAERTE[$('id').value]; $('od').textContent = h[1]; $('wtext').textContent = `Härte ${h[0]} N/m: Für jeden Meter Dehnung zieht das Seil mit ${h[0]} Newton mehr. Wie tief kommst du?`; }
 $('seil').onclick = () => { const z = $('wahl').hidden; karteZu(); $('wahl').hidden = !z; $('seil').setAttribute('aria-expanded', z); if (z) { laeuft = false; knoepfe(); $('im').value = par.m; $('il').value = par.L; $('id').value = HAERTE.findIndex(h => h[0] === par.D); wahlText(); } };
 for (const i of ['im', 'il', 'id']) $(i).addEventListener('input', wahlText); $('wzu').onclick = () => { $('wahl').hidden = true; $('seil').setAttribute('aria-expanded', false); };
-$('wlos').onclick = () => { Object.assign(par, {m: +$('im').value, L: +$('il').value, D: HAERTE[$('id').value][0]}); $('wzu').onclick(); neuRechnen(); waageBauen(); vonVorn(); };
+$('wlos').onclick = () => { Object.assign(par, {m: +$('im').value, L: +$('il').value, D: HAERTE[$('id').value][0]}); $('wzu').onclick(); neuRechnen(); if (erde() && R.ok && !R.puppe) Object.assign(seilErde, {L: par.L, D: par.D}); neu = true; tipp = null; waageBauen(); vonVorn(); };
+// ---- Tafel: Überschrift mit Schließkreuz, Absätze, Antworten untereinander oder Knöpfe nebeneinander (der erste gold) ----
+const karteZu = () => { $('karte').hidden = true; $('ort').setAttribute('aria-expanded', false); };
+function tafel({kopf, saetze = [], html = '', wahl, knoepfe: K = [], gut}) {
+  const k = $('karte'), el = (n, t, c) => { const e = document.createElement(n); if (t) e.textContent = t; if (c) e.className = c; return e; }; k.replaceChildren(); $('ort').setAttribute('aria-expanded', false); $('wzu').onclick(); laeuft = false; knoepfe(); satz('');
+  if (kopf) { const z = el('button', '✕'), d = el('div', '', 'kopf'); z.setAttribute('aria-label', 'Schließen'); z.onclick = karteZu; d.append(el('b', kopf), z); k.append(d); } saetze.forEach((x, i) => k.append(el('p', x, i ? 'a' : gut ? 'r' : ''))); if (html) k.insertAdjacentHTML('beforeend', html);
+  const d = el('div', '', wahl ? 'w' : 'zeile'); for (const [i, [t, f]] of (wahl || K).entries()) { const q = el('button', t, wahl || i ? '' : 'gold'); q.onclick = f; d.append(q); } if (d.children.length) k.append(d); k.hidden = false; return k;
+}
+const seilKarte = () => { karteZu(); $('seil').onclick(); };
 // ---- Fragen: erst tippen, dann sehen ----
 const FRAGEN = [
-  {f: 'Wann bist du am schnellsten?', a: ['Wenn sich das Seil gerade spannt', 'Kurz danach, wenn das Seil schon zieht', 'Ganz unten'], r: 1, zeit: () => R.tVmax, s: 'Seil und Luft ziehen jetzt zusammen genauso stark nach oben wie dein Gewicht nach unten. Bis hierher war das Gewicht stärker, also wurdest du immer schneller.'},
-  {f: 'Wo zieht das Seil am stärksten?', a: ['Wo du am schnellsten bist', 'Ganz unten, wo du kurz stillstehst', 'Beim ersten Ruck'], r: 1, zeit: () => R.tTief, s: () => `Hier ist das Seil am längsten gedehnt. Tempo null, aber ${komma(R.FMax / (par.m * G), 1)}-mal so viel Kraft wie dein Gewicht. Sie schleudert dich wieder hoch.`},
-  {f: 'Wie schwer fühlst du dich im freien Fall?', a: ['Doppelt so schwer', 'Wie auf dem Boden', 'Fast schwerelos'], r: 2, zeit: () => R.tSeil * .5, s: 'Die Erde zieht unverändert an dir. Aber nichts hält dagegen, darum spürst du dein Gewicht nicht.'}];
-let fn = 0; const karteZu = () => { $('karte').hidden = true; };
-function frage(i) { fn = i; $('wzu').onclick(); laeuft = false; knoepfe(); const q = FRAGEN[i], k = $('karte'); k.innerHTML = `<div class="kopf"><b>Frage ${i + 1} von ${FRAGEN.length}</b><button aria-label="Schließen">✕</button></div><p></p><div class="w"></div>`; k.querySelector('p').textContent = q.f; k.querySelector('.kopf button').onclick = karteZu; q.a.forEach((a, j) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => antwort(j); k.querySelector('.w').append(b); }); k.hidden = false; }
+  {f: 'Wann bist du am schnellsten?', a: ['Wenn sich das Seil gerade spannt', 'Kurz danach, wenn das Seil schon zieht', 'Ganz unten'], r: 1, zeit: () => R.tVmax, s: () => 'Seil und Luft ziehen jetzt zusammen genauso stark nach oben wie dein Gewicht nach unten. Bis hierher war das Gewicht stärker, also wurdest du immer schneller.'},
+  {f: 'Wo zieht das Seil am stärksten?', a: ['Wo du am schnellsten bist', 'Ganz unten, wo du kurz stillstehst', 'Beim ersten Ruck'], r: 1, zeit: () => R.tTief, s: () => `Hier ist das Seil am längsten gedehnt. Tempo null, aber ${komma(R.FMax / (par.m * par.g), 1)}-mal so viel Kraft wie dein Gewicht${erde() ? '' : ' ' + auf()}. Sie schleudert dich wieder hoch.`},
+  {f: 'Wie schwer fühlst du dich im freien Fall?', a: ['Doppelt so schwer', 'Wie auf dem Boden', 'Fast schwerelos'], r: 2, zeit: () => R.tSeil * .5, s: () => `${erde() ? 'Die Erde' : 'Der ' + ORTE[par.ort].n} zieht unverändert an dir. Aber nichts hält dagegen, darum spürst du dein Gewicht nicht.`}];
+let fn = 0;
+function frage(i) { fn = i; if (!R.ok) passend(); const q = FRAGEN[i]; tafel({kopf: `Frage ${i + 1} von ${FRAGEN.length}`, saetze: [q.f], wahl: q.a.map((a, j) => [a, () => antwort(j)])}); }
 function antwort(j) {
-  const q = FRAGEN[fn], ok = j === q.r, k = $('karte'), z = q.zeit(); karteZu(); sichtWahl('daneben'); kraefte = true; tempo = .5; t = Math.max(T0, z - 1.6); laeuft = true; knoepfe(); haltBei = {t: z, tun() { laeuft = false; tempo = 1; knoepfe(); k.innerHTML = `<p class="${ok ? 'r' : ''}"></p><p class="a"></p><div class="zeile"><button class="gold"></button><button>Noch einmal ansehen</button></div>`; const [a, b] = k.querySelectorAll('p'); a.textContent = ok ? 'Richtig!' : 'Noch nicht: ' + q.a[q.r] + '.'; b.textContent = typeof q.s === 'function' ? q.s() : q.s; const [w, n] = k.querySelectorAll('button'); w.textContent = fn < FRAGEN.length - 1 ? 'Nächste Frage' : 'Neues Seil wählen'; w.onclick = () => fn < FRAGEN.length - 1 ? frage(fn + 1) : (karteZu(), $('seil').onclick()); n.onclick = () => antwort(j); k.hidden = false; }};
+  const q = FRAGEN[fn], ok = j === q.r, z = q.zeit(), noch = ['Noch einmal ansehen', () => antwort(j)]; karteZu(); geliehen ||= blick === 'ich'; sichtWahl('daneben'); kraefte = true; tempo = .5; t = Math.max(T0, z - 1.6); laeuft = true; knoepfe();
+  haltBei = {t: z, tun() { tempo = 1; tafel({gut: ok, saetze: [ok ? 'Richtig!' : 'Noch nicht: ' + q.a[q.r] + '.', q.s()], knoepfe: fn < FRAGEN.length - 1 ? [['Nächste Frage', () => frage(fn + 1)], noch] : [['Auf Mond, Mars, Jupiter', ortKarte], ['Neues Seil', seilKarte], noch]}); }};
 }
+// ---- Woanders springen: gleiche Schlucht, andere Schwerkraft ----
+const KUGEL = {}; function kugelBild(o, px) { const n = 144; if (!KUGEL[o]) { const c = KUGEL[o] = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), d = x.createImageData(n, n); d.data.set(kugel(o, n)); x.putImageData(d, 0, 0); } const c = document.createElement('canvas'), w = c.width = c.height = Math.round(px * Math.min(3, devicePixelRatio || 1)), x = c.getContext('2d'); c.style.width = c.style.height = px + 'px'; x.imageSmoothingQuality = 'high'; x.drawImage(KUGEL[o], 0, 0, w, w); return c; }
+function ortKnopf() { $('ort').replaceChildren(kugelBild(par.ort, 26), ORTE[par.ort].n); }
+function ortKarte() {
+  const k = tafel({kopf: 'Wo springst du?', saetze: ['', 'So stark zieht es dich dort nach unten:'], wahl: Object.entries(ORTE).map(([o, q]) => ['', () => hin(o)])}); k.querySelector('p').remove(); k.querySelector('.w').classList.add('orte');
+  Object.entries(ORTE).forEach(([o, q], i) => { const b = k.querySelectorAll('.w button')[i]; b.innerHTML = `<b>${q.n}</b><span>${q.wie}</span>`; b.prepend(kugelBild(o, 60)); b.setAttribute('aria-pressed', o === par.ort); });
+  k.insertAdjacentHTML('beforeend', '<p class="n">Ein Gedankenversuch: Nur die Schwerkraft ändert sich, Schlucht und Luft bleiben. Auf dem Jupiter gäbe es gar keinen festen Boden.</p>'); $('ort').setAttribute('aria-expanded', true);
+}
+const zurueck = () => { if (geliehen && R.ok) { geliehen = false; sichtWahl('ich'); } };
+function hin(o) {      // überall mit dem Seil, das auf der Erde passt: so bleibt der Vergleich ehrlich
+  const q = rechne({...par, ...seilErde, g: G}); if (!q.ok || q.puppe) Object.assign(seilErde, {L: 30, D: 27}), par.m = 60; Object.assign(par, seilErde, {ort: o, g: ORTE[o].g}); neuRechnen(); waageBauen(); ortKnopf(); t = T0; tipp = null; neu = true; tempo = 1; zurueck();
+  if (erde()) return vonVorn(); const A = auf(); tafel({kopf: A[0].toUpperCase() + A.slice(1), saetze: ['Gleiches Seil, gleiche Masse. Wie tief geht es hier?'], wahl: ['Tiefer als auf der Erde', 'Genauso tief', 'Weniger tief'].map((a, i) => [a, () => { tipp = i; vonVorn(); }])});
+}
+function passend() {      // das weichste Seil, das hier über dem Wasser hält; wenn es geht, eines für Menschen
+  for (const L of [45, 40, 35, 30, 25, 20, 15].filter(x => x <= par.L)) { const Q = HAERTE.map(([D]) => rechne({...par, L, D})), q = Q.find(x => x.ok && !x.puppe) || Q.find(x => x.ok); if (q) { par.L = q.L; par.D = q.D; break; } } neu = true; tipp = null; neuRechnen(); waageBauen(); t = T0; knoepfe();
+}
+function bericht() {
+  const f = t => Math.round(t * 3.6) + ' km/h', h = q => q.ok ? Math.round(q.kopf) + ' m' : 'im Wasser', w = q => q.ok ? Math.round(q.nMax * par.m) + ' kg' : '–', soll = R.yMin < E.yMin - 1 ? 0 : R.yMin > E.yMin + 1 ? 2 : 1, wort = ['Hier geht es tiefer', 'Es geht genauso tief', 'Hier geht es weniger tief'][soll], leicht = par.g < G, erst = tipp !== null; neu = false;
+  const s = [R.ok ? R.puppe && !erst ? `${komma(R.nMax, 1)}-faches Erdgewicht: Das hält nur die Puppe aus.` : (erst ? tipp === soll ? 'Richtig! ' : 'Noch nicht: ' : '') + wort + '.' : (erst ? tipp === soll ? 'Richtig! ' : 'Noch nicht: ' : '') + 'Das Seil fängt den Sack nicht rechtzeitig auf.', leicht ? 'Die Schwerkraft ist kleiner. Du fällst langsamer, und das Seil muss dich weniger bremsen.' : R.puppe ? 'Für Menschen ist beim 3,5-Fachen Schluss.' : 'Die Schwerkraft ist größer. Du fällst schneller, und das Seil müsste dich viel stärker bremsen.'];
+  tafel({gut: erst && tipp === soll, saetze: s, html: `<table><tr><th>Gleiches Seil</th><th>Erde</th><th>${ORTE[par.ort].n}</th></tr><tr><td>Höchstes Tempo</td><td>${f(E.vMax)}</td><td>${f(R.vMax)}</td></tr><tr><td>Tiefster Punkt</td><td>${h(E)}</td><td>${h(R)}</td></tr>${R.ok ? `<tr><td>Fühlt sich an wie</td><td>${w(E)}</td><td>${w(R)}</td></tr>` : ''}</table>`,
+    knoepfe: R.ok ? [['Woanders springen', ortKarte], ['Mit der Erde vergleichen', () => { geliehen ||= blick === 'ich'; sichtWahl('alles'); vonVorn(); }]] : [['Härteres Seil nehmen', () => { passend(); zurueck(); vonVorn(); }], ['Woanders springen', ortKarte]]});
+}
+$('ort').onclick = () => $('ort').getAttribute('aria-expanded') === 'true' ? karteZu() : ortKarte();
 $('frage').onclick = () => $('karte').hidden ? frage(0) : karteZu();
 // ---- Finger ----
 { const c = $('gl'), P = new Map(); let ab = 0; c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); }); const weg = e => { P.delete(e.pointerId); ab = 0; }; c.addEventListener('pointerup', weg); c.addEventListener('pointercancel', weg);
@@ -156,13 +198,15 @@ function schritt(dt) {
     const zl = haltBei ? tempo * mix(.18, 1, ss(.0, .7, haltBei.t - t)) : tempo; t = Math.min(R.ende, t + dt * zl); if (haltBei && t >= haltBei.t - .004) { t = haltBei.t; const h = haltBei; haltBei = null; h.tun(); }
     if (!haltBei && R.ok) for (const [m, s] of MARKEN()) if (alt < m && t >= m) satz(s, tempo < 1 ? 2.6 : 1.25);
     if (!R.ok && R.tNass !== undefined && alt < R.tNass && t >= R.tNass) { ton.platsch(); satz('Zu tief!', 2); }
-    if (t >= R.ende - .001) { laeuft = false; knoepfe(); if (!R.ok) ende(); else if (!fertig) { fertig = true; setTimeout(() => { if (!laeuft && t >= R.ende - .01) frage(0); }, 900); } }
+    if (t >= R.ende - .001) { laeuft = false; knoepfe(); if (!erde()) { if (neu || !R.ok) bericht(); } else if (!R.ok || R.puppe) ende(); else if (!fertig) { fertig = true; setTimeout(() => { if (!laeuft && t >= R.ende - .01) frage(0); }, 900); } }
   }
   if (satzT > 0 && (satzT -= dt) <= 0) satz('');
   const b = zustand(t); if (body.contains('idle')) intro(b); else { kamera(b, dt); anzeigen(b); $('regler').value = (t - T0) / (R.ende - T0) * 1000; if ((marke ^= 1) || !laeuft) kurveZeichnen(); }
-  ton.setze({v: b.v, hoehe: b.yy, kraft: b.g, dk: laeuft ? (b.F - letzteF) / Math.max(dt, .001) / (par.m * G) : 0, ich: blick === 'ich', laeuft, tempo}); letzteF = b.F; if (laeuft && t < 0 && blick === 'ich' && (herz -= dt) < 0) { herz = .82; ton.herz(); }
+  ton.setze({v: b.v, hoehe: b.yy, kraft: Math.min(4, b.g), dk: laeuft ? (b.F - letzteF) / Math.max(dt, .001) / (par.m * G) : 0, ich: blick === 'ich', laeuft, tempo}); letzteF = b.F; if (laeuft && t < 0 && blick === 'ich' && !R.puppe && (herz -= dt) < 0) { herz = .82; ton.herz(); }
 }
-function ende() { const k = $('karte'); k.innerHTML = '<p></p><p class="a"></p><div class="zeile"><button class="gold">Anderes Seil wählen</button></div>'; const [a, b] = k.querySelectorAll('p'); if (R.grund === 'wasser') { a.textContent = 'Zum Glück nur der Sandsack.'; b.textContent = (R.tNass !== undefined ? 'Mit diesem Seil fällst du bis ins Wasser.' : 'Mit diesem Seil kommst du dem Wasser viel zu nah.') + ' Nimm es kürzer oder härter.'; } else { a.textContent = `${komma(R.nMax, 1)}-faches Gewicht: zu viel für deine Füße.`; b.textContent = 'Erlaubt ist höchstens das 3,5-Fache. Nimm ein weicheres Seil.'; } k.querySelector('button').onclick = () => { karteZu(); $('seil').onclick(); }; k.hidden = false; }
+function ende() {
+  const nass = R.grund === 'wasser'; tafel({saetze: nass ? ['Zum Glück nur der Sandsack.', (R.tNass !== undefined ? 'Mit diesem Seil fällst du bis ins Wasser.' : 'Mit diesem Seil kommst du dem Wasser viel zu nah.') + ' Nimm es kürzer oder härter.'] : [`${komma(R.nMax, 1)}-faches Gewicht: zu viel für deine Füße.`, 'Darum sprang die Testpuppe. Erlaubt ist höchstens das 3,5-Fache. Nimm ein weicheres Seil.'], knoepfe: [['Anderes Seil wählen', seilKarte], ...(nass ? [] : [['Von der Seite ansehen', () => { geliehen ||= blick === 'ich'; sichtWahl('daneben'); kraefte = true; vonVorn(); }]])]});
+}
 function intro(b) { const a = calm ? 0 : Math.sin(uhr * .07) * .16, hoch = innerHeight > innerWidth; cam.up.set(0, 1, 0); cam.position.set((hoch ? 5.2 : 7) + a * 6, 103.2, hoch ? 15.5 : 13.5); cam.lookAt(hoch ? -3.4 : -3.5, hoch ? 95.5 : 97, -2); cam.fov = hoch ? 66 : 56; cam.near = .2; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); wald.waehle(cam); for (const n of ['helm', 'visier']) springer.teile[n].visible = true; for (const k in PF) PF[k].g.visible = false; }
 const STUFEN = [1.75, 1.5, 1.25, 1, .8];
 function bild(z) {
@@ -171,5 +215,5 @@ function bild(z) {
 }
 addEventListener('resize', groesse);
 { const f = document.querySelector('.npm-fuss'); if (f) $('intro').append(f); }      // Fußzeile mit Logo steht auf der Startansicht
-$('go').onclick = () => { body.remove('idle'); $('intro').hidden = true; ton.start(); waageBauen(); knoepfe(); groesse(); setTimeout(() => { t = T0; laeuft = true; knoepfe(); }, 700); };
-laden().then(() => { $('go').textContent = 'Auf die Kante'; $('go').disabled = false; requestAnimationFrame(bild); }).catch(e => { console.error(e); $('go').textContent = 'Das Laden hat nicht geklappt. Bitte die Seite neu laden.'; });
+$('go').onclick = () => { body.remove('idle'); $('intro').hidden = true; ton.start(); waageBauen(); ortKnopf(); knoepfe(); groesse(); setTimeout(() => { t = T0; laeuft = true; knoepfe(); }, 700); };
+laden().then(() => { $('go').textContent = 'Auf die Kante'; $('go').disabled = false; requestAnimationFrame(bild); Object.keys(ORTE).forEach((o, i) => setTimeout(kugelBild, 300 + 250 * i, o, 26)); }).catch(e => { console.error(e); $('go').textContent = 'Das Laden hat nicht geklappt. Bitte die Seite neu laden.'; });
