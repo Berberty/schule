@@ -10,7 +10,7 @@ export const luft = v => .5 * RHO * v * v * cda(v / C);
 export const besch = v => (schub(v) - luft(v) - boden(v)) / M;
 
 // Fahrtabelle: Zeit 0 = genau Mach 1. Vorwärts und rückwärts gerechnet, danach nur noch abgelesen; so lässt sich die Zeit frei ziehen.
-export const T0 = -8, T1 = 8, DT = .01, N = Math.round((T1 - T0) / DT);
+export const T0 = -16, T1 = 10, DT = .01, N = Math.round((T1 - T0) / DT);
 const V = new Float64Array(N + 1), X = new Float64Array(N + 1), I0 = Math.round(-T0 / DT);
 V[I0] = C; X[I0] = 0;
 for (let i = I0; i < N; i++) { V[i + 1] = V[i] + besch(V[i]) * DT; X[i + 1] = X[i] + (V[i] + V[i + 1]) / 2 * DT; }
