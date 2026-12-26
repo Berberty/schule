@@ -59,7 +59,7 @@ ART_DATEI = [(re.compile(p), a) for p, a in [
     (r'^ilv-|-lernpfad$', 'Zusatz-Lernpfad'),
     (r'^geographie-karten$', 'Training'),
     (r'^audio-guide-', 'Audio-Guide'),
-    (r'^(saturn-v|insel|lambda-.*)$', 'Simulation'),
+    (r'^(saturn-v|galilei-werkstatt|insel|lambda-.*)$', 'Simulation'),
     (r'^(stratosphere|kinder-rennbob/.*)$', 'Projekt'),
 ]]
 # CSS-Klasse des Links auf der Klassenseite -> erlaubte Arten (Gegenprobe zur Dateinamensregel)
@@ -77,6 +77,7 @@ MUSEUM = {'Museum', 'Mitmachen'}
 FEST = {
     'franzoesisch-vokabeln.html': dict(klasse=(6, 13), grund='Klassenseiten 9–13 verlinken sie, sie deckt laut Fachseite Stufe 1–3 ab Klasse 6 ab'),
     'ilv-mathematik-repetitorium.html': dict(klasse=(10, 10), grund='Ende Jahrgangsstufe 10, vor dem Sprung in die 12 (Seitentext, ILV-Stand)'),
+    'galilei-werkstatt.html': dict(faecher=['Physik'], grund='Versuch zur beschleunigten Bewegung, Station im Museum; keine Klasse genannt'),
     'saturn-v.html': dict(faecher=['Physik'], grund='Schub, Gewicht, Resultierende; keine Klasse genannt'),
     'lambda-viertel-plaettchen.html': dict(faecher=['Physik'], grund='Polarisation, Wellenoptik; keine Klasse genannt'),
     'muschelschloss-2.html': dict(faecher=['Physik'], klasse=(7, 13), grund='wie Runde 1 (Startseite: Physik 7–13)'),
