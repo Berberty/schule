@@ -1601,7 +1601,7 @@ class PnS {
     this.bg = sv('g'); this.tg = sv('g'); this.cg = sv('g'); svg.append(this.bg, this.tg, this.cg);
     svg.append(tlab(110, 42, 'p-Seite (Löcher)', 't1'), tlab(310, 42, 'n-Seite (freie Elektronen)', 't1'));
     this.ql = tlab(210, 250, '', 't2'); this.lab = tlab(210, 276, '', 't1'); svg.append(this.ql, this.lab);
-    this.lampe = sv('g', { transform: 'translate(372 210)' }); svg.append(this.lampe);
+    this.lampe = sv('g', { transform: 'translate(372 216)' }); svg.append(this.lampe);
     this.glow = sv('circle', { r: 22, style: `fill:${QC.y};opacity:0` }); this.kolben = sv('circle', { r: 11, style: 'fill:#3a4562;stroke:#c8d2ea;stroke-width:1.5' });
     this.lampe.append(this.glow, this.kolben, hl('M-5 4l3 -6l2 4l3 -6', '#c8d2ea', 1.2));
     this.mI = qMeter(svg, 64, 210, 'A', QC.b);
@@ -1622,8 +1622,9 @@ class PnS {
     this.bg.append(tlab(210, 198, w > 18 ? 'Sperrschicht breit' : w > 9 ? 'Sperrschicht schmal' : 'Sperrschicht fast verschwunden', 't1'));
     /* Stromkreis */
     const pPol = this.U >= 0 ? '+' : '−', nPol = this.U >= 0 ? '−' : '+';
-    this.bg.append(qDrahtG('M30 120H14V210H16'), qDrahtG('M112 210H210V232'), qDrahtG('M390 120H406V210H384'), qDrahtG('M360 210H230V232'));
-    this.bg.append(sv('rect', { x: 196, y: 228, width: 28, height: 8, rx: 2, style: 'fill:#5a6a98' }));
+    this.bg.append(qDrahtG('M30 120H14V210H16'), qDrahtG('M112 216H172'), qDrahtG('M390 120H406V216H384'), qDrahtG('M360 216H248'));
+    this.bg.append(sv('rect', { x: 170, y: 204, width: 80, height: 25, rx: 5, style: 'fill:#1a2340;stroke:#5a6a98;stroke-width:1.5' }), tlab(210, 221, 'Quelle', 't1'));
+    if (this.U) this.bg.append(tlab(180, 222, pPol, 't2'), tlab(240, 222, nPol, 't2'));
     this.ql.textContent = this.U === 0 ? 'keine Spannung' : `p-Seite an ${pPol}, n-Seite an ${nPol}`;
     /* Ladungsträger */
     const c = this.cg; c.innerHTML = '';
@@ -1650,8 +1651,9 @@ class KennS {
     this.diode = sv('g', { transform: 'translate(70 232)' }); svg.append(this.diode);
     this.lab = tlab(70, 286, '', 't1'); svg.append(this.lab);
     if (!o.fix) {
-      if (!o.nurSi) benchChips(host, 'Bauteil', ['si', 'rot', 'blau'], this.b, v => KD[v].n, v => { this.b = v; this.pk = {}; this.mark(); });
-      regler(host, 'Spannung', [-1, -.5, 0, .2, .4, .5, .6, .65, .7, .75, .8, 1.2, 1.6, 1.8, 1.9, 1.95, 2, 2.4, 2.8, 2.9, 2.95, 3], this.U, v => de(v, 2) + ' V', v => { this.U = v; this.mark(); });
+      if (!o.nurSi) benchChips(host, 'Bauteil', ['si', 'rot', 'blau'], this.b, v => KD[v].n, v => { this.b = v; this.pk = {}; ende(); this.mark(); });
+      const V = [-1, -.5, 0, .2, .4, .5, .6, .65, .7, .75, .8, 1.2, 1.6, 1.8, 1.9, 1.95, 2, 2.4, 2.8, 2.9, 2.95, 3], rng = regler(host, 'Spannung', V, this.U, v => de(v, 2) + ' V', v => { this.U = v; this.mark(); }).querySelector('input');
+      const ende = () => { rng.max = V.filter(u => u < KD[this.b].uk + .06).length - 1; rng.dispatchEvent(new Event('input')); }; ende(); /* Regler endet je Bauteil bei 30 mA */
     }
     this.mark(); this.tick(0);
   }
@@ -1663,7 +1665,7 @@ class KennS {
     const d = this.diode; d.innerHTML = '';
     if (this.b === 'si') d.append(sv('rect', { x: -26, y: -8, width: 52, height: 16, rx: 3, style: 'fill:#1a1a1a' }), sv('rect', { x: 14, y: -8, width: 6, height: 16, style: 'fill:#c8d2ea' }), hl('M-46 0H-26M26 0H46', '#c8d2ea', 2));
     else { const an = I > 1; d.append(sv('circle', { r: 24, style: `fill:${k.c};opacity:${an ? Math.min(.8, .2 + I / 30) : 0}` }), sv('path', { d: 'M-11 8V-6A11 11 0 0 1 11 -6V8Z', style: `fill:${an ? k.c : '#2a2f3c'};stroke:${k.c};stroke-width:1.2` }), hl('M-5 8V26M5 8V22', '#c8d2ea', 2)); }
-    this.lab.textContent = this.U < 0 ? 'sperrt' : I > 1 ? 'leitet' : 'noch kein Strom';
+    this.lab.textContent = this.U < 0 ? 'sperrt' : I > 1 ? 'leitet' : I >= .05 ? 'noch fast kein Strom' : 'noch kein Strom';
     /* Diagramm */
     const X0 = 196, Y0 = 250, Wd = 196, Hd = 190, X = u => X0 + (u + 1) / 4 * Wd, Y = i => Y0 - i / 30 * Hd;
     const g = this.dg; g.innerHTML = '';
@@ -1707,7 +1709,7 @@ class DaemS {
   werte() {
     const R1 = 100, RL = 1000 * Math.pow(10, -3 * this.E / 100); /* kΩ: hell 1 kΩ, dunkel 1 MΩ (Modell) */
     const Ro = this.tausch ? RL : R1, Ru = this.tausch ? R1 : RL, Uteil = 6 * Ru / (Ro + Ru);
-    let UB = Uteil, IB = 0; if (Uteil > .7) { UB = .7; IB = Math.max(0, (6 - .7) / Ro - .7 / Ru); } /* mA */
+    let UB = Uteil, IB = 0; if (Uteil > .7) { UB = .7; IB = (Uteil - .7) / (Ro * Ru / (Ro + Ru) + 1); } /* mA, mit 1 kΩ vor der Basis */
     const IC = Math.min(10, 200 * IB); return { RL, UB, IB, IC }; /* Leuchtdiodenlampe höchstens 10 mA, Stromverstärkung 200 */
   }
   build() {
@@ -1757,15 +1759,15 @@ class VerS {
   IC(ib) { return Math.min(60, 200 * Math.max(0, ib)); }
   tick(dt) {
     dt = Math.min(dt, .05); this.t += dt;
-    const amp = this.sig ? .06 : 0, ib = this.IB + amp * Math.sin(this.t * 4), ic = this.IC(ib); this.pk[this.IB] = this.IC(this.IB);
+    const amp = this.sig ? .06 : 0, ib = Math.max(0, this.IB + amp * Math.sin(this.t * 4)), ic = this.IC(ib); /* rückwärts sperrt die Basis wie eine Diode */ this.pk[this.IB] = this.IC(this.IB);
     /* Pfeile, Dicke nach Strom */
     const wb = 2 + ib * 10, wc = 2 + ic / 4;
-    this.aB.setAttribute('d', `M30 ${150 - wb / 2}H70V${150 - wb / 2 - 4}L82 150L70 ${150 + wb / 2 + 4}V${150 + wb / 2}H30Z`);
-    this.aC.setAttribute('d', `M${124 - wc / 2} 40V${96}H${124 - wc / 2 - 5}L124 108L${124 + wc / 2 + 5} 96H${124 + wc / 2}V40Z`);
+    this.aB.setAttribute('d', ib <= 0 ? '' : `M30 ${150 - wb / 2}H70V${150 - wb / 2 - 4}L82 150L70 ${150 + wb / 2 + 4}V${150 + wb / 2}H30Z`);
+    this.aC.setAttribute('d', ic <= 0 ? '' : `M${124 - wc / 2} 40V${96}H${124 - wc / 2 - 5}L124 108L${124 + wc / 2 + 5} 96H${124 + wc / 2}V40Z`);
     this.tB.textContent = 'Basis ' + de(ib, 2) + ' mA'; this.tC.textContent = 'Kollektor'; this.tC2.textContent = de(ic, 0) + ' mA';
     const sat = this.IC(this.IB + amp) >= 60 - 1e-9;
-    this.lab.textContent = this.IB === 0 ? 'Ohne Basisstrom sperrt der Transistor.' : sat ? 'Sättigung: mehr als 60 mA geht nicht.' : 'Der Kollektorstrom ist 200-mal so groß.';
-    this.lab2.textContent = this.sig ? (sat || this.IB - amp < 0 ? 'Das Signal wird verzerrt.' : 'Das Signal wird verstärkt.') : '';
+    this.lab.textContent = this.IB <= amp ? 'Ohne Basisstrom sperrt der Transistor.' : sat ? 'Sättigung: mehr als 60 mA geht nicht.' : 'Der Kollektorstrom ist 200-mal so groß.';
+    this.lab2.textContent = this.sig ? (this.IC(this.IB - amp) >= 60 ? 'Das Signal verschwindet ganz.' : sat || this.IB - amp < 0 ? 'Das Signal wird verzerrt.' : 'Das Signal wird verstärkt.') : '';
     /* Diagramm */
     const X0 = 236, Y0 = 228, Wd = 160, Hd = 170, X = i => X0 + i / .5 * Wd, Y = c => Y0 - c / 70 * Hd, g = this.dg; g.innerHTML = '';
     g.append(sv('rect', { x: X0 - 30, y: Y0 - Hd - 22, width: Wd + 48, height: Hd + 52, rx: 8, style: 'fill:#0a1228;stroke:#31406f' }));
@@ -1776,7 +1778,7 @@ class VerS {
     g.append(sv('circle', { cx: X(Math.max(0, Math.min(.5, ib))).toFixed(1), cy: Y(ic).toFixed(1), r: 6, style: 'fill:none;stroke:#fff;stroke-width:1.6' }));
     /* Signalverläufe */
     const s = this.sg; s.innerHTML = '';
-    if (this.sig) { let a = '', b = ''; for (let k = 0; k <= 60; k++) { const tt = this.t - (60 - k) * .03, ii = this.IB + amp * Math.sin(tt * 4); a += (k ? 'L' : 'M') + (24 + k * 2) + ' ' + (220 - (ii - this.IB) * 160).toFixed(1); b += (k ? 'L' : 'M') + (24 + k * 2) + ' ' + (248 - (this.IC(ii) - this.IC(this.IB)) * .9).toFixed(1); } s.append(hl(a, QC.y, 1.6), hl(b, QC.b, 1.8), tlab(150, 224, 'Basis', 't1', 'start'), tlab(150, 252, 'Kollektor', 't1', 'start')); }
+    if (this.sig) { let a = '', b = ''; for (let k = 0; k <= 60; k++) { const tt = this.t - (60 - k) * .03, ii = Math.max(0, this.IB + amp * Math.sin(tt * 4)); a += (k ? 'L' : 'M') + (24 + k * 2) + ' ' + (220 - (ii - this.IB) * 160).toFixed(1); b += (k ? 'L' : 'M') + (24 + k * 2) + ' ' + (248 - (this.IC(ii) - this.IC(this.IB)) * .9).toFixed(1); } s.append(hl(a, QC.y, 1.6), hl(b, QC.b, 1.8), tlab(150, 224, 'Basis', 't1', 'start'), tlab(150, 252, 'Kollektor', 't1', 'start')); }
   }
   fill() { this.all = 1; }
   destroy() { this.svg.remove(); }
@@ -1858,7 +1860,7 @@ const COURSE = [
   steps: [
     { id: 'h3a', ref: 'Messen', pts: 3,
       q: 'Welche Stromstärke fließt durch die Siliziumdiode bei 0,75 V?',scene: sc(KennS, { U: 0, nurSi: 1 }),
-      ui: Task.table({ gate: sn('si0.75'), gateMsg: '0,75 V einstellen.', list: [{ pre: '<i>I</i> =', a: 20, unit: 'mA', tol: .05 }], ok: 'Bei 0,75 V fließen 20 mA. Bei 0,65 V waren es erst gut 1 mA.' }) },
+      ui: Task.table({ gate: sn('si0.75'), gateMsg: '0,75 V einstellen.', list: [{ pre: '<i>I</i> =', a: 20, unit: 'mA', tol: .05 }], ok: 'Bei 0,75 V fließen 20 mA. Bei 0,65 V waren es erst 1,6 mA.' }) },
     { id: 'h3b', ref: 'Sperrrichtung', pts: 3,
       q: 'Was zeigt die Kennlinie bei negativer Spannung?',scene: sc(KennS, { U: .7, nurSi: 1 }),
       ui: Task.mc({ gate: sn('neg'), gateMsg: 'Eine negative Spannung einstellen.', opts: [{ t: 'Die Stromstärke bleibt null.', ok: 1 }, { t: 'Der Strom fließt genauso stark, nur rückwärts.', fb: 'Lies den Strommesser ab.' }, { t: 'Die Stromstärke steigt gleichmäßig.', fb: 'Lies den Strommesser ab.' }], ok: 'In Sperrrichtung fließt praktisch kein Strom. Erst bei sehr hohen Spannungen bricht die Diode durch.' }) },
@@ -1867,7 +1869,7 @@ const COURSE = [
       ui: Task.mc({ gate: ctx => ctx.scene.all || Object.keys(ctx.scene.seen).filter(k => k.startsWith('si')).length >= 4, gateMsg: 'Einige Punkte zwischen 0 V und 0,8 V aufnehmen.', opts: [{ t: 'Erst fließt fast nichts, dann steigt der Strom steil an.', ok: 1 }, { t: 'Eine Gerade durch den Ursprung wie bei einem Widerstand.', fb: 'Vergleiche 0,5 V, 0,65 V und 0,75 V.' }, { t: 'Der Strom ist bei allen Spannungen gleich.', fb: 'Vergleiche 0,5 V und 0,75 V.' }], ok: 'Unterhalb der Schwellenspannung sperrt die Diode, darüber leitet sie sehr gut. Ihr Widerstand ist also nicht konstant.' }) },
     { id: 'h3d', ref: 'Leuchtdioden', pts: 4,
       q: 'Ab etwa welcher Spannung leuchtet die blaue Leuchtdiode?',scene: sc(KennS, { U: 0, b: 'rot' }),
-      ui: Task.table({ gate: sn('blau'), gateMsg: 'Die blaue Leuchtdiode wählen und die Spannung erhöhen.', list: [{ pre: '<i>U</i> ≈', a: 2.85, unit: 'V', tol: .04 }], ok: 'Etwa 2,8 V bis 2,9 V. Die rote leuchtet schon ab etwa 1,8 V.' }) },
+      ui: Task.table({ gate: sn('blau'), gateMsg: 'Die blaue Leuchtdiode wählen und die Spannung erhöhen.', list: [{ pre: '<i>U</i> ≈', a: 2.85, unit: 'V', tol: .04 }], ok: 'Etwa 2,8 V bis 2,9 V. Die rote leuchtet schon bei 1,9 V.' }) },
     { id: 'h3e', ref: 'Rot und Blau', pts: 3,
       q: 'Warum braucht die blaue Leuchtdiode mehr Spannung als die rote?',
       scene: sc(KennS, { U: 2.95, b: 'blau', fix: 1 }),
@@ -1915,8 +1917,8 @@ const COURSE = [
       q: 'Was macht der Transistor mit dem schwankenden Basisstrom des Mikrofons?',scene: sc(VerS, { IB: .2, mitSig: 1 }),
       ui: Task.mc({ gate: sn('sig'), gateMsg: 'Das Mikrofon einschalten.', opts: [{ t: 'Er verstärkt die Schwankung 200-fach.', ok: 1 }, { t: 'Er glättet die Schwankung vollständig.', fb: 'Vergleiche die beiden Kurven.' }, { t: 'Er macht die Schwankung langsamer.', fb: 'Vergleiche die beiden Kurven.' }], ok: 'So arbeiten Verstärker in Mikrofonen, Hörgeräten und Lautsprecherboxen: Ein schwaches Signal steuert einen starken Strom.' }) },
     { id: 'h5e', ref: 'Verzerrt', pts: 4,
-      q: 'Warum klingt es bei 0,4 mA verzerrt?',scene: sc(VerS, { IB: .2, mitSig: 1, sig: 1 }),
-      ui: Task.mc({ gate: sn('sig', 'b0.4'), gateMsg: '0,4 mA einstellen.', opts: [{ t: 'Die Sättigung schneidet die Spitzen ab.', ok: 1 }, { t: 'Der Transistor wird bei diesem Strom zu langsam.', fb: 'Schau auf die Form der Kollektorkurve.' }, { t: 'Das Mikrofon ist zu leise.', fb: 'Das Signal an der Basis ist gleich geblieben.' }], ok: 'Ein guter Verstärker arbeitet in der Mitte seines Bereichs, damit die Kopie unverzerrt bleibt.' }) }
+      q: 'Warum klingt es bei 0,3 mA verzerrt?',scene: sc(VerS, { IB: .2, mitSig: 1, sig: 1 }),
+      ui: Task.mc({ gate: sn('sig', 'b0.3'), gateMsg: '0,3 mA einstellen.', opts: [{ t: 'Die Sättigung schneidet die Kurve oben ab.', ok: 1 }, { t: 'Der Transistor wird bei diesem Strom zu langsam.', fb: 'Schau auf die Form der Kollektorkurve.' }, { t: 'Das Mikrofon ist zu leise.', fb: 'Das Signal an der Basis ist gleich geblieben.' }], ok: 'Ein guter Verstärker arbeitet in der Mitte seines Bereichs, damit die Kopie unverzerrt bleibt.' }) }
   ]
 }
 ];

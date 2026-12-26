@@ -229,7 +229,7 @@ function grab() {
   fr.fly = !!c.ride; fr.a = Math.atan2(eye.z - oz, eye.x - ox); fr.d = Math.hypot(eye.x - ox, eye.z - oz); fr.y = eye.y - (c.ride ? rp.y : 0); fr.yl = cl(tgt.y - rp.y, 1, 100);
   cE.copy(eye); cT.copy(tgt); cF = c.f; fr.snap = false; pick(FR); press($('fly'), fr.fly);
 }
-const EVT = [[-20, 'Interne Stromversorgung, Tanks unter Druck'], [-16.2, 'Schwenkarm 2 fährt zurück'], [-8.9, 'Startsequenz der Triebwerke'], [-6.4, 'Zündung: Mitteltriebwerk'], [-6.1, 'Zündung: Außentriebwerke, paarweise'], [-5, 'Der Eispanzer reißt von den Tanks'], [-3.2, 'Schub steigt, Haltearme halten'], [-1.6, 'Alle Triebwerke mit vollem Schub'], [.3, 'Haltearme frei'], [1.0, 'Abheben'], [2.5, 'Ausweichen vom Turm'], [12, 'Turm passiert'], [14, 'Neigung nach Osten'], [28, 'Leichter und schneller: Treibstoff verbrennt'], [70, 'Ende der Simulation, die Stufe brennt noch 92 s']];
+const EVT = [[-20, 'Interne Stromversorgung, Tanks unter Druck'], [-16.2, 'Schwenkarm 2 fährt zurück'], [-8.9, 'Startsequenz der Triebwerke'], [-6.4, 'Zündung: Mitteltriebwerk'], [-6.1, 'Zündung: Außentriebwerke, paarweise'], [-5, 'Der Eispanzer reißt von den Tanks'], [-3.2, 'Schub steigt, Haltearme halten'], [-1.6, 'Alle Triebwerke mit vollem Schub'], [.3, 'Haltearme frei: Die Rakete hebt ab'], [2.5, 'Ausweichen vom Turm'], [12, 'Turm passiert'], [14, 'Neigung nach Osten'], [28, 'Leichter und schneller: Treibstoff verbrennt'], [70, 'Ende der Simulation, die Stufe brennt noch 92 s']];
 const de = (x, n = 1) => x.toFixed(n).replace('.', ',').replace('-', '−');
 
 // Alles auf die Zeit t stellen

@@ -3151,12 +3151,14 @@ const PY = (() => {
       return n;
     }
     function expr(min) {
-      let l = atom();
+      let l = atom(), vgl = null; /* vgl: letzter Vergleich, für Ketten wie 6 <= x <= 11 */
       for (;;) {
         const t = peek(); if (!t) break;
         const op = t.t === 'op' || (t.t === 'kw' && (t.v === 'and' || t.v === 'or' || t.v === 'is')) ? t.v : null;
         if (op == null || BP[op] == null || BP[op] <= min - (op === '**' ? 1 : 0)) break;
-        take(); let op1 = op; if (op === 'is' && peek() && peek().t === 'kw' && peek().v === 'not') { take(); op1 = 'isnot'; } const r = expr(op === '**' ? BP[op] - 1 : BP[op]); l = { k: 'bin', op: op1, l, r };
+        take(); let op1 = op; if (op === 'is' && peek() && peek().t === 'kw' && peek().v === 'not') { take(); op1 = 'isnot'; } const r = expr(op === '**' ? BP[op] - 1 : BP[op]);
+        if (vgl && BP[op] === 4) l = vgl = { k: 'kette', es: [...(vgl.es || [vgl.l, vgl.r]), r], ops: [...(vgl.ops || [vgl.op]), op1] };
+        else { l = { k: 'bin', op: op1, l, r }; vgl = BP[op] === 4 ? l : null; }
       }
       return l;
     }
@@ -3499,6 +3501,7 @@ const PY = (() => {
       const fa = isF(a) || isF(b); const x = num(a), y = num(b);
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
       if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && typeof x === 'number' && typeof y === 'string' && !fa) return y.repeat(Math.max(0, x));
       if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
       if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
@@ -3547,6 +3550,7 @@ const PY = (() => {
         case 'inst': { const v = ev(e.e, env, line); return v instanceof PyObj && isSub(v.cls, e.c); }
         case 'new': { if (e.c === 'ArrayList' || e.c === 'LinkedList') { if (e.args.length) throw new PyErr('new ArrayList<>() bekommt keine Werte in der Klammer', line); return []; } const c = lookup(e.c, env, line); if (!(c instanceof PyClass)) { throw new PyErr(`„${e.c}“ ist keine Klasse`, line); } return makeObj(c, e.args.map(x => ev(x, env, line)), line); }
         case 'newarr': { const n2 = num(ev(e.n, env, line)); if (typeof n2 !== 'number' || n2 < 0) throw new PyErr('Die Länge eines Feldes ist eine ganze Zahl ab 0', line); return Array.from({ length: n2 }, () => defVal(e.t)); }
+        case 'kette': { let a = ev(e.es[0], env, line); for (let q = 0; q < e.ops.length; q++) { const b = ev(e.es[q + 1], env, line); if (!cmp(e.ops[q], a, b, line)) return false; a = b; } return true; }
         case 'bin': {
           if (e.op === 'and') { const l = ev(e.l, env, line); return truth(l, line) ? (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)) : l; }
           if (e.op === 'or') { const l = ev(e.l, env, line); return truth(l, line) ? l : (J ? truth(ev(e.r, env, line), line) : ev(e.r, env, line)); }
@@ -3678,6 +3682,8 @@ const PY = (() => {
       if (J) { const prog = jparse(src); TY.set(G, {});
         prog.filter(s => s.k === 'jclass').forEach(s => defineClass(s, G));
         prog.filter(s => s.k === 'jdef').forEach(s => { const f = new PyFn(s, null); if (G[s.name] instanceof PyFn) { const g = G[s.name]; g.over = g.over || [g]; g.over.push(f); } else G[s.name] = f; });
+        /* int a = f(…) mit einer void-Methode f lehnt Java schon beim Übersetzen ab: Das Programm startet nicht */
+        prog.forEach(s => { const f = (s.k === 'decl' || (s.k === 'set' && s.op === '=')) && s.e && s.e.k === 'call' && s.e.f.k === 'name' ? G[s.e.f.v] : null; if (f instanceof PyFn && !f.over && f.node.ret === 'void') throw new PyErr(`${f.node.name} ist void und liefert keinen Wert`, s.line); });
         exec(prog.filter(s => s.k !== 'jclass' && s.k !== 'jdef'), G);
         let main = G.main instanceof PyFn ? G.main : null;
         if (!main) for (const c of Object.values(G)) if (c instanceof PyClass && c.m.main && c.m.main.node.stat) { main = c.m.main; break; }
