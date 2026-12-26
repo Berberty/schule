@@ -18,15 +18,18 @@ export const FEUER = `${GLUT}${LINIE}
 vec3 feuerlicht(vec3 p){float a=length(feuerNah(p,fA,fB)),b=length(feuerNah(p,fC,fD));const vec3 k=vec3(.010,.022,.040);
  return .7*(fI.x*fL.x/((a+9.)*(a+9.+fL.x))*exp(-k*a)+fI.y*fL.y/((b+9.)*(b+9.+fL.y))*exp(-k*b))*vec3(1.,.47,.15);}`;
 // Für die Oberflächen (einbau in welt.js): Über dem Deck leuchtet der Strahl, darunter der Graben.
-export const FEUER_DECL = LINIE;
+// fF: Farbe des Feuerscheins. Unter dem Heck (einbau, rak) ist er blasser und schwächer: Dort liegt der rußige Abgasfilm vor der Flamme,
+// und eine Kamera, die auf das Tageslicht eingestellt ist, zeigt so helles Licht fast weiß.
+// fE: Stärke des Feuerscheins an dieser Stelle, fG: wie weit das Licht um die Kante greift (am Triebwerk wenig: Die Düsenwand zeigt nach oben und bleibt dunkel).
+export const FEUER_DECL = LINIE + 'vec3 fF=vec3(1.,.47,.15);float fE=0.,fG=1.6;';
 export const FEUER_FLAECHE = `{float o_=smoothstep(-9.,-3.,wP.y),dr=smoothstep(5.8,7.6,length(wP.xz));vec3 a_=fA,b_=fB;a_.y=mix(a_.y,max(a_.y,.3),dr);b_.y=mix(b_.y,max(b_.y,.3),dr);      // außerhalb des Schachts kommt das Licht erst über die Deckkante
- vec3 F=feuerNah(wP,a_,b_);F.xz*=max(0.,1.-5.5/max(length(F.xz),.01));F=mix(feuerNah(wP,fC,fD),F,o_);float d=length(F),l_=mix(fL.y,fL.x,o_),e=mix(fI.y,fI.x,o_)*l_/((d+3.)*(d+3.+l_));
- if(e>.01){IncidentLight fl_;fl_.color=vec3(1.,.47,.15)*e;fl_.visible=true;fl_.direction=normalize((viewMatrix*vec4(F,0.)).xyz+normal*(1.6+.15*d));      // ausgedehnte Lichtquelle: dicht am Feuer kommt das Licht von allen Seiten
+ vec3 F=feuerNah(wP,a_,b_);F.xz*=max(0.,1.-5.5/max(length(F.xz),.01));F=mix(feuerNah(wP,fC,fD),F,o_);float d=length(F),l_=mix(fL.y,fL.x,o_),e=mix(fI.y,fI.x,o_)*l_/((d+3.)*(d+3.+l_));fE=e;
+ if(e>.01){IncidentLight fl_;fl_.color=fF*e;fl_.visible=true;fl_.direction=normalize((viewMatrix*vec4(F,0.)).xyz+normal*(fG+.15*d));      // ausgedehnte Lichtquelle: dicht am Feuer kommt das Licht von allen Seiten
   RE_Direct(fl_,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
   // Das Feuer ist breit: Es hellt auch abgewandte Flächen etwas auf und spiegelt sich im Metall
-  vec3 Nw=inverseTransformDirection(normal,viewMatrix),Dw=F/max(d,.1);float ca=d/sqrt(d*d+42.),ro=material.roughness,sp_=smoothstep(ca-.35-.6*ro,ca+.25,dot(reflect(normalize(wP-cameraPosition),Nw),Dw));
-  reflectedLight.directDiffuse+=material.diffuseColor*vec3(1.,.47,.15)*e*.12*(.5+.5*dot(Nw,Dw));
-  reflectedLight.directSpecular+=material.specularColor*vec3(1.,.47,.15)*min(e*.30,14.)*sp_;}}`;
+  vec3 Nw=inverseTransformDirection(normal,viewMatrix),Dw=F/max(d,.1);float ca=d/sqrt(d*d+42.),ro=material.roughness,sp_=smoothstep(ca-.22*fG-.6*ro,ca+.25,dot(reflect(normalize(wP-cameraPosition),Nw),Dw));
+  reflectedLight.directDiffuse+=material.diffuseColor*fF*e*.12*(.5+.5*dot(Nw,Dw));
+  reflectedLight.directSpecular+=material.specularColor*fF*min(e*.30,14.)*sp_*min(1.,.52+.3*fG);}}`;
 export function feuerStand({t, h, L, fm, fk, rp, ax}) {
   const zf = zuendHoehe(t), a = FE.fA.value, b = FE.fB.value;
   a.copy(rp).addScaledVector(ax, -3.5); b.copy(rp).addScaledVector(ax, -Math.max(4, L * .8));
