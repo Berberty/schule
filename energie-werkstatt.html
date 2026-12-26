@@ -2123,8 +2123,8 @@ class Stairs {
     svg.append(sv('path', { d: d + 'V230Z', class: 'pipe-f' }), sv('path', { d, class: 'pipe-l' }), sv('path', { d: 'M262 230V110M256 230H268M256 110H268', class: 'h-line' }), tlab(280, 174, '3 m', 't1'));
     /* Mia hinten im Bild (zuerst gezeichnet), Ben vorn; beide verschieden gekleidet, verschiedener Schritt */
     this.ps = [
-      { n: 'Mia', T: 5, c: PAL.c2, xs: 37, end: 3, dur: 1.0, sc: 0.62, lean: 7, fig: BIO.personSide(PAL.c2, { hair: 'zopf', hairC: '#5a3320', skin: '#eab896', pants: '#2c3a63', shoe: '#e0566a' }) },
-      { n: 'Ben', T: 10, c: PAL.c1, xs: 13, end: 1, dur: 0.6, sc: 0.65, lean: 4, fig: BIO.personSide(PAL.c1, { hairC: '#b98a46', skin: '#c98d68', pants: '#4d4f58', shoe: '#3f7fd6' }) }
+      { n: 'Mia', T: 5, c: PAL.c2, xs: 38.6, vor: 0, end: 3, dur: 1.0, sc: 0.62, lean: 7, fig: BIO.personSide(PAL.c2, { hair: 'zopf', hairC: '#5a3320', skin: '#eab896', pants: '#2c3a63', shoe: '#e0566a' }) },
+      { n: 'Ben', T: 10, c: PAL.c1, xs: 38.6, vor: 2, end: 1, dur: 0.6, sc: 0.65, lean: 4, fig: BIO.personSide(PAL.c1, { hairC: '#b98a46', skin: '#c98d68', pants: '#4d4f58', shoe: '#3f7fd6' }) }
     ].map((p, i) => {
       p.g = sv('g'); p.g.append(p.fig); svg.append(p.g);
       p.tn = tlab(0, 0, p.n, 'r-name2'); svg.append(p.tn);
@@ -2136,9 +2136,9 @@ class Stairs {
     this.t = 0; this.tick(0);
   }
   reveal() { this.o.show = true; }
-  /* Fuß auf Stufe k (0 = Boden, n = oben): Knöchel x und Höhe der Trittfläche; oben geht es eben weiter */
+  /* Fuß auf Stufe k (0 = Boden, n = oben): Knöchel x und Höhe der Trittfläche; oben geht es eben weiter. Wer weiter hinten startet, geht erst p.vor gewöhnliche Schritte auf dem Boden (k < 0) an die Treppe heran */
   fuss(p, k) { const { n, rh, x0, tr } = this.g;
-    if (k <= 0) return [p.xs + k * 3, 230];
+    if (k <= 0) return [p.xs + Math.max(k, -p.vor) * 12 + Math.min(0, k + p.vor) * 3, 230];
     if (k >= n + p.end) return [x0 + (n - 1) * tr + 3.6 + (p.end - 1) * 11 + 3, 230 - n * rh]; /* letzter Schritt: Füße nebeneinander */
     if (k <= n) return [x0 + (k - 1) * tr + 3.6, 230 - k * rh];
     return [x0 + (n - 1) * tr + 3.6 + (k - n) * 11, 230 - n * rh]; }
@@ -2149,10 +2149,10 @@ class Stairs {
     const near = k % 2 === 0, fN = near ? sw : st, fB = near ? st : sw;
     /* Hüfte über der Treppe, leicht vor dem Standfuß, Höhe nach der Trittfläche eine halbe Stufe zurück */
     const h0 = F(p, s - 0.5 < 0 ? 0 : Math.floor(s - 0.5)), h1 = F(p, Math.floor(s - 0.5) + 1), hq = sm((s - 0.5) - Math.floor(s - 0.5));
-    const gyH = s < 0.5 ? 230 : h0[1] + (h1[1] - h0[1]) * hq;
+    const gyH = s < 0.5 ? 230 : h0[1] + (h1[1] - h0[1]) * hq, eben = sm((s + p.vor) / 0.5) * (1 - sm(s + 0.6)); /* eben: beim Gehen auf dem Boden bleibt die Hüfte zwischen den Füßen und etwas tiefer */
     /* Hüfthöhe: im Stehen und auf ebenem Boden 51 Einheiten über dem Boden, auf der Treppe tiefer (Knie gebeugt), sonst reicht das hintere Bein nicht */
-    const n = this.g.n, auf = sm(s / 0.8) * (1 - sm((s - n - 0.2) / 0.8)), hh = (51 - 7.5 * auf) * sc;
-    const hx = st[0] + (F(p, k + 1)[0] - st[0]) * q * 0.9 + 1.5, hy = gyH - hh;
+    const n = this.g.n, auf = sm(s / 0.8) * (1 - sm((s - n - 0.2) / 0.8)), hh = (51 - 7.5 * auf - 2.2 * eben) * sc;
+    const hx = st[0] + (F(p, k + 1)[0] - st[0]) * q * (0.9 + 0.1 * eben) + 1.5 - 5 * eben, hy = gyH - hh;
     const X = hx, Y = 0; /* Gruppe: Ursprung bei x = hx, y = 0; alles in Figur-Einheiten */
     const L = v => v / sc, swing = Math.sin(Math.PI * s);
     p.g.setAttribute('transform', `translate(${X.toFixed(1)} ${Y}) scale(${sc})`);
@@ -2165,7 +2165,7 @@ class Stairs {
     this.ck.textContent = de(Math.min(t, 10), 1) + ' s';
     this.ps.forEach(p => {
       const u = clamp(t / p.T, 0, 1), weiter = clamp((t - p.T) / p.dur, 0, 1) * p.end;
-      const s = u * n + weiter;
+      const s = u * (n + p.vor) - p.vor + weiter;
       /* Mia wartet oben und schaut zu Ben hinunter */
       const [hx, hy] = this.stelle(p, s, p.n === 'Mia' ? 9 * clamp((t - p.T - p.dur) / 0.8, 0, 1) * (t < 10 ? 1 : clamp((10.8 - t) / 0.8, 0, 1)) : 0);
       setAttrs(p.tn, { x: hx.toFixed(1), y: (hy - 46).toFixed(1) });
