@@ -23,7 +23,7 @@ vec3 wasserfarbe(vec3 grund,float ufer,float S,vec3 fogc){
  vec3 v=cameraPosition-wP;float wd=length(v);v/=wd;float h=max(cameraPosition.y-wP.y,1.),tief=lat*wd/h;vec2 p=wP.xz,w=vec2(gt*.9,-gt*.5);
  vec2 a=nl2(vec3((p+w*3.)/190.,.13),1./190.)-.5,b=nl2(vec3((p*mat2(.978,.208,-.208,.978)+w*2.)/47.,.43),1./47.)-.5,c=nl2(vec3((p*mat2(.8,.6,-.6,.8)-w*1.4)/12.5,.71+gt*.01),1./12.5)-.5,d=nl2(vec3((p*mat2(.946,-.326,.326,.946)+w)/3.4,.27+gt*.03),1./3.4)-.5;
  float bo=nl(vec3(p/1400.+vec2(gt*.0004,0.),.6),1./1400.),wf=smoothstep(.8,5.,lat);mat2 R1=mat2(.79,.61,-.61,.79),R2=mat2(.31,-.95,.95,.31);
- float zw=max(smoothstep(.3,.7,lat),smoothstep(.04,.16,lat)*smoothstep(15.,50.,h));if(zw>0.){a=mix(a,(a+nl2(vec3(R2*p/271.,.77),1./271.)-.5)*.72,zw);b=mix(b,(b+nl2(vec3((R1*p+w)/67.,.29),1./67.)-.5)*.72,zw);c=mix(c,(c+nl2(vec3((R2*p-w)/17.3,.51),1./17.3)-.5)*.72,zw);}
+ float zw=max(smoothstep(.3,.7,lat),smoothstep(.04,.16,lat)*smoothstep(15.,50.,h)),zc=max(zw,.8*smoothstep(.03,.10,lat));if(zc>0.){a=mix(a,(a+nl2(vec3(R2*p/271.,.77),1./271.)-.5)*.72,zw);b=mix(b,(b+nl2(vec3((R1*p+w)/67.,.29),1./67.)-.5)*.72,zw);c=mix(c,(c+nl2(vec3((R2*p-w)/17.3,.51),1./17.3)-.5)*.72,zc);}      // die kurzen Wellen auch flach über dem Wasser, sonst reihen sie sich zu Streifen auf
  if(wf>0.){a*=1.-wf;a+=wf*(nl2(vec3(R1*p/830.,.37),1./830.)-.5)*.8;b*=1.-.7*wf;bo=mix(bo,nl(vec3(R2*p/5300.,.2),1./5300.)*.6+nl(vec3(R1*p/2100.,.8),1./2100.)*.4,wf);}      // aus der Höhe fiele auf, dass sich das Rauschen wiederholt: dort größere, gedrehte Muster
  float wind=mix(.55,1.25,smoothstep(.35,.7,bo));      // Böen rauen die Fläche fleckweise auf
  vec2 g=(a*.10+b*.17/(1.+tief*.05)+c*.30/(1.+tief*.22)+d*.32/(1.+tief*.8))*wind;if(lat<.05)g+=((nl2(vec3((p*mat2(.9,.44,-.44,.9)-w*.7)/.85,.55+gt*.05),1./.85)-.5)*.22+(nl2(vec3((p.yx+w*.5)/.24,.15+gt*.09),1./.24)-.5)*.16)*(1.-smoothstep(.02,.05,lat));
@@ -79,7 +79,7 @@ export function pflanzen(scene, {U, GY, SUN, FOG, fq, VOLQ, karten, handy}) {
   const N = lesen(karten.nah, 700), F = lesen(karten.fern, 1024), Wa = lesen(karten.wasser, 1024);
   let z = 1969; const r = () => (z = (z * 16807) % 2147483647) / 2147483647;
   const nass = (x, y) => Math.max(Math.abs(x), Math.abs(y)) < 640 ? N(x, y, 700)[0] < 60 && N(x, y, 700)[2] > 45 && N(x, y, 700)[2] > N(x, y, 700)[0] : Wa(x, y, 8000)[0] > 118;
-  const gruen = (x, y) => { const c = Math.max(Math.abs(x), Math.abs(y)) < 640 ? N(x, y, 700) : F(x, y, 8000); return (c[1] - c[2]) / Math.max(c[1], 1) > .22 && !nass(x, y) && wegWeit(x, y) > 26; };      // auf dem Kies des Raupenwegs wächst nichts
+  const gruen = (x, y) => { const c = Math.max(Math.abs(x), Math.abs(y)) < 640 ? N(x, y, 700) : F(x, y, 8000); return (c[1] - c[2]) / Math.max(c[1], 1) > .22 && !nass(x, y) && wegWeit(x, y) > 26 && !(Math.abs(x + 2300) < 115 && Math.abs(y - 1330) < 99); };      // auf dem Kies des Raupenwegs wächst nichts
   const innen = (x, y) => Math.max(Math.abs(x) / 470, Math.abs(y) / 440, (Math.abs(x) / 470 + Math.abs(y) / 440) / 1.42);
   const P = [], Q = [];
   const setze = (x, y, art, groesse, ton) => { P.push(x, GY - .06, y, FELD[art] * groesse); Q.push(art, ton, r(), 0); };
@@ -113,7 +113,7 @@ void main(){vec2 p=position.xy;float s=iQ.z>.5?1.:-1.;vec3 w=tafel(iP.xyz,vec2(p
 ${WEG_DECL}
 void main(){const float Z=${zelle.toFixed(2)},R=${(zelle * n * .5).toFixed(1)};gl_Position=vec4(2.,2.,2.,1.);float hoch=1.-smoothstep(.6,1.,(cameraPosition.y-(${GY.toFixed(1)}))/${(14 + zelle * 14).toFixed(1)});if(hoch<=0.)return;vec2 z=floor((mitte+blick*R*.86)/Z)+iG,h=vec2(ha(z),ha(z+71.3)),b=(z+h)*Z;float r1=ha(z+17.7),r2=ha(z*1.3+5.1),r3=ha(z*.7+91.);
  if(r1>${dichte.toFixed(2)})return;vec4 im=projectionMatrix*viewMatrix*vec4(b.x,${GY.toFixed(1)},b.y,1.);if(im.w<-5.||abs(im.x)>im.w+5.*projectionMatrix[0][0])return;      // neben dem Bild
- vec2 A=abs(b);if(A.x<113.&&A.y<96.||b.x>60.&&b.x<332.&&A.y<27.)return;      // Hügel der Rampe und Auffahrt
+ vec2 A=abs(b);if(A.x<113.&&A.y<96.||b.x>60.&&b.x<332.&&A.y<27.||abs(b.x+2300.)<112.&&abs(b.y-1330.)<96.)return;      // Hügel der Rampe und Auffahrt, Platte der Rampe 39B
  float wg=${WEG('b')};if(wg>5.5&&wg<22.5)return;      // Kiesbahnen des Raupenwegs
  bool nk=max(A.x,A.y)<640.;vec3 c=nk?textureLod(nah,(b+700.)/1400.,1.5).rgb:textureLod(fern,(b+8000.)/16000.,0.).rgb*vec3(1.6,1.42,1.5);if(!nk)c=mix(vec3(.083,.102,.031),c,smoothstep(30.,58.,wg));float gr=(c.g-c.b)/max(c.g,.01);float fl=vn(b/23.)*.6+vn(b/7.+31.)*.4;if(gr<.26||c.g<.04||r1>smoothstep(.12,.62,fl+(gr-.55)*1.4)*.7+.3)return;      // Flecken: mal dicht und hoch, mal schütter und sandig
  float inn=max(max(A.x/470.,A.y/440.),(A.x/470.+A.y/440.)/1.42),d=distance(b,cameraPosition.xz),rand=(1.-smoothstep(R*1.2,R*1.85,d))*hoch;vec2 kk=abs(b-mitte-blick*R*.86)/R;rand*=1.-smoothstep(.78,.98,max(kk.x,kk.y));if(rand<=0.||d<1.6)return;

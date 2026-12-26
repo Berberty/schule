@@ -20,7 +20,7 @@ const ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x);
 const rnd = (a = 1, b) => b === undefined ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a);
 const phone = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const DECK = {x0: -35.05, x1: 13.72, z: 20.57, loch: 6.86};
-const STAND = {"apollo.glb": "8c18134a", "saturn.jpg": "49f92064", "karte_nah.jpg": "eff3db76", "karte_fern.jpg": "af50c3fc", "karte_weit.jpg": "57eeb6a4", "karte_wasser.jpg": "ce429182", "himmel.webp": "a60df84d", "pflanzen.webp": "35ea51bd", "rauch.mp4": "9374ef23", "wirbel.jpg": "3c8347c4"};
+const STAND = {"apollo.glb": "8c18134a", "saturn.jpg": "49f92064", "karte_nah.jpg": "eff3db76", "karte_fern.jpg": "af50c3fc", "karte_weit.jpg": "57eeb6a4", "karte_wasser.jpg": "08d91c9f", "himmel.webp": "a60df84d", "pflanzen.webp": "35ea51bd", "rauch.mp4": "9374ef23", "wirbel.jpg": "3c8347c4"};
 const DATEI = n => new URL(n + '?v=' + STAND[n], import.meta.url).href;      // alle Daten liegen neben diesem Skript
 // Die Wege nach draußen (Impressum, Datenschutz, Logo) stehen auf der Startansicht
 { const z = document.querySelector('.npm-zeile'), f = document.querySelector('.npm-fuss'); if (z) $('intro').prepend(z); if (f) $('intro').append(f); }
@@ -107,11 +107,12 @@ const mOut = fs(`uniform sampler2D a,b,c,e;uniform float ex,exh,t,bl;vec3 aces(v
  float g=fract(sin(dot(gl_FragCoord.xy+t*61.,vec2(12.9898,78.233)))*43758.5453);gl_FragColor=vec4(o+(g-.5)*.022,1.);}`,
  {a: {}, b: {}, c: {}, e: {}, ex: {value: 1}, exh: {value: 1}, t: {value: 0}, bl: {value: 1}, dp: {}, dt: {}, rf: gU.res, zm: gU.zm, ra: {value: new THREE.Vector2()}, nf: gU.nf, noi: U.noi, mv: {value: new THREE.Vector2()}, A: {value: 0}, wv: {value: 0}, wt: {value: 0}, sr: {value: new V3()}, cp: {value: new V3()}, cr: {value: new V3()}, cu: {value: new V3()}, cf: {value: new V3()}});
 let W = 1, Hh = 1;
+let vFein = 1;      // Von weit weg füllt die Wolke nur ein Stück des Bilds: Dann wird sie doppelt so fein gerechnet, bei etwa gleicher Arbeit
 function size() {
   W = innerWidth; Hh = innerHeight; ren.setPixelRatio(Q.dpr); ren.setSize(W, Hh, false);
   if (R0.samples !== Q.aa) { R0.samples = Q.aa; R0.dispose(); }
   const w = W * Q.dpr | 0, h = Hh * Q.dpr | 0;
-  R0.setSize(w, h); for (const [a, k] of [[R1, Q.fx], [T1, Q.fx], [VR, Q.vs], [T2, Q.vs]]) a.setSize(Math.max(2, w * k | 0), Math.max(2, h * k | 0));
+  R0.setSize(w, h); for (const [a, k] of [[R1, Q.fx], [T1, Q.fx], [VR, Q.vs * vFein], [T2, Q.vs * vFein]]) a.setSize(Math.max(2, w * k | 0), Math.max(2, h * k | 0));
   for (const [a, k] of [[B1, 6], [B2, 6], [C1, 24], [C2, 24]]) a.setSize(Math.max(2, w / k | 0), Math.max(2, h / k | 0));
   cam.aspect = W / Hh;
 }
@@ -408,6 +409,7 @@ function draw() {
     const by = rp.y + 48, x = rp.x + 11;
     aT.position.set(x, by, rp.z); aG.position.set(x, by, rp.z); aR.position.set(x + 7, by, rp.z);
     aT.set(AK * F.T / 1e6); aG.set(-AK * F.W / 1e6); aR.set(F.free ? AK * F.m * F.a / 1e6 : 0); aT.rotation.copy(rocket.rotation);
+    vA.copy(ax).multiplyScalar(F.T - (F.D || 0)); vA.y -= F.W; if (F.free && vA.y > 0) aR.quaternion.setFromUnitVectors(vB.set(0, 1, 0), vA.normalize()); else aR.rotation.set(0, 0, 0);      // Resultierende: Schub und Gewicht als Pfeile addiert, im geneigten Flug also schräg nach Osten
   } else aT.visible = aG.visible = aR.visible = false;
   // von oben nach unten; aus der Ferne sind die Pfeile klein, dann rücken die Wörter auseinander, statt übereinander zu liegen
   let frei_ = -1e9; for (const o of [lab('lT', aT, AK * F.T / 1e6), lab('lR', aR, AK * F.m * F.a / 2e6), lab('lG', aG, -AK * F.W / 1e6 + 4)].filter(Boolean).sort((a, b) => a.y - b.y)) { o.y = Math.max(o.y, frei_); frei_ = o.y + 19; o.e.style.transform = `translate(${o.x}px,${o.y}px)`; }
@@ -425,7 +427,8 @@ function draw() {
   ren.setClearColor(0, 0);
   // Rauch: ein Durchlauf, zwei Lagen (hinter und vor der Rakete)
   if (RA.any) {
-    tiefe(T2); rU.dp.value = T2.depthTexture; rU.zo.value = Math.min(1, cam.fov / 45); rU.T.value = simClock % 260; rU.jit.value = run && speed > .5 ? (draw.n % 2) * .125 : 0; rU.steps.value = Q.vst;
+    { const an = 1100 / (cam.position.length() * Math.tan(cam.fov / 114.592) * cam.aspect * 2), q = an < (vFein > 1 ? .75 : .65) ? 2 : 1; if (q !== vFein) { vFein = q; for (const a of [VR, T2]) a.setSize(Math.max(2, R0.width * Q.vs * q | 0), Math.max(2, R0.height * Q.vs * q | 0)); } }
+    tiefe(T2); rU.dp.value = T2.depthTexture; rU.zo.value = Math.min(1, cam.fov / 45) / vFein; rU.T.value = simClock % 260; rU.jit.value = run && speed > .5 ? (draw.n % 2) * .125 : 0; rU.steps.value = Q.vst;
     rU.pp.value.copy(rp); rU.pn.value.set(cam.position.x - rp.x, 0, cam.position.z - rp.z).normalize();
     rauchStand(t, rU.st0.value); rU.aus.value = ausklang(t); rU.dr.value = cl(t - 20, 0, 50);
     pass(mVol, VR);
@@ -447,7 +450,7 @@ function draw() {
 function lab(id, a, y) {
   const e = $(id);
   if (!a.visible) { e.hidden = true; return null; }
-  vA.set(a.position.x, a.position.y + y, a.position.z).project(cam);
+  vA.set(0, y, 0).applyQuaternion(a.quaternion).add(a.position).project(cam);      // am Pfeil entlang, auch wenn er mit der Rakete geneigt ist
   e.hidden = vA.z > 1 || Math.abs(vA.x) > 1.1; return e.hidden ? null : {e, x: (vA.x * .5 + .5) * W + 10, y: (-vA.y * .5 + .5) * Hh - 10};
 }
 const last_ = {}, put = (i, v) => { if (last_[i] !== v) { last_[i] = v; $(i).textContent = v; } };
@@ -461,8 +464,8 @@ function hud() {
   put('dh', 'Höhe ' + strecke(F.h)); put('dv', Math.round(tempo() * 3.6) + ' km/h'); put('da', de(F.free ? F.a : 0) + ' m/s²');
   // Abstand der Kamera zur nächsten Stelle der Rakete (10 m dicke Achse, 0 bis 110 m über den Düsen)
   vB.copy(cam.position).sub(rocket.position); vB.addScaledVector(ax, -cl(vB.dot(ax), 0, 110)); put('dw', strecke(Math.max(0, vB.length() - 5)) + ' entfernt');
-  const hp = camera.p || 0;
-  put('ds', hp > .01 ? '≈ ' + Math.round(Math.min(172, 204 + 10 * Math.log10(hp) - 10 * Math.log10(2 * Math.PI * dist * dist))) + ' dB hier' : dist > 700 && t > -6.4 ? 'Schall kommt in ' + Math.ceil(dist / 340 - 6.4 - t) + ' s' : '');
+  const hp = camera.p || 0, dz = CAMS[camera.i].ride ? Math.max(10, cam.position.distanceTo(fp)) : dist, bis = dist / 340 - 6.4 - t;
+  put('ds', hp > .01 ? '≈ ' + Math.round(Math.min(172, 204 + 10 * Math.log10(hp) - 10 * Math.log10(2 * Math.PI * dz * dz))) + ' dB hier' : dist > 700 && t > -6.4 ? bis > 0 ? 'Schall kommt in ' + Math.ceil(bis) + ' s' : 'Schall kommt an' : '');
   const T = F.T / 1e6, Wt = (F.W || F.m * 9.81) / 1e6, hold = F.hold > 1e4, x = (hold ? F.hold : F.free ? Math.abs(F.m * F.a) : F.support) / 1e6;
   for (const [i, v] of [[1, T], [2, Wt], [3, x]]) { put('n' + i, de(v) + ' MN'); $('b' + i).style.width = cl(v / 40) * 100 + '%'; }
   const art = hold ? 'Haltekraft' : F.free ? 'Resultierende' : 'Auflage';      // Resultierende erst, wenn nichts mehr hält
@@ -559,7 +562,7 @@ cv.addEventListener('wheel', e => {
 $('fly').onclick = () => { const soll = camera.i !== FR || !frei.fly; grab(); if (camI !== FR) return; frei.rakete(rocket.position, ax); frei.setFly(soll); press($('fly'), soll); };
 $('zur').onclick = () => { grab(); if (camera.i !== FR && camI !== FR) return; frei.rakete(rocket.position, ax); frei.zurRakete(); };
 $('um').onclick = () => { grab(); frei.rakete(rocket.position, ax); frei.setUm(!frei.um); frei.folgen(cam.aspect); press($('um'), frei.um); };
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && e.key === ' ') return; if (e.key === ' ' && began) { e.preventDefault(); if (!e.repeat) umschalten(); } if (e.key >= '0' && e.key <= '9') pick(+e.key); if (e.key === 'r') again();
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && e.key === ' ') return; if (e.key === ' ' && began) { e.preventDefault(); if (!e.repeat) umschalten(); } if (e.key >= '0' && e.key <= '9') pick(+e.key); if (e.key === 'r') { again(); setRun(will); }
   const nah = {'+': .85, '-': 1.18}[e.key]; if (nah && began && !e.ctrlKey && !e.metaKey) { grab(); if (camera.i === NF) nf.d *= nah; else { frei.zoomen(nah); frei.folgen(cam.aspect); } }
   const d = {ArrowLeft: -.25, ArrowRight: .25, PageDown: -2, PageUp: 2}[e.key]; if (d && began && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); stelle((gewollt ?? F.t) + d); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && began) setRun(false); });

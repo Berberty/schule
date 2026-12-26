@@ -71,7 +71,7 @@ export class Frei {
   // Übernimmt den Blick einer anderen Kamera, ohne dass das Bild springt. f = deren Bildwinkel in Grad
   uebernimm(eye, tgt, f, fly) {
     this.fly = fly; this.folgt = true; this.gier = this.heb = 0; this.eW.copy(eye); this.tW.copy(tgt); this.merke();
-    this.tele = cl(Math.tan(f / 114.592) / Frei.linse(eye.distanceTo(tgt)), .08, 2.2);      // Fernkameras und „Totale“ weiten ihr Bild im Flug bis auf das 1,9-Fache
+    this.tele = cl(Math.tan(f / 114.592) / Frei.linse(eye.distanceTo(tgt)), .08, 6);      // Kameras, deren Blick der fernen Rakete folgt, behalten ihren weiten Bildwinkel („Turmspitze“ bis zum Fünffachen)
     if (this.um) this.kopf();
   }
   // Standort über Richtung a, waagrechten Abstand d, Höhe y und Blickhöhe yl an der Rakete
@@ -135,7 +135,7 @@ export class Frei {
     let r = this.achsen(); const s = 2 * r * this.tan(r) * this.quer / this.H;
     if (this.tele < 1) {      // Blick durchs Fernrohr: Hinaus wird zuerst der Bildwinkel weiter, hinein geht es schneller voran
       if (k > 1) { const u = Math.min(k, 1 / this.tele); this.tele *= u; k /= u; } else { const u = Math.min(Math.pow(k, -.5), 1 / this.tele); this.tele *= u; k /= u; }
-    } else if (this.tele > 1) this.tele = Math.max(1, this.tele * Math.min(k, 1 / k));
+    } else if (this.tele > 1 && k < 1) this.tele = Math.max(1, this.tele * k);      // nur beim Herangehen; hinaus würde die Rakete sonst größer statt kleiner
     const f = this.q.set(0, 0, 0).addScaledVector(this.re, mx * s).addScaledVector(this.ob, -my * s), w = new V3().subVectors(this.eW, this.tW);
     // Solange die Kamera der Rakete folgt, geht es von weitem immer genau auf sie zu (oder von ihr weg), egal wo die Finger liegen
     if (this.folgt) { const u = new V3().copy(this.rp).addScaledVector(this.ax, cl(this.hoehe(this.tW), 2, 105)).sub(this.tW); f.multiplyScalar(.5).lerp(u, ss(60, 400, r)); }

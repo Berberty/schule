@@ -256,7 +256,6 @@ void main(){
  float f1=fract(T/P),f2=fract(f1+.5),m=abs(2.*f1-1.),nm=inversesqrt(m*m+(1.-m)*(1.-m));
  vec3 o1=vec3(floor(T/P)*.37,0.,0.),o2=vec3(.31+floor(T/P+.5)*.37,.53,.17);
  mat3 M2=dreh(1.9)*3.71,M3=dreh(4.3)*13.3;
- float ho=smoothstep(110.,450.,cp.y);
  vec3 aN=vec3(0.),aF=vec3(0.);float trN=1.,trF=1.,mN=0.,mF=0.,mu=dot(rd,sun),ph=.80+.55*pow(max(mu,0.),4.)+.25*mu*mu;
  float t=t0,ds=max(clamp(t*zo*.014+1.2,2.,9.),.25*(t1-t0)/steps);t+=ds*j;
  for(float i=0.;i<steps;i++){
@@ -278,8 +277,8 @@ void main(){
   float w=ww.x;
   float rand_=1.-smoothstep(.0,.30,E);                       // 1 am dünnen Rand, 0 im dichten Kern
   float k=mix(2.8,5.5,rand_),d=kern(g.r)*exp(k*w-k*k*.022)*st0.x;
-  // Zum Rand des Kastens läuft die Wolke aus. Von oben sähe man sonst ein Rechteck: Dort wird der Rand breit, rund und verwirbelt
-  vec3 eg=min(c,1.-c);d*=smoothstep(0.,.05,min(eg.x,eg.y))*(1.-ho*smoothstep(70.,165.,length(max(170.-eg.xy*vec2(1040.,520.),0.))+n.x*110.+52.*sin(q.x*.0121+.7)+38.*sin(q.x*.0273+q.y*.02+2.)))*(1.-smoothstep(.76,1.,c.z+n.y*.25))*smoothstep(1.5,14.,t)*aus;
+  // Zum Rand des Kastens läuft die Wolke aus: breit, rund und verwirbelt, nach oben schmäler. Sonst sähe man von oben ein Rechteck und von der Seite eine Wand
+  vec3 eg=min(c,1.-c);d*=smoothstep(0.,.05,min(eg.x,eg.y))*(1.-smoothstep(70.,165.,length(max(150.+140.*c.z-eg.xy*vec2(1040.,520.),0.))+n.x*110.+52.*sin(q.x*.0121+.7)+38.*sin(q.x*.0273+q.y*.02+2.)))*(1.-smoothstep(.76,1.,c.z+n.y*.25))*smoothstep(1.5,14.,t)*aus;
   // Licht: grobe Schatten aus der Rechnung; zur Sonne hin eine Probe mit derselben Verwirbelung für die Zeichnung im Rauch
   vec4 gv_=textureLod(vol,c2,0.);
   float d2=d<.05?d:dichte(volq(q+n.yzx*vec3(34.,26.,34.)+sun*9.),lod)*exp(k*ww.y-k*k*.022);
