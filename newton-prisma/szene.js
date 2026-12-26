@@ -69,9 +69,12 @@ export class Szene {
   raum() {
     const { rund, nah } = this.b, kugel = new T.Mesh(feld([-180, 180, -90, 90], 40), roh(this.textur(rund.img))); kugel.renderOrder = 0; this.hinten.add(kugel); this.rundM = kugel;
     if (nah) { const m = new T.Mesh(feld(nah.feld, 38), roh(this.textur(nah.img), 1, .06)); m.renderOrder = 1; this.hinten.add(m); }
-    const env = new T.Scene(), tx = this.textur(rund.img, true); env.add(new T.Mesh(feld([-180, 180, -90, 90], 20), new T.MeshBasicMaterial({ map: tx, toneMapped: false, color: new T.Color(1.5, 1.5, 1.5) }))); const p = new T.Mesh(new T.PlaneGeometry(4, 3), new T.MeshBasicMaterial({ color: new T.Color(3, 2.9, 2.7), side: T.DoubleSide })); p.position.set(1, 4, 0); p.rotation.x = PI / 2; env.add(p);
-    const pm = new T.PMREMGenerator(this.r); this.vorn.environment = pm.fromScene(env, 0, .1, 60).texture; pm.dispose(); tx.dispose();
+    this.spiegel();
     this.lampe = new T.DirectionalLight(0xfff4e4, 1.1); this.lampe.position.set(-1, 4, 2); this.vorn.add(this.lampe, this.lampe.target);
+  }
+  spiegel() {                                                       // Spiegelbild des Raums, auch nach verlorener Grafik neu
+    const env = new T.Scene(), tx = this.textur(this.b.rund.img, true); env.add(new T.Mesh(feld([-180, 180, -90, 90], 20), new T.MeshBasicMaterial({ map: tx, toneMapped: false, color: new T.Color(1.5, 1.5, 1.5) }))); const p = new T.Mesh(new T.PlaneGeometry(4, 3), new T.MeshBasicMaterial({ color: new T.Color(3, 2.9, 2.7), side: T.DoubleSide })); p.position.set(1, 4, 0); p.rotation.x = PI / 2; env.add(p);
+    const pm = new T.PMREMGenerator(this.r); this.vorn.environment = pm.fromScene(env, 0, .1, 60).texture; pm.dispose(); tx.dispose();
   }
   bild(name, img, deck = 0) { const m = new T.Mesh(feld(img.feld, 36), roh(this.textur(img.img), deck)); m.renderOrder = 2; this.hinten.add(m); this.bilderG[name] = m; m.visible = deck > 0; return m; }
   holz(a = '#684833', b = '#3f2b1d') {
@@ -155,7 +158,7 @@ export class Szene {
   schritt(dt, folge) { const k = 1 - exp(-dt * (folge || 3.6)), s = this.sicht, z = this.ziel; s.a += (z.a - s.a) * k; s.b += (z.b - s.b) * k; s.f += (z.f - s.f) * k; this.uhr += dt; ZEIT.value = this.uhr; for (const n in this.bilderG) { const m = this.bilderG[n], soll = n === 'zwei' ? this.zw : 1, u = m.material.uniforms.deck; u.value = soll; m.visible = soll > .001; } }
   male() {
     const r = this.r, { w, h, frei, cam } = this, s = this.sicht, d = this.dreh, L = this.lupe;
-    const px = frei.w / 2 / tan(min(60, max(1.2, s.f / d.z)) * G); cam.fov = min(110, 2 * atan(h / 2 / px) / G); cam.setViewOffset(w, h, w / 2 - (frei.x + frei.w / 2), h / 2 - (frei.y + frei.h / 2), w, h);
+    const halb = min(max(60, s.f), max(1.2, s.f / d.z)), hoch = f => 2 * atan(h * tan(f * G) / frei.w) / G, px = frei.w / 2 / tan(halb * G); cam.fov = min(max(110, hoch(s.f)), hoch(halb)); cam.setViewOffset(w, h, w / 2 - (frei.x + frei.w / 2), h / 2 - (frei.y + frei.h / 2), w, h);      // Grenzen gelten nur fürs Herauszoomen: Der Blick aus dem Museumsraum kommt unverändert an
     cam.rotation.set(max(-88, min(88, s.b + d.b)) * G, -(s.a + d.a) * G, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     PIX.value = 3.6 / px; r.setScissorTest(false); r.setViewport(0, 0, w, h); r.clear(); r.render(this.hinten, cam); r.render(this.vorn, cam);
     if (L) { r.setViewport(L.x, h - L.y - L.h, L.w, L.h); r.setScissor(L.x, h - L.y - L.h, L.w, L.h); r.setScissorTest(true); r.clear(); if (L.art === 'prisma') { this.lup.aspect = L.w / L.h; this.lup.updateProjectionMatrix(); PIX.value = .62 * 2 * tan(this.lup.fov / 2 * G) / L.h; const v = this.p1.children.filter(c => c.userData.vorn); v.forEach(c => c.visible = false); r.render(this.vorn, this.lup); v.forEach(c => c.visible = true); } else r.render(this.flach, this.ocam); r.setScissorTest(false); r.setViewport(0, 0, w, h); }
