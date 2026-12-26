@@ -12,7 +12,8 @@ export class Netz {
   // Rohr entlang von Punkten P mit Achsen A, B; r Radius (Zahl oder Funktion), f Farbe oder Funktion(Winkel, i)
   schlauch(P, A, B, r, n, f, S) {
     n = ecken(n); const z = this.p.length / 3; for (let i = 0; i < P.length; i++) for (let k = 0; k <= n; k++) { const w = k / n * 2 * Math.PI, c = Math.cos(w), s = Math.sin(w), N = [A[i][0] * c + B[i][0] * s, A[i][1] * c + B[i][1] * s, A[i][2] * c + B[i][2] * s], q = typeof r === 'function' ? r(i) : r; this.punkt(ad(P[i], N, q), N, typeof f === 'function' ? f(w, i) : f, S ? S[i] : i, w * q); }
-    for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < n; k++) { const a = z + i * (n + 1) + k, b = a + n + 1; this.viereck(a, a + 1, b + 1, b); }
+    const d = su(P[1], P[0]), c = kr(A[0], B[0]), um = c[0] * d[0] + c[1] * d[1] + c[2] * d[2] < 0;      // Umlaufsinn: Die Außenseite muss vorn sein, sonst stimmt das Licht nicht
+    for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < n; k++) { const a = z + i * (n + 1) + k, b = a + n + 1; um ? this.viereck(a, b, b + 1, a + 1) : this.viereck(a, a + 1, b + 1, b); }
   }
   rohr(p, q, r, n, f, o = {}) {       // gerades Rohr, auf Wunsch mit Deckeln und Kegel (r2)
     n = ecken(n); const d = su(q, p), l = Math.hypot(...d), t = no(d), a = no(kr(Math.abs(t[1]) > .9 ? [1, 0, 0] : [0, 1, 0], t)), b = kr(t, a), z = this.p.length / 3, r2 = o.r2 ?? r; if (l < 1e-4) return;
