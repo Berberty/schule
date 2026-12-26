@@ -97,7 +97,7 @@ h2.f{font:600 1.45rem/1.15 var(--fd);margin:0 0 4px}
 #apw{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:#fff;overflow:auto;font:400 17px/1.35 Barlow,system-ui,-apple-system,sans-serif}
 #apw::backdrop{background:rgba(6,2,40,.72)}
 #apw *{box-sizing:border-box}#apw [hidden]{display:none!important}
-#apw .apk{position:relative;width:min(27rem,calc(100% - 24px));margin:calc(12px + env(safe-area-inset-top)) auto 12px;background:#120a52;border:1.5px solid #f5d27a;border-radius:16px;padding:14px 16px 16px;box-shadow:0 14px 44px rgba(0,0,0,.6)}
+#apw .apk{position:relative;z-index:1;width:min(27rem,calc(100% - 24px));margin:calc(12px + env(safe-area-inset-top)) auto 12px;background:#120a52;border:1.5px solid #f5d27a;border-radius:16px;padding:14px 16px 16px;box-shadow:0 14px 44px rgba(0,0,0,.6)}
 #apw h2{font:700 1.5rem/1.1 "Barlow Condensed",system-ui,sans-serif;letter-spacing:.02em;margin:0 44px 4px 0;color:#f5d27a}
 #apw p{margin:0;color:#d5dcf8;font-size:1rem}
 #apw ol{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
@@ -107,6 +107,7 @@ h2.f{font:600 1.45rem/1.15 var(--fd);margin:0 0 4px}
 #apw li span{display:block;color:#c3ccef;font-size:.93rem;line-height:1.25}
 #apw .apx{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:none;color:#f5d27a;font:400 1.9rem/1 system-ui;cursor:pointer}
 #apw .apb{display:block;width:100%;margin-top:12px;border:0;border-radius:12px;padding:13px;background:#f5d27a;color:#170b6b;font:700 1.15rem/1.1 "Barlow Condensed",system-ui,sans-serif;letter-spacing:.03em;cursor:pointer}
+#apw a.apb{text-align:center;text-decoration:none}#apw .apb+.apb{background:none;color:#f5d27a;box-shadow:inset 0 0 0 1.5px #f5d27aa6}
 #apw :focus-visible{outline:3px solid #fff;outline-offset:2px}
 #appf{position:fixed;width:64px;height:112px;margin-left:-32px;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6));animation:appf 1.1s ease-in-out infinite}
 #appf.unten{bottom:8px}#appf.oben{top:8px;rotate:180deg}
@@ -114,10 +115,10 @@ h2.f{font:600 1.45rem/1.15 var(--fd);margin:0 0 4px}
 @keyframes appf{50%{translate:0 var(--weg,-14px)}}
 @media(prefers-reduced-motion:reduce){#appf{animation:none}}
 </style>
-<dialog id="apw" aria-labelledby="apt"><div class="apk"><button type="button" class="apx" aria-label="Schließen">×</button><h2 id="apt"></h2><p id="aps"></p><ol id="apl"></ol><button type="button" class="apb" hidden></button></div>
+<dialog id="apw" aria-labelledby="apt"><div class="apk"><button type="button" class="apx" aria-label="Schließen">×</button><h2 id="apt"></h2><p id="aps"></p><ol id="apl"></ol><a class="apb" id="apc" hidden>In Chrome öffnen</a><button type="button" class="apb" id="apn" hidden></button></div>
 <svg id="appf" viewBox="0 0 64 112" aria-hidden="true" hidden><path d="M22 4h20v62h18L32 108 4 66h18z" fill="#f5d27a" stroke="#170b6b" stroke-width="3" stroke-linejoin="round"/></svg></dialog>
 <script>
-// „App installieren“: Wo der Browser es erlaubt (Chrome, Edge, Samsung), installiert der Knopf selbst.
+// „App installieren“: Wo der Browser es erlaubt (Chrome, Edge), installiert der Knopf selbst.
 // Apple erlaubt das keiner Webseite. Dort zeigt der Knopf die vier Tipps, und ein Pfeil steht über der Stelle in der Safari-Leiste.
 window.AppKnopf = (() => {
   const $ = id => document.getElementById(id), ua = navigator.userAgent, w = $('apw');
@@ -126,45 +127,54 @@ window.AppKnopf = (() => {
   const andere = /CriOS|FxiOS|EdgiOS|OPT\/|OPiOS|DuckDuckGo|Brave|YaBrowser/.test(ua);   // Browser auf iPhone und iPad, die nicht Safari sind
   const eingebaut = apfel && !andere && (!/Version\/\d/.test(ua) || /Instagram|FBA[NV]|Line\/|Snapchat|musical_ly|Bytedance|GSA\/|Teams|WhatsApp/i.test(ua));   // Fenster in einer anderen App
   const safari = /Version\/\d/.test(ua) && /Safari\//.test(ua) && !/Chrom(e|ium)|Android/.test(ua), fassung = +(/Version\/(\d+)/.exec(ua) || [])[1] || 0;
-  let dp = null;
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; dispatchEvent(new Event('app-bereit')); });
+  const android = /Android/.test(ua) || (/Linux/.test(ua) && navigator.maxTouchPoints > 1);   // Tablets melden sich oft als Linux-Rechner
+  const eingebautA = android && /; wv\)|Instagram|FBA[NV]|Snapchat|musical_ly|Bytedance|GSA\//i.test(ua);   // dort gibt es keinen Menüpunkt „Installieren“
+  const samsung = /SamsungBrowser/.test(ua);   // Dessen Installation blockiert Android oft als unsichere App (github.com/SamsungInternet/support/issues/123), deshalb Chrome
+  let dp = null, auf = 0, fragt = false;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; dispatchEvent(new Event('app-bereit')); if (w.open && !fragt) zeigen(); });
   addEventListener('appinstalled', () => { dp = null; dispatchEvent(new Event('app-fertig')); });
 
   const Z = (i, extra = '') => `<svg viewBox="0 0 42 42" aria-hidden="true" fill="none" stroke="#170b6b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${i}${extra}</svg>`;
   const Z_MENUE = Z('<path d="M12 14h18M12 21h18M12 28h18"/>'), Z_PUNKTE = Z('', '<g fill="#170b6b" stroke="none"><circle cx="12" cy="21" r="2.6"/><circle cx="21" cy="21" r="2.6"/><circle cx="30" cy="21" r="2.6"/></g>');
   const Z_TEILEN = Z('<path d="M21 26V9M15.5 14 21 8.5 26.5 14M15 19h-3v14h18V19h-3"/>'), Z_PLUS = Z('<rect x="11" y="11" width="20" height="20" rx="5"/><path d="M21 16v10M16 21h10"/>'), Z_HAKEN = Z('<path d="m12 22 6 6 12-14"/>'), Z_DOCK = Z('<rect x="8" y="10" width="26" height="22" rx="4"/><path d="M13 27h16"/>');
-  const HOME = [Z_PLUS, 'Home-Bildschirm', 'Nicht zu sehen? Zuerst „Mehr anzeigen“.'], DAZU = [Z_HAKEN, 'Hinzufügen', 'Oben rechts. Fertig.'];
+  const HOME = !andere && fassung && fassung < 26 ? [Z_PLUS, 'Zum Home-Bildschirm', 'Nicht zu sehen? In der Liste nach unten scrollen.'] : [Z_PLUS, 'Home-Bildschirm', andere ? 'Nicht zu sehen? Nach unten scrollen oder „Mehr anzeigen“.' : 'Nicht zu sehen? Zuerst „Mehr anzeigen“.'], DAZU = [Z_HAKEN, 'Hinzufügen', 'Oben rechts. Fertig.'];
   const quer = () => innerWidth > innerHeight, NICHT = 'Apple erlaubt Webseiten keine Installation per Knopf. Mit diesen Tipps geht es am schnellsten:';
 
   function weg() {
     const klein = scrollY > 40 ? ' Fehlt die Leiste, tippe unten auf die kleine Adresse.' : '';   // Safari schrumpft seine Leiste beim Scrollen
     // -> Titel, Satz, Schritte, Pfeil [unten|oben, links in Punkten]
+    if (dp && !samsung) return ['App installieren', 'Jetzt genügt ein Tipp.', [], null, 'installieren'];   // Der Browser hat sich gemeldet, während der Hinweis offen war
     if (eingebaut) return ['Erst in Safari öffnen', 'Diese Seite ist gerade in einer anderen App offen. Kopiere die Adresse und füge sie in Safari ein.', [], null, 'kopieren'];
     if (apfel && andere) return ['App installieren', NICHT, [[Z_TEILEN, 'Teilen', 'In oder neben der Adressleiste, sonst im Menü.'], HOME, DAZU], null];
     if (pad) return ['App installieren', NICHT, [[Z_TEILEN, 'Teilen', 'Oben rechts neben der Adresse.'], HOME, DAZU], ['oben', innerWidth - 112]];
     if (phone && fassung >= 27) return ['App installieren', NICHT, [[Z_MENUE, 'Menü öffnen', 'Die drei Striche links neben der Adresse.' + klein], [Z_TEILEN, 'Teilen', 'Steht es schon in der Leiste, tippe gleich darauf.'], HOME, DAZU], quer() ? null : ['unten', 114.7]];   // Lage im Simulator gemessen, auf allen iPhone-Breiten gleich
     if (phone && fassung === 26) return ['App installieren', NICHT, [[Z_PUNKTE, 'Drei Punkte', 'Unten rechts neben der Adresse.' + klein], [Z_TEILEN, 'Teilen', 'Steht es schon in der Leiste, tippe gleich darauf.'], HOME, DAZU], quer() ? null : ['unten', innerWidth - 58.5]];
-    if (phone) return ['App installieren', NICHT, [[Z_TEILEN, 'Teilen', 'Unten in der Mitte.'], HOME, DAZU], quer() ? null : ['unten', innerWidth / 2]];
-    if (safari && /Macintosh/.test(ua)) return ['App installieren', 'Apple erlaubt Webseiten keine Installation per Knopf. Am Mac sind es zwei Klicks:', [[Z_TEILEN, 'Ablage', 'Ganz oben in der Menüleiste.'], [Z_DOCK, 'Zum Dock hinzufügen', '']], null];
-    if (/Android/.test(ua)) return ['App installieren', 'Dein Browser meldet gerade keine Installation. Von Hand geht es so:', [[Z_PUNKTE, 'Menü des Browsers', 'Meist drei Punkte.'], [Z_PLUS, 'Installieren', 'Oder „Zum Startbildschirm hinzufügen“.']], null];
+    if (phone) return ['App installieren', NICHT, [[Z_TEILEN, 'Teilen', (quer() ? 'Oben rechts neben der Adresse.' : 'Unten in der Mitte.') + (klein && ' Fehlt die Leiste, tippe auf die kleine Adresse.')], HOME, DAZU], quer() ? null : ['unten', innerWidth / 2]];
+    if (safari && /Macintosh/.test(ua)) return ['App installieren', 'Apple erlaubt Webseiten keine Installation per Knopf. Am Mac geht es so:', [[Z_TEILEN, 'Ablage', 'Ganz oben in der Menüleiste.'], [Z_DOCK, 'Zum Dock hinzufügen', 'Dann „Hinzufügen“. Fehlt der Eintrag (vor macOS 14), nimm Chrome oder Edge.']], null];
+    if (eingebautA) return ['Erst in Chrome öffnen', 'Diese Seite ist gerade in einer anderen App offen. Kopiere die Adresse und füge sie in Chrome ein.', [], null, 'kopieren'];
+    if (samsung) return ['Am besten mit Chrome', 'Im Samsung-Browser meldet Android die App oft als unsicher. In Chrome klappt es mit einem Tipp.', [], null, 'chrome'];
+    if (android) return ['App installieren', 'Dein Browser meldet gerade keine Installation, oder die App ist schon auf dem Gerät. Von Hand geht es so:', [[Z_PUNKTE, 'Menü des Browsers', 'Meist drei Punkte.'], [Z_PLUS, 'Installieren', 'Oder „Zum Startbildschirm hinzufügen“.']], null];
     return ['App installieren', 'Dieser Browser kann das nicht, oder die App ist schon installiert. Mit Chrome oder Edge genügt ein Klick.', [], null];
   }
   function zeigen() {
-    const [t, s, l, pfeil, tun] = weg(), k = w.querySelector('.apb'), f = $('appf');
+    const [t, s, l, pfeil, tun] = weg(), k = $('apn'), c = $('apc'), f = $('appf');
     $('apt').textContent = t; $('aps').textContent = s; $('apl').innerHTML = l.map(x => `<li>${x[0]}<div><b>${x[1]}</b>${x[2] ? `<span>${x[2]}</span>` : ''}</div></li>`).join(''); $('apl').hidden = !l.length;
     k.hidden = !tun; k.textContent = 'Adresse kopieren'; k.onclick = async () => { try { await navigator.clipboard.writeText(new URL('index.html', location.href).href); k.textContent = '✓ Kopiert'; } catch { k.textContent = 'berberty.github.io/schule'; } };
+    if (tun === 'installieren') { k.textContent = 'Jetzt installieren'; k.onclick = () => { w.close(); AppKnopf.los(); }; }
+    c.hidden = tun !== 'chrome'; if (tun === 'chrome') c.href = 'intent://' + location.host + new URL('app.html', location.href).pathname + '#Intent;scheme=https;package=com.android.chrome;end';
     const zoom = window.visualViewport ? visualViewport.scale : 1, geht = pfeil && zoom < 1.05;   // vergrößerte Seite: Der Pfeil träfe daneben
     f.toggleAttribute('hidden', !geht); w.classList.toggle('obenfrei', !!geht && pfeil[0] === 'oben');
     if (geht) { f.setAttribute('class', pfeil[0]); f.style.left = pfeil[1] + 'px'; f.style.setProperty('--weg', pfeil[0] === 'oben' ? '14px' : '-14px'); }
-    if (!w.open) w.showModal();
+    if (!w.open) { w.showModal(); auf = performance.now(); }
   }
   w.querySelector('.apx').onclick = () => w.close();
-  w.onclick = e => { if (e.target === w) w.close(); };
+  // Der zweite Tipp eines Doppeltipps soll den Hinweis nicht gleich wieder schließen
+  w.onclick = e => { if (e.target === w && performance.now() - auf > 500) w.close(); };
   addEventListener('resize', () => { if (w.open) zeigen(); });
   return {
     drin, apfel, bereit: () => !!dp,
     // true, wenn die App danach installiert ist
-    async los() { if (!dp) { zeigen(); return false; } const e = dp; dp = null; e.prompt(); const a = await e.userChoice.catch(() => null); return !!a && a.outcome === 'accepted'; }
+    async los() { if (fragt) return false; if (!dp || samsung) { zeigen(); return false; } const e = dp; dp = null; fragt = true; let a = null; try { await e.prompt(); a = await e.userChoice; } catch {} fragt = false; return !!a && a.outcome === 'accepted'; }
   };
 })();
 </script>
@@ -173,7 +183,7 @@ window.AppKnopf = (() => {
 (() => {
 const $ = id => document.getElementById(id), NAME = 'Goldrichtig';
 const drin = matchMedia('(display-mode: standalone),(display-mode: fullscreen),(display-mode: minimal-ui)').matches || !!navigator.standalone;
-const ua = navigator.userAgent, ipad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), iphone = /iPhone|iPod/.test(ua), apfel = ipad || iphone, alt26 = iphone && /Version\/26/.test(ua);   // iOS 26: drei Punkte rechts, ab iOS 27: drei Striche links
+const ua = navigator.userAgent, ipad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), iphone = /iPhone|iPod/.test(ua), apfel = ipad || iphone, fassung = +(/Version\/(\d+)/.exec(ua) || [])[1] || 0, alt26 = iphone && fassung === 26, alt18 = apfel && fassung > 0 && fassung < 26;   // iOS 26: drei Punkte rechts, ab iOS 27: drei Striche links, davor: Teilen unten in der Mitte
 
 /* ---------- Reiter ---------- */
 function reiter(off, merken) {
@@ -196,8 +206,8 @@ const seite = (x, y, w, h) => R(x, y, w, h, 0, '#1a0d78') + `<text x="${x + w / 
 const kacheln = (x, y, sp, ze, s, g, frei) => { const f = ['#7c8cc9', '#6aa7a0', '#b58fb8', '#c9a06a', '#8aa3d6', '#9bb07a']; let a = ''; for (let i = 0; i < sp * ze; i++) { if (i === frei) continue; const c = i % sp, r = i / sp | 0; a += R(x + c * (s + g), y + r * (s + g + 6), s, s, s * .23, f[(i * 5 + r) % 6], 'opacity=".75"'); } return a; };
 const zeile = (x, y, w, t, bild, hell) => (hell ? R(x + 6, y - 17, w - 12, 34, 9, G) : '') + T(x + 18, y + 5, t, hell ? 'font-weight="600" font-size="14"' : '') + (bild || '') + (hell ? '' : R(x + 14, y + 17, w - 28, 1, 0, '#1b214022'));
 const schalter = (x, y) => R(x, y, 40, 24, 12, '#34b765') + `<circle cx="${x + 28}" cy="${y + 12}" r="10" fill="#fff"/>`;
-const dialog = (x, y, w, knopf) => R(x, y, w, 158, 20, '#eef0f8') + T(x + 18, y + 28, 'Symbol', 'font-weight="600" font-size="14"') + R(x + w - 104, y + 9, 92, 29, 14, G) + T(x + w - 58, y + 28, knopf, 'text-anchor="middle" font-weight="600"')
-  + symbol(x + 16, y + 48, 48) + T(x + 76, y + 77, NAME, 'font-weight="600" font-size="15"') + R(x + 14, y + 106, w - 28, 40, 11, '#fff') + T(x + 24, y + 130, 'Als Web-App öffnen', 'style="font-size:' + (w < 220 ? 11.5 : 13) + 'px"') + schalter(x + w - 64, y + 114);
+const dialog = (x, y, w, knopf) => R(x, y, w, alt18 ? 112 : 158, 20, '#eef0f8') + T(x + 18, y + 28, 'Symbol', 'font-weight="600" font-size="14"') + R(x + w - 104, y + 9, 92, 29, 14, G) + T(x + w - 58, y + 28, knopf, 'text-anchor="middle" font-weight="600"')
+  + symbol(x + 16, y + 48, 48) + T(x + 76, y + 77, NAME, 'font-weight="600" font-size="15"') + (alt18 ? '' : R(x + 14, y + 106, w - 28, 40, 11, '#fff') + T(x + 24, y + 130, 'Als Web-App öffnen', 'style="font-size:' + (w < 220 ? 11.5 : 13) + 'px"') + schalter(x + w - 64, y + 114));
 
 const BILD = {
   iphone: i => { const P = `<clipPath id="c"><rect x="40" y="6" width="220" height="388" rx="30"/></clipPath>`, rand = `<rect x="40" y="6" width="220" height="388" rx="30" fill="none" stroke="#dfe5ff" stroke-width="5"/>` + R(120, 16, 60, 13, 7, '#0a0730');
@@ -205,7 +215,10 @@ const BILD = {
     const unten = R(40, 338, 220, 56, 0, '#120a52') + rund(62, 362) + L('M65 356l-6 6 6 6') + R(84, 347, alt26 ? 122 : 128, 30, 15, '#eef0f8') + T(alt26 ? 145 : 166, 365, 'berberty.github.io', 'text-anchor="middle" style="font-size:8.8px"')
       + (alt26 ? rund(227, 362) + '<g fill="#1b2140"><circle cx="221" cy="362" r="1.9"/><circle cx="227" cy="362" r="1.9"/><circle cx="233" cy="362" r="1.9"/></g>' : L('M98 357h12M98 362h12M98 367h12') + rund(236, 362) + L('M230 359h9v9h-9zM233 356h9v9'));
     const blatt = (x, bild, t, hell) => (hell ? `<circle cx="${x}" cy="196" r="20" fill="${G}"/>` : `<circle cx="${x}" cy="196" r="20" fill="#1b214018"/>`) + bild + (t ? `<text x="${x}" y="231" text-anchor="middle" font-family="Barlow,system-ui,sans-serif" font-size="8.6" ${hell ? 'font-weight="700"' : ''} fill="#1b2140">${t}</text>` : still(x - 14, 225, 28));
-    const s = [
+    const unten18 = R(40, 306, 220, 88, 0, '#120a52') + R(54, 313, 192, 27, 9, '#eef0f8') + T(150, 331, 'berberty.github.io', 'text-anchor="middle" style="font-size:10px"')
+      + `<g fill="none" stroke="#eef0f8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M70 358l-7 8 7 8M105 358l7 8-7 8M192 359c-3-2-7-2-10-1v15c3-1 7-1 10 1 3-2 7-2 10-1v-15c-3-1-7-1-10 1zM192 359v15"/><path d="M228 362h10v10h-10zM232 358h10v10"/></g>` + teilen(150, 366, 1.05, '#eef0f8');
+    const liste18 = R(40, 142, 220, 252, 22, '#eef0f8') + R(132, 150, 36, 4, 2, '#1b214044') + still(66, 176, 90) + R(52, 200, 196, 180, 14, '#fff') + zeile(52, 222, 196, 'Kopieren') + zeile(52, 258, 196, 'Lesezeichen') + zeile(52, 295, 196, 'Zum Home-Bildschirm', plus(230, 295), true) + zeile(52, 331, 196, 'Drucken') + ring(230, 295, 16);
+    const s = alt18 && i < 2 ? [seite(40, 6, 220, 300) + unten18 + ring(150, 366, 18), seite(40, 6, 220, 340) + liste18][i] : [
       seite(40, 6, 220, 340) + unten + R(alt26 ? 92 : 50, 214, 158, 118, 16, '#eef0f8') + still(alt26 ? 108 : 66, 232, 84) + still(alt26 ? 108 : 66, 258, 100) + zeile(alt26 ? 92 : 50, 290, 158, 'Teilen', teilen(alt26 ? 228 : 186, 291, .95), true) + still(alt26 ? 108 : 66, 316, 70) + ring(alt26 ? 227 : 104, 362, 17),
       seite(40, 6, 220, 340) + R(40, 142, 220, 252, 22, '#eef0f8') + R(132, 150, 36, 4, 2, '#1b214044') + blatt(72, R(65, 188, 11, 14, 2.5, '#1b214055'), '') + blatt(124, plus(124, 196), 'Home-Bildschirm', true) + blatt(176, L('M170 189h12v15l-6-5-6 5z'), '') + blatt(228, L('M222 193l6 6 6-6'), 'Mehr anzeigen')
         + R(52, 246, 196, 134, 14, '#fff') + still(66, 264, 90) + still(66, 294, 120) + still(66, 324, 74) + still(66, 354, 104) + ring(124, 196, 24),
@@ -216,7 +229,7 @@ const BILD = {
     const oben = R(8, 6, 424, 42, 0, '#120a52') + R(120, 15, 200, 26, 13, '#eef0f8') + T(220, 32, 'berberty.github.io', 'text-anchor="middle"') + `<circle cx="352" cy="28" r="14" fill="#eef0f8"/>` + teilen(352, 29, .85) + `<circle cx="388" cy="28" r="14" fill="#eef0f8"/><path d="M388 22v12M382 28h12" stroke="#1b2140" stroke-width="1.9" stroke-linecap="round"/>`;
     const s = [
       seite(8, 48, 424, 270) + oben + ring(352, 28, 19),
-      seite(8, 48, 424, 270) + oben + R(196, 54, 220, 196, 18, '#eef0f8') + zeile(196, 82, 220, 'Kopieren') + zeile(196, 117, 220, 'Zu Lesezeichen') + zeile(196, 153, 220, 'Home-Bildschirm', plus(388, 153), true) + zeile(196, 189, 220, 'Drucken') + zeile(196, 224, 220, 'Mehr anzeigen').replace(/<rect[^>]*height="1"[^>]*>/, '') + ring(388, 153, 17),
+      seite(8, 48, 424, 270) + oben + R(196, 54, 220, 196, 18, '#eef0f8') + zeile(196, 82, 220, 'Kopieren') + zeile(196, 117, 220, 'Zu Lesezeichen') + zeile(196, 153, 220, alt18 ? 'Zum Home-Bildschirm' : 'Home-Bildschirm', plus(388, 153), true) + zeile(196, 189, 220, 'Drucken') + zeile(196, 224, 220, alt18 ? 'Markieren' : 'Mehr anzeigen').replace(/<rect[^>]*height="1"[^>]*>/, '') + ring(388, 153, 17),
       seite(8, 48, 424, 270) + R(8, 6, 424, 308, 0, '#05031eb0') + dialog(100, 82, 240, 'Hinzufügen') + rahm(234, 89, 96, 33, 16),
       R(8, 6, 424, 308, 0, '#24307a') + kacheln(58, 40, 6, 3, 40, 17, 8) + symbol(172, 103, 40) + `<text x="192" y="162" text-anchor="middle" font-family="Barlow,sans-serif" font-size="10" fill="#fff">${NAME}</text>` + R(110, 252, 220, 50, 18, '#ffffff30') + kacheln(124, 259, 4, 1, 36, 16) + rahm(165, 96, 54, 54, 16)][i];
     return `<svg viewBox="0 0 440 320" role="img" aria-label="Gezeichnetes iPad, Schritt ${i + 1}">${P}<g clip-path="url(#c)">${s}</g>${rand}</svg>`; },
@@ -229,16 +242,17 @@ const BILD = {
       R(40, 6, 220, 390, 0, '#24307a') + kacheln(58, 60, 4, 4, 37, 12, 9) + symbol(107, 170, 37) + `<text x="125.5" y="226" text-anchor="middle" font-family="Barlow,sans-serif" font-size="9.5" fill="#fff">${NAME}</text>` + rahm(100, 163, 51, 51, 15)][i];
     return `<svg viewBox="30 0 240 400" role="img" aria-label="Gezeichnetes Android-Handy, Schritt ${i + 1}">${P}<g clip-path="url(#c)">${s}</g>${rand}</svg>`; }
 };
+const HOME_FEHLT = alt18 ? 'Nicht zu sehen? Scrolle in der Liste nach unten.' : 'Er fehlt? Dann tippe zuerst auf „Mehr anzeigen“.', HOME_NAME = alt18 ? 'Zum Home-Bildschirm' : 'Home-Bildschirm', DAZU = alt18 ? 'Tippe oben rechts auf „Hinzufügen“.' : 'Lass „Als Web-App öffnen“ an und tippe auf „Hinzufügen“.';   // den Schalter gibt es erst seit iOS 26
 const TEXT = {
-  iphone: [['Teilen öffnen', alt26 ? 'Tippe in Safari unten rechts auf die drei Punkte und dann auf „Teilen“.' : 'Tippe in Safari unten auf die drei Striche links neben der Adresse und dann auf „Teilen“.', (alt26 ? '' : 'Mit iOS 26 sind es die drei Punkte unten rechts. ') + 'Siehst du das Teilen-Zeichen schon, tippe gleich darauf.'],
-    ['Home-Bildschirm wählen', 'Tippe auf „Home-Bildschirm“ mit dem Plus.', 'Er fehlt? Dann tippe zuerst auf „Mehr anzeigen“.'],
-    ['Hinzufügen', 'Lass „Als Web-App öffnen“ an und tippe auf „Hinzufügen“.', ''], ['Fertig', 'Ab jetzt öffnest du die Lernseiten mit einem Tipp, ganz ohne Browserleiste.', '']],
-  ipad: [['Teilen öffnen', 'Tippe in Safari oben rechts auf das Teilen-Zeichen.', ''], ['Home-Bildschirm wählen', 'Suche in der Liste den Eintrag „Home-Bildschirm“ mit dem Plus.', 'Er fehlt? Dann tippe zuerst auf „Mehr anzeigen“.'],
-    ['Hinzufügen', 'Lass „Als Web-App öffnen“ an und tippe auf „Hinzufügen“.', ''], ['Fertig', 'Ab jetzt öffnest du die Lernseiten mit einem Tipp, ganz ohne Browserleiste.', '']],
+  iphone: [alt18 ? ['Teilen öffnen', 'Tippe in Safari unten in der Mitte auf das Teilen-Zeichen.', 'Fehlt die Leiste, schiebe die Seite ein Stück nach unten.'] : ['Teilen öffnen', alt26 ? 'Tippe in Safari unten rechts auf die drei Punkte und dann auf „Teilen“.' : 'Tippe in Safari unten auf die drei Striche links neben der Adresse und dann auf „Teilen“.', (alt26 ? '' : 'Mit iOS 26 sind es die drei Punkte unten rechts. ') + 'Siehst du das Teilen-Zeichen schon, tippe gleich darauf.'],
+    ['Home-Bildschirm wählen', `Tippe auf „${HOME_NAME}“ mit dem Plus.`, HOME_FEHLT],
+    ['Hinzufügen', DAZU, ''], ['Fertig', 'Ab jetzt öffnest du die Lernseiten mit einem Tipp, ganz ohne Browserleiste.', '']],
+  ipad: [['Teilen öffnen', 'Tippe in Safari oben rechts auf das Teilen-Zeichen.', ''], ['Home-Bildschirm wählen', `Suche in der Liste den Eintrag „${HOME_NAME}“ mit dem Plus.`, HOME_FEHLT],
+    ['Hinzufügen', DAZU, ''], ['Fertig', 'Ab jetzt öffnest du die Lernseiten mit einem Tipp, ganz ohne Browserleiste.', '']],
   android: [['Menü öffnen', 'Tippe in Chrome oben rechts auf die drei Punkte.', ''], ['Installieren wählen', 'Tippe auf „Installieren und Verknüpfung erstellen“.', 'In älteren Versionen heißt es „Zum Startbildschirm hinzufügen“ oder „App installieren“.'],
     ['Installieren', 'Bestätige mit „Installieren“.', ''], ['Fertig', 'Ab jetzt öffnest du die Lernseiten mit einem Tipp, ganz ohne Browserleiste.', '']]
 };
-let geraet = ipad ? 'ipad' : /Android/.test(ua) ? 'android' : 'iphone', schritt = 0;
+let geraet = ipad ? 'ipad' : /Android/.test(ua) || (/Linux/.test(ua) && navigator.maxTouchPoints > 1) ? 'android' : 'iphone', schritt = 0;
 function zeichnen() {
   $('bild').innerHTML = BILD[geraet](schritt);
   const [t, p, k] = TEXT[geraet][schritt];
