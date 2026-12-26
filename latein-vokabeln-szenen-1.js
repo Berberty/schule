@@ -45,6 +45,11 @@ const radler = (x, o = {}) => { const { f, figur, a, reifen, kurbel, w, zeh = 8,
   const tritt = (v, d) => { const q = V.pedal(v), dx = q[0] - bn[0] - hx - d, dy = hy - q[1] - bn[1], c = Math.min(2 * bein - .01, Math.hypot(dx, dy)), m = Math.atan2(dx, dy) * 180 / PI, u = Math.acos(c / 2 / bein) * 180 / PI; return [m + u, m - u]; };
   const F = q => mensch({ ...e, x: V.p(hx, hy)[0], y: B, huefte: V.p(hx, hy)[1], boden: 9999, bv: tritt(1, .08), bh: tritt(-1, -.08), zeh, ...(figur ? { f: figur } : {}), zwischen: velo(x, { ...e, f, a, reifen, kurbel, w }), ...q }), gr = V.p(...V.griff);
   return haelt(F, { g, blick: e.blick }, gr, gr); };
+/* reitet(x, y, o): Mensch auf einem Pferd, Größen wie in der Natur (Norbert, 26.12.2026: „Er ist zu groß für das Pferd. … Auch ist er viel größer als die Soldaten.“): Das Pferd richtet sich nach o.g, sein Rücken liegt auf Brusthöhe des stehenden Reiters, die Füße hängen unter dem Bauch, weit über den Hufen. Deshalb o.g wie bei den übrigen Figuren der Szene wählen.
+   x, y = Mitte und Boden des Pferds; o.pf Farbe des Pferds, o.ph Schritt (weglassen = steht), o.am Schrittweite, o.zuegel Farbe der Zügel; o.pferd(k) zeichnet ein eigenes Pferd; o.frei = Arme selbst angeben. Übrige Angaben wie bei mensch. Dazu im Ergebnis: pk (Größe des Pferds) und maul. */
+const reitet = (x, y, o = {}) => { const { pf: pfb, ph, am, zuegel, pferd, frei, ...r } = o, g = o.g || 13, s = o.blick || 1, pk = o.pk || g * .085, z = [x + 25 * pk * s, y - 82 * pk], maul = [x + 64 * pk * s, y - 72 * pk];
+  const e = { haar: 'kurz', rumpf: 4, bv: [54, -4], bh: [54, -4], zeh: 8, ...r, g, x: x - 5 * pk * s, y: 0, huefte: y - 69 * pk - .42 * g, boden: 9999, zwischen: (pferd ? pferd(pk) : D.pferd(x, y, { k: pk, blick: s, f: pfb || I, ph, am, hals: 18 })) + (zuegel ? linie(`M${z.map(v => v.toFixed(1)).join(' ')}Q${((z[0] + maul[0]) / 2).toFixed(1)} ${((z[1] + maul[1]) / 2 + 9 * pk).toFixed(1)} ${maul.map(v => v.toFixed(1)).join(' ')}`, 1.8, zuegel) : '') }, F = q => mensch({ ...e, ...q });
+  return Object.assign(frei ? F({}) : haelt(F, { g, blick: s }, z, z), { pk, maul }); };
 /* ===== Weitere Helfer und Dinge ab Klasse 6 (selbst gezeichnet) ===== */
 const erw = (t, w, o = {}) => wer(t, w, { ...E, g: 17, ...o }), an = (t, a, b = 99) => t >= a && t < b, N = v => Math.round(v * 10) / 10;
 const strahl = (x, y, r, l, n, f, w = 2.6, a0 = 0) => [...Array(n)].map((_, i) => { const a = a0 + i * 2 * PI / n; return linie(`M${N(x + cos(a) * r)} ${N(y + sin(a) * r)}l${N(cos(a) * l)} ${N(sin(a) * l)}`, w, f); }).join('');
@@ -107,8 +112,8 @@ const sed = (x, o = {}) => sitz(x, { g: 18, kind: false, haar: 'kurz', kleid: 't
 const arm = (m, z, g = 18, bl = 1) => greif(m.schulter, z, g, bl);
 /* leg(t, Weg, Haltung): Legionär mit Helm; sch = Schildfarbe, sp = Speerfarbe (Speer in der hinteren Hand), hf = Helmfarbe. Liefert wie mensch, dazu bl (Blickrichtung). */
 const leg = (t, w, o = {}) => { const W2 = typeof w === 'number' ? [0, w] : w, d = k(t + .05, ...W2) - k(t - .05, ...W2), bl = Math.abs(d) > .25 && !o.starr ? Math.sign(d) : o.blick || 1, g = o.g || 18, m = vir(t, w, { ...(o.sch ? { av: [22, 58] } : {}), ...o }); m.svg = (o.sp ? speer(m.hand2[0], B - (o.stoss || 0), 0, o.sp, o.spl || g * 7) : '') + m.svg + helm(m.kopf, g, bl, o.hf || o.f || I) + (o.sch ? schild(m.hand[0] - 5 * bl, m.hand[1] - 8, 0, o.sch, g / 19) : ''); m.bl = bl; return m; };
-/* ross(x, t, o): Reiter auf dem Pferd; o.f Farbe des Reiters, o.pf Farbe des Pferdes, o.ruhe = steht; liefert { svg, hand, kopf } */
-const ross = (x, t, o = {}) => { const bl = o.blick || 1, y = B - (o.ruhe ? 0 : 3 * Math.abs(sin(t * 8))), g = o.g || 15, r = mensch({ x: x - 6 * bl, y: 0, huefte: y - 74, boden: 999, g, kind: false, haar: 'kurz', blick: bl, bv: [48, -14], bh: [48, -14], av: [50, 86], ah: [40, 80], rumpf: o.ruhe ? 2 : 10, f: o.f, zwischen: D.pferd(x, y, { ph: o.ruhe ? undefined : t * 2.6, blick: bl, f: o.pf || I }), ...(o.reiter || {}) }); return { ...r, svg: r.svg + (o.helm ? helm(r.kopf, g, bl, o.f || I) : '') }; };
+/* ross(x, t, o): Reiter auf dem Pferd (reitet aus kopf5.js); o.g wie die Figuren daneben, o.f Farbe des Reiters, o.pf Farbe des Pferdes, o.ruhe = steht, o.reiter = Haltung; liefert wie mensch, dazu pk und maul */
+const ross = (x, t, o = {}) => { const bl = o.blick || 1, g = o.g || 13, r = reitet(x, B - (o.ruhe ? 0 : 3 * Math.abs(sin(t * 8))), { g, kind: false, blick: bl, rumpf: o.ruhe ? 2 : 8, f: o.f, pf: o.pf, zuegel: P, ph: o.ruhe ? undefined : t * 2.6, ...(o.reiter || {}) }); r.svg += o.helm ? helm(r.kopf, g, bl, o.f || I) : ''; return r; };
 /* worte: Wellenzeilen als „Schrift“ oder „Rede“ (kein Wort im Bild); brief: versiegelter Brief; gleich(neu, alt, text): zwei Wörter mit fast gleichem Satz teilen eine Szene */
 const worte = (x, y, s = 1, f = ROT, n = 3) => setz(x, y, [...Array(n)].map((_, i) => linie(`M${-14 + (i % 2) * 3} ${-8 + i * 8}q4 -6 8 0t8 0t${i === n - 1 ? 4 : 8} 0`, 2.6, f)).join(''), { k: s });
 const brief = (x, y, f = ROT, s = 1, a = 0) => setz(x, y, kasten(-13, -9, 26, 18, f, 2) + linie('M-13 -9L0 2L13 -9', 1.6, P) + kreis(0, 3, 3, P), { k: s, dreh: a });
@@ -624,9 +629,9 @@ Object.assign(SZENEN, {
     return flur() + tor(300, B, 50, 84, .5) + m.svg + D.hund(hx, B, { ph: t > 5 || t < 3.8 ? t * 3 : undefined, blick: t > 5 ? -1 : 1, wedel: t * 9 }) + (an(t, 3.8, 5) ? zick(hx + 44, B - 50, t, I) : ''); } },
   /* eques – Equites hostem sequuntur. Der Reiter (rot) jagt dem fliehenden Feind nach. */
   'a15-5': { dauer: 7, schluss: 3, alt: 'Ein Reiter galoppiert auf seinem Pferd hinter einem fliehenden Feind her.', zeichne(t) {
-    const fx = k(t, 0, 190, 1, 214, 6, 430), f = mensch({ x: fx, y: B, g: 17, kind: false, haar: 'locken', kleid: 'tunika', ...gang(fx / 20, 1.5), rumpf: 14, kopf: sin(t * 3) > .5 ? -30 : 0, av: [40, 120], ah: [-40, 50] });
-    const R = ross(k(t, 0, -70, 1.4, 86, 6, 330), t, { f: ROT, helm: 1, reiter: { av: [70, 96] } });
-    return flur() + [0, 1, 2].map(i => linie(`M${N(R.huefte[0] - 70 - i * 16)} ${B - 8 - i * 9}h${-14 - 6 * sin(t * 9 + i)}`, 2.4)).join('') + f.svg + R.svg + speer(R.hand[0] - 21, R.hand[1] + 5, 76, ROT, 88); } },
+    const fx = k(t, 0, 190, 1, 214, 6, 430), f = mensch({ x: fx, y: B, g: 13.5, kind: false, haar: 'locken', kleid: 'tunika', ...gang(fx / 15, 1.5), rumpf: 14, kopf: sin(t * 3) > .5 ? -30 : 0, av: [40, 120], ah: [-40, 50] });
+    const R = ross(k(t, 0, -70, 1.4, 86, 6, 330), t, { f: ROT, helm: 1, g: 13.5, reiter: { frei: 1, av: [70, 96], ah: [44, 78] } });
+    return flur() + [0, 1, 2].map(i => linie(`M${N(R.huefte[0] - 82 - i * 16)} ${B - 8 - i * 9}h${-14 - 6 * sin(t * 9 + i)}`, 2.4)).join('') + f.svg + R.svg + speer(R.hand[0] - 25, R.hand[1] + 6, 76, ROT, 80); } },
   /* proelium – Proelium magnum est. Zwei Reihen stürmen aufeinander los, die Klingen (rot) treffen sich. */
   'a15-6': { dauer: 8, schluss: 3.6, alt: 'Zwei Reihen Soldaten stürmen aufeinander los. In der Mitte treffen sich klirrend ihre Schwerter.', zeichne(t) {
     const d = k(t, 0, 160, 2.6, 46, 4, 58, 4.6, 44, 6, 60, 6.6, 46), hau = t > 2.6 ? sin(t * 9) : 0; let o = flur(), kl = '';
@@ -789,8 +794,8 @@ Object.assign(SZENEN, {
     return o + m.svg + linie(`M${m.hand[0]} ${m.hand[1] - 30}V${B - 4}`, 3); } },
   /* equus – Equus currit. Das Pferd (rot) galoppiert davon, der Junge mit dem Strick kommt nicht hinterher. */
   'a18-8': { dauer: 7, schluss: 2.6, alt: 'Ein Pferd galoppiert über die Wiese. Ein Junge läuft mit einem Strick hinterher und holt es nicht ein.', zeichne(t) {
-    const x = k(t, 0, 110, 1, 120, 6.4, 470), p = pu(t, [0, 30, 1, 30, 6.6, 250], { renn: t > 1, av: [60, 110] });
-    return boden() + baum(318, B, 130) + p.svg + linie(`M${p.hand[0]} ${p.hand[1]}q14 10 26 2`, 2.4) + D.pferd(x, B - (t > 1 ? 5 * Math.abs(sin(t * 8)) : 0), { f: ROT, ph: t > 1 ? t * 2.8 : undefined }) + (t > 1.2 ? [0, 1, 2].map(i => linie(`M${N(x - 66 - i * 14)} ${B - 10 - i * 10}h${-12 - 6 * sin(t * 9 + i)}`, 2.4)).join('') : ''); } },
+    const x = k(t, 0, 138, 1, 146, 6.4, 490), p = pu(t, [0, 28, 1, 28, 6.6, 250], { g: 14, renn: t > 1, av: [60, 110] });
+    return boden() + baum(318, B, 130) + p.svg + linie(`M${p.hand[0]} ${p.hand[1]}q14 10 26 2`, 2.4) + D.pferd(x, B - (t > 1 ? 5 * Math.abs(sin(t * 8)) : 0), { f: ROT, k: 1.19, hals: 14, ph: t > 1 ? t * 2.8 : undefined }) + (t > 1.2 ? [0, 1, 2].map(i => linie(`M${N(x - 80 - i * 14)} ${B - 10 - i * 10}h${-12 - 6 * sin(t * 9 + i)}`, 2.4)).join('') : ''); } },
 });
 /* ===== Stufe 1 · a19 Hören, lesen, glauben ===== */
 Object.assign(SZENEN, {
