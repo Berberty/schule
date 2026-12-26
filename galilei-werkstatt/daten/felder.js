@@ -1,0 +1,2 @@
+// erzeugt von raum/packen.py: Winkel der Bildausschnitte in Grad (links, rechts, unten, oben)
+export const RUND = {"datei": "raum.webp"}, NAH = {"datei": "raum-nah.webp", "feld": [-44, 44, -56, 24]}, GERAET = {"1": {"datei": "geraet-1.webp", "feld": [-36.5, 37.8333, -51.7619, -1.381]}, "1.5": {"datei": "geraet-1_5.webp", "feld": [-36.6429, 37.8333, -51.7619, -0.619]}, "2": {"datei": "geraet-2.webp", "feld": [-36.5952, 37.8333, -51.7619, 1.3571]}};
