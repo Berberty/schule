@@ -17,7 +17,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(70, 1, .15, 3
 const klein = ren.capabilities.maxTextureSize < 8192 || (navigator.deviceMemory && navigator.deviceMemory < 4);
 // Stufen der Güte: Bildpunkte, Kantenglättung, Proben der Bewegungsunschärfe
 const STUFEN = [[phone ? 1.75 : 1.6, 4, phone ? 12 : 16], [1.4, 4, 9], [1.15, 4, 8], [1, 2, 7], [.85, 0, 6], [.7, 0, 5]], guete = {st: klein ? 2 : 0, L: [], m0: 0, grenze: 23}; guete.anf = guete.st;
-function groesse() { const w = innerWidth, h = innerHeight, [d, p, n] = STUFEN[guete.st], r = Math.min(devicePixelRatio || 1, d); ren.setPixelRatio(r); ren.setSize(w, h, false); cam.aspect = w / h; nach.groesse(Math.floor(w * r), Math.floor(h * r), p); nach.u.n.value = n; sperr = ['sicht', 'mess', 'zeit', 'knopf', 'werte'].map(i => $(i).getBoundingClientRect()); kurveZeichnen(); }
+function groesse() { const w = innerWidth, h = innerHeight, [d, p, n] = STUFEN[guete.st], r = Math.min(devicePixelRatio || 1, d); ren.setPixelRatio(r); ren.setSize(w, h, false); cam.aspect = w / h; nach.groesse(Math.floor(w * r), Math.floor(h * r), p); nach.u.n.value = n; sperr = ['sicht', 'mess', 'zeile', 'knopf', 'werte'].map(i => $(i).getBoundingClientRect()); kurveZeichnen(); }
 
 // ---- Zustand ----
 const MASSE = 60, par = {form: 'tropfen', tempo: 1}, erg = {}; let R, sz, wald, land, wiese, t = 0, lauf = 1, laeuft = false, blick = 'vorn', kraefte = false, gezeigt = false, haltBei = null, fertig = false, kamm, schnell = 0;
@@ -127,7 +127,9 @@ const stelle = x => { t = R.ende * cl(x); laeuft = false; knoepfe(); satz(''); }
 // ---- Sätze im Bild ----
 let satzT = 0; function satz(s, d = 1.5) { if (s) $('satz').textContent = s; $('satz').classList.toggle('da', !!s); satzT = s ? d : 0; }
 const MARKEN = () => [[R.tLoop, `${par.tempo < 1 ? 'Gebremst: ' : ''}${Math.round(bei(R, R.tLoop).v * 3.6)}\u00a0km/h`], [R.tMax, `${komma(R.nMax, 1)}-mal so schwer`], ...(R.durch ? R.kopf.map((x, i) => [x - .15, i === 1 ? (R.nSchraube > -.15 ? 'Kopfüber und schwerelos' : 'Der Bügel hält') : `Kopfüber: ${i + 1} von ${R.kopf.length}`]) : [])];
-function knoepfe() { $('los').textContent = laeuft ? 'Pause' : t > R.ende - .05 ? 'Noch einmal' : t < .01 ? 'Fahren' : 'Weiter'; $('lupe').setAttribute('aria-pressed', lauf < 1); $('pfeil').setAttribute('aria-pressed', kraefte && blick !== 'vorn'); for (const b of $('sicht').children) b.setAttribute('aria-pressed', b.dataset.k === blick); }
+// Pause und Abspielen: auf allen Kräfte-Seiten dieselben Zeichen (gemeinsam/abspielknopf)
+const ppZeig = (b, an, ende) => { const s = an ? 'Pause' : ende ? 'Von vorn abspielen' : 'Abspielen'; if (b.title === s) return; b.title = s; b.setAttribute('aria-label', s); b.querySelector('path').setAttribute('d', an ? 'M6 4.500h4v15H6zM14 4.500h4v15h-4z' : 'M7 4.500v15l13-7.500z'); };
+function knoepfe() { ppZeig($('los'), laeuft, t > R.ende - .05); $('lupe').setAttribute('aria-pressed', lauf < 1); $('pfeil').setAttribute('aria-pressed', kraefte && blick !== 'vorn'); for (const b of $('sicht').children) b.setAttribute('aria-pressed', b.dataset.k === blick); }
 function vonVorn(ab = 0) { t = ab; laeuft = true; if (haltBei) lauf = 1; haltBei = null; karteZu(); knoepfe(); ton.start(); }
 function sichtWahl(k) { blick = k; if (k !== 'vorn' && !gezeigt) { kraefte = true; gezeigt = true; } frei.ax = frei.ay = 0; frei.r = 1; frei.vorn = [0, 0]; knoepfe(); }
 $('los').onclick = () => { karteZu(); wahlZu(); ton.start(); if (laeuft) laeuft = false; else if (t > R.ende - .05) vonVorn(); else { if (haltBei && t > haltBei.t) { haltBei = null; lauf = 1; } laeuft = true; } knoepfe(); };
@@ -172,7 +174,7 @@ function zuLangsam() { const k = $('karte'); k.innerHTML = '<p>Zu langsam. Der Z
 { const c = $('gl'), P = new Map(); let ab = 0; c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); }); const weg = e => { P.delete(e.pointerId); ab = 0; }; c.addEventListener('pointerup', weg); c.addEventListener('pointercancel', weg);
   c.addEventListener('pointermove', e => { const a = P.get(e.pointerId); if (!a || body.contains('idle')) return; const dx = e.clientX - a[0], dy = e.clientY - a[1]; P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const [p, q] = [...P.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (ab) frei.r = cl(frei.r * ab / d, .5, 3); ab = d; return; } if (blick === 'vorn') { frei.vorn[0] = cl(frei.vorn[0] + dx * .004, -2.6, 2.6); frei.vorn[1] = cl(frei.vorn[1] + dy * .004, -1.2, 1.2); } else { frei.ax += dx * .006; frei.ay = cl(frei.ay + dy * .005, -1.1, 1.2); } });
   c.addEventListener('wheel', e => { e.preventDefault(); frei.r = cl(frei.r * Math.exp(e.deltaY * .001), .5, 3); }, {passive: false}); }
-addEventListener('keydown', e => { if (body.contains('idle')) return; if (e.key === 'Escape') { karteZu(); wahlZu(); } if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('los').click(); } if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target.id !== 'regler') { t = cl(t + (e.key === 'ArrowLeft' ? -.1 : .1), 0, R.ende); laeuft = false; knoepfe(); } });
+addEventListener('keydown', e => { if (body.contains('idle')) return; if (e.key === 'Escape') { karteZu(); wahlZu(); } if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (!e.repeat) $('los').click(); } if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target.id !== 'regler') { t = cl(t + (e.key === 'ArrowLeft' ? -.1 : .1), 0, R.ende); laeuft = false; knoepfe(); } });
 // ---- Lauf ----
 let vor = 0, uhr = 0, zaehl = 0; const VP = new THREE.Matrix4();
 function schritt(dt) {
