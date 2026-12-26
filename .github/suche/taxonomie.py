@@ -59,7 +59,7 @@ ART_DATEI = [(re.compile(p), a) for p, a in [
     (r'^ilv-|-lernpfad$', 'Zusatz-Lernpfad'),
     (r'^geographie-karten$', 'Training'),
     (r'^audio-guide-', 'Audio-Guide'),
-    (r'^(saturn-v|galilei-werkstatt|newton-prisma|insel|lambda-.*)$', 'Simulation'),
+    (r'^(saturn-v|galilei-werkstatt|newton-prisma|labor-kernspaltung|insel|lambda-.*)$', 'Simulation'),
     (r'^(stratosphere|kinder-rennbob/.*)$', 'Projekt'),
 ]]
 # CSS-Klasse des Links auf der Klassenseite -> erlaubte Arten (Gegenprobe zur Dateinamensregel)
@@ -79,6 +79,7 @@ FEST = {
     'ilv-mathematik-repetitorium.html': dict(klasse=(10, 10), grund='Ende Jahrgangsstufe 10, vor dem Sprung in die 12 (Seitentext, ILV-Stand)'),
     'galilei-werkstatt.html': dict(faecher=['Physik'], grund='Versuch zur beschleunigten Bewegung, Station im Museum; keine Klasse genannt'),
     'newton-prisma.html': dict(faecher=['Physik'], grund='Versuch zur Zerlegung des Sonnenlichts, Station im Museum; keine Klasse genannt'),
+    'labor-kernspaltung.html': dict(faecher=['Physik', 'Geschichte', 'Chemie'], grund='Versuch von 1938 zur Kernspaltung, Station im Museum; keine Klasse genannt'),
     'saturn-v.html': dict(faecher=['Physik'], grund='Schub, Gewicht, Resultierende; keine Klasse genannt'),
     'lambda-viertel-plaettchen.html': dict(faecher=['Physik'], grund='Polarisation, Wellenoptik; keine Klasse genannt'),
     'muschelschloss-2.html': dict(faecher=['Physik'], klasse=(7, 13), grund='wie Runde 1 (Startseite: Physik 7–13)'),
