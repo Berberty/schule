@@ -241,7 +241,9 @@ const SCHNITT = (() => {
     /* der vordere Arm bekommt eine feine Schnittkante aus Papier (1.7), damit er vor dem gleichfarbigen Körper lesbar bleibt; an der Schulter offen:
        ein Kreis in Jackenfarbe deckt die Kante dort zu (Norbert, 23.12.2026, 09:35: „Die Arme haben immer solche Umrandungen.“; aus dem Latein-Chat) */
     const svg = `<g fill="${q}">${A2.svg}${o.hinten || ''}${S.join('')}${o.mitte || ''}<g stroke="${P}" stroke-width="1.7" stroke-linejoin="round">${A1.svg}</g>${kreis(...T(R(.03, 2.32)), .36 * g, E.jacke)}${A1.svg}</g>`;
-    return { svg, get hand() { A1.h.zu = true; return A1.hd; }, get hand2() { A2.h.zu = true; A2.h.l = HANDL * g; return A2.hd; }, ruecken: T(R({ erw: -.48, frau: -.44, kind: -.46 }[typ], 1.7)), schulter: T(R(0, 2.4)), kopf: T(kc), huefte: T([0, 0]), bauch: T(R(.4, 1)) };
+    return { svg, get hand() { A1.h.zu = true; return A1.hd; }, get hand2() { A2.h.zu = true; A2.h.l = HANDL * g; return A2.hd; }, ruecken: T(R({ erw: -.48, frau: -.44, kind: -.46 }[typ], 1.7)), schulter: T(R(0, 2.4)), kopf: T(kc), huefte: T([0, 0]), bauch: T(R(.4, 1)),
+      /* amKopf(svg): Dinge, die auf dem Kopf sitzen (Brille, Kranz, Kopfhörer, Bart, Hut), in Kopfmaßen zeichnen: Ursprung Kopfmitte, 20 Einheiten = eine Kopfhöhe, x nach vorn, y nach unten; neigt und spiegelt sich mit. Vorlagen: AUF in kopf5.js */
+      amKopf: s => { const e = gr * g / 20, a = Math.cos(hn) * e, b = Math.sin(hn) * e, r = v => v.toFixed(3), c0 = T([kc[0], kc[1] - .08 * g]); return `<g transform="matrix(${r(f * a)} ${r(b)} ${r(-f * b)} ${r(a)} ${r(c0[0])} ${r(c0[1])})">${s}</g>`; } };
   }
   /* Figuren mit Rand, z. B. vor dunklem Grund: umrandet(m.svg, 2) oder umrandet(leute(…), 1.6, ROT). Jede oberste Gruppe von s (jede Figur) bekommt einen Saum der Breite w in der Farbe f
      und liegt selbst ohne Kontur darüber. Nicht mehr <g stroke=…> um die Figur legen: Die Kontur zeichnet sonst jede Teilform nach (Gelenkscheiben werden zu Ringen). */
@@ -334,7 +336,10 @@ const DING = (() => {
   D.tasse = (x, y, f, k = 1) => setz(x, y, pf('M-10 -15H10L8 0H-8Z', f) + linie('M10 -12q8 0 6 6q-2 3 -7 3', 2, f || I), { k });
   D.glas = (x, y, voll, f, k = 1) => setz(x, y, pf('M-10 -28H10L8 0H-8Z') + pf('M-7.800 -27H7.800L6.200 -2H-6.200Z', P) + (voll > .02 ? pf(`M${-6.2 - 1.4 * voll} ${-2 - 22 * voll}H${6.2 + 1.4 * voll}L6.200 -2H-6.200Z`, f) : ''), { k });
   D.dampf = (x, y, t, f, h = 18) => [0, 1, 2].map(i => { const u = (t * .7 + i / 3) % 1; return linie(`M${x + i * 7 - 7} ${y - h * u}q4 -4 0 -8t0 -8`, 2 * (1 - u * .6), f || I); }).join('');
-  D.blase = (x, y, rx, ry, tx, ty, inner, s = 1) => s < .02 ? '' : setz(x, y, `<path d="M${-rx * .25} ${ry * .85}L${tx - x} ${ty - y}L${rx * .15} ${ry * .9}Z" fill="${P}" stroke="${I}" stroke-width="2.600" stroke-linejoin="round"/><ellipse rx="${rx}" ry="${ry}" fill="${P}" stroke="${I}" stroke-width="2.600"/>` + pf(`M${-rx * .25} ${ry * .8}L${(tx - x) * .55} ${(ty - y) * .55}L${rx * .15} ${ry * .85}Z`, P) + inner, { k: s });
+  /* Sprechblase mit Spitze bei (tx, ty): Rand und Spitze in einem Zug; die Spitze setzt unten an und rückt nur so weit zur Seite, dass sie frei nach außen läuft */
+  D.blase = (x, y, rx, ry, tx, ty, inner, s = 1) => {
+    if (s < .02) return ''; const X = (tx - x) / rx, Y = (ty - y) / ry, R = Math.hypot(X, Y), a = Math.atan2(Y, X), PI2 = 2 * Math.PI, um = w => ((w + Math.PI) % PI2 + PI2) % PI2 - Math.PI, d = .2, e = um(Math.PI / 2 + .05 - a), m = Math.max(0, Math.acos(Math.min(1, 1.12 / R)) - d), c = a + Math.max(-m, Math.min(m, e)), q = w => `${(rx * Math.cos(w)).toFixed(2)} ${(ry * Math.sin(w)).toFixed(2)}`;
+    return setz(x, y, (R < 1.06 ? `<ellipse rx="${rx}" ry="${ry}"` : `<path d="M${q(c + d)}L${tx - x} ${ty - y}L${q(c - d)}A${rx} ${ry} 0 1 0 ${q(c + d)}Z"`) + ` fill="${P}" stroke="${I}" stroke-width="2.600" stroke-linejoin="round"/>` + inner, { k: s }); };
   D.text = (x, y, s, g, f = I) => `<text x="${x}" y="${y}" text-anchor="middle" style="font:700 ${g}px Georgia,serif" fill="${f}">${s}</text>`;
   D.haken = (x, y, k, f) => setz(x, y, linie('M-7 0L-2 6L9 -8', 4, f), { k });
   D.rad = (x, y, r, a, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${f}" stroke-width="3"/>` + [0, 1, 2, 3].map(i => { const b = a + i * Math.PI / 4; return linie(`M${x - Math.cos(b) * r} ${y - Math.sin(b) * r}L${x + Math.cos(b) * r} ${y + Math.sin(b) * r}`, .8, f); }).join('');
