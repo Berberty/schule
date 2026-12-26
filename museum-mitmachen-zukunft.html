@@ -104,7 +104,7 @@ EXP({ id: 'aufzug', titel: 'Mit dem Aufzug ins All', fach: 'Physik · Zukunft',
   ehrlich: 'Ein solcher Aufzug ist bisher nur eine Idee. Kein bekanntes Material ist fest genug für ein Seil dieser Länge.',
   init: q => { const c = q('canvas'), H = q('.hh'); let t0 = null, ziel = 0, start = 0;
     const faktor = hk => { const r = 6371 + hk, om = 2 * Math.PI / 86164; return (3.986e14 / Math.pow(r * 1000, 2) - om * om * r * 1000) / 9.78; };
-    const werte = () => { const hk = +H.value, f = faktor(hk); q('.ho').textContent = zahl(hk) + ' km'; q('.g').textContent = Math.abs(f) < .005 ? 'nichts – schwerelos' : f > 0 ? zahl(f * 100, f < .1 ? 1 : 0) + ' % deines Gewichts' : 'nach außen: ' + zahl(-f * 100, 1) + ' %';
+    const werte = () => { const hk = +H.value, f = faktor(hk); q('.ho').textContent = zahl(hk) + ' km'; q('.g').textContent = Math.abs(f) < .0005 ? 'nichts – schwerelos' : f > 0 ? zahl(f * 100, f < .1 ? 1 : 0) + ' % deines Gewichts' : 'nach außen: ' + zahl(-f * 100, 1) + ' %';
       q('.fz').textContent = zahl(hk / 200 / 24, 1) + ' Tage'; };
     const mal = t => { if (t0 !== null) { const p = kl01((t - t0) / 6000); H.value = start + (ziel - start) * (p < .5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p)); werte(); if (p >= 1) t0 = null; }
       const [g, w, h] = leinwand(c), Y = hk => h - 40 - Math.sqrt(hk / 50000) * (h - 70);
@@ -282,12 +282,14 @@ EXP({ id: 'mondkatapult', titel: 'Das Katapult auf dem Mond', fach: 'Physik · Z
   ehrlich: 'Bei großen Weiten ist der Mond keine flache Scheibe mehr; das Bild rechnet dann mit der echten Kugel. Ein solches Katapult ist bisher nur geplant.',
   init: q => { const c = q('canvas'), V = q('.v'), Al = q('.a'); let bahn = null;
     const werte = () => { q('.vo').textContent = zahl(+V.value, 2) + ' km/s'; q('.ao').textContent = Al.value + '°'; };
-    const rechne = () => { const GM = 4.905e12, R = 1.7374e6, v = +V.value * 1000, a = +Al.value * Math.PI / 180; let x = 0, y = R, vx = v * Math.cos(a), vy = v * Math.sin(a), pts = [], dt = 2, erg = '';
+    const rechne = () => { const GM = 4.905e12, R = 1.7374e6, v = +V.value * 1000, a = +Al.value * Math.PI / 180, k = v * v * R / GM, weg = k >= 2, kreis = !weg && !a && +V.value >= 1.68; let x = 0, y = R, vx = v * Math.cos(a), vy = v * Math.sin(a), pts = [];
       // Startpunkt oben auf dem Mond: x horizontal, y radial
-      for (let i = 0; i < 40000; i++) { const r = Math.hypot(x, y); if (r < R && i > 2) { erg = 'Einschlag nach ' + zahl(R * Math.atan2(x, y) / 1000) + ' km'; break; } if (r > 6 * R) { erg = 'Es verlässt den Mond für immer'; break; }
-        const g = GM / (r * r); vx -= g * x / r * dt; vy -= g * y / r * dt; x += vx * dt; y += vy * dt; if (i % 20 === 0) pts.push([x / R, y / R]);
-        if (i > 200 && Math.hypot(x, y - R) < 30000 && Math.atan2(x, y) > -0.05 && Math.atan2(x, y) < .05 && pts.length > 100) { erg = 'Es kreist um den Mond'; break; } }
-      const E = v * v / 2 - GM / R; if (E >= 0) erg = 'Es verlässt den Mond für immer'; else if (!erg || erg.startsWith('Es verlässt')) erg = 'Es kreist um den Mond'; if (erg.startsWith('Einschlag') && +V.value < .6) erg = 'Einschlag nach ' + zahl(Math.pow(+V.value * 1000, 2) * Math.sin(2 * +Al.value * Math.PI / 180) / 1.62 / 1000, 1) + ' km';
+      for (let i = 0; i < 40000; i++) { const r = Math.hypot(x, y); if (r < R && i > 2 && !kreis || weg && r > 6 * R) break;
+        const g = GM / (r * r), dt = r > 6 * R ? 2 * Math.pow(r / R, 1.5) : 2; vx -= g * x / r * dt; vy -= g * y / r * dt; x += vx * dt; y += vy * dt; if (i % 20 === 0) pts.push([x / R, y / R]);
+        if (y > 0 && x >= 0 && x - vx * dt < 0) break; } // einmal herum
+      // Weite aus der Bahnellipse (unter 0,6 km/s aus der Wurfparabel); nur ein waagerechter Schuss kann kreisen
+      const weite = +V.value < .6 ? zahl(v * v * Math.sin(2 * a) / 1.62 / 1000, 1) : zahl(2 * R * Math.atan2(k * Math.sin(a) * Math.cos(a), 1 - k * Math.cos(a) ** 2) / 1000);
+      const erg = weg ? 'Es verlässt den Mond für immer' : kreis ? 'Es kreist um den Mond' : a ? 'Einschlag nach ' + weite + ' km' : 'Es schlägt sofort wieder auf';
       return { pts, erg }; };
     const mal = t => { const [g, w, h] = leinwand(c), M = Math.min(w, h) * .22, cx = w / 2, cy = h / 2 + M * .3; g.fillStyle = '#05081a'; g.fillRect(0, 0, w, h); sterneZ(g, w, h);
       g.fillStyle = '#9a9a9a'; g.beginPath(); g.arc(cx, cy, M, 0, 7); g.fill(); g.fillStyle = '#7d7d7d'; [[-.3, -.2, .18], [.35, .25, .12], [-.1, .45, .1]].forEach(([a, b, r]) => { g.beginPath(); g.arc(cx + a * M, cy + b * M, r * M, 0, 7); g.fill(); });

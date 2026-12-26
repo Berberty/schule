@@ -105,13 +105,14 @@ EXP({ id: 'mikroskop', titel: 'Das Mikroskop scharf stellen', fach: 'Biologie',
   haus: ['In der Schule', 'Ein Stück Zwiebel abziehen, das dünne Häutchen von der Innenseite auf einen Objektträger mit einem Tropfen Wasser legen, Deckglas auflegen, mit einem Tropfen Jod-Kaliumiodid-Lösung anfärben – dann werden die Zellkerne deutlich sichtbar.'],
   init: q => { const c = q('canvas'), S = q('.s'); let obj = 4;
     const scharfBei = () => ({ 4: 30, 10: 55, 40: 78 })[obj], unsch = () => Math.abs(+S.value - scharfBei()) / (obj === 40 ? 3 : obj === 10 ? 6 : 10);
-    const werte = () => { q('.v').textContent = (10 * obj) + '-fach'; q('.b').textContent = zahl(4.5 / obj, 2) + ' mm breit'; q('.so').textContent = unsch() < .5 ? 'scharf!' : 'unscharf'; };
-    const mal = () => { const [g, w, h] = leinwand(c), cx = w / 2, cy = h / 2, R = Math.min(w, h) * .47, z = ({ 4: 1, 10: 1.8, 40: 3.4 })[obj], zw = 70 * z, zh = 26 * z;
+    const werte = () => { q('.v').textContent = (10 * obj) + '-fach'; q('.b').textContent = zahl(18 / obj, obj === 40 ? 2 : 1) + ' mm breit'; q('.so').textContent = unsch() < .5 ? 'scharf!' : 'unscharf'; };
+    const mal = () => { const [g, w, h] = leinwand(c), cx = w / 2, cy = h / 2, R = Math.min(w, h) * .47, zw = 2 * R * .2 * obj / 18, z = zw / 70, zh = 26 * z, nx = Math.ceil(R / zw) + 1, ny = Math.ceil(R / zh) + 1; // maßstäblich: Zelle 0,2 mm lang, Bildausschnitt 18 mm / Objektiv
       g.fillStyle = '#0a1126'; g.fillRect(0, 0, w, h); g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip(); g.fillStyle = '#f3ecd2'; g.fillRect(0, 0, w, h);
-      g.filter = `blur(${Math.min(12, unsch() * 1.5)}px)`; for (let r = -6; r < 7; r++) for (let k = -6; k < 7; k++) { const x = cx + k * zw + (r % 2) * zw * .45 - zw / 2, y = cy + r * zh - zh / 2; g.strokeStyle = '#a8905a'; g.lineWidth = 1 + z * .6; g.strokeRect(x, y, zw, zh);
-        g.fillStyle = 'rgba(190,150,80,.18)'; g.fillRect(x, y, zw, zh); g.fillStyle = '#8a5a2a'; g.beginPath(); g.ellipse(x + zw * (.3 + ((r * 7 + k * 3) % 5) * .1), y + zh / 2, 4 * z, 3 * z, 0, 0, 7); g.fill(); }
+      g.filter = `blur(${Math.min(12, unsch() * 1.5)}px)`; const wand = new Path2D(), kern = new Path2D(), kx = Math.max(1, 4 * z), ky = Math.max(.8, 3 * z);
+      for (let r = -ny; r <= ny; r++) for (let k = -nx; k <= nx; k++) { const x = cx + k * zw + (r % 2) * zw * .45 - zw / 2, y = cy + r * zh - zh / 2, m = x + zw * (.3 + (((r * 7 + k * 3) % 5 + 5) % 5) * .1); wand.rect(x, y, zw, zh); kern.moveTo(m + kx, y + zh / 2); kern.ellipse(m, y + zh / 2, kx, ky, 0, 0, 7); }
+      g.fillStyle = 'rgba(190,150,80,.18)'; g.fillRect(cx - R, cy - R, 2 * R, 2 * R); g.strokeStyle = '#a8905a'; g.lineWidth = .5 + z; g.stroke(wand); g.fillStyle = '#8a5a2a'; g.fill(kern);
       g.filter = 'none'; g.restore(); g.strokeStyle = '#27335a'; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
-      if (unsch() < .5) txt(g, 'ZELLWAND · ZELLKERN', cx, h - 10, 12, '#5fd17a', 'center', 700); };
+      if (unsch() < .5) ['ZELLWAND', 'ZELLKERN'].forEach((s, i) => txt(g, s, Math.min(cx + R + 10, w - 52), cy - 4 + i * 17, 12, '#5fd17a', 'left', 700)); };
     S.oninput = () => { werte(); mal(); }; q('.obj').onclick = e => { const b = e.target.closest('button'); if (!b) return; obj = +b.dataset.v; q('.obj').querySelectorAll('button').forEach(x => x.classList.toggle('an', x === b)); werte(); mal(); };
     return () => { werte(); mal(); }; } });
 
@@ -207,7 +208,7 @@ EXP({ id: 'schweben', titel: 'Schweben mit Stacheln', fach: 'Biologie · Physik'
   <div class="knoepfe"><button type="button" class="los voll">Fallen lassen</button></div>
   <div class="werte"><div><small>Sinkgeschwindigkeit</small><b class="v"></b></div></div>`,
   quiz: ['Warum sinkt das Strahlentierchen mit langen Stacheln langsamer?', ['Die Stacheln vergrößern den Widerstand im Wasser', 'Die Stacheln sind mit Luft gefüllt', 'Die Stacheln stoßen sich am Wasser ab'], 0],
-  erkl: `Ein Körper sinkt im Wasser so schnell, bis die Reibung des Wassers sein Gewicht ausgleicht. Lange, dünne Stacheln wiegen fast nichts, vergrößern aber den Widerstand stark – so wie ein Fallschirm. Dazu speichern viele Strahlentierchen Öltröpfchen, die leichter als Wasser sind. Ihre Glasskelette sinken nach dem Tod zu Boden und bilden über Jahrmillionen Gestein.`,
+  erkl: `Ein Körper sinkt im Wasser immer schneller, bis Auftrieb und Reibung des Wassers zusammen sein Gewicht ausgleichen. Lange, dünne Stacheln wiegen fast nichts, vergrößern aber den Widerstand stark – so wie ein Fallschirm. Dazu speichern viele Strahlentierchen Öltröpfchen, die leichter als Wasser sind. Ihre Glasskelette sinken nach dem Tod zu Boden und bilden über Jahrmillionen Gestein.`,
   ehrlich: 'Die Geschwindigkeiten im Modell sind vereinfacht. Bei so winzigen Lebewesen ist Wasser für sie zäh wie Honig für uns.',
   init: q => { const c = q('canvas'), S = q('.s'); let t0 = null, vers = [];
     const v = s => 30 / (1 + s * .6); // µm/s, Modell
