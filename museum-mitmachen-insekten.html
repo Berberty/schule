@@ -104,7 +104,9 @@ EXP({ id: 'insektodernicht', titel: 'Insekt oder nicht?', fach: 'Biologie',
     const T = [['Marienkäfer', 6, true], ['Kreuzspinne', 8, false], ['Ameise', 6, true], ['Assel', 14, false], ['Heuschrecke', 6, true], ['Tausendfüßer', 60, false], ['Zecke', 8, false], ['Libelle', 6, true], ['Weberknecht', 8, false], ['Wanze', 6, true]];
     const mal = () => { const [g, w, h] = leinwand(c), [name, beine] = T[i % T.length]; g.fillStyle = '#0d1530'; g.fillRect(0, 0, w, h); const cx = w / 2, cy = h / 2 + 6;
       const teile = beine === 6 ? 3 : beine === 8 ? 2 : beine === 14 ? 7 : 14, L = beine > 14 ? w * .7 : 90;
-      g.strokeStyle = '#c9cfdd'; g.lineWidth = 2; const paare = Math.min(beine / 2, 30); for (let k = 0; k < paare; k++) { const x = cx - L / 2 + (k + .5) * L / paare, lang = beine > 14 ? 10 : 26; g.beginPath(); g.moveTo(x, cy); g.lineTo(x - 8, cy - lang); g.moveTo(x, cy); g.lineTo(x - 8, cy + lang); g.stroke(); }
+      g.strokeStyle = '#c9cfdd'; g.lineWidth = 2; const paare = Math.min(beine / 2, 30); for (let k = 0; k < paare; k++) { let x = cx - L / 2 + (k + .5) * L / paare, fuss = x - 8; const lang = beine > 14 ? 10 : 26;
+        if (beine <= 8) { const m = beine === 6 ? cx : cx + L / 4, v = k - (paare - 1) / 2; x = m + v * 7; fuss = m + v * 20; } // Insekten: alle Beine an der Brust, Spinnentiere: alle am Vorderkörper
+        g.beginPath(); g.moveTo(x, cy); g.lineTo(fuss, cy - lang); g.moveTo(x, cy); g.lineTo(fuss, cy + lang); g.stroke(); }
       g.fillStyle = '#c0502a'; for (let k = 0; k < teile; k++) { const x = cx - L / 2 + (k + .5) * L / teile; g.beginPath(); g.ellipse(x, cy, L / teile * .55, beine > 14 ? 7 : 14, 0, 0, 7); g.fill(); }
       if (beine === 6 || beine === 14 || beine > 14) { g.strokeStyle = '#c9cfdd'; g.beginPath(); g.moveTo(cx + L / 2, cy - 4); g.lineTo(cx + L / 2 + 18, cy - 20); g.moveTo(cx + L / 2, cy + 4); g.lineTo(cx + L / 2 + 18, cy + 20); g.stroke(); }
       txt(g, name.toUpperCase(), cx, 24, 18, '#eef2fb', 'center', 700); txt(g, 'ZÄHL DIE BEINE (BILD VEREINFACHT)', cx, h - 10, 11, '#5b6a90', 'center'); };
@@ -146,11 +148,11 @@ EXP({ id: 'schwaenzeltanz', titel: 'Der Schwänzeltanz der Biene', fach: 'Biolog
   quiz: ['Die Biene schwänzelt auf der Wabe genau nach oben. Wo liegen die Blüten?', ['In Richtung der Sonne', 'Genau gegenüber der Sonne', 'Direkt unter dem Stock'], 0],
   erkl: `Auf der senkrechten Wabe steht „oben“ für die Richtung zur Sonne. Der Winkel des Schwänzellaufs gegen die Senkrechte ist der Winkel zwischen Sonne und Futterquelle. Je länger die Biene beim Geradeauslauf mit dem Hinterleib wackelt, desto weiter ist das Ziel – grob eine Sekunde für etwa einen Kilometer. Entschlüsselt hat diese Tanzsprache Karl von Frisch, der dafür 1973 den Nobelpreis erhielt.`,
   ehrlich: 'Die Umrechnung zwischen Schwänzelzeit und Entfernung ist je nach Bienenvolk und Gelände etwas verschieden.',
-  init: q => { const K = q('.karte'), W = q('.wabe'); let ziel = { x: .75, y: .3 }, t0 = performance.now();
-    const daten = () => { const dx = ziel.x - .5, dy = ziel.y - .75, sonne = Math.atan2(-.65, -.3) /* Sonne oben links */, ang = Math.atan2(dy, dx) - sonne, d = Math.hypot(dx, dy) * 3; let grad = ang * 180 / Math.PI; while (grad > 180) grad -= 360; while (grad < -180) grad += 360; return { grad, d }; };
+  init: q => { const K = q('.karte'), W = q('.wabe'); let ziel = { x: .75, y: .3 }, t0 = performance.now(), kb = 0, kh = 0; // kb, kh: Breite und Höhe der Karte in Pixeln
+    const daten = () => { const dx = (ziel.x - .5) * kb, dy = (ziel.y - .75) * kh, sonne = Math.atan2(-.65 * kh, -.3 * kb) /* Sonne oben links */, ang = Math.atan2(dy, dx) - sonne, d = Math.hypot(dx, dy) / 140 /* 140 Pixel = 1 km */; let grad = ang * 180 / Math.PI; while (grad > 180) grad -= 360; while (grad < -180) grad += 360; return { grad, d }; };
     const werte = () => { const { grad, d } = daten(); q('.r').textContent = zahl(Math.abs(grad)) + '° ' + (grad > 0 ? 'rechts' : 'links') + ' der Sonne'; q('.d').textContent = zahl(d, 1) + ' km'; q('.t').textContent = zahl(d, 1) + ' s'; };
     K.onclick = e => { const r = K.getBoundingClientRect(); ziel = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; t0 = performance.now(); werte(); };
-    const mal = t => { let [g, w, h] = leinwand(K); wieseBG(g, w, h, '#2a5a2a'); const sx = .2 * w, sy = .1 * h; g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(sx, sy, 12, 0, 7); g.fill();
+    const mal = t => { let [g, w, h] = leinwand(K); if (w !== kb || h !== kh) { kb = w; kh = h; werte(); } wieseBG(g, w, h, '#2a5a2a'); const sx = .2 * w, sy = .1 * h; g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(sx, sy, 12, 0, 7); g.fill();
       const bx = w * .5, by = h * .75; g.fillStyle = '#c9a66b'; g.fillRect(bx - 10, by - 10, 20, 20); txt(g, 'STOCK', bx, by + 24, 11, '#eef2fb', 'center');
       g.strokeStyle = 'rgba(255,214,80,.6)'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(bx, by); g.lineTo(sx, sy); g.stroke(); g.strokeStyle = 'rgba(60,200,216,.9)'; g.beginPath(); g.moveTo(bx, by); g.lineTo(ziel.x * w, ziel.y * h); g.stroke(); g.setLineDash([]);
       for (let k = 0; k < 5; k++) { g.fillStyle = k % 2 ? '#ffd2f0' : '#ff6fa8'; g.beginPath(); g.arc(ziel.x * w + Math.cos(k * 1.26) * 6, ziel.y * h + Math.sin(k * 1.26) * 6, 4, 0, 7); g.fill(); }
@@ -164,7 +166,7 @@ EXP({ id: 'schwaenzeltanz', titel: 'Der Schwänzeltanz der Biene', fach: 'Biolog
       g.save(); g.translate(x, y); g.rotate(a + (schw ? Math.sin(t / 25) * .35 : 0)); g.fillStyle = '#ffc52e'; g.beginPath(); g.ellipse(0, 0, 5, 9, 0, 0, 7); g.fill(); g.fillStyle = '#221900'; g.fillRect(-5, -1, 10, 2); g.fillRect(-5, 4, 10, 2); g.restore();
       g.strokeStyle = 'rgba(60,200,216,.5)'; g.beginPath(); g.moveTo(cx - Math.sin(a) * L / 2, cy + Math.cos(a) * L / 2); g.lineTo(cx + Math.sin(a) * L / 2, cy - Math.cos(a) * L / 2); g.stroke(); txt(g, schw ? 'SCHWÄNZELN' : 'BOGEN ZURÜCK', w - 8, h - 8, 12, '#eef2fb', 'right', 700); };
     const lauf = schleife('schwaenzeltanz', mal);
-    return () => { werte(); lauf(); }; } });
+    return lauf; } });
 
 /* ---------- Tagpfauenauge: Augenflecken ---------- */
 EXP({ id: 'augenflecken', titel: 'Die Augen auf den Flügeln', fach: 'Biologie · Verhalten',
@@ -220,7 +222,7 @@ EXP({ id: 'facettenauge', titel: 'Sehen mit dem Facettenauge', fach: 'Biologie �
   frage: 'Ein Insektenauge besteht aus vielen kleinen Einzelaugen. Jedes sieht nur einen Bildpunkt. Wie scharf ist das Bild?',
   buehne: `<canvas height="260"></canvas>
   <div class="regler"><label>Einzelaugen</label><input type="range" class="n" min="0" max="100" step="1" value="40"><output class="no"></output></div>
-  <div class="knoepfe"><button type="button" data-n="20">Ameise (etwa 200)</button><button type="button" data-n="62">Honigbiene (5500)</button><button type="button" data-n="92">Libelle (28 000)</button><button type="button" data-n="100">Mensch (zum Vergleich)</button></div>`,
+  <div class="knoepfe"><button type="button" data-n="26">Ameise (etwa 200)</button><button type="button" data-n="70">Honigbiene (5500)</button><button type="button" data-n="92">Libelle (28 000)</button><button type="button" data-n="100">Mensch (zum Vergleich)</button></div>`,
   quiz: ['Warum sehen Libellen schärfer als Ameisen?', ['Ihre Augen haben mehr Einzelaugen', 'Ihre Augen sind deutlich runder', 'Ihre Augen sitzen höher am Kopf'], 0],
   erkl: `Jedes Einzelauge (Ommatidium) liefert nur einen Lichtpunkt; zusammen ergeben sie ein Mosaik. Je mehr Einzelaugen, desto feiner das Bild. Eine Honigbiene hat etwa 5500 in jedem Auge, eine Libelle bis zu 28 000. Selbst damit sieht ein Insekt viel unschärfer als wir. Dafür nehmen Insektenaugen schnelle Bewegungen und oft auch ultraviolettes Licht wahr.`,
   ehrlich: 'Das Bild zeigt nur, wie fein das Mosaik ist. Wie ein Insekt sein Bild wirklich erlebt, wissen wir nicht.',
@@ -243,7 +245,7 @@ EXP({ id: 'fliegefangen', titel: 'Fang die Fliege!', fach: 'Biologie · Physik',
   <div class="knoepfe"><button type="button" class="los voll">Neuer Versuch</button></div>
   <div class="werte"><div><small>Deine Reaktionszeit</small><b class="r">–</b></div><div><small>Dein Bestwert</small><b class="b">–</b></div><div><small>Eine Fliege reagiert in etwa</small><b>0,05 s</b></div></div>`,
   quiz: ['Warum sieht eine Fliege deine Hand gewissermaßen in Zeitlupe kommen?', ['Sie nimmt viel mehr Bilder pro Sekunde wahr', 'Sie hat viel größere Augen als ein Mensch', 'Sie hört die Hand schon, bevor sie sich bewegt'], 0],
-  erkl: `Menschen brauchen etwa 0,2 bis 0,3 Sekunden, bis sie auf etwas reagieren. Das Auge einer Fliege nimmt etwa 250 Bilder pro Sekunde getrennt wahr, wir nur etwa 60. Ihr Fluchtsprung startet ungefähr 0,05 Sekunden nachdem sie eine Bedrohung erkannt hat. Bis deine Hand ankommt, ist die Fliege längst weg. Tipp aus der Forschung: Fliegen springen nach hinten weg – wer etwas vor ihr zielt, hat mehr Glück.`,
+  erkl: `Menschen brauchen etwa 0,2 bis 0,3 Sekunden, bis sie auf etwas reagieren. Das Auge einer Fliege nimmt etwa 250 Bilder pro Sekunde getrennt wahr, wir nur etwa 60. Ihr Fluchtsprung startet ungefähr 0,05 Sekunden nachdem sie eine Bedrohung erkannt hat. Bis deine Hand ankommt, ist die Fliege längst weg. Tipp aus der Forschung: Fliegen springen von der Gefahr weg – wer ein Stück weiter in Schlagrichtung zielt, hat mehr Glück.`,
   init: q => { const c = q('canvas'); let zust = 'warten', tStart = 0, timer = null, best = null, fx = .5, fy = .5;
     const mal = t => { const [g, w, h] = leinwand(c); g.fillStyle = zust === 'los' ? '#3a2a1a' : '#2a2a3a'; g.fillRect(0, 0, w, h);
       let x = fx * w, y = fy * h; if (zust === 'los') { const p = (t - tStart) / 1000; x += p * 300; y -= p * 200 + Math.sin(p * 40) * 8; }
@@ -278,7 +280,7 @@ EXP({ id: 'nestklima', titel: 'Die Klimaanlage im Hornissennest', fach: 'Biologi
       if (modus === 'heizen') { g.fillStyle = 'rgba(255,120,60,.18)'; g.beginPath(); g.ellipse(cx, cy, 60, 80, 0, 0, 7); g.fill(); }
       const tx = w - 36, th = h - 40; g.fillStyle = '#121a36'; g.fillRect(tx, 16, 14, th); g.fillStyle = '#ff6f6f'; const hh = th * nest() / 45; g.fillRect(tx, 16 + th - hh, 14, hh); txt(g, zahl(nest()) + ' °C', tx - 4, 16 + th - hh + 4, 13, '#eef2fb', 'right', 700); txt(g, 'NEST', tx + 7, h - 10, 11, '#9aa7c7', 'center'); };
     const lauf = schleife('nestklima', mal);
-    T.oninput = werte; q('.knoepfe').onclick = e => { const b = e.target.closest('button'); if (!b) return; T.value = b.dataset.T; werte(); };
+    T.oninput = werte; q('.knoepfe').onclick = e => { const b = e.target.closest('button'); if (!b) return; T.value = b.dataset.t; werte(); };
     return () => { werte(); lauf(); }; } });
 
 /* ---------- Bremse: Streifen gegen Bremsen ---------- */
@@ -312,11 +314,11 @@ EXP({ id: 'flohsprung', titel: 'Der Floh – Weltmeister im Springen?', fach: 'B
   <div class="regler"><label>Darstellung</label><input type="range" class="m" min="0" max="1" step="1" value="0"><output class="mo"></output></div>
   <div class="werte"><div><small>Größe</small><b class="g"></b></div><div><small>Sprunghöhe</small><b class="h"></b></div><div><small>Das Vielfache der Körpergröße</small><b class="v"></b></div></div>`,
   quiz: ['Warum springen große und kleine Tiere ungefähr gleich hoch (in Metern)?', ['Muskelenergie und Gewicht wachsen beide mit der Masse', 'Kleine Tiere haben stärkere Beine', 'Große Tiere werden von der Luft gebremst'], 0],
-  erkl: `Die Energie für den Sprung steckt in den Muskeln; doppelt so viel Muskel liefert etwa doppelt so viel Energie. Um ein doppelt so schweres Tier gleich hoch zu heben, braucht man aber auch doppelt so viel Energie (<i>E</i> = <i>m</i> · <i>g</i> · <i>h</i>). Deshalb springen ganz verschieden große Tiere ähnlich hoch, nämlich einige Dezimeter. Kleine Tiere wirken nur rekordverdächtig, weil man ihre Sprunghöhe mit ihrer winzigen Größe vergleicht. Der Floh hat außerdem eine Feder aus dem Eiweiß Resilin, die er spannt und blitzschnell löst.`,
+  erkl: `Die Energie für den Sprung steckt in den Muskeln; doppelt so viel Muskel liefert etwa doppelt so viel Energie. Um ein doppelt so schweres Tier gleich hoch zu heben, braucht man aber auch doppelt so viel Energie (<i>E</i> = <i>m</i> · <i>g</i> · <i>h</i>). Deshalb springen ganz verschieden große Tiere ähnlich hoch, nämlich einige Dezimeter bis etwa zwei Meter. Kleine Tiere wirken nur rekordverdächtig, weil man ihre Sprunghöhe mit ihrer winzigen Größe vergleicht. Der Floh hat außerdem eine Feder aus dem Eiweiß Resilin, die er spannt und blitzschnell löst.`,
   ehrlich: 'Die Sprunghöhen sind typische Werte. Beim winzigen Floh bremst die Luft schon merklich; ohne Luft käme er noch etwas höher.',
   init: q => { const c = q('canvas'), M = q('.m'); let i = 0, t0 = null;
     const TI = [['Floh', .002, .2, '#5a3a22'], ['Heuschrecke', .05, .6, '#3f8a2e'], ['Mensch', 1.7, .5, '#eef2fb'], ['Känguru', 1.5, 2, '#b8804a']];
-    const werte = () => { const [n, g, hh] = TI[i]; q('.g').textContent = g < .01 ? zahl(g * 1000, 0) + ' mm' : g < 1 ? zahl(g * 100) + ' cm' : zahl(g, 1) + ' m'; q('.h').textContent = zahl(hh * 100) + ' cm'; q('.v').textContent = zahl(hh / g) + '-fach'; q('.mo').textContent = +M.value ? 'in Körpergrößen' : 'in Metern'; };
+    const werte = () => { const [n, g, hh] = TI[i]; q('.g').textContent = g < .01 ? zahl(g * 1000, 0) + ' mm' : g < 1 ? zahl(g * 100) + ' cm' : zahl(g, 1) + ' m'; q('.h').textContent = zahl(hh * 100) + ' cm'; q('.v').textContent = zahl(hh / g, hh / g < 10 ? 1 : 0) + '-fach'; q('.mo').textContent = +M.value ? 'in Körpergrößen' : 'in Metern'; };
     const mal = t => { const [g, w, h] = leinwand(c), [n, gr, hh, f] = TI[i], rel = +M.value === 1, boden = h - 26, skala = rel ? (boden - 30) / 110 : (boden - 30) / 2.2;
       g.fillStyle = '#0d1530'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a4a32'; g.fillRect(0, boden, w, h - boden);
       for (let k = 0; k <= (rel ? 100 : 2); k += rel ? 25 : .5) { const y = boden - k * skala; g.fillStyle = '#3a4a7a'; g.fillRect(0, y, w, 1); txt(g, rel ? k + '×' : zahl(k, 1) + ' m', 4, y - 3, 11); }
