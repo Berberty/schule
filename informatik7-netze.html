@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2537,7 +2538,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3553,7 +3554,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3609,7 +3610,8 @@ function webGraph(ctx, o = {}) {
   LK.forEach(([a, b], i) => {
     const [x1, y1] = PG[a], [x2, y2] = PG[b], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
     const off = (a === 'Pflanzen' && b === 'Start') || (a === 'Start' && b === 'Pflanzen') ? (a === 'Start' ? -10 : 10) : 0;
-    arrow(s, x1 + ux * 30 + off, y1 + uy * 20, x2 - ux * 34 + off, y2 - uy * 22, (o.hl || []).includes(i) ? 'y' : 'w', 9);
+    const R = Math.min(48 / Math.abs(ux || 1e-9), 16 / Math.abs(uy || 1e-9)) + 2; /* von der Mitte bis an den Rand des Kastens (96 breit, 32 hoch): Die Spitzen bleiben sichtbar */
+    arrow(s, x1 + ux * R + off, y1 + uy * R, x2 - ux * R + off, y2 - uy * R, (o.hl || []).includes(i) ? 'y' : 'w', 9);
   });
   Object.entries(PG).forEach(([n, [x, y]]) => rnode(s, x, y, 96, n, (o.hn || []).includes(n) ? 'y' : null));
   return s;
@@ -3752,7 +3754,7 @@ const COURSE = [
         q: 'Du bist auf der Seite Quiz. Wie viele Klicks brauchst du mindestens bis zur Seite Tiere?',
         scene: ctx => webGraph(ctx, { hn: ['Quiz'] }),
         ui: Task.num({ v: 3, sym: 'Klicks', nopm: true, ph: '?',
-          ok: 'Quiz → Pflanzen → Start → Tiere: drei Klicks. Gegen die Pfeilrichtung geht es nicht, denn Tiere verweist nicht auf Quiz.' }),
+          ok: 'Quiz → Pflanzen → Start → Tiere: drei Klicks. Kürzer geht es nicht, denn von Quiz führt nur ein Pfeil weg (zu Pflanzen) und von Pflanzen auch nur einer (zu Start).' }),
         done: ctx => { const s = ctx.sceneEl.querySelector('svg'); s.remove(); const s2 = webGraph({ sceneEl: el('div') }, { hl: [4, 5, 0], hn: ['Quiz', 'Tiere'] }); ctx.sceneEl.prepend(s2);
           const P = [PG.Quiz, PG.Pflanzen, [PG.Start[0] + 10, PG.Start[1]], PG.Tiere], dot = sv('circle', { r: 7, fill: '#ffc52e', class: 'nzglow' }), t = tx(s2, 400, 168, '', 'y', 'end'); s2.append(dot); const L = nzLen(P); let d = 0, w = 0;
           gxLoop(ctx, s2, dt => { if (w > 0) { w -= dt; return; } d += 90 * dt; if (d > L) { d = 0; w = 1.2; } const [x, y, i] = nzAt(P, d); dot.setAttribute('cx', x); dot.setAttribute('cy', y); t.textContent = (d >= L - 1 ? 3 : i) + ' Klicks'; }); }
@@ -3811,10 +3813,10 @@ const COURSE = [
     steps: [
       {
         id: 'n8', pts: 1, ein: 1,
-        q: 'Jedes Gerät im Internet hat eine IP-Adresse aus vier Zahlen von 0 bis 255. Welche ist gültig?',
+        q: 'Jedes Gerät im Internet hat eine IP-Adresse. Eine IPv4-Adresse besteht aus vier Zahlen von 0 bis 255. Welche ist gültig?',
         scene: ctx => { const s = board(ctx, 420, 100, 'IP-Adresse aus vier Zahlen, getrennt durch Punkte'); ctx.s = s; ctx.ph = []; [0, 1, 2, 3].forEach(i => { box(s, 40 + i * 90, 26, 70, 44, 'tile on', 8); ctx.ph.push(tx(s, 75 + i * 90, 56, '0 … 255', 'sm')); if (i < 3) tx(s, 120 + i * 90, 58, '.', 'y big'); }); return s; },
         ui: Task.mc({ opts: [{ t: CODE('192.168.4.20'), ok: true }, { t: CODE('192.168.300.1'), fb: 'Jede Zahl darf höchstens 255 sein. Prüfe alle vier.' }, { t: CODE('10.4.7'), fb: 'Zähle die Zahlen: Es müssen vier sein.' }],
-          ok: '192.168.4.20 hat vier Zahlen, jede höchstens 255. Die 300 ist zu groß, und 10.4.7 hat nur drei Zahlen.' }),
+          ok: '192.168.4.20 hat vier Zahlen, jede höchstens 255. Die 300 ist zu groß, und 10.4.7 hat nur drei Zahlen. Neuere Adressen (IPv6) sind länger.' }),
         done: ctx => { [192, 168, 4, 20].forEach((v, i) => gxLater(ctx, () => { ctx.ph[i].textContent = String(v); ctx.ph[i].setAttribute('class', 't y big'); ctx.ph[i].setAttribute('y', 60); ctx.ph[i].classList.add('nzpop'); }, 200 + i * 300)); }
       },
       {

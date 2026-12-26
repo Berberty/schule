@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2539,7 +2540,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3674,7 +3675,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3739,7 +3740,7 @@ const ROAD = [
 const GR = ['Ausdruck → Zahl | Zahl + Ausdruck', 'Zahl → Ziffer | Ziffer Zahl', 'Ziffer → 0 | 1 | 2 | … | 9'];
 /* Syntaxdiagramm Bezeichner: Buchstabe, danach beliebig oft Buchstabe oder Ziffer */
 function syntaxBezeichner(s, y0) {
-  const y = y0 || 40, kas = (x, yy, t) => { box(s, x, yy - 15, 96, 30, 'fill-w', 15); tx(s, x + 48, yy + 5, t, 'ink sm'); };
+  const y = y0 || 40, kas = (x, yy, t) => { box(s, x, yy - 15, 96, 30, 'fill-w', 0); tx(s, x + 48, yy + 5, t, 'ink sm'); };
   line(s, 10, y, 60, y, 'w', 2); kas(60, y, 'Buchstabe'); line(s, 156, y, 400, y, 'w', 2); arrow(s, 390, y, 410, y, 'w', 6);
   s.append(sv('path', { d: `M330 ${y} Q350 ${y} 350 ${y + 20} L350 ${y + 70} Q350 ${y + 90} 330 ${y + 90} L190 ${y + 90} Q170 ${y + 90} 170 ${y + 70} L170 ${y + 20} Q170 ${y} 190 ${y}`, fill: 'none', class: 'bk w', style: 'stroke-width:2' }));
   kas(212, y + 40, 'Buchstabe'); kas(212, y + 90, 'Ziffer'); line(s, 170, y + 40, 212, y + 40, 'w', 2); line(s, 308, y + 40, 350, y + 40, 'w', 2);
@@ -3823,7 +3824,7 @@ const COURSE = [
       },
       {
         id: 'g4b', pts: 1,
-        q: 'Beispiel: Dieselbe Grammatik in EBNF, der erweiterten Backus-Naur-Form. Sie kommt mit weniger Regeln aus. Tippe dich durch.',
+        q: 'Beispiel: Dieselbe Grammatik in EBNF, der erweiterten Backus-Naur-Form. Wiederholungen schreibt man mit { } statt mit Rekursion. Tippe dich durch.',
         scene: ctx => { const s = board(ctx, 420, 150, 'EBNF');
           const Z = ['Ausdruck = Zahl { "+" Zahl } .', 'Zahl = Ziffer { Ziffer } .', 'Ziffer = "0" | "1" | … | "9" .'].map((t, i) => { const g = zg(s); const r = tx(g, 20, 30 + i * 30, t, 'sm', 'start'); r.setAttribute('style', `font-family:${MONO};font-size:13px`); return g; });
           const H = zg(s); tx(H, 20, 130, '{ } beliebig oft · [ ] höchstens einmal · | oder · " " Terminal', 'y sm', 'start');
@@ -3859,7 +3860,7 @@ const COURSE = [
             { tu: () => zu(404, 36, 'x1a'), t: 'Am Ende verlässt man das Diagramm. x1a ist ein gültiger Bezeichner, 1x dagegen nicht: Der Weg beginnt immer mit Buchstabe.' }],
             { reset: () => zu(10, 36, '') });
           return s; },
-        ui: Task.zeig({ ok: 'Rechtecke mit runden Ecken sind Teile (Nichtterminale), Wege bestimmen Reihenfolge und Wiederholung. In EBNF: Bezeichner = Buchstabe { Buchstabe | Ziffer } .' })
+        ui: Task.zeig({ ok: 'Eckige Kästchen sind Nichtterminale, runde wären Terminale. Wege bestimmen Reihenfolge und Wiederholung. In EBNF: Bezeichner = Buchstabe { Buchstabe | Ziffer } .' })
       },
       {
         id: 'd2', pts: 2,
@@ -3993,7 +3994,7 @@ const COURSE = [
         q: 'Welche Sprache kann ein endlicher Automat erkennen?',
         scene: ctx => { const s = board(ctx, 420, 60, 'Endlich viele Zustände'); [0, 1, 2].forEach(i => s.append(sv('circle', { cx: 150 + i * 60, cy: 30, r: 16, class: 'fill-b' }))); return s; },
         ui: Task.mc({ opts: [{ t: 'Klammerausdrücke mit höchstens drei Klammern Tiefe', ok: true }, { t: 'beliebig tief geschachtelte Klammerausdrücke', fb: 'Für jede Tiefe bräuchte man einen weiteren Zustand. Wie viele hat ein endlicher Automat?' }, { t: 'Wörter aus n Mal a und danach n Mal b, für jedes n', fb: 'Dafür muss man beliebig weit zählen. Wie viele Zustände hat ein endlicher Automat?' }],
-          ok: 'Mit begrenzter Tiefe reichen vier Zustände. Beliebige Tiefe und „gleich viele a wie b“ verlangen unbegrenztes Zählen.' })
+          ok: 'Mit begrenzter Tiefe reichen fünf Zustände: je einer für die Tiefen 0 bis 3 und ein Fehlerzustand. Beliebige Tiefe und „gleich viele a wie b“ verlangen unbegrenztes Zählen.' })
       }]
   }];
 

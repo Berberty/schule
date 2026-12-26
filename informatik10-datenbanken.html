@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2537,7 +2538,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3975,7 +3976,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -4117,7 +4118,7 @@ const COURSE = [
       {
         id: 'r2', pts: 2,
         q: 'Lies das Klassendiagramm: Wie viele Klassen gehören zu einem Schüler?',
-        scene: ctx => { const s = (ctx => { const s = board(ctx, 420, 100, 'Klassendiagramm KLASSE 1 zu n SCHUELER'); rnode(s, 90, 46, 130, 'KLASSE', 'y'); rnode(s, 330, 46, 130, 'SCHUELER', 'b'); line(s, 155, 46, 265, 46, 'w', 2); tx(s, 168, 38, '1', 'y'); tx(s, 252, 38, 'n', 'y'); tx(s, 210, 80, 'ist in', 'dim sm'); return s; })(ctx); ctx.s = s; return s; },
+        scene: ctx => { const s = (ctx => { const s = board(ctx, 420, 100, 'Klassendiagramm KLASSE 1 zu n SCHUELER'); rnode(s, 90, 46, 130, 'KLASSE', 'y'); rnode(s, 330, 46, 130, 'SCHUELER', 'b'); line(s, 155, 46, 265, 46, 'w', 2); tx(s, 168, 38, '1', 'y'); tx(s, 252, 38, 'n', 'y'); tx(s, 210, 80, 'hat', 'dim sm'); return s; })(ctx); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: 'genau eine', ok: true }, { t: 'beliebig viele', fb: 'Das wäre die andere Richtung: Eine Klasse hat viele Schüler.' }, { t: 'keine', fb: 'An der Linie steht auf der Seite der Klasse eine Zahl. Lies sie ab.' }],
           ok: 'Die 1 steht an der Seite der Klasse: Zu einem Schüler gehört genau eine Klasse. Das n auf der anderen Seite sagt: Eine Klasse hat viele Schüler.' }),
         done: ctx => { const s = ctx.s; [30, 46, 62].forEach((y, i) => gxLater(ctx, () => { const c = sv('circle', { cx: 400, cy: y, r: 6, fill: '#7fb0ff', class: 'vkpop' }); s.append(c); const l = sv('line', { x1: 394, y1: y, x2: 156, y2: 46, stroke: '#7fb0ff', 'stroke-width': 1.5, 'stroke-dasharray': '4 3', class: 'vkpop' }); s.insertBefore(l, s.firstChild.nextSibling); }, 200 + i * 300)); gxLater(ctx, () => { const t = tx(s, 210, 96, 'jeder Schüler: genau eine Klasse', 'y sm'); t.classList.add('vkpop'); }, 1200); }
@@ -4226,7 +4227,7 @@ const COURSE = [
           const g1 = zg(s); [0, 1].forEach(r => g1.append(sv('rect', { x: 281, y: Y(r) + 2, width: 128, height: 24, rx: 3, fill: '#ffc52e', 'fill-opacity': .25, stroke: '#ffc52e', 'stroke-width': 2 })));
           const g2 = zg(s); box(g2, 281, Y(0) + 2, 128, 24, 'tile on', 3); tx(g2, 345, Y(0) + 19, '105', 'r'); g2.append(sv('rect', { x: 281, y: Y(1) + 2, width: 128, height: 24, rx: 3, fill: 'none', stroke: '#ff8a80', 'stroke-width': 2.5 }));
           const g3 = zg(s); g3.append(sv('rect', { x: 9, y: Y(2) + 1, width: 402, height: 26, fill: '#060b1c', opacity: .7 })); line(g3, 14, Y(2) + 14, 406, Y(2) + 14, 'r', 2);
-          const g4 = zg(s); mtx(g4, 210, 162, 'SCHUELER(Name, ↑KlasseNr)  KLASSE(Nr, Bez, Raum)', 'g', 'middle', 12);
+          const g4 = zg(s); mtx(g4, 210, 162, '', 'g', 'middle', 12).innerHTML = 'SCHUELER(<tspan text-decoration="underline">Nr</tspan>, Name, ↑KlasseNr)&nbsp;&nbsp;KLASSE(<tspan text-decoration="underline">Nr</tspan>, Bez, Raum)';
           zeigTeile(ctx, [
             { zeige: [g1], t: 'Der Raum der 10a steht zweimal in der Tabelle. Das heißt Redundanz.' },
             { weg: [g1], zeige: [g2], t: 'Änderungsanomalie: Die 10a zieht in Raum 105. Wird nur ein Eintrag geändert, widerspricht sich die Tabelle.' },
@@ -4247,7 +4248,7 @@ const COURSE = [
         id: 'r7', pts: 3,
         q: 'Redundanz führt zu Anomalien. Ordne zu.',
         scene: ctx => { const s = (ctx => tableB(ctx, ['Name', 'Klasse', 'Raum'], [['Lena', '10b', '104'], ['Ben', '10a', '101'], ['Mia', '10b', '104']], { w: [140, 132, 132], label: 'Tabelle mit Klassen- und Raumangaben je Schüler', title: 'SCHUELER_ALLES' }))(ctx); ctx.s = s; return s; },
-        ui: Task.match({ pairs: [['Änderungsanomalie', 'Ein Raumwechsel muss in vielen Zeilen eingetragen werden.'], ['Einfügeanomalie', 'Eine neue Klasse lässt sich erst mit einem Schüler speichern.'], ['Löschanomalie', 'Geh Ben ab, verschwindet auch die Angabe zu Raum 101.']],
+        ui: Task.match({ pairs: [['Änderungsanomalie', 'Ein Raumwechsel muss in vielen Zeilen eingetragen werden.'], ['Einfügeanomalie', 'Eine neue Klasse lässt sich erst mit einem Schüler speichern.'], ['Löschanomalie', 'Geht Ben ab, verschwindet auch die Angabe zu Raum 101.']],
           ok: 'Zwei getrennte Tabellen, verbunden über einen Schlüssel, beseitigen alle drei Probleme.' }),
         done: ctx => { const s = ctx.s, vb = s.getAttribute('viewBox').split(' ').map(Number), y = vb[3] + 6; s.setAttribute('viewBox', `0 0 420 ${vb[3] + 74}`); const g = sv('g', { class: 'vkpop' }); s.append(g);
           tx(g, 300, y + 10, 'KLASSE', 'y sm'); [['10a', '101'], ['10b', '104']].forEach(([k, r], i) => { box(g, 230, y + 16 + i * 24, 70, 24, 'tile on', 0); box(g, 300, y + 16 + i * 24, 70, 24, 'tile on', 0); tx(g, 265, y + 32 + i * 24, k, 'sm'); tx(g, 335, y + 32 + i * 24, r, 'sm'); });

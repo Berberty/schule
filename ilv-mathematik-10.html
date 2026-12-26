@@ -777,9 +777,12 @@ class Plot {
     }
     if (a <= 0 && b >= 0 && c <= 0 && d >= 0 && !o.noTicks) g.append(sv('text', { class: 'tk', x: X0 - 5, y: Y0 + 14, 'text-anchor': 'end', text: '0' }));
     const xr = this.L + this.Wd + 8, yt = this.Tp - 8;
-    g.append(sv('line', { class: 'ax', x1: this.L - 4, y1: Y0, x2: xr, y2: Y0 }), sv('path', { class: 'ah', d: `M${xr + 6} ${Y0}l-9 -4.5v9z` }));
-    g.append(sv('line', { class: 'ax', x1: X0, y1: this.Tp + this.Ht + 4, x2: X0, y2: yt }), sv('path', { class: 'ah', d: `M${X0} ${yt - 6}l-4.5 9h9z` }));
-    g.append(sv('text', { class: 'axn', x: xr + 2, y: Y0 - 8, 'text-anchor': 'end', text: o.names[0] }), sv('text', { class: 'axn', x: X0 + 8, y: yt + 4, text: o.names[1] }));
+    /* Lupe: eine Achse nur zeigen, wenn sie wirklich im Ausschnitt liegt, sonst ein Rahmen; unten steht der x-Bereich */
+    const mitX = !o.lupe || (c <= 0 && d >= 0), mitY = !o.lupe || (a <= 0 && b >= 0);
+    if (!mitX || !mitY) g.append(sv('rect', { class: 'ax', x: this.L, y: this.Tp, width: this.Wd, height: this.Ht }));
+    if (o.lupe) [[a, this.L, 'start'], [b, this.L + this.Wd, 'end']].forEach(([v, x, an]) => g.append(sv('text', { class: 'tk', x, y: this.Tp + this.Ht + 17, 'text-anchor': an, text: `x ${near(v, 0.001) ? '=' : '≈'} ${dn(v, 3)}` })));
+    if (mitX) g.append(sv('line', { class: 'ax', x1: this.L - 4, y1: Y0, x2: xr, y2: Y0 }), sv('path', { class: 'ah', d: `M${xr + 6} ${Y0}l-9 -4.5v9z` }), sv('text', { class: 'axn', x: xr + 2, y: Y0 - 8, 'text-anchor': 'end', text: o.names[0] }));
+    if (mitY) g.append(sv('line', { class: 'ax', x1: X0, y1: this.Tp + this.Ht + 4, x2: X0, y2: yt }), sv('path', { class: 'ah', d: `M${X0} ${yt - 6}l-4.5 9h9z` }), sv('text', { class: 'axn', x: X0 + 8, y: yt + 4, text: o.names[1] }));
   }
   /* Funktionsgraph; Polstellen werden nicht verbunden */
   pathOf(f, o = {}) {
@@ -1202,13 +1205,13 @@ function numline(ctx, o) {
 
 /* ----- Ranzoomen: der Ausschnitt um (x0|y0) wird immer kleiner ----- */
 function zoomScene(ctx, f, x0, o = {}) {
-  const box = el('div', { class: 'zoombox' }); ctx.sceneEl.append(box);
+  const box = el('div', { class: 'zoombox sc-fit' }); ctx.sceneEl.append(box);
   const y0 = f(x0), k = o.k || 0.7;
   let p = null;
   const draw = z => {
     const w = 3 / Math.pow(2, z);
     box.innerHTML = '';
-    p = new Plot(box, { still: true, x: [x0 - w, x0 + w], y: [y0 - w * k, y0 + w * k], step: [w / 2, w / 2], noTicks: true, h: 270, label: 'Ausschnitt des Graphen' });
+    p = new Plot(box, { still: true, x: [x0 - w, x0 + w], y: [y0 - w * k, y0 + w * k], step: [w / 2, w / 2], noTicks: true, lupe: true, h: 270, label: 'Ausschnitt des Graphen' });
     p.curve(f, { n: 1000 });
     p.pt(x0, y0, 'pt w', 5);
     ctx.scene = p;
@@ -1316,21 +1319,24 @@ function dotScene(ctx, groups, o = {}) {
 }
 const LEG = (cls, txt) => `<span><i class="dot-i ${cls}"></i>${txt}</span>`;
 
-/* ----- Auto fährt auf dem Graphen entlang (Krümmung) ----- */
+/* ----- Auto von oben gesehen, fährt auf dem Graphen wie auf einer Straße (Krümmung) ----- */
 function driveScene(ctx, f, df, d2f, o) {
   const p = graph(ctx, f, o);
   const car = sv('g', { class: 'car' });
-  car.append(sv('path', { d: 'M-22 2v-9q0-3 3-3h8l6-8h13l7 8h6q3 0 3 3v9z' }), sv('path', { class: 'win', d: 'M-8 -11l4-5h7v5zM5 -11v-5h6l4 5z' }), sv('circle', { class: 'wh', cx: -12, cy: 4, r: 5 }), sv('circle', { class: 'wh', cx: 12, cy: 4, r: 5 }));
+  [[-17, -12], [6, -12], [-17, 8], [6, 8]].forEach(([x, y]) => car.append(sv('rect', { class: 'wh', x, y, width: 10, height: 4, rx: 1.5 })));
+  car.append(sv('path', { d: 'M-22 -7q0 -3.5 4 -3.5h31q9 1.5 9 10.5t-9 10.5h-31q-4 0 -4 -3.5z' }), sv('path', { class: 'win', d: 'M5 -7l4.5 -1.5q3 8.5 0 17l-4.5 -1.5q2 -7 0 -14zM-12 -6.5l-3.5 -1.5q-1.5 8 0 16l3.5 -1.5q-1 -6.5 0 -13zM-10 -8.5h12l-1.5 2h-9zM-10 8.5h12l-1.5 -2h-9z' }));
+  [-6, 6].forEach(cy => car.append(sv('circle', { cx: 17.4, cy, r: 1.8, fill: '#ffe9a8' })));
   p.gTop.append(car);
   const r = readout(ctx, '');
   const sx = p.Wd / (o.x[1] - o.x[0]), sy = p.Ht / (o.y[1] - o.y[0]);
   const upd = x => {
     const ang = -Math.atan2(df(x) * sy, sx) * 180 / Math.PI, k = d2f(x);
-    car.setAttribute('transform', `translate(${p.X(x).toFixed(1)} ${p.Y(f(x)).toFixed(1)}) rotate(${ang.toFixed(1)}) translate(0 -9)`);
+    car.setAttribute('transform', `translate(${p.X(x).toFixed(1)} ${p.Y(f(x)).toFixed(1)}) rotate(${ang.toFixed(1)})`);
     const w = Math.abs(k) < 1e-9 ? ['gerade', ''] : k > 0 ? ['links', 'up'] : ['rechts', 'down'];
     r.innerHTML = `Lenkrad: <b class="${w[1]}">${w[0]}</b>` + (o.showSlope ? ` &nbsp; Steigung ${M('f′(x) = ')}${dn(df(x), 2)}` : '');
   };
   slider(ctx, { label: 'Fahrt', min: o.x[0] * 10 + 2, max: o.x[1] * 10 - 2, value: o.x0 * 10, fmt: v => M('x = ' + dn(v / 10)), on: v => upd(v / 10) });
+  ctx.cap('Blick von oben: Der Graph ist die Straße.');
   upd(o.x0);
   return p;
 }
@@ -1493,7 +1499,7 @@ const COURSE = [
             { t: `${M('x = 3')} oder ${M('x = −3')}`, ok: 1 },
             { t: `nur ${M('x = 3')}`, fb: `Auch ${M('(−3)² = 9')}.` },
             { t: M('x = 4,5'), fb: `${M('4,5²')} ist mehr als 20.` }],
-          ok: 'Eine Quadratzahl hat zwei Wurzeln mit verschiedenen Vorzeichen. Das braucht man gleich für die Schnittpunkte.'
+          ok: 'Die Gleichung hat zwei Lösungen mit verschiedenen Vorzeichen. Das braucht man gleich für die Schnittpunkte.'
         })
       },
       {
@@ -1913,13 +1919,13 @@ const COURSE = [
       },
       {
         id: 'j3', pts: 2,
-        q: 'Welche Aussage ist richtig?',
+        q: `${M('f')} ist überall differenzierbar. Welche Aussage ist richtig?`,
         ui: Task.mc({
           opts: [
             { t: `Hat ${M('f')} bei ${M('x₀')} einen Hoch- oder Tiefpunkt, dann ist ${M('f′(x₀) = 0')}.`, ok: 1 },
             { t: `Ist ${M('f′(x₀) = 0')}, dann hat ${M('f')} bei ${M('x₀')} einen Hoch- oder Tiefpunkt.`, fb: `Gegenbeispiel: ${M('x³')} bei ${M('x₀ = 0')}.` },
             { t: `Hat ${M('f')} bei ${M('x₀')} einen Tiefpunkt, dann ist ${M('f(x₀) = 0')}.`, fb: `${M('x² − 6x + 5')} hat den Tiefpunkt ${M('(3 | −4)')}.` }],
-          ok: `${M('f′(x₀) = 0')} ist <b>notwendig</b> für einen Extrempunkt, aber nicht <b>hinreichend</b>. Hinreichend ist ein Vorzeichenwechsel von ${M('f′')} bei ${M('x₀')}.`
+          ok: `Ist ${M('f')} differenzierbar, dann ist ${M('f′(x₀) = 0')} <b>notwendig</b> für einen Extrempunkt, aber nicht <b>hinreichend</b>. Hinreichend ist ein Vorzeichenwechsel von ${M('f′')} bei ${M('x₀')}.`
         })
       },
       {
@@ -1960,7 +1966,7 @@ const COURSE = [
           formula: true,
           html: `${BN(1)} [[0]] &nbsp;&nbsp; ${BN(2)} [[1]] &nbsp;&nbsp; ${BN(3)} [[2]]`,
           chips: [C('120'), C('80'), C('80b', MX('80')), C('200'), C('40')], want: ['120', ['80', '80b'], ['80', '80b']],
-          ok: '120 sind im Sportverein, 80 nicht. 80 spielen ein Instrument. Alle Summen zusammen ergeben 200.'
+          ok: '120 sind im Sportverein, 80 nicht, zusammen 200. 80 spielen ein Instrument, 120 nicht, zusammen wieder 200.'
         }),
         done: ctx => { ctx.vt.set(0, 2, '120'); ctx.vt.set(1, 2, '80'); ctx.vt.set(2, 0, '80'); }
       },

@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2384,6 +2385,32 @@ function pyVal(v, objs) {
 }
 /* Wert neben dem Namen kürzen, bis beide in die Karte passen (gemessen, falls die Schrift breiter ist als geschätzt) */
 function pyPasst(n, t, voll, platz) { try { if (!t.getComputedTextLength()) return; let k = t.textContent.length; while (k > 2 && n.getComputedTextLength() + t.getComputedTextLength() + 10 > platz) { k--; t.textContent = voll.slice(0, k - 1) + '…'; } } catch (e) {} }
+/* Kennt ein Attribut ein anderes Objekt, bekommt jedes Objekt einen festen Platz in der Reihenfolge der Verweise, damit jeder Pfeil frei liegt:
+   Kette untereinander (ab vier Objekten zu zweit nebeneinander), Baum (ein Objekt mit mehreren Verweisen) in Ebenen. Ohne solche Verweise: null, Anordnung wie bisher */
+function pyLage(steps) {
+  const ziele = o => Object.values(o.a).filter(v => v && typeof v === 'object' && 'ref' in v).map(v => v.ref), n = new Map(), reihe = [], rein = id => { if (!reihe.includes(id)) reihe.push(id); };
+  let kennt = false, baum = false;
+  steps.forEach(s => s.objs.forEach(o => { const z = ziele(o).length; n.set(o.id, Math.max(n.get(o.id) || 0, Object.keys(o.a).length)); if (z) kennt = true; if (z > 1) baum = true; }));
+  if (!kennt) return null;
+  const E = steps[steps.length - 1], innen = E.objs.flatMap(ziele), hoch = id => Math.max(30, 26 + n.get(id) * 22), pos = {};
+  if (!baum) ziele({ a: E.g }).forEach(rein);
+  E.objs.forEach(o => { if (!innen.includes(o.id)) rein(o.id); });
+  for (let i = 0; i < reihe.length; i++) { const o = E.objs.find(q => q.id === reihe[i]); if (o) ziele(o).forEach(rein); }
+  n.forEach((_, id) => rein(id));
+  const zwei = baum || reihe.length > 3; let y = 28;
+  for (let i = 0; i < reihe.length;) { const spitze = baum && !i, z = reihe.slice(i, i + (zwei && !spitze ? 2 : 1)); z.forEach((id, j) => { pos[id] = [!zwei ? 206 : spitze ? 226 : 150 + j * 152, y, hoch(id)]; }); y += Math.max(...z.map(hoch)) + (zwei ? 22 : 10); i += z.length; }
+  return { baum, zwei, pos, w: zwei ? 112 : 190, h: y - (zwei ? 40 : 28) };
+}
+/* Pfeil vom Punkt (x|y) im Objekt an Platz a zum Objekt an Platz p: untereinander rechts herum, nebeneinander durch die Lücke, im Baum links oder rechts hinunter */
+function pyWeg(x, y, a, p, lage) {
+  const ty = p[1] + 11, m = p[0] + lage.w / 2; let d, sp = `M${p[0] - 1} ${ty}l-7 -4v8z`;
+  if (!lage.zwei) { const X = p[0] + lage.w + 12, s = ty > y ? 5 : -5; d = `H${X - 5}q5 0 5 ${s}V${ty - s}q0 ${s} -5 ${s}H${X - 6}`; sp = `M${X - 11} ${ty}l7 -4v8z`; }
+  else if (a[0] === 226) { d = (m < x ? `v6q0 5 -5 5H${m + 5}q-5 0 -5 5` : `H${m - 5}q5 0 5 5`) + `V${p[1] - 6}`; sp = `M${m} ${p[1] - 1}l-4 -7h8z`; }
+  else if (p[1] === a[1]) d = `H277q5 0 5 -5V${ty + 5}q0 -5 5 -5H${p[0] - 7}`;
+  else if (!lage.baum && m < x) { d = `V${p[1] - 16}q0 5 -5 5H${m + 5}q-5 0 -5 5V${p[1] - 6}`; sp = `M${m} ${p[1] - 1}l-4 -7h8z`; }
+  else d = (m < x ? 'v6q0 5 -5 5H139q-5 0 -5 5' : 'H277q5 0 5 5') + `V${ty - 5}q0 5 5 5H${p[0] - 7}`;
+  return [sv('path', { d: `M${x} ${y}` + d, fill: 'none', stroke: PYC.arrow, 'stroke-width': 1.8 }), sv('path', { d: sp, fill: PYC.arrow }), sv('circle', { cx: x, cy: y, r: 4, fill: PYC.arrow })];
+}
 function pyStage(ctx, src, opt = {}) {
   const lines = src.split('\n'), r = PY.run(src);
   const panel = code(ctx, lines, { lh: opt.lh || 18, fs: opt.fs || 13, label: PRGL });
@@ -2391,7 +2418,7 @@ function pyStage(ctx, src, opt = {}) {
   const W = 420, objsAll = r.steps.reduce((m, s) => Math.max(m, s.objs.length), 0), outMax = Math.max(1, r.out.length + (r.err ? 1 : 0));
   const varsMax = r.steps.reduce((m, s) => Math.max(m, Object.keys(s.g).length), 0);
   const attrsMax = r.steps.reduce((m, s) => Math.max(m, ...s.objs.map(o => Object.keys(o.a).length), 0), 0);
-  const rowH = 22, cardH = 26 + attrsMax * rowH, cols = objsAll > 2 ? 2 : 1, cardW = cols === 2 ? 128 : 190, cardsH = Math.ceil(objsAll / cols) * (cardH + 10);
+  const lage = pyLage(r.steps), rowH = 22, cardH = 26 + attrsMax * rowH, cols = lage ? (lage.zwei ? 2 : 1) : objsAll > 2 ? 2 : 1, cardW = lage ? lage.w : cols === 2 ? 128 : 190, cardsH = lage ? lage.h : Math.ceil(objsAll / cols) * (cardH + 10);
   const memH = opt.mem === false ? 0 : Math.max(varsMax * 30 + (opt.types ? varsMax * 12 : 0), cardsH) + 46;
   const H = memH + 30 + outMax * 18 + 10;
   const s = board(ctx, W, H, 'Speicher und Ausgabe des Programms');
@@ -2404,18 +2431,19 @@ function pyStage(ctx, src, opt = {}) {
   let prev = null;
   const draw = (st, anim) => {
     G.innerHTML = ''; O.innerHTML = '';
-    const pos = {};
+    const pos = {}, von = [];
     if (memH) {
-      st.objs.forEach((o, i) => { const cx = (cols === 2 ? 150 : 206) + (i % cols) * (cardW + 8), cy = 28 + Math.floor(i / cols) * (cardH + 10); pos[o.id] = [cx, cy];
+      st.objs.forEach((o, i) => { const [cx, cy, hoehe] = pos[o.id] = lage ? lage.pos[o.id] : [(cols === 2 ? 150 : 206) + (i % cols) * (cardW + 8), 28 + Math.floor(i / cols) * (cardH + 10), cardH];
         const g = sv('g'); const isNew = anim && prev && !prev.objs.some(q => q.id === o.id);
-        g.append(sv('rect', { x: cx, y: cy, width: cardW, height: cardH, rx: 8, fill: PYC.card, stroke: PYC.line, 'stroke-width': 1.5 }), sv('rect', { x: cx, y: cy, width: cardW, height: 22, rx: 8, fill: PYC.head }), sv('rect', { x: cx, y: cy + 14, width: cardW, height: 8, fill: PYC.head }));
+        g.append(sv('rect', { x: cx, y: cy, width: cardW, height: hoehe, rx: 8, fill: PYC.card, stroke: PYC.line, 'stroke-width': 1.5 }), sv('rect', { x: cx, y: cy, width: cardW, height: 22, rx: 8, fill: PYC.head }), sv('rect', { x: cx, y: cy + 14, width: cardW, height: 8, fill: PYC.head }));
         const h = sv('text', { x: cx + 10, y: cy + 16, style: 'font:700 12px var(--f-display,sans-serif);letter-spacing:.06em', fill: '#eef2fb' }); h.textContent = `${o.cls}-Objekt`; g.append(h);
         Object.entries(o.a).forEach(([k, v], j) => { const y = cy + 24 + j * rowH; const pv = pyVal(v, st.objs);
           const old = prev && prev.objs.find(q => q.id === o.id); const ch = anim && old && JSON.stringify(old.a[k]) !== JSON.stringify(v);
           if (ch) g.append(sv('rect', { class: 'py-flash', x: cx + 3, y: y + 1, width: cardW - 6, height: rowH - 2, rx: 4, fill: PYC.flash }));
-          const t = sv('text', { x: cx + 10, y: y + 15, style: `font:500 12px ${MONO}`, fill: PYC.txt }); t.textContent = k; g.append(t);
-          const t2 = sv('text', { x: cx + cardW - 10, y: y + 15, 'text-anchor': 'end', style: `font:700 12px ${MONO}`, fill: PYC.val }); t2.textContent = pv.ref ? '●' : pv.t; g.append(t2); });
+          const t = sv('text', { x: cx + 10, y: y + 15, style: `font:500 12px ${MONO}`, fill: PYC.txt }); t.textContent = k; g.append(t); if (pv.ref) { von.push([cx + cardW - 14, y + 11, pos[o.id], pv.ref]); return; }
+          const t2 = sv('text', { x: cx + cardW - 10, y: y + 15, 'text-anchor': 'end', style: `font:700 12px ${MONO}`, fill: PYC.val }); t2.textContent = pv.t; g.append(t2); });
         if (isNew) g.setAttribute('class', 'py-new'); O.append(g); });
+      von.forEach(([x, y, a, id]) => { if (pos[id]) O.append(...pyWeg(x, y, a, pos[id], lage)); });
       Object.entries(st.g).forEach(([k, v], i) => { const y = 28 + i * (30 + (opt.types ? 12 : 0)); const pv = pyVal(v, st.objs);
         const ch = anim && prev && JSON.stringify(prev.g[k]) !== JSON.stringify(v);
         const g = sv('g'); if (anim && prev && !(k in prev.g)) g.setAttribute('class', 'py-new');
@@ -2537,7 +2565,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3553,7 +3581,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3646,7 +3674,8 @@ const COURSE = [
         id: 'r1b', pts: 1,
         q: 'Beispiel: Eine rekursive Summe. Tippe dich durch und sieh, wie sich die Aufrufe stapeln.',
         scene: bsp(PJ(P('def summe(n):', '    if n == 0:', '        return 0', '    return n + summe(n - 1)', 'print(summe(3))'), J('int summe(int n) {', '    if (n == 0) {', '        return 0;', '    }', '    return n + summe(n - 1);', '}', 'System.out.println(summe(3));')), [
-          [/def summe|int summe/, 'summe ruft sich selbst mit einem kleineren n auf.'], ['return 0', 'Abbruchbedingung: Bei n = 0 ist Schluss.'], ['return n +', 'Dieser Aufruf wartet, bis summe(n − 1) fertig ist.'], ['print', 'Ausgabe: 3 + 2 + 1 + 0 = 6.']]),
+          [/def summe|int summe/, 'summe ruft sich selbst mit einem kleineren n auf.'], ['if', st => st.check ? 'n = 0: Die Abbruchbedingung ist erreicht.' : `n = ${st.loc.n}: Noch nicht am Ende. Dieser Aufruf wartet jetzt auf summe(${st.loc.n - 1}).`],
+          ['return 0', 'summe(0) = 0. Jetzt kommen die Ergebnisse zurück.'], ['return n +', st => `summe(${st.loc.n}) = ${st.loc.n} + summe(${st.loc.n - 1}) = ${st.ret}.`], ['print', 'Ausgabe: 3 + 2 + 1 + 0 = 6.']]),
         ui: Task.zeig({ ok: 'Eine rekursive Funktion braucht eine <b>Abbruchbedingung</b> und einen <b>Selbstaufruf</b> mit einem kleineren Problem.' })
       },
       {

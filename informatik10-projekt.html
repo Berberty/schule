@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2537,7 +2538,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3553,7 +3554,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3650,7 +3651,7 @@ const COURSE = [
           const D = [T(['Planung: Was soll die App können?', '• vorbestellen, bis 9:30 Uhr', '• Preis anzeigen, Abholnummer vergeben']),
             T(['Modellierung: Welche Klassen gibt es?', '• SCHUELER 1 – n BESTELLUNG n – m ARTIKEL', '• Attribute und Methoden festlegen']),
             T(['Implementierung: programmieren', '• jede Gruppe eine Klasse', '• Namen und Methoden wie im Modell']),
-            T(['Test: Stimmt alles?', '• Bestellung um 9:29 Uhr: angenommen', '• Bestellung um 9:31 Uhr: abgelehnt']),
+            T(['Test: Stimmt alles?', '• Bestellung um 9:30 Uhr: angenommen', '• Bestellung um 9:31 Uhr: abgelehnt']),
             T(['Dokumentation: festhalten', '• Anleitung für die Nutzer', '• Kommentare und Modell für spätere Gruppen'])];
           zeigTeile(ctx, N.map((n, i) => ({ zeige: [H[i], D[i]], weg: i ? [H[i - 1], D[i - 1]] : [], t: ['Zuerst sammelt die Klasse die Anforderungen. Noch wird nichts programmiert.', 'Aus den Anforderungen entsteht ein Klassendiagramm. Es ist der gemeinsame Bauplan.', 'Jetzt wird programmiert. Weil das Modell feststeht, passen die Teile der Gruppen zusammen.', 'Testfälle prüfen, ob die App tut, was geplant war, besonders an den Grenzen.', 'Zum Schluss wird festgehalten, wie man die App benutzt und wie sie gebaut ist.'][i] })));
           return s; },
@@ -3696,7 +3697,7 @@ const COURSE = [
       {
         id: 'p3b', pts: 1,
         q: 'Beispiel: Ein Test findet einen Fehler an der Grenze. Tippe dich durch.',
-        scene: ctx => { const p = code(ctx, PJ(['def kanu(alter):', '    if alter > 18:', '        return "allein"', '    return "mit Begleitung"'], ['String kanu(int alter) {', '    if (alter > 18) {', '        return "allein";', '    }', '    return "mit Begleitung";', '}']), { label: PRGL, lh: 19 });
+        scene: ctx => { const p = code(ctx, PJ(['def kanu(alter):', '    if alter > 18:', '        return "allein"', '    return "mit Begleitung"'], ['String kanu(int alter) {', '    if (alter > 18) {', '        return "allein";', '    }', '    return "mit Begleitung";', '}']), { label: PRGL, lh: 19 }), gr = [...p.querySelectorAll('tspan')].find(t => t.textContent === '>');
           const s = tableB(ctx, ['Eingabe', 'erwartet', 'tatsächlich'], [['kanu(17)', 'mit Begl.', ''], ['kanu(18)', 'allein', ''], ['kanu(30)', 'allein', '']], { w: [130, 136, 138], title: 'Regel: Ab 18 Jahren darf man allein ein Kanu leihen.', label: 'Testprotokoll mit drei Testfällen' }), Y = r => 24 + 28 * (r + 1);
           const C = (r, t, ok) => { const g = zg(s); tx(g, 335, Y(r) + 19, t, ok ? 'g sm' : 'r sm'); return g; };
           const g0 = zg(s); [0, 1].forEach(r => g0.append(sv('rect', { x: 9.5, y: Y(r) + 1.5, width: 127, height: 25, rx: 3, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.5 })));
@@ -3705,8 +3706,8 @@ const COURSE = [
             { zeige: [g0], t: 'Die Testwerte liegen an der Grenze: 17 knapp darunter, 18 genau darauf. Dazu ein gewöhnlicher Wert, 30.' },
             { weg: [g0], zeige: [a, b, c], t: 'Das Programm liefert für 18 „mit Begleitung“. Der Test schlägt fehl, obwohl 17 und 30 richtig sind.' },
             { tu: () => p.mark(1), t: PJ('Ursache: alter > 18 schließt die 18 aus. Richtig ist alter >= 18.', 'Ursache: alter > 18 schließt die 18 aus. Richtig ist alter >= 18.') },
-            { weg: [b], zeige: [b2], tu: () => p.mark(-1), t: 'Nach der Korrektur auf alter >= 18 laufen alle Tests noch einmal: Jetzt stimmt alles.' }],
-            { reset: () => p.mark(-1) });
+            { weg: [b], zeige: [b2], tu: () => { gr.textContent = '>='; p.mark(1, 'korrigiert', 'ok'); }, t: 'Nach der Korrektur auf alter >= 18 laufen alle Tests noch einmal: Jetzt stimmt alles.' }],
+            { reset: () => { gr.textContent = '>'; p.mark(-1); } });
           return s; },
         ui: Task.zeig({ ok: 'Gute <b>Testfälle</b> prüfen die Grenze: einen Wert knapp darunter und einen genau darauf. Erwartet und tatsächlich werden verglichen.' })
       },
@@ -3778,7 +3779,7 @@ const COURSE = [
           items: [{ t: 'Gast', a: 0 }, { t: 'Zimmer', a: 0 }, { t: 'Preis', a: 1 }, { t: 'buchen', a: 2 }, { t: 'Nummer', a: 1 }],
           ok: 'Nomen, die selbst Eigenschaften haben, werden Klassen; Eigenschaften werden Attribute; Tätigkeiten werden Methoden.' }),
         done: ctx => { const s = ctx.s, [a, b] = [...s.querySelectorAll('text')].filter(t => t.textContent.includes('Zimmer')); s.setAttribute('viewBox', '0 0 420 112');
-          const M = [[a, 'Gast', '#ffc52e'], [a, 'Zimmer', '#ffc52e'], [b, 'Zimmer', '#ffc52e'], [a, 'bucht', '#4fd494'], [a, 'Datum', '#7fb0ff'], [b, 'Nummer', '#7fb0ff'], [b, 'Preis', '#7fb0ff']];
+          const M = [[a, 'Gast', '#ffc52e'], [a, 'Zimmer', '#ffc52e'], [b, 'Zimmer', '#ffc52e'], [a, 'bucht', '#4fd494'], [b, 'Nummer', '#7fb0ff'], [b, 'Preis', '#7fb0ff']];
           M.forEach(([t, w, c], i) => gxLater(ctx, () => spMark(s, t, w, c), 150 + i * 220));
           gxLater(ctx, () => [['Klasse', '#ffc52e'], ['Methode', '#4fd494'], ['Attribut', '#7fb0ff']].forEach(([w, c], i) => { const g = sv('g', { class: 'sppop' }); g.append(sv('rect', { x: 70 + i * 100, y: 92, width: 12, height: 12, rx: 3, fill: c })); tx(g, 86 + i * 100, 102, w, 'sm', 'start'); s.append(g); }), 1800); }
       },

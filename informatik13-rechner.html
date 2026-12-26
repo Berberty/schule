@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2202,7 +2203,7 @@ function code(ctx, lines, o = {}) {
   const caret = sv('path', { d: 'M0 -5L7 0L0 5Z', fill: GX.led, opacity: 0 }); s.append(caret);
   R.forEach(([i, l, k], r) => {
     const y = top + 4 + r * lh + lh * .72;
-    const n = sv('text', { x: 21, y, 'text-anchor': 'middle', style: `font-family:${MONO};font-size:${fs - 3}px`, fill: GX.com }); n.textContent = k ? '·' : i + 1; s.append(n);
+    const n = sv('text', { x: 21, y, 'text-anchor': 'middle', style: `font-family:${MONO};font-size:${fs - 3}px`, fill: GX.com }); n.textContent = k ? '·' : o.label !== 'Assembler' ? i + 1 : /^\d+:/.test(l) ? '' : i; s.append(n);
     const ind = (l.match(/^ */) || [''])[0].length; for (let q = 2; q <= (k ? (lines[i].match(/^ */) || [''])[0].length : ind); q += 2) s.append(sv('line', { x1: 48 + (q - 2) * fs * .3, y1: y - lh * .72, x2: 48 + (q - 2) * fs * .3, y2: y + lh * .28, stroke: '#24315f', 'stroke-width': 1 }));
     const t = sv('text', { x: 46, y, style: `font-family:${MONO};font-size:${fs}px;font-weight:500` }); gxLineSpans(t, l, fs); s.append(t);
   });
@@ -2539,7 +2540,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -2893,7 +2894,7 @@ OB.zettel = (s, x, y, w, zeilen, o = {}) => { const g = sv('g'); s.append(g); co
    Befehle: LOAD x, LOADI n, STORE x, ADD x, ADDI n, SUB x, SUBI n, MUL x, MULI n, DIV x, DIVI n, CMP x, CMPI n, JMP m, JEQ m, JNE m, JGT m, JGE m, JLT m, JLE m, HOLD; Marken „m:“ vor dem Befehl */
 OB.rmLauf = (prog, mem) => {
   const P = [], M = {}; prog.forEach(z => { const m = z.match(/^\s*(\w+):\s*(.*)$/); if (m) { M[m[1]] = P.length; P.push(m[2].trim()); } else P.push(z.trim()); });
-  const R = { A: 0, PC: 0, IR: '', SR: 'Z', mem: Object.assign({}, mem) }, T = [];
+  const R = { A: 0, PC: 0, IR: '', SR: '–', mem: Object.assign({}, mem) }, T = [];
   const val = a => /^-?\d+$/.test(a) ? +a : R.mem[a];
   for (let n = 0; n < 400; n++) {
     const pc = R.PC, ir = P[pc]; if (ir == null) break; const [op, a] = ir.split(/\s+/); R.IR = ir; R.PC++;
@@ -2922,7 +2923,7 @@ OB.rm = (ctx, prog, mem, o = {}) => {
   const zeige = st => { Rg.forEach(([k, t]) => t.textContent = st ? String(k === 'PC' ? st.PC : st[k]) : (k === 'SR' ? '–' : '0')); IR.textContent = st ? st.ir : ''; Mc.forEach(([n, t]) => t.textContent = String(st ? st.mem[n] : mem[n])); p.mark(st ? st.pc : -1); };
   if (o.auto) { zeige(null); return { s, T, zeige }; }
   const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info); let k = 0;
-  const start = () => { k = 0; zeige(null); bN.hidden = false; info.textContent = 'Tippe auf „Nächster Befehl“. Die Maschine holt den Befehl, erhöht den Befehlszähler und führt ihn aus.'; if (typeof refit === 'function') refit(); };
+  const start = () => { k = 0; zeige(null); bN.hidden = false; info.textContent = 'Tippe auf „Nächster Befehl“. Die Maschine holt den Befehl, erhöht den Befehlszähler und führt ihn aus. Neben jedem Befehl steht seine Adresse.'; if (typeof refit === 'function') refit(); };
   const nx = () => { if (k >= T.length) return; const st = T[k++]; zeige(st); info.textContent = (o.sag ? o.sag(st, k - 1) : '') || `${st.ir} ausgeführt.`; if (k >= T.length) { bN.hidden = true; gxLater(ctx, () => { if (ctx.zeigFertig) ctx.zeigFertig(); }, 700); } if (typeof refit === 'function') refit(); };
   const bN = gxBtn(ctx, 'Nächster Befehl', nx); gxBtn(ctx, 'Von vorn', start); start();
   return { s, T, zeige };
@@ -3674,7 +3675,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3746,7 +3747,7 @@ const RMSAG = (st, k, T) => {
     case 'SUB': case 'SUBI': return `Akkumulator minus ${v}: ${st.A}. Statusregister ${SRT}.`;
     case 'MUL': case 'MULI': return `Akkumulator mal ${v}: ${st.A}. Statusregister ${SRT}.`;
     case 'CMP': case 'CMPI': return `Vergleich: ${st.A} − ${v} wird berechnet, aber nicht gespeichert. Nur das Statusregister ändert sich: ${SRT}.`;
-    case 'JMP': return `Unbedingter Sprung: Der Befehlszähler wird auf ${a} gesetzt.`;
+    case 'JMP': return `Unbedingter Sprung: Der Befehlszähler wird auf ${a} gesetzt, also auf Adresse ${st.PC}.`;
     case 'HOLD': return 'HOLD: Die Maschine hält an.';
     default: { const spr = st.PC !== st.pc + 1; return spr ? `Die Bedingung von ${op} ist erfüllt (Statusregister ${st.SR}): Sprung zu ${a}.` : `Die Bedingung von ${op} ist nicht erfüllt (Statusregister ${st.SR}): Es geht mit dem nächsten Befehl weiter.`; }
   }
@@ -3857,8 +3858,8 @@ const COURSE = [
         id: 'z2', pts: 2,
         q: 'Bringe die Phasen des Befehlszyklus in die richtige Reihenfolge.',
         scene: ctx => { const s = board(ctx, 420, 60, 'Befehlszyklus'); s.append(sv('circle', { cx: 210, cy: 30, r: 22, class: 'bk y', fill: 'none', style: 'stroke-width:3' })); return s; },
-        ui: Task.order({ col: true, nocap: true, end: '', words: ['Befehl holen', 'Befehl entschlüsseln', 'Operand holen', 'ausführen', 'Befehlszähler erhöhen'], accept: ['Befehl holen Befehl entschlüsseln Operand holen ausführen Befehlszähler erhöhen'],
-          ok: 'Viele Darstellungen erhöhen den Befehlszähler schon direkt nach dem Holen. Wichtig ist: Er zeigt auf den nächsten Befehl, bevor der Zyklus neu beginnt.' })
+        ui: Task.order({ col: true, nocap: true, end: '', words: ['Befehl holen', 'Befehl entschlüsseln', 'Operand holen', 'ausführen', 'Befehlszähler erhöhen'], accept: ['Befehl holen Befehl entschlüsseln Operand holen ausführen Befehlszähler erhöhen', 'Befehl holen Befehlszähler erhöhen Befehl entschlüsseln Operand holen ausführen'],
+          ok: 'Beides ist richtig: den Befehlszähler direkt nach dem Holen oder erst am Ende erhöhen. Wichtig ist: Er zeigt auf den nächsten Befehl, bevor der Zyklus neu beginnt.' })
       },
       {
         id: 'z3', pts: 2,
