@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2537,7 +2538,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3553,7 +3554,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3760,7 +3761,7 @@ const COURSE = [
         id: 't0', pts: 1, ein: 1,
         q: 'Im Bild liegt alles im Ordner Schule. Wie viele Ordner liegen direkt darin?',
         scene: ctx => { const s = drawTree(ctx, { hl: [0] }); ctx.s = s; return s; },
-        ui: Task.num({ v: 3, sym: 'Ordner', nopm: true, ph: '?', ok: 'Mathe, Deutsch und Kunst. Darin liegen wieder Dateien oder weitere Ordner, so wächst der Baum.' }),
+        ui: Task.num({ v: 3, sym: 'Ordner', nopm: true, ph: '?', ok: 'Mathe, Deutsch und Kunst. In jedem Ordner können wieder Dateien oder weitere Ordner liegen, so wächst der Baum.' }),
         done: ctx => { const s = ctx.s; [1, 2, 3].forEach((i, k) => gxLater(ctx, () => { s.edges[i].setAttribute('class', 'bk y'); s.nodes[i].classList.add('dtpop'); }, 200 + k * 350)); }
       },
       {
@@ -3785,7 +3786,7 @@ const COURSE = [
         scene: ctx => { const s = drawTree(ctx, { hl: [0] }); ctx.s = s; return s; },
         ui: Task.match({ pairs: [['Wurzel', 'der oberste Ordner, Schule'], ['Kante', 'die Linie zwischen zwei Knoten'], ['Blatt', 'ein Knoten ohne Nachfolger'], ['Pfad', 'der Weg von der Wurzel zu einem Knoten']],
           ok: 'Jeder Ordner und jede Datei ist ein Knoten. Die Kanten zeigen, was worin liegt.' }),
-        done: ctx => { const s = ctx.s, L = [[210, 6, 'Wurzel'], [140, 54, 'Kante'], [44, 128, 'Blatt'], [330, 60, 'Knoten']]; s.setAttribute('viewBox', '0 -6 420 178');
+        done: ctx => { const s = ctx.s, L = [[210, 6, 'Wurzel'], [140, 54, 'Kante'], [44, 128, 'Blatt'], [290, 118, 'Knoten']]; s.setAttribute('viewBox', '0 -6 420 178');
           L.forEach(([x, y, w], i) => gxLater(ctx, () => { const g = sv('g', { class: 'dtpop' }); g.append(sv('rect', { x: x - 28, y: y - 12, width: 56, height: 16, rx: 8, fill: '#ffc52e' })); tx(g, x, y, w, 'ink sm'); s.append(g); }, 200 + i * 400)); }
       },
       {
@@ -3821,7 +3822,7 @@ const COURSE = [
             { tu: () => { dtFarbe(s, [0], 1); p.textContent = '/Ferien'; }, t: 'Der Pfad beginnt bei der Wurzel: /Ferien.' },
             { tu: () => { dtFarbe(s, [1], 1); s.edges[1].setAttribute('class', 'bk y'); p.textContent = '/Ferien/Fotos'; }, t: 'Dann folgt der Ordner, in dem die Datei liegt: Fotos.' },
             { tu: () => { dtFarbe(s, [4], 1); s.edges[4].setAttribute('class', 'bk y'); p.textContent = '/Ferien/Fotos/berg.jpg'; }, t: 'Zuletzt kommt die Datei selbst: berg.jpg.' },
-            { t: 'Zwischen den Namen steht immer ein Schrägstrich /. Der Pfad ist die Adresse der Datei.' }],
+            { t: 'Zwischen den Namen steht hier ein Schrägstrich /, bei Windows ein umgekehrter \\. Der Pfad ist die Adresse der Datei.' }],
             { reset: () => { dtFarbe(s, [0, 1, 4], 0); [1, 4].forEach(i => s.edges[i].setAttribute('class', 'bk w')); p.textContent = ''; } });
           return s; },
         ui: Task.zeig({ ok: 'Ein <b>Pfad</b> nennt alle Ordner von der Wurzel bis zur Datei, getrennt durch /: <code>/Ferien/Fotos/berg.jpg</code>.' })

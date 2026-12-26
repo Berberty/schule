@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2537,7 +2538,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -2778,12 +2779,18 @@ function pyStepper(ctx, src, w, o = {}) {
   const g = robotGrid(ctx, Object.assign({ u: 38, quiet: true }, w)); ctx.grid = g;
   const p = code(ctx, src.split('\n'), { lh: o.lh || 20, fs: o.fs || 13.5, label: PRGL }); ctx.code = p;
   const r = pyRobot(src, w), ev = r.ev.slice(), T = [];
-  r.r.steps.forEach(st => { if (st.err) return; const e = []; while (ev.length && ev[0].line === st.line) e.push(ev.shift()); T.push({ line: st.line, loop: st.loop, check: st.check, ev: e }); });
+  /* Je Schritt höchstens eine Bewegung: Läuft dieselbe Zeile mehrmals, fährt der Roboter bei jedem Mal ein Feld.
+     Der Aufruf eines eigenen Befehls (ruf) wird vor den Zeilen gezeigt, die er ausführt. */
+  r.r.steps.forEach(st => { if (st.err) return; const e = []; while (ev.length && ev[0].line === st.line) { e.push(ev.shift()); if (e[e.length - 1].a !== 'C') break; }
+    const t = { line: st.line, loop: st.loop, check: st.check, ev: e, tief: st.depth }; let i = T.length; if (!t.loop && t.check == null) while (i && T[i - 1].tief > t.tief) i--;
+    if (i < T.length) { t.ruf = true; T.slice(i).forEach(q => { q.tief = t.tief; }); T.splice(i, 0, t); } else T.push(t); });
   const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
   let k = 0, n = 0;
   const say = t => { const e = t.ev.find(x => x.a !== 'C'), c = t.ev.find(x => x.a === 'C');
-    if (o.say) { const x = o.say(t, n); if (x) return x; }
     const zl = (src.split('\n')[t.line] || '').trim();
+    if (t.ruf) return `Aufruf: Jetzt laufen die Zeilen von ${zl.replace(/;$/, '')}.`;
+    if (o.say && !/^for\b/.test(zl)) { const x = o.say(t, n); if (x) return x; }
+    if (/^(\}\s*)?else\b(?!\s+if\b)/.test(zl)) return 'Die Bedingung war falsch, also läuft jetzt der else-Teil.';
     if (t.loop) return JAVA ? (/^for\s*\(.*:/.test(zl) ? `Durchlauf ${t.loop}` : t.loop) + ': Die Zeilen zwischen { und } kommen jetzt dran.' : `Durchlauf ${t.loop}: Die eingerückten Zeilen kommen jetzt dran.`;
     if (JAVA && t.check === false && /^for\b/.test(zl)) return 'Die Bedingung im for-Kopf ist falsch: Die Wiederholung endet.';
     if (t.check != null) return `${c ? c.badge[0].toUpperCase() + c.badge.slice(1) : 'Bedingung geprüft'}: Die Bedingung ist ${t.check ? 'wahr' : 'falsch'}.`;
@@ -3553,7 +3560,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3628,10 +3635,10 @@ const ROAD = [
 
 /* ---------- Bilder der Station „Was ist ein Algorithmus?“ ---------- */
 function teeKarte(ctx) {
-  const s = board(ctx, 420, 140, 'Links eine Anleitung, deren Schritte nacheinander abgehakt werden; rechts eine vage Aufforderung, bei der der Roboter ratlos ist');
-  s.append(sv('rect', { x: 14, y: 10, width: 196, height: 120, rx: 10, fill: '#eef2fb' }), sv('rect', { x: 14, y: 10, width: 196, height: 28, rx: 10, fill: '#d6def3' }), sv('rect', { x: 14, y: 28, width: 196, height: 10, fill: '#d6def3' }));
+  const s = board(ctx, 420, 156, 'Links eine Anleitung, deren Schritte nacheinander abgehakt werden; rechts eine vage Aufforderung, bei der der Roboter ratlos ist');
+  s.append(sv('rect', { x: 14, y: 10, width: 196, height: 138, rx: 10, fill: '#eef2fb' }), sv('rect', { x: 14, y: 10, width: 196, height: 28, rx: 10, fill: '#d6def3' }), sv('rect', { x: 14, y: 28, width: 196, height: 10, fill: '#d6def3' }));
   const t0 = sv('text', { x: 28, y: 29, style: 'font:700 14px var(--f-display,sans-serif);letter-spacing:.04em', fill: GX.ink }); t0.textContent = 'TEE KOCHEN'; s.append(t0);
-  const ticks = ['Wasser kochen', 'Teebeutel in die Tasse', '4 Minuten ziehen lassen'].map((t, i) => { const y = 58 + i * 26;
+  const ticks = ['Kocher füllen', 'Wasser kochen', 'Teebeutel in die Tasse', 'Tee aufgießen', '4 Minuten ziehen lassen'].map((t, i) => { const y = 56 + i * 20;
     s.append(sv('rect', { x: 28, y: y - 12, width: 16, height: 16, rx: 3, fill: '#fff', stroke: '#8f9cc0', 'stroke-width': 1.5 }));
     const tt = sv('text', { x: 52, y: y + 1, style: 'font:500 13px var(--f-body,sans-serif)', fill: GX.ink }); tt.textContent = `${i + 1}. ${t}`; s.append(tt);
     const ck = sv('path', { d: `M31 ${y - 4}l4 5l7 -10`, fill: 'none', stroke: '#2f9e5b', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0 }); s.append(ck); return ck; });
@@ -3639,7 +3646,7 @@ function teeKarte(ctx) {
   const t1 = sv('text', { x: 320, y: 51, 'text-anchor': 'middle', style: 'font:600 15px var(--f-body,sans-serif)', fill: GX.txt }); t1.textContent = '„Mach was Gutes!“'; s.append(t1);
   const R = gxRobot(s, 44), q = sv('text', { x: 0, y: 0, 'text-anchor': 'middle', style: 'font:800 20px var(--f-display,sans-serif)', fill: GX.led }); q.textContent = '?'; s.append(q);
   let t = 0;
-  gxLoop(ctx, s, dt => { t += dt; const c = t % 4.4; ticks.forEach((k, i) => k.setAttribute('opacity', c > .6 + i * .9 ? 1 : 0));
+  gxLoop(ctx, s, dt => { t += dt; const c = t % 4.4; ticks.forEach((k, i) => k.setAttribute('opacity', c > .6 + i * .7 ? 1 : 0));
     R.pose(320, 99, REDUCED ? 0 : Math.sin(t * 2.4) * 25, 0, Math.sin(t * 2.4) * -6, Math.sin(t * 2.4) * 6); q.setAttribute('x', 352); q.setAttribute('y', 96 - (REDUCED ? 0 : Math.abs(Math.sin(t * 3)) * 6)); });
   return s;
 }
@@ -3703,9 +3710,9 @@ const COURSE = [
     steps: [
       {
         id: 'g0', pts: 1, ein: 1,
-        q: 'Im echten Leben, nicht im Programm: Zum Tee gehören vier Schritte: Wasser eingießen, Teebeutel in die Tasse, Wasser kochen, Wasser einfüllen. Welcher kommt zuerst?',
-        scene: ctx => { const s = board(ctx, 420, 90, 'Vier Karten mit den Schritten zum Tee, durcheinander'); ctx.K = ['Wasser eingießen', 'Wasser einfüllen', 'Teebeutel rein', 'Wasser kochen'].map((t, i) => { const g = sv('g'); g.style.transition = 'transform .8s cubic-bezier(.2,.8,.2,1)'; box(g, 8 + i * 102, 26, 96, 40, 'tile on', 8); t.split(' ').forEach((w, j) => tx(g, 56 + i * 102, 42 + j * 16, w, 'sm')); s.append(g); return g; }); ctx.s = s; return s; },
-        ui: Task.mc({ opts: [{ t: 'Wasser einfüllen', ok: true }, { t: 'Wasser kochen', fb: 'Was muss im Kocher sein, bevor du ihn anstellst?' }, { t: 'Wasser eingießen', fb: 'Eingegossen wird heißes Wasser. Was muss vorher geschehen?' }], ok: 'Ohne Wasser im Kocher gibt es nichts zu kochen. Eine eindeutige Reihenfolge ausführbarer Schritte ist ein Algorithmus.' }),
+        q: 'Im echten Leben, nicht im Programm: Zum Tee gehören vier Schritte: Tee aufgießen, Teebeutel in die Tasse legen, Wasser kochen, Kocher füllen. Welcher muss vor dem Kochen kommen?',
+        scene: ctx => { const s = board(ctx, 420, 90, 'Vier Karten mit den Schritten zum Tee, durcheinander'); ctx.K = ['Tee aufgießen', 'Kocher füllen', 'Teebeutel rein', 'Wasser kochen'].map((t, i) => { const g = sv('g'); g.style.transition = 'transform .8s cubic-bezier(.2,.8,.2,1)'; box(g, 8 + i * 102, 26, 96, 40, 'tile on', 8); t.split(' ').forEach((w, j) => tx(g, 56 + i * 102, 42 + j * 16, w, 'sm')); s.append(g); return g; }); ctx.s = s; return s; },
+        ui: Task.mc({ opts: [{ t: 'Kocher füllen', ok: true }, { t: 'Keiner, man kann sofort kochen', fb: 'Was muss im Kocher sein, bevor du ihn anstellst?' }, { t: 'Tee aufgießen', fb: 'Aufgegossen wird mit heißem Wasser. Was muss vorher geschehen?' }], ok: 'Ohne Wasser im Kocher gibt es nichts zu kochen. Eine eindeutige Reihenfolge ausführbarer Schritte ist ein Algorithmus.' }),
         done: ctx => { const P = [3, 0, 2, 1]; ctx.K.forEach((g, i) => g.style.transform = `translateX(${(P[i] - i) * 102}px)`); }
       },
       {
@@ -3873,7 +3880,7 @@ const COURSE = [
         id: 'j0b', pts: 1,
         q: 'Beispiel: Eine bedingte Anweisung. Tippe dich durch das Programm und achte darauf, wann aufheben() drankommt und wann nicht.',
         scene: ctx => pyStepper(ctx, P('for i in range(4):', '    schritt()', '    if auf_paket():', '        aufheben()'), { cols: 5, rows: 1, u: 40, start: [0, 0, 0], marks: [[2, 0], [4, 0]], bag: 1 },
-          { lh: 19, say: t => t.check == null ? null : t.check ? 'Hier liegt ein Paket. Die Bedingung ' + PJ('auf_paket()', 'aufPaket()') + ' ist wahr: aufheben() wird ausgeführt.' : 'Hier liegt kein Paket. Die Bedingung ist falsch: aufheben() wird übersprungen.',
+          { lh: 19, say: t => t.check == null || t.line === 0 ? null : t.check ? 'Hier liegt ein Paket. Die Bedingung ' + PJ('auf_paket()', 'aufPaket()') + ' ist wahr: aufheben() wird ausgeführt.' : 'Hier liegt kein Paket. Die Bedingung ist falsch: aufheben() wird übersprungen.',
             ende: 'Zwei Pakete geladen: aufheben() lief nur dort, wo die Bedingung wahr war.' }),
         ui: Task.zeig({ ok: PJ('Was unter <b>if</b> eingerückt steht', 'Was nach <b>if</b> zwischen { und } steht') + ', läuft nur, wenn die Bedingung wahr ist. Mit <b>else</b> kommt ein sonst-Teil dazu, der bei falscher Bedingung läuft.' })
       },
@@ -3941,7 +3948,7 @@ const COURSE = [
         scene: ctx => { const s = robo(ctx, { cols: 8, rows: 1, u: 42, start: [0, 0, 0], walls: [[6, 0]], marks: [[1, 0], [3, 0], [5, 0]], bag: 1 }); const st = struk(ctx, [{ loop: PJ('solange nicht vor_wand()', 'solange nicht vorWand()'), body: [{ if: PJ('auf_paket()', 'aufPaket()'), then: ['aufheben()'] }, 'schritt()'] }]); const M = JAVA ? { 0: 0, 1: 1, 2: 2, 4: 3 } : { 0: 0, 1: 1, 2: 2, 3: 3 }; ctx.code = { mark: i => st.mark(i in M ? M[i] : -1) }; return s; },
         ui: Task.num({ v: 2, sym: 'Pakete', nopm: true, ph: '?',
           diag: v => v === 3 ? 'Prüfe genau, was auf dem letzten Feld vor der Wand geschieht.' : null,
-          ok: 'Auf Feld 5 steht die Wand direkt vor ihm. Die Bedingung der Wiederholung ist falsch, bevor er dort nach einem Paket sieht. Darum bleiben es zwei.' }),
+          ok: 'Auf dem letzten Feld vor der Wand ist die Bedingung der Wiederholung schon falsch, bevor der Roboter dort nach einem Paket sieht. Darum bleiben es zwei.' }),
         done: ctx => pyAfter(ctx, P('while not vor_wand():', '    if auf_paket():', '        aufheben()', '    schritt()'), { panel: ctx.code })
       }
     ]

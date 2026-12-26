@@ -1922,7 +1922,7 @@ const schiff = (x, y, s, c = '#c2504a') => sv('g', { transform: `translate(${x} 
 /* Karte der Meere Europas: Namen, Salzgehalt, Gezeiten */
 class MeerMap {
   constructor(host, o = {}) {
-    this.seen = {}; this.k = o.k || 0; this.svg = stage(host, 420, 250, 'Karte Europas mit seinen Meeren; je nach Auswahl die Namen, der Salzgehalt in Prozent oder der Tidenhub an der Küste in Metern'); panel(this.svg, 420, 250);
+    this.seen = {}; this.k = o.k || 0; this.svg = stage(host, 420, 250, 'Karte Europas mit seinen Meeren; je nach Auswahl die Namen, der Salzgehalt in Prozent (je salziger, desto dunkler das Blau) oder der Tidenhub an der Küste in Metern'); panel(this.svg, 420, 250);
     this.g = sv('g'); this.svg.append(this.g);
     if (!o.fix) benchChips(host, 'Zeigen', [0, 1, 2], this.k, i => ['Namen', 'Salzgehalt', 'Gezeiten'][i], i => { this.k = i; this.seen[['Namen', 'Salzgehalt', 'Gezeiten'][i]] = 1; this.draw(); });
     this.seen[['Namen', 'Salzgehalt', 'Gezeiten'][this.k]] = 1; this.draw();
@@ -1935,10 +1935,13 @@ class MeerMap {
     const P = sv('g', { 'clip-path': `url(#${cid})` }); g.append(P);
     const sea = k === 1 ? '#9cc6e6' : '#a9cfe9';
     P.append(sv('rect', { x: 12, y: 10, width: 280, height: 230, fill: sea }));
-    if (k === 1) { // Salzgehalt als Farbe: Brackwasser hell, salzreich kräftig
-      const sc = s => s < 1 ? '#d7ecf3' : s < 2.5 ? '#9fd0e0' : s < 3.6 ? '#5f9fcf' : '#3a76b8';
-      P.append(sv('rect', { x: 12, y: 10, width: 280, height: 230, fill: sc(3.5) }));
-      const bl = ART.id(svg, 'mblur'); if (!svg.querySelector('#' + bl)) ART.defs(svg, sv('filter', { id: bl, x: '-50%', y: '-50%', width: '200%', height: '200%' }, sv('feGaussianBlur', { stdDeviation: 9 }))); Object.values(GEO.meer).forEach(m => P.append(sv('circle', { cx: m.p[0], cy: m.p[1], r: m.s < 1 ? 26 : m.s < 2.5 ? 22 : 30, fill: sc(m.s), filter: `url(#${bl})` })));
+    const SALZ = [['#f0f8fb', 'unter 0,5 %'], ['#cbe6ef', '0,5 bis 1 %'], ['#9fd0e0', '1 bis 2,5 %'], ['#5f9fcf', '2,5 bis 3,6 %'], ['#3a76b8', 'über 3,6 %']];
+    if (k === 1) { // Salzgehalt als Farbe: Brackwasser hell, salzreich kräftig; jedes Meer als eigene Fläche unter dem Land
+      P.append(sv('rect', { x: 12, y: 10, width: 280, height: 230, fill: SALZ[3][0] }));
+      [[4, 'M70.2 204L72 195L110 184L131 180H145L160 196L170 198L180.4 199.5L180.2 201.9L178.5 204.4L190 212L213 208L222 214V245H70.2Z M258 216H294V245H258Z'],
+        [2, 'M180 163H215L228 180V195L196 202L190 203.5L178.5 204.4L180.2 201.9L181 197Z M229 148H282V198H229Z M134.4 134L135.7 131.9L138.4 130.3L145 133L141 142L139.5 150H131.6V143L133 138Z'],
+        [1, 'M140.6 141.5L146 131L148 108H162L164 116H180V126L170 133V150H139L139.5 146.4Z'],
+        [0, 'M148 112L160.6 110.2L168 106V96H152Z M168 117H180V125.5H168Z']].forEach(([i, d]) => P.append(sv('path', { d, fill: SALZ[i][0] })));
     }
     P.append(sv('path', { d: GEO.non, fill: '#ddd8ca' }), sv('path', { d: GEO.eu, fill: '#efe9d6' }), sv('path', { d: GEO.lk, fill: '#b5d5ec' }), sv('path', { d: GEO.coast, fill: 'none', stroke: '#5a6a7a', 'stroke-width': .6 }));
     Object.entries(GEO.meer).forEach(([n, m]) => {
@@ -1951,13 +1954,14 @@ class MeerMap {
     const T = [['Europas Meere', 'Ozean und Nebenmeere', ['Europa ist an drei Seiten', 'von Meer umgeben.']], ['Salzgehalt', 'in Prozent, gerundet', ['Die Ostsee ist Brack-', 'wasser: Flüsse bringen', 'viel Süßwasser, der', 'Austausch mit der', 'Nordsee ist gering.']], ['Gezeiten', 'Tidenhub an der Küste', ['Am Atlantik und an der', 'Nordsee steigt und fällt', 'das Wasser um Meter,', 'im Mittelmeer und in', 'der Ostsee kaum.']]][k];
     g.append(tlab(302, 32, T[0], 'gt3', 'start'), tlab(302, 50, T[1], 'gsm', 'start'));
     T[2].forEach((t, i) => g.append(tlab(302, 84 + i * 15, t, 'gsm', 'start')));
+    if (k === 1) SALZ.forEach(([c, t], i) => g.append(sv('rect', { x: 302, y: 164 + i * 14, width: 14, height: 9, rx: 1.5, fill: c, stroke: '#c8bfa6', 'stroke-width': .5 }), tlab(322, 172 + i * 14, t, 'gsm', 'start')));
   }
 }
 
 /* Westküste von Sylt: Kliff, Strand, Brandung bei Sturmflut, Sandvorspülung mit Schiff und Rohrleitung */
 class Sylt {
   constructor(host, o = {}) {
-    this.seen = {}; this.k = 0; this.svg = stage(host, 420, 250, 'Die Westküste von Sylt: ein rötliches Steilufer mit Dünen darauf, davor ein Sandstrand und die Brandung der Nordsee; bei Sturmflut bricht die Kante ab, bei der Sandvorspülung pumpt ein Schiff über eine Rohrleitung Sand an den Strand'); panel(this.svg, 420, 250);
+    this.seen = {}; this.k = 0; this.svg = stage(host, 420, 250, 'Die Westküste von Sylt: ein rötliches Steilufer mit Dünen darauf, davor ein Sandstrand und die Brandung der Nordsee; bei Sturmflut überspült das Meer den Strand, die Wellen schlagen an das Kliff und die Kante bricht ab, bei der Sandvorspülung pumpt ein Schiff über eine Rohrleitung Sand an den Strand'); panel(this.svg, 420, 250);
     this.g = sv('g'); this.svg.append(this.g);
     const PH = ['Sommer', 'Sturmflut', 'Sandvorspülung'];
     if (!o.fix) benchChips(host, 'Zeigen', [0, 1, 2], 0, i => PH[i], i => { this.k = i; this.seen[PH[i]] = 1; this.draw(); });
@@ -1975,7 +1979,7 @@ class Sylt {
     // Kliff und Strand: Küste verläuft schräg von hinten rechts nach vorn rechts
     const cut = k === 1 ? 10 : 0;
     const beach = `M${220 + cut} 100L420 100V250H${120 + cut}Z`;
-    P.append(sv('path', { d: beach, fill: '#e6d3a4' }), ART.tex(svg, beach, 'acker', .2));
+    if (k !== 1) P.append(sv('path', { d: beach, fill: '#e6d3a4' }), ART.tex(svg, beach, 'acker', .2)); // bei Sturmflut ist der Strand überspült
     const kliff = `M${262 + cut} 100L420 96V250H${200 + cut}L${210 + cut} 226L${226 + cut} 180L${244 + cut} 136Z`;
     P.append(sv('path', { d: kliff, fill: ART.lin(svg, 'kliff', [[0, '#c26a3a'], [.5, '#d98a4a'], [1, '#e6b070']], 1, 0) }), ART.tex(svg, kliff, 'fels', .4));
     for (let i = 0; i < 6; i++) P.append(sv('path', { d: `M${212 + cut + i * 6} ${230 - i * 18}L${420} ${222 - i * 22}`, stroke: '#a85a2a', 'stroke-width': .6, 'stroke-opacity': .5 }));
@@ -1984,8 +1988,13 @@ class Sylt {
     P.append(sv('path', { d: du, fill: '#d9c48a' }));
     for (let i = 0; i < 50; i++) { const x = 262 + cut + q() * 158, y = 104 + q() * 20; P.append(sv('path', { d: `M${x} ${y}l${-1 + q() * 2} -4`, stroke: '#7a9a4a', 'stroke-width': .7 })); }
     // Brandungslinie
-    P.append(sv('path', { d: `M${232 + cut} 100Q${190 + cut} 170 ${134 + cut} 250`, stroke: '#ffffff', 'stroke-width': k === 1 ? 6 : 3, 'stroke-opacity': .75, fill: 'none' }));
-    if (k === 1) { P.append(sv('path', { d: `M${210 + cut} 228l-10 -6l6 -10l8 4Z M${230 + cut} 172l-9 -2l2 -9l8 3Z`, fill: '#a85a2a' })); for (let i = 0; i < 14; i++) P.append(sv('circle', { cx: 220 + q() * 40, cy: 120 + q() * 110, r: 1 + q() * 3, fill: '#ffffff', 'fill-opacity': .7 })); }
+    if (k !== 1) P.append(sv('path', { d: `M${232 + cut} 100Q${190 + cut} 170 ${134 + cut} 250`, stroke: '#ffffff', 'stroke-width': 3, 'stroke-opacity': .75, fill: 'none' }));
+    else { // Sturmflut: Das Wasser steht bis über den Fuß des Kliffs, die Brandung schlägt an die Steilwand
+      const fuss = 'M272 100Q264 116 258 134Q256 142 251 148Q252 158 246 168Q248 178 242 188Q243 200 236 210Q237 222 230 232Q230 242 226 250';
+      P.append(sv('path', { d: fuss + 'H190V100Z', fill: ART.lin(svg, 'sylmeer1', [[0, '#4a5e70'], [1, '#2a4256']]) }), sv('path', { d: fuss, stroke: '#ffffff', 'stroke-width': 6, 'stroke-opacity': .85, 'stroke-linejoin': 'round', fill: 'none' }));
+      ['M232 118Q222 138 208 152', 'M206 168Q196 188 178 204', 'M196 214Q186 232 170 246'].forEach(d => P.append(sv('path', { d, stroke: '#ffffff', 'stroke-width': 3, 'stroke-opacity': .6, 'stroke-linecap': 'round', fill: 'none' })));
+    }
+    if (k === 1) { P.append(sv('path', { d: `M${210 + cut} 228l-10 -6l6 -10l8 4Z M${230 + cut} 172l-9 -2l2 -9l8 3Z`, fill: '#a85a2a' })); for (let i = 0; i < 26; i++) { const y = 116 + q() * 124; P.append(sv('circle', { cx: 264 - (y - 116) * .29 + q() * 22 - 8, cy: y, r: .8 + q() * 2.6, fill: '#ffffff', 'fill-opacity': .7 })); } }
     // Strandkörbe im Sommer
     if (k === 0) [[186, 208], [176, 226], [194, 236], [198, 216]].forEach(([x, y], i) => P.append(sv('rect', { x, y: y - 8, width: 7, height: 8, fill: '#f4f1ea' }), sv('path', { d: `M${x} ${y - 8}q3.5 -4 7 0`, fill: ['#2f6ab0', '#c2504a', '#2f8a4a', '#e8b23a'][i] })));
     // Sandvorspülung: Saugbagger vor der Küste, Rohrleitung, Fontäne aus Sand und Wasser, Raupe
@@ -2220,7 +2229,7 @@ const COURSE = [
       ui: Task.mc({ gate: sn('Salzgehalt'), gateMsg: 'Zuerst unter der Karte „Salzgehalt“ ansehen.', opts: [{ t: 'Viele Flüsse bringen Süßwasser, Salzwasser kommt kaum nach.', ok: 1 }, { t: 'In der Ostsee regnet es Salzwasser.', fb: 'Regen ist immer Süßwasser.' }, { t: 'Die Fische nehmen das Salz auf, darum bleibt wenig im Wasser.', fb: 'Fische verändern den Salzgehalt nicht.' }],
         ok: 'Die Ostsee ist Brackwasser: zwischen 0,3 und 1,8 Prozent Salz, von West nach Ost abnehmend. Die Nordsee hat rund 3,5 Prozent.' }) },
     { id: 'we1b', ref: 'Tidenhub', pts: 1, ein: 1,
-      q: 'Der Tidenhub ist der Unterschied zwischen dem Wasserstand bei Flut und bei Ebbe. Wie groß ist er, wenn das Wasser bei Flut 3 m höher steht als bei Ebbe?',
+      q: 'Bei Flut steigt das Wasser bis zum Hochwasser, bei Ebbe fällt es bis zum Niedrigwasser; der Höhenunterschied heißt Tidenhub. Wie groß ist er, wenn das Hochwasser 3 m höher steht als das Niedrigwasser?',
       scene: sc(MeerMap, { k: 2 }),
       ui: Task.num({ sym: 'Tidenhub', units: ['m'], answers: [{ v: 3, u: 'm' }],
         ok: 'An der Nordseeküste sind es meist 2 bis 4 m.' }) },
@@ -2316,7 +2325,7 @@ const COURSE = [
       hint: "Dafür spricht, was Hafen und Wirtschaft nützt; dagegen, was Fluss und Natur schadet.",
       q: 'Schaltet „Elbe“ ein. Für immer größere Schiffe wurde die Elbe vertieft. Was spricht dafür, was dagegen?',
       scene: sc(Hafen, {}),
-      ui: Task.classify({ cats: ['dafür', 'dagegen'], items: [{ t: 'Große Schiffe erreichen Hamburg voll beladen.', a: 0 }, { t: 'Arbeitsplätze im Hafen bleiben erhalten.', a: 0 }, { t: 'Waren für Süddeutschland kommen auf kurzem Weg an.', a: 0 }, { t: 'Die Strömung wird stärker, Ufer werden abgetragen.', a: 1 }, { t: 'Schlick muss ständig ausgebaggert werden.', a: 1 }, { t: 'Lebensräume im Fluss gehen verloren.', a: 1 }],
+      ui: Task.classify({ cats: ['dafür', 'dagegen'], items: [{ t: 'Große Schiffe können mit mehr Ladung nach Hamburg fahren.', a: 0 }, { t: 'Arbeitsplätze im Hafen bleiben erhalten.', a: 0 }, { t: 'Waren für Süddeutschland kommen auf kurzem Weg an.', a: 0 }, { t: 'Die Strömung wird stärker, Ufer werden abgetragen.', a: 1 }, { t: 'Schlick muss ständig ausgebaggert werden.', a: 1 }, { t: 'Lebensräume im Fluss gehen verloren.', a: 1 }],
         ok: 'Ein Nutzungskonflikt: Wirtschaft und Naturschutz wollen Verschiedenes vom selben Fluss.' }) }
   ]
 },
@@ -2377,7 +2386,7 @@ const COURSE = [
 },
 /* ---------------------------------------------------------------- 7 */
 {
-  title: 'Das Wattenmeer', sub: 'Station 7 · Weltnaturerbe über drei Grenzen', min: 6, acc: '#8a7a5e', acc2: '#f3efe6',
+  title: 'Das Wattenmeer', sub: 'Station 7 · Weltnaturerbe in drei Ländern', min: 6, acc: '#8a7a5e', acc2: '#f3efe6',
   steps: [
     { id: 'we7', ref: 'Weltnaturerbe', pts: 1, ein: 1,
       q: 'Weltnaturerbe ist ein Titel der UNESCO für Landschaften, die für die ganze Menschheit einzigartig sind. Was folgt daraus für das Wattenmeer?',
@@ -2397,7 +2406,7 @@ const COURSE = [
     { id: 'w7c', ref: 'Rücksicht', pts: 3,
       q: 'Ihr macht eine Wattwanderung im Nationalpark. Was ist richtig?',
       scene: sc(Watt, { fix: 1 }),
-      ui: Task.mc({ opts: [{ t: 'Mit einer Führung gehen und Abstand zu Vögeln und Seehunden halten.', ok: 1 }, { t: 'Allein bei Ebbe weit hinauslaufen, am besten bis zur nächsten Insel.', fb: 'Die Flut kommt schneller als man denkt, Priele füllen sich rasch. Das ist lebensgefährlich.' }, { t: 'Muscheln und Krebse als Andenken mitnehmen.', fb: 'Im Nationalpark bleibt alles, wo es ist.' }],
+      ui: Task.mc({ opts: [{ t: 'Mit einer Führung gehen und Abstand zu Vögeln und Seehunden halten.', ok: 1 }, { t: 'Allein bei Ebbe weit hinauslaufen, am besten bis zur nächsten Insel.', fb: 'Die Flut kommt schneller als man denkt, Priele füllen sich rasch. Das ist lebensgefährlich.' }, { t: 'Lebende Muscheln und Krebse als Andenken mitnehmen.', fb: 'Lebende Tiere bleiben im Watt. Im Nationalpark sind sie geschützt.' }],
         ok: 'So kann man das Watt erleben und es zugleich schützen. Genau das ist nachhaltiger Tourismus.' }) }
   ]
 }
@@ -2439,9 +2448,9 @@ const NOTES = {
     q: 'Theodor Storm (1817–1888), Die Stadt, letzte Strophe' },
   /* ---------- Naturraum-Werkstatt ---------- */
   n4c: { k: 'mathe', m: 'Mathematik 5 · Ganze Zahlen', t: 'Höhen über und unter dem Meeresspiegel',
-    x: 'Zugspitze: 2 962 m. Chiemsee: 518 m. Die tiefste Stelle Deutschlands liegt in Schleswig-Holstein bei −3 m, also 3 m unter dem Meeresspiegel.\nVon dort bis zum Gipfel der Zugspitze: 2 962 m − (−3 m) = 2 965 m.' },
+    x: 'Zugspitze: 2 962 m. Chiemsee: 518 m. Die tiefste Landstelle Deutschlands liegt in Schleswig-Holstein bei rund −4 m (genauer: −3,5 m), also etwa 4 m unter dem Meeresspiegel.\nVon dort bis zum Gipfel der Zugspitze: 2 962 m − (−4 m) = 2 966 m.' },
   n6a: { k: 'dichtung', t: 'Am grauen Strand',
-    i: 'Theodor Storm lebte in Husum an der Nordsee, mitten im Wattenmeer. So beginnt sein Gedicht über die Stadt:',
+    i: 'Theodor Storm lebte in Husum an der Nordsee, direkt am Wattenmeer. So beginnt sein Gedicht über die Stadt:',
     x: 'Am grauen Strand, am grauen Meer\nUnd seitab liegt die Stadt;\nDer Nebel drückt die Dächer schwer,\nUnd durch die Stille braust das Meer\nEintönig um die Stadt.',
     q: 'Theodor Storm (1817–1888), Die Stadt, erste Strophe' },
   /* ---------- Globus-Werkstatt ---------- */

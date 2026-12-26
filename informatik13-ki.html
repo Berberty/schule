@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2540,7 +2541,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3675,7 +3676,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3819,16 +3820,17 @@ const COURSE = [
           let d = ''; for (let w = 0.5; w <= 10.5; w += .1) d += (d ? 'L' : 'M') + X(w) + ' ' + Y(K(w)); s.append(sv('path', { d, class: 'bk b', fill: 'none', style: 'stroke-width:3' }));
           const ball = sv('circle', { r: 9, class: 'fill-y', style: 'transition:transform .6s' }); s.append(ball); const pos = w => { ball.style.transform = `translate(${X(w)}px, ${Y(K(w)) - 9}px)`; };
           const info = tx(s, 230, 40, '', 'y sm');
+          const sprung = zg(s); sprung.append(sv('circle', { cx: X(1.5), cy: Y(K(1.5)) - 9, r: 9, class: 'fill-y', style: 'opacity:.4' })); arrow(sprung, X(1.5) + 14, Y(K(1.5)) - 8.5, X(10.2) - 12, Y(K(10.2)) - 9.5, 'y', 8);
           zeigTeile(ctx, [
             { tu: () => { pos(1.5); info.textContent = 'Start: zufälliges Gewicht, hohe Kosten'; }, t: 'Die <b>Kostenfunktion</b> misst, wie falsch das Netz liegt, etwa die Summe der quadrierten Abweichungen von den richtigen Antworten.' },
-            { tu: () => { pos(3.5); info.textContent = 'Schritt bergab'; }, t: 'Man verändert w ein Stück in die Richtung, in der die Kosten sinken. Die Größe des Schritts heißt <b>Lernrate</b>.' },
+            { tu: () => { pos(3.5); info.textContent = 'Schritt bergab'; }, t: 'Man verändert w ein Stück in die Richtung, in der die Kosten sinken. Wie groß die Schritte ausfallen, steuert die <b>Lernrate</b>.' },
             { tu: () => { pos(5); info.textContent = 'weiter bergab'; }, t: 'Das wiederholt sich: Die Kosten werden kleiner.' },
             { tu: () => { pos(6); info.textContent = 'Minimum: kleinste Kosten'; }, t: 'Unten ist das Gewicht gefunden, bei dem das Netz am wenigsten falsch liegt.' },
-            { tu: () => { pos(10.2); info.textContent = 'Lernrate zu groß: übers Ziel hinaus'; }, t: 'Mit zu großer Lernrate springt man übers Tal hinweg, mit zu kleiner dauert es ewig.' },
+            { zeige: [sprung], tu: () => { ball.style.transition = 'none'; pos(1.5); ball.getBoundingClientRect(); ball.style.transition = 'transform .6s'; pos(10.2); info.textContent = 'Lernrate zu groß: übers Ziel hinaus'; }, t: 'Noch einmal vom Start: Mit zu großer Lernrate springt man übers Tal hinweg, mit zu kleiner dauert es ewig.' },
             { t: 'Ein echtes Netz hat viele Gewichte. Die <b>Backpropagation</b> berechnet von der Ausgabe rückwärts für jedes Gewicht, in welche Richtung es sich ändern muss, damit die Kosten sinken.' }],
             { reset: () => { pos(1.5); info.textContent = ''; } });
           return s; },
-        ui: Task.zeig({ ok: 'Lernen heißt: Kosten berechnen, mit Backpropagation die Richtung für jedes Gewicht bestimmen, Gewichte um die Lernrate anpassen, wiederholen.' })
+        ui: Task.zeig({ ok: 'Lernen heißt: Kosten berechnen, mit Backpropagation die Richtung für jedes Gewicht bestimmen, die Gewichte ein Stück in diese Richtung ändern, wiederholen. Die Lernrate steuert, wie groß die Schritte sind.' })
       },
       {
         id: 'c2', pts: 2,
@@ -3857,7 +3859,7 @@ const COURSE = [
       {
         id: 'k1', pts: 1, ein: 1,
         q: 'Im echten Leben: Ein Sportverein will für 60 Kinder zwei Trainingsgruppen nach Alter und Größe bilden. Niemand gibt vor, wer wohin gehört. Wie könnte man vorgehen?',
-        scene: ctx => { const s = board(ctx, 420, 120, 'Kinder nach Alter und Größe'); OB.punkte(s, KP.map(([x, y]) => [x, y]), { x: 120, y: 8, w: 180, h: 100, r: 6 }); return s; },
+        scene: ctx => { const s = board(ctx, 420, 130, 'Kinder nach Alter und Größe: Ältere sind meist größer'); OB.punkte(s, KP.map(([x, y]) => [10 - x, y]), { x: 120, y: 8, w: 180, h: 100, r: 6, ax: ['Alter', 'Größe'] }); return s; },
         ui: Task.mc({ opts: [{ t: 'Kinder dem näheren zweier Mittelpunkte zuordnen, diese anpassen, wiederholen.', ok: true }, { t: 'Die ersten 30 Kinder der Liste in die eine, den Rest in die andere Gruppe.', fb: 'Der Platz in der Liste sagt nichts über Alter und Größe.' }, { t: 'Das geht nur, wenn jemand die Gruppen vorgibt.', fb: 'Alter und Größe sind bekannt. Auch ohne Vorgabe lässt sich vergleichen, wer sich ähnlich ist.' }],
           ok: 'Genau das ist der k-Means-Algorithmus. Er braucht keine richtigen Antworten, nur die Daten und die Zahl k der Gruppen.' })
       },
@@ -3871,13 +3873,13 @@ const COURSE = [
           const ordne = () => KP.forEach(([x, y], i) => { const d = M.map(([a, b]) => (x - a) ** 2 + (y - b) ** 2); W.faerbe(i, d[0] <= d[1] ? 0 : 1); });
           const mitte = () => { const S = [[0, 0, 0], [0, 0, 0]]; KP.forEach(([x, y], i) => { const k = W.D[i].getAttribute('fill') === W.F[0] ? 0 : 1; S[k][0] += x; S[k][1] += y; S[k][2]++; }); setz(S.map(([a, b, n]) => [a / n, b / n])); };
           zeigTeile(ctx, [
-            { tu: () => setz([[4, 4], [5, 3]]), t: 'Start: zwei Mittelpunkte an beliebigen Stellen, hier zufällig nah beieinander.' },
+            { tu: () => setz([[5.5, 3], [6, 1]]), t: 'Start: zwei Mittelpunkte an beliebigen Stellen, hier zufällig nah beieinander.' },
             { tu: ordne, t: '<b>Zuordnen</b>: Jeder Punkt kommt zum nächsten Mittelpunkt und bekommt dessen Farbe.' },
             { tu: mitte, t: '<b>Verschieben</b>: Jeder Mittelpunkt wandert in den Schwerpunkt seiner Punkte.' },
             { tu: ordne, t: 'Wieder zuordnen. Einige Punkte wechseln die Gruppe.' },
             { tu: mitte, t: 'Wieder verschieben.' },
             { tu: ordne, t: 'Ändert sich nichts mehr, ist der Algorithmus fertig: zwei Gruppen, ohne dass jemand sie vorgegeben hat.' }],
-            { reset: () => { setz([[4, 4], [5, 3]]); KP.forEach((_, i) => W.D[i].setAttribute('fill', W.F[4])); } });
+            { reset: () => { setz([[5.5, 3], [6, 1]]); KP.forEach((_, i) => W.D[i].setAttribute('fill', W.F[4])); } });
           return s; },
         ui: Task.zeig({ ok: 'k-Means: k Mittelpunkte wählen, dann abwechselnd zuordnen und verschieben, bis sich nichts mehr ändert.' })
       },
@@ -3901,14 +3903,14 @@ const COURSE = [
       },
       {
         id: 'k3', pts: 2,
-        q: 'Die Werte 2, 4, 10, 12 werden mit k = 2 gruppiert. Die Mittelpunkte beginnen bei 2 und 4. Wo liegt Mittelpunkt 1 nach der ersten Runde?',
+        q: 'Die Werte 2, 4, 10, 12 werden mit k = 2 gruppiert. Die Mittelpunkte beginnen bei z₀ = 2 und z₁ = 4. Wo liegt z₁ nach der ersten Runde?',
         scene: ctx => { const s = board(ctx, 420, 70, 'Zahlenstrahl'); line(s, 20, 36, 400, 36, 'w', 2); [2, 4, 10, 12].forEach(v => { s.append(sv('circle', { cx: 20 + v * 28, cy: 36, r: 7, class: 'fill-w' })); tx(s, 20 + v * 28, 62, String(v), 'sm'); }); return s; },
-        ui: Task.num({ v: 26 / 3, sym: 'z₁', nopm: true, ph: '?', tol: 0.05, ok: '2 gehört zu Mittelpunkt 0. 4, 10, 12 liegen näher an 4: (4 + 10 + 12) / 3 ≈ 8,67. In Runde 2 wechselt die 4 dann zu Gruppe 0.' })
+        ui: Task.num({ v: 26 / 3, sym: 'z₁', nopm: true, ph: '?', tol: 0.05, ok: '2 gehört zu z₀. 4, 10, 12 liegen näher an z₁ = 4: (4 + 10 + 12) / 3 ≈ 8,67. In Runde 2 wechselt die 4 dann zur Gruppe von z₀.' })
       },
       {
         id: 'k4', pts: 2,
         q: 'Was passiert bei k-Means, wenn k so groß gewählt wird wie die Zahl der Punkte?',
-        scene: ctx => { const s = board(ctx, 420, 120, 'k = 10 bei zehn Punkten'); OB.punkte(s, KP.map(([x, y], i) => [x, y, i % 4]), { x: 120, y: 8, w: 180, h: 100, r: 6 }); return s; },
+        scene: ctx => { const s = board(ctx, 420, 120, 'Zehn Punkte, k = 10'); OB.punkte(s, KP, { x: 120, y: 8, w: 180, h: 100, r: 6 }); return s; },
         ui: Task.mc({ opts: [{ t: 'Jeder Punkt bildet eine eigene Gruppe.', ok: true }, { t: 'Man erhält die bestmögliche Gruppierung.', fb: 'Gruppen sollen Ähnliches zusammenfassen. Wie viele Punkte hätte jede Gruppe?' }, { t: 'Der Algorithmus rechnet endlos weiter.', fb: 'Er wird sogar schnell fertig: Jeder Mittelpunkt sitzt schon auf seinem Punkt.' }],
           ok: 'k ist ein Hyperparameter. Zu klein fasst Verschiedenes zusammen, zu groß zerlegt zusammengehörige Gruppen. Man probiert mehrere k und vergleicht.' })
       }]

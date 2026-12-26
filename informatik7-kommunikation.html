@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2537,7 +2538,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3975,7 +3976,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -4178,7 +4179,7 @@ const COURSE = [
             { zeige: [M[2]], t: 'Ein Hobby allein führt niemanden zu dir: unbedenklich.' },
             { zeige: [M[3]], t: 'Der Name der Schule verrät, wo man dich an jedem Schultag findet: lieber nicht.' }]);
           return s; },
-        ui: Task.zeig({ ok: 'Die Prüffrage lautet: <b>Führe diese Angabe zu mir</b>, allein oder zusammen mit anderen? Dann behalte ich sie für mich.' })
+        ui: Task.zeig({ ok: 'Die Prüffrage lautet: <b>Führt diese Angabe zu mir</b>, allein oder zusammen mit anderen? Dann behalte ich sie für mich.' })
       },
       {
         id: 'k7', pts: 2,
@@ -4198,7 +4199,7 @@ const COURSE = [
         q: '„Du hast ein Handy gewonnen! Klicke hier und gib deine Adresse ein.“ Was tust du?',
         scene: ctx => { const s = board(ctx, 420, 120, 'Verdächtige Nachricht mit Gewinnversprechen'); ctx.s = s; box(s, 60, 14, 300, 92, 'tile on', 10); tx(s, 210, 48, 'GEWONNEN!', 'y big'); box(s, 150, 64, 120, 28, 'fill-r', 14); tx(s, 210, 83, 'Hier klicken', 'ink sm'); return s; },
         ui: Task.mc({ opts: [{ t: 'Nicht klicken und die Nachricht löschen.', ok: true }, { t: 'Klicken, aber nur den Vornamen eingeben.', fb: 'Schon der Klick kann schaden. Hast du überhaupt an einem Gewinnspiel teilgenommen?' }, { t: 'An Freunde weiterleiten, damit sie auch gewinnen.', fb: 'Dann tappen sie in dieselbe Falle.' }],
-          ok: 'Wer nichts verlost hat, kann auch nichts verschenken. Solche Nachrichten wollen Daten oder Geld.' }),
+          ok: 'Wer an keinem Gewinnspiel teilgenommen hat, kann auch nichts gewonnen haben. Solche Nachrichten wollen Daten oder Geld.' }),
         done: ctx => { const s = ctx.s, g = sv('g', { class: 'kmpop' }); line(g, 150, 64, 270, 92, 'w', 5); line(g, 270, 64, 150, 92, 'w', 5); s.append(g); gxLater(ctx, () => kmCheck(s, 360, 18), 700); }
       },
       {
@@ -4212,7 +4213,7 @@ const COURSE = [
           const W = [warn(30, 24, 'unbekannt'), warn(66, 24, 'zu schön'), warn(96, 24, 'Zeitdruck'), warn(134, 36, 'will Daten')];
           zeigTeile(ctx, [
             { zeige: [W[0]], t: 'Den Absender kennst du nicht, und die Adresse gehört zu keiner Firma, die du kennst.' },
-            { zeige: [W[1]], t: 'Du hast an keinem Gewinnspiel teilgenommen. Wer nichts verlost hat, verschenkt auch nichts.' },
+            { zeige: [W[1]], t: 'Du hast an keinem Gewinnspiel teilgenommen. Dann kannst du auch nichts gewonnen haben.' },
             { zeige: [W[2]], t: '„Nur noch heute“ soll dich hetzen, damit du nicht nachdenkst.' },
             { zeige: [W[3]], t: 'Am Ende geht es um deine Daten. Genau die will der Absender haben.' }]);
           return s; },

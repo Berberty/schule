@@ -719,9 +719,12 @@ class Plot {
     }
     if (a <= 0 && b >= 0 && c <= 0 && d >= 0 && !o.noTicks) g.append(sv('text', { class: 'tk', x: X0 - 5, y: Y0 + 14, 'text-anchor': 'end', text: '0' }));
     const xr = this.L + this.Wd + 8, yt = this.Tp - 8;
-    g.append(sv('line', { class: 'ax', x1: this.L - 4, y1: Y0, x2: xr, y2: Y0 }), sv('path', { class: 'ah', d: `M${xr + 6} ${Y0}l-9 -4.5v9z` }));
-    g.append(sv('line', { class: 'ax', x1: X0, y1: this.Tp + this.Ht + 4, x2: X0, y2: yt }), sv('path', { class: 'ah', d: `M${X0} ${yt - 6}l-4.5 9h9z` }));
-    g.append(sv('text', { class: 'axn', x: xr + 2, y: Y0 - 8, 'text-anchor': 'end', text: o.names[0] }), sv('text', { class: 'axn', x: X0 + 8, y: yt + 4, text: o.names[1] }));
+    /* Lupe: eine Achse nur zeigen, wenn sie wirklich im Ausschnitt liegt, sonst ein Rahmen; unten steht der x-Bereich */
+    const mitX = !o.lupe || (c <= 0 && d >= 0), mitY = !o.lupe || (a <= 0 && b >= 0);
+    if (!mitX || !mitY) g.append(sv('rect', { class: 'ax', x: this.L, y: this.Tp, width: this.Wd, height: this.Ht }));
+    if (o.lupe) [[a, this.L, 'start'], [b, this.L + this.Wd, 'end']].forEach(([v, x, an]) => g.append(sv('text', { class: 'tk', x, y: this.Tp + this.Ht + 17, 'text-anchor': an, text: `x ${near(v, 0.001) ? '=' : '≈'} ${dn(v, 3)}` })));
+    if (mitX) g.append(sv('line', { class: 'ax', x1: this.L - 4, y1: Y0, x2: xr, y2: Y0 }), sv('path', { class: 'ah', d: `M${xr + 6} ${Y0}l-9 -4.5v9z` }), sv('text', { class: 'axn', x: xr + 2, y: Y0 - 8, 'text-anchor': 'end', text: o.names[0] }));
+    if (mitY) g.append(sv('line', { class: 'ax', x1: X0, y1: this.Tp + this.Ht + 4, x2: X0, y2: yt }), sv('path', { class: 'ah', d: `M${X0} ${yt - 6}l-4.5 9h9z` }), sv('text', { class: 'axn', x: X0 + 8, y: yt + 4, text: o.names[1] }));
   }
   /* Funktionsgraph; Polstellen werden nicht verbunden */
   pathOf(f, o = {}) {
@@ -1724,7 +1727,7 @@ const COURSE = [
     steps: [
       {
         id: 'w1', pts: 2,
-        info: `Der <b>Zählergrad</b> ist die höchste Potenz von ${M('x')} im Zähler, der <b>Nennergrad</b> die höchste im Nenner.`, infoT: 'Begriffe',
+        info: `Der <b>Zählergrad</b> ist die höchste Hochzahl von ${M('x')} im Zähler, der <b>Nennergrad</b> die höchste im Nenner.`, infoT: 'Begriffe',
         q: `${Q('f(x) = ', ['x + 1', 'x² − 4'])} hat Zählergrad 1 und Nennergrad 2. Welcher Grenzwert gilt für ${M('x → +∞')}?`,
         scene: ctx => { const p = graph(ctx, x => (x + 1) / (x * x - 4), { x: [-6, 6], y: [-3, 3], poles: [-2, 2], vas: [-2, 2], h: 240 }); table(ctx, [10, 100, 1000], x => (x + 1) / (x * x - 4), { d: 6 }); return p; },
         ui: Task.mc({
@@ -2181,7 +2184,7 @@ const COURSE = [
           const draw = k => {
             const w = 3 / Math.pow(2, k); host.innerHTML = '';
             const s = w / 3;
-            p = new Plot(host, { x: [1 - w, 1 + w], y: [0.5 - 0.75 * w, 0.5 + 0.75 * w], step: [s, s], noTicks: true, h: 300, label: 'Ausschnitt um den Punkt P' });
+            p = new Plot(host, { x: [1 - w, 1 + w], y: [0.5 - 0.75 * w, 0.5 + 0.75 * w], step: [s, s], noTicks: true, lupe: true, h: 300, label: 'Ausschnitt um den Punkt P' });
             p.curve(f); p.pt(1, 0.5, 'pt w');
             if (ctx.over || ctx.showT) p.line(1, 1, 0.5, 'ln b dash');
             ctx.scene = p;
@@ -2569,7 +2572,7 @@ const COURSE = [
         q: 'Unter welchem Winkel steigt eine Straße mit 12 % Steigung an? Runde auf eine Nachkommastelle.',
         scene: roadScene,
         done: ctx => { if (ctx.roadLab) ctx.roadLab.textContent = 'α ≈ 6,8°'; },
-        ui: Task.num({ sym: M('α'), v: Math.atan(0.12) * 180 / Math.PI, tol: 0.06, post: '°', ph: 'Grad', ok: `${M('tan α = 0,12')} ⟹ ${M('α ≈ 6,8°')}. Steile 12 % sind also weniger als 7°.` })
+        ui: Task.num({ sym: M('α'), v: Math.atan(0.12) * 180 / Math.PI, tol: 0.045, post: '°', ph: 'Grad', diag: v => Math.abs(v - 6.89) < 0.03 ? 'Rechne mit dem Tangens, nicht mit dem Sinus. Runde erst am Schluss.' : null, ok: `${M('tan α = 0,12')} ⟹ ${M('α ≈ 6,8°')}. Steile 12 % sind also weniger als 7°.` })
       },
       {
         id: 'x3', pts: 2,
@@ -2579,15 +2582,15 @@ const COURSE = [
       },
       {
         id: 'x4', pts: 2,
-        q: `Und welchen Steigungswinkel hat die Tangente an der Stelle ${M('x = -0,5')}? Sie hat dort die Steigung ${M('f′(−0,5) = −1')}.`,
+        q: `Und welchen Steigungswinkel ${M('α')} mit ${M('−90° < α < 90°')} hat die Tangente an der Stelle ${M('x = -0,5')}? Sie hat dort die Steigung ${M('f′(−0,5) = −1')}.`,
         scene: ctx => { const p = graph(ctx, x => x * x, { x: [-3, 2], y: [-2, 6] }); p.line(-1, -0.5, 0.25, 'ln b'); p.pt(-0.5, 0.25, 'pt w'); return p; },
         ui: Task.mc({
           opts: [
             { t: M('α = -45°'), ok: 1 },
-            { t: M('α = 45°'), fb: 'Die Tangente fällt. Der Winkel wird dann negativ angegeben.' },
-            { t: M('α = 135°'), fb: 'Üblich sind Steigungswinkel zwischen −90° und 90°.' },
+            { t: M('α = 45°'), fb: 'Die Tangente fällt. Zwischen −90° und 90° ist ihr Steigungswinkel also negativ.' },
+            { t: M('α = 135°'), fb: `${M('tan 135° = −1')} stimmt. Gesucht ist hier aber der Winkel zwischen −90° und 90°.` },
             { t: M('α = -1°'), fb: `${M('−1')} ist die Steigung, nicht der Winkel.` }],
-          ok: `${M('tan α = -1')} ⟹ ${M('α = -45°')}. Fallende Tangenten haben negative Steigungswinkel.`
+          ok: `${M('tan α = -1')} ⟹ ${M('α = -45°')}. Zwischen −90° und 90° haben fallende Tangenten negative Steigungswinkel.`
         })
       }]
   },

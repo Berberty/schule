@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2537,7 +2538,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -2778,12 +2779,18 @@ function pyStepper(ctx, src, w, o = {}) {
   const g = robotGrid(ctx, Object.assign({ u: 38, quiet: true }, w)); ctx.grid = g;
   const p = code(ctx, src.split('\n'), { lh: o.lh || 20, fs: o.fs || 13.5, label: PRGL }); ctx.code = p;
   const r = pyRobot(src, w), ev = r.ev.slice(), T = [];
-  r.r.steps.forEach(st => { if (st.err) return; const e = []; while (ev.length && ev[0].line === st.line) e.push(ev.shift()); T.push({ line: st.line, loop: st.loop, check: st.check, ev: e }); });
+  /* Je Schritt höchstens eine Bewegung: Läuft dieselbe Zeile mehrmals, fährt der Roboter bei jedem Mal ein Feld.
+     Der Aufruf eines eigenen Befehls (ruf) wird vor den Zeilen gezeigt, die er ausführt. */
+  r.r.steps.forEach(st => { if (st.err) return; const e = []; while (ev.length && ev[0].line === st.line) { e.push(ev.shift()); if (e[e.length - 1].a !== 'C') break; }
+    const t = { line: st.line, loop: st.loop, check: st.check, ev: e, tief: st.depth }; let i = T.length; if (!t.loop && t.check == null) while (i && T[i - 1].tief > t.tief) i--;
+    if (i < T.length) { t.ruf = true; T.slice(i).forEach(q => { q.tief = t.tief; }); T.splice(i, 0, t); } else T.push(t); });
   const info = el('div', { class: 'zg-info', role: 'status' }); ctx.sceneEl.append(info);
   let k = 0, n = 0;
   const say = t => { const e = t.ev.find(x => x.a !== 'C'), c = t.ev.find(x => x.a === 'C');
-    if (o.say) { const x = o.say(t, n); if (x) return x; }
     const zl = (src.split('\n')[t.line] || '').trim();
+    if (t.ruf) return `Aufruf: Jetzt laufen die Zeilen von ${zl.replace(/;$/, '')}.`;
+    if (o.say && !/^for\b/.test(zl)) { const x = o.say(t, n); if (x) return x; }
+    if (/^(\}\s*)?else\b(?!\s+if\b)/.test(zl)) return 'Die Bedingung war falsch, also läuft jetzt der else-Teil.';
     if (t.loop) return JAVA ? (/^for\s*\(.*:/.test(zl) ? `Durchlauf ${t.loop}` : t.loop) + ': Die Zeilen zwischen { und } kommen jetzt dran.' : `Durchlauf ${t.loop}: Die eingerückten Zeilen kommen jetzt dran.`;
     if (JAVA && t.check === false && /^for\b/.test(zl)) return 'Die Bedingung im for-Kopf ist falsch: Die Wiederholung endet.';
     if (t.check != null) return `${c ? c.badge[0].toUpperCase() + c.badge.slice(1) : 'Bedingung geprüft'}: Die Bedingung ist ${t.check ? 'wahr' : 'falsch'}.`;
@@ -3474,13 +3481,24 @@ const PY = (() => {
           if (J && e.f.k === 'attr' && e.f.o.k !== 'jsuper') { const o = ev(e.f.o, env, line), a = e.args.map(x => ev(x, env, line));
             if (o instanceof PyObj) { const f = o.cls.find(e.f.a, a.length) || o.cls.find(e.f.a); if (!f) throw new PyErr(e.f.a in o.a ? `${e.f.a} ist ein Attribut, keine Methode` : `Ein ${o.cls.name}-Objekt hat keine Methode „${e.f.a}“`, line); return invoke(f.f, [o, ...a], line); }
             return jattr(o, e.f.a, line, a); }
-          if (J && e.f.k === 'name' && !(e.f.v in env) && !(e.f.v in G) && !(e.f.v in B) && !(env.this instanceof PyObj && env.this.cls.find(e.f.v)) && !(env.__cls__ && env.__cls__.find(e.f.v))) {
-            const lc = Object.keys(B).concat(Object.keys(G)).find(k => k.toLowerCase() === e.f.v.toLowerCase());
-            throw new PyErr(lc ? `Die Methode „${e.f.v}“ gibt es nicht. Java unterscheidet Groß- und Kleinschreibung: gemeint ist wohl ${lc}()` : `Die Methode „${e.f.v}“ gibt es nicht`, line); }
+          if (J && e.f.k === 'name' && !(e.f.v in env) && !(e.f.v in G) && !(e.f.v in B) && !(env.this instanceof PyObj && env.this.cls.find(e.f.v)) && !(env.__cls__ && env.__cls__.find(e.f.v))) throw ohneMethode(e.f.v, line);
           const f = ev(e.f, env, line), a = e.args.map(x => ev(x, env, line));
           if (J && f instanceof PyClass) throw new PyErr(`Ein Objekt entsteht mit new ${f.name}(…)`, line);
           return call(f, a, line); }
       }
+    }
+    function ohneMethode(name, line) {
+      const lc = Object.keys(B).concat(Object.keys(G)).find(k => k.toLowerCase() === name.toLowerCase());
+      return new PyErr(lc ? `Die Methode „${name}“ gibt es nicht. Java unterscheidet Groß- und Kleinschreibung: gemeint ist wohl ${lc}()` : `Die Methode „${name}“ gibt es nicht`, line);
+    }
+    /* Java prüft vor dem Start, ob es jede aufgerufene Methode gibt */
+    function pruefeAufrufe(x, line) {
+      if (Array.isArray(x)) { x.forEach(q => pruefeAufrufe(q, line)); return; }
+      if (!x || typeof x !== 'object') return;
+      if (typeof x.line === 'number') line = x.line;
+      if (x.k === 'if') { x.br.forEach(([c, b, ln]) => { pruefeAufrufe(c, ln); pruefeAufrufe(b, ln); }); pruefeAufrufe(x.el, x.elLine); return; }
+      if (x.k === 'call' && x.f.k === 'name' && x.f.v !== 'super' && x.f.v !== 'this' && !(x.f.v in B) && !(x.f.v in G) && !Object.values(G).some(c => c instanceof PyClass && c.find(x.f.v))) throw ohneMethode(x.f.v, line);
+      Object.values(x).forEach(q => pruefeAufrufe(q, line));
     }
     function makeObj(c, a, line) {
       const o = new PyObj(c); objs.push(o);
@@ -3553,7 +3571,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3583,6 +3601,7 @@ const PY = (() => {
         prog.filter(s => s.k === 'jdef').forEach(s => { const f = new PyFn(s, null); if (G[s.name] instanceof PyFn) { const g = G[s.name]; g.over = g.over || [g]; g.over.push(f); } else G[s.name] = f; });
         /* int a = f(…) mit einer void-Methode f lehnt Java schon beim Übersetzen ab: Das Programm startet nicht */
         prog.forEach(s => { const f = (s.k === 'decl' || (s.k === 'set' && s.op === '=')) && s.e && s.e.k === 'call' && s.e.f.k === 'name' ? G[s.e.f.v] : null; if (f instanceof PyFn && !f.over && f.node.ret === 'void') throw new PyErr(`${f.node.name} ist void und liefert keinen Wert`, s.line); });
+        pruefeAufrufe(prog);
         exec(prog.filter(s => s.k !== 'jclass' && s.k !== 'jdef'), G);
         let main = G.main instanceof PyFn ? G.main : null;
         if (!main) for (const c of Object.values(G)) if (c instanceof PyClass && c.m.main && c.m.main.node.stat) { main = c.m.main; break; }
@@ -3661,10 +3680,10 @@ const COURSE = [
       },
       {
         id: 'a4', pts: 2,
-        q: `Führe das Programm aus. Warum hält ${SPRN} in Zeile 2 an?`,
+        q: PJ('Führe das Programm aus. Warum hält Python in Zeile 2 an?', 'Führe das Programm aus. Warum meldet Java in Zeile 2 einen Fehler?'),
         scene: ctx => pyRobotShow(ctx, P('schritt()', 'Schritt()', 'schritt()'), { cols: 5, rows: 1, start: [0, 0, 0] }),
         ui: Task.mc({ opts: [{ t: SPRN + ' unterscheidet Groß- und Kleinschreibung. Schritt gibt es nicht.', ok: true }, { t: 'Der Roboter darf nur einen Schritt auf einmal machen.', fb: 'Mehrere Schritte sind erlaubt. Vergleiche die Schreibweise der Zeilen.' }, { t: 'Vor dem Wort fehlt ein Leerzeichen.', fb: 'Leerzeichen vor dem Wort wären eher ein Fehler. Vergleiche die Schreibweise der Zeilen.' }],
-          ok: 'Für ' + SPRN + ' sind schritt und Schritt zwei verschiedene Namen. Die Fehlermeldung nennt die Zeile, das hilft beim Suchen.' })
+          ok: 'Für ' + SPRN + ' sind schritt und Schritt zwei verschiedene Namen. ' + PJ('Die Fehlermeldung nennt die Zeile, das hilft beim Suchen.', 'Java prüft das ganze Programm, bevor es startet, und nennt die Zeile mit dem Fehler.') })
       }
     ]
   },
@@ -3694,7 +3713,7 @@ const COURSE = [
           { t: CODE('for i in range(4):') + '<br>' + CODE('&nbsp;&nbsp;&nbsp;&nbsp;schritt()') + '<br>' + CODE('&nbsp;&nbsp;&nbsp;&nbsp;schritt()') + '<br>' + CODE('links()') }],
           [{ t: CODEL('for (int i = 0; i < 4; i++) {', '    schritt();', '    schritt();', '    links();', '}'), ok: true },
           { t: CODEL('for (int i = 0; i < 4; i++) {', '    schritt();', '    schritt();', '}', 'links();') }]),
-          ok: PJ('Nur wenn links() eingerückt ist, gehört die Drehung zur Wiederholung.', 'Nur wenn links(); vor der schließenden Klammer } steht, gehört die Drehung zur Wiederholung.') + ' Beim zweiten Programm fährt er acht Felder geradeaus und stößt an die Wand.' }),
+          ok: PJ('Nur wenn links() eingerückt ist, gehört die Drehung zur Wiederholung.', 'Nur wenn links(); vor der schließenden Klammer } steht, gehört die Drehung zur Wiederholung.') + ' Beim anderen Programm soll er acht Felder geradeaus fahren, stößt aber schon nach drei Feldern an die Wand.' }),
         done: ctx => ctx.grid.playEv(pyRobot(P('for i in range(4):', '    schritt()', '    schritt()', '    links()'), ctx.grid.world))
       },
       {

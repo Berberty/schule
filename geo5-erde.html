@@ -2050,6 +2050,9 @@ class Layers {
     const half = r => `M${cx} ${cy - r}A${r} ${r} 0 0 1 ${cx} ${cy + r}Z`;
     svg.append(earth(svg, cx, cy, R, 'sc'));
     const rs = [R, R - 7, 57, 20], cs = [['#a88466', '#6b4a32'], ['#ff8a4a', '#a8301e'], ['#ffd06a', '#e87a20'], ['#fffbe0', '#ffd84a']];
+    // jede Schale als Ring, damit beim Antippen nur sie selbst hervortritt; dahinter dunkler Grund
+    const ring = i => { const a = rs[i], b = rs[i + 1]; return b ? `M${cx} ${cy - a}A${a} ${a} 0 0 1 ${cx} ${cy + a}V${cy + b}A${b} ${b} 0 0 0 ${cx} ${cy - b}Z` : half(a); };
+    svg.append(sv('path', { d: half(R), fill: '#1c1420' }));
     // Struktur der Schalen: Gestein, langsam fließender Mantel, wirbelndes flüssiges Metall, glühender fester Kern
     const tex = (q, f, o, seed, mat) => { const fid = ART.id(svg, 'tx' + q); ART.defs(svg, sv('filter', { id: fid, x: 0, y: 0, width: 1, height: 1, 'color-interpolation-filters': 'sRGB' }, sv('feTurbulence', { type: 'fractalNoise', baseFrequency: f, numOctaves: o, seed }), sv('feColorMatrix', { values: mat }))); return fid; };
     const TX = [tex(0, '.09 .35', 4, 5, '0 0 0 0 .2  0 0 0 0 .12  0 0 0 0 .06  2.4 0 0 0 -1.05'),
@@ -2057,10 +2060,10 @@ class Layers {
       tex(2, '.03 .03', 5, 2, '0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .6  2.8 0 0 0 -1.35'),
       tex(3, '.05', 3, 9, '0 0 0 0 1  0 0 0 0 1  0 0 0 0 .85  1.6 0 0 0 -.7')];
     this.G = rs.map((r, i) => {
-      const g = sv('g'), cid = ART.id(svg, 'hc' + i); ART.defs(svg, sv('clipPath', { id: cid }, sv('path', { d: half(r) })));
-      g.append(sv('path', { d: half(r), fill: ART.rad(svg, 'sch' + i, [[0, cs[i][0]], [1, cs[i][1]]], 0, .5, 1) }));
+      const g = sv('g'), cid = ART.id(svg, 'hc' + i); ART.defs(svg, sv('clipPath', { id: cid }, sv('path', { d: ring(i) })));
+      g.append(sv('path', { d: ring(i), fill: ART.rad(svg, 'sch' + i, [[0, cs[i][0]], [1, cs[i][1]]], 0, .5, 1) }));
       g.append(sv('g', { 'clip-path': `url(#${cid})` }, sv('rect', { x: cx, y: cy - r, width: r, height: 2 * r, filter: `url(#${TX[i]})`, opacity: [.9, .55, .5, .6][i] })));
-      g.append(sv('path', { d: half(r), fill: 'none', stroke: '#2a140a', 'stroke-width': .9 }));
+      g.append(sv('path', { d: ring(i), fill: 'none', stroke: '#2a140a', 'stroke-width': .9 }));
       svg.append(g); return g; });
     this.G[3].append(sv('circle', { cx, cy, r: 26, fill: ART.rad(svg, 'gluehen', [[0, '#fff6c0', .6], [1, '#fff6c0', 0]]) }));
     svg.append(tlab(cx, cy + R + 16, 'Kruste dicker gezeichnet, als sie ist', 'gsm'));
@@ -2368,18 +2371,31 @@ class Scale {
     [60, 300].forEach(x => M.append(sv('circle', { cx: x, cy: 114, r: 3.6, fill: '#d6127e', stroke: '#fff', 'stroke-width': 1.4 })));
     M.append(ART.mapLabel(56, 131, 'Schule', { s: 10 }), ART.mapLabel(300, 131, 'Bahnhof', { s: 10 }), ART.mapLabel(60, 28, 'Hochholz', { s: 9.5, i: 1, w: 600, c: '#2f5a24', halo: '#c3dda6' }), ART.mapLabel(372, 30, 'Kapellenberg', { s: 9, i: 1, w: 600, c: '#7a5530' }));
     M.append(sv('path', { d: 'M296 38l-3 4.4h6z', fill: '#1d2433' }), ART.mapLabel(296, 51, '642', { s: 8, w: 700, c: '#5a3a1a' }));
+    // Derselbe Ort im Maßstab 1 : 100 000: viermal kleiner, weniger Einzelheiten, größerer Ausschnitt
+    const M2 = sv('g', { style: 'display:none' }), ln = (d, c, w, o = {}) => M2.append(sv('path', { d, fill: 'none', stroke: c, 'stroke-width': w, ...o })); M.append(M2);
+    M2.append(sv('rect', { x: 16, y: 12, width: 388, height: 124, fill: '#f1f0e2' }));
+    ['M49 81.5C54 78 60 78 63.5 77C69 74 72 73 76 70C84 60 80 42 62 38C44 34 28 42 26 56C24 72 36 85 49 81.5Z', 'M123 66.5C125 70 128 70 131 73.5C134 79 141 79 146 82C158 84 176 78 180 64C184 48 168 36 150 38C132 40 122 52 123 66.5Z', blob(268, 32, 40, 12, 3, .12), blob(368, 98, 26, 10, 2, .14, 1)].forEach(d => M2.append(sv('path', { d, fill: '#b9d6a2', stroke: '#6f9f5a', 'stroke-width': .8 })));
+    [1, .68, .36].forEach(k => ln(blob(119.5, 74.5, 15.5 * k, 7.5 * k, 3, .1), '#b4824e', .6));
+    ln('M16 120C50 112 70 126 104 123S170 130 210 121S290 108 330 115S380 128 404 123', '#3d8fd0', 3); ln('M104 76.5C110 78 111 82 114 87S121 92 124 96S136 112 138 124', '#3d8fd0', 1.3);
+    M2.append(sv('path', { d: blob(93.5, 75, 11, 5, 2, .12, 1.1), fill: '#8ccbf0', stroke: '#2f7fc0', 'stroke-width': .8 }));
+    ['M50.5 80C56.5 78.5 65.5 79 76 81C78.5 86 77.5 92.5 74 96.5H50.5Z', blob(214, 53, 16, 8, 3, .14), blob(290, 91, 14, 7, 3, .14, 2)].forEach(d => M2.append(sv('path', { d, fill: '#e2a692', stroke: '#a8604c', 'stroke-width': .7 })));
+    [['M206 54C232 60 262 74 290 90', '#8a8f9c', 2.6, '#fff', 1.6], ['M16 91C28 89 40 88.5 49 88.5C60 87 72 88 82.5 88S108 86 120 86.5S140 87.5 146 87C172 84 180 60 206 54S262 60 300 54S370 34 404 30', '#6e5536', 3.4, '#f5cf5a', 2.2]].forEach(([d, a, w, b, v]) => { ln(d, a, w); ln(d, b, v); });
+    ln('M64 136C66 120 74 104 91 97.5C101 94 109 92.5 120 92S138 91 146 90C190 86 230 94 270 92S350 70 404 78', '#2a2f3a', 1.8);
+    ln('M60 92H120', '#fff', 3.4, { 'stroke-opacity': .75 }); ln('M60 92H120', '#d6127e', 2, { 'stroke-dasharray': '5 3.5' });
+    [60, 120].forEach(x => M2.append(sv('circle', { cx: x, cy: 92, r: 3.2, fill: '#d6127e', stroke: '#fff', 'stroke-width': 1.2 })));
+    M2.append(ART.mapLabel(60, 74, 'Kirchberg', { s: 10 }), ART.mapLabel(56, 108, 'Schule', { s: 9 }), ART.mapLabel(122, 108, 'Bahnhof', { s: 9 }), ART.mapLabel(214, 41, 'Altdorf', { s: 10 }), ART.mapLabel(290, 108, 'Moosbach', { s: 10 }), ART.mapLabel(54, 55, 'Hochholz', { s: 8.5, i: 1, w: 600, c: '#2f5a24', halo: '#c3dda6' }));
     // Nordpfeil
     M.append(sv('circle', { cx: 388, cy: 54, r: 10, fill: '#f4f1e3', stroke: '#1d2433', 'stroke-width': .9 }), sv('path', { d: 'M388 46L392 58L388 55.5L384 58Z', fill: '#1d2433' }), sv('path', { d: 'M388 46V55.5L384 58Z', fill: '#7a8090' }), sv('text', { x: 388, y: 70, 'text-anchor': 'middle', style: 'font:700 7.5px var(--f-body);fill:#1d2433;paint-order:stroke;stroke:#f4f1e3;stroke-width:2.5px', html: 'N' }));
     // Kartenrahmen mit Gitterteilung
     svg.append(sv('rect', { x: 16, y: 12, width: 388, height: 124, fill: 'none', stroke: '#1d2433', 'stroke-width': 1.8 }), sv('rect', { x: 19, y: 15, width: 382, height: 118, fill: 'none', stroke: '#1d2433', 'stroke-width': .5 }));
     for (let x = 40; x < 404; x += 40) svg.append(sv('path', { d: `M${x} 12v3M${x} 133v3`, stroke: '#1d2433', 'stroke-width': .8 }));
     // Lineal mit Hilfslinien: 1 cm = 60 Einheiten, die Null liegt unter der Schule
-    svg.append(sv('path', { d: 'M60 137V146M300 137V146', stroke: '#ff5aa8', 'stroke-width': 1.2, 'stroke-dasharray': '2 3' }));
+    const hl = sv('path', { d: 'M60 137V146M300 137V146', stroke: '#ff5aa8', 'stroke-width': 1.2, 'stroke-dasharray': '2 3' }); svg.append(hl);
     svg.append(ART.ruler(svg, 60, 146, 60, 5));
-    this.ms = tlab(60, 208, '', 'gt3', 'start'); this.bar = tlab(60, 229, '', 'gt', 'start'); svg.append(this.ms, this.bar);
+    const L0 = svg.getAttribute('aria-label'); this.ms = tlab(60, 208, '', 'gt3', 'start'); this.bar = tlab(60, 229, '', 'gt', 'start'); svg.append(this.ms, this.bar);
     const S = [['1 : 25 000', '1 cm auf der Karte sind 250 m.'], ['1 : 100 000', '1 cm auf der Karte ist 1 km.']];
-    const put = k => { this.ms.textContent = 'Maßstab ' + S[k][0]; this.bar.textContent = S[k][1]; };
-    if (o.fix) put(1); else { this.ms.textContent = 'Welcher Maßstab?'; this.bar.textContent = 'Tippt unten einen Maßstab an.'; benchChips(host, 'Maßstab', [0, 1], -1, k => S[k][0], k => { this.seen['ab'[k]] = 1; put(k); }); }
+    const put = k => { this.ms.textContent = 'Maßstab ' + S[k][0]; this.bar.textContent = S[k][1]; const n = k === 1; M2.style.display = n ? '' : 'none'; hl.setAttribute('d', n ? 'M60 137V146M120 137V146' : 'M60 137V146M300 137V146'); svg.setAttribute('aria-label', n ? 'Karte im Maßstab 1 : 100 000: Kirchberg viermal kleiner und nur als Fläche, dazu die Nachbarorte Altdorf und Moosbach, Wälder, ein Weiher, ein Fluss, Straßen und eine Bahnlinie. Die Strecke von der Schule zum Bahnhof ist auf der Karte 1 cm lang; darunter liegt ein Lineal.' : L0); };
+    if (o.fix != null) put(o.fix); else { this.ms.textContent = 'Welcher Maßstab?'; this.bar.textContent = 'Tippt unten einen Maßstab an.'; benchChips(host, 'Maßstab', [0, 1], -1, k => S[k][0], k => { this.seen['ab'[k]] = 1; put(k); }); }
     requestAnimationFrame(() => this.ufer());
     this.tick(0);
   }
@@ -2664,12 +2680,12 @@ const COURSE = [
     { id: 'g9c', ref: 'Rechnen', pts: 4,
       hint: "Bei 1 : 25 000 ist 1 cm auf der Karte 25 000 cm, also 250 m in Wirklichkeit. Wie viel sind dann 8 cm?",
       q: 'Auf einer Karte im Maßstab 1 : 25 000 messt ihr 8 cm. Wie weit ist es in Wirklichkeit?',
-      scene: sc(Scale, { fix: 1 }),
+      scene: sc(Scale, { fix: 0 }),
       ui: Task.num({ sym: 'Strecke', units: ['m', 'km'], answers: [{ v: 2, u: 'km' }, { v: 2000, u: 'm' }],
         ok: '1 cm sind 250 m, also 4 cm 1 km und 8 cm 2 km.' }) },
     { id: 'g9d', ref: 'Einzelheiten', pts: 3,
       q: 'Welche Karte zeigt mehr Einzelheiten?',
-      scene: sc(Scale, { fix: 1 }),
+      scene: sc(Scale),
       ui: Task.mc({ opts: [{ t: 'eine Karte im Maßstab 1 : 25 000', ok: 1 }, { t: 'eine Karte im Maßstab 1 : 1 000 000', fb: 'Hier ist 1 cm schon 10 km, für Einzelheiten bleibt kein Platz.' }],
         ok: 'Je kleiner die Zahl hinter dem Doppelpunkt, desto mehr Einzelheiten zeigt die Karte.' }) }
   ]
@@ -2712,9 +2728,9 @@ const NOTES = {
     q: 'Theodor Storm (1817–1888), Die Stadt, letzte Strophe' },
   /* ---------- Naturraum-Werkstatt ---------- */
   n4c: { k: 'mathe', m: 'Mathematik 5 · Ganze Zahlen', t: 'Höhen über und unter dem Meeresspiegel',
-    x: 'Zugspitze: 2 962 m. Chiemsee: 518 m. Die tiefste Stelle Deutschlands liegt in Schleswig-Holstein bei −3 m, also 3 m unter dem Meeresspiegel.\nVon dort bis zum Gipfel der Zugspitze: 2 962 m − (−3 m) = 2 965 m.' },
+    x: 'Zugspitze: 2 962 m. Chiemsee: 518 m. Die tiefste Landstelle Deutschlands liegt in Schleswig-Holstein bei rund −4 m (genauer: −3,5 m), also etwa 4 m unter dem Meeresspiegel.\nVon dort bis zum Gipfel der Zugspitze: 2 962 m − (−4 m) = 2 966 m.' },
   n6a: { k: 'dichtung', t: 'Am grauen Strand',
-    i: 'Theodor Storm lebte in Husum an der Nordsee, mitten im Wattenmeer. So beginnt sein Gedicht über die Stadt:',
+    i: 'Theodor Storm lebte in Husum an der Nordsee, direkt am Wattenmeer. So beginnt sein Gedicht über die Stadt:',
     x: 'Am grauen Strand, am grauen Meer\nUnd seitab liegt die Stadt;\nDer Nebel drückt die Dächer schwer,\nUnd durch die Stille braust das Meer\nEintönig um die Stadt.',
     q: 'Theodor Storm (1817–1888), Die Stadt, erste Strophe' },
   /* ---------- Globus-Werkstatt ---------- */

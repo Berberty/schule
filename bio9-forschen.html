@@ -2681,7 +2681,7 @@ class Series {
     this.tick(0);
   }
   reveal() { const m = this.o.mean; if (!m) return; const y = this.Y0 - m * this.k; this.mline.setAttribute('d', `M${58} ${y}H392`); this.mlab.setAttribute('y', y - 7); this.mlab.textContent = 'Mittelwert ' + m + ' mL'; this.mean.style.opacity = 1; }
-  fill() { this.all = 1; this.seen.rep = 1; this.goal = 30; this.reveal(); }
+  fill() { this.all = 1; this.seen.rep = 1; if (!this.o.fix) this.goal = 30; this.reveal(); }
   tick(dt) {
     dt = Math.min(dt, 0.05); this.v4 += (this.goal - this.v4) * Math.min(1, dt * 4);
     this.bars.forEach((b, i) => { const v = i === 3 ? this.v4 : MR[i]; b.r.setAttribute('y', (this.Y0 - v * this.k).toFixed(1)); b.r.setAttribute('height', (v * this.k).toFixed(1)); });
@@ -2710,16 +2710,17 @@ class DnaModel {
     const g = this.g, cx = 122, A = 64, y0 = 30, dy = 19, n = this.seq.length; g.innerHTML = '';
     const th = y => this.tw * ((y - y0) / dy) * 0.62 + this.rot;
     const xs = (y, s) => cx + s * A * Math.cos(th(y));
-    const back = [], front = [];
+    const mid = [];
     this.seq.forEach((b, i) => {
-      const y = y0 + 8 + i * dy, x1 = xs(y, 1), x2 = xs(y, -1), xm = (x1 + x2) / 2, z = Math.sin(th(y));
-      const gr = sv('g', { style: `opacity:${(0.55 + 0.45 * (1 - Math.abs(z) * (z < 0 ? 1 : 0))).toFixed(2)}` });
+      const y = y0 + 8 + i * dy, x1 = xs(y, 1), x2 = xs(y, -1), xm = (x1 + x2) / 2, gr = sv('g');
       const bal = (a, c, f) => sv('rect', { x: Math.min(a, c).toFixed(1), y: y - 6.5, width: Math.abs(a - c).toFixed(1), height: 13, rx: 2.4, style: `fill:${walze(this.svg, f)};stroke:#0d1630;stroke-width:.7` }); gr.append(bal(x1, xm, BASE[b]), bal(xm, x2, BASE[PAIR[b]]));
       if (Math.abs(x1 - x2) > 50) gr.append(tlab((x1 + xm) / 2, y + 4, b, 'bt'), tlab((x2 + xm) / 2, y + 4, PAIR[b], 'bt'));
-      (z < 0 ? back : front).push(gr);
+      mid.push(gr);
     });
-    const strand = s => { let d = ''; for (let y = y0; y <= y0 + n * dy + 10; y += 3) d += (d ? 'L' : 'M') + xs(y, s).toFixed(1) + ' ' + y; const q = sv('g'); q.append(ml(d, '#3a4a70', 7), ml(d, '#b9c6e4', 5), ml(d, '#ffffff', 1.4, 'opacity:.7')); for (let i = 0; i <= n; i++) { const y = y0 - 1 + i * dy; q.append(sv('circle', { cx: xs(y, s).toFixed(1), cy: y, r: 4.6, style: `fill:${kugel(this.svg, '#ffb45a')};stroke:#6a3a08;stroke-width:.6` })); } return q; };
-    g.append(...back, strand(1), strand(-1), ...front);
+    /* Strang s, nur die vorderen (v = 1) oder die hinteren Abschnitte (v = 0): So winden sich die Stränge rechtsgängig umeinander */
+    const vorn = (y, s) => s * Math.sin(th(y)) >= 0 ? 1 : 0;
+    const strand = (s, v) => { let d = '', on = 0; for (let y = y0; y <= y0 + n * dy + 7; y += 3) { if (vorn(y + 1.5, s) !== v) { on = 0; continue; } d += (on ? '' : 'M' + xs(y, s).toFixed(1) + ' ' + y) + 'L' + xs(y + 3.3, s).toFixed(1) + ' ' + (y + 3.3); on = 1; } const q = sv('g'), st = 'stroke-linecap:butt'; if (d) q.append(ml(d, '#3a4a70', 7, st), ml(d, '#b9c6e4', 5, st), ml(d, '#ffffff', 1.4, 'opacity:.7;' + st)); for (let i = 0; i <= n; i++) { const y = y0 - 1 + i * dy; if (vorn(y, s) === v) q.append(sv('circle', { cx: xs(y, s).toFixed(1), cy: y, r: 4.6, style: `fill:${kugel(this.svg, '#ffb45a')};stroke:#6a3a08;stroke-width:.6` })); } return q; };
+    g.append(strand(1, 0), strand(-1, 0), ...mid, strand(1, 1), strand(-1, 1));
     g.querySelectorAll('text').forEach(t => t.setAttribute('style', 'fill:#0d1630;font-weight:700'));
   }
   destroy() { this.svg.remove(); }
@@ -2734,7 +2735,7 @@ class Resist {
     petri(svg, svg, cx, cy - 2, 102, '#8c93b8', '#39446e');
     this.tint = sv('circle', { cx, cy, r: 100, style: 'fill:#c3a6ff;opacity:0' }); svg.append(this.tint);
     this.slots = []; for (let i = 0; i < 40; i++) { const r = 86 * Math.sqrt((i + 0.5) / 40), a = i * 2.39996; this.slots.push([cx + r * Math.cos(a), cy + r * Math.sin(a), (i * 47) % 180]); }
-    this.res = [5, 18, 31]; this.B = this.slots.map(([x, y, a], i) => { const b = artStab('#5cd2ff', 17, 7.4); b.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a})`); svg.append(b); return b; });
+    this.res = [5, 18, 29]; this.B = this.slots.map(([x, y, a], i) => { const b = artStab('#5cd2ff', 17, 7.4); b.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a})`); svg.append(b); return b; });
     const L = sv('g', { transform: 'translate(258 60)' }); svg.append(L);
     L.append(sv('rect', { x: 0, y: -9, width: 16, height: 7, rx: 3.5, fill: '#5cd2ff' }), tlab(24, -2, 'nicht resistent', 'bt', 'start'));
     L.append(sv('rect', { x: 0, y: 15, width: 16, height: 7, rx: 3.5, fill: '#ff9a3c' }), tlab(24, 22, 'resistent', 'bt', 'start'));
@@ -2751,7 +2752,7 @@ class Resist {
     dt = Math.min(dt, 0.05); this.t += dt;
     if (this.ph === 1) { this.say('Das Antibiotikum wirkt …', ''); if (this.t > 1.6) { this.ph = 2; this.seen.ab = 1; this.say('Nur die resistenten', 'Bakterien überleben.'); } }
     if (this.ph === 3) { this.nr = Math.min(24, 3 * Math.pow(2, Math.floor(this.t / 0.8) + 1)); if (this.nr >= 24 && this.t > 2.6) { this.ph = 4; this.seen.v = 1; } }
-    if (this.ph === 4) this.say('Die neue Kolonie ist', 'fast vollständig resistent.');
+    if (this.ph === 4) this.say('Die neue Kolonie ist', 'vollständig resistent.');
     if (this.o.auto || this.all) { if (this.ph === 0 && this.t > 1.5) this.give(); if (this.ph === 2 && this.t > 2.8) this.grow(); if (this.ph === 4 && this.t > 5) this.reset(); }
     const dead = this.ph >= 1 ? ease(this.ph === 1 ? this.t / 1.6 : 1) : 0, gone = this.ph >= 3;
     const resSet = new Set(this.res); let k = 0; const extra = [];
@@ -2815,17 +2816,17 @@ const COURSE = [
   steps: [
     { id: 'r2e1', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Der Mittelwert einer Messreihe ist die Summe aller Werte geteilt durch ihre Anzahl. Zwei Ansätze liefern 20 mL und 30 mL Gas. Wie groß ist der Mittelwert?',
-      scene: sc(Series),
+      scene: sc(Series, { fix: 1 }),
       ui: Task.mc({ opts: [{ t: '25 mL', ok: 1 }, { t: '50 mL', fb: 'Das ist die Summe. Teilt noch durch 2.' }, { t: '10 mL', fb: 'Das ist der Unterschied der beiden Werte.' }],
         ok: '20 mL + 30 mL = 50 mL, geteilt durch 2 ergibt <b>25 mL</b>.' }) },
     { id: 'r2a', ref: 'Mittelwert', pts: 4,
       q: 'Berechnet den Mittelwert aller fünf Messungen. Mittelwert: die Summe aller Werte geteilt durch ihre Anzahl.',
-      scene: sc(Series, { mean: 40 }),
+      scene: sc(Series, { mean: 40, fix: 1 }),
       ui: withHint('Zählt alle fünf Werte zusammen und teilt die Summe durch 5.', rev(Task.num({ sym: 'Mittelwert', units: ['mL'], answers: [{ v: 40, u: 'mL' }], diag: v => v === 30 ? 'Hier zählen alle fünf Werte, auch Nr. 4.' : v === 200 ? 'Das ist die Summe. Teilt noch durch 5.' : null,
         ok: '200 mL : 5 = <b>40 mL</b>. Vier von fünf Werten liegen aber deutlich darunter.' }))) },
     { id: 'r2e2', ref: 'Einstieg', pts: 1, ein: 1,
       q: 'Ein Ausreißer ist ein Messwert, der weit von den übrigen abweicht. Welche Messung im Bild ist ein Ausreißer?',
-      scene: sc(Series),
+      scene: sc(Series, { fix: 1 }),
       ui: Task.mc({ opts: [{ t: 'Messung 4', ok: 1 }, { t: 'Messung 1', fb: 'Sucht die Säule, die deutlich aus der Reihe fällt.' }, { t: 'keine', fb: 'Sucht die Säule, die deutlich aus der Reihe fällt.' }],
         ok: 'Ein <b>Ausreißer</b> kann ein Messfehler sein oder etwas Neues zeigen. Deshalb sieht man genau hin.' }) },
     { id: 'r2b', ref: 'Ausreißer', pts: 3,
@@ -2872,10 +2873,10 @@ const COURSE = [
       ui: withHint('Achtet darauf, welche Bakterien nach dem Antibiotikum noch da sind und von wem die neuen abstammen.', Task.mc({ gate: sn('ab', 'v'), gateMsg: 'Zuerst unter der Grafik das Antibiotikum geben und dann vermehren lassen.', opts: [{ t: 'Nur die resistenten Bakterien haben überlebt und sich vermehrt.', ok: 1 }, { t: 'Das Antibiotikum hat die Bakterien resistent gemacht.', fb: 'Die resistenten Bakterien waren schon vorher da.' }, { t: 'Alle Bakterien sind abgestorben.', fb: 'Achtet auf die orangefarbenen.' }],
         ok: 'Jeder unnötige Einsatz von Antibiotika verschafft resistenten Bakterien einen Vorteil.' })) },
     { id: 'r3e3', ref: 'Einstieg', pts: 1, ein: 1,
-      q: 'Eine Tatsache lässt sich überprüfen: Sie ist wahr oder falsch. Eine Bewertung sagt, was jemand für gut, schlecht oder geboten hält. Was ist der Satz „Hefe bildet mit Zucker Gas“?',
+      q: 'Eine Tatsache ist nachweislich wahr, egal was jemand davon hält. Eine Bewertung sagt, was jemand für gut, schlecht oder geboten hält. Was ist der Satz „Hefe bildet mit Zucker Gas“?',
       scene: sc(Resist),
       ui: Task.mc({ opts: [{ t: 'eine Tatsache', ok: 1 }, { t: 'eine Bewertung', fb: 'Der Satz lässt sich im Versuch überprüfen.' }, { t: 'weder das eine noch das andere', fb: 'Der Satz lässt sich im Versuch überprüfen.' }],
-        ok: 'Was sich messen oder nachprüfen lässt, ist eine <b>Tatsache</b>.' }) },
+        ok: 'Was sich durch Messen oder Nachprüfen bestätigt, ist eine <b>Tatsache</b>.' }) },
     { id: 'r3c', ref: 'Tatsache?', pts: 6,
       q: 'Tatsache oder Bewertung?',
       scene: sc(Resist),
