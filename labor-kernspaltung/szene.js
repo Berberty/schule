@@ -122,7 +122,8 @@ export class Szene {
     const r = this.r, { w, h, frei, cam } = this, s = this.sicht, d = this.dreh, L_ = this.lupe;
     r.setScissorTest(false); r.setViewport(0, 0, w, h);
     if (this.tropf) { r.clear(); this.tropfen.male(r, w, h, frei); if (this.tropf >= 1) return; }
-    const px = frei.w / 2 / tan(min(60, max(1.2, s.f / d.z)) * G); cam.fov = min(110, 2 * atan(h / 2 / px) / G); cam.setViewOffset(w, h, w / 2 - (frei.x + frei.w / 2), h / 2 - (frei.y + frei.h / 2), w, h);
+    // Die Grenzen gelten nur fürs Herauszoomen: Der Blick aus dem Museumsraum kommt unverändert an (nachmessen: ../../newton-zimmer/test/sprung.cjs)
+    const halb = min(max(60, s.f), max(1.2, s.f / d.z)), hoch = f => 2 * atan(h * tan(f * G) / frei.w) / G, px = frei.w / 2 / tan(halb * G); cam.fov = min(max(110, hoch(s.f)), hoch(halb)); cam.setViewOffset(w, h, w / 2 - (frei.x + frei.w / 2), h / 2 - (frei.y + frei.h / 2), w, h);
     cam.rotation.set(max(-88, min(88, s.b + d.b)) * G, -(s.a + d.a) * G, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.clear();
     if (L_) {
       r.setViewport(L_.x, h - L_.y - L_.d, L_.d, L_.d); r.setScissor(L_.x, h - L_.y - L_.d, L_.d, L_.d); r.setScissorTest(true); r.render(this.hinten, this.lup); r.render(this.vorn, this.lup); r.clearDepth(); r.setScissorTest(false); r.setViewport(0, 0, w, h);
