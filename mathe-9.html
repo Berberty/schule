@@ -1655,7 +1655,7 @@ function ssEval(raw, cells, depth = 0) {
   if (depth > 20) return '#ZIRKEL'; let f = raw.slice(1).toUpperCase().replace(/[\s$]+/g, ''), bad = false;
   if (!f || !/^[0-9A-ZÄÖÜ+\-*\/().,:;^]*$/.test(f)) return '#FEHLER';
   const val = id => { const v = ssEval(cells[id], cells, depth + 1); if (v === '') return 0; if (typeof v !== 'number') bad = true; return v; };
-  f = f.replace(/(SUMME|SUM|MITTELWERT|AVERAGE)\(([A-Z])(\d+):([A-Z])(\d+)\)/g, (m, fn, c1, r1, c2, r2) => { const vs = []; for (let c = c1.charCodeAt(0); c <= c2.charCodeAt(0); c++) for (let r = +r1; r <= +r2; r++) vs.push(val(String.fromCharCode(c) + r)); const sum = vs.reduce((a, b) => a + b, 0); return '(' + (fn[0] === 'S' ? sum : sum / (vs.length || 1)) + ')'; });
+  f = f.replace(/(SUMME|SUM|MITTELWERT|AVERAGE)\(([^()]+)\)/g, (m, fn, L) => { const vs = L.split(';').flatMap(t => { const b = /^([A-Z])(\d+):([A-Z])(\d+)$/.exec(t), z = []; if (!b) return [t]; for (let c = b[1].charCodeAt(0); c <= b[3].charCodeAt(0); c++) for (let r = +b[2]; r <= +b[4]; r++) z.push(String.fromCharCode(c) + r); return z.length ? z : ['0']; }); return vs.includes('') ? m : `(((${vs.join(')+(')}))/${fn[0] === 'S' ? 1 : vs.length})`; });
   f = f.replace(/([A-Z])(\d+)/g, (m, c, r) => '(' + val(c + r) + ')');
   if (bad) return '#WERT!'; if (/[A-ZÄÖÜ:;]/.test(f)) return '#NAME?';
   f = f.replace(/,/g, '.').replace(/\^/g, '**');

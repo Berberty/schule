@@ -1300,7 +1300,7 @@ SC.pulse = (cfg = {}) => ctx => {
 /* Lärm und Gegenschall: zwei Sinuswellen und ihre Summe. cfg.shift (in λ) */
 SC.superpos = (cfg = {}) => ctx => {
   const st = new Stage(ctx), say = sayer(ctx), lp = 240, A = 34; let t = 0, sh = cfg.shift || 0;
-  hand(ctx, 'Verschiebung', bis(0, 1, cfg.m ? 0.05 : 0.125), 0, v => cfg.m ? dn(v * cfg.m, 1) + ' m' : dn(v, 3) + ' λ', v => { sh = v; });
+  const rg = hand(ctx, 'Verschiebung', bis(0, 1, cfg.m ? 0.05 : 0.125), 0, v => cfg.m ? dn(v * cfg.m, 1) + ' m' : dn(v, 3) + ' λ', v => { sh = v; });
   st.draw = (c, dt) => {
     t += dt; const k = TAU / lp, w = TAU * 0.8;
     const rows = [[100, 'Lärm', COL.blue, x => A * Math.sin(k * x - w * t)], [240, 'Gegenschall', COL.coral, x => A * Math.sin(k * (x - sh * lp) - w * t)], [390, 'Summe', COL.amber, x => A * Math.sin(k * x - w * t) + A * Math.sin(k * (x - sh * lp) - w * t)]];
@@ -1314,7 +1314,7 @@ SC.superpos = (cfg = {}) => ctx => {
     const amp = 2 * Math.abs(Math.cos(Math.PI * sh));
     say(amp < 0.08 ? 'ok' : '', amp < 0.08 ? 'Stille!' : `Die Summe schwingt mit dem <b>${dn(amp, 1)}-Fachen</b> der Amplitude einer einzelnen Welle.`);
   };
-  return { onDone() { sh = 0.5; } };
+  return { onDone() { const i = rg.querySelector('input'); i.value = i.max / 2; i.dispatchEvent(new Event('input')); } };
 };
 
 /* Stehende Welle auf einem eingespannten Seil. cfg: L (m), n (Bäuche) oder slider, comps, guitar */
@@ -1334,7 +1334,7 @@ SC.stehend = (cfg = {}) => ctx => {
     const yr = 404; seg(c, x0, yr, x1, yr, COL.ink2, 1.4, { glow: false }); seg(c, x0, yr - 7, x0, yr + 7, COL.ink2, 1.4, { glow: false }); seg(c, x1, yr - 7, x1, yr + 7, COL.ink2, 1.4, { glow: false });
     tx(c, (cfg.guitar ? '0,65' : dn(Lm, 2)) + ' m', (x0 + x1) / 2, yr + 26, { size: 15 });
     if ((cfg.lamShow || done) && n >= 2) { const a = x0, b = x0 + 2 * Lp / n, y = yr - 30; seg(c, a, y, b, y, COL.amber, 2, { glow: false }); seg(c, a, y - 7, a, y + 7, COL.amber, 2, { glow: false }); seg(c, b, y - 7, b, y + 7, COL.amber, 2, { glow: false }); tx(c, 'λ', (a + b) / 2, y - 8, { font: FM, it: true, wt: 400, size: 20, col: COL.amber }); }
-    say('', comps ? 'Blau: hinlaufende Welle, rot: reflektierte Welle, gelb: ihre Summe.' : `K: Knoten (immer in Ruhe) · B: Bäuche · ${n} Bau${n === 1 ? 'ch' : 'che'}`);
+    say('', comps ? 'Blau: hinlaufende Welle, rot: reflektierte Welle, gelb: ihre Summe.' : `K: Knoten (immer in Ruhe) · B: Bäuche · ${n} ${n === 1 ? 'Bauch' : 'Bäuche'}`);
   };
   return { onDone() { done = true; } };
 };
@@ -1934,7 +1934,7 @@ SC.stehend = (cfg = {}) => ctx => {
   if (cfg.griff) knoepfe(ctx, [['leer', 'leere Saite'], ['halb', 'in der Mitte gedrückt']], 'leer', v => { xa = v === 'halb' ? (x0 + x1) / 2 : x0; });
   if (cfg.compBtn) benchBtn(ctx, 'Hin- und Rückwelle zeigen', b => { comps = !comps; b.setAttribute('aria-pressed', String(comps)); });
   st.draw = (c, dt) => {
-    t += dt; const Lp = x1 - xa, Lg = x1 - x0, k = n * Math.PI / Lp, w = TAU * (gtr ? 2.2 : 1.1) * Lg / Lp, Lm = cfg.L || 3, yS = x => teil === 'summe' ? (x < xa ? 0 : A * Math.sin(k * (x - xa)) * Math.cos(w * t)) : A / 2 * Math.sin(k * (x - x0) + (teil === 'hin' ? -1 : 1) * w * t);
+    t += dt; const Lp = x1 - xa, Lg = x1 - x0, k = n * Math.PI / Lp, w = TAU * (gtr ? 2.2 * Lg / Lp : n * 2 / 3), Lm = cfg.L || 3, yS = x => teil === 'summe' ? (x < xa ? 0 : A * Math.sin(k * (x - xa)) * Math.cos(w * t)) : A / 2 * Math.sin(k * (x - x0) + (teil === 'hin' ? -1 : 1) * w * t);
     if (gtr) drawGuitar(c, x0, x1, yc); else { bench(c, 440); postClamp(c, x0 - 8, yc, 140); postClamp(c, x1 + 8, yc, 140); }
     /* Hüllkurve */
     const y0s = gtr ? yc - 15 : yc; c.save(); const eg = c.createLinearGradient(0, y0s - A, 0, y0s + A); eg.addColorStop(0, 'rgba(255,197,46,.0)'); eg.addColorStop(0.5, 'rgba(255,197,46,.16)'); eg.addColorStop(1, 'rgba(255,197,46,.0)'); c.fillStyle = eg; if (teil === 'summe') { c.beginPath(); for (let x = xa; x <= x1; x += 3) { const v = y0s - A * Math.abs(Math.sin(k * (x - xa))); x === xa ? c.moveTo(x, v) : c.lineTo(x, v); } for (let x = x1; x >= xa; x -= 3) c.lineTo(x, y0s + A * Math.abs(Math.sin(k * (x - xa)))); c.closePath(); c.fill(); } c.restore();
@@ -1951,7 +1951,7 @@ SC.stehend = (cfg = {}) => ctx => {
     if ((cfg.lamShow || done) && n >= 2 && teil === 'summe') { const a = x0, b = x0 + 2 * Lp / n, y = yr - 22; seg(c, a, y, b, y, COL.amber, 2, { glow: false }); seg(c, a, y - 7, a, y + 7, COL.amber, 2, { glow: false }); seg(c, b, y - 7, b, y + 7, COL.amber, 2, { glow: false }); tx(c, 'λ', (a + b) / 2, y - 8, { font: FM, it: true, wt: 400, size: 20, col: COL.amber }); }
     if (teil !== 'summe') { arrow(c, teil === 'hin' ? 300 : 420, 96, teil === 'hin' ? 420 : 300, 96, teil === 'hin' ? COL.blue : COL.coral, { w: 5, head: 16 }); say('', teil === 'hin' ? 'nur die hinlaufende Welle' : 'nur die am Ende reflektierte Welle'); return; }
     if (cfg.griff) { say('', `schwingende Länge: <b>${xa > x0 ? '0,325' : '0,65'} m</b>`); return; }
-    say('', comps ? 'Blau: hinlaufende Welle, rot: reflektierte Welle, gelb: ihre Summe.' : `K: Knoten (immer in Ruhe) · B: Bäuche · ${n} Bau${n === 1 ? 'ch' : 'che'}`);
+    say('', comps ? 'Blau: hinlaufende Welle, rot: reflektierte Welle, gelb: ihre Summe.' : `K: Knoten (immer in Ruhe) · B: Bäuche · ${n} ${n === 1 ? 'Bauch' : 'Bäuche'}`);
   };
   return { onDone() { done = true; } };
 };
@@ -1973,7 +1973,7 @@ SC.tank = (cfg = {}) => ctx => {
   let s1v = 0; const P = (cfg.von ? [{ s1: cfg.von[0], s2: cfg.mitte ? cfg.von[0] : cfg.s2, name: cfg.name }] : cfg.pts || []).map(p => { const dc = cfg.d || 6, yy = (p.s1 * p.s1 - p.s2 * p.s2) / (2 * dc), xx = Math.sqrt(Math.max(0, p.s1 * p.s1 - Math.pow(yy + dc / 2, 2))); return Object.assign({ x: sx0 + xx * pxcm, y: cy + yy * pxcm }, p); });
   if (cfg.von) { const setP = v => { const p = P[0], dc = cfg.d || 6; p.s1 = v; if (cfg.mitte) p.s2 = v; const yy = (p.s1 * p.s1 - p.s2 * p.s2) / (2 * dc); p.x = sx0 + Math.sqrt(Math.max(0, p.s1 * p.s1 - Math.pow(yy + dc / 2, 2))) * pxcm; p.y = cy + yy * pxcm; }; hand(ctx, cfg.mitte ? 'Entfernung' : 'Weg $s_1$'.replace(/\$/g, '').replace('s_1', 's₁'), bis(cfg.von[0], cfg.von[1], 1), cfg.von[0], v => v + ' cm', setP); }
   st.draw = (c, dt) => {
-    t += dt; const wt = TAU * 0.9 * t;
+    t += dt; const wt = TAU * (cfg.tuer ? 0.7 / lm : 0.9) * t;
     FLD.renderWater(c, wt, cfg.mode === 'slit' ? 0.7 : avg ? 0.42 : 0.9, { avg, shade: cfg.mode === 'slit' ? 1 : 2.3 });
     if (cfg.mode === 'slit') {
       const w = gapL * lam; c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 12; c.shadowOffsetX = 5; const g = c.createLinearGradient(xb - 8, 0, xb + 8, 0); g.addColorStop(0, '#8f9cc0'); g.addColorStop(0.4, '#c9d2ea'); g.addColorStop(1, '#2a3760'); c.fillStyle = g; rr(c, xb - 8, -10, 16, cy - w / 2 + 10, 4); c.fill(); rr(c, xb - 8, cy + w / 2, 16, 510 - cy - w / 2, 4); c.fill(); c.restore(); if (cfg.tuer) pill(c, 'Tür 1 m', xb, 456, COL.amber);
@@ -2031,7 +2031,7 @@ SC.doppel = (cfg = {}) => ctx => {
   const sample = () => { for (let q = 0; q < 300; q++) { const j = Math.floor(Math.random() * FLD.RH); if (Math.random() * Imax < I[j]) return (j + Math.random()) / FLD.RH; } return Math.random(); };
   st.draw = (c, dt) => {
     t += dt; const hex = hexOf(rgbA);
-    FLD.renderLight(c, TAU * 0.8 * t, 1, rgbA, cfg.photon ? 0.3 : 1);
+    FLD.renderLight(c, TAU * 16 / lamPx() * t, 1, rgbA, cfg.photon ? 0.3 : 1);
     /* Laser */
     c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 14; c.shadowOffsetY = 5; const lg = c.createLinearGradient(0, cy - 24, 0, cy + 24); lg.addColorStop(0, '#6b769d'); lg.addColorStop(0.45, '#2a3760'); lg.addColorStop(1, '#1a2444'); c.fillStyle = lg; rr(c, 4, cy - 24, 70, 48, 8); c.fill(); c.restore();
     c.save(); c.fillStyle = '#0b1020'; c.beginPath(); c.arc(74, cy, 8, 0, TAU); c.fill(); c.fillStyle = hex; c.shadowColor = hex; c.shadowBlur = 16; c.beginPath(); c.arc(74, cy, 4, 0, TAU); c.fill(); c.restore();
@@ -2204,7 +2204,7 @@ SC.photo = (cfg = {}) => ctx => {
     /* Stromkreis und Zähler */
     flow = ease(flow, N > 0 ? 1 : 0, dt, 2);
     wire(c, [[AN.cx + AN.rx, T.y0 + 2], [AN.cx + AN.rx, LC.y + LC.h]], flow, t);
-    wire(c, [[660, 458], [710, 458], [710, LC.y + LC.h / 2], [LC.x + LC.w, LC.y + LC.h / 2]], flow, t);
+    wire(c, [[LC.x + LC.w, LC.y + LC.h / 2], [710, LC.y + LC.h / 2], [710, 458], [660, 458]], flow, t);
     lcd(c, LC.x, LC.y, LC.w, LC.h, [{ t: String(N), big: true, y: 36 }, { t: 'Elektronen pro Sekunde', y: 60 }], 'Zähler');
     /* Energie eines Photons */
     const bx = 262, by = 70, bw = 210; tx(c, 'Energie eines Photons', bx, by - 12, { size: 12.5, al: 'left' }); meter(c, bx, by, bw, 14, E / 3.2, ok ? COL.mint : COL.coral, W0 / 3.2); tx(c, 'nötig zum Herauslösen', bx + bw * W0 / 3.2, by + 38, { size: 11.5, col: COL.ink2 });
@@ -2321,7 +2321,7 @@ SC.raum = () => ctx => {
 /* Doppelspalt: ein Punkt auf dem Schirm, zwei Wege */
 SC.weg = v0 => ctx => {
   const st = new Stage(ctx), say = sayer(ctx), xs = 90, ys = 250, d = 70, xw = 500, lam = 36; let v = v0; const ds = y => Math.hypot(xw - xs, y - (ys - d)) - Math.hypot(xw - xs, y - (ys + d)), Y = q => { let a = -60, b = 560; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; ds(m) < q * lam ? a = m : b = m; } return (a + b) / 2; }; let y = Y(v0);
-  hand(ctx, 'Ort auf dem Schirm', bis(-1.5, 1.5, 0.25), v0, () => '', q => { v = q; });
+  hand(ctx, 'Ort auf dem Schirm', bis(-1.5, 1.5, 0.25), v0, () => '', q => { v = q; if (Math.abs(q) === 0.5) ctx.seen.dunkel = 1; });
   st.draw = (c, dt) => { y = ease(y, Y(v), dt, 9); const t = st.t, D = ds(y) / lam;
     for (let j = 40; j < 460; j += 2) { const b = Math.pow(Math.cos(Math.PI * ds(j) / lam), 2); c.fillStyle = `rgba(255,70,60,${0.06 + 0.94 * b})`; c.fillRect(xw, j, 16, 2.4); } c.save(); c.strokeStyle = 'rgba(200,215,250,.6)'; c.strokeRect(xw, 40, 16, 420); c.restore(); tx(c, 'Schirm', xw + 8, 26, { size: 14 });
     c.fillStyle = '#aeb8d6'; [[40, ys - d - 7], [ys - d + 7, ys + d - 7], [ys + d + 7, 460]].forEach(([a, b]) => c.fillRect(xs - 6, a, 12, b - a)); tx(c, 'Doppelspalt', xs, 26, { size: 14 }); c.save(); c.fillStyle = 'rgba(255,70,60,.28)'; c.fillRect(0, ys - d - 14, xs - 6, 2 * d + 28); c.restore();
@@ -2608,7 +2608,7 @@ const BED = {
   s11_5: [["n1"], "Stelle einen Bauch ein."],
   s11_8: [["halb"], "Drücke die Saite in der Mitte."],
   s12_1: [["1000"], "Wirf 1000 Bälle."],
-  s12_2: [["0.5"], "Schiebe den Punkt auf den ersten dunklen Streifen."],
+  s12_2: [["dunkel"], "Schiebe den Punkt von der Mitte auf den ersten dunklen Streifen."],
   s12_3: [["0"], "Schiebe den Punkt in die Mitte des Schirms."],
   s12_4: [["w400", "w700"], "Vergleiche 400 nm und 700 nm."],
   s12_6: [["an"], "Schiebe die Wellenlänge von links nach rechts."],
@@ -2651,7 +2651,7 @@ const EX = {
     const s = exSvg(d, 300, 110, 'Spaltwand und Auftreffpunkte'), o = exOut(d);
     exSl(d, 'Würfe', [10, 50, 200, 1000], 10, v => String(v), n => { let z = 7, g = `<path d="M110 5V40M110 48V62M110 70V105" style="stroke:currentColor;stroke-width:4"/><path d="M270 5V105" style="stroke:currentColor;opacity:.5"/>`;
       const rnd = () => (z = (z * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < n; i++) { const sp = i % 2 ? 44 : 66, y = sp + (sp - 55) * 2.3 + (rnd() + rnd() + rnd() - 1.5) * 9; g += `<circle cx="${262 + rnd() * 6}" cy="${y}" r="1.6" style="fill:${EXC.y}"/>`; }
+      for (let i = 0; i < n; i++) { const sp = i % 2 ? 44 : 66, y = sp + (rnd() + rnd() + rnd() - 1.5) * 4; g += `<circle cx="${262 + rnd() * 6}" cy="${y}" r="1.6" style="fill:${EXC.y}"/>`; }
       s.innerHTML = g; o.innerHTML = `${n} Bälle sind durch die Spalte geflogen.`; }).upd(); } },
 };
 const BILD = {

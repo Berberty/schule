@@ -153,7 +153,7 @@ const seilKarte = () => { karteZu(); $('seil').onclick(); };
 // ---- Fragen: erst tippen, dann sehen ----
 const FRAGEN = [
   {f: 'Wann bist du am schnellsten?', a: ['Wenn sich das Seil gerade spannt', 'Kurz danach, wenn das Seil schon zieht', 'Ganz unten'], r: 1, zeit: () => R.tVmax, s: () => 'Seil und Luft ziehen jetzt zusammen genauso stark nach oben wie dein Gewicht nach unten. Bis hierher war das Gewicht stärker, also wurdest du immer schneller.'},
-  {f: 'Wo zieht das Seil am stärksten?', a: ['Wo du am schnellsten bist', 'Ganz unten, wo du kurz stillstehst', 'Beim ersten Ruck'], r: 1, zeit: () => R.tTief, s: () => `Hier ist das Seil am längsten gedehnt. Tempo null, aber ${komma(R.FMax / (par.m * par.g), 1)}-mal so viel Kraft wie dein Gewicht${erde() ? '' : ' ' + auf()}. Sie schleudert dich wieder hoch.`},
+  {f: 'Wo zieht das Seil am stärksten?', a: ['Wo du am schnellsten bist', 'Ganz unten, am tiefsten Punkt', 'Beim ersten Ruck'], r: 1, zeit: () => R.tTief, s: () => `Hier ist das Seil am längsten gedehnt. Du fällst nicht weiter, nur zur Seite schwingst du noch. Das Seil zieht jetzt ${komma(R.FMax / (par.m * par.g), 1)}-mal so stark wie dein Gewicht${erde() ? '' : ' ' + auf()} und schleudert dich wieder hoch.`},
   {f: 'Wie schwer fühlst du dich im freien Fall?', a: ['Doppelt so schwer', 'Wie auf dem Boden', 'Fast schwerelos'], r: 2, zeit: () => R.tSeil * .5, s: () => `${erde() ? 'Die Erde' : 'Der ' + ORTE[par.ort].n} zieht unverändert an dir. Aber nichts hält dagegen, darum spürst du dein Gewicht nicht.`}];
 let fn = 0;
 function frage(i) { fn = i; if (!R.ok) passend(); const q = FRAGEN[i]; tafel({kopf: `Frage ${i + 1} von ${FRAGEN.length}`, saetze: [q.f], wahl: q.a.map((a, j) => [a, () => antwort(j)])}); }

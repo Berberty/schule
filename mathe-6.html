@@ -1221,6 +1221,10 @@ Task.num = o => ctx => {
     const uf = o.units && unit !== o.unit && !o.fixunit && UF[unit] && UF[o.unit] && UF[unit][0] === UF[o.unit][0] ? UF[unit][1] / UF[o.unit][1] : null;
     const kand = [v].concat(/^\s*[−–-]?\d{1,3}(\.\d{3})+\s*$/.test(inp.value) ? [parseNum(inp.value.replace(/\./g, ''))] : []); /* Tausenderpunkt */
     const hit = (!o.units || unit === o.unit || uf != null) && kand.some(x => [o.v].concat(o.alt || []).some(w => Math.abs(x * (uf || 1) - w) <= tol));
+    if (hit && o.gek) { /* verlangt ist der vollständig gekürzte Bruch: nachfragen, ohne einen Versuch zu zählen */
+      const m = /^\D?(\d+)\/\D?(\d+)$/.exec(inp.value.replace(/\s/g, '')), ggt = (a, b) => b ? ggt(b, a % b) : a;
+      if (!m || ggt(+m[1], +m[2]) > 1) { tries--; ctx.note('info', m ? 'Der Wert stimmt, der Bruch lässt sich aber noch kürzen.' : 'Gib das Ergebnis als vollständig gekürzten Bruch ein.'); return; }
+    }
     if (hit) { over = true; lock(); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
     else {
       const msg = T((o.diag && o.diag(v, unit)) || 'Dieses Ergebnis stimmt noch nicht.') + ' ';
@@ -1698,9 +1702,9 @@ const LPB = (() => {
 })();
 /* gemeinsame Bausteine */
 coin = function (s, x, y, v) {
-  const eur = v >= 100, q = COIN_R[v], K = v <= 5 ? ['#f6c39a', '#d07f42', '#8a4a1c'] : v <= 50 ? ['#fff0b0', '#eebc3c', '#a87410'] : ['#ffffff', '#cfd6e4', '#8791a8'], id = 'lm' + v, g = sv('g', { class: 'coin' });
+  const eur = v >= 100, q = COIN_R[v], K = v <= 5 ? ['#f6c39a', '#d07f42', '#8a4a1c'] : v <= 100 ? ['#fff0b0', '#eebc3c', '#a87410'] : ['#ffffff', '#cfd6e4', '#8791a8'], /* 1 €: Ring golden, Kern silbern; 2 € umgekehrt */ id = 'lm' + v, g = sv('g', { class: 'coin' });
   let R = ''; for (let i = 0; i < 28; i++) { const a = i * Math.PI / 14; R += `M${(x + Math.cos(a) * q * .9).toFixed(1)} ${(y + Math.sin(a) * q * .9).toFixed(1)}L${(x + Math.cos(a) * q * .99).toFixed(1)} ${(y + Math.sin(a) * q * .99).toFixed(1)}`; }
-  g.innerHTML = `<defs><radialGradient id="${id}" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="${K[0]}"/><stop offset=".5" stop-color="${K[1]}"/><stop offset="1" stop-color="${K[2]}"/></radialGradient></defs><circle cx="${x + 1.5}" cy="${y + 3}" r="${q}" style="fill:#000;stroke:none;opacity:.4"/><circle cx="${x}" cy="${y}" r="${q}" style="fill:url(#${id});stroke:${K[2]};stroke-width:1"/><path d="${R}" stroke="${K[2]}" stroke-width=".8" opacity=".7"/><circle cx="${x}" cy="${y}" r="${q * (eur ? .68 : .84)}" style="fill:${eur ? 'url(#lmess)' : 'none'};stroke:${eur ? '#8a5f17' : K[2]};stroke-width:.9;opacity:${eur ? 1 : .8}"/><path d="M${x - q * .62} ${y - q * .42}A${q * .75} ${q * .75} 0 0 1 ${x} ${y - q * .74}" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/><text x="${x}" y="${y + 4.5}" text-anchor="middle">${eur ? v / 100 + ' €' : v}</text>`;
+  g.innerHTML = `<defs><radialGradient id="${id}" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="${K[0]}"/><stop offset=".5" stop-color="${K[1]}"/><stop offset="1" stop-color="${K[2]}"/></radialGradient></defs><circle cx="${x + 1.5}" cy="${y + 3}" r="${q}" style="fill:#000;stroke:none;opacity:.4"/><circle cx="${x}" cy="${y}" r="${q}" style="fill:url(#${id});stroke:${K[2]};stroke-width:1"/><path d="${R}" stroke="${K[2]}" stroke-width=".8" opacity=".7"/><circle cx="${x}" cy="${y}" r="${q * (eur ? .68 : .84)}" style="fill:${eur ? v > 100 ? 'url(#lmess)' : 'url(#lpw)' : 'none'};stroke:${v > 100 ? '#8a5f17' : K[2]};stroke-width:.9;opacity:${eur ? 1 : .8}"/><path d="M${x - q * .62} ${y - q * .42}A${q * .75} ${q * .75} 0 0 1 ${x} ${y - q * .74}" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/><text x="${x}" y="${y + 4.5}" text-anchor="middle">${eur ? v / 100 + ' €' : v}</text>`;
   s.append(g); return g;
 };
 shirt = function (s, x, y, cls, k = 1) { const F = { y: '#ffc52e', b: '#6fa4f8', r: '#f4695a', w: '#eef2fa', g: '#46cd8c' }[cls], d = 'M-14 -12L-6 -16Q0 -11 6 -16L14 -12L22 -2L14 3.5L10 -1V15Q0 17 -10 15V-1L-14 3.500L-22 -2z', g = sv('g', { transform: `translate(${x} ${y}) scale(${k})` }); g.innerHTML = `<path d="${d}" fill="#000" opacity=".4" transform="translate(1.500 2.500)"/><path d="${d}" fill="${F}"/><path d="${d}" fill="url(#lrund)" opacity=".5"/><path d="M-6 -16Q0 -9 6 -16Q0 -12.500 -6 -16z" fill="#000" opacity=".35"/><path d="M-14 -12Q-11 -4 -10 -1M14 -12Q11 -4 10 -1M-9 13Q0 15 9 13M-5 0Q-3 8 -6 13M6 2Q4 8 7 13" fill="none" stroke="#000" stroke-width=".7" opacity=".3"/>`; s.append(g); return g; };
@@ -1724,7 +1728,7 @@ if (typeof pyr === 'function') { const alt = pyr; pyr = function (s, cx, by, a, 
 const ERK = (() => {
   const COL = { y: '#ffc42e', b: '#7fb0ff', g: '#4fd494', r: '#ff8a80', i: '#d4dcf0', d: '#16213f', n: '#55659a' };
   const LN = (s, x1, y1, x2, y2, col = COL.i, w = 2, dash) => { const l = sv('line', { x1, y1, x2, y2, style: `stroke:${col};stroke-width:${w};stroke-linecap:round;fill:none${dash ? ';stroke-dasharray:' + dash : ''}` }); s.append(l); return l; };
-  const mi = v => String(v).replace('.', ',').replace(/-/g, '−');
+  const mi = v => String(v).replace(/(\d)\.(\d)/, '$1,$2').replace(/-/g, '−');
   const ggt = (a, b) => b ? ggt(b, a % b) : Math.abs(a), wert = w => { if (typeof w === 'number') return Z(dn(w, 2)); let [n, d] = w; if (d < 0) { n = -n; d = -d; } const g = ggt(n, d) || 1; return d / g === 1 ? Z(mi(n / g)) : ZF([mi(n / g), d / g]); }, zahl = w => typeof w === 'number' ? w : w[0] / w[1];
   const box = (s, x, y, w, h, st) => { const r = sv('rect', { x, y, width: Math.max(0, w), height: Math.max(0, h), rx: 4, style: st }); s.append(r); return r; };
   /* Zeichenhilfe: alles in eine Gruppe, die bei jeder Reglerbewegung neu entsteht */
@@ -1930,7 +1934,7 @@ const COURSE = [
         ui: Task.slots({ formula: true,
           html: `${ZF([18, 24], ' = ')}<span class="mx"><span class="fr"><span>[[0]]</span><span>[[1]]</span></span></span>${Z(' = ')}<span class="mx"><span class="fr"><span>[[2]]</span><span>[[3]]</span></span></span>`,
           chips: [C(9), C(12), C(3), C(4), C(6), C(8)], want: ['9', '12', '3', '4'],
-          ok: `Erst durch 2, dann durch 3, oder gleich durch 6: ${ZF([18, 24], ' = ', [3, 4])}. Kürzen heißt, Zähler und Nenner durch dieselbe Zahl zu teilen. Vollständig gekürzt ist der Bruch, wenn beide keinen gemeinsamen Teiler mehr haben.` })
+          ok: `Erst durch 2, dann durch 3, oder gleich durch 6: ${ZF([18, 24], ' = ', [3, 4])}. Kürzen heißt, Zähler und Nenner durch dieselbe Zahl zu teilen. Vollständig gekürzt ist der Bruch, wenn beide außer der 1 keinen gemeinsamen Teiler mehr haben.` })
       },
       {
         id: 'b21', pts: 1, ein: 1,
@@ -2101,7 +2105,7 @@ const COURSE = [
         id: 'e4', pts: 2,
         q: `Addiere ${Z('3,7 + 0,45')} schriftlich: Komma unter Komma.`,
         scene: ctx => chars(ctx, [{ t: '  3,70' }, { t: '+ 0,45' }, { t: '  1   ', sm: true, id: 'r', hide: true }, { ul: [0, 5] }, { t: '  4,15', cls: 'y', id: 'r', hide: true }]),
-        ui: Task.num({ sym: 'Summe', v: 4.15, tol: 0.0001, diag: v => Math.abs(v - 0.82) < 1e-6 || Math.abs(v - 8.2) < 1e-6 ? 'Hier standen die Ziffern rechtsbündig untereinander. Zehntel gehören unter Zehntel: 3,7 ist 3,70.' : Math.abs(v - 3.115) < 1e-6 ? 'Zehntel und Hundertstel wurden vermischt. Schreibe 3,7 als 3,70.' : null,
+        ui: Task.num({ sym: 'Summe', v: 4.15, tol: 0.0001, diag: v => Math.abs(v - 0.82) < 1e-6 || Math.abs(v - 8.2) < 1e-6 ? 'Hier standen die Ziffern rechtsbündig untereinander. Zehntel gehören unter Zehntel: 3,7 ist 3,70.' : Math.abs(v - 3.115) < 1e-6 ? '70 + 45 = 115 Hundertstel sind mehr als ein Ganzes, nämlich 1,15. Übertrage das Ganze zu den Einern.' : Math.abs(v - 3.52) < 1e-6 ? 'Zehntel und Hundertstel wurden vermischt. Schreibe 3,7 als 3,70.' : null,
           ok: `${Z('3,70 + 0,45 = 4,15')}. Überschlag: knapp 4 plus ein halbes. Die angehängte Null macht aus 7 Zehnteln 70 Hundertstel, damit gleiche Stellen untereinander stehen.` }),
         done: ctx => ctx.scene.show('r')
       }
@@ -2129,7 +2133,7 @@ const COURSE = [
         q: `Berechne ${ZF([3, 5], ' · ', [10, 9])} und kürze vollständig.`,
         how: 'Gib den Bruch mit Schrägstrich ein.',
         scene: ctx => { const s = board(ctx, 420, 150, 'Kürzen vor dem Multiplizieren'); frt(s, 110, 66, 3, 5, 'big'); tx(s, 160, 74, '·', 'big'); frt(s, 210, 66, 10, 9, 'big'); const g = sv('g', { style: 'visibility:hidden' }); s.append(g); [[100, 50, 120, 70], [200, 50, 222, 70], [100, 74, 120, 94], [200, 74, 222, 94]].forEach(a => g.append(sv('line', { class: 'miss', x1: a[0], y1: a[3], x2: a[2], y2: a[1] }))); tx(g, 132, 48, '1', 'r sm'); tx(g, 236, 48, '2', 'r sm'); tx(g, 132, 104, '1', 'r sm'); tx(g, 236, 104, '3', 'r sm'); tx(g, 300, 74, '=', 'big'); frt(g, 346, 66, 2, 3, 'y big'); return { s, g }; },
-        ui: Task.num({ sym: 'Produkt', frac: true, show: '2/3', v: 2 / 3, tol: 0.0005, diag: v => Math.abs(v - 13 / 14) < 1e-3 ? 'Beim Multiplizieren wird nicht addiert: Zähler mal Zähler, Nenner mal Nenner.' : Math.abs(v - 27 / 50) < 1e-3 ? 'Hier wurde über Kreuz gerechnet. Das ist die Division.' : null,
+        ui: Task.num({ sym: 'Produkt', frac: true, gek: true, show: '2/3', v: 2 / 3, tol: 0.0005, diag: v => Math.abs(v - 13 / 14) < 1e-3 ? 'Beim Multiplizieren wird nicht addiert: Zähler mal Zähler, Nenner mal Nenner.' : Math.abs(v - 27 / 50) < 1e-3 ? 'Hier wurde über Kreuz gerechnet. Das ist die Division.' : null,
           ok: `${ZF([3 + ' · ' + 10, 5 + ' · ' + 9], ' = ', [30, 45], ' = ', [2, 3])}. Schneller: vor dem Ausrechnen kürzen, die 3 mit der 9 und die 5 mit der 10.` }),
         done: ctx => { ctx.scene.g.style.visibility = 'visible'; }
       },
@@ -2218,7 +2222,7 @@ const COURSE = [
       {
         id: 'h31', pts: 1, ein: 1,
         q: 'Ein Parallelogramm hat die Grundseite 10 und die Höhe 4. Wie groß ist sein Flächeninhalt in Kästchen?',
-        ui: Task.num({ post: 'Kästchen', v: 40, tol: 0, nopm: true, diag: v => v === 14 ? 'Grundseite mal Höhe, nicht plus.' : v === 20 ? 'Halbiert wird nur beim Dreieck.' : null,
+        ui: Task.num({ post: 'Kästchen', v: 40, tol: 0, nopm: true, diag: v => v === 14 ? 'Grundseite mal Höhe, nicht plus.' : v === 20 ? 'Beim Parallelogramm wird nicht halbiert: Grundseite mal Höhe.' : null,
           ok: `10 · 4 = 40. Zwei gleiche Trapeze bilden zusammen ein solches Parallelogramm.` })
       },
       {
@@ -2266,7 +2270,7 @@ const COURSE = [
       {
         id: 'i3', pts: 2,
         q: 'Ein Zelt hat die Form eines dreiseitigen Prismas. Die Dreiecke haben die Seiten 5 m, 5 m, 6 m und die Höhe 4 m, das Zelt ist 10 m lang. Wie groß ist seine Oberfläche einschließlich Boden?',
-        scene: ctx => { const s = board(ctx, 420, 230, 'Netz eines dreiseitigen Prismas'); [[40, 'b', '5 · 10'], [130, 'y', '6 · 10'], [238, 'b', '5 · 10']].forEach(([x, c, t], i) => { const w = i === 1 ? 108 : 90; s.append(sv('rect', { class: 'gc ' + c, x, y: 60, width: w, height: 110 })); tx(s, x + w / 2, 120, t, 'ink sm'); }); poly(s, [[130, 60], [238, 60], [184, 8]], 'shp on3'); poly(s, [[130, 170], [238, 170], [184, 222]], 'shp on3'); tx(s, 184, 46, '12', 'ink sm'); tx(s, 184, 196, '12', 'ink sm'); return s; },
+        scene: ctx => { const s = board(ctx, 420, 230, 'Netz eines dreiseitigen Prismas'); [[114, 'b', '5 · 10'], [174, 'y', '6 · 10'], [246, 'b', '5 · 10']].forEach(([x, c, t], i) => { const w = i === 1 ? 72 : 60; s.append(sv('rect', { class: 'gc ' + c, x, y: 55, width: w, height: 120 })); tx(s, x + w / 2, 120, t, 'ink sm'); }); poly(s, [[174, 55], [246, 55], [210, 7]], 'shp on3'); poly(s, [[174, 175], [246, 175], [210, 223]], 'shp on3'); tx(s, 210, 45, '12', 'ink sm'); tx(s, 210, 195, '12', 'ink sm'); return s; /* 12 Einheiten je Meter: Seiten 5, 6, 5, Länge 10, Dreieckshöhe 4 */ },
         ui: Task.slots({ formula: true,
           html: `${Z('2 Dreiecke:')} [[0]] &nbsp; ${Z('3 Rechtecke:')} [[1]] &nbsp; ${Z('<i>O</i> =')} [[2]] ${Z('m²')}`,
           chips: [C(12), C(24), C(160), C(184), C(150), C(172)], want: ['24', '160', '184'],
@@ -2353,7 +2357,7 @@ const COURSE = [
         ui: Task.slots({ formula: true,
           html: `${Z(P(10, '−1') + ' =')} [[0]] &nbsp; ${Z(P(10, '−3') + ' =')} [[1]] &nbsp; ${Z(P(2, '−3') + ' =')} [[2]]`,
           chips: [CD(0.1), CD(0.001), CF(1, 8), C(-10), C(-8), CD(0.01)], want: ['0.1', '0.001', '1/8'],
-          ok: `${ZF(P(10, '−1') + ' = ', [1, 10])}, ${ZF(P(10, '−3') + ' = ', [1, 1000])}, ${ZF(P(2, '−3') + ' = ', [1, P(2, 3)], ' = ', [1, 8])}. Eine negative Hochzahl macht die Zahl nicht negativ, sondern klein: Sie steht für den Kehrwert. Ein Millimeter ist ${Z(P(10, '−3'))} Meter.` })
+          ok: `${ZF(P(10, '−1') + ' = ', [1, 10])}, ${ZF(P(10, '−3') + ' = ', [1, 1000])}, ${ZF(P(2, '−3') + ' = ', [1, P(2, 3)], ' = ', [1, 8])}. Eine negative Hochzahl macht die Zahl nicht negativ, sie steht für den Kehrwert. Bei Grundzahlen größer als 1 ist er kleiner als 1. Ein Millimeter ist ${Z(P(10, '−3'))} Meter.` })
       },
       {
         id: 'g21', pts: 1, ein: 1,
@@ -2494,7 +2498,7 @@ const COURSE = [
         id: 'k41', pts: 1, ein: 1,
         q: 'Bei einem Test gibt es 50 Punkte. 10 Punkte fehlen. Wie viel Prozent der Punkte sind das?',
         ui: Task.num({ post: '%', v: 20, tol: 0, nopm: true, diag: v => v === 10 ? '10 sind die Punkte. Der Anteil ist 10 von 50.' : v === 5 ? 'Ein Fünftel sind 20 %.' : null,
-          ok: `${ZF([10, 50], ' = ', [1, 5], ' = 20 %')}: Anteil geteilt durch das Ganze.` })
+          ok: `${ZF([10, 50], ' = ', [1, 5], ' = 20 %')}: Der Anteil ist Teil durch Ganzes.` })
       },
       {
         id: 'k5', pts: 2,
@@ -3135,7 +3139,7 @@ function exSl(d, label, vals, start, fmt, on) {
   rng.addEventListener('input', upd); rng.addEventListener('change', fill);
   exPut(d, el('label', { class: 'erk-sl' }, el('span', { class: 'erk-l', html: label }), out, rng));
   wahl(rng, wv, i => fmt(vals[i]), label);
-  return { upd, get: () => vals[wv()] };
+  return { upd, get: () => vals[wv()], set: v => { rng.value = vals.indexOf(v); out.innerHTML = fmt(v); fill(); rng._kn && rng._kn(); } };
 }
 function exPick(d, opts, on, sel = 0) {
   const row = el('div', { class: 'erk-pick', role: 'group' });
@@ -3182,11 +3186,14 @@ const exStr = (n, bunt, w = 300, h = 30, y = 8) => { let s = ''; const b = w / n
 const EX = {
   /* 5 Addieren und Subtrahieren */
   e01: { t: 'Stelle den Nenner und die beiden Zähler ein. Beide Brüche haben gleich große Teile.', b: d => {
-    const s = exSvg(d, 340, 46, 'Streifen mit zwei gefärbten Teilen'), o = exOut(d); let n = 7, a = 2, b = 3;
-    const zeig = () => { if (a + b > n) b = n - a; s.innerHTML = exStr(n, i => i < a ? EXC.y : i < a + b ? EXC.b : null);
+    const s = exSvg(d, 340, 46, 'Streifen mit zwei gefärbten Teilen'), o = exOut(d); let n = 7, a = 2, b = 3, G, B;
+    const zeig = () => { s.innerHTML = exStr(n, i => i < a ? EXC.y : i < a + b ? EXC.b : null);
       o.innerHTML = `${ZF([a, n], ' + ', [b, n], ' = ', [a + b, n])}${exKz(a + b, n)}: Gleich große Teile werden gezählt, der Nenner bleibt.`; };
-    exSl(d, 'Nenner', [4, 6, 7, 8, 9, 10], 7, v => v, v => { n = v; if (a > n - 1) a = n - 1; zeig(); });
-    exSl(d, 'gelb', exRange(1, 5, 1), 2, v => v, v => { a = Math.min(v, n - 1); zeig(); }); exSl(d, 'blau', exRange(1, 5, 1), 3, v => v, v => { b = v; zeig(); }); zeig(); } },
+    /* Der Streifen ist ein Ganzes: Passt die Summe nicht hinein, gibt der andere Zähler nach, und seine Knöpfe gehen mit. */
+    const stell = (x, y) => { a = x; b = y; G.set(a); B.set(b); zeig(); };
+    exSl(d, 'Nenner', [4, 6, 7, 8, 9, 10], 7, v => v, v => { n = v; const x = Math.min(a, n - 1); stell(x, Math.min(b, n - x)); });
+    G = exSl(d, 'gelb', exRange(1, 5, 1), 2, v => v, v => { const x = Math.min(v, n - 1); stell(x, Math.min(b, n - x)); });
+    B = exSl(d, 'blau', exRange(1, 5, 1), 3, v => v, v => { const y = Math.min(v, n - 1); stell(Math.min(a, n - y), y); }); zeig(); } },
   /* 7 Potenzen und Terme */
   g01: { t: 'Ein Teil des Rechtecks wird gelb, davon wieder ein Teil dunkel. Stelle die beiden Nenner ein.', b: d => {
     const s = exSvg(d, 340, 110, 'Anteil vom Anteil im Rechteck'), o = exOut(d); let m = 3, n = 4;
