@@ -2885,11 +2885,10 @@ function pyStepper(ctx, src, w, o = {}) {
     if (t.loop) return JAVA ? (/^for\s*\(.*:/.test(zl) ? `Durchlauf ${t.loop}` : t.loop) + ': Die Zeilen zwischen { und } kommen jetzt dran.' : `Durchlauf ${t.loop}: Die eingerückten Zeilen kommen jetzt dran.`;
     if (JAVA && t.check === false && /^for\b/.test(zl)) return 'Die Bedingung im for-Kopf ist falsch: Die Wiederholung endet.';
     if (t.check != null) return `${c ? c.badge[0].toUpperCase() + c.badge.slice(1) : 'Bedingung geprüft'}: Die Bedingung ist ${t.check ? 'wahr' : 'falsch'}.`;
-    const sc = JAVA ? ';' : '';
-    if (e && e.a === 'S') return `schritt()${sc}: ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
-    if (e && e.a === 'L') return `links()${sc}: eine Vierteldrehung nach links.`;
-    if (e && e.a === 'R') return `rechts()${sc}: eine Vierteldrehung nach rechts.`;
-    if (e && e.a === 'P') return `aufheben()${sc}: Das Paket wird geladen.`;
+    if (e && e.a === 'S') return `schritt(): ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
+    if (e && e.a === 'L') return `links(): eine Vierteldrehung nach links.`;
+    if (e && e.a === 'R') return `rechts(): eine Vierteldrehung nach rechts.`;
+    if (e && e.a === 'P') return `aufheben(): Das Paket wird geladen.`;
     return 'Diese Zeile ist ausgeführt.'; };
   const show = () => { info.textContent = k === 0 ? 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.' : k >= T.length ? `Fertig. ${o.ende || ''}` : ''; };
   const next = () => { if (k >= T.length) return; const t = T[k++]; if (t.ev.some(x => x.a === 'S')) n++;
@@ -3495,12 +3494,12 @@ const PY = (() => {
         switch (op) { case '+': return fa ? fl(x + y) : x + y; case '-': return fa ? fl(x - y) : x - y; case '*': return fa ? fl(x * y) : x * y; case '/': return fa ? fl(x / y) : Math.trunc(x / y); case '%': return fa ? fl(x % y) : x % y; }
         throw new PyErr(`Den Operator „${op}“ gibt es hier nicht`, line);
       }
-      const fa = isF(a) || isF(b); const x = num(a), y = num(b);
+      const fa = isF(a) || isF(b); const x = typeof a === 'boolean' ? +a : num(a), y = typeof b === 'boolean' ? +b : num(b); /* True rechnet als 1, False als 0 */
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
-      if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && typeof x === 'string' && typeof y === 'number' && !fa) return x.repeat(Math.max(0, y));
       if (op === '*' && typeof x === 'number' && typeof y === 'string' && !fa) return y.repeat(Math.max(0, x));
-      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
-      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
+      if (op === '*' && Array.isArray(x) && typeof y === 'number' && !fa) return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y) && !fa) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3744,7 +3743,7 @@ const COURSE = [
         id: 'f2', pts: 2,
         q: 'Führe das Programm aus. Warum gibt es keine Ausgabe?',
         scene: show(PJ(P('def gruss():', '    print("Hallo")'), J('void gruss() {', '    System.out.println("Hallo");', '}')), { lh: 22, fs: 14 }),
-        ui: Task.mc({ opts: [{ t: PJ('def legt die Funktion nur an. Ausgeführt wird sie erst bei einem Aufruf gruss().', 'void gruss() { … } legt die Methode nur an. Ausgeführt wird sie erst bei einem Aufruf gruss();.'), ok: true }, { t: PJ('Eine Funktion ohne Parameter kann nichts ausgeben.', 'Eine Methode ohne Parameter kann nichts ausgeben.'), fb: 'Doch, das kann sie. Such die Stelle, an der gruss() aufgerufen wird.' }, { t: PJ('print funktioniert nur außerhalb von Funktionen.', 'println funktioniert nur außerhalb von Methoden.'), fb: 'Es funktioniert auch dort. Such die Stelle, an der gruss() aufgerufen wird.' }],
+        ui: Task.mc({ opts: [{ t: PJ('def legt die Funktion nur an. Ausgeführt wird sie erst bei einem Aufruf gruss().', 'void gruss() { … } legt die Methode nur an. Ausgeführt wird sie erst bei einem Aufruf gruss().'), ok: true }, { t: PJ('Eine Funktion ohne Parameter kann nichts ausgeben.', 'Eine Methode ohne Parameter kann nichts ausgeben.'), fb: 'Doch, das kann sie. Such die Stelle, an der gruss() aufgerufen wird.' }, { t: PJ('print funktioniert nur außerhalb von Funktionen.', 'println funktioniert nur außerhalb von Methoden.'), fb: 'Es funktioniert auch dort. Such die Stelle, an der gruss() aufgerufen wird.' }],
           ok: PJ('def ist wie ein Rezept im Kochbuch: Gekocht wird erst, wenn jemand es aufruft. Ein Aufruf braucht die Klammern.', 'Eine Methode ist wie ein Rezept im Kochbuch: Gekocht wird erst, wenn jemand es aufruft. Ein Aufruf braucht die Klammern und das Semikolon.') })
       },
       {
@@ -3787,7 +3786,7 @@ const COURSE = [
         id: 'f5', pts: 2,
         q: PJ('Hier steht print statt return. Führe das Programm aus. Warum steht in der zweiten Zeile None?', 'Hier steht println statt return, die Methode ist void. Führe das Programm aus. Warum meldet Java in Zeile 5 einen Fehler?'),
         scene: show(PJ(P('def doppelt(x):', '    print(2 * x)', '', 'a = doppelt(4)', 'print(a)'), J('void doppelt(int x) {', '    System.out.println(2 * x);', '}', '', 'int a = doppelt(4);', 'System.out.println(a);')), { lh: 20 }),
-        ui: Task.mc({ opts: PJ([{ t: PJ('Die Funktion zeigt 8 nur an, gibt aber nichts zurück. Deshalb bekommt a den Wert None.', 'Die Methode zeigt 8 nur an, gibt aber nichts zurück. Deshalb bekommt a den Wert null.'), ok: true }, { t: PJ('print darf in Funktionen nur einmal vorkommen.', 'println darf in Methoden nur einmal vorkommen.') }, { t: PJ('None bedeutet, dass 2 * 4 nicht berechnet werden konnte.', 'null bedeutet, dass 2 * 4 nicht berechnet werden konnte.') }], [{ t: 'Die Methode würde 8 nur anzeigen und gibt nichts zurück (void). Darum fehlt der Wert für a.', ok: true }, { t: 'println darf in Methoden nur einmal vorkommen.' }, { t: '2 * 4 lässt sich in einer Methode nicht berechnen.' }]),
+        ui: Task.mc({ opts: PJ([{ t: PJ('Die Funktion zeigt 8 nur an, gibt aber nichts zurück. Deshalb bekommt a den Wert None.', 'Die Methode zeigt 8 nur an, gibt aber nichts zurück. Deshalb bekommt a den Wert null.'), ok: true }, { t: PJ('print darf in Funktionen nur einmal vorkommen.', 'println darf in Methoden nur einmal vorkommen.'), fb: 'print darf beliebig oft vorkommen. Gibt doppelt einen Wert an a zurück?' }, { t: PJ('None bedeutet, dass 2 * 4 nicht berechnet werden konnte.', 'null bedeutet, dass 2 * 4 nicht berechnet werden konnte.'), fb: 'Die Ausgabe zeigt 8, also wurde 2 * 4 berechnet. Was gibt doppelt zurück?' }], [{ t: 'Die Methode würde 8 nur anzeigen und gibt nichts zurück (void). Darum fehlt der Wert für a.', ok: true }, { t: 'println darf in Methoden nur einmal vorkommen.', fb: 'println darf beliebig oft vorkommen. Gibt doppelt einen Wert an a zurück?' }, { t: '2 * 4 lässt sich in einer Methode nicht berechnen.', fb: 'Rechnen darf man in jeder Methode. Was bedeutet void vor dem Namen?' }]),
           ok: PJ('print zeigt etwas für Menschen an. return gibt einen Wert an das Programm zurück, das damit weiterrechnen kann. None heißt: kein Wert.', 'println zeigt etwas für Menschen an. return gibt einen Wert an das Programm zurück, dafür steht vor dem Methodennamen etwa int statt void. Java merkt den Fehler schon beim Übersetzen und startet das Programm gar nicht.') })
       },
       {
