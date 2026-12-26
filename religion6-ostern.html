@@ -1833,6 +1833,9 @@ const MO = {
   stern: () => `<circle cx="0" cy="-44" r="34" fill="${U('glowb')}"/><path d="${starPath(0, -44, 22, 6, 4)}" fill="#fff8dc"/><path d="${starPath(0, -44, 13, 4, 4, Math.PI / 4)}" fill="#fff8dc"/>`,
   teich: () => `<ellipse cx="0" cy="-8" rx="54" ry="12" fill="${U('water')}"/><ellipse cx="0" cy="-8" rx="54" ry="12" fill="${U('sheen')}" opacity=".4"/>` + [-30, -20, 34].map((x, i) => `<path d="M${x} -10v-${22 + i * 8}" stroke="#4a7a3a" stroke-width="2"/>`).join('') + `<path d="M24 -6v-30" stroke="#4a7a3a" stroke-width="2"/>` + [0, 72, 144, 216, 288].map(a => `<ellipse cx="24" cy="-44" rx="4" ry="8" fill="#fff3b0" transform="rotate(${a} 24 -40)"/>`).join('') + `<circle cx="24" cy="-40" r="4" fill="#ff9a2a"/><path d="M24 4v14" stroke="#4a7a3a" stroke-width="2" opacity=".35"/><circle cx="24" cy="22" r="5" fill="#fff3b0" opacity=".3"/>`,
   kette: () => [-30, -10, 10, 30].map((x, i) => `<ellipse cx="${x + (i > 1 ? 10 : 0)}" cy="-30" rx="12" ry="7" fill="none" stroke="${U('silver')}" stroke-width="4" transform="rotate(${i > 1 ? 20 : -10} ${x} -30)"/>`).join('') + `<path d="${starPath(4, -32, 10, 3, 4)}" fill="#ffd75e"/>`,
+  /* geschlossene Kette: alle Glieder greifen ineinander (kette: gesprengt, für Befreiung) */
+  ketteZu: () => { const G = x => `translate(${x} ${(-14 - x * x / 150).toFixed(1)}) rotate(${(Math.atan(-x / 75) * 57.3).toFixed(1)})`;
+    return [-54, -18, 18, 54].map(x => `<ellipse rx="13" ry="8.5" fill="none" stroke="${U('silver')}" stroke-width="5" transform="${G(x)}"/>`).join('') + [-36, 0, 36].map(x => `<g transform="${G(x)}"><path d="M-12 0H12" stroke="#4a5272" stroke-width="7.5" stroke-linecap="round"/><path d="M-12 0H12" stroke="#cdd4e6" stroke-width="4.8" stroke-linecap="round"/></g>`).join(''); },
   schluessel: () => `<circle cx="-26" cy="-40" r="14" fill="none" stroke="${U('gold')}" stroke-width="6"/><path d="M-12 -40H34M22 -40v12M30 -40v8" stroke="${U('gold')}" stroke-width="6" stroke-linecap="square"/>`,
   leuchter: () => [-22, 22].map(x => `<ellipse cx="${x}" cy="1" rx="14" ry="3" fill="${U('shadow')}"/><path d="M${x - 12} 0h24l-4 -6h-16Z" fill="${U('silver')}"/><path d="M${x} -6V-48" stroke="${U('silver')}" stroke-width="5"/><ellipse cx="${x}" cy="-28" rx="6" ry="3" fill="${U('silver')}"/><path d="M${x - 8} -48h16l-3 -4h-10Z" fill="${U('silver')}"/><rect x="${x - 3}" y="-66" width="6" height="14" fill="${U('wax')}"/>` + FLAME(x, -68, 14)).join(''),
   muenzen: () => SH(30) + [[-18, -6], [0, -6], [18, -6], [-9, -16], [9, -16], [0, -26]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="11" ry="5" fill="${U('gold')}" stroke="#7a5a14"/><ellipse cx="${x}" cy="${y - 1}" rx="7" ry="3" fill="none" stroke="#7a5a14" stroke-width=".8"/>`).join(''),
@@ -2001,9 +2004,10 @@ const SZ = {
     grund(ctx, s, W, H, o.bg || 'nacht', o.seed || 7); if (o.marke) fachMarke(s, 8, 8, o.marke);
     const fl = put(s, `<circle cx="${W / 2}" cy="${H * .5}" r="110" fill="${U('glow')}"/>`); fl.setAttribute('opacity', 0);
     const A = mo(s, o.a[0], W / 2, H * .84, o.a[2] || 1.1), B = mo(s, o.b[0], W / 2, H * .84, o.b[2] || 1.1); B.style.opacity = 0;
+    const C = o.auf ? mo(s, o.auf, W / 2, H * .84, o.a[2] || 1.1) : null, X = C || A; if (C) C.style.opacity = 0;   /* auf: Zwischenbild, z. B. die aufspringende Kette */
     const lab = tx(s, W / 2, H - 6, o.a[1], 'sm'); lab.setAttribute('style', 'font-weight:700');
-    sbtn(ctx, o.btn || 'Verwandeln', b => { b.disabled = true; play(ctx, 1.8, k => { A.style.opacity = (1 - clamp(k * 2, 0, 1)).toFixed(2); B.style.opacity = clamp(k * 2 - 1, 0, 1).toFixed(2); fl.setAttribute('opacity', Math.sin(Math.PI * k).toFixed(2)); }, () => { lab.textContent = o.b[1]; ctx.cap(o.cap || ''); }); });
-    schweb(ctx, [A, B], 1.2, 1); return s;
+    sbtn(ctx, o.btn || 'Verwandeln', b => { b.disabled = true; if (C) A.style.opacity = 0; play(ctx, C ? 2.7 : 1.8, q => { const k = C ? clamp(q * 1.5 - .5, 0, 1) : q; X.style.opacity = (1 - clamp(k * 2, 0, 1)).toFixed(2); B.style.opacity = clamp(k * 2 - 1, 0, 1).toFixed(2); fl.setAttribute('opacity', Math.sin(Math.PI * k).toFixed(2)); }, () => { lab.textContent = o.b[1]; ctx.cap(o.cap || ''); }); });
+    schweb(ctx, C ? [A, B, C] : [A, B], 1.2, 1); return s;
   },
   /* Zählen mit Ergebnisfeld (für Einstiege mit Zahl) */
   zaehl(ctx, o) {
@@ -4311,7 +4315,7 @@ const KURS = [
     FO('b12', { q: 'Jakobs Weg: Bringe seine Geschichte in die richtige Reihenfolge.', how: 'Schiebe den Regler und gehe mit Jakob.',
       sz: ['weg', { orte: [['Beerscheba', 70, 170, 'Jakob erschleicht sich den Segen.'], ['Bet-El', 150, 120, 'Traum von der Himmelsleiter'], ['Haran', 360, 50, 'Zwanzig Jahre in der Fremde'], ['Pnuël', 250, 110, 'Jakob ringt in der Nacht und wird gesegnet.'], ['Wiedersehen', 180, 168, 'Esau läuft ihm entgegen und umarmt ihn.']] }],
       ui: RF(['Jakob erschleicht den Segen', 'Flucht und Traum von der Leiter', 'Jahre in der Fremde', 'Rückkehr voller Angst vor Esau', 'Esau umarmt ihn: Versöhnung'], 'Am Ende steht keine Rache, sondern eine Umarmung (nach Gen 33,4).') }),
-    FO('b13', { q: 'Josefs Brüder verkaufen ihn aus Neid nach Ägypten. Jahre später ist er dort mächtig und könnte sich rächen. Was tut er?', how: 'Tippe auf „Verwandeln“.',
+    FO('b13', { q: 'Josefs Brüder verkaufen ihn aus Neid nach Ägypten. Jahre später ist er dort mächtig und könnte sich rächen. Was tut er?', how: 'Tippe auf „Jahre vergehen“.',
       sz: ['wandel', { bg: 'wueste', a: ['gitter', 'Josef im Gefängnis'], b: ['krone', 'Josef am Hof des Pharao'], btn: 'Jahre vergehen', cap: 'Josef deutet die Träume des Pharao und rettet das Land vor dem Hunger.' }],
       ui: MC('Er vergibt ihnen und rettet die ganze Familie vor dem Hunger.', [['Er verkauft sie als Sklaven.', 'Josef prüft sie zwar streng, aber am Ende gibt er sich zu erkennen und weint mit ihnen.'], ['Er schickt sie ohne Getreide fort.', 'Er gibt ihnen Getreide und holt die Familie nach Ägypten.']], 'Josef sagt: Ihr habt Böses geplant, Gott aber hat Gutes daraus gemacht (nach Gen 50,20).') }),
     FO('b14', { q: 'Jakob oder Josef: Wer erlebt was?', how: 'Tippe auf die Bilder.',
@@ -4329,7 +4333,7 @@ const KURS = [
       sz: ['licht', { m: 'tafeln', bg: 'wueste', label: 'Licht', cap: 'Zehn Worte für ein Leben in Freiheit' }],
       ui: KL(['Gott', 'die Mitmenschen'], [['Du sollst keine anderen Götter neben mir haben.', 0], ['Du sollst den Namen Gottes nicht missbrauchen.', 0], ['Gedenke, dass du den Feiertag heiligst.', 0], ['Du sollst Vater und Mutter ehren.', 1], ['Du sollst nicht töten.', 1], ['Du sollst nicht stehlen.', 1]], 'Die ersten Gebote betreffen Gott, die übrigen das Zusammenleben. Beides gehört zusammen.') }),
     FO('b24', { q: 'Vor den Geboten sagt Gott: „Ich bin der HERR, dein Gott, der ich dich aus Ägyptenland, aus dem Diensthause, geführt habe“ (Ex 20,2, Luther 1912). Warum steht dieser Satz am Anfang?', how: 'Tippe auf „Befreien“.',
-      sz: ['wandel', { bg: 'wueste', a: ['kette', 'Sklaverei'], b: ['tafeln', 'Weisung zur Freiheit'], btn: 'Befreien', cap: 'Erst kommt die Befreiung, dann das Gebot.' }],
+      sz: ['wandel', { bg: 'wueste', a: ['ketteZu', 'Sklaverei'], auf: 'kette', b: ['tafeln', 'Weisung zur Freiheit'], btn: 'Befreien', cap: 'Erst kommt die Befreiung, dann das Gebot.' }],
       ui: MC('Die Gebote sind ein Geschenk für Befreite: Sie sollen die Freiheit bewahren.', [['Gott will das Volk wieder unterdrücken.', 'Im Gegenteil: Wer frei geworden ist, soll auch andere frei leben lassen.'], ['Der Satz ist nur eine Überschrift.', 'Er erklärt, warum die Gebote gelten: aus Dank für die Befreiung.']], 'Juden zählen diesen Satz als erstes der Zehn Worte. So beginnen die Gebote mit Gottes Tat, nicht mit einer Forderung.') }),
   ]),
   ST(2, 'Rut und David', [

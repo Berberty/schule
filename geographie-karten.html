@@ -352,13 +352,21 @@ function frage() {
   const kopf = `<div class="eyebrow">Karten-Training · ${K.name} · ${S.name} · ${mode === 'f' ? 'Finden' : 'Benennen'}</div><div class="bar"><i style="width:${(i / list.length * 100).toFixed(0)}%"></i></div>`;
   if (mode === 'f') {
     app.innerHTML = top('<button class="link" id="ende">Beenden</button>') + kopf + `<div class="card"><div class="sm dim">Aufgabe ${i + 1} von ${list.length}</div><div class="q">Tippt auf der Karte an: <b class="ziel">${n}</b></div><div class="kw">${karte(k, set)}</div><div id="fb"></div></div>`;
-    $('.karte').addEventListener('click', e => { const t = e.target.closest('.hit'); if (!t || R.done) return; antwort(t.dataset.n); });
+    let p = null; $('.karte').addEventListener('pointerup', e => { p = e; });
+    $('.karte').addEventListener('click', e => { const t = e.target.closest('.hit'); if (!t || R.done) return; antwort(naechster(t, e, p).dataset.n); });
   } else {
     const opts = MIX([n, ...MIX(all.filter(x => x !== n)).slice(0, 3)]);
     app.innerHTML = top('<button class="link" id="ende">Beenden</button>') + kopf + `<div class="card"><div class="sm dim">Aufgabe ${i + 1} von ${list.length}</div><div class="q">Wie heißt ${S.typ === 'flaeche' ? 'das markierte Gebiet' : S.typ === 'linie' ? 'der markierte Fluss' : 'der markierte Ort'}?</div><div class="kw">${karte(k, set, { [n]: HL })}</div><div class="ans">${opts.map(o => `<button class="opt tx" type="button" data-o="${o}">${o}</button>`).join('')}</div><div id="fb"></div></div>`;
     app.querySelectorAll('.opt').forEach(b => b.onclick = () => { if (R.done) return; b.classList.add('on'); antwort(b.dataset.o); });
   }
   R.done = false; $('#ende').onclick = ergebnis; window.scrollTo(0, 0);
+}
+/* Tippflächen eng liegender Punkte überdecken sich: Es zählt der Punkt, der dem Tipp am nächsten liegt */
+function naechster(t, e, p) {
+  if (t.tagName !== 'g' || !(e.clientX || e.clientY)) return t;
+  if (p) e = p; /* Stelle des Fingers: Handys verschieben den Klick selbst auf einen Nachbarpunkt */
+  const ab = g => { const r = g.firstElementChild.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY); };
+  return [...document.querySelectorAll('.karte g.hit')].reduce((a, b) => ab(b) < ab(a) ? b : a, t);
 }
 function antwort(v) {
   const { k, set, mode, list, i } = R, n = list[i], richtig = v === n; R.done = true;

@@ -1861,24 +1861,26 @@ const ALLCOURSE = [
       },
       { id: 'b1', pts: 2,
         q: 'Hör zu und geh den Weg. Wo kommst du an?',
-        how: 'Hör die Wegbeschreibung und lauf mit den Knöpfen.',
+        how: 'Hör die Wegbeschreibung und lauf mit den Knöpfen. Die Spitze am Punkt zeigt nach vorn.',
         scene: ctx => {
-          const s = board(ctx, 420, 220, 'Stadtplan mit Straßen im Gitter; ein Wollknäuel startet unten in der Mitte und zieht einen roten Faden hinter sich her, wie Ariadnes Faden im Labyrinth');
+          const s = board(ctx, 420, 220, 'Stadtplan mit Straßen im Gitter; ein Wollknäuel mit einer Pfeilspitze für die Laufrichtung startet unten in der Mitte und zieht einen roten Faden hinter sich her, wie Ariadnes Faden im Labyrinth');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 220, fill: '#3f6a3c' }));
           for (let i = 0; i < 4; i++) { s.append(sv('rect', { x: 0, y: 30 + i * 56, width: 420, height: 14, fill: '#6a6a72' })); } for (let j = 0; j < 4; j++) s.append(sv('rect', { x: 63 + j * 98, y: 30, width: 14, height: 182, fill: '#6a6a72' }));
           const P = [['Post', 172, 102], ['Bahnhof', 74, 46], ['Apotheke', 270, 158], ['Bank', 74, 158], ['Bäckerei', 270, 46]];
           P.forEach(([n, x, y]) => { const g = sv('g', {}); g.append(sv('rect', { x: x + 6, y: y + 2, width: 78, height: 30, rx: 3, fill: '#d8ccb4' }), sv('rect', { x: x + 6, y: y + 2, width: 78, height: 5, fill: ORTE[n][0] })); const t = tx(g, x + 45, y + 23, n, 'ink sm'); t.setAttribute('style', 'font:700 11.5px var(--f-body)'); s.append(g); });
           fachMarke(s, 300, 192, 'Ariadnes Faden');
           let x = 168, y = 205; const faden = sv('path', { d: `M${x} ${y}`, stroke: '#e84a5a', 'stroke-width': 3, fill: 'none', 'stroke-linejoin': 'round' }); s.append(faden); let d = `M${x} ${y}`;
-          const kn = sv('circle', { cx: x, cy: y, r: 7, fill: '#e84a5a', stroke: '#fff', 'stroke-width': 1.5 }); s.append(kn); let dir = 0;
-          const geh = (dx, dy) => { const nx = clamp(x + dx, 70, 364), ny = clamp(y + dy, 37, 205); if (nx === x && ny === y) return; d += `L${nx} ${ny}`; faden.setAttribute('d', d); x = nx; y = ny; kn.setAttribute('cx', x); kn.setAttribute('cy', y); };
-          sbtn(ctx, '↑ geradeaus', () => geh(0, -56)); sbtn(ctx, '← links', () => geh(-98, 0)); sbtn(ctx, '→ rechts', () => geh(98, 0));
-          sbtn(ctx, 'Neu', () => { x = 168; y = 205; d = `M${x} ${y}`; faden.setAttribute('d', d); kn.setAttribute('cx', x); kn.setAttribute('cy', y); });
+          let dir = 0; const kn = sv('g', {}); kn.append(sv('path', { d: 'M0 -18L8 -5H-8Z', fill: '#fff' }), sv('circle', { r: 7, fill: '#e84a5a', stroke: '#fff', 'stroke-width': 1.5 })); s.append(kn);
+          const zeig = () => kn.setAttribute('transform', `translate(${x} ${y}) rotate(${dir * 90})`); zeig();
+          /* w = Drehung aus der Laufrichtung (0 geradeaus, 1 rechts, 3 links), dann eine Straße weiter */
+          const geh = w => { dir = (dir + w) % 4; const [dx, dy] = [[0, -56], [98, 0], [0, 56], [-98, 0]][dir], nx = clamp(x + dx, 70, 364), ny = clamp(y + dy, 37, 205); if (nx !== x || ny !== y) { d += `L${nx} ${ny}`; faden.setAttribute('d', d); x = nx; y = ny; } zeig(); };
+          sbtn(ctx, '↑ geradeaus', () => geh(0)); sbtn(ctx, '← links', () => geh(3)); sbtn(ctx, '→ rechts', () => geh(1));
+          sbtn(ctx, 'Neu', () => { x = 168; y = 205; dir = 0; d = `M${x} ${y}`; faden.setAttribute('d', d); zeig(); });
           hoer(ctx, 'Wegbeschreibung', 'Geh zwei Straßen geradeaus. Dann geh nach rechts. Das Gebäude ist links.', 0.85);
           mitlesen(ctx, '„Geh zwei Straßen geradeaus. Dann geh nach rechts. Das Gebäude ist links.“');
           return s;
         },
-        ui: Task.mc({ opts: [{ t: 'bei der Bäckerei', ok: 1 }, { t: 'bei der Bank', fb: 'Die Bank liegt links vom Start. Der Weg geht nach rechts.' }, { t: 'beim Bahnhof', fb: 'So weit geradeaus geht der Weg nicht.' }],
+        ui: Task.mc({ opts: [{ t: 'bei der Bäckerei', ok: 1 }, { t: 'bei der Bank', fb: 'Die Bank liegt links vom Start. Der Weg geht nach rechts.' }, { t: 'beim Bahnhof', fb: 'Zum Bahnhof geht es nach links. Der Weg geht nach rechts.' }],
           ok: 'Zwei Straßen geradeaus, dann rechts: Links liegt die Bäckerei. Wie Ariadnes Faden im Labyrinth zeigt der rote Faden, wo du schon warst. Mit ihm fand Theseus in der griechischen Sage aus dem Labyrinth zurück.' })
       },
       { id: 'b2', pts: 2,
@@ -1904,11 +1906,12 @@ const ALLCOURSE = [
         q: 'Wie kommst du zur Schule?',
         how: 'Tippe auf die Fahrzeuge.',
         scene: ctx => {
-          const s = board(ctx, 420, 150, 'Eine Straße, auf der ein Bus, ein Auto, ein Zug und ein Fahrrad vorbeifahren');
-          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 150, fill: linDef(s, gid('v'), '#4a86c8', '#bcd8f0') }), sv('rect', { x: 0, y: 96, width: 420, height: 54, fill: '#5a5a62' }), sv('path', { d: 'M0 124H420', stroke: '#eef2fb', 'stroke-width': 2, 'stroke-dasharray': '16 12' }));
-          const V = [['zug', 'mit dem Zug', 0.7, 104, 40], ['auto', 'mit dem Auto', 0.6, 112, 70], ['fahrrad', 'mit dem Fahrrad', 0.6, 138, 30]].map(([a, z, k, y, v], i) => { const g = ding(s, a, 0, 0, k); tap(g, () => { sag(z); ctx.cap(z); }, z); return [g, k, y, v, i]; });
+          const s = board(ctx, 420, 150, 'Ein Zug mit drei Wagen auf einem Gleis; davor eine Straße, auf der ein Auto, ein Bus und ein Fahrrad vorbeifahren');
+          s.append(sv('rect', { x: 0, y: 0, width: 420, height: 150, fill: linDef(s, gid('v'), '#4a86c8', '#bcd8f0') }), sv('rect', { x: 0, y: 70, width: 420, height: 26, fill: '#5f8a50' }), sv('path', { d: 'M0 81H420', stroke: '#6b4422', 'stroke-width': 5, 'stroke-dasharray': '5 6' }), sv('path', { d: 'M0 78H420', stroke: '#c8d0e0', 'stroke-width': 2 }), sv('rect', { x: 0, y: 96, width: 420, height: 54, fill: '#5a5a62' }), sv('path', { d: 'M0 124H420', stroke: '#eef2fb', 'stroke-width': 2, 'stroke-dasharray': '16 12' }));
+          /* Zug auf eigenem Gleis; Rechtsverkehr: hinten nach links, vorn nach rechts */
+          const V = [['zug', 'mit dem Zug', 0.7, 61, 40, 120], ['auto', 'mit dem Auto', 0.6, 111, -70, 310], ['fahrrad', 'mit dem Fahrrad', 0.6, 135, 35, 320]].map(([a, z, k, y, v, x0]) => { const g = ding(s, a, 0, 0, k); if (a === 'zug') { ding(g, a, -66, 0); ding(g, a, 66, 0); g.append(sv('path', { d: 'M-36 9h6M30 9h6', stroke: '#1a1a22', 'stroke-width': 3 })); } tap(g, () => { sag(z); ctx.cap(z); }, z); return [g, k, y, v, x0]; });
           const b = bus(s, 0, 0, 0.55); tap(b, () => { sag('mit dem Bus'); ctx.cap('mit dem Bus'); }, 'Bus');
-          loop(ctx, t => { V.forEach(([g, k, y, v, i]) => g.setAttribute('transform', `translate(${(((t * v + i * 140) % 520) - 50).toFixed(1)} ${y}) scale(${k})`)); b.setAttribute('transform', `translate(${(470 - ((t * 35) % 560)).toFixed(1)} 134) scale(-0.55 0.55)`); });
+          V.push([b, 0.55, 139, 35, 110]); loop(ctx, t => V.forEach(([g, k, y, v, x0]) => g.setAttribute('transform', `translate(${((((x0 + 90 + t * v) % 600) + 600) % 600 - 90).toFixed(1)} ${y}) scale(${k})`)));
           return s;
         },
         ui: Task.mc({ opts: [{ t: 'Ich fahre mit dem Bus.', ok: 1 }, { t: 'Ich fahre mit der Bus.', fb: 'der Bus → mit dem Bus.' }, { t: 'Ich fahre Bus mit.', fb: 'Nach „fahren“ steht mit dem …' }],
@@ -1918,7 +1921,7 @@ const ALLCOURSE = [
         q: 'Nach „mit“ wird der zu dem, die zu der, das zu dem. Was passt?',
         how: 'Tippe auf die Karten.',
         scene: ctx => {
-          const s = board(ctx, 420, 140, 'Fünf Bildkarten: Bus, Fahrrad, Auto, Zug, Fuß');
+          const s = board(ctx, 420, 140, 'Vier Bildkarten: Zug, Fahrrad, Auto, Fuß');
           s.append(sv('rect', { x: 0, y: 0, width: 420, height: 140, fill: '#0c0640' }));
           bildKarten(ctx, s, [['zug', 'der Zug', 'der Zug, mit dem Zug'], ['fahrrad', 'das Fahrrad', 'das Fahrrad, mit dem Fahrrad'], ['auto', 'das Auto', 'das Auto, mit dem Auto'], ['fuss', 'zu Fuß', 'zu Fuß']], { y: 70, b: 80 });
           return s;
