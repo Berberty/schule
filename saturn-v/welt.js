@@ -55,34 +55,48 @@ const BUCKEL = k => `{vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),a=cro
  vec3 g_=(viewMatrix*vec4(uG,0.)).xyz;normal=normalize(normal-(g_-normal*dot(g_,normal)));}`;      // uG: fertig berechnetes Gefälle (feiner als die Ableitung über Bildpunkte)
 
 // Gebrauchsspuren: Kühlrohre, Knitterdämmung, Anlauffarben, Ruß, Schlieren (0 Düse außen, 1 Düse innen, 2 Hitzeschild und Verkleidungen, 3 Metallteile)
+const BAND0 = '2.585', BANDA = '.072';      // Spannbänder der Brennkammer: erste Höhe und Abstand wie in triebwerk.py
 const GEBRAUCH = (mode, extra = '') => `{vec3 p=lP;vec2 c=length(p.xz)<2.1?vec2(0.):sign(p.xz)*3.267;vec2 e=p.xz-c;float an=atan(e.y,e.x),y=p.y,id=c.x*.7+c.y*1.3;
  float n1=texture(noi,p*.23+id).r,n2=texture(noi,p*.9+id).g,n3=texture(noi,p*3.1).r,st=texture(noi,vec3(e.x*.75,y*.045+id,e.y*.75)).r,st2=texture(noi,vec3(e.x*2.6,y*.09,e.y*2.6)).g;
  vec3 col=diffuseColor.rgb;
- ${mode === 0 ? `float s2=an*3.8197,fx=fract(s2),fy=y/.38-.03,aa=clamp(1.-fwidth(s2)*9.,0.,1.);      // Düsenverlängerung: Dämmfelder aus Knitterfolie zwischen den Ringen
-  float rx=min(fx,1.-fx)*.42,ry=abs(fract(fy)-.5),feld=smoothstep(.0,.055,rx),id2=fract(sin(dot(floor(vec2(s2,fy)),vec2(12.9,78.2))+id)*43758.5);
-  float kn=abs(texture(noi,p*1.35+id2).g-.5)+.35*abs(n3-.5);uH=feld*.016*aa+n2*.010;{const float E=.012;vec3 q=p*1.35+id2;float k0=abs(texture(noi,q).g-.5);uG=(vec3(abs(texture(noi,q+vec3(E,0.,0.)).g-.5),abs(texture(noi,q+vec3(0.,E,0.)).g-.5),abs(texture(noi,q+vec3(0.,0.,E)).g-.5))-k0)*(1.35/E)*.040*feld;}+sin(feld*3.14)*.004;
-  col=mix(vec3(.50,.485,.46),vec3(.62,.60,.565),id2)*(.72+.75*n3*n2+.25*id2);col*=mix(1.,.45+.55*feld,aa);
-  float ht=y+(n1-.5)*1.1;vec3 tint=mix(vec3(.20,.215,.255),vec3(.31,.235,.225),smoothstep(.35,.75,ht));tint=mix(tint,vec3(.46,.37,.25),smoothstep(.75,1.3,ht));col=mix(col,tint,(1.-smoothstep(1.2,2.2,ht))*(.30+.45*n2));
-  float run=smoothstep(.60,.84,st2)*smoothstep(.1,1.2,y);col=mix(col,vec3(.17,.115,.07),run*.45);uR+=.10*n3+run*.2;
-  uSoot=(1.-smoothstep(-.7,.75+rs.x*2.1,y+(st-.5)*2.4+(n2-.5)*.8))*.9;`
-  : mode === 4 ? `float ph=an*89.,aa=clamp(1.-fwidth(ph)*.55,0.,1.),w_=abs(cos(ph));uH=w_*.013*aa+n3*.002;      // Brennkammer: 178 Kühlrohre
-  col*=mix(.86,.42+.72*w_,aa);col=mix(col,vec3(.50,.40,.27),smoothstep(.45,.75,n1)*.45);col=mix(col,vec3(.22,.24,.30),smoothstep(.55,.8,n2)*.35);uR+=.12*n3;uSoot=1.-smoothstep(1.2,1.4+rs.x*1.7,y+(st-.5)*1.5);`
-  : mode === 5 ? `uH=n3*.004+n2*.006;float an2=smoothstep(.42,.70,n1*.6+n3*.4);col=mix(col,vec3(.47,.37,.24),an2*.55);col=mix(col,vec3(.24,.25,.33),smoothstep(.62,.82,n2)*.45);col*=.78+.42*n2;uR+=.16*n3;uSoot=(1.-smoothstep(.2,.65,st))*mix(.25,.8,rs.x)*(1.-smoothstep(2.6,4.2,y)*.6);`
+ ${mode === 0 ? `float s3=texture(noi,vec3(e.x*7.5,y*.05+id,e.y*7.5)).r,ds=abs(fract(an*19.0986)-.5)*.05236*length(e),px=length(fwidth(p)),aa=1.-smoothstep(.004,.02,px),      // Düsenverlängerung: glattes Stahlblech mit Längsnähten
+   dr=abs(fract(y*3.125+.5)-.5)*.32-.043;ds=.02618*length(e)-ds;
+  col*=(.94+.06*st2+.06*s3)*(1.-.07*(1.-smoothstep(.0015,.003+px,ds))*aa);if(dr>.001)col*=1.-.42*exp(-dr/.022);      // Schatten an den Ringen
+  float ht=y+(st-.5)*.7,gl=smoothstep(.0,1.,rs.x);col*=mix(vec3(1.),mix(vec3(.80,.76,.76),vec3(.95,.90,.84),smoothstep(.1,.9,ht)),(1.-smoothstep(.5,1.7,ht))*(.35+.5*gl));      // Anlauffarben zur Mündung hin
+  uR+=.10*(s3-.5)+.08*(st2-.5);uG=vec3(-e.y,0.,e.x)/length(e)*((texture(noi,vec3(e.x*1.1,y*.10+id,e.y*1.1)).g-.5)*.20+(s3-.5)*.08);uSoot=gl*(.06+.40*(1.-smoothstep(-.1,.55,y+(st2-.5)*.5)));`
+  : mode === 4 ? `float px=length(fwidth(p)),rr=length(e);vec3 tq=vec3(-e.y,0.,e.x)/rr;      // Brennkammer: Kühlrohre (unten doppelt so viele), darüber das Fingerband
+  if(y<3.466){float N=y<2.93?356.:178.,ph=an*N*.5,pw_=6.2832*rr/N,aa=1.-smoothstep(.12,.36,px/pw_),w_=abs(cos(ph));uG=tq*sin(ph*2.)*.95*aa;
+   col*=mix(.70,.30+.70*smoothstep(.0,.55,w_),aa);float db=abs(fract((y-${BAND0})/${BANDA}+.5)-.5)*${BANDA}-.0205;col*=.55+.45*smoothstep(0.,.013,db);uSoot=.05+.06*rs.x;}
+  else{float u_=fract(an*6.3662),v_=(y-3.466)/.334,x_=min(u_,1.-u_),b_=.018+.070*smoothstep(.16,.34,v_)*(1.-smoothstep(.58,.80,v_)),m_=abs(u_-.5)-.012-.045*(1.-smoothstep(.10,.30,abs(v_-.80))),dx=.15708*rr,
+    q_=min(x_-b_,v_>.46&&v_<.97?m_:1.)*dx,off=1.-smoothstep(-px*.5,px*.6+.001,q_);      // Schlitze zwischen den Fingern
+   col=mix(vec3(.74,.73,.71),vec3(.10,.098,.095),off);col*=.93+.10*n3;uG=tq*sign(u_-.5)*exp(-max(q_,0.)/.006)*.35*(1.-off);uR+=.05*(n3-.5)-.04;uSoot=.45*off+.08*rs.x;}`
+  : mode === 5 ? `float rr=length(e),nx=abs(fract(an*3.1831+.5)-.5)*.31416*rr,sr=step(1.95,y)*step(y,2.62)*exp(-nx/.05);      // glatte Rohre: Walzspuren, Anlauffarben nur an den Schweißnähten
+  col*=.94+.08*n1+.05*n3;col=mix(col,col*vec3(.86,.76,.68),.40*sr);uR+=.07*(n1-.5)+.05*(n3-.5);uSoot=rs.x*(.05+.10*st);`
   : mode === 1 ? `float ph=an*89.,aa=clamp(1.-fwidth(ph)*.55,0.,1.);uH=n2*.012+n3*.005+abs(cos(ph))*.012*aa*smoothstep(1.95,2.05,y);uH+=(1.-smoothstep(1.95,2.05,y))*.010*step(.08,abs(fract(y*5.)-.5));col=mix(col,vec3(.16,.10,.06),smoothstep(.5,.75,n1)*.6);uSoot=.55+.45*st;`
-  : mode === 2 ? `uH=(n2*.012+n3*.004);float ed=(1.-smoothstep(3.2,3.4+rs.x*5.,y+(st-.5)*3.4));col=mix(col,vec3(.42,.30,.18),ed*.55*rs.x);float chip=smoothstep(.70,.86,n3*.62+n2*.38)*(1.-smoothstep(3.6,8.5,y));col=mix(col,vec3(.24,.225,.21),chip*.7);col*=.86+.26*n2;uSoot=1.-smoothstep(2.6,3.0+rs.x*4.6,y+(st-.5)*3.2+(n1-.5));${extra}`
-  : `uH=n2*.014+n3*.006;col=mix(col,vec3(.19,.085,.035),smoothstep(.50,.80,n1*.5+n3*.5)*.6);col*=.7+.5*n2;uSoot=(1.-smoothstep(.25,.70,st))*mix(.45,.9,rs.x);`}
+  : mode === 6 ? extra
+  : mode === 2 ? `uH=(n2*.006+n3*.002);float hz=smoothstep(.36,1.,rs.x),ed=1.-smoothstep(3.8,4.6+hz*3.4,y+(st-.5)*.8);col=mix(col,col*vec3(.88,.80,.70),ed*.35*hz);col*=.965+.07*n2;uSoot=(1.-smoothstep(3.9,4.6+hz*3.,y+(st-.5)*.9+(st2-.5)*.3))*(.05+.24*hz);${extra}`
+  : `uH=n2*.004+n3*.003;col=mix(col,vec3(.19,.085,.035),smoothstep(.56,.82,n1*.5+n3*.5)*.45);col*=.84+.26*n2;uSoot=(1.-smoothstep(.22,.75,st))*mix(.30,.75,rs.x);`}
  uSoot*=mix(.55,1.,smoothstep(0.,.6,rs.x))*(.72+.5*n3);uSoot=clamp(uSoot,0.,.96);diffuseColor.rgb=mix(col,vec3(.017,.015,.014),uSoot*(.45+.55*rs.x));}`;
 
 // Das Innere einer brennenden F-1-Düse: Am Düsenansatz liegt der dunkle, fette Abgasfilm der Turbine an der Wand, darüber leuchtet das Gas,
 // Düsenhals und Einspritzkopf sind weißgelb. Die Helligkeit des Gases wächst mit dem Weg des Sehstrahls durch die Düse.
 const GLUT = `{vec2 q=lP.xz;float kw=length(q)<2.1?pw[0]:(q.x>0.?(q.y<0.?pw[1]:pw[4]):(q.y<0.?pw[2]:pw[3]));
- if(kw>.003){vec3 rd=normalize(mat3(rI)*(wP-cameraPosition));float y=max(lP.y,0.);float L=min(y/max(rd.y,.04),3.8);
+ if(kw>.003&&(rI*vec4(cameraPosition,1.)).y<.6){      // Von oben sieht man nie in die Düse. Ohne diese Abfrage blitzten am Umriss der Innenwand einzelne weiße Bildpunkte durch die Brennkammer.
+  vec3 rd=normalize(mat3(rI)*(wP-cameraPosition));float y=max(lP.y,0.);float L=min(y/max(rd.y,.04),3.8);
   float st=texture(noi,vec3(lP.x*1.5,lP.y*.10+gt*2.,lP.z*1.5)).g,fl=texture(noi,vec3(lP.x*.45,lP.y*.22+gt*7.,lP.z*.45)).r;
   float film=1.-smoothstep(1.6,2.5,y+(st-.5)*.9);
   vec3 gf=vec3(1.,.24,.035)*(.30+1.5*st)*(.5+.5*smoothstep(0.,1.9,y))+vec3(1.,.40,.10)*.8*(1.-exp(-.4*L));
   vec3 gg=mix(vec3(1.,.42,.10),vec3(1.,.66,.30),smoothstep(2.2,3.6,y))*(2.2+5.*smoothstep(2.,3.7,y))*(1.35-exp(-.6*L));
   vec3 g=mix(gg,gf,film)+vec3(1.,.80,.56)*46.*smoothstep(3.1,4.05,y);
   totalEmissiveRadiance+=g*kw*kw*(.78+.44*fl);}}`;
+
+// Was sich im blanken Metall unter dem Heck spiegelt: oben nicht der Himmel, sondern der Hitzeschutzboden, seitlich die Nachbartriebwerke.
+// Ebene und Kegel werden vom gespiegelten Sehstrahl getroffen oder nicht; je rauer das Metall, desto weicher der Rand.
+const HECKSPIEGEL = `if(lP.y<4.25&&lP.y>-.3&&dot(lP.xz,lP.xz)<60.){vec3 R=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);float ro=material.roughness,L=max(length(R.xz),1e-3);vec2 D=R.xz/L;
+ radiance*=mix(vec3(.37,.38,.48),vec3(1.12),smoothstep(-.75,.05,R.y));vec2 cE=dot(lP.xz,lP.xz)<4.41?vec2(0.):sign(lP.xz)*3.267;vec3 hier=fF*fE;radiance+=hier*(.025+.32*pow(abs(D.x),7.)+.05*max(dot(D,vec2(${SUN.clone().setY(0).normalize().x.toFixed(4)},${SUN.clone().setY(0).normalize().z.toFixed(4)})),0.))*smoothstep(-.95,-.25,R.y)*(1.-smoothstep(.15,.7,R.y))+hier*vec3(1.1,.85,.6)*.10*(1.-smoothstep(-.75,-.05,R.y))*exp(-max(lP.y,0.)/1.1);vec3 dunkel=.12*radiance+hier*.03;
+ for(int i=0;i<5;i++){vec2 cN=i==0?vec2(0.):vec2(i<3?3.267:-3.267,(i&1)==1?3.267:-3.267),v=cN-lP.xz;if(distance(cN,cE)<.1)continue;float b=dot(v,D);if(b<0.)continue;float y=lP.y+R.y/L*b,ra=y<2.2?1.80:mix(1.7,.75,clamp((y-2.2)/1.4,0.,1.));
+  radiance=mix(radiance,dunkel,(1.-smoothstep(ra-.5*ro,ra+.1+.9*ro,length(v-D*b)))*smoothstep(-.35,.05,y)*(1.-smoothstep(4.,4.4,y)));}
+ vec2 h=lP.xz+R.xz*(4.2-lP.y)/max(R.y,.04);float a=(1.-smoothstep(5.-1.6*ro,5.4+3.*ro,length(h)))*smoothstep(-.35*ro,.06+.5*ro,R.y);radiance=mix(radiance,vec3(.19,.187,.18)+hier*vec3(.17,.18,.20),a);}`;
 
 export function einbau(m, o = {}) {
   m.customProgramCacheKey = () => 'w' + JSON.stringify(o, (k, v) => k === 'uni' ? Object.keys(v) : v);      // Schlüssel ohne die laufenden Werte: sonst würde bei jeder Änderung neu übersetzt
@@ -108,14 +122,16 @@ wq=instanceMatrix*wq;
 wP=(modelMatrix*wq).xyz;${o.rak ? 'lP=(rI*vec4(wP,1.)).xyz;' : o.welt ? 'lP=wP;' : ''}}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 wP;varying vec3 lP;uniform highp sampler3D noi;uniform highp sampler3D vol;uniform sampler2D nah;uniform vec2 vk,rs;vec3 uG=vec3(0.);float uH=0.,uSoot=0.,uR=0.;vec4 vS;${VOLQ}${VOLICHT}${FEUER_DECL}
+#define FALTE(x) sqrt((x-.5)*(x-.5)+.0012)
 ${o.decl || ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${o.vor || ''}${farbe}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (o.used !== undefined ? 'roughnessFactor=clamp(roughnessFactor+uR+uSoot*.42+(texture(noi,lP*.9).g-.5)*.35,.16,1.);' : 'roughnessFactor=clamp(roughnessFactor+uR,.05,1.);') + (o.rauh || ''))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (o.used !== undefined ? `roughnessFactor=clamp(roughnessFactor+uR+uSoot*.42${[0, 4, 5].includes(o.used) ? '' : '+(texture(noi,lP*.9).g-.5)*.35'},.16,1.);` : 'roughnessFactor=clamp(roughnessFactor+uR,.05,1.);') + (o.rauh || ''))
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-uSoot*.75;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.used !== undefined || o.buckel ? BUCKEL(o.buckel || '.8') : ''))
-      .replace('#include <lights_fragment_begin>', `vS=volicht(wP+vec3(0.,1.,0.),vec3(${SUN.toArray().map(v => v.toFixed(5))}));
+      .replace('#include <lights_fragment_begin>', `${o.rak ? 'fF=mix(vec3(.56,.385,.245),fF,smoothstep(3.,26.,lP.y));' : ''}${o.heck ? 'if(lP.y<4.25&&lP.y>-.3&&dot(lP.xz,lP.xz)<60.){fG=.25;fF=mix(fF,vec3(.62,.37,.18),.8);}' : ''}vS=volicht(wP+vec3(0.,1.,0.),vec3(${SUN.toArray().map(v => v.toFixed(5))}));
 ${LICHT.replace(DIR, DIR + 'directLight.color*=vS.b;')}
 ${FEUER_FLAECHE}`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${o.rak ? 'if(lP.y<4.6){vec3 kb=mix(vec3(1.),vec3(.99,1.,1.27),smoothstep(.1,-.7,inverseTransformDirection(normal,viewMatrix).y));irradiance*=kb;iblIrradiance*=kb;}      // unter dem Heck kommt das Licht vom grauen Deck, nicht vom Gras\n' : ''}${o.heck ? HECKSPIEGEL : ''}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {vec3 q=volq(wP+vec3(0.,3.,0.));float hb=vk.x*volin(q)>.5?textureLod(vol,q,2.6).g:0.;reflectedLight.directDiffuse+=material.diffuseColor*hb*hb*vk.y*vec3(36.,10.,1.7);}
 ${o.nach || ''}`);
@@ -133,12 +149,58 @@ const HAUT = `{float w=atan(p.z,p.x),n=y<66.92?216.:y<72.69?180.:144.,zo=max(max
   float rr=length(p.xz),q=length(vec2((fract(w*n/12.5664)-.5)*12.5664/n*rr,d)),ni=(1.-smoothstep(.012,.024,q))*(1.-smoothstep(35.,70.,dn));uH+=ni*.014;col*=1.-.22*ni;}}`;
 // Verkleidungen der Triebwerke: Blechstöße mit Nieten
 const VERKL = `{float w=atan(e.y,e.x)*2.8648,dn=length(cameraPosition-wP),r_=length(e),k=1.-smoothstep(30.,90.,dn);float fy=y/1.45+.1,dx=min(fract(w),1.-fract(w))*.349*r_,dy=min(fract(fy),1.-fract(fy))*1.45,s_=min(dx,dy);
- float fu=1.-smoothstep(.006,.016,s_);float beul=sin(fract(w)*3.1416)*sin(fract(fy)*3.1416);uH+=(beul*.005*(.6+.8*n1)-fu*.006)*k;col*=1.-.30*fu*k;col*=.97+.04*beul;float lauf=smoothstep(.55,.85,texture(noi,vec3(e.x*1.9,y*.07,e.y*1.9)).r);col*=1.-.16*lauf;}`;
-// Hitzeschild: Platten mit Schrauben
-const SCHILD = `if(y<4.6){const float E=.03;vec3 q=p*1.7;float k0=texture(noi,q).r,m_=texture(noi,p*.42+3.).g;      // Hitzeschild: gespachtelte Dämmmasse, fleckig, mit Fugen der Tafeln
- uG=(vec3(texture(noi,q+vec3(E,0.,0.)).r,texture(noi,q+vec3(0.,E,0.)).r,texture(noi,q+vec3(0.,0.,E)).r)-k0)*(.045/E);
- vec2 g=p.xz/1.22,f=min(fract(g),1.-fract(g))*1.22;float fu=1.-smoothstep(.004,.022,min(f.x,f.y)),id2=fract(sin(dot(floor(g),vec2(12.9,78.2)))*43758.5);
- col=mix(vec3(.36,.30,.235),vec3(.47,.43,.37),m_)*(.72+.5*k0)*(.9+.2*id2)*(1.-.4*fu);uR+=.2;}`;
+ float fu=1.-smoothstep(.006,.016,s_);float beul=sin(fract(w)*3.1416)*sin(fract(fy)*3.1416);uH+=(beul*.005*(.6+.8*n1)-fu*.006*(1.-smoothstep(.002,.007,length(fwidth(p)))))*k;col*=1.-.30*fu*k;col*=.97+.04*beul;float lauf=smoothstep(.55,.85,texture(noi,vec3(e.x*1.9,y*.07,e.y*1.9)).r);col*=1.-.07*lauf;}`;
+// Hitzeschutzboden (Form: heckboden.py). Ebene, cremeweiß verputzte Tafeln; die Fugen laufen parallel zu den Verbindungen Mitte–Außentriebwerk.
+// u, v sind die um 45° gedrehten Koordinaten: Fugen bei 1.60, 2.32 und 3.04 m, dazu eine Ringfuge bei 4.30 m und Speichenfugen im Randstreifen.
+// An jeder Fuge liegen zwei Reihen versenkter Schrauben. Der Ruß geht von den Ausschnitten der Triebwerke aus und zieht nach außen.
+const TAFELN = `float eckig(vec2 q,float w,float r){vec2 a=abs(q)-w+r;return length(max(a,0.))+min(max(a.x,a.y),0.)-r;}
+void fuge(inout vec4 N,inout float d2,float d,float s,vec2 n){if(abs(d)<abs(N.x)){d2=abs(N.x);N=vec4(d,s,n);}else d2=min(d2,abs(d));}
+float wuerfel(vec3 q){return fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5453);}`;
+const SCHILD = `{const float W=.70710678;vec2 q=vec2(p.x-p.z,p.x+p.z)*W,Q=abs(q),sg=vec2(q.x<0.?-1.:1.,q.y<0.?-1.:1.);float r=length(q),px=max(length(dFdx(p.xz)),length(dFdy(p.xz)));
+ if(y<4.5){uH=0.;uR=0.;
+  vec2 o=Q.x>Q.y?vec2(4.62,0.):vec2(0.,4.62);float dA=eckig(Q-o,1.50,.46),dM=eckig(q,1.50,.46),dE=min(dA,dM);      // Abstand zum nächsten Ausschnitt
+  bool rand=r>4.95;vec4 N=vec4(9.,0.,0.,0.);float d2=9.;vec3 zl;float qd=(q.x<0.?1.:0.)+(q.y<0.?2.:0.);
+  if(!rand){
+   if(r<4.30){vec2 k=clamp(floor((Q-1.24)/.72),0.,2.),d=Q-1.60-k*.72;zl=vec3(step(1.60,Q)+step(2.32,Q)+step(3.04,Q),qd);
+    fuge(N,d2,d.x,q.y,vec2(sg.x,0.));fuge(N,d2,d.y,q.x,vec2(0.,sg.y));fuge(N,d2,r-4.30,atan(q.y,q.x)*4.30,q/r);}
+   else{float w=atan(Q.y,Q.x)-.7853982,a=abs(w)-.27,b=abs(w);zl=vec3(9.+step(0.,a)+step(0.,w)*2.,3.,qd);
+    fuge(N,d2,r-4.30,atan(q.y,q.x)*4.30,q/r);float dw=b<abs(a)?w:a*sign(w);fuge(N,d2,dw*r,r,vec2(-q.y,q.x)/r*sg.x*sg.y);fuge(N,d2,(r-4.94)*1.,atan(q.y,q.x)*4.9,q/r);}
+  }else{vec2 f=(Q.x>Q.y?Q:Q.yx)-vec2(4.4,0.);float re=length(f),w=atan(f.y,f.x),a=w<.92?w-.55:w-1.28;zl=vec3(20.+step(.55,w)+step(1.28,w),Q.x>Q.y?sg:sg.yx+5.);
+   vec2 h=vec2(-f.y,f.x)/re;fuge(N,d2,a*re,re,(Q.x>Q.y?h:h.yx)*sg);fuge(N,d2,2.47-re,w*2.45,vec2(0.));fuge(N,d2,dA,abs(f.y)>abs(f.x+.22-1.5)?f.x:f.y,vec2(0.));}
+  float id=wuerfel(zl+.37),id2=wuerfel(zl.zxy+4.1),d=abs(N.x);
+  // Klappen, Messöffnungen
+  float qa=mod(qd,2.),mitte=dot(q,sg)*W,quer=dot(q,vec2(-sg.y,sg.x))*W;vec2 kl=qd==0.||qd==3.?vec2(mitte-3.74,quer):Q-1.96;vec2 kh=qd==0.||qd==3.?vec2(.20,.27):vec2(.25,.21);
+  vec2 ka=abs(kl)-kh+.045;float dk=length(max(ka,0.))+min(max(ka.x,ka.y),0.)-.045,kp=1.-smoothstep(.0,px,abs(dk)-.0025);
+  vec2 l1=qd==0.||qd==3.?vec2(mitte-3.40,quer):Q-vec2(1.96,2.62),l2=qd==0.||qd==3.?vec2(mitte-4.12,quer):Q-vec2(2.62,1.96);float dl=min(length(l1),length(l2));
+  // Schrauben: Reihen links und rechts der Fuge, an der Klappe innen entlang, eine in der Klappenmitte
+  float T=.104,t_=N.y/T,dR=rand&&N.z==0.&&N.w==0.?abs(N.x)-.055:d-.045;vec2 b=vec2((fract(t_)-.5)*T,dR);float bi=wuerfel(vec3(floor(t_),N.zw+step(0.,N.x)*3.+zl.xy)),rb=length(b);
+  if(d2<.045)rb=9.;if(dk>-.2&&dk<.03){vec2 g=ka+kh-.045;float m_=.11;vec2 e2=kl;float ba=abs(e2.x)-kh.x>abs(e2.y)-kh.y?e2.y:e2.x;rb=dk<0.?length(vec2((fract(ba/m_+.5)-.5)*m_,dk+.03)):9.;if(length(max(ka+.03,0.))>.0)rb=9.;bi=.5;}else if(dk<=-.2){rb=9.;}
+  if(length(kl)<.03){rb=length(kl);bi=.3;}if(dl<.10)rb=9.;
+  float nah_=1.-smoothstep(.010,.030,px),ho=(1.-smoothstep(.0105-px*.5,.0105+px*.6,rb))*nah_,hr=(1.-smoothstep(.006,.024,abs(rb-.012)))*nah_;
+  float g=.0032,sp=(1.-smoothstep(g,g+max(px,.0015),d))*min(1.,2.4*g/px+.12),saum=exp(-max(d-g,0.)/.010)*nah_;
+  float lo=1.-smoothstep(.046-px*.5,.046+px*.5,dl),lr=1.-smoothstep(.0,.006+px,abs(dl-.052));
+  // Grundfarbe: gebrochenes Weiß, jede Tafel ein wenig anders, von Hand verstrichen
+  vec3 hell=mix(vec3(.735,.725,.695),vec3(.765,.752,.72),id);hell=mix(hell,vec3(.70,.70,.685),id2*.55);
+  float zug=texture(noi,vec3(q.x*(id<.5?.55:4.2),id*7.,q.y*(id<.5?4.2:.55))).g,wolke=n2*.6+n1*.4;
+  col=hell*(.97+.06*zug)*(.965+.07*wolke);col*=1.-.05*smoothstep(.55,.75,n3);
+  float griff=smoothstep(.56,.80,n2*.7+n3*.3)*exp(-min(dE,min(d,abs(dk)))/.09);col*=1.-.10*griff;      // Schmutz sammelt sich an Kanten und Griffstellen
+  col*=1.-.13*saum;col=mix(col,vec3(.085,.08,.075),sp*.85);col=mix(col,vec3(.10,.095,.09),kp*.75);
+  col=mix(col,vec3(.17,.155,.14)*(.6+.9*bi),ho*(.55+.4*bi));col*=1.-.10*hr;
+  col=mix(col,vec3(.30,.29,.27),lr*.7);col=mix(col,vec3(.030,.026,.024),lo);
+  // Hitze und Ruß wachsen mit der Brenndauer: dicht an den Ausschnitten am stärksten, dann in Schlieren nach außen
+  float br=smoothstep(.36,1.,rs.x);vec2 er=q/max(r,.2);float w1=atan(q.y,q.x);
+  float sr=texture(noi,vec3(er.x*.9,r*.13+.2,er.y*.9)).r,sf=texture(noi,vec3(er.x*2.3,r*.30,er.y*2.3)).g,se=texture(noi,vec3(e.x*.36,.7,e.y*.36)).g;
+  float lauf=smoothstep(.18,.88,sr*.55+sf*.25+n2*.2),anf=exp(-max(dE,0.)/.30),weit=exp(-max(dE,0.)/1.0);
+  col*=mix(vec3(1.),vec3(1.,.93,.82),br*.70*weit*(.6+.8*se));
+  uSoot=clamp(.07*anf*(.4+n2)+br*(anf*(.22+.40*se)+weit*(.10+.26*lauf)+.05*lauf+.14*saum),0.,.93);uSoot=mix(uSoot,min(1.,uSoot*1.25),.5*sp);
+  col*=mix(.66,1.,smoothstep(-.1,1.25,dE));      // zwischen den Triebwerken und an den Ausschnitten kommt weniger Licht an
+  if(r>4.955&&y>4.216&&dA>0.){col*=.80;uSoot=max(uSoot,(.10+.45*br)*smoothstep(.25,.7,st));}      // schmaler Rand zur Außenhaut
+  uR+=.18*(zug-.5)-.18*ho;
+  // Wölbung der Tafeln, Fase an der Fuge, Senkung der Schrauben und der Klappe (Gefälle im Raketensystem)
+  vec2 gz=(vec2(id,id2)-.5)*.030+(vec2(n1,n2)-.5)*.05+(vec2(zug,n3)-.5)*.05;
+  gz+=N.zw*sign(N.x)*exp(-max(d-g,0.)/.007)*.42*nah_;
+  uG=vec3(gz.x*W+gz.y*W,0.,-gz.x*W+gz.y*W);uH=-.004*ho-.003*kp-.02*lo;
+ }else{col*=.86+.26*n2;}}`;
 // lat: Breite eines Bildpunkts auf der Oberfläche in Metern (quer zum Blick), danach richten sich alle feinen Muster
 const LAT = 'lat=min(length(dFdx(wP)),length(dFdy(wP)))+1e-4;';
 // Beton der Rampe: Platten von 7,62 m, jede aus einem anderen Guss, mit Besenstrich, Rostläufen, Rissen, vergossenen Fugen und Gras darin
@@ -174,19 +236,26 @@ const DECK = `{${LAT}vec2 g=wP.xz/2.44,e=.5-abs(fract(g)-.5);float d=min(e.x,e.y
  float fern=1.-smoothstep(.003,.009,lat);if(fern>0.){vec2 r=wP.xz/.052,f=fract(r)-.5;bool w=mod(floor(r.x)+floor(r.y),2.)>.5;vec2 q=w?f:f.yx;q=vec2(q.x+q.y,q.x-q.y)*.707;float h=(1.-smoothstep(.16,.26,length(q*vec2(.42,1.5))))*fern;uH+=h*.0016;c*=1.+.16*h;}
  float na=(1.-smoothstep(.008,.022+lat,d))*min(1.,.03/lat);uH+=na*.004*fern;c=mix(c,vec3(.17,.12,.085),na*.55);
  float ro=smoothstep(.56,.78,a3*.5+a2*.3+a4*.2+.12*(1.-smoothstep(.0,.25,d)));c=mix(c,vec3(.20,.105,.055)*(.7+.6*a4),ro*.75);c=mix(c,vec3(.36,.355,.34),smoothstep(.60,.74,a4*.6+a2*.4)*.35*(1.-ro));uR+=ro*.1;
- float na2=smoothstep(.50,.62,nl(wP*.21+.4,.21)*.7+nl(wP*.8,.8)*.3+.05*(1.-smoothstep(0.,.2,d)));c*=1.-.42*na2;uR-=.68*na2;uH*=1.-.8*na2;diffuseColor.rgb=c;}`;
+ float na2=smoothstep(.50,.62,nl(wP*.21+.4,.21)*.7+nl(wP*.8,.8)*.3+.05*(1.-smoothstep(0.,.2,d)))*step(.6,abs(normalize(cross(dFdx(wP),dFdy(wP))).y));c*=1.-.42*na2;uR-=.68*na2;uH*=1.-.8*na2;diffuseColor.rgb=c;}`;
 // Anstrich des Turms: Zinnober, vom Seewind stumpf und fleckig, Rostnasen nach unten
 const ANSTRICH = `{${LAT}float a2=nl(wP*.16,.16),a3=nl(wP*1.7,1.7),b=nl(vec3(wP.x*2.3,wP.y*.12,wP.z*2.3),2.3);vec3 c=diffuseColor.rgb*(.82+.34*a2)*(.90+.2*a3);c=mix(c,vec3(dot(c,vec3(.5,.35,.15)))*vec3(1.35,.95,.8),smoothstep(.45,.75,a2)*.28);c=mix(c,vec3(.17,.075,.04),smoothstep(.60,.82,b*.6+a3*.4)*.55);uR+=(a3-.5)*.2;diffuseColor.rgb=c;}`;
+// Gesteppte Matte zwischen Boden und Triebwerk und die Manschetten um die Leitungen: helles Glasgewebe, Nähte im Raster, dazwischen bauschig
+const MATTE = `{vec2 q=vec2(e.x-e.y,e.x+e.y)*.70710678;float rr=length(e),px=max(length(dFdx(p)),length(dFdy(p))),T=.23;vec2 f=q/T+(vec2(texture(noi,vec3(q*.7,id)).r,texture(noi,vec3(q*.7,id+.4)).g)-.5)*.07,g=fract(f)-.5;float fern=1.-smoothstep(.02,.07,px),d=(.5-max(abs(g.x),abs(g.y)))*T;
+ float id2=fract(sin(dot(floor(f),vec2(12.9,78.2))+id)*43758.5),st_=1.-smoothstep(.002,.004+px*1.2,d),kn=texture(noi,p*2.3+id2).g-.5,fa=texture(noi,vec3(q*5.5,p.y*5.5+id2)).r-.5;
+ uH=0.;uR=0.;uG=vec3(0.);vec2 gz=sign(g)*pow(abs(g)*2.,vec2(3.))*.55*fern;{const float E=.02;vec3 w=vec3(q*2.1,id2*3.);float k0=texture(noi,w).g;gz+=vec2(texture(noi,w+vec3(E,0.,0.)).g-k0,texture(noi,w+vec3(0.,E,0.)).g-k0)*(.17*2.1/E)*.16*fern;}
+ uG=vec3(gz.x+gz.y,0.,-gz.x+gz.y)*.70710678;
+ col*=(.90+.12*id2)*(.86+.28*n2)*(1.+.22*kn);col*=1.-.16*st_*fern;col*=1.-.20*exp(-d/.022)*fern;col*=1.-.10*smoothstep(.10,.34,abs(fa));
+ float br=smoothstep(.36,1.,rs.x);col*=mix(vec3(1.),vec3(.95,.92,.87),br*.7);uSoot=clamp(.05+.06*n2+br*(.16+.26*smoothstep(.3,.7,st)*smoothstep(1.5,.6,rr)+.10*n2),0.,.92);}`;
 export const MT = {
   // Rakete
   paint: S([1, 1, 1], .40, 0, {used: 2, rak: 1, extra: HAUT}), sm: S([1, 1, 1], .30, .55, {}, {envMapIntensity: 1.1}), bpc: S([.84, .84, .82], .42, 0),
   les: S([.80, .80, .78], .45, .05), lestruss: S([.42, .43, .44], .45, .6), fair: S([.82, .82, .81], .42, 0, {used: 2, rak: 1, extra: VERKL}), fin: S([.80, .80, .79], .42, .05, {used: 2, rak: 1}),
-  heat: S([.34, .32, .285], .7, .2, {used: 2, rak: 1, extra: SCHILD}),
+  heat: S([.74, .72, .66], .74, 0, {used: 6, rak: 1, decl: TAFELN, extra: SCHILD}), rahmen: S([.47, .455, .43], .48, .62, {used: 5, rak: 1, heck: 1}),
   // F-1: Dämmung der Düsenverlängerung, Kühlrohre der Brennkammer, Ringe und Sammler aus Nickelstahl, polierte Kolbenstangen, Faltenbalg
-  ext: S([.58, .56, .53], .36, .72, {used: 0, rak: 1}, {envMapIntensity: 1.15}), tube: S([.60, .575, .53], .34, .8, {used: 4, rak: 1}, {envMapIntensity: 1.15}), mani: S([.56, .54, .51], .34, .8, {used: 5, rak: 1}, {envMapIntensity: 1.1}),
-  blank: S([.80, .80, .79], .16, .95, {}, {envMapIntensity: 1.2}), boot: S([.46, .45, .42], .75, .15, {}, {side: D2}),
+  ext: S([.37, .365, .37], .36, .88, {used: 0, rak: 1, heck: 1}, {envMapIntensity: 1.15}), tube: S([.52, .51, .49], .36, .85, {used: 4, rak: 1, heck: 1}, {envMapIntensity: 1.15}), mani: S([.50, .49, .475], .36, .85, {used: 5, rak: 1, heck: 1}, {envMapIntensity: 1.1}),
+  blank: S([.80, .80, .79], .16, .95, {rak: 1, heck: 1}, {envMapIntensity: 1.2}), boot: S([.60, .60, .585], .74, .10, {used: 6, rak: 1, extra: MATTE}, {side: D2}),
   bellin: S([.10, .085, .075], .8, .3, {used: 1, rak: 1, uni: {pw: U.pw, gt: U.gt}, decl: 'uniform float pw[5];uniform float gt;uniform mat4 rI;', nach: GLUT}, {side: D2}),
-  duct: S([.44, .415, .38], .42, .75, {used: 5, rak: 1}), rod: S([.62, .61, .59], .30, .9, {}), dark: S([.035, .035, .04], .6, .2),
+  duct: S([.60, .59, .57], .34, .85, {used: 5, rak: 1, heck: 1}), rod: S([.62, .61, .59], .30, .9, {rak: 1, heck: 1}), dark: S([.035, .035, .04], .6, .2),
   // Startplattform
   deck: S([.27, .272, .27], .86, .05, {decl: NAHRAU, buckel: '1.', russ: [34, 6, 0, .5], farbe: DECK}, {envMapIntensity: .45}), mlpan: S([.58, .59, .575], .62, .12, {decl: NAHRAU, russ: [30, 12, 1.2], farbe: PLATTE}), mlrib: S([.52, .53, .515], .6, .15, {decl: NAHRAU, russ: [30, 12, 1.2], farbe: `{${LAT}float a2=nl(wP*.4,.4),a3=nl(wP*2.3,2.3),b=nl(vec3(wP.x*3.,wP.y*.2,wP.z*3.),3.);vec3 c=diffuseColor.rgb*(.84+.28*a2)*(.92+.16*a3);c=mix(c,c*vec3(.62,.38,.24),smoothstep(.56,.80,b*.55+a3*.45)*.6);diffuseColor.rgb=c;}`}),
   steel: S([.33, .34, .34], .7, .3, {dirt: [.8, .2], russ: [40, 10, 0]}), rail: S([.50, .45, .19], .6, .1, {uni: {bp: U.bp}, decl: 'uniform float bp;', vdecl: 'uniform float bp;', vert: '{float w=length((modelViewMatrix*vec4(position,1.)).xyz)*bp/projectionMatrix[1][1];transformed+=normal*max(0.,w*.55-.025);}', farbe: '{float w=length(cameraPosition-wP)*bp*.35;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.39,.36),.8*clamp(1.-.05/max(w,.05),0.,1.));}'}), conc: S([.50, .48, .43], .95, 0, {dirt: [.7, .045]}), pipe: S([.52, .54, .56], .35, .6, {used: 3, welt: 1}),
