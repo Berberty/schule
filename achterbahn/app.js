@@ -1,13 +1,13 @@
 // Achterbahn: Ablauf, Kameras, Anzeigen. Die Fahrt ist vorab gerechnet, jedes Bild folgt allein aus der Zeit t.
 import * as THREE from '../saturn-v/lib/three.module.min.js';
-import {rechne, spur, bei, lies, G, WL, WS, VS, VORN, SEIT, HERZ} from './physik.js';
-import {U, Schatten} from './licht.js';
-import {lade} from './lade.js';
-import {himmel, ferne, boden, wasser, baeume, gras} from './land.js';
-import {baueSzene, umweltkarte} from './szene.js';
-import {Nach} from './nach.js';
-import {Ton} from './ton.js';
-import {daneben, ueberblick, ANLAUF} from './orte.js';
+import {rechne, spur, bei, lies, G, WL, WS, VS, VORN, SEIT, HERZ} from './physik.js?v=41f00d09';
+import {U, Schatten} from './licht.js?v=41f00d09';
+import {lade} from './lade.js?v=41f00d09';
+import {himmel, ferne, boden, wasser, baeume, gras} from './land.js?v=41f00d09';
+import {baueSzene, umweltkarte} from './szene.js?v=41f00d09';
+import {Nach} from './nach.js?v=41f00d09';
+import {Ton} from './ton.js?v=41f00d09';
+import {daneben, ueberblick, ANLAUF} from './orte.js?v=41f00d09';
 const body = document.body.classList, $ = i => document.getElementById(i), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const phone = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, komma = (x, n = 0) => x.toFixed(n).replace('.', ',').replace('-', '−');
@@ -39,9 +39,10 @@ function fahrt(form, tempo) {      // einmal rechnen, dann merken (nur im Speich
 function neu() { R = fahrt(par.form, par.tempo); if (sz.form !== par.form) sz.waehle(par.form); t = cl(t, 0, R.ende); kammBauen(); kurveZeichnen(); }
 
 // ---- Laden ----
+function umgebung() { const o = V(40, 14, 10); wald.rundum(o); scene.environment = umweltkarte(ren, scene, o); }
 async function laden() {
   const L = await lade(ren, klein, x => { $('go').textContent = `Lädt … ${Math.round(x * 90)} %`; }), S = new Schatten(klein || phone); S.fest(ren, []); S.zug(ren, [], V(0, -500, 0));
-  himmel(scene); ferne(scene, L.D.ferne); { const W = lies(L.weg).tropfen, P = []; for (let s = 0; s < W.L; s += 12) P.push(W.bei(s).p); land = boden(scene, L.D.nah, P); } wasser(scene); wald = baeume(scene, L.D, L.zweige); wald.waehle(cam); scene.environment = umweltkarte(ren, scene);
+  himmel(scene); ferne(scene, L.D.ferne); { const W = lies(L.weg).tropfen, P = []; for (let s = 0; s < W.L; s += 12) P.push(W.bei(s).p); land = boden(scene, L.D.nah, P); } wasser(scene); wald = baeume(scene, L.D, L.zweige); umgebung();
   await new Promise(r => setTimeout(r, 0)); sz = await baueSzene(ren, scene, L.D, L.weg, L.st, land, S, klein); sz.kuppe = rechne(sz.B.tropfen).kuppe; wiese = gras(scene, sz, land, klein || phone); pfeileBauen(); neu(); groesse(); t = R.tOben; ren.setRenderTarget(nach.ziel); ren.compile(scene, cam); ren.setRenderTarget(null);
 }
 // ---- Zeichen im Raum: Kraftpfeile im Schwerpunkt, Bahn ohne Schiene, Krümmungskreis, Kamm der Sitzkraft ----
@@ -80,9 +81,11 @@ function kamera(tt, k) {
   k.fov = fov; k.near = near; k.aspect = cam.aspect; const vs = blick === 'vorn' ? 0 : platz; if (vs > .002) k.setViewOffset(innerWidth, innerHeight, hoch ? 0 : -vs * deckt[0] / 2, hoch ? vs * deckt[1] / 2 : 0, innerWidth, innerHeight); else k.clearViewOffset(); k.updateProjectionMatrix(); k.updateMatrixWorld(); return b;
 }
 // ---- Ein Zeitpunkt ----
+// Wie dicht die Bäume gezeichnet werden. Senkt die Güteleiter die Stufe, geht das langsam, damit der Wald nicht springt.
+const DICHT = [phone ? .9 : 1, .65]; let dicht = DICHT[klein ? 1 : 0]; const laubig = () => dicht += (DICHT[klein || guete.st > 2 ? 1 : 0] - dicht) * .02;
 function zeige(tt, laufend) {
   const b = kamera(tt, cam), W = R.W, vor = blick === 'vorn'; U.t.value = tt; U.wind.value = 1; const last = r => bei(R, tt - .12 - (r < 2 ? r * 1.22 : (r >> 1) * WL + (r & 1) * 1.22) / Math.max(4, Math.abs(b.v))).n[0]; sz.zug.stelle(W, b.s, tt, last, b.v); sz.zug.zeichne(true, 3); sz.zug.blind(false); sz.S.zug(ren, [sz.zug.g], sz.zug.ort(1, 0, .8, 0)); sz.zug.blind(vor); const ab = cam.position.distanceTo(sz.zug.ort(2, 0, .8, 0)); sz.zug.zeichne(phone || ab > 26, vor && Math.abs(frei.vorn[0]) < .9 ? 0 : undefined);
-  sz.bahn.sicht(cam.position, phone ? 32 : 55); wald.waehle(cam, (guete.st > 2 ? .5 : phone ? .62 : 1) * (1 - .35 * ss(12, 26, cam.position.y)));      // von hoch oben genügen einfachere Bäume
+  sz.bahn.sicht(cam.position, phone ? 32 : 55); wald.waehle(cam, laubig());
   wiese.waehle(cam); zeichenStellen(b, tt); schilder(); return b;
 }
 // Bewegung des Schwerpunkts zum Zeitschritt i: Tempo v, Beschleunigung a quer zur Fahrt, Radius r. Er fährt im Looping weiter innen als die Räder, darum etwas langsamer.
@@ -189,7 +192,7 @@ function schritt(dt) {
   const be = laeuft ? schnell / 48 : 0; if (be) kamera(Math.max(0, t - be), cam2); else { cam2.copy(cam); cam2.updateMatrixWorld(); } VP.multiplyMatrices(cam2.projectionMatrix, cam2.matrixWorldInverse); return blick === 'vorn' ? ss(3.4, 6, b.n[0]) : 0;
 }
 function geraeusche(a, b) { if (b <= a) return; const x = bei(R, a), y = bei(R, b); if (y.s < sz.kuppe && x.v < 5) { if (Math.floor(x.s / .42) !== Math.floor(y.s / .42)) ton.klack(); } for (const [s, k] of sz.nahe[par.form]) { if (x.s + VS < s && y.s + VS >= s && x.v > 9) ton.vorbei((blick === 'vorn' ? 1 : .35) * k, x.v); } }
-function intro() { blick = 'alles'; const a = calm ? 0 : Math.sin(uhr * .11) * .10, hoch = innerHeight > innerWidth, r = hoch ? 40 : 34, w = -2.32 + a; zeige(R.tOben + .12); const z = V(hoch ? 4 : -2, hoch ? 15 : 17.5, 2); cam.up.set(0, 1, 0); cam.position.set(z.x + Math.cos(w) * r, 0, z.z + Math.sin(w) * r); cam.position.y = land.hoehe(cam.position.x, cam.position.z) + 1.7; cam.lookAt(z); cam.fov = hoch ? 74 : 62; cam.near = .3; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); wald.waehle(cam); zeichenStellen(bei(R, t), t); VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); return 0; }
+function intro() { blick = 'alles'; const a = calm ? 0 : Math.sin(uhr * .11) * .10, hoch = innerHeight > innerWidth, r = hoch ? 40 : 34, w = -2.32 + a; zeige(R.tOben + .12); const z = V(hoch ? 4 : -2, hoch ? 15 : 17.5, 2); cam.up.set(0, 1, 0); cam.position.set(z.x + Math.cos(w) * r, 0, z.z + Math.sin(w) * r); cam.position.y = land.hoehe(cam.position.x, cam.position.z) + 1.7; cam.lookAt(z); cam.fov = hoch ? 74 : 62; cam.near = .3; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); wald.waehle(cam, laubig()); zeichenStellen(bei(R, t), t); VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); return 0; }
 function malen(dunkel) { U.maske.value = 0; nach.zeichne(scene, cam, VP, dunkel); }
 function bild(z) {
   requestAnimationFrame(bild); const roh = z - vor; vor = z;
@@ -201,6 +204,6 @@ function bild(z) {
 addEventListener('resize', groesse);
 { const f = document.querySelector('.npm-fuss'); if (f) $('intro').append(f); }      // Fußzeile mit Logo steht auf der Startansicht
 document.addEventListener('visibilitychange', () => { if (document.hidden) ton.c?.suspend(); else if (ton.an) ton.c?.resume(); });
-$('gl').addEventListener('webglcontextrestored', () => { if (!sz) return; sz.waehle(par.form); scene.environment = umweltkarte(ren, scene); });
+$('gl').addEventListener('webglcontextrestored', () => { if (!sz) return; sz.waehle(par.form); umgebung(); });
 $('go').onclick = () => { ruhe(); body.remove('idle'); $('intro').hidden = true; waageBauen(); t = 0; laeuft = true; blick = 'vorn'; groesse(); knoepfe(); ton.start(); };
 laden().then(() => { $('go').textContent = 'Einsteigen'; $('go').disabled = false; requestAnimationFrame(bild); }).catch(e => { console.error(e); $('go').textContent = 'Das Laden hat nicht geklappt. Bitte die Seite neu laden.'; });
