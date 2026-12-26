@@ -1,5 +1,6 @@
 // Lernseiten ohne Internet. Wird erst angemeldet, wenn jemand auf app.html eine Klasse laedt (nie von allein).
 // Mit Internet: immer die neue Seite. Ohne Internet: die geladene Fassung. Nicht Geladenes: ein freundlicher Hinweis.
+// Ins Lager schreibt nur app.html, nie dieser Teil: So passen die geladenen Seiten, Skripte und Bilder immer zusammen.
 const LAGER = 'lernseiten-offline', GEDULD = 4000;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
@@ -9,22 +10,23 @@ const adresse = u => { const a = new URL(u); a.search = ''; a.hash = ''; if (a.p
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET' || !r.url.startsWith(self.registration.scope)) return;
-  e.respondWith(antwort(r, e));
+  if (new URL(r.url).searchParams.has('frisch')) return;   // app.html laedt gerade: immer aus dem Netz
+  e.respondWith(antwort(r));
 });
 
-async function antwort(r, e) {
-  const lager = await caches.open(LAGER), url = adresse(r.url), da = await lager.match(url), seite = r.mode === 'navigate';
+async function antwort(r) {
+  const url = adresse(r.url), da = await caches.match(url, { cacheName: LAGER }), seite = r.mode === 'navigate';
   if (!da) {
     if (!seite) return fetch(r);
     try { return await fetch(r); } catch { return hinweis(); }
   }
   // Ton, Bild, Film: aus dem Lager, das spart Daten. Neue Fassungen holt app.html.
-  if (!/\.(html|json|webmanifest)$/.test(url)) return stueck(r, da);
+  if (!/\.(html|json|webmanifest|m?js|css)$/.test(url)) return stueck(r, da);
   if (!navigator.onLine) return da;
-  const netz = fetch(r).then(a => { if (a.ok && a.status === 200) { const k = a.clone(); e.waitUntil(lager.put(url, k).catch(() => {})); } return a; });
-  netz.catch(() => {});
+  // Die Geduld gilt fuer die ganze Datei, nicht nur fuer den Anfang. Bei gutem Netz merkt man davon nichts.
+  const netz = fetch(r).then(async a => a.ok ? new Response(await a.blob(), { headers: { 'Content-Type': a.headers.get('Content-Type') || da.headers.get('Content-Type') || 'text/html; charset=utf-8' } }) : null);
   const warten = new Promise(ok => setTimeout(ok, GEDULD, null));
-  try { const a = await Promise.race([netz, warten]); return a && a.ok ? a : da; } catch { return da; }
+  try { return await Promise.race([netz, warten]) || da; } catch { return da; }
 }
 
 // Safari fragt Ton und Film in Stuecken ab (Range) und spielt sonst nichts
