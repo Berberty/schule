@@ -8,6 +8,10 @@ export const GLUT = `vec3 glut(float h){h=max(h,0.);float a=h*h,b=a*h;return 30.
 
 const V3 = THREE.Vector3, cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 
+// Länge der Flamme hinter den Düsen und ihr sichtbarer Halbmesser im Abstand s, in Metern (h = Flughöhe)
+export const strahlLang = h => (h < 4 ? 34 : Math.min(230, 34 + h * 1.5)) * (1 + .35 * ss(3000, 8000, h));
+export const strahlWeit = (s, L, h) => (5.9 + .062 * s * (1 - .30 * s / L)) * (1 + .6 * ss(2500, 8000, h));
+
 // ---- Feuerschein ----
 // Zwei leuchtende Linien statt einzelner Lichtpunkte: fA–fB ist der Strahl über dem Deck (beim Zünden das hochschlagende Feuer),
 // fC–fD das Feuer im Flammengraben. fI = Stärke der beiden, fL = ihre Längen. Einheit wie das Sonnenlicht (Sonne = 4,2).
@@ -49,7 +53,7 @@ function zuendHoehe(t) {
   return {H: 21 * ss(-6.4, -5.0, t) * (1 - ss(-4.6, -3.0, t)), I: ss(-6.4, -5.7, t) * (1 - ss(-4.6, -3.0, t)), y};
 }
 // Versatz des ersten Schritts: im Vierermuster verteilt, dazu etwas Zufall. So bleibt feines Korn statt Streifen.
-const KORN = `float korn(vec2 g,float n){vec2 c=mod(floor(g),2.);return fract(c.x*.5+c.y*.75-c.x*c.y+fract(sin(dot(floor(g*.5)+n*61.,vec2(12.9898,78.233)))*43758.5453));}`;
+export const KORN = `float korn(vec2 g,float n){vec2 c=mod(floor(g),2.);return fract(c.x*.5+c.y*.75-c.x*c.y+fract(sin(dot(floor(g*.5)+n*61.,vec2(12.9898,78.233)))*43758.5453));}`;
 const GEOM = `uniform sampler2D dep;uniform vec2 res,nf;float scD(){float z=texture2D(dep,gl_FragCoord.xy/res).r;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}`;
 const TIEFE = {transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation};
 
@@ -60,11 +64,11 @@ const TIEFE = {transparent: true, depthTest: false, depthWrite: false, blending:
 // Rand franst in immer größere Wirbel aus, und am Ende verglüht der Ruß über Orange und Rot.
 export function strahl(gU, noi, steps) {
   const u = {...gU, noi, L: {value: 10}, pw: {value: [0, 0, 0, 0, 0]}, mp: {value: 0}, hy: {value: 0}, cl: {value: new V3()}, fwd: {value: new V3()}, steps: {value: steps},
-    r0: {value: 8}, r1: {value: 12}, wt: {value: 1}, ph: {value: new THREE.Vector4()}, sp: {value: 0}};
+    r0: {value: 8}, r1: {value: 12}, wt: {value: 1}, ph: {value: new THREE.Vector4()}, sp: {value: 0}, fl: {value: 0}};
   const m = new THREE.Mesh(new THREE.CylinderGeometry(1.01, 1.01, 1, 28, 1).translate(0, -.5, 0), new THREE.ShaderMaterial({...TIEFE, side: THREE.BackSide, uniforms: u,
-    vertexShader: 'uniform float r0,r1,L;varying vec3 lp,vw;void main(){float r=mix(r0,r1,-position.y);lp=position*vec3(r,L,r);vec4 q=modelMatrix*vec4(lp,1.);vw=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
+    vertexShader: 'uniform float r0,r1,L;varying vec3 lp,vw;void main(){float r=mix(r0,r1,-position.y*1.22);lp=position*vec3(r,L*1.22,r);vec4 q=modelMatrix*vec4(lp,1.);vw=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
     fragmentShader: `precision highp sampler3D;${GEOM}${GLUT}${KORN}
- varying vec3 lp,vw;uniform sampler3D noi;uniform float L,mp,hy,steps,r0,r1,wt,sp;uniform float pw[5];uniform vec3 cl,fwd;uniform vec4 ph;
+ varying vec3 lp,vw;uniform sampler3D noi;uniform float L,mp,hy,steps,r0,r1,wt,sp,fl;uniform float pw[5];uniform vec3 cl,fwd;uniform vec4 ph;
  float sat(float x){return clamp(x,0.,1.);}
  void main(){vec3 rd=lp-cl;float tl=length(rd);rd/=tl;
   // Eintritt in den Kegelstumpf und Austritt
@@ -72,7 +76,7 @@ export function strahl(gU, noi, steps) {
   float t1=min(tl,scD()/dot(normalize(vw-cameraPosition),fwd));
   if(abs(A)<1e-6)A=-1e-6;
   if(A>0.){if(D<=0.)discard;t0=max(0.,(-B-sqrt(D))/A);}else if(D>0.&&rd.y<0.&&C>0.)t0=max(0.,(-B-sqrt(D))/A);
-  if(cl.y>0.&&rd.y<0.)t0=max(t0,-cl.y/rd.y);if(cl.y<-L&&rd.y>0.)t0=max(t0,(-L-cl.y)/rd.y);
+  if(cl.y>0.&&rd.y<0.)t0=max(t0,-cl.y/rd.y);if(cl.y<-1.22*L&&rd.y>0.)t0=max(t0,(-1.22*L-cl.y)/rd.y);
   if(t1<=t0)discard;
   float j=korn(gl_FragCoord.xy,ph.x),t=t0,tr=1.,fein=32./steps,ein=0.;vec3 acc=vec3(0.);bool neu=true;
   for(float i=0.;i<steps;i++){
@@ -82,7 +86,7 @@ export function strahl(gU, noi, steps) {
    // Abstand vom Rand der Strahlen: Mitte und das Außentriebwerk im selben Viertel, weich vereinigt
    vec2 q=p.xz/wt;float po=q.x>0.?(q.y<0.?pw[1]:pw[4]):(q.y<0.?pw[2]:pw[3]),r=length(q);
    float wj=1.80+.055*s,dC=r-wj*mix(.35,1.,pw[0]),dO=length(abs(q)-3.267)-wj*mix(.35,1.,po),kk=.25+.30*s,h_=sat(.5+.5*(dO-dC)/kk);
-   float d0=mix(dO,dC,h_)-kk*h_*(1.-h_),R=(5.9+.062*s*(1.-.30*s/L))*mix(.4,1.,mp),w=smoothstep(5.,30.,s);
+   float d0=mix(dO,dC,h_)-kk*h_*(1.-h_),R=(5.9+.062*s*(1.-.30*min(s/L,1.)))*mix(.4,1.,mp),w=smoothstep(5.,30.,s);
    float spr=sp*exp(-abs(wy)*.30);d0=mix(d0,r-R,w)-spr;                                   // über dem Deck spritzt das Feuer auseinander
    float amp=min(.10+.100*s,.62*R)+.25*spr,del=min(.20+.055*s,.42*R)+.45*spr,frei=d0-amp-del;
    if(frei>0.){t+=max(ds,frei*.8);neu=true;ein=0.;continue;}                       // sicher außerhalb: weiter bis kurz vor den Rand
@@ -95,18 +99,23 @@ export function strahl(gU, noi, steps) {
    if(gf>0.)nc+=gf*texture(noi,vec3(q.x*.080,s*.034-ph.w,q.y*.080)).g;
    float n=mix(na.x,nb.x,g)*.68+nc*.32;
    float d=d0+(.5-n)*2.*amp,in_=1.-smoothstep(-del,del,d);
+   bool leer=true;
    if(in_>0.){
-    float x=s/L+(nb.y-.5)*.45,aus=smoothstep(.40,1.05,x),tief=sat(-d/(.62*R));
+    float tief=sat(-d/(.62*R)),x=s/L+(nb.y-.5)*mix(.45,.80,fl)+(.10-.16*tief)*fl,aus=smoothstep(.40,1.05,x);
     // Flammenfront hinter dem dunklen Abgasfilm: ausgefranst, dahinter sofort volle Glut
     float sf=.9+3.4*na.y,front=smoothstep(sf-.6,sf+1.,s+.9*nc);
     float hz=(.60+.10*(1.-smoothstep(3.,22.,s))+.36*tief+(n-.5)*mix(1.35,.95,g)*(1.-.65*aus))*(1.-.60*aus);
+    // Rußiger Mantel: Am Rand mischt sich der Abgasfilm der Turbine ein, in der hinteren Hälfte ziehen dunkle Schlieren durch die Flamme
+    float ru=fl*smoothstep(.22,.85,s/L)*(1.-.75*tief)*smoothstep(.42,.66,nb.x*.6+(1.-nc)*.4);hz*=1.-.72*ru;
     float film=.08+.62*smoothstep(.52,.86,na.x*.6+nc*.4);                   // im Film: Ruß mit durchbrechenden Glutstreifen
     float ht=mix(film,hz,front)*mix(.55,1.,mp);
-    float sg=in_*in_*mix(1.7,mix(1.05,.24,smoothstep(4.,80.,s)),front)*(1.-smoothstep(.70,1.12,x));
+    float sg=in_*in_*mix(1.7,mix(1.05,.24,smoothstep(4.,80.,s)),front)*(1.-smoothstep(.70,1.12,x))*(1.-smoothstep(1.,1.2,s/L));
     if(wy>0.)sg*=mix(1.,smoothstep(0.,2.2,wy),smoothstep(5.8,8.,max(abs(p.x),abs(p.z))));  // läuft über dem Deck weich aus
+    leer=sg<.02;
     float a=1.-exp(-sg*ds);
-    acc+=tr*a*(glut(ht)+vec3(.20,.155,.12)*(1.-sat(ht*1.4)));tr*=1.-a;if(tr<.02)break;
+    acc+=tr*a*(glut(ht)+mix(vec3(.20,.155,.12),vec3(.13,.10,.082),g)*(1.-sat(ht*1.4)));tr*=1.-a;if(tr<.02)break;
    }
+   if(leer&&s>30.)ds=max(ds,.8*(t1-t)/(steps-i));                                // neben und hinter der Flamme große Schritte, sonst reichen sie beim Blick von hinten nicht bis zu den Düsen
    t+=ds;ein++;}
   gl_FragColor=vec4(acc,1.-tr)*min(1.,mp*3.);}`}));
   m.frustumCulled = false; m.renderOrder = 1; m.matrixAutoUpdate = false;

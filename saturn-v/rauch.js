@@ -293,8 +293,9 @@ void main(){
   L+=gc.g*gc.g*(.4+.6*ao)*(.35+.65*hd)*vec3(34.,15.,4.6)+feuerlicht(p)*vec3(.62,.90,1.55);
   vec3 col=alb*L;
   float h=hd*smoothstep(.40,.98,g.g*(.8+1.4*w));h*=st0.z;col=col*(1.-.7*h)+glut(h);
-  float st=ds*mix(3.,1.,smoothstep(0.,.10,d)),al=1.-exp(-d*min(st,t1-t)*S0);      // im dünnen Schleier größere Schritte; der letzte endet genau an der Fläche dahinter
-  if(t<ts){aN+=trN*al*col;mN+=trN*al*t;trN*=1.-al;}else{aF+=trF*al*col;mF+=trF*al*t;trF*=1.-al;}
+  float st=ds*mix(3.,1.,smoothstep(0.,.10,d)),ta=d*min(st,t1-t)*S0,vo=clamp((ts-t)/st,0.,1.);      // im dünnen Schleier größere Schritte; der letzte endet genau an der Fläche dahinter
+  // Ein Schritt über die Trennfläche hinweg zählt anteilig zu beiden Lagen, sonst entstehen Streifen vor der Rußfahne
+  float al=1.-exp(-ta*vo);aN+=trN*al*col;mN+=trN*al*t;trN*=1.-al;al=1.-exp(-ta*(1.-vo));aF+=trF*al*col;mF+=trF*al*t;trF*=1.-al;
   t+=st;
  }
  float A=1.-trN,mt=mN/max(A,1e-4);oN=vec4(mix(aN,fogc*A,1.-exp(-mt*mt*fq)),A);
