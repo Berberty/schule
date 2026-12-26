@@ -406,7 +406,7 @@ const vA = new V3(), M4 = new THREE.Matrix4();
 function draw() {
   const t = F.t, h = F.h, p = F.throttle || 0, rp = rocket.position;
   const fm = cl([0, 1, 2, 3, 4].reduce((a, i) => a + flame(i, t), 0) / 5), fk = 1 + .16 * Math.sin(simClock * 57) + .12 * Math.sin(simClock * 91 + 2) + .10 * Math.sin(simClock * 23);
-  U.rs.value.x = mix(.33, 1, ss(-6, 7, t));
+  U.rs.value.x = mix(.33, 1, ss(-6, 7, t)); U.ruz.value = Math.max(0, t + 6.4) / 29.8;
   skyB.position.copy(cam.position); skyB.material.uniforms.alt.value = ss(1500, 9000, cam.position.y); scene.fog.density = dunst(CAMS[camera.i]); fq.value = scene.fog.density ** 2;
   // Abgasstrahl
   const L = fm < 1 ? mix(14, strahlLang(h), fm) : strahlLang(h);
