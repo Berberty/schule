@@ -67,7 +67,7 @@ vec3 bodenfarbe(vec3 ro,vec3 rd,float t,vec2 gx,vec2 gy,out vec2 sch){
   float s=1.,o=1.;
   if(q.x>-14.&&q.x<7.&&q.y>-4.5&&q.y<7.5){vec2 uv=vec2((q.x+14.)/21.,1.-(q.y+4.5)/12.);uv.y=clamp(uv.y,.002,.998);float r=smoothstep(-14.,-12.5,q.x);s=mix(1.,textureLod(tSchatten,vec2(uv.x,.5+uv.y*.5),0.).r,1.);o=mix(1.,textureLod(tSchatten,vec2(uv.x,uv.y*.5),0.).r,r);}
   float st=1.;
-  if(q.x<0.){float k=alterK(-q.x/uV);int i=int(k);vec3 W=mix(uT[i],uT[i+1],fract(k));float u=(-q.y+W.x+1.7*W.y)/(2.*W.x+1.7*W.y);if(u>0.&&u<1.)st=mix(1.,texture(tStSch,vec3(w.x/64.,u,(k+.5)/24.)).r,uStaub);}
+  if(q.x<0.){float k=alterK(-q.x/uV);int i=int(k);vec3 W=mix(uT[i],uT[i+1],fract(k));float u=(-q.y+W.x+1.7*W.y)/(2.*W.x+1.7*W.y);if(u>0.&&u<1.){float h=smoothstep(12.,40.,ro.y),a=0.;if(h>0.)for(int j=-3;j<=3;j++)a+=texture(tStSch,vec3((w.x+1.3*float(j))/64.,u*.97+.004*float(j),(k+.5)/24.)).r/7.;st=mix(1.,mix(texture(tStSch,vec3(w.x/64.,u,(k+.5)/24.)).r,.35+.65*a,h),uStaub);}}
   sch=vec2(s,o);float n=clamp(uSonne.y*(1.+rel*2.6*(1.-fern)),0.,1.);
   vec3 L=vec3(1.,.93,.82)*${SK.toFixed(2)}*n*s*st+vec3(.36,.42,.50)*(o*(.55+.45*st));
   c*=L;
@@ -118,12 +118,12 @@ export const FAHNE = 50, faehnchen = (() => {
 export const fronten = (() => {
   const A = 48, B = 20, pos = [], idx = []; for (const w of [0, 1]) { const n = pos.length / 3; for (let i = 0; i <= A; i++) for (let j = 0; j <= B; j++) pos.push((j / B) ** 1.5, i / A, w); for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const k = n + i * (B + 1) + j; idx.push(k, k + 1, k + B + 2, k, k + B + 2, k + B + 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uM: U.uM, uLin: U.uLin }, vertexShader: `uniform float uM;varying vec3 o,p;
-    void main(){float r=position.x*46.,f=position.y*3.14159265,q=max(uM*uM-1.,1e-4),c=sqrt(q);float x=position.z<.5?5.2+.62*pow(q,-.6667)-(sqrt(r*r+36.)-6.)*c:-9.5-(sqrt(r*r+9.)-3.)*c;p=vec3(x,r*sin(f),r*cos(f));o=vec3(r,f,position.z);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    fragmentShader: `uniform float uM,uLin;varying vec3 o,p;
-    void main(){float r=o.x,w=fwidth(r),u=fwidth(o.y),a=abs(fract(r/6.-.5)-.5)*6./w,b=abs(fract(o.y/.2617994-.5)-.5)*.2617994/u;
-      float k=max((1.-smoothstep(.5,1.5,a))*smoothstep(3.,1.2,w),(1.-smoothstep(.4,1.4,b))*.6*smoothstep(.13,.05,u))*smoothstep(2.,6.,r);
-      float s=pow(1.-abs(normalize(p-cameraPosition).x),4.);float al=(.024+.5*k+.16*s)*smoothstep(3.,11.,r)*(1.-smoothstep(20.,45.,r))*(o.z<.5?smoothstep(1.004,1.008,uM):smoothstep(1.0005,1.003,uM))*uLin;
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uM: U.uM, uLin: U.uLin, uR: { value: 46 } }, vertexShader: `uniform float uM,uR;varying vec3 o,p;
+    void main(){float r=position.x*uR,f=position.y*3.14159265,q=max(uM*uM-1.,1e-4),c=sqrt(q);float x=position.z<.5?5.2+.62*pow(q,-.6667)-(sqrt(r*r+36.)-6.)*c:-9.5-(sqrt(r*r+9.)-3.)*c;p=vec3(x,r*sin(f),r*cos(f));o=vec3(r,f,position.z);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    fragmentShader: `uniform float uM,uLin,uR;varying vec3 o,p;
+    void main(){float r=o.x,h=uR/7.667,w=fwidth(r),u=fwidth(o.y),a=abs(fract(r/h-.5)-.5)*h/w,b=abs(fract(o.y/.2617994)-.5)*.2617994/u;
+      float k=max((1.-smoothstep(.5,1.5,a))*smoothstep(3.,1.2,w*6./h),(1.-smoothstep(.4,1.4,b))*.6*smoothstep(.13,.05,u)*smoothstep(.1,.3,r/uR))*smoothstep(2.,6.,r);
+      float s=pow(1.-abs(normalize(p-cameraPosition).x),4.);float al=(.024+.5*k+.16*s)*smoothstep(3.,11.,r)*(1.-smoothstep(.43*uR,.98*uR,r))*(o.z<.5?smoothstep(1.004,1.008,uM):smoothstep(1.0005,1.003,uM))*uLin;
       gl_FragColor=vec4(o.z<.5?vec3(1.35,.07,.24):vec3(.34,.20,1.5),al);}` });
   const n = new THREE.Mesh(g, m); n.frustumCulled = false; n.renderOrder = 6; return n; })();
 // Umgebung für Spiegelungen im Lack: Himmel, Berge und ein ruhiger, heller Boden
