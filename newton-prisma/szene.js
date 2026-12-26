@@ -69,9 +69,12 @@ export class Szene {
   raum() {
     const { rund, nah } = this.b, kugel = new T.Mesh(feld([-180, 180, -90, 90], 40), roh(this.textur(rund.img))); kugel.renderOrder = 0; this.hinten.add(kugel); this.rundM = kugel;
     if (nah) { const m = new T.Mesh(feld(nah.feld, 38), roh(this.textur(nah.img), 1, .06)); m.renderOrder = 1; this.hinten.add(m); }
-    const env = new T.Scene(), tx = this.textur(rund.img, true); env.add(new T.Mesh(feld([-180, 180, -90, 90], 20), new T.MeshBasicMaterial({ map: tx, toneMapped: false, color: new T.Color(1.5, 1.5, 1.5) }))); const p = new T.Mesh(new T.PlaneGeometry(4, 3), new T.MeshBasicMaterial({ color: new T.Color(3, 2.9, 2.7), side: T.DoubleSide })); p.position.set(1, 4, 0); p.rotation.x = PI / 2; env.add(p);
-    const pm = new T.PMREMGenerator(this.r); this.vorn.environment = pm.fromScene(env, 0, .1, 60).texture; pm.dispose(); tx.dispose();
+    this.spiegel();
     this.lampe = new T.DirectionalLight(0xfff4e4, 1.1); this.lampe.position.set(-1, 4, 2); this.vorn.add(this.lampe, this.lampe.target);
+  }
+  spiegel() {                                                       // Spiegelbild des Raums, auch nach verlorener Grafik neu
+    const env = new T.Scene(), tx = this.textur(this.b.rund.img, true); env.add(new T.Mesh(feld([-180, 180, -90, 90], 20), new T.MeshBasicMaterial({ map: tx, toneMapped: false, color: new T.Color(1.5, 1.5, 1.5) }))); const p = new T.Mesh(new T.PlaneGeometry(4, 3), new T.MeshBasicMaterial({ color: new T.Color(3, 2.9, 2.7), side: T.DoubleSide })); p.position.set(1, 4, 0); p.rotation.x = PI / 2; env.add(p);
+    const pm = new T.PMREMGenerator(this.r); this.vorn.environment = pm.fromScene(env, 0, .1, 60).texture; pm.dispose(); tx.dispose();
   }
   bild(name, img, deck = 0) { const m = new T.Mesh(feld(img.feld, 36), roh(this.textur(img.img), deck)); m.renderOrder = 2; this.hinten.add(m); this.bilderG[name] = m; m.visible = deck > 0; return m; }
   holz(a = '#684833', b = '#3f2b1d') {

@@ -37,11 +37,13 @@ export class Szene {
   raum() {
     const { rund, nah } = this.b; const kugel = new T.Mesh(feld([-180, 180, -90, 90], 40), roh(this.textur(rund.img))); kugel.renderOrder = 0; this.hinten.add(kugel); this.rundM = kugel;
     if (nah) { const m = new T.Mesh(feld(nah.feld, 38), roh(this.textur(nah.img), 1, .06)); m.renderOrder = 1; this.hinten.add(m); }
-    // Spiegelbild des Raums für Kugel, Messing und Glas: dasselbe Rundbild, dazu die hellen Fenster
-    const env = new T.Scene(), tx = this.textur(rund.img, true); env.add(new T.Mesh(feld([-180, 180, -90, 90], 20), new T.MeshBasicMaterial({ map: tx, toneMapped: false, color: new T.Color(1.5, 1.45, 1.4) })));
+    this.spiegel();
+    const s = this.licht = new T.DirectionalLight(0xfff1dd, 2.1); s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.radius = 5; s.shadow.bias = -.0004; const c = s.shadow.camera; c.left = c.bottom = -.55; c.right = c.top = .55; c.near = .2; c.far = 5; this.vorn.add(s, s.target);
+  }
+  spiegel() {                                                       // Spiegelbild des Raums für Kugel, Messing und Glas: dasselbe Rundbild, dazu die hellen Fenster; auch nach verlorener Grafik neu
+    const env = new T.Scene(), tx = this.textur(this.b.rund.img, true); env.add(new T.Mesh(feld([-180, 180, -90, 90], 20), new T.MeshBasicMaterial({ map: tx, toneMapped: false, color: new T.Color(1.5, 1.45, 1.4) })));
     for (const [x, y, z, b, h, k] of [[-2.5, 3.05, 1.85, .9, 1.4, 16], [-2.5, 6.15, 1.85, .9, 1.4, 14], [-1.3, 9, 1.3, 1, 2, 9]]) { const p = new T.Mesh(new T.PlaneGeometry(b, h), new T.MeshBasicMaterial({ color: new T.Color(k, k, k * 1.06), side: T.DoubleSide, toneMapped: false })); p.position.copy(V(x, y, z)).sub(AUGE); p.lookAt(0, 0, 0); env.add(p); }
     const pm = new T.PMREMGenerator(this.r); this.vorn.environment = pm.fromScene(env, 0, .1, 60).texture; pm.dispose(); tx.dispose();
-    const s = this.licht = new T.DirectionalLight(0xfff1dd, 2.1); s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.radius = 5; s.shadow.bias = -.0004; const c = s.shadow.camera; c.left = c.bottom = -.55; c.right = c.top = .55; c.near = .2; c.far = 5; this.vorn.add(s, s.target);
   }
   neigung(hub, img, sofort) {                                     // Gerätebild wechseln, das alte blendet aus
     for (const g of this.hinten.children) if (g.userData.geraet) g.userData.soll = 0;

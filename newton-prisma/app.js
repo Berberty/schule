@@ -66,10 +66,10 @@ function messen() {
   if (auf === 0) { gemessen = { art: 'brett', d: S.rohr * 100 }; ton.ping(880, .5, .1); schau('brett'); return; }
   if (auf === 2) return markiere(); if (faehrt(['xs', 'e'], () => auf === 1 && messen())) return;
   if (!tief()) { lart = 'prisma'; schau('bild'); satz('Drehe zuerst das Prisma, bis das Bild am tiefsten steht.', 5); $('rp').classList.add('hin'); setTimeout(() => $('rp').classList.remove('hin'), 1600); return; }
-  const D = abstand(), w = P.bild(D), m = { D, l: round((w.l * 100 + wurf(.35)) * 10) / 10, b: round((w.b * 100 + wurf(.12)) * 10) / 10 }; lart = 'schirm'; buch = buch.filter(x => abs(x.D - D) > .04); buch.push(m); gemessen = { art: 'schirm', ...m }; ton.ping(880, .5, .1); if (auto) live(); else pruefeFrage(m);
+  const D = abstand(), w = P.bild(D), m = { D, l: round((w.l * 100 + wurf(.35)) * 10) / 10, b: round((w.b * 100 + wurf(.12)) * 10) / 10 }; lart = 'schirm'; buch = buch.filter(x => abs(x.D - D) > .04); buch.push(m); gemessen = { art: 'schirm', ...m }; ton.ping(880, .5, .1); if (auto) live(); else { nach(1); pruefeFrage(m); }
 }
 function waehle(f) { farbe = f; gemessen = null; fahre('e', winkel(f), .8); zeigeWahl(); ton.ping(300 + 90 * P.FARBEN.findIndex(x => x[0] === f), .25, .05); if (blickAuf !== 'zwei') schau('zwei'); }
-function markiere() { if (faehrt(['e'], () => auf === 2 && markiere())) return; const l = P.FARBEN.find(x => x[0] === farbe)[1]; marken[farbe] = { x: S.xw - WANDX - .08, ab: P.prisma(P.EMIN, P.n(l)).d / G }; ton.ping(660, .4, .1); if (auto) live(); }
+function markiere() { if (faehrt(['e'], () => auf === 2 && markiere())) return; const l = P.FARBEN.find(x => x[0] === farbe)[1]; marken[farbe] = { x: S.xw - WANDX - .08, ab: P.prisma(P.EMIN, P.n(l)).d / G }; ton.ping(660, .4, .1); if (auto) live(); else nach(2); }
 // ---------- Automatisch messen: fünf Abstände oder fünf Farben nacheinander ----------
 function automatisch() {
   if (z !== 'bereit' || auto) return; ton.start(); zu(); satz(''); plan = []; const zwei = auf === 2; if (!offen) { oeffne(); plan = []; } if (!zwei && auf !== 1) stelle(1, false); const a = auto = zwei ? { art: 2, liste: P.FARBEN.map(x => x[0]), i: -1 } : { art: 1, liste: [6.7, 5.4, 4, 2.7, 1.35], i: -1 };
@@ -85,7 +85,7 @@ function schiebe(D, dauer = 0) { const x = min(XMAX, max(XMIN, PX + D)); if (dau
 const live = () => { $('lg').innerHTML = auto?.art === 2 ? tabelle2() : graph(334, 206, buch[buch.length - 1]); };
 
 // ---------- Schilder und Lupe ----------
-const dk = document.createElement('div'); dk.className = 'sch kugel'; $('schilder').append(dk); const setz = (d, p, my = 0) => { d.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,${my}%)`; };
+const dk = document.createElement('div'); dk.className = 'sch kugel'; dk.hidden = true; $('schilder').append(dk); const setz = (d, p, my = 0) => { d.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,${my}%)`; };
 function beschrifte() { const p = S.punkt(ORT.loch); dk.hidden = !(z === 'bereit' && !offen && p.da && p.y < frei.y + frei.h - 24 && $('karte').hidden && $('heft').hidden); if (!dk.hidden) setz(dk, p); $('am').textContent = komma(abstand()) + E_ + 'm'; }
 let lupS = '', lupO = null;
 function lupe(dt) {                                                   // zeigt den Schirm gerade von vorn oder das Prisma aus der Nähe
@@ -115,19 +115,22 @@ function bewege(dt) {
 const ptr = new Map(); let pz = 0, weg = 0; const cv = $('gl'), gpp = () => 2 * min(60, S.sicht.f / S.dreh.z) / S.frei.w;
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); pz = 0; weg = 0; });
 cv.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p || !S) return; const n = [e.clientX, e.clientY]; weg += abs(n[0] - p[0]) + abs(n[1] - p[1]); if (ptr.size === 1) { const g = min(.35, gpp()); S.dreh.a -= (n[0] - p[0]) * g; S.dreh.b = max(-80 - S.sicht.b, min(80 - S.sicht.b, S.dreh.b + (n[1] - p[1]) * g)); S.heim = false; } ptr.set(e.pointerId, n); if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pz) { S.dreh.z = max(.4, min(6, S.dreh.z * d / pz)); S.heim = false; } pz = d; } wach = 3; });
-for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { ptr.delete(e.pointerId); pz = 0; if (n === 'pointerup' && weg < 8 && z === 'bereit' && !offen) { const p = S.punkt(ORT.loch); if (Math.hypot(p.x - e.clientX, p.y - e.clientY) < 40) oeffne(); } });
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { ptr.delete(e.pointerId); pz = 0; if (n === 'pointerup' && weg < 8 && z === 'bereit' && !offen && $('karte').hidden && $('heft').hidden && performance.now() - seit > 300) { const p = S.punkt(ORT.loch); if (Math.hypot(p.x - e.clientX, p.y - e.clientY) < 40) oeffne(); } });
 cv.addEventListener('wheel', e => { e.preventDefault(); if (!S) return; S.dreh.z = max(.4, min(6, S.dreh.z * exp(-e.deltaY * .0012))); S.heim = false; wach = 3; }, { passive: false });
 for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
 
 // ---------- Tafeln ----------
-function tafel(id, html) { satz(''); for (const t of ['karte', 'heft']) if (t !== id) $(t).hidden = true; const k = $(id); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>` + html; k.hidden = false; k.scrollTop = 0; k.querySelector('.zu').onclick = zu; klasse(); return k; }
-function zu() { $('karte').hidden = $('heft').hidden = true; klasse(); if (S) ziel(); }
+let seit = 0, tippOrt = [0, 0];                                      // Der zweite Tipp eines Doppeltipps gilt nicht dem, was gerade erst erschienen ist
+addEventListener('click', e => { const zweiter = e.detail && performance.now() - seit < 300 && Math.hypot(e.clientX - tippOrt[0], e.clientY - tippOrt[1]) < 30; tippOrt = [e.clientX, e.clientY]; if (zweiter) { e.stopPropagation(); e.preventDefault(); } }, true);
+function tafel(id, html) { satz(''); for (const t of ['karte', 'heft']) if (t !== id) $(t).hidden = true; const k = $(id); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>` + html; k.hidden = false; k.scrollTop = 0; seit = performance.now(); k.querySelector('.zu').onclick = zu; klasse(); return k; }
+function zu() { $('karte').hidden = $('heft').hidden = true; seit = performance.now(); klasse(); if (S) ziel(); }
+const danach = (t, stufe, f) => spaeter(t, () => { if (q.stufe !== stufe) return; if ($('heft').hidden) f(); else danach(.4, stufe, f); });      // Ein Urteil wartet, bis das Messbuch zu ist
 const FRAGEN = [
-  { f: 'Ohne Prisma ist der Fleck rund und weiß. Wie sieht er mit Prisma aus?', w: ['rund und bunt', 'länglich und bunt', 'länglich und weiß'], r: 1, tu: () => { if (!offen) oeffne(); if (auf !== 1) stelle(1); else schau('raum'); spaeter(4.2, () => q.stufe === 'mess' && urteil(true)); },
+  { f: 'Ohne Prisma ist der Fleck rund und weiß. Wie sieht er mit Prisma aus?', w: ['rund und bunt', 'länglich und bunt', 'länglich und weiß'], r: 1, tu: () => { if (!offen) oeffne(); if (auf !== 1) stelle(1); else schau('raum'); danach(4.2, 'mess', () => urteil(true)); },
     gut: () => 'Das Bild ist etwa fünfmal so lang wie breit. Newton schreibt, dass er einen runden Fleck erwartet hatte.' },
   { f: 'An der Wand ist das Bild rund 34\u00a0cm lang. Wie lang ist es auf halber Strecke?', w: ['rund 8 cm', 'rund 17 cm', 'rund 34 cm'], r: 1, mess: 3.35, tu: () => { if (!offen) oeffne(); if (auf !== 1) stelle(1); dreh(EM, .8); gefunden = true; schiebe(3.35, 1.6); schau('raum'); spaeter(1.8, () => satz('Miss nach!', 4)); },
     gut: g => `Gemessen: ${komma(g)}\u00a0cm. Halbe Strecke, halbe Länge: Das Licht läuft als gerader Fächer auseinander.` },
-  { f: 'Auf das zweite Prisma fällt nur blaues Licht. Was kommt heraus?', w: ['alle Farben', 'nur Blau', 'weißes Licht'], r: 1, tu: () => { if (!offen) oeffne(); farbe = 'Blau'; if (auf !== 2) stelle(2); else waehle('Blau'); spaeter(4, () => q.stufe === 'mess' && urteil(true)); },
+  { f: 'Auf das zweite Prisma fällt nur blaues Licht. Was kommt heraus?', w: ['alle Farben', 'nur Blau', 'weißes Licht'], r: 1, tu: () => { if (!offen) oeffne(); farbe = 'Blau'; if (auf !== 2) stelle(2); else waehle('Blau'); danach(4, 'mess', () => urteil(true)); },
     gut: () => 'Blau bleibt Blau. Das zweite Prisma macht keine neuen Farben.' },
   { f: 'Welche Farbe lenkt das zweite Prisma am stärksten ab?', w: ['Rot', 'Grün', 'Violett'], r: 2, tu: () => { if (auf !== 2) stelle(2); q.stufe = 'auto'; automatisch(); },
     gut: () => 'Violett wird am stärksten abgelenkt, Rot am schwächsten. Das ist bei beiden Prismen gleich.' },
@@ -144,7 +147,7 @@ function urteil(gut, g) {
   const k = tafel('karte', `<h2>${kopf}</h2><p>${gut || !F.schlecht ? F.gut(g) : F.schlecht(g)}</p><div class="wahl"><button class="gold">${!gut && F.schlecht ? 'Noch einmal' : letzteF ? 'Zum Messbuch' : 'Nächste Frage'}</button></div>`);
   k.querySelector('.gold').onclick = () => { if (!gut && F.schlecht) return frage(); q.nr++; if (letzteF) { q.nr = 0; heft(1); } else frage(); };
 }
-function pruefeFrage(m) { const F = FRAGEN[q.nr]; if (q.stufe !== 'mess' || !F?.mess) return; if (abs(m.D - F.mess) > .2) { satz(`Stelle den Schirm auf etwa ${komma(F.mess)}\u00a0m.`, 4); return; } q.stufe = 'warte'; spaeter(1.6, () => q.stufe === 'warte' && urteil(true, m.l)); }
+function pruefeFrage(m) { const F = FRAGEN[q.nr]; if (q.stufe !== 'mess' || !F?.mess) return; if (abs(m.D - F.mess) > .2) { satz(`Stelle den Schirm auf etwa ${komma(F.mess)}\u00a0m.`, 4); return; } q.stufe = 'warte'; danach(1.6, 'warte', () => urteil(true, m.l)); }
 // Messbuch: Länge und Breite des Bildes, vermindert um das Loch, über dem Abstand: zwei Geraden durch den Ursprung (Norbert, 26.12.2026: „dass man gleich sieht, aha, … das ist ein direkt proportionaler Zusammenhang“)
 const LCM = P.LOCH * 100, steigung = s => buch.reduce((a, m) => a + m.D * (m[s] - LCM), 0) / buch.reduce((a, m) => a + m.D * m.D, 0);
 function graph(w, h, neu) {
@@ -156,13 +159,14 @@ function graph(w, h, neu) {
   if (buch.length > 1) s += `<text x="${X(4.55)}" y="${Y(steigung('l') * 4.55) - 12}" text-anchor="end" style="fill:${GOLD};font-weight:600">Länge</text><text x="${X(4.6)}" y="${Y(steigung('b') * 4.6) - 9}" text-anchor="end" style="fill:${WEISS};font-weight:600">Breite</text>`; return s + '</svg>';
 }
 const tabelle2 = () => `<table class="t2"><tr><th>Farbe</th><th>Ablenkung</th><th>danach</th></tr>${P.FARBEN.map(([n]) => `<tr><td><i class="p" style="background:${FARBE[n]}"></i>${n}</td><td>${marken[n] ? komma(marken[n].ab) + '°' : ''}</td><td>${marken[n] ? n : ''}</td></tr>`).join('')}</table>`;
+let seite = 1; const nach = n => !$('heft').hidden && seite === n && heft(n);      // offenes Messbuch zeigt eine Messung, die gerade erst fertig wird
 function heft(tab = auf === 2 ? 2 : 1) {
-  const da = tab === 2 ? Object.keys(marken).length : buch.length, viel = buch.length > 2, um = `<div class="reihe um" role="group" aria-label="Messbuch"><button data-t="1" aria-pressed="${tab === 1}">Ein Prisma</button><button data-t="2" aria-pressed="${tab === 2}">Zwei Prismen</button></div>`, knopf = `<div class="reihe tun"><button id="ba" class="gold">Automatisch messen</button>${da ? '<button id="bl">Neu beginnen</button>' : ''}</div>`;
+  seite = tab; const da = tab === 2 ? Object.keys(marken).length : buch.length, viel = buch.length > 2, um = `<div class="reihe um" role="group" aria-label="Messbuch"><button data-t="1" aria-pressed="${tab === 1}">Ein Prisma</button><button data-t="2" aria-pressed="${tab === 2}">Zwei Prismen</button></div>`, knopf = `<div class="reihe tun"><button id="ba" class="gold">Automatisch messen</button>${da ? '<button id="bl">Neu beginnen</button>' : ''}</div>`;
   const reihen = [...buch].sort((a, b) => b.D - a.D);
   tafel('heft', tab === 2 ? um + (da ? tabelle2() + (da > 4 ? '<p><b>Jede Farbe bleibt, wie sie ist.</b> Rot wird am schwächsten abgelenkt, Violett am stärksten.</p>' : '<p>Markiere auch die übrigen Farben.</p>') : '<p>Hier steht, wohin das zweite Prisma jede Farbe lenkt.</p>') + knopf
     : `<div class="zw"><div>${um}<div id="hg">${buch.length ? graph(334, 190) : ''}</div>${buch.length ? `<p>${viel ? `Zwei Geraden durch den Ursprung: <b>Ohne das Loch (0,6${E_}cm) sind Länge und Breite direkt proportional zum Abstand.</b>` : 'Miss noch bei anderen Abständen. Wie liegen die Punkte?'}</p>` : '<p>Hier stehen deine Messungen. Miss bei verschiedenen Abständen oder automatisch.</p>'}</div><div>`
     + (buch.length ? `<table><tr><th>Abstand<br>in m</th><th>Länge<br>in cm</th><th>Breite<br>in cm</th><th>${br('Länge', 'Breite')}</th></tr>${reihen.map(m => `<tr><td>${komma(m.D, 2)}</td><td>${komma(m.l)}</td><td>${komma(m.b)}</td><td>${komma(m.l / m.b)}</td></tr>`).join('')}<tr class="n"><td>Newton 6,71</td><td>33,7</td><td>6,7</td><td>5,0</td></tr></table>${viel ? '' : `<small>Im Graphen ist das Loch (0,6${E_}cm) abgezogen. So rechnete auch Newton.</small>`}` : '') + knopf + '</div></div>');
-  for (const b of $('heft').querySelectorAll('[data-t]')) b.onclick = () => heft(+b.dataset.t); $('ba').onclick = () => { const w = tab === 2 ? 2 : 1; if (auf !== w) { zu(); stelle(w, false); } automatisch(); }; if ($('bl')) $('bl').onclick = () => { if (tab === 2) marken = {}; else buch = []; gemessen = null; q.nr = 0; q.stufe = 'neu'; heft(tab); };
+  for (const b of $('heft').querySelectorAll('[data-t]')) b.onclick = () => heft(+b.dataset.t); $('ba').onclick = () => { const w = tab === 2 ? 2 : 1; if (auf !== w) { zu(); stelle(w, false); } automatisch(); }; if ($('bl')) $('bl').onclick = () => { plan = plan.filter(x => x[2] !== 'gleich'); if (tab === 2) marken = {}; else buch = []; gemessen = null; q.nr = 0; q.stufe = 'neu'; heft(tab); };
 }
 const BELEG = `<h2>Was ist belegt?</h2><ul><li><b>Belegt:</b> In einem Brief von 1672 beschreibt Newton das dunkle Zimmer, das Loch von ${br(1, 4)} Zoll (6 mm) im Fensterladen, das Prisma und das Farbbild an der Wand in 22 Fuß Abstand (6,7 m): 33,7${E_}cm lang und 6,7${E_}cm breit. Auch das zweite Prisma und zwei Bretter nennt er.</li><li><b>Unsicher:</b> Newton nennt Anfang 1666. Ob er in Woolsthorpe oder Cambridge war, ist nicht geklärt.</li><li><b>Angenommen:</b> Raum, Möbel, Halter, Stand der Sonne, Größe der Prismen und Bretter, weißes Brett, verschiebbarer Schirm, Lage des zweiten Prismas.</li><li><b>Vereinfacht:</b> Newtons erstes Brett fehlt, und auf das zweite Prisma fällt ein schmalerer Farbbereich.</li><li><b>Farben:</b> 1672 nennt Newton fünf Grundfarben: Rot, Gelb, Grün, Blau, Violett. In seinem Buch von 1704 sind es sieben.</li></ul>`;
 
@@ -175,7 +179,7 @@ $('los').onclick = messen; $('frage').onclick = frage; $('buch').onclick = () =>
 addEventListener('keydown', e => { if (e.code === 'Escape') { if (MUSEUM && $('karte').hidden && $('heft').hidden && !auto) MUSEUM.postMessage({ versuch: 'zu' }, '*'); if (auto) anhalten(); else document.querySelector('.tafel:not([hidden]) .zu')?.click(); } });
 $('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); };
 $('beleg').onclick = () => { $('intro').hidden = true; tafel('karte', BELEG).querySelector('.zu').onclick = () => { zu(); if (z === 'intro') $('intro').hidden = false; platz(); }; };
-const beginn = () => { z = 'bereit'; klasse(); schau('anfang'); satz('Mach es dunkel und lass die Sonne nur durch das Loch scheinen.', 6); wach = 8; };
+const beginn = () => { z = 'bereit'; seit = performance.now(); klasse(); schau('anfang'); satz('Mach es dunkel und lass die Sonne nur durch das Loch scheinen.', 6); wach = 8; };
 $('go').onclick = () => { ton.start(); $('intro').hidden = true; beginn(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) anhalten(); wach = 3; });
 
@@ -184,15 +188,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) anhal
 let laut = true;
 function imMuseum(e) {
   const m = e.data; if (e.source !== MUSEUM || !m) return;
-  if (m.versuch === 'an') { if (!laut) { laut = true; ton.schalte(true); } platz(); S.sicht = { a: m.a, b: m.b, f: m.f }; S.dreh = { a: 0, b: 0, z: 1 }; S.frei = { ...m.frei }; if (z === 'intro') beginn(); else schau('anfang'); wach = 8; focus(); }
+  if (m.versuch === 'an') { seit = performance.now(); if (!laut) { laut = true; ton.schalte(true); } platz(); S.sicht = { a: m.a, b: m.b, f: m.f }; S.dreh = { a: 0, b: 0, z: 1 }; S.frei = { ...m.frei }; if (z === 'intro') beginn(); else schau('anfang'); wach = 8; focus(); }
   if (m.versuch === 'aus') { anhalten(); hell(); if (ton.an) { laut = false; ton.schalte(false); } }
 }
 function hell() { plan = []; satz(''); zu(); offen = false; auf = 0; gemessen = null; q.stufe = 'neu'; fahrten.clear(); Object.assign(S, { dunkel: 0, offen: 0, pw: 0, br: 1, zw: 0, xs: XMAX }); S.setze(); zeigeWahl(); platz(); wach = 3; }      // beim Verlassen ist es wieder hell, damit der Raum des Museums genau passt
 if (MUSEUM) addEventListener('message', imMuseum);
 
 // ---------- Start ----------
-const [rund, nah, tisch, zwei] = await Promise.all([lade(RUND.datei), NAH ? lade(NAH.datei) : null, lade(GERAET.tisch.datei), lade(GERAET.zwei.datei)]);
-S = new Szene(cv, { rund: { img: rund }, nah: nah && { img: nah, feld: NAH.feld } }); S.bild('tisch', { img: tisch, feld: GERAET.tisch.feld }, 1); S.bild('zwei', { img: zwei, feld: GERAET.zwei.feld }); Object.assign(S, { pw: 0, br: 1, e: 50 * G }); S.setze();
+{ const f = document.querySelector('.npm-fuss'); if (f) $('intro').append(f); }      // Fußzeile mit Logo steht auf der Startansicht, schon beim Laden
+const [rund, nah, tisch, zwei] = await Promise.all([lade(RUND.datei), NAH ? lade(NAH.datei) : null, lade(GERAET.tisch.datei), lade(GERAET.zwei.datei)]).catch(e => { const g = $('go'); g.textContent = 'Neu laden'; g.disabled = false; g.onclick = () => location.reload(); $('in').querySelector('p').textContent = 'Ein Bild wurde nicht geladen. Prüfe die Verbindung und lade die Seite neu.'; throw e; });
+S = new Szene(cv, { rund: { img: rund }, nah: nah && { img: nah, feld: NAH.feld } }); S.bild('tisch', { img: tisch, feld: GERAET.tisch.feld }, 1); S.bild('zwei', { img: zwei, feld: GERAET.zwei.feld }); Object.assign(S, { pw: 0, br: 1, e: 50 * G }); S.setze(); cv.addEventListener('webglcontextrestored', () => { S.spiegel(); wach = 3; });
 zeigeWahl(); klasse(); S.frei = { ...frei }; ziel(true); requestAnimationFrame(frame);
-{ const f = document.querySelector('.npm-fuss'); if (f) $('intro').append(f); }      // Fußzeile mit Logo steht auf der Startansicht
 $('go').disabled = false; $('go').textContent = 'Experimentieren'; platz(); if (MUSEUM) MUSEUM.postMessage({ versuch: 'bereit' }, '*');
