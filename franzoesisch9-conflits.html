@@ -2349,7 +2349,11 @@ function lautZ(s, x, y, k = 1, col = '#ffd98a') { const g = sv('g', { transform:
 /* Sprechblase, die beim Antippen spricht; zeigt sich mit .an() */
 function blase(ctx, s, x, y, w, t, links = true, o = {}) {
   w = Math.max(w, Math.round((o.zeige || t).length * 6.3 + 34));
-  const g = sprechblase(s, x, y, w, o.zeige || t, links); g.t.setAttribute('x', w / 2 + 8); g.setAttribute('filter', 'url(#frsch2)');
+  const zei = o.zeige || t, lang = w > 404; let z1 = zei, z2 = '';
+  if (lang) { /* sehr langer Satz: zwei Zeilen, die Blase wächst nach oben und bleibt im Bild */ const m = zei.split(' '); let i = 1; while (i < m.length && m.slice(0, i + 1).join(' ').length <= zei.length / 2 + 4) i++; z1 = m.slice(0, i).join(' '); z2 = m.slice(i).join(' '); w = Math.round(Math.max(z1.length, z2.length) * 6.3 + 44); x = Math.max(4, Math.min(416 - w, o.fx == null ? x : links ? o.fx - 18 : o.fx - w + 18)); }
+  const g = sprechblase(s, x, y, w, z1, links); g.t.setAttribute('x', w / 2 + 8);
+  if (lang) { g.firstChild.setAttribute('d', g.firstChild.getAttribute('d').replace('M0 0H', 'M0 -17H')); g.t.setAttribute('y', 3); const e = tx(g, w / 2 + 8, 20, z2, 'ink sm'); e.setAttribute('style', g.t.getAttribute('style')); } g.setAttribute('filter', 'url(#frsch2)');
+  if (o.fx != null) { /* Blase am Bildrand verschoben: Die Spitze zeigt trotzdem auf den Sprecher */ const z = Math.max(links ? 8 : 26, Math.min(w - (links ? 20 : 4), o.fx - x + (links ? -8 : 14))); if (Math.abs(z - (links ? 10 : w - 4)) > 6) g.firstChild.setAttribute('d', `M0 ${lang ? -17 : 0}H${w}V30H${links ? z + 14 : z - 10}L${z} 42L${links ? z + 6 : z - 20} 30H0Z`); }
   lautZ(g, 13, 15, 0.8, '#3a4a80');
   tap(g, () => { sag(t); if (o.on) o.on(); }, 'Anhören: ' + t);
   g.an = (spr = true) => { g.setAttribute('opacity', 1); if (spr) sag(t); };
@@ -2550,7 +2554,13 @@ function figur(s, wer, x, y, k = 2, extra = {}) {
 }
 /* ---------- Was die Figuren in der Hand halten (26.12.2026) ---------- */
 /* Arm mit geschlossener Hand; ein Papierschatten hebt ihn vom gleichfarbigen Rumpf ab. H.ding = Gegenstand (Ursprung = Mitte der Faust, Figurmaß) */
-function frHalt(f, sg, x, y, w = 0, o = {}) { const H = GRIFF.vorn(f, sg, o); H.arm.setAttribute('filter', 'url(#frsch2)'); H.zu(x, y, w); return H; }
+/* Umriss aus geraden Stücken weich ziehen (Kurve durch die Mitten), damit der Ellbogen rund bleibt */
+function frRund(e) { const P = (e.getAttribute('d') || '').replace(/[MZ]/g, '').split('L').map(q => q.trim().split(' ').map(Number)), n = P.length, m = (a, b) => `${((a[0] + b[0]) / 2).toFixed(2)} ${((a[1] + b[1]) / 2).toFixed(2)}`; if (n > 3) e.setAttribute('d', 'M' + m(P[n - 1], P[0]) + P.map((p, i) => `Q${p[0]} ${p[1]} ${m(p, P[(i + 1) % n])}`).join('') + 'Z'); }
+/* f.hose = halbe Breite der Hose an der Hüfte (Figurmaß), wenn sie vom Körperbau abweicht */
+function frHalt(f, sg, x, y, w = 0, o = {}) { const H = GRIFF.vorn(f, sg, o); H.arm.setAttribute('filter', 'url(#frsch2)'); H.zu(x, y, w);
+  /* Die Figur ist ein flacher Schattenriss: Arm ohne Licht und Falten; wo er vorher hing, läuft die Hüfte glatt vom Hemd in die Hose */
+  H.arm.querySelectorAll('path').forEach(e => /^(url|rgba)/.test(e.getAttribute('fill') || '') ? e.remove() : frRund(e)); const b = f.hose || (f.bau === 'mann' ? 9.4 : 9.6), h = v => (sg * v).toFixed(2);
+  H.arm.before(sv('path', { d: `M${h(5)} -59.4L${h(7.9)} -59.2C${h(8.8)} -56.8 ${h(9.3)} -54.8 ${h(b * .5 + 4.7)} -52C${h(b - .05)} -50 ${h(b)} -48 ${h(b)} -45.6H${h(5)}Z`, fill: H.arm.querySelector('circle').getAttribute('fill') })); return H; }
 const frT = (g, d, fill, a = {}) => { const e = sv('path', Object.assign({ d, fill }, a)); g.append(e); return e; };
 /* Handy in der Hand vor der Brust, man sieht die Rückseite; der Bildschirm leuchtet am Rand */
 function frHandy(f, sg = 1, x = 2, y = -72) { const H = frHalt(f, sg, sg * x, y, sg * -10), B = sv('g', { transform: 'translate(0 -4.4)', filter: 'url(#frsch2)' }); H.ding.append(B); B.append(sv('rect', { x: -4.5, y: -7.6, width: 9, height: 15.4, rx: 1.8, fill: '#bfe6ff' }), sv('rect', { x: -3.9, y: -7, width: 7.8, height: 14.2, rx: 1.4, fill: '#232838' }), sv('rect', { x: -3, y: -6.2, width: 3.2, height: 4, rx: 1, fill: '#4a5268' }), sv('circle', { cx: -1.4, cy: -5.1, r: .8, fill: '#9cc8ee' }), sv('circle', { cx: -1.4, cy: -3.3, r: .8, fill: '#9cc8ee' })); return H; }
@@ -2559,7 +2569,7 @@ function frHandy(f, sg = 1, x = 2, y = -72) { const H = frHalt(f, sg, sg * x, y,
 function szDialog(ctx, o) {
   const W = 420, H = o.h || 200, s = board(ctx, W, H, o.label); hg(s, o.bg || 'hof', W, H);
   const F = o.figs.map(([wer, x, k = 2, extra], i) => figur(s, wer, x, H - 6 - (i % 2) * 5, k, extra)); if (o.dazu) o.dazu(s, F);
-  const B = o.zeilen.map(([i, t]) => { const x = o.figs[i][1], links = x < W / 2, w = Math.round(t.length * 6.3 + 34), top = H - 6 - 47 * F[i].k, y = Math.max(4, top - 50), bx = links ? Math.min(Math.max(4, x - 18), W - w - 4) : Math.max(4, Math.min(W - w - 4, x - w + 18)); return blase(ctx, s, bx, y, w, t, links); });
+  const B = o.zeilen.map(([i, t]) => { const x = o.figs[i][1], links = x < W / 2, w = Math.round(t.length * 6.3 + 34), top = H - 6 - 47 * F[i].k, y = Math.max(4, top - 50), bx = links ? Math.min(Math.max(4, x - 18), W - w - 4) : Math.max(4, Math.min(W - w - 4, x - w + 18)); return blase(ctx, s, bx, y, w, t, links, { fx: x }); });
   B.forEach(b => tap(b, () => { B.forEach(x => x.setAttribute('opacity', 0)); b.setAttribute('opacity', 1); }));
   let lauf = 0;
   sbtn(ctx, o.btn || 'Gespräch anhören', b => { b.disabled = true; const my = ++lauf; let i = 0; const nx = () => { if (my !== lauf) return; B.forEach(x => x.setAttribute('opacity', 0)); if (i < B.length) { B[i].an(); const d = 1000 + o.zeilen[i][1].length * 75; i++; ctx.later(nx, REDUCED ? 0 : d); } else { B[B.length - 1].setAttribute('opacity', 1); b.disabled = false; if (o.cap) ctx.cap(o.cap); } }; nx(); });
