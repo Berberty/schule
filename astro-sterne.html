@@ -2088,15 +2088,28 @@ class Nordhimmel {
       let d = ''; for (let u = 18; u <= t + 1e-6; u += 0.25) { const p = this.xy(s[0], s[1], u); d += (d ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }
       if (d) g.append(fl(d, s[3] || '#c9d6ff', 1.3, 'opacity:.6'));
     }));
-    keys.forEach(k => {
-      const C = SB[k], P = C.s.map(s => this.xy(s[0], s[1], t));
+    /* Namen setzen sich dorthin, wo sie keinen Stern, keine Linie und kein Schild verdecken */
+    const PP = keys.map(k => SB[k].s.map(s => this.xy(s[0], s[1], t))), voll = [], kaesten = [[310, 8, 434, 104]];
+    const strecke = (A, B) => { const n = Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 2) || 1; for (let i = 0; i <= n; i++) voll.push([A[0] + (B[0] - A[0]) * i / n, A[1] + (B[1] - A[1]) * i / n]); };
+    keys.forEach((k, j) => SB[k].l.forEach(([a, b]) => strecke(PP[j][a], PP[j][b])));
+    if (this.linie) { const a = PP[0][1], b = PP[0][0], dx = b[0] - a[0], dy = b[1] - a[1]; strecke(a, [a[0] + 6.2 * dx, a[1] + 6.2 * dy]); for (let k = 2; k <= 6; k++) strecke([a[0] + dx * k + 4, a[1] + dy * k], [a[0] + dx * k + 14, a[1] + dy * k]); }
+    this.lp = this.lp || {};
+    const name = (k, txt, P, fill, r) => {
+      const e = sv('text', { class: 't1', 'text-anchor': 'middle', style: `fill:${fill};paint-order:stroke;stroke:#050a1c;stroke-width:3px`, text: txt }); g.append(e);
+      const w = (e.getComputedTextLength() || txt.length * 6.2) / 2, xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs) - r, x1 = Math.max(...xs) + r, y0 = Math.min(...ys) - r, y1 = Math.max(...ys) + r, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      const O = [[x1 + w + 2, my + 4], [mx, y1 + 10], [mx, y0 - 3], [x0 - w - 2, my + 4], [x1 + w, y0 + 2], [x1 + w, y1 + 6], [x0 - w, y0 + 2], [x0 - w, y1 + 6], [mx - w * 0.75, y0 - 6], [mx + w * 0.75, y0 - 6], [mx - w * 0.75, y1 + 13], [mx + w * 0.75, y1 + 13]];
+      const kosten = ([x, y]) => { let c = 0; const q = [x - w - 2, y - 11, x + w + 2, y + 4]; voll.forEach(p => { if (p[0] > q[0] && p[0] < q[2] && p[1] > q[1] && p[1] < q[3]) c++; }); PP.forEach(L => L.forEach(p => { if (p[0] > q[0] - 3 && p[0] < q[2] + 3 && p[1] > q[1] - 3 && p[1] < q[3] + 3) c += 6; }));
+        kaesten.forEach(b => { if (q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]) c += 60; }); if (q[0] < 10 || q[2] > 430 || q[1] < 8 || q[3] > 172) c += 60; return c; };
+      const K = O.map(kosten); let i = this.lp[k]; if (i == null || K[i] > 0) { i = K.indexOf(Math.min(...K)); this.lp[k] = i; }
+      const [x, y] = O[i]; e.setAttribute('x', x.toFixed(1)); e.setAttribute('y', y.toFixed(1)); kaesten.push([x - w - 2, y - 11, x + w + 2, y + 4]);
+    };
+    keys.forEach((k, j) => {
+      const C = SB[k], P = PP[j];
       C.l.forEach(([a, b]) => g.append(fl(`M${P[a][0].toFixed(1)} ${P[a][1].toFixed(1)}L${P[b][0].toFixed(1)} ${P[b][1].toFixed(1)}`, '#6f82bd', 1, 'opacity:.7')));
       C.s.forEach((s, i) => { const f = 0.85 + 0.15 * Math.sin(this.tw * 3 + i * 1.7 + s[0]); g.append(leucht(this.svg, P[i][0], P[i][1], magR(s[2]) * f * (k === 'klein' && i === 0 ? 1.3 : 1), s[3] || '#dfe9ff')); });
-      const cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length;
-      const re = this.linie && k === 'wagen' && cy > 105; /* mit Hilfslinie steht der Name rechts neben dem Wagen, sonst verdeckt er die Marken */
-      if (k !== 'klein' || this.o.klein) g.append(sv('text', { x: (re ? Math.max(...P.map(p => p[0])) + 10 : cx).toFixed(1), y: (re ? cy : k !== 'wagen' ? cy - 16 : cy + 26 > 160 || this.linie && cy < 70 ? Math.min(...P.map(p => p[1])) - 10 : cy + 26).toFixed(1), class: 't1', 'text-anchor': re ? 'start' : 'middle', style: 'fill:#a9bbf0;paint-order:stroke;stroke:#050a1c;stroke-width:3px', text: C.n }));
     });
-    const pol = this.xy(2.53, 89.26, t), li = this.linie && t > 24.1; g.append(sv('text', { x: (pol[0] + (!li ? 9 : t < 27.5 ? 3 : -9)).toFixed(1), y: (pol[1] + (li && t < 27.5 ? 21 : -7)).toFixed(1), class: 't1', 'text-anchor': li ? 'end' : 'start', style: `fill:${AC.sun};paint-order:stroke;stroke:#050a1c;stroke-width:3px`, text: 'Polarstern' }));
+    name('pol', 'Polarstern', [PP[2][0]], AC.sun, 8);
+    keys.forEach((k, j) => { if (k !== 'klein' || this.o.klein) name(k, SB[k].n, PP[j], '#a9bbf0', 7); });
     if (this.linie) {
       const a = this.xy(11.03, 56.38, t), b = this.xy(11.06, 61.75, t), dx = b[0] - a[0], dy = b[1] - a[1];
       g.append(fl(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${(a[0] + 6.2 * dx).toFixed(1)} ${(a[1] + 6.2 * dy).toFixed(1)}`, AC.gruen, 1.6, 'stroke-dasharray:5 4'));
@@ -3789,8 +3802,8 @@ const COURSE = [
       ui: withHint('10 Milliarden Jahre · 4/128.', Task.table({ list: [{ pre: '<i>t</i> ≈', a: 312.5, tol: 0.02, unit: 'Mio. Jahre' }], ok: '10 000 Mio. Jahre · 4/128 ≈ 310 Mio. Jahre. Viermal so viel Vorrat, aber 128-mal so viel Verbrauch: Massereiche Sterne leben kurz.' })) },
     { id: 'n5f', ref: 'Sternhaufen', pts: 4,
       q: 'Alle Sterne eines Haufens entstanden gleichzeitig. Verändere das Alter. Woran erkennt man es?',scene: sc(HRD, { m: 'haufen', age: 7 }),
-      ui: Task.mc({ gate: sn('alt'), gateMsg: 'Zuerst das Alter des Haufens verändern.', opts: [{ t: 'Am Abknickpunkt der Hauptreihe', ok: 1 }, { t: 'An der Zahl der Weißen Zwerge allein', fb: 'Sie sind schwach und schwer zu zählen; der Abknickpunkt ist viel deutlicher.' }, { t: 'An der Farbe der kühlsten Sterne', fb: 'Die kühlen Hauptreihensterne bleiben über Milliarden Jahre gleich.' }],
-        ok: 'Knickt die Hauptreihe bei 4 Sonnenmassen ab, ist der Haufen rund 300 Millionen Jahre alt. Die ältesten Kugelsternhaufen sind über 12 Milliarden Jahre alt.' }) }
+      ui: rev(Task.mc({ gate: sn('alt'), gateMsg: 'Zuerst das Alter des Haufens verändern.', opts: [{ t: 'Am Abknickpunkt der Hauptreihe', ok: 1 }, { t: 'An der Zahl der Weißen Zwerge allein', fb: 'Sie sind schwach und schwer zu zählen; der Abknickpunkt ist viel deutlicher.' }, { t: 'An der Farbe der kühlsten Sterne', fb: 'Die kühlen Hauptreihensterne bleiben über Milliarden Jahre gleich.' }],
+        ok: 'Knickt die Hauptreihe bei 4 Sonnenmassen ab, ist der Haufen rund 300 Millionen Jahre alt. Die ältesten Kugelsternhaufen sind über 12 Milliarden Jahre alt.' })) }
   ]
 },
 /* ---------------------------------------------------------------- 6 */
