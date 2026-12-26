@@ -1,13 +1,13 @@
 // Bungee-Sprung: Ablauf, Kameras, Anzeigen. Der ganze Sprung ist vorab gerechnet, angezeigt wird immer der Zustand zur Zeit t.
 import * as THREE from 'three';
 import {MeshoptDecoder} from '../saturn-v/lib/addons/libs/meshopt_decoder.module.js';
-import {rechne, bei, seil, T0, HZ, G, LK, LA, BODEN, ANKER} from './physik.js';
-import {SUN, U, himmel, gelaende, baeume, bruecke} from './welt.js';
-import {Springer, Seil, lage} from './mensch.js';
-import {Ton} from './ton.js';
-import {kugel} from './planeten.js';
+import {rechne, bei, seil, T0, HZ, G, LK, LA, BODEN, ANKER} from './physik.js?v=7a262e50';
+import {SUN, U, himmel, gelaende, baeume, bruecke} from './welt.js?v=7a262e50';
+import {Springer, Seil, lage} from './mensch.js?v=7a262e50';
+import {Ton} from './ton.js?v=7a262e50';
+import {kugel} from './planeten.js?v=7a262e50';
 const body = document.body.classList;
-const $ = i => document.getElementById(i), V = (x, y, z) => new THREE.Vector3(x, y, z), DATEI = n => new URL('daten/' + n, import.meta.url).href;
+const $ = i => document.getElementById(i), V = (x, y, z) => new THREE.Vector3(x, y, z), DATEI = n => new URL('daten/' + n + '?v=7a262e50', import.meta.url).href;
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const phone = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, komma = (x, n = 0) => x.toFixed(n).replace('.', ',');
 { const p = document.createElement('canvas').getContext('webgl2'); if (!p) { const g = $('go'); g.textContent = 'Dieses Gerät kann die 3D-Ansicht nicht zeigen (WebGL 2 fehlt).'; g.style.cssText += ';white-space:normal;height:auto;padding:12px 18px;line-height:1.3'; throw new Error('WebGL 2 fehlt'); } p.getExtension('WEBGL_lose_context')?.loseContext(); }
@@ -17,6 +17,8 @@ ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.35; r
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(70, 1, .06, 30000);
 const sonne = new THREE.DirectionalLight(new THREE.Color(1, .93, .82), 4.6); sonne.castShadow = true; sonne.shadow.mapSize.set(1024, 1024); sonne.shadow.bias = -.0006; sonne.shadow.normalBias = .012; Object.assign(sonne.shadow.camera, {left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 1, far: 30}); scene.add(sonne, sonne.target);
 const guete = {st: 0, dpr: Math.min(devicePixelRatio || 1, phone ? 1.75 : 1.75), sum: 0, n: 0};
+// Wie dicht die Bäume gezeichnet werden. Auf schwachen Geräten weniger; der Übergang geht langsam, damit der Wald nicht springt. Der Überblick und das quer gehaltene Handy zeigen sehr viele Bäume zugleich, dort reicht weniger.
+const DICHT = [1.7, .7], DPR0 = guete.dpr; let dicht = DICHT[0], klein = false, schwach = false; const dichte = () => dicht * (blick === 'alles' || phone && innerWidth > innerHeight ? .65 : 1), laubig = () => { dicht += (DICHT[klein || schwach ? 1 : 0] - dicht) * .02; return dichte(); };
 const rand = {l: 0, u: 0};      // Platz neben den Ansichtsknöpfen, für die Beschriftung der Pfeile
 function groesse() { const w = innerWidth, h = innerHeight; ren.setPixelRatio(guete.dpr); ren.setSize(w, h, false); cam.aspect = w / h; const r = $('sicht').getBoundingClientRect(); rand.l = r.left; rand.u = r.width ? r.bottom + 4 : 0; kurveZeichnen(); }
 
@@ -26,22 +28,26 @@ const HAERTE = [[20, 'sehr weich'], [27, 'weich'], [36, 'mittel'], [48, 'hart'],
 const ORTE = {mond: {g: 1.62, n: 'Mond', wie: 'ein Sechstel'}, mars: {g: 3.71, n: 'Mars', wie: 'gut ein Drittel'}, erde: {g: G, n: 'Erde', wie: 'wie gewohnt'}, jupiter: {g: 24.8, n: 'Jupiter', wie: 'das 2½-Fache'}};
 const par = {m: 60, L: 30, D: 27, ort: 'erde', g: G}, seilErde = {L: 30, D: 27}; let R, E, S, t = T0, tempo = 1, laeuft = false, blick = 'ich', kraefte = false, fertig = false, springer, gummi, sack, wasserteile, hSchnell = 0, letzteF = 0, herz = 0, warPlatsch = false, haltBei = null, gezeigt = false, neu = false, tipp = null, geliehen = false;      // geliehen: die Ansicht hat das Programm gewählt, nicht der Finger
 const frei = {ax: 0, ay: 0, r: 4.6, ich: [0, 0]};         // vom Finger verstellte Blickrichtung
-let wald; const ton = new Ton();
+let wald, wasser; const ton = new Ton();
 const erde = () => par.ort === 'erde', auf = () => erde() ? 'auf der Erde' : 'auf dem ' + ORTE[par.ort].n;
 function neuRechnen() { R = rechne(par); E = erde() ? null : rechne({...par, g: G}); S = seil(R); if (springer) springer.kleid(R.puppe); if (gummi) { gummi.L.value = par.L; gummi.dicke = .036 + .0165 * Math.sqrt(par.D / 27); } hSchnell = 0; kurveZeichnen(); }
 
+// Spiegelbild der Schlucht fürs Wasser und Umgebungslicht für den Springer, ohne alles, was sich bewegt
+let kz, licht; function umgebung() {
+  const weg = [wasser, springer?.g, gummi?.mesh, sack, wasserteile?.p, ...Object.values(PF).map(f => f.g)].filter(o => o?.visible); for (const o of weg) o.visible = false; scene.environment = null;
+  kz ||= new THREE.WebGLCubeRenderTarget(phone ? 256 : 384, {type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter}); const kc = new THREE.CubeCamera(.5, 20000, kz); kc.position.set(0, 1.5, 10); wald.rundum(kc.position); kc.update(ren, scene); U.kub.value = kz.texture; wasser.material.uniforms.da.value = 1; wasser.visible = true;
+  const kz2 = new THREE.WebGLCubeRenderTarget(128, {type: THREE.HalfFloatType}), kc2 = new THREE.CubeCamera(.5, 20000, kz2); kc2.position.set(0, 55, 14); wald.rundum(kc2.position); kc2.update(ren, scene); const pm = new THREE.PMREMGenerator(ren); licht?.dispose(); licht = pm.fromCubemap(kz2.texture); scene.environment = licht.texture; pm.dispose(); kz2.dispose(); for (const o of weg) o.visible = true;
+}
+$('gl').addEventListener('webglcontextrestored', () => { if (springer) umgebung(); });      // Diese Bilder kommen nach einem Verlust der Grafik nicht von selbst wieder (Handy im Hintergrund)
 // ---- Laden ----
 async function laden() {
-  await MeshoptDecoder.ready; const klein = ren.capabilities.maxTextureSize < 4096 || (navigator.deviceMemory && navigator.deviceMemory < 4), TL = new THREE.TextureLoader();
+  await MeshoptDecoder.ready; klein = ren.capabilities.maxTextureSize < 4096 || (navigator.deviceMemory && navigator.deviceMemory < 4); if (klein) dicht = DICHT[1]; const TL = new THREE.TextureLoader();
   const tex = (n, o = {}) => new Promise((r, j) => TL.load(DATEI(n), x => { x.flipY = false; x.colorSpace = o.lin ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (o.kachel) x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = o.ani || 4; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; r(x); }, undefined, () => j(new Error(n))));
   const [buf, boden, beton, zweige, fein, wellen, so, hi] = await Promise.all([fetch(DATEI('bungee.bin')).then(r => { if (!r.ok) throw new Error('bungee.bin'); return r.arrayBuffer(); }), tex(klein ? 'gelaende2.webp' : 'gelaende.webp', {ani: 8}), tex('bruecke.webp', {ani: 8}), tex('zweige.webp'), tex('fein.webp', {lin: 1, kachel: 1, ani: 8}), tex('wellen.webp', {lin: 1, kachel: 1, ani: 8}), tex('sonne.webp', {lin: 1}), tex('himmel.webp').catch(() => null)]);
   const jl = new DataView(buf).getUint32(0, true), D = {}; for (const k of JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, jl)))) { const e = new Uint8Array(buf, 4 + jl + k.ab, k.lang), z = new Uint8Array(k.n * k.st); k.art === 'v' ? MeshoptDecoder.decodeVertexBuffer(z, k.n, k.st, e) : MeshoptDecoder.decodeIndexBuffer(z, k.n, 4, e); D[k.name] = {...k, daten: z}; }
   U.fein.value = fein; U.wellen.value = wellen; U.sonne.value = so;
   const sky = himmel(scene); if (hi) { hi.wrapS = THREE.RepeatWrapping; U.himmel.value = hi; sky.material.uniforms.da.value = 1; }
-  const gel = gelaende(scene, D.gelaende, boden); wald = baeume(scene, D, zweige); bruecke(scene, D, beton);
-  // Spiegelbild der Schlucht fürs Wasser und Umgebungslicht für den Springer
-  gel.wasser.visible = false; const kz = new THREE.WebGLCubeRenderTarget(phone ? 256 : 384, {type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter}), kc = new THREE.CubeCamera(.5, 20000, kz); kc.position.set(0, 1.5, 10); kc.update(ren, scene); U.kub.value = kz.texture; gel.wasser.material.uniforms.da.value = 1; gel.wasser.visible = true;
-  const kz2 = new THREE.WebGLCubeRenderTarget(128, {type: THREE.HalfFloatType}), kc2 = new THREE.CubeCamera(.5, 20000, kz2); kc2.position.set(0, 55, 14); kc2.update(ren, scene); const pm = new THREE.PMREMGenerator(ren); scene.environment = pm.fromCubemap(kz2.texture).texture; pm.dispose(); kz2.dispose();
+  const gel = gelaende(scene, D.gelaende, boden); wasser = gel.wasser; wald = baeume(scene, D, zweige); bruecke(scene, D, beton); umgebung();
   springer = new Springer(D); scene.add(springer.g); gummi = new Seil(); scene.add(gummi.mesh);
   sack = sandsack(); scene.add(sack); wasserteile = tropfen(); scene.add(wasserteile.p); pfeileBauen(); neuRechnen(); groesse();
 }
@@ -96,7 +102,7 @@ function kamera(b, dt) {
     cam.position.set(1.62 + frei.ax * .15, 101.55, 7.95); const z = w.clone(); z.y -= .3; const k = ss(-.3, 1.3, t), d = cam.position.distanceTo(z), r = z.sub(cam.position).normalize().multiplyScalar(1 - .2 * k).addScaledVector(V(-.03, -1, .02), .2 * k); cam.up.set(0, 1 - k, .25 + .75 * k).normalize(); cam.lookAt(r.add(cam.position)); fov = mix(hoch ? 78 : 62, 24, ss(3, 70, d));
   } else { const a = -.17 + frei.ax * .6; cam.position.set(cl(Math.sin(a) * 100, -26, 22), 47 + frei.ay * 40, 8 + Math.cos(a) * 100); cam.lookAt(0, hoch ? 21 : 33, 6); fov = hoch ? 80 : 76; }
   if (Math.abs(cam.fov - fov) > .01 || cam.aspect !== zuletzt.f) { cam.fov = fov; zuletzt.f = cam.aspect; cam.updateProjectionMatrix(); }
-  const nah = blick === 'ich' ? .22 : blick === 'bruecke' ? .1 : .2; if (cam.near !== nah) { cam.near = nah; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); wald.waehle(cam, phone || guete.dpr < 1.2 ? .75 : 1);
+  const nah = blick === 'ich' ? .22 : blick === 'bruecke' ? .1 : .2; if (cam.near !== nah) { cam.near = nah; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(); wald.waehle(cam, laubig());
   for (const n of ['helm', 'visier']) springer.teile[n].visible = blick !== 'ich';
 }
 function anzeigen(b) {
@@ -210,11 +216,11 @@ function schritt(dt) {
 function ende() {
   const nass = R.grund === 'wasser'; tafel({saetze: nass ? ['Zum Glück nur der Sandsack.', (R.tNass !== undefined ? 'Mit diesem Seil fällst du bis ins Wasser.' : 'Mit diesem Seil kommst du dem Wasser viel zu nah.') + ' Nimm es kürzer oder härter.'] : [`${komma(R.nMax, 1)}-faches Gewicht: zu viel für deine Füße.`, 'Darum sprang die Testpuppe. Erlaubt ist höchstens das 3,5-Fache. Nimm ein weicheres Seil.'], knoepfe: [['Anderes Seil wählen', seilKarte], ...(nass ? [] : [['Von der Seite ansehen', () => { geliehen ||= blick === 'ich'; sichtWahl('daneben'); kraefte = true; vonVorn(); }]])]});
 }
-function intro(b) { const a = calm ? 0 : Math.sin(uhr * .07) * .16, hoch = innerHeight > innerWidth; cam.up.set(0, 1, 0); cam.position.set((hoch ? 5.2 : 7) + a * 6, 103.2, hoch ? 15.5 : 13.5); cam.lookAt(hoch ? -3.4 : -3.5, hoch ? 95.5 : 97, -2); cam.fov = hoch ? 66 : 56; cam.near = .2; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); wald.waehle(cam); for (const n of ['helm', 'visier']) springer.teile[n].visible = true; for (const k in PF) PF[k].g.visible = false; }
+function intro(b) { const a = calm ? 0 : Math.sin(uhr * .07) * .16, hoch = innerHeight > innerWidth; cam.up.set(0, 1, 0); cam.position.set((hoch ? 5.2 : 7) + a * 6, 103.2, hoch ? 15.5 : 13.5); cam.lookAt(hoch ? -3.4 : -3.5, hoch ? 95.5 : 97, -2); cam.fov = hoch ? 66 : 56; cam.near = .2; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); wald.waehle(cam, laubig()); for (const n of ['helm', 'visier']) springer.teile[n].visible = true; for (const k in PF) PF[k].g.visible = false; }
 const STUFEN = [1.75, 1.5, 1.25, 1, .8];
 function bild(z) {
   requestAnimationFrame(bild); const dt = Math.min(.05, (z - vor) / 1000 || .016), roh = z - vor; vor = z; if (!springer) return; schritt(dt); ren.render(scene, cam);
-  if (roh > 4 && roh < 250) { guete.sum += roh; if (++guete.n === 40) { const m = guete.sum / 40; guete.sum = guete.n = 0; if (m > 24 && guete.dpr > .8) { guete.dpr = STUFEN.find(s => s < guete.dpr - .01) || .8; groesse(); } } }
+  if (roh > 4 && roh < 250) { guete.sum += roh; if (++guete.n === 40) { const m = guete.sum / 40; guete.sum = guete.n = 0; if (m > 24 && (guete.dpr < DPR0 || guete.dpr <= 1)) schwach = true; if (m > 24 && guete.dpr > .8) { guete.dpr = STUFEN.find(s => s < guete.dpr - .01) || .8; groesse(); } } }
 }
 addEventListener('resize', groesse);
 { const f = document.querySelector('.npm-fuss'); if (f) $('intro').append(f); }      // Fußzeile mit Logo steht auf der Startansicht
