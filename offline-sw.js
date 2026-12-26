@@ -24,7 +24,8 @@ async function antwort(r) {
   if (!/\.(html|json|webmanifest|m?js|css)$/.test(url)) return stueck(r, da);
   if (!navigator.onLine) return da;
   // Die Geduld gilt fuer die ganze Datei, nicht nur fuer den Anfang. Bei gutem Netz merkt man davon nichts.
-  const netz = fetch(r).then(async a => a.ok ? new Response(await a.blob(), { headers: { 'Content-Type': a.headers.get('Content-Type') || da.headers.get('Content-Type') || 'text/html; charset=utf-8' } }) : null);
+  // Eine Umleitung (die Lernseiten ziehen um) reicht er durch, sonst bliebe dieses Geraet fuer immer auf der alten Fassung.
+  const netz = fetch(r).then(async a => a.type === 'opaqueredirect' ? a : a.ok ? new Response(await a.blob(), { headers: { 'Content-Type': a.headers.get('Content-Type') || da.headers.get('Content-Type') || 'text/html; charset=utf-8' } }) : null);
   const warten = new Promise(ok => setTimeout(ok, GEDULD, null));
   try { return await Promise.race([netz, warten]) || da; } catch { return da; }
 }
