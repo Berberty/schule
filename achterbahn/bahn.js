@@ -1,7 +1,7 @@
 // Die Achterbahn aus Stahl: zwei Schienenrohre, Tragrohr, Schwellen, Stützen mit Fundamenten, Aufzug, Bremse, Bahnhof.
 import * as THREE from '../saturn-v/lib/three.module.min.js';
-import {Netz, F, PUNKT, vek} from './netz.js';
-import {stoff} from './licht.js';
+import {Netz, F, PUNKT, vek} from './netz.js?v=41f00d09';
+import {stoff} from './licht.js?v=41f00d09';
 export const SPUR = .575, RS = .068, TIEF = .62, RT = .215; const {ad, no, kr, su} = vek;
 export const stahl = o => stoff(new THREE.MeshStandardMaterial({envMapIntensity: o?.zug ? 1 : .8}), {...PUNKT, ...o});
 export function baueBahn(B, st, hoehe, klein) {
