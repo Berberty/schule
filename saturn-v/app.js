@@ -368,7 +368,7 @@ function camera(dt) {
   mv.set(ry * fz - mvl.x, -(rx * fz - mvl.y)); mvl.set(ry * fz, rx * fz); mv.multiplyScalar(-1 / (cam.fov / 57.3)); mv.multiplyScalar(Math.min(1, .008 / Math.max(.004, rawDt))); if (mv.length() > .026) mv.setLength(.026); if (sprung) mv.set(0, 0);
   cam.near = nah || c.nah || (c.track ? 20 : i === 6 ? 3 : .5); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   const fm = (flame(0, F.t) + flame(1, F.t) + flame(2, F.t) + flame(3, F.t) + flame(4, F.t)) / 5;
-  const ziel = mix(1.02, (i === 4 || i === 5) ? c.ex * (1 - .5 * ss(20, 70, h) * (1 - ss(150, 400, h) * .7)) : ex, ss(.02, .6, Math.max(F.throttle, fm)));
+  const ziel = mix(1.02, (i === 4 || i === 5) ? c.ex * (1 - .5 * ss(20, 70, h) * (1 - ss(150, 400, h) * .7)) : ex + (i === NF ? .012 * Math.min(1.5, U.ruz.value) : 0), ss(.02, .6, Math.max(F.throttle, fm)));
   exNow = camera.cut || sprung ? ziel : mix(exNow, ziel, 1 - Math.exp(-dt * 2.2)); camera.cut = sprung = false;      // bei Schnitt und Sprung sofort auf den Zielwert
 }
 
@@ -404,7 +404,7 @@ const vA = new V3(), M4 = new THREE.Matrix4();
 function draw() {
   const t = F.t, h = F.h, p = F.throttle || 0, rp = rocket.position;
   const fm = cl([0, 1, 2, 3, 4].reduce((a, i) => a + flame(i, t), 0) / 5), fk = 1 + .16 * Math.sin(simClock * 57) + .12 * Math.sin(simClock * 91 + 2) + .10 * Math.sin(simClock * 23);
-  U.rs.value.x = mix(.33, 1, ss(-6, 7, t));
+  U.rs.value.x = mix(.33, 1, ss(-6, 7, t)); U.ruz.value = Math.max(0, t + 6.4) / 29.8;
   skyB.position.copy(cam.position); skyB.material.uniforms.alt.value = ss(1500, 9000, cam.position.y); scene.fog.density = dunst(CAMS[camera.i]); fq.value = scene.fog.density ** 2;
   // Abgasstrahl
   const L = mix(14, h < 4 ? 34 : Math.min(230, 34 + h * 1.5), fm) * (1 + .35 * ss(3000, 8000, h));
