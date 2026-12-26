@@ -949,12 +949,12 @@ const circ = (c, x, y, r, col, w = 2, o) => gl(c, col, w, c => c.arc(x, y, Math.
 function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function arrow(c, x1, y1, x2, y2, col, o = {}) {
   const w = o.w || 4, L = Math.hypot(x2 - x1, y2 - y1); if (L < 5) return;
-  const a = Math.atan2(y2 - y1, x2 - x1), hl = Math.min(o.head || 16, L * (o.sp || 0.55)), hw = hl * 0.44, ca = Math.cos(a), sa = Math.sin(a);
+  const a = Math.atan2(y2 - y1, x2 - x1), hl = Math.min(o.head || 16, L * (o.sp || 0.55)), hw = hl * (o.hb || 0.44), ca = Math.cos(a), sa = Math.sin(a);
   gl(c, col, w, c => { c.moveTo(x1, y1); c.lineTo(x2 - ca * hl * 0.8, y2 - sa * hl * 0.8); }, { dash: o.dash, a: o.a, glow: o.glow });
   c.save(); c.globalAlpha = o.a == null ? 1 : o.a; c.fillStyle = col; c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - hl * ca + hw * sa, y2 - hl * sa - hw * ca); c.lineTo(x2 - hl * 0.72 * ca, y2 - hl * 0.72 * sa); c.lineTo(x2 - hl * ca - hw * sa, y2 - hl * sa + hw * ca); c.closePath(); c.fill(); c.restore();
 }
 /* sehr kurzer Pfeil: dünner Schaft, große Spitze, damit die Länge maßstäblich bleiben kann */
-const kurz = L => L < 14 ? { w: 1.8, sp: 0.8, glow: false } : {};
+const kurz = L => L < 14 ? { w: 1.8, sp: 0.8, hb: 0.6, glow: false } : {};
 /* leuchtende Kugel */
 function ball(c, x, y, r, col, o = {}) {
   c.save();
@@ -982,6 +982,11 @@ function vlabel(c, b, sub, x, y, col, size = 23) {
 /* Bezeichnung neben der Pfeilspitze */
 function tipLab(c, x1, y1, x2, y2, b, sub, col, side = 1) { const a = Math.atan2(y2 - y1, x2 - x1), nx = -Math.sin(a) * side, ny = Math.cos(a) * side; vlabel(c, b, sub, x2 + Math.cos(a) * 6 + nx * 17 - 8, y2 + Math.sin(a) * 6 + ny * 17 + 8, col); }
 function varrow(c, x1, y1, x2, y2, col, b, sub, o = {}) { arrow(c, x1, y1, x2, y2, col, o); if (Math.hypot(x2 - x1, y2 - y1) > 5 && b) tipLab(c, x1, y1, x2, y2, b, sub, col, o.side || 1); }
+/* Pfeil ab dem Rand des Körpers (Abstand q), Länge L genau im Verhältnis der Größen; Name neben der Spitze, bei kurzen Pfeilen etwas weiter weg */
+function randPfeil(c, x, y, ux, uy, q, L, col, b, sub) {
+  const m = q + L, d = q + Math.max(L, 20) + 4; arrow(c, x + q * ux, y + q * uy, x + m * ux, y + m * uy, col, kurz(L));
+  vlabel(c, b, sub, x + d * ux + 19 * uy - (sub ? 13 : 7), y + d * uy - 19 * ux + 8, col);
+}
 /* Namensschild */
 function pill(c, s, x, y, col, o = {}) {
   c.save(); const size = Math.round((o.size || 14) * TS); c.font = '600 ' + size + 'px ' + FB; const w = c.measureText(s).width + 18, h = size + 10;
@@ -1722,14 +1727,15 @@ SC.reihe = cfg => ctx => {
 /* kleine Bilder für die Messreihe */
 const PIC = {
   kreis: o => { let a = 0.6; return (c, v, st, dt) => { const cx = 196, cy = 256, R = o.R ? o.R(v) : 130; a += clamp(o.om(v), 0, 7) * dt; const x = cx + R * Math.cos(a), y = cy - R * Math.sin(a), ux = (cx - x) / R, uy = (cy - y) / R;
-    if (o.art === 'auto') { circ(c, cx, cy, R, '#323c5e', 46, { glow: false }); circ(c, cx, cy, R, COL.ink, 2, { dash: [12, 12], glow: false, a: 0.45, cap: 'butt' }); } else { circ(c, cx, cy, R, COL.ink2, 1.6, { dash: [7, 7], glow: false, a: 0.75 }); seg(c, cx, cy, x, y, COL.ink2, 2, { glow: false }); }
-    ball(c, cx, cy, 5, COL.ink, { glow: false }); if (o.F) varrow(c, x, y, x + ux * o.F(v), y + uy * o.F(v), COL.mint, o.lab || 'F', 'Z'); if (o.V) varrow(c, x, y, x - o.V(v) * Math.sin(a), y - o.V(v) * Math.cos(a), COL.blue, 'v', '', { side: -1 });
-    if (o.art === 'auto') carTop(c, x, y, Math.atan2(-Math.cos(a), -Math.sin(a)), o.bus ? COL.coral : COL.amber, o.bus ? 54 : 38, 22); else ball(c, x, y, 13 * (o.gr ? o.gr(v) : 1), COL.amber); }; },
+    if (o.art === 'auto') { circ(c, cx, cy, R, '#323c5e', 46, { glow: false }); circ(c, cx, cy, R, COL.ink, 2, { dash: [12, 12], glow: false, a: 0.45, cap: 'butt' }); } else { circ(c, cx, cy, R, COL.ink2, 1.6, { dash: [7, 7], glow: false, a: 0.75 }); const e = o.F ? 15 * (o.gr ? o.gr(v) : 1) + o.F(v) : 0; if (e < R) seg(c, cx, cy, x + ux * e, y + uy * e, COL.ink2, 2, { glow: false }); }   /* Faden nur bis zur Pfeilspitze, sonst verdeckt er kurze Pfeile */
+    ball(c, cx, cy, 5, COL.ink, { glow: false }); const q = o.art === 'auto' ? 11 : 13 * (o.gr ? o.gr(v) : 1), qv = o.art === 'auto' ? o.bus ? 27 : 19 : q;   /* Pfeile ab dem Rand des Körpers, ohne Zuschlag */
+    if (o.art === 'auto') carTop(c, x, y, Math.atan2(-Math.cos(a), -Math.sin(a)), o.bus ? COL.coral : COL.amber, o.bus ? 54 : 38, 22); else ball(c, x, y, q, COL.amber);
+    if (o.F) randPfeil(c, x, y, ux, uy, q, o.F(v), COL.mint, o.lab || 'F', 'Z'); if (o.V) randPfeil(c, x, y, -uy, ux, qv, o.V(v), COL.blue, 'v', ''); }; },
   paar: o => (c, v) => { const m1 = o.m1 ? o.m1(v) : 1, m2 = o.m2 ? o.m2(v) : 1, r = o.r ? o.r(v) : 1, d = 300 * r / (o.rm || 4), x1 = 196 - d / 2, x2 = 196 + d / 2, y = 210, f = m1 * m2 / r / r, L = Math.max(5, (o.lf || 46) * f), r1 = 21 * Math.cbrt(m1), r2 = 21 * Math.cbrt(m2);
     ball(c, x1, y, r1, COL.amber); ball(c, x2, y, r2, COL.amber); arrow(c, x1, y + 78, x1 + L, y + 78, COL.coral, { w: 4, head: 13 }); arrow(c, x2, y + 116, x2 - L, y + 116, COL.coral, { w: 4, head: 13 }); seg(c, x1, y, x1, y + 78, COL.ink2, 1, { dash: [3, 5], glow: false }); seg(c, x2, y, x2, y + 116, COL.ink2, 1, { dash: [3, 5], glow: false });
     seg(c, x1, y - 62, x2, y - 62, COL.ink, 1.6, { glow: false }); [x1, x2].forEach(x => seg(c, x, y - 69, x, y - 55, COL.ink, 1.6, { glow: false })); tx(c, 'Abstand', 196, y - 78, { size: 14 }); tx(c, 'Kraft auf jede Kugel', 196, y + 162, { size: 14, col: COL.coral }); if (L > 210) tx(c, 'Pfeile zu lang für das Bild', 196, y + 188, { size: 14, col: COL.coral }); },
   erde: o => { let a = 0.5; return (c, v, st, dt) => { const cx = 190, cy = 256, R0 = o.R0 || 36, R = o.R ? o.R(v) : 120; a += (o.om ? o.om(v) : 0) * dt; earth(c, cx, cy, R0, st.t * 0.12); circ(c, cx, cy, R, COL.ink2, 1.4, { dash: [6, 7], glow: false, a: 0.7 }); const x = cx + R * Math.cos(a), y = cy - R * Math.sin(a);
-    if (o.V) varrow(c, x, y, x - o.V(v) * Math.sin(a), y - o.V(v) * Math.cos(a), COL.blue, 'v', '', { side: -1 }); if (o.F) varrow(c, x, y, x + (cx - x) / R * o.F(v), y + (cy - y) / R * o.F(v), COL.coral, 'F', 'G'); ball(c, x, y, 9 * (o.gr ? o.gr(v) : 1), COL.amber);
+    const g = 9 * (o.gr ? o.gr(v) : 1), ux = (cx - x) / R, uy = (cy - y) / R; ball(c, x, y, g, COL.amber); if (o.V) randPfeil(c, x, y, -uy, ux, g, o.V(v), COL.blue, 'v', ''); if (o.F) randPfeil(c, x, y, ux, uy, g, o.F(v), COL.coral, 'F', 'G');
     if (o.Fq) { const L = o.Fq(v), p = (cx - x) / R, q = (cy - y) / R; varrow(c, x + 9 * p, y + 9 * q, x + (9 + L) * p, y + (9 + L) * q, COL.coral, L < 14 ? '' : 'F', 'G', { side: -1, ...kurz(L) }); if (L < 14) vlabel(c, 'F', 'G', x - 34, y + 42, COL.coral); } }; },   /* Fq: Pfeil ab dem Kugelrand, Länge genau im Verhältnis der Kräfte */
   loop: () => (c, v) => { const cx = 196, cy = 330, R = 190; gl(c, COL.ink, 5, c => c.arc(cx, cy, R, -Math.PI * 0.86, -Math.PI * 0.14)); c.save(); c.translate(cx, cy - R + 16); c.fillStyle = COL.amber; rr(c, -26, -10, 52, 22, 7); c.fill(); c.restore(); varrow(c, cx + 13, cy - R + 26, cx + 13, cy - R + 70, COL.coral, 'F', 'G', { side: 1 }); const k = v * v / 100 - 1; if (k > 0.03) varrow(c, cx - 15, cy - R + 26, cx - 15, cy - R + 26 + 44 * Math.min(k, 6), COL.mint, 'F', 'S', { side: -1 }); tx(c, 'Fahrtrichtung', cx, 92, { size: 13, col: COL.ink2 }); arrow(c, cx + 60, 108, cx - 60, 108, COL.ink2, { w: 2.4, head: 11, glow: false }); },
   bogen: s => (c, v) => { const cx = 196, R = 420, y = 300, cy = s > 0 ? y + R : y - R; gl(c, COL.ink, 4, c => { for (let x = 20; x <= 372; x += 4) { const yy = cy - s * Math.sqrt(R * R - (x - cx) * (x - cx)); x === 20 ? c.moveTo(x, yy) : c.lineTo(x, yy); } }); carSide(c, cx, y); varrow(c, cx + 40, y - 14, cx + 40, y + 66, COL.coral, 'F', 'G'); const N = 1 - s * v * v / 400; if (N > 0.03) varrow(c, cx - 40, y - 14, cx - 40, y - 14 - 80 * N, COL.mint, 'F', 'N', { side: -1 }); tx(c, s > 0 ? 'Kuppe' : 'Senke', cx, 440, { size: 15, col: COL.ink2 }); }
@@ -2360,14 +2366,14 @@ const BILD = {
   s2_1: K({ Td: 5, style: 'karussell', showV: true, bodies: [{ r: 1, label: 'Anna', col: COL.coral }, { r: 2, label: 'Ben', col: COL.blue }], zeit: { max: 5, step: 0.5, weit: 5 } }),
   s2_2: K({ Td: 6, style: 'karussell', showV: true, bodies: [{ r: 1, label: 'Anna', col: COL.coral }, { r: 2, label: 'Ben', col: COL.blue }], zeit: { max: 6, step: 1, weit: 6, je: [1, 2], namen: ['Anna', 'Ben'] } }),
   s2_3: SC.teufelsrad(),
-  s2_5: SC.reihe({ lab: 'Winkelgeschwindigkeit', x: '$ω$ =', vals: [1, 1.5, 2, 2.5, 3], start: 1, frage: 2, f: v => 3 * v * v, u: '1/s', y: '$a_Z$ =', yu: 'm/s²', xl: 'ω in 1/s', yl: 'a in m/s²', bild: PIC.kreis({ om: v => v, F: v => 14 + 9 * v * v, V: v => 50 * v / 1.5, lab: 'a' }) }),
-  s2_6: SC.reihe({ lab: 'Masse', vals: [1, 2, 3, 4, 5, 6], start: 1, frage: 5, f: v => 12 * v, u: 'kg', y: '$F_Z$ =', yu: 'N', xl: 'm in kg', yl: 'F in N', bild: PIC.kreis({ om: v => 2, F: v => 18 * v, gr: v => 0.6 + 0.14 * v }) }),
+  s2_5: SC.reihe({ lab: 'Winkelgeschwindigkeit', x: '$ω$ =', vals: [1, 1.5, 2, 2.5, 3], start: 1, frage: 2, f: v => 3 * v * v, u: '1/s', y: '$a_Z$ =', yu: 'm/s²', xl: 'ω in 1/s', yl: 'a in m/s²', bild: PIC.kreis({ om: v => v, F: v => 12 * v * v, V: v => 50 * v / 1.5, lab: 'a' }) }),
+  s2_6: SC.reihe({ lab: 'Masse', vals: [1, 2, 3, 4, 5, 6], start: 1, frage: 5, f: v => 12 * v, u: 'kg', y: '$F_Z$ =', yu: 'N', xl: 'm in kg', yl: 'F in N', bild: PIC.kreis({ om: v => 2, F: v => 17 * v, gr: v => 0.6 + 0.14 * v }) }),
   s3_1: SC.reihe({ lab: 'Tempo', vals: [4, 6, 8, 10, 12], start: 4, frage: 10, f: v => 20 * v * v, u: 'm/s', y: '$F_Z$ =', yu: 'N', xl: 'v in m/s', yl: 'F in N', bild: PIC.kreis({ art: 'auto', om: v => v / 7, F: v => 0.7 * v * v, V: v => 6 * v }) }),
-  s3_2: SC.reihe({ lab: 'Tempo', vals: [5, 10, 15, 20, 25], start: 5, frage: 20, f: v => 20 * v * v, u: 'm/s', y: '$F_Z$ =', yu: 'N', xl: 'v in m/s', yl: 'F in N', bild: PIC.kreis({ art: 'auto', om: v => v / 7, F: v => 6 + 0.3 * v * v, V: v => 4 * v }) }),
+  s3_2: SC.reihe({ lab: 'Tempo', vals: [5, 10, 15, 20, 25], start: 5, frage: 20, f: v => 20 * v * v, u: 'm/s', y: '$F_Z$ =', yu: 'N', xl: 'v in m/s', yl: 'F in N', bild: PIC.kreis({ art: 'auto', om: v => v / 7, F: v => 0.3 * v * v, V: v => 4 * v }) }),
   s3_3: SC.kurve({ v: 10, eis: 1 }),
   s3_4: K({ Td: 6, style: 'karussell', showV: true, label: 'Person', ghost: 'v', zeit: { max: 6, step: 1, v: 5, weit: 6 } }),
   s3_5: SC.reihe({ lab: 'Tempo', vals: [2, 3, 4, 5, 6], start: 2, frage: 5, f: v => v * v / 5, u: 'm/s', y: '$a_Z$ =', yu: 'm/s²', xl: 'v in m/s', yl: 'a in m/s²', bild: PIC.kreis({ art: 'sitz', om: v => v / 4, F: v => 3 * v * v, V: v => 14 * v, lab: 'a' }) }),
-  s4_1: SC.reihe({ lab: 'Tempo', vals: [2, 4, 6, 8], start: 2, frage: null, f: v => v * v, u: 'm/s', y: '$F_Z$ =', yu: 'N', xl: 'v in m/s', yl: 'F in N', bild: PIC.kreis({ art: 'stein', om: v => v * 0.55, F: v => 1.3 * v * v, V: v => 11 * v }), linie: { y: 100, t: 'Schnur reißt' } }),
+  s4_1: SC.reihe({ lab: 'Tempo', vals: [2, 4, 6, 8], start: 2, frage: null, f: v => v * v, u: 'm/s', y: '$F_Z$ =', yu: 'N', xl: 'v in m/s', yl: 'F in N', bild: PIC.kreis({ art: 'stein', om: v => v * 0.55, F: v => 1.7 * v * v, V: v => 11 * v }), linie: { y: 100, t: 'Schnur reißt' } }),
   s4_2: K({ Td: 6, showV: true, vgl: 1, zeit: { max: 6, step: 0.75, weit: 3 } }),
   s4_3: K({ Td: 6, showV: true, vgl: 2, aAfter: true, fLab: 'a', msgDone: 'Grüner Pfeil: die Zentripetalbeschleunigung.', zeit: { max: 1.5, step: 0.25 } }),
   s4_4: SC.schnur({ mode: 'cut', frei: 1 }),
@@ -2377,17 +2383,17 @@ const BILD = {
   s5_4: SC.fahrrad({ ritzel: 1 }),
   s5_5: K({ Td: 24, style: 'erde', showV: true, label: 'Mensch', ghost: 'v', note: 'Blick auf den Nordpol', zeit: { max: 24, step: 3, v: 1500, u: 'km', tu: 'h', weit: 24 } }),
   s5_7: SC.waage(),
-  s6_3: SC.reihe({ lab: 'Drehzahl', vals: [200, 300, 400, 600, 800], start: 200, frage: 600, f: v => v * v / 400, y: '$a_Z$ =', yu: 'm/s²', u: 'je min', xl: 'Drehzahl je Minute', yl: 'a in m/s²', bild: PIC.kreis({ om: v => v / 130, F: v => 12 + v * v / 5200, lab: 'a' }) }),
-  s7_1: SC.reihe({ lab: 'Tempo', vals: [5, 10, 15, 20, 25], start: 5, frage: 20, f: v => 2 * v * v, u: 'm/s', y: '$F_Z$ =', yu: 'N', xl: 'v in m/s', yl: 'F in N', bild: PIC.kreis({ art: 'hammer', om: v => v / 5, F: v => 6 + 0.22 * v * v, V: v => 4 * v }) }),
-  s7_4: SC.reihe({ lab: 'Winkelgeschw.', x: '$ω$ =', vals: [0.5, 1, 1.5, 2.5, 3], start: 0.5, f: v => v * v / 2, u: '1/s', y: '$a_Z$ =', yu: 'm/s²', xl: 'ω in 1/s', yl: 'a in m/s²', linie: { y: 2, t: 'Handy: 2 m/s²' }, bild: PIC.kreis({ om: v => v, F: v => 10 + 15 * v * v, lab: 'a' }) }),
+  s6_3: SC.reihe({ lab: 'Drehzahl', vals: [200, 300, 400, 600, 800], start: 200, frage: 600, f: v => v * v / 400, y: '$a_Z$ =', yu: 'm/s²', u: 'je min', xl: 'Drehzahl je Minute', yl: 'a in m/s²', bild: PIC.kreis({ om: v => v / 130, F: v => v * v / 5000, lab: 'a' }) }),
+  s7_1: SC.reihe({ lab: 'Tempo', vals: [5, 10, 15, 20, 25], start: 5, frage: 20, f: v => 2 * v * v, u: 'm/s', y: '$F_Z$ =', yu: 'N', xl: 'v in m/s', yl: 'F in N', bild: PIC.kreis({ art: 'hammer', om: v => v / 5, F: v => 0.28 * v * v, V: v => 4 * v }) }),
+  s7_4: SC.reihe({ lab: 'Winkelgeschw.', x: '$ω$ =', vals: [0.5, 1, 1.5, 2.5, 3], start: 0.5, f: v => v * v / 2, u: '1/s', y: '$a_Z$ =', yu: 'm/s²', xl: 'ω in 1/s', yl: 'a in m/s²', linie: { y: 2, t: 'Handy: 2 m/s²' }, bild: PIC.kreis({ om: v => v, F: v => 26 * v * v, lab: 'a' }) }),
   s7_5: K({ Td: 3.1416, showF: true, fLab: 'a', label: 'Handy', ghost: 'T', zeit: { max: 4, step: 0.5, weit: 3 } }),
   s7_6: SC.reihe({ f: v => 4 * v, bild: PIC.kreis({ R: v => 74 * v, om: v => 1.6, F: v => 34 * v, lab: 'a' }), lab: 'Radius', start: 0.5, vals: [0.5, 1, 1.5, 2], u: 'm', y: '$a_Z$ =', yu: 'm/s²', xl: 'r in m', yl: 'a in m/s²' }),
-  s7_7: SC.reihe({ f: v => 4 / v, bild: PIC.kreis({ R: v => 74 * v, om: v => 1.6 / v, F: v => 34 / v, V: v => 80, lab: 'a' }), lab: 'Radius', start: 0.5, vals: [0.5, 1, 1.5, 2], u: 'm', y: '$a_Z$ =', yu: 'm/s²', xl: 'r in m', yl: 'a in m/s²' }),
+  s7_7: SC.reihe({ f: v => 4 / v, bild: PIC.kreis({ R: v => 74 * v, om: v => 1.6 / v, F: v => 28 / v, V: v => 80, lab: 'a' }), lab: 'Radius', start: 0.5, vals: [0.5, 1, 1.5, 2], u: 'm', y: '$a_Z$ =', yu: 'm/s²', xl: 'r in m', yl: 'a in m/s²' }),
   s8_1: SC.reihe({ lab: 'Tempo', vals: [4, 6, 8, 10, 12], start: 4, frage: 10, f: v => v * v / 20, u: 'm/s', y: '$a_Z$ =', yu: 'm/s²', xl: 'v in m/s', yl: 'a in m/s²', bild: PIC.kreis({ art: 'auto', om: v => v / 7, F: v => 0.7 * v * v, V: v => 6 * v, bus: 1, lab: 'a' }) }),
   s8_5: SC.karussell({ slider: { r: 10, v0: 4 }, frage: 10, forces: 2 }),
   s8_6: SC.karussell({ tan: 0.8, forces: 1, last: 1 }),
   s9_1: SC.reihe({ lab: 'Tempo', vals: [4, 6, 8, 9, 12], start: 4, frage: null, f: v => v * v / 2.5, u: 'm/s', y: 'nötige Kraft', yu: '% von $F_G$', xl: 'v in m/s', yl: 'Kraft in % der Gewichtskraft', bild: PIC.kreis({ art: 'auto', om: v => v / 7, F: v => 0.7 * v * v, V: v => 6 * v }), linie: { y: 40, t: 'Haftung trocken' } }),
-  s9_2: SC.reihe({ lab: 'Masse', vals: [1, 2, 5, 10], start: 1, f: v => 40, u: 't', xl: 'm in t', linie: { y: 40, t: 'Haftung trocken' }, max: 60, bild: PIC.kreis({ art: 'auto', bus: 1, om: v => 1.4, F: v => 14 + 11 * v, V: v => 60 }), y: 'nötige Kraft', yu: '% von $F_G$', yl: 'Kraft in % der Gewichtskraft' }),
+  s9_2: SC.reihe({ lab: 'Masse', vals: [1, 2, 5, 10], start: 1, f: v => 40, u: 't', xl: 'm in t', linie: { y: 40, t: 'Haftung trocken' }, max: 60, bild: PIC.kreis({ art: 'auto', bus: 1, om: v => 1.4, F: v => 11 * v, V: v => 60 }), y: 'nötige Kraft', yu: '% von $F_G$', yl: 'Kraft in % der Gewichtskraft' }),
   s9_3: SC.reihe({ lab: 'Kurvenradius', vals: [20, 25, 40, 80, 100], start: 25, f: v => 1000 / v, u: 'm', xl: 'r in m', linie: { y: 20, t: 'Haftung nass' }, bild: PIC.kreis({ art: 'auto', R: v => 60 + v, om: v => 90 / (40 + v), F: v => 1500 / v, V: v => 60 }), y: 'nötige Kraft', yu: '% von $F_G$', yl: 'Kraft in % der Gewichtskraft' }),
   s9_4: SC.reihe({ lab: 'Tempo', vals: [5, 10, 15, 20], start: 5, frage: 10, f: v => v * v / 40, u: 'm/s', y: '$a_Z$ =', yu: 'm/s²', xl: 'v in m/s', yl: 'a in m/s²', bild: PIC.bogen(1) }),
   s9_5: SC.kuppe({ pct: true, frage: 10, v0: 5 }),
@@ -2415,8 +2421,8 @@ const BILD = {
   s16_5: SC.reihe({ lab: 'Höhe', vals: [0, 6000, 12000, 18000], start: 0, frage: 12000, f: v => 800 / Math.pow(1 + v / 6000, 2), xf: v => dn(v / 1000, 1), sf: v => (v >= 10000 ? v / 1000 + ' 000' : v) + ' km', y: '$F_G$ =', yu: 'N', fmt: v => String(Math.round(v)), xl: 'Höhe in 1000 km', yl: 'F in N', bild: PIC.erde({ R0: 42, R: v => 56 + 42 * v / 6000, om: v => 0, Fq: v => 81 / Math.pow(1 + v / 6000, 2) }) }),
   s16_6: SC.kanone({ name: 'Die ISS', slider: { val: 70, label: 'Tempo' } }),
   s18_1: SC.kanone({ slider: { val: 70 } }),
-  s18_4: SC.reihe({ lab: 'Masse', vals: [100, 200, 500, 1000], start: 100, f: v => 8, u: 'kg', y: 'Kreisbahn bei', yu: 'km/s', max: 12, xl: 'm in kg', yl: 'v in km/s', bild: PIC.erde({ R0: 70, R: v => 104, om: v => 1, V: v => 60, F: v => 16 + v * 0.055, gr: v => 0.8 + v / 900 }) }),
-  s23_3: SC.reihe({ lab: 'Masse', vals: [100, 200, 500, 1000], start: 100, f: v => 1, u: 'kg', y: 'Kreisbahn bei', yu: 'km/s', max: 2, xl: 'm in kg', yl: 'v in km/s', bild: PIC.erde({ R0: 14, R: v => 153.6, om: v => 0.2, V: v => 45, F: v => 16 + v * 0.055, gr: v => 0.8 + v / 900 }) }),
+  s18_4: SC.reihe({ lab: 'Masse', vals: [100, 200, 500, 1000], start: 100, f: v => 8, u: 'kg', y: 'Kreisbahn bei', yu: 'km/s', max: 12, xl: 'm in kg', yl: 'v in km/s', bild: PIC.erde({ R0: 70, R: v => 104, om: v => 1, V: v => 60, F: v => 0.08 * v, gr: v => 0.8 + v / 900 }) }),
+  s23_3: SC.reihe({ lab: 'Masse', vals: [100, 200, 500, 1000], start: 100, f: v => 1, u: 'kg', y: 'Kreisbahn bei', yu: 'km/s', max: 2, xl: 'm in kg', yl: 'v in km/s', bild: PIC.erde({ R0: 14, R: v => 153.6, om: v => 0.2, V: v => 45, F: v => 0.1 * v, gr: v => 0.8 + v / 900 }) }),
   s20_1: SC.kanone({ slider: { val: 40 } }),
   s20_2: SC.kanone({ slider: { val: 70 } }),
   s20_3: SC.kanone({ slider: { val: 100 } }),
