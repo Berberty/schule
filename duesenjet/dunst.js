@@ -1,0 +1,46 @@
+// Zeichnung zum Nebel am Flügel: Luftpakete strömen um einen Flügelschnitt (gerechnete Strömung) oder um den Rumpf nahe dem Schalltempo.
+// Alles folgt aus Last, Mach-Zahl und Flugzeit t. Wie stark die Pakete wachsen, ist übertrieben gezeichnet.
+import {MASSE, FLAECHE, RHO, g} from './physik.js';
+const kl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { x = kl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mi = (a, b, t) => a + (b - a) * t;
+export const LUFT = 288, TAU = 7;                                                   // 15 °C; bei rund 70 % Luftfeuchte beginnt Nebel nach 7 Grad Abkühlung
+const P0 = RHO * 287 * LUFT;
+// Mittlere Abkühlung über dem Flügel: zwei Drittel des Auftriebs kommen vom Unterdruck oben, T ändert sich ohne Wärmeaustausch wie p^0,286
+export const kaelter = n => LUFT * (1 - Math.pow(1 - 2 / 3 * Math.abs(n) * MASSE * g / FLAECHE / P0, .2857));
+export const NEBEL_AB = 5.5, KEGEL_AB = .05;                                         // gemeinsame Grenzen für Karte, Satz, Schild und Zeichnung: ab hier sieht man Nebel
+export const neigung = ma => mi(.10, .45, ss(1.1, 1.5, ma));                        // je schneller, desto schräger liegt die Stoßfront
+export const kegelstark = ma => ss(.93, .98, ma) * (1 - .55 * ss(1.15, 1.5, ma));
+// ---------- Strömung um ein gewölbtes Joukowski-Profil: Kreis mit Zirkulation, abgebildet mit z = ζ + 1/ζ
+const CX = -.11, CY = .06, RK = Math.hypot(1 - CX, CY), BETA = Math.asin(CY / RK);
+const abb = (x, y) => { const q = x * x + y * y; return [x + x / q, y - y / q]; };
+function linien(winkel, L) {                                                        // Bahnen der Luftpakete mit gleichen Zeitschritten, Tempo² je Punkt
+  const ca = Math.cos(winkel), sa = Math.sin(winkel), G = 2 * RK * Math.sin(winkel + BETA), dt = .04;
+  const tempo = (x, y) => { const u = x - CX, v = y - CY, q = u * u + v * v, a = (u * u - v * v) / (q * q), b = -2 * u * v / (q * q); // dw/dζ = e^-iα - R² e^iα/(ζ-c)² + iΓ/(ζ-c)
+    let wx = ca - RK * RK * (a * ca - b * sa) + G * v / q, wy = -sa - RK * RK * (a * sa + b * ca) + G * u / q; const e = x * x + y * y, c = 1 - (x * x - y * y) / (e * e), d = 2 * x * y / (e * e), m = c * c + d * d + 1e-4; // durch dz/dζ = 1 - 1/ζ²
+    const px = (wx * c + wy * d) / m, py = (wy * c - wx * d) / m, V = px * px + py * py; // dz/dt = konjugiert(dw/dz); dζ/dt = dz/dt / (dz/dζ)
+    return [(px * c - py * d) / m, (-py * c - px * d) / m, V]; };
+  return L.map(h => { let x = -5.4, y = h + 5.4 * Math.tan(-winkel) * 0; const P = []; for (let i = 0; i < 560; i++) { let r = Math.hypot(x - CX, y - CY); if (r < RK * 1.004) { x = CX + (x - CX) * RK * 1.004 / r; y = CY + (y - CY) * RK * 1.004 / r; } const a = tempo(x, y), k = Math.min(1, .16 / (Math.hypot(a[0], a[1]) * dt + 1e-6)), b = tempo(x + a[0] * dt * k / 2, y + a[1] * dt * k / 2), z = abb(x, y); P.push([z[0], z[1], a[2]]); x += b[0] * dt * k; y += b[1] * dt * k; if (z[0] > 6.4) break; } return P; }); }
+let merk = {k: ''};
+function fluegel(n) { const k = Math.round(kl(n, -7, 12) * 4) / 4; if (merk.k === k) return merk; const w = 1.45 * k * Math.PI / 180 - BETA; // Auftrieb wächst mit dem Anstellwinkel; ohne Auftrieb zeigt die Nase etwas nach unten
+  // Startabstände so, dass die Staulinie zwischen zwei Bahnen liegt
+  let lo = -3, hi = 3; for (let i = 0; i < 16; i++) { const c = (lo + hi) / 2, p = linien(w, [c])[0], q = p.find(a => a[0] > 0) ?? p[p.length - 1]; q[1] > .16 ? hi = c : lo = c; } const mitte = (lo + hi) / 2;
+  const S = linien(w, [.035, .30, .62, 1.0, 1.42, -.05, -.38, -.75].map(d => mitte + d)); let sum = 0, z = 0; for (const p of S[k < 0 ? 5 : 0]) if (p[0] > -1.5 && p[0] < 1.4) { sum += p[2] - 1; z++; } return merk = {k, w, S, ref: Math.max(.05, sum / z)}; }
+const profil = (() => { const P = []; for (let i = 0; i <= 80; i++) { const a = i / 80 * 2 * Math.PI - BETA; P.push(abb(CX + RK * Math.cos(a), CY + RK * Math.sin(a))); } return P; })();
+let punkt = null; function wattebausch() { if (punkt) return punkt; punkt = document.createElement('canvas'); punkt.width = punkt.height = 64; const x = punkt.getContext('2d'), v = x.createRadialGradient(32, 32, 0, 32, 32, 32); v.addColorStop(0, 'rgba(255,255,255,.95)'); v.addColorStop(.45, 'rgba(255,255,255,.55)'); v.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = v; x.fillRect(0, 0, 64, 64); return punkt; }
+/** Malt die Zeichnung. s: {n, ma, schall, t}. Liefert die Abkühlung über dem Flügel in Grad */
+export function maleDunst(c, s) {
+  const d = Math.min(window.devicePixelRatio || 1, 2.5), W = c.clientWidth, H = c.clientHeight; if (!W || !H) return 0; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
+  const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H); const kalt = kaelter(s.n), klein = H < 120, schrift = (t, a, b, f = '#dfe8ff', al = 'center', fett = 600, gr = 16) => { x.font = `${fett} ${gr}px "Barlow Condensed","Barlow",sans-serif`; x.textAlign = al; const w = x.measureText(t).width, l = al === 'center' ? a - w / 2 : al === 'right' ? a - w : a; x.fillStyle = '#0a1430d9'; x.beginPath(); x.roundRect?.(l - 5, b - gr + 1, w + 10, gr + 4, 6); x.fill(); x.fillStyle = f; x.fillText(t, a, b); };
+  const paket = (a, b, k, f, r0) => { const r = r0 * (1 + .75 * kl(k / 12, -.2, 1.4)), q = kl(k / 11), F = `rgb(${mi(255, 70, q) | 0},${mi(206, 150, q) | 0},${mi(130, 255, q) | 0})`; x.globalAlpha = .34 + .1 * q; x.fillStyle = F; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); x.globalAlpha = .85; x.strokeStyle = F; x.lineWidth = 1.4; x.stroke(); x.globalAlpha = 1; if (f > .02) W_.push([a, b, r, f]); }, W_ = [];
+  const nebel = () => { for (const [a, b, r, f] of W_) { x.globalAlpha = f * .85; const R = r * 2.3; x.drawImage(wattebausch(), a - R, b - R, 2 * R, 2 * R); } x.globalAlpha = 1; };
+  const phase = s.t / 1.2; // Anteil des Bildes, den ein Paket seit dem Start zurückgelegt hat; langsam genug, dass es auch bei 30 Bildern je Sekunde nicht rückwärts zu laufen scheint
+  if (s.schall) { const m0 = kegelstark(s.ma), m = m0 > KEGEL_AB ? mi(.72, 1, m0) : 0, kipp = neigung(s.ma), k = W / 9.4, X = a => W * .5 + a * k, my = H * .56, r0 = klein ? 3.6 : 4.4, form = a => .52 * Math.pow(Math.max(0, Math.sin(Math.PI * kl((a + 3.6) / 7.4))), .8), front = b => 1.25 + kipp * Math.max(0, Math.abs(b) - .5), druck_ = (a, b) => { const f = front(b); return a > f ? 0 : (ss(-1.7, .4, a) * 1.15 - .25 * ss(-4.4, -3.2, a) * ss(-1.6, -3, a)) * Math.exp(-Math.max(0, Math.abs(b) - .9) * .55); };
+    const reihen = [-2.0, -1.45, -.92, -.42, .42, .92, 1.45, 2.0]; reihen.forEach((h, j) => { for (let i = 0; i < 17; i++) { const u = ((i + j * .618) / 17 + phase) % 1, a = -5 + 10 * u, b = h + Math.sign(h) * form(a) * Math.exp(-Math.abs(h) * .45), w = druck_(a, b) * m, y = my - b * k * .74; if (y < -8 || y > H + 8) continue; paket(X(a), y, 15 * w, ss(.38, .75, w), r0); } }); nebel();
+    // Rumpf von der Seite, Nase links
+    x.fillStyle = '#2b50b8'; x.strokeStyle = '#8fb0ff'; x.lineWidth = 1.5; x.beginPath(); for (let i = 0; i <= 40; i++) { const a = -3.6 + 7.4 * i / 40; x.lineTo(X(a), my - form(a) * k * .62); } for (let i = 40; i >= 0; i--) { const a = -3.6 + 7.4 * i / 40; x.lineTo(X(a), my + form(a) * k * .5); } x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.moveTo(X(1.9), my - .3 * k); x.lineTo(X(3.2), my - 1.25 * k); x.lineTo(X(3.75), my - 1.25 * k); x.lineTo(X(3.5), my - .15 * k); x.closePath(); x.fill(); x.stroke();
+    if (m) { x.strokeStyle = '#ffc52e'; x.lineWidth = 3; for (const g_ of [-1, 1]) { x.beginPath(); for (let b = .62; b < 3; b += .1) x.lineTo(X(front(b)), my - g_ * b * k * .74); x.stroke(); } schrift('Stoßfront', X(1.55 + 1.9 * (kipp - .1)), H - 8, '#ffd98a', 'left'); schrift('wenig Druck, kalt', X(-.75), 18, '#a9d0ff'); } return 15 * m; }
+  const F = fluegel(s.n), ca = Math.cos(F.w), sa = Math.sin(F.w), k = Math.min(W / 9.6, H / 3.1), X = (a, b) => [W * .47 + (a * ca + b * sa) * k, H * (s.n < 0 ? .46 : .60) + (a * sa - b * ca) * k], r0 = klein ? 3.8 : 5; // Flügel angestellt, Luft kommt waagerecht von links
+  F.S.forEach((P, j) => { const D = 16.7, m = P.length, N = Math.ceil(m / D); for (let i = 0; i < N; i++) { const u = ((i + j * .618) * D + phase * 250) % (N * D), q = Math.min(m - 2, u | 0); if (u >= m - 1) continue; const f = u - q, A = P[q], B = P[q + 1], a = mi(A[0], B[0], f), b = mi(A[1], B[1], f), w = kl((mi(A[2], B[2], f) - 1) / F.ref, -.5, 1.25), t = kalt * w, [px, py] = X(a, b); if (px < -12 || px > W + 12 || py < -12 || py > H + 12) continue; paket(px, py, t, ss(TAU + 1, TAU + 4.5, t), r0); } }); nebel();
+  x.fillStyle = '#2b50b8'; x.strokeStyle = '#8fb0ff'; x.lineWidth = 1.5; x.beginPath(); for (const p of profil) x.lineTo(...X(p[0], p[1])); x.closePath(); x.fill(); x.stroke();
+  const um = s.n < 0; schrift(`${Math.round(kalt)}\u00a0Grad kälter`, klein ? 9 : W * .47, um ? H - 8 : 18, kalt > TAU ? '#a9d0ff' : '#dfe8ff', klein ? 'left' : 'center', 700, klein ? 17 : 19); if (!klein && Math.abs(s.n) > 3) schrift('viel Druck', W * .44, um ? 18 : H - 8, '#ffd9a0'); if (kalt > TAU + 1) // beim Drücken ist es umgekehrt
+    schrift('wieder warm', W - 6, H * .5 - 22, '#ffd9a0', 'right');
+  return kalt; }
