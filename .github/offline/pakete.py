@@ -9,7 +9,7 @@ import json, multiprocessing, os, re, subprocess, sys
 DRAUSSEN = {'museum.html', 'mathe-stadt.html', 'audio-guide-ising.html', 'app.html', 'suche.html'}
 BASIS = ['index.html', 'app.html', 'impressum.html', 'datenschutz.html', 'schulaufgabentrainer.html', 'suche.html',
          'suche-orte.json', 'suche-woerter.json', 'lernen-app.webmanifest', 'lernen_app_180.png', 'lernen_app_192.png', 'lernen_app_512.png', 'museum_app2_512.png']
-BASIS_BILDER = re.compile(r'start-bilder/(museum-nacht|h_)')   # Bilder, die die Startseite selbst zeigt
+BASIS_BILDER = re.compile(r'start-bilder/')   # alles, was die Startseite selbst zeigt (3 MB), auch die Raumbilder je Klasse und Fach
 ENDUNGEN = tuple('.' + e for e in 'html js mjs css mp3 mp4 webm webp jpg png json bin glb svg pdf'.split())
 TON = ('deutsch-ton', 'englisch-ton', 'franzoesisch-ton')
 
@@ -52,7 +52,7 @@ def main(klon, baum=None):
     s = open(os.path.join(klon, 'index.html'), encoding='utf8').read()
     D = json.loads(re.search(r'<script[^>]*id="daten"[^>]*>(.*?)</script>', s, re.S).group(1))
     klassenseiten = {x[1] for f in D['fa'] for x in f['kl'] if x[1]}
-    fachseiten = {m for m in re.findall(r'"([a-z]+\.html)"', s) if m in da} - klassenseiten
+    fachseiten = {f['s'] for f in D['fa'] if f.get('s') in da} - klassenseiten
     zentral = DRAUSSEN | set(BASIS) | klassenseiten | fachseiten
 
     def paket(seiten):
@@ -80,8 +80,9 @@ def main(klon, baum=None):
             for w in D['ws']:
                 h = w['h'].replace('{n}', str(n))
                 if w['f'] == f['n'] and h in da: seiten.append(h)
-            zeilen.append([f['n'], f['k'], f['acc'], sorted(num(x) for x in sorted(paket(seiten)))])
+            zeilen.append([f['n'], f['k'], f['acc'], sorted(num(x) for x in sorted(paket(seiten) | ({f.get('s')} & fachseiten)))])
         aus['k'][str(n)] = zeilen
+    if any(len(z) < 5 for z in aus['k'].values()): sys.exit('Die Faecherliste aus index.html ist unvollstaendig, nichts geschrieben.')
     ziel = os.path.join(klon, 'offline-pakete.json')
     json.dump(aus, open(ziel, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     mb = lambda ns: sum(d[i][1] for i in ns) / 1e6
