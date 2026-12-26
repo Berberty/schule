@@ -2885,11 +2885,10 @@ function pyStepper(ctx, src, w, o = {}) {
     if (t.loop) return JAVA ? (/^for\s*\(.*:/.test(zl) ? `Durchlauf ${t.loop}` : t.loop) + ': Die Zeilen zwischen { und } kommen jetzt dran.' : `Durchlauf ${t.loop}: Die eingerückten Zeilen kommen jetzt dran.`;
     if (JAVA && t.check === false && /^for\b/.test(zl)) return 'Die Bedingung im for-Kopf ist falsch: Die Wiederholung endet.';
     if (t.check != null) return `${c ? c.badge[0].toUpperCase() + c.badge.slice(1) : 'Bedingung geprüft'}: Die Bedingung ist ${t.check ? 'wahr' : 'falsch'}.`;
-    const sc = JAVA ? ';' : '';
-    if (e && e.a === 'S') return `schritt()${sc}: ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
-    if (e && e.a === 'L') return `links()${sc}: eine Vierteldrehung nach links.`;
-    if (e && e.a === 'R') return `rechts()${sc}: eine Vierteldrehung nach rechts.`;
-    if (e && e.a === 'P') return `aufheben()${sc}: Das Paket wird geladen.`;
+    if (e && e.a === 'S') return `schritt(): ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
+    if (e && e.a === 'L') return `links(): eine Vierteldrehung nach links.`;
+    if (e && e.a === 'R') return `rechts(): eine Vierteldrehung nach rechts.`;
+    if (e && e.a === 'P') return `aufheben(): Das Paket wird geladen.`;
     return 'Diese Zeile ist ausgeführt.'; };
   const show = () => { info.textContent = k === 0 ? 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.' : k >= T.length ? `Fertig. ${o.ende || ''}` : ''; };
   const next = () => { if (k >= T.length) return; const t = T[k++]; if (t.ev.some(x => x.a === 'S')) n++;
@@ -3495,12 +3494,12 @@ const PY = (() => {
         switch (op) { case '+': return fa ? fl(x + y) : x + y; case '-': return fa ? fl(x - y) : x - y; case '*': return fa ? fl(x * y) : x * y; case '/': return fa ? fl(x / y) : Math.trunc(x / y); case '%': return fa ? fl(x % y) : x % y; }
         throw new PyErr(`Den Operator „${op}“ gibt es hier nicht`, line);
       }
-      const fa = isF(a) || isF(b); const x = num(a), y = num(b);
+      const fa = isF(a) || isF(b); const x = typeof a === 'boolean' ? +a : num(a), y = typeof b === 'boolean' ? +b : num(b); /* True rechnet als 1, False als 0 */
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
-      if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && typeof x === 'string' && typeof y === 'number' && !fa) return x.repeat(Math.max(0, y));
       if (op === '*' && typeof x === 'number' && typeof y === 'string' && !fa) return y.repeat(Math.max(0, x));
-      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
-      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
+      if (op === '*' && Array.isArray(x) && typeof y === 'number' && !fa) return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y) && !fa) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);
@@ -3854,7 +3853,7 @@ const COURSE = [
           ok: 'Quiz → Pflanzen → Start → Tiere: drei Klicks. Kürzer geht es nicht, denn von Quiz führt nur ein Pfeil weg (zu Pflanzen) und von Pflanzen auch nur einer (zu Start).' }),
         done: ctx => { const s = ctx.sceneEl.querySelector('svg'); s.remove(); const s2 = webGraph({ sceneEl: el('div') }, { hl: [4, 5, 0], hn: ['Quiz', 'Tiere'] }); ctx.sceneEl.prepend(s2);
           const P = [PG.Quiz, PG.Pflanzen, [PG.Start[0] + 10, PG.Start[1]], PG.Tiere], dot = sv('circle', { r: 7, fill: '#ffc52e', class: 'nzglow' }), t = tx(s2, 400, 168, '', 'y', 'end'); s2.append(dot); const L = nzLen(P); let d = 0, w = 0;
-          gxLoop(ctx, s2, dt => { if (w > 0) { w -= dt; return; } d += 90 * dt; if (d > L) { d = 0; w = 1.2; } const [x, y, i] = nzAt(P, d); dot.setAttribute('cx', x); dot.setAttribute('cy', y); t.textContent = (d >= L - 1 ? 3 : i) + ' Klicks'; }); }
+          gxLoop(ctx, s2, dt => { if (w > 0) { w -= dt; if (w <= 0) d = 0; return; } d = Math.min(d + 90 * dt, L); if (d >= L) w = 1.2; dot.style.visibility = d < L ? '' : 'hidden'; const [x, y, i] = nzAt(P, d); dot.setAttribute('cx', x); dot.setAttribute('cy', y); const n = d >= L - 1 ? 3 : i; t.textContent = n + (n === 1 ? ' Klick' : ' Klicks'); }); }
       }
     ]
   },
