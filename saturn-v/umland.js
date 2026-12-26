@@ -2,6 +2,8 @@
 // Die Pflanzen sind selbst gebaut und gerendert (pflanzen.py). Das Bild enthält keine Farbe, sondern die Antwort auf Licht:
 // Rot = Sonne im Rücken der Kamera, Grün = Gegenlicht, Blau = Himmelslicht. Die Farbe kommt von der Geländekarte und je Pflanze dazu.
 import * as THREE from 'three';
+import {VOLICHT} from './rauch.js';
+import {WEG, WEG_DECL, wegWeit} from './weite.js';
 
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 // Bildfelder: Breite des Ausschnitts in Metern (0–3, 6, 7 Gras; 4, 5 Strandhafer; 8–11 Sträucher; 12, 13 Sägepalmen; 14, 15 Sabalpalmen)
@@ -15,31 +17,35 @@ export const NAHRAU = `float lat;float nl(vec3 q,float s){return textureLod(noi,
 export const HFARBE = `vec3 hfarbe(float h){return mix(vec3(.63,.72,.80),vec3(.105,.245,.53),pow(max(h,0.),.44));}`;
 
 // ---- Wasser ----
-// Wellen in vier Größen neigen die Fläche; gespiegelt werden Himmel, Rampe, Turm, Rakete und das Feuer. sp: Ort der Rakete und Feuerstärke
+// Wellen in vier Größen, jede um einen anderen Winkel gedreht (gleiche Winkel ergäben ein Webmuster), neigen die Fläche; gespiegelt werden Himmel, Rampe, Turm, Rakete und das Feuer. sp: Ort der Rakete und Feuerstärke
 export const WASSER = `${HFARBE}uniform vec4 sp;uniform float gt;
 vec3 wasserfarbe(vec3 grund,float ufer,float S,vec3 fogc){
  vec3 v=cameraPosition-wP;float wd=length(v);v/=wd;float h=max(cameraPosition.y-wP.y,1.),tief=lat*wd/h;vec2 p=wP.xz,w=vec2(gt*.9,-gt*.5);
- vec2 a=nl2(vec3((p+w*3.)/190.,.13),1./190.)-.5,b=nl2(vec3((p.yx*vec2(1.,-1.)+w*2.)/47.,.43),1./47.)-.5,c=nl2(vec3((p*mat2(.8,.6,-.6,.8)-w*1.4)/12.5,.71+gt*.01),1./12.5)-.5,d=nl2(vec3((p*mat2(.6,-.8,.8,.6)+w)/3.4,.27+gt*.03),1./3.4)-.5;
- float bo=nl(vec3(p/1400.+vec2(gt*.0004,0.),.6),1./1400.),wind=mix(.55,1.25,smoothstep(.35,.7,bo));      // Böen rauen die Fläche fleckweise auf
+ vec2 a=nl2(vec3((p+w*3.)/190.,.13),1./190.)-.5,b=nl2(vec3((p*mat2(.978,.208,-.208,.978)+w*2.)/47.,.43),1./47.)-.5,c=nl2(vec3((p*mat2(.8,.6,-.6,.8)-w*1.4)/12.5,.71+gt*.01),1./12.5)-.5,d=nl2(vec3((p*mat2(.946,-.326,.326,.946)+w)/3.4,.27+gt*.03),1./3.4)-.5;
+ float bo=nl(vec3(p/1400.+vec2(gt*.0004,0.),.6),1./1400.),wf=smoothstep(.8,5.,lat);mat2 R1=mat2(.79,.61,-.61,.79),R2=mat2(.31,-.95,.95,.31);
+ float zw=max(smoothstep(.3,.7,lat),smoothstep(.04,.16,lat)*smoothstep(15.,50.,h));if(zw>0.){a=mix(a,(a+nl2(vec3(R2*p/271.,.77),1./271.)-.5)*.72,zw);b=mix(b,(b+nl2(vec3((R1*p+w)/67.,.29),1./67.)-.5)*.72,zw);c=mix(c,(c+nl2(vec3((R2*p-w)/17.3,.51),1./17.3)-.5)*.72,zw);}
+ if(wf>0.){a*=1.-wf;a+=wf*(nl2(vec3(R1*p/830.,.37),1./830.)-.5)*.8;b*=1.-.7*wf;bo=mix(bo,nl(vec3(R2*p/5300.,.2),1./5300.)*.6+nl(vec3(R1*p/2100.,.8),1./2100.)*.4,wf);}      // aus der Höhe fiele auf, dass sich das Rauschen wiederholt: dort größere, gedrehte Muster
+ float wind=mix(.55,1.25,smoothstep(.35,.7,bo));      // Böen rauen die Fläche fleckweise auf
  vec2 g=(a*.10+b*.17/(1.+tief*.05)+c*.30/(1.+tief*.22)+d*.32/(1.+tief*.8))*wind;if(lat<.05)g+=((nl2(vec3((p*mat2(.9,.44,-.44,.9)-w*.7)/.85,.55+gt*.05),1./.85)-.5)*.22+(nl2(vec3((p.yx+w*.5)/.24,.15+gt*.09),1./.24)-.5)*.16)*(1.-smoothstep(.02,.05,lat));
  vec2 zu=normalize(v.xz);g-=zu*(.028+.05*wind*smoothstep(8.,400.,wd));      // bei flachem Blick sieht man fast nur die zugewandten Wellenseiten
  vec3 n=normalize(vec3(-g.x,1.,-g.y));float ko=clamp(dot(n,v),0.,1.),f=.02+.98*pow(1.-ko,5.);vec3 r=reflect(-v,n);float kn=.012+.10*smoothstep(.1,2.,tief);r.y=sqrt(r.y*r.y+kn*kn);r=normalize(r);      // weicher Knick: sonst zeichnen sich Wellen, die unter den Horizont spiegeln, als Punktlinien ab
  vec3 hi=mix(hfarbe(r.y),vec3(.80,.83,.85),.38);hi+=vec3(1.,.82,.58)*pow(max(dot(r,sD),0.),5.)*.13;
  // Spiegelbild: der gespiegelte Strahl trifft eine senkrechte Ebene durch die Rakete
  float t=-dot(p-sp.xz,zu)/min(dot(r.xz,zu),-1e-3);
- if(t<0.)t=0.;else if(wd<3000.&&t>1.){vec3 X=wP+r*t;vec2 q=vec2(-zu.y,zu.x);float u=dot(X.xz-sp.xz,q),ut=dot(X.xz-vec2(-24.4,0.),q),y=X.y,s=1.5+t*.004;
+ if(t<0.)t=0.;else if(wd<16000.&&t>1.){vec3 h0=hi;vec3 X=wP+r*t;vec2 q=vec2(-zu.y,zu.x);float u=dot(X.xz-sp.xz,q),ut=dot(X.xz-vec2(-24.4,0.),q),y=X.y,s=1.5+t*.004;
   float ff=smoothstep(.03,.5,tief);      // fern vom Betrachter ist jeder Bildpunkt viele Wellen tief: dann verschmiert das Spiegelbild zu einer hellen Säule
   float ra=(1.-smoothstep(mix(5.,1.6,smoothstep(68.,102.,y-sp.y))-s,mix(5.,1.6,smoothstep(68.,102.,y-sp.y))+s,abs(u)))*smoothstep(-2.,1.,y-sp.y)*(1.-smoothstep(106.,112.,y-sp.y));ra=mix(ra,.34*(1.-smoothstep(2.,8.,abs(u))),ff);
   float tu=(1.-smoothstep(6.5-s,6.5+s,abs(ut)))*(1.-smoothstep(114.,122.,y))*step(-7.,y)*.8;tu=mix(tu,.24*(1.-smoothstep(4.,11.,abs(ut))),ff);
   float pl=(1.-smoothstep(23.-s,23.+s,abs(dot(X.xz-vec2(-10.,0.),q))))*step(-8.,y)*(1.-step(.5,y)),wa=(1.-smoothstep(70.,108.,abs(dot(X.xz,q))))*(1.-smoothstep(-16.,-13.,y));
   float nebel=1.-exp(-(wd+t)*(wd+t)*4.e-8);
   hi=mix(hi,mix(vec3(.46,.45,.42),fogc,nebel),max(wa*.8,pl)*(1.-ff));hi=mix(hi,mix(vec3(.24,.075,.05),fogc,nebel),tu);hi=mix(hi,mix(vec3(.95,.93,.88),fogc,nebel),ra);
-  float fl=exp(-abs(u)/(9.+t*.012))*smoothstep(-70.,-10.,y-sp.y)*(1.-smoothstep(-2.,14.,y-sp.y));hi+=sp.w*vec3(1.,.42,.10)*fl*7.;}
+  float fl=exp(-abs(u)/(9.+t*.012))*smoothstep(-70.,-10.,y-sp.y)*(1.-smoothstep(-2.,14.,y-sp.y));hi+=sp.w*vec3(1.,.42,.10)*fl*7.;hi=mix(hi,h0,smoothstep(8000.,16000.,wd));}
  vec3 tiefe=mix(vec3(.050,.085,.082),grund*.8,.4);
  vec3 o=mix(tiefe*(.5+.5*S),hi*(.45+.55*S),f);
- vec3 hv=normalize(v+sD);o+=vec3(1.,.86,.62)*pow(max(dot(n,hv),0.),420.)*7.*S;
+ // Sonnenglitzer: Von weit oben ist jeder Bildpunkt viele Wellen groß, dann verschmelzen die Blitze zu einem breiten, matten Schein
+ float gz=smoothstep(.12,2.5,lat);vec3 hv=normalize(v+sD);o+=vec3(1.,.86,.62)*pow(max(dot(normalize(mix(n,vec3(0.,1.,0.),gz*.92)),hv),0.),mix(420.,46.,gz))*mix(7.,.55*wind,gz)*S;
  // Brandung am flachen Ufer
- float br=(1.-smoothstep(.50,.72,ufer))*smoothstep(.40,.5,ufer),ze=sin(ufer*95.+gt*.5+a.x*16.+b.y*9.);o=mix(o,vec3(.80,.84,.86)*(.35+.65*S),clamp(br*smoothstep(.55,.95,ze+b.x*1.4)*.8,0.,1.));
+ float br=(1.-smoothstep(.50,.72,ufer))*smoothstep(.40,.5,ufer),ze=sin(ufer*95.+gt*.5+a.x*16.+b.y*9.);o=mix(o,vec3(.80,.84,.86)*(.35+.65*S),clamp(br*smoothstep(.55,.95,ze+b.x*1.4)*.8*(1.-smoothstep(.5,1.8,lat)),0.,1.));
  return o;}`;
 
 // ---- Pflanzen ----
@@ -47,8 +53,9 @@ const LICHT = `
 uniform vec3 sD,fogc;uniform vec4 sp;uniform float fq,gt;uniform highp sampler3D vol;uniform vec2 vk;varying vec2 u;varying vec3 so,am;varying float neb,vor;
 float ha(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=p-i;f*=f*(3.-2.*f);return mix(mix(ha(i),ha(i+vec2(1.,0.)),f.x),mix(ha(i+vec2(0.,1.)),ha(i+1.),f.x),f.y);}
+${VOLICHT}
 void licht(vec3 b,vec3 farbe,float hoch){vec3 v=cameraPosition-b;float d=length(v);vor=.5+.5*dot(normalize(v.xz),normalize(sD.xz));vor=smoothstep(.1,.9,vor);
- vec3 q=volq(b+vec3(0.,1.5,0.));vec4 s=vk.x*volin(q)>.5?textureLod(vol,q,.5):vec4(0.,0.,1.,0.);so=farbe*vec3(1.,.93,.82)*1.45*s.b;am=farbe*vec3(.33,.40,.47)*(.45+.55*s.b);
+ vec4 s=volicht(b+vec3(0.,1.5,0.),sD);so=farbe*vec3(1.,.93,.82)*1.45*s.b;am=farbe*vec3(.33,.40,.47)*(.45+.55*s.b);
  // Feuerschein
  float g=pow(distance(b,vec3(46.,-17.,0.)),-1.3)+pow(distance(b,vec3(-46.,-17.,0.)),-1.3);if(sp.y>45.)g=pow(distance(b,sp.xyz-vec3(0.,24.,0.)),-1.3)*2.;am+=farbe*vec3(1.,.43,.12)*sp.w*g*210.;
  neb=1.-exp(-d*d*fq);}
@@ -72,7 +79,7 @@ export function pflanzen(scene, {U, GY, SUN, FOG, fq, VOLQ, karten, handy}) {
   const N = lesen(karten.nah, 700), F = lesen(karten.fern, 1024), Wa = lesen(karten.wasser, 1024);
   let z = 1969; const r = () => (z = (z * 16807) % 2147483647) / 2147483647;
   const nass = (x, y) => Math.max(Math.abs(x), Math.abs(y)) < 640 ? N(x, y, 700)[0] < 60 && N(x, y, 700)[2] > 45 && N(x, y, 700)[2] > N(x, y, 700)[0] : Wa(x, y, 8000)[0] > 118;
-  const gruen = (x, y) => { const c = Math.max(Math.abs(x), Math.abs(y)) < 640 ? N(x, y, 700) : F(x, y, 8000); return (c[1] - c[2]) / Math.max(c[1], 1) > .22 && !nass(x, y); };
+  const gruen = (x, y) => { const c = Math.max(Math.abs(x), Math.abs(y)) < 640 ? N(x, y, 700) : F(x, y, 8000); return (c[1] - c[2]) / Math.max(c[1], 1) > .22 && !nass(x, y) && wegWeit(x, y) > 26; };      // auf dem Kies des Raupenwegs wächst nichts
   const innen = (x, y) => Math.max(Math.abs(x) / 470, Math.abs(y) / 440, (Math.abs(x) / 470 + Math.abs(y) / 440) / 1.42);
   const P = [], Q = [];
   const setze = (x, y, art, groesse, ton) => { P.push(x, GY - .06, y, FELD[art] * groesse); Q.push(art, ton, r(), 0); };
@@ -103,10 +110,12 @@ void main(){vec2 p=position.xy;float s=iQ.z>.5?1.:-1.;vec3 w=tafel(iP.xyz,vec2(p
     G.sort((a, b) => a[2] - b[2]);      // fest gemischt: bei niedriger Güte wird nur der vordere Teil gezeichnet und die Wiese bleibt gleichmäßig
     g.setAttribute('iG', new THREE.InstancedBufferAttribute(new Float32Array(G.flatMap(q => [q[0], q[1]])), 2)); g.instanceCount = n * n; grenze.push([GY + 14 + zelle * 14, n * n]);
     out.push(new THREE.Mesh(g, stoff(`attribute vec2 iG;uniform vec2 mitte,blick;uniform sampler2D nah,fern;${VOLQ}${LICHT}
+${WEG_DECL}
 void main(){const float Z=${zelle.toFixed(2)},R=${(zelle * n * .5).toFixed(1)};gl_Position=vec4(2.,2.,2.,1.);float hoch=1.-smoothstep(.6,1.,(cameraPosition.y-(${GY.toFixed(1)}))/${(14 + zelle * 14).toFixed(1)});if(hoch<=0.)return;vec2 z=floor((mitte+blick*R*.86)/Z)+iG,h=vec2(ha(z),ha(z+71.3)),b=(z+h)*Z;float r1=ha(z+17.7),r2=ha(z*1.3+5.1),r3=ha(z*.7+91.);
  if(r1>${dichte.toFixed(2)})return;vec4 im=projectionMatrix*viewMatrix*vec4(b.x,${GY.toFixed(1)},b.y,1.);if(im.w<-5.||abs(im.x)>im.w+5.*projectionMatrix[0][0])return;      // neben dem Bild
  vec2 A=abs(b);if(A.x<113.&&A.y<96.||b.x>60.&&b.x<332.&&A.y<27.)return;      // Hügel der Rampe und Auffahrt
- bool nk=max(A.x,A.y)<640.;vec3 c=nk?textureLod(nah,(b+700.)/1400.,1.5).rgb:textureLod(fern,(b+8000.)/16000.,0.).rgb*vec3(1.6,1.42,1.5);float gr=(c.g-c.b)/max(c.g,.01);float fl=vn(b/23.)*.6+vn(b/7.+31.)*.4;if(gr<.26||c.g<.04||r1>smoothstep(.12,.62,fl+(gr-.55)*1.4)*.7+.3)return;      // Flecken: mal dicht und hoch, mal schütter und sandig
+ float wg=${WEG('b')};if(wg>5.5&&wg<22.5)return;      // Kiesbahnen des Raupenwegs
+ bool nk=max(A.x,A.y)<640.;vec3 c=nk?textureLod(nah,(b+700.)/1400.,1.5).rgb:textureLod(fern,(b+8000.)/16000.,0.).rgb*vec3(1.6,1.42,1.5);if(!nk)c=mix(vec3(.083,.102,.031),c,smoothstep(30.,58.,wg));float gr=(c.g-c.b)/max(c.g,.01);float fl=vn(b/23.)*.6+vn(b/7.+31.)*.4;if(gr<.26||c.g<.04||r1>smoothstep(.12,.62,fl+(gr-.55)*1.4)*.7+.3)return;      // Flecken: mal dicht und hoch, mal schütter und sandig
  float inn=max(max(A.x/470.,A.y/440.),(A.x/470.+A.y/440.)/1.42),d=distance(b,cameraPosition.xz),rand=(1.-smoothstep(R*1.2,R*1.85,d))*hoch;vec2 kk=abs(b-mitte-blick*R*.86)/R;rand*=1.-smoothstep(.78,.98,max(kk.x,kk.y));if(rand<=0.||d<1.6)return;
  float art=r2<.40?0.:r2<.56?1.:r2<.86?2.:r2<.90?7.:inn>1.?(r3<.5?3.:6.):(r3<.12?3.:7.),w=${gr.toFixed(2)}*(.6+.8*r3)*(inn>1.?1.35:.70)*(1.+.55*smoothstep(${(GY + 4).toFixed(1)},${(GY + 13).toFixed(1)},cameraPosition.y))*rand*mix(.62,1.30,smoothstep(.25,.75,fl));
  float hh=art<.5?.50:art<1.5?.36:art<2.5?.59:art>6.5?.26:.86;vec2 p=vec2(position.x,position.y*hh);vec3 B=vec3(b.x,${(GY - .13).toFixed(2)},b.y);vec3 W=tafel(B,vec2(p.x*(h.x>.5?1.:-1.),p.y),w*1.7,0.);u=(vec2(art,1.)+vec2(p.x+.5,p.y))*vec2(.125,.5);

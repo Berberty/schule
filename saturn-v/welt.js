@@ -1,8 +1,9 @@
 // Die feste Welt: Sonne des 16. Juli 1969 um 9:32 Uhr Ortszeit, Himmel, Gelände von Cape Kennedy, Werkstoffe.
 // Koordinaten: Deck der Startplattform y = 0, Gelände y = -27; Norden bei -x (dort steht der Turm), Osten (Meer, Sonne) bei -z.
 import * as THREE from 'three';
-import {VOLQ} from './rauch.js';
+import {VOLQ, VOLICHT} from './rauch.js';
 import {NAHRAU, WASSER, HFARBE} from './umland.js';
+import {HALLEN, hallen, WEG, WEG_DECL} from './weite.js';
 import {FE, FEUER_DECL, FEUER_FLAECHE} from './feuer.js';
 
 export const GY = -27;
@@ -37,7 +38,7 @@ function noise3(n = 48, stufen = false) {
 export const U = {
   noi: {value: noise3()}, noiF: {value: noise3(48, true)},      // noiF: mit Verkleinerungsstufen für Oberflächen, damit feine Muster in der Ferne nicht flimmern
   vol: {value: null}, vk: {value: new THREE.Vector2(0, 1)}, rs: {value: new THREE.Vector2(.5, 0)},
-  nah: {value: null}, fern: {value: null}, wasser: {value: null}, sD: {value: SUN}, rI: {value: new THREE.Matrix4()},
+  nah: {value: null}, fern: {value: null}, weit: {value: null}, wasser: {value: null}, duft: {value: 0}, sD: {value: SUN}, rI: {value: new THREE.Matrix4()},
   pw: {value: [0, 0, 0, 0, 0]}, gt: {value: 0},                   // Schub der fünf Triebwerke (0…1) und laufende Zeit, für das Glühen in den Düsen
   sp: {value: new THREE.Vector4(0, 0, 0, 0)}, himmel: {value: null}, bp: {value: .002}      // bp: 2 / Bildhöhe in Punkten; Ort der Rakete und Feuerstärke; Wolkenbild
 };
@@ -106,13 +107,13 @@ wq=instanceMatrix*wq;
 #endif
 wP=(modelMatrix*wq).xyz;${o.rak ? 'lP=(rI*vec4(wP,1.)).xyz;' : o.welt ? 'lP=wP;' : ''}}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 wP;varying vec3 lP;uniform highp sampler3D noi;uniform highp sampler3D vol;uniform sampler2D nah;uniform vec2 vk,rs;vec3 uG=vec3(0.);float uH=0.,uSoot=0.,uR=0.;vec4 vS;${VOLQ}${FEUER_DECL}
+varying vec3 wP;varying vec3 lP;uniform highp sampler3D noi;uniform highp sampler3D vol;uniform sampler2D nah;uniform vec2 vk,rs;vec3 uG=vec3(0.);float uH=0.,uSoot=0.,uR=0.;vec4 vS;${VOLQ}${VOLICHT}${FEUER_DECL}
 ${o.decl || ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${o.vor || ''}${farbe}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (o.used !== undefined ? 'roughnessFactor=clamp(roughnessFactor+uR+uSoot*.42+(texture(noi,lP*.9).g-.5)*.35,.16,1.);' : 'roughnessFactor=clamp(roughnessFactor+uR,.05,1.);') + (o.rauh || ''))
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-uSoot*.75;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.used !== undefined || o.buckel ? BUCKEL(o.buckel || '.8') : ''))
-      .replace('#include <lights_fragment_begin>', `{vec3 q=volq(wP+vec3(0.,1.,0.));vS=vk.x*volin(q)>.5?textureLod(vol,q,.5):vec4(0.,0.,1.,0.);}
+      .replace('#include <lights_fragment_begin>', `vS=volicht(wP+vec3(0.,1.,0.),vec3(${SUN.toArray().map(v => v.toFixed(5))}));
 ${LICHT.replace(DIR, DIR + 'directLight.color*=vS.b;')}
 ${FEUER_FLAECHE}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -201,36 +202,54 @@ export const MT = {
 };
 
 // ---- Himmel ----
+export const WELTRAND = 115000;      // Halbmesser der Bodenscheibe in m
 export function himmel(scene) {
-  const m = new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, uniforms: {s: {value: SUN}, noi: U.noi, wolken: U.himmel, alt: {value: 0}},
+  const m = new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, uniforms: {s: {value: SUN}, noi: U.noi, wolken: U.himmel, alt: {value: 0}, duft: U.duft, fogc: {value: FOG}},
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `precision highp sampler3D;varying vec3 d;uniform vec3 s;uniform sampler3D noi;uniform sampler2D wolken;uniform float alt;${SKY}
+    fragmentShader: `precision highp sampler3D;varying vec3 d;uniform vec3 s;uniform sampler3D noi;uniform sampler2D wolken;uniform float alt,duft;uniform vec3 fogc;${SKY}
     void main(){vec3 n=normalize(d);vec3 c=sky(n,s);c*=mix(1.,.55,alt*max(n.y,0.));
      // Wolken des Starttags, vorab gerechnet (wolken.mjs): Deckung in der oberen, Helligkeit in der unteren Bildhälfte
      if(n.y>.0004){vec2 q=vec2(fract(atan(n.z,n.x)/6.2831853),pow(n.y,.45));vec2 e=vec2(texture(noi,n*vec3(9.,26.,9.)).r,texture(noi,n*vec3(21.,60.,21.)).g)-.5;q+=e.xy*vec2(.0011,.0045);q.y=clamp(q.y,.002,.998);
       float a=textureLod(wolken,vec2(q.x,.5+.5*q.y),0.).r,l=textureLod(wolken,vec2(q.x,.5*q.y),0.).r*1.6;a=clamp(a*(1.+.9*(e.x+e.y)*(1.-a)*smoothstep(.35,.7,a)),0.,1.)*(1.-alt);
       c=mix(c,mix(vec3(.55,.62,.72),vec3(1.02,1.01,.98),clamp(l,0.,1.25)),a*.92);}
+     c=mix(c,fogc,duft*(1.-smoothstep(-.002,.075,n.y)));      // freie Kamera: Der Himmel geht am Horizont in den Dunst über dem Land über, ohne Kante
      c+=vec3(30.,26.,20.)*smoothstep(.99996,.99999,dot(n,s));gl_FragColor=vec4(c,1.);}`});
-  const o = new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 16), m);
+  const o = new THREE.Mesh(new THREE.SphereGeometry(126000, 32, 16), m);
   o.frustumCulled = false; o.renderOrder = 4; scene.add(o);      // zuletzt: verdeckte Himmelspunkte werden so gar nicht erst gerechnet
   return o;
 }
 
-// ---- Gelände: Karte der Umgebung (16 km) und der Rampe (1,4 km), Wasser spiegelt ----
+// Raupenweg: zwei Kiesbahnen auf einem bewachsenen Damm. e0, e1: große, gegen die Strecke gedrehte Muster, damit sich der Rand nirgends im Takt wiederholt
+const RAUPE = `float d=${WEG('p')};
+      if(d<60.){vec2 g=mat2(.79,.61,-.61,.79)*p,g2=mat2(.36,-.93,.93,.36)*p;float k=(1.-smoothstep(1.6,4.,lat))*(1.-nb),e0=nl(vec3(g/173.,.3),1./173.),e1=nl(vec3(g2/41.,.6),1./41.),e2=nl(vec3(g/9.7,.7),1./9.7),e3=nl(vec3(g2/1.9,.1),1./1.9),q=d+(e0-.5)*2.6+(e1-.5)*2.2+(e2-.5)*1.1,w=max(.7,lat*.9),ki=(1.-smoothstep(20.3-w,20.3+w,q))*smoothstep(7.-w,7.+w,q);
+       vec3 gr=vec3(.083,.102,.031)*(.75+.5*e1),st=vec3(.40,.315,.20)*(.60+.30*e2+.24*e1+.42*e3)*(1.-.13*(1.-smoothstep(1.2,1.7,abs(abs(d-13.4)-2.9))));c=mix(c,mix(gr,st,ki),k*(1.-smoothstep(30.,58.,q+(e1-.5)*14.)));wat*=1.-k*(1.-smoothstep(34.,52.,q));}`;
+
+// ---- Gelände: Karten der Rampe (1,4 km), der Umgebung (16 km) und des Landes ringsum (64 km), Wasser spiegelt ----
 export function gelaende(scene) {
-  const g = new THREE.RingGeometry(1, 29000, 96, 44), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y) / 29000, k = Math.pow(r, 2.2) / Math.max(r, 1e-6); p.setXY(i, x * k, y * k); }
+  const g = new THREE.RingGeometry(1, WELTRAND, 96, 52), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y) / WELTRAND, k = Math.pow(r, 2.6) / Math.max(r, 1e-6); p.setXY(i, x * k, y * k); }
   g.rotateX(-Math.PI / 2);
   const m = einbau(new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 1}), {
-    uni: {fern: U.fern, wasser: U.wasser, sD: U.sD, sp: U.sp, gt: U.gt, fogc: {value: FOG}},
-    decl: 'uniform sampler2D fern,wasser;uniform vec3 sD,fogc;float wat,ufer=1.;' + NAHRAU + WASSER,
+    uni: {fern: U.fern, weit: U.weit, wasser: U.wasser, sD: U.sD, sp: U.sp, gt: U.gt, fogc: {value: FOG}},
+    decl: 'uniform sampler2D fern,weit,wasser;uniform vec3 sD,fogc;float wat,ufer=1.,hs=1.;' + WEG_DECL + NAHRAU + WASSER,
     farbe: `{vec2 p=wP.xz,uf=(p+8000.)/16000.;float n1=texture(noi,vec3(p*.00022,.1)).r,n4=texture(noi,vec3(p*.07,.2)).g,n5=texture(noi,vec3(p*.33,.5)).r;
      const vec3 FK=vec3(1.6,1.42,1.5);vec3 c=texture2D(fern,uf).rgb*FK;lat=length(dFdx(p));ufer=texture2D(wasser,uf).r+(n5-.5)*.10;wat=smoothstep(.47,.56,ufer);c=mix(c,textureLod(fern,uf,3.5).rgb*(.92+.16*n1),wat);
      float nb=1.-smoothstep(585.,700.,max(abs(p.x),abs(p.y)));if(nb>0.){vec2 un=(p+700.)/1400.;vec3 cn=texture2D(nah,un,-.7).rgb;float blau=smoothstep(.10,.30,(cn.b-cn.r)/max(cn.b,.003));      // Wasser ist bläulich, Asphalt grau
       // zum Rand hin an die Helligkeit der Umgebungskarte angleichen, damit kein Rahmen sichtbar wird
       cn*=mix(vec3(1.),clamp(textureLod(fern,uf,2.5).rgb*FK/max(textureLod(nah,un,5.).rgb,vec3(.03)),.5,1.6),smoothstep(240.,640.,max(abs(p.x),abs(p.y))));c=mix(c,cn,nb);wat=mix(wat,(1.-smoothstep(.065,.105,dot(cn,vec3(.3,.5,.2))))*blau,nb);}
-     // jenseits der Karte: Meer im Osten, sonst Lagunen und flaches Land
-     float aus=smoothstep(7000.,7900.,max(abs(p.x),abs(p.y)));if(aus>0.){float sea=1.-smoothstep(-1300.,-900.,p.y+(n1-.5)*300.);float w2=max(sea,smoothstep(.52,.56,n1));c=mix(c,mix(vec3(.095,.115,.05),mix(vec3(.02,.05,.07),vec3(.02,.085,.14),sea),w2),aus);wat=mix(wat,w2,aus);}
+     // jenseits davon die Karte des ganzen Landes; noch weiter draußen verliert sich ihr Rand im Dunst
+     float aus=smoothstep(7100.,7900.,max(abs(p.x),abs(p.y)));if(aus>0.){vec2 uw=(p+32000.)/64000.;float rd_=smoothstep(28000.,31500.,max(abs(p.x),abs(p.y))+(n1-.5)*2500.);vec3 cw=texture2D(weit,uw).rgb*FK;float uf2=texture2D(wasser,clamp(uw,.004,.996)).g+(n4-.5)*.16*(1.-rd_),w2=smoothstep(.44,.58,uf2);
+      cw=mix(cw*(.84+.32*nl(vec3(p*.0061,.7),.0061)),textureLod(weit,uw,2.).rgb*(.92+.16*n1),w2);c=mix(c,cw,aus);wat=mix(wat,w2,aus);ufer=mix(ufer,uf2,aus);
+       // Hinter dem Kartenrand (32 km) geht es mit gerader Küste weiter: im Westen Wald und Weiden, im Osten offenes Meer
+       if(rd_>0.){float ks=p.x<0.?19400.-(p.x+32000.)*.54:400.+(p.x-32000.)*.16,b0=nl(vec3(p/7300.,.2),1./7300.),b1=nl(vec3(mat2(.6,.8,-.8,.6)*p/1700.,.5),1./1700.);ks=clamp(ks,-3000.,40000.)+(b0-.5)*1500.;float me=smoothstep(200.,-200.,p.y-ks);
+        c=mix(c,mix(mix(vec3(.052,.075,.024),vec3(.12,.128,.052),smoothstep(.35,.7,b0*.5+b1*.5)),vec3(.004,.028,.066),me),rd_);wat=mix(wat,me,rd_);ufer=mix(ufer,me,rd_);}}
+     // Raupenweg zu den Rampen: Aus geringer Höhe ist die Karte zu grob, dann werden die beiden Kiesbahnen hier berechnet
+     if(lat<4.&&nb<1.&&p.y<4508.&&p.y>-60.&&p.x>-2191.&&p.x<2520.){${RAUPE}}
+      // Rampe 39B, 1969 fertig, aber leer: Betonplatte mit Fugen und Flammengraben
+      if(abs(p.x+2300.)<130.&&abs(p.y-1330.)<115.){vec2 b=p-vec2(-2300.,1330.),e=abs(b)-vec2(108.,92.),g=abs(fract(b/15.24)-.5);float w=max(.4,lat),n2=nl(vec3(p/61.,.4),1./61.),n3=nl(vec3(p/7.3,.9),1./7.3),pl=1.-smoothstep(-w,w,max(e.x,e.y)+(n3-.5)*2.),fu=(1.-smoothstep(.0,.03+lat*.07,.5-max(g.x,g.y)))*min(1.,.4/lat);
+       vec3 be=vec3(.37,.345,.30)*(.70+.35*n2+.25*n3)*(1.-.22*fu);be=mix(be,vec3(.075,.068,.060)*(.7+.6*n3),1.-smoothstep(-w,w,max(abs(b.x)-68.6,abs(b.y)-8.9)));c=mix(c,be,pl);wat*=1.-pl;}
+     // Schatten der Montagehalle und des Startkontrollzentrums
+     if(abs(p.x-2500.)<420.&&abs(p.y-4650.)<460.){${HALLEN.map(k => `{vec2 a=(vec2(${k.x.toFixed(1)},${k.z.toFixed(1)})-p)/sD.xz,b=abs(vec2(${k.bx.toFixed(1)},${k.bz.toFixed(1)})/sD.xz),t0=a-b,t1=a+b;float e=min(t1.x,t1.y),s0=max(max(t0.x,t0.y),0.);hs=min(hs,1.-smoothstep(-2.,2.,min(e,${k.h.toFixed(1)}/sD.y)-s0));}`).join('')}}
      float dn=length(cameraPosition-wP);
      // Boden im Nahen und Mittleren: Grasbüschel, kahle sandige Stellen, Laub. Gras streut dunkler, Sand heller
      float land=1.-wat,gr=smoothstep(.25,.55,(c.g-c.b)/max(c.g,.01));if(land>0.){float quer=lat;lat=sqrt(lat*max(lat,length(dFdy(p))));float a1=nl(vec3(p*.021,.3),.021),a2=nl(vec3(p*.11+a1,.6),.11),a3=nl(vec3(p*.52,.2),.52),a4=nl(vec3(p*2.3,.8),2.3),a5=nl(vec3(p*8.,.4),8.);
@@ -244,17 +263,11 @@ export function gelaende(scene) {
       float sch=min(abs(ap.y-4.9),abs(ap.y-6.4));c=mix(c,vec3(.21,.15,.115)*(.7+.6*b3),1.-smoothstep(.07,.07+lat,sch));      // Schienen des Flammenabweisers
       float rin=1.-smoothstep(.35,1.1,abs(ap.y-8.1));wat=smoothstep(.55,.63,nl(vec3(p*vec2(.022,.045),.8),.045)*.72+nl(vec3(p*.3,.5),.3)*.28+rin*.09)*.5*(1.-smoothstep(96.,108.,ap.x));c*=1.-.45*smoothstep(.0,.72,wat);}
      diffuseColor.rgb=c;}`,
-    ende: `if(wat>0.)outgoingLight=mix(outgoingLight,wasserfarbe(diffuseColor.rgb,ufer,vS.b,fogc),wat);`});
+    nach: 'reflectedLight.directDiffuse*=hs;reflectedLight.directSpecular*=hs;',
+    ende: `if(wat>0.)outgoingLight=mix(outgoingLight,wasserfarbe(diffuseColor.rgb,ufer,vS.b,fogc),wat);
+outgoingLight=mix(outgoingLight,fogc,.65*smoothstep(27000.,70000.,length(wP.xz)));`});
   const o = new THREE.Mesh(g, m);
   o.position.y = GY - .12; o.receiveShadow = true; o.renderOrder = 3; scene.add(o);      // nach Bauten und Pflanzen, aus demselben Grund
-  // Montagehalle (VAB), 5,2 km entfernt im Südwesten – 1969 noch ohne Flagge
-  const c = document.createElement('canvas'); c.width = 512; c.height = 384;
-  const x = c.getContext('2d');
-  x.fillStyle = '#dcdbd5'; x.fillRect(0, 0, 512, 384);
-  for (let i = 0; i < 64; i++) { x.fillStyle = i % 2 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.05)'; x.fillRect(i * 8, 0, 8, 384); }
-  x.fillStyle = '#2f3236'; x.fillRect(120, 20, 62, 364); x.fillRect(330, 20, 62, 364); x.fillStyle = '#a9aaa6'; x.fillRect(0, 300, 512, 84);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const vab = new THREE.Mesh(new THREE.BoxGeometry(218, 160, 158), new THREE.MeshStandardMaterial({map: t, roughness: .9}));
-  vab.position.set(2440, GY + 80, 4590); scene.add(vab);
+  hallen(scene, GY);
   return o;
 }
