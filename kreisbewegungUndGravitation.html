@@ -1024,9 +1024,9 @@ SC.teufelsrad = () => ctx => {
   const sl = slider(ctx, { label: 'Drehzahl', min: 0, max: 100, step: 10, value: 0, fmt: v => v + ' %' });
   const kids = [{ n: 'Anna', r0: 1, col: COL.coral, off: 0, ph: 0, tr: new Trail(26) }, { n: 'Ben', r0: 2, col: COL.blue, off: 0, ph: 2.3, tr: new Trail(26) }];
   benchBtn(ctx, 'Neu aufsetzen', () => kids.forEach(k => { k.off = 0; k.tr.clear(); }));
-  let a = 0, om = 0.5;
+  let a = 0, om = 0;
   st.draw = (c, dt) => {
-    om = ease(om, 0.5 + 3.3 * sl.v / 100, dt, 2.5); a += om * dt;
+    om = ease(om, 4.4 * sl.v / 100, dt, 2.5); a += om * dt;
     c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 30; c.shadowOffsetY = 10;
     const gd = c.createRadialGradient(cx - 40, cy - 50, 10, cx, cy, Rd); gd.addColorStop(0, '#d79a5c'); gd.addColorStop(0.7, '#b0723a'); gd.addColorStop(1, '#7c4a22'); c.fillStyle = gd; c.beginPath(); c.arc(cx, cy, Rd, 0, TAU); c.fill(); c.restore();
     c.save(); c.strokeStyle = 'rgba(60,30,8,.3)'; c.lineWidth = 1.2; for (let i = 1; i < 6; i++) { c.beginPath(); c.arc(cx, cy, Rd * i / 6, 0, TAU); c.stroke(); } c.beginPath(); for (let k = 0; k < 12; k++) { const w = a + k * TAU / 12; c.moveTo(cx + 14 * Math.cos(w), cy - 14 * Math.sin(w)); c.lineTo(cx + Rd * Math.cos(w), cy - Rd * Math.sin(w)); } c.stroke(); c.restore();
@@ -1110,7 +1110,7 @@ SC.fahrrad = (cfg = {}) => ctx => {
     const px = A[0] + 96 * Math.cos(w1), py = A[1] + 96 * Math.sin(w1); seg(c, A[0], A[1], px, py, COL.ink, 6, { glow: false }); c.save(); c.translate(px, py); c.fillStyle = COL.ink; rr(c, -16, -5, 32, 10, 4); c.fill(); c.restore(); ball(c, A[0], A[1], 8, COL.ink, { glow: false });
     tx(c, 'Kettenblatt · 10 cm', A[0], A[1] + R1 + 60, { col: COL.amber }); tx(c, 'Ritzel · ' + dn(R2 / 6.4, 1) + ' cm', B[0], B[1] - R2 - 16, { col: COL.blue }); tx(c, 'Hinterrad · 30 cm', B[0] + 40, B[1] - Rw - 16, { col: COL.ink2 });
     if (cfg.kurbel) { say('', cfg.kurbel === 'kette' ? `Zeit <b>${dn(tv, 2)} s</b> &nbsp;·&nbsp; Kette <b>${dn(0.6 * tv, 2)} m</b>` : `Zeit <b>${dn(tv, 2)} s</b> &nbsp;·&nbsp; Kurbel <b>${dn(tv, 2)}</b> Umdrehungen`); return; }
-    say('', `Kurbel: <b>${Math.floor(a1 / TAU)}</b> Umdrehungen · Ritzel und Hinterrad: <b>${dn(Math.floor(b1 / TAU * 10) / 10, 1)}</b> Umdrehungen`);
+    const kz = Math.floor(a1 / TAU * 10) / 10; say('', `Kurbel: <b>${dn(kz, 1)}</b> Umdrehungen · Ritzel und Hinterrad: <b>${dn(kz * R1 / R2, 2)}</b> Umdrehungen`);
   };
   return {};
 };
@@ -1215,7 +1215,7 @@ SC.kuppe = (cfg = {}) => ctx => {
     if (air) { vyp += 10 * ppm * tsc * tsc * dt; x += vxp * dt; y += vyp * dt; N = 0; tr.push(x, y - 14); if (y >= gy(x)) { y = gy(x); air = false; } }
     tr.draw(c, COL.coral, 5);
     varrow(c, x, y - 18, x, y + 52, COL.coral, 'F', 'G');
-    if (N > 0.03) varrow(c, x, y - 34, x, y - 34 - 70 * N, COL.mint, 'F', 'N', { side: -1 });
+    if (N > 0.03) { const q = th || 0, n1 = 34 + 70 * N; varrow(c, x + 34 * Math.sin(q), y - 34 * Math.cos(q), x + n1 * Math.sin(q), y - n1 * Math.cos(q), COL.mint, 'F', 'N', { side: -1 }); }   /* senkrecht zur Fahrbahn */
     carSide(c, x, y, air ? Math.atan2(vyp, vxp) * 0.5 : (th || 0));
     let cls = '', txt = `$v$ = ${v} m/s`;
     if (air) { cls = 'no'; txt = lth < -0.05 ? 'Zu schnell: Das Auto hebt schon vor dem höchsten Punkt ab.' : 'Das Auto verliert am höchsten Punkt den Kontakt zur Straße.'; if (cfg.bind && ok) cls = 'ok'; }
@@ -1231,7 +1231,7 @@ SC.kuppe = (cfg = {}) => ctx => {
 SC.looping = cfg => ctx => {
   const st = new Stage(ctx, { seed: 23 }), say = sayer(ctx), cx = 360, cy = 232, Rp = 152, r = cfg.r, g = 10, tsc = 0.5, tr = new Trail(46), fix = cfg.vfix !== undefined;
   let sv = fix ? cfg.vfix : null, b = 0, air = false, x = cx, y = cy + Rp, vx = 0, vy = 0, ok = fix, done = !!ctx.locked;
-  ctx.cap('Zeitlupe'); if (cfg.regler) { sv = 15; slider(ctx, { label: 'Tempo oben', min: 4, max: 20, value: 15, fmt: v => v + ' m/s', on: v => { sv = v; b = 0; air = false; tr.clear(); } }); }
+  ctx.cap('Zeitlupe'); let sl = null; if (cfg.regler) { sv = 15; sl = slider(ctx, { label: 'Tempo oben', min: 4, max: 20, value: 15, fmt: v => v + ' m/s', on: v => { sv = v; b = 0; air = false; tr.clear(); } }); }
   st.draw = (c, dt) => {
     st.stars(0.7);
     const gy = cy + Rp;
@@ -1244,12 +1244,12 @@ SC.looping = cfg => ctx => {
       else { b = (b + v / r * tsc * dt) % TAU; x = cx + (Rp - 15) * Math.sin(b); y = cy + (Rp - 15) * Math.cos(b); } }
     else { vy += g * Rp / r * tsc * tsc * dt; x += vx * dt; y += vy * dt; if (y > gy - 14) { air = false; b = 0; tr.clear(); } }
     tr.push(x, y); tr.draw(c, air ? COL.coral : COL.amber, 9);
-    if (fix && Math.abs(b - Math.PI) < 0.5 && !air) { varrow(c, x, y, x, y + 34, COL.coral, 'F', 'G'); if (done) varrow(c, x - 16, y, x - 16, y + 102, COL.mint, 'F', 'S', { side: -1 }); }
+    if (fix && Math.abs(b - Math.PI) < 0.5 && !air) { varrow(c, x, y, x, y + 34, COL.coral, 'F', 'G'); if (done && k > 0.07) varrow(c, x - 16, y, x - 16, y + 34 * k, COL.mint, 'F', 'S', { side: -1 }); }
     c.save(); c.translate(x, y); c.rotate(air ? Math.atan2(vy, vx) : -b); c.shadowColor = hexA(COL.amber, 0.55); c.shadowBlur = 14; c.fillStyle = COL.amber; rr(c, -17, -10, 34, 20, 6); c.fill(); c.shadowBlur = 0; c.strokeStyle = COL.bench; c.lineWidth = 1.2; c.stroke(); c.fillStyle = COL.bench; rr(c, -8, -6, 16, 8, 3); c.fill(); c.restore();
-    if (fix) say(done ? 'ok' : '', `Am höchsten Punkt fährt der Wagen mit ${cfg.vfix} m/s.` + (done ? ` Der Sitz drückt dort mit der ${dn(k, 0)}-fachen Gewichtskraft.` : ''));
+    if (fix) say(done ? 'ok' : '', `Am höchsten Punkt fährt der Wagen mit ${cfg.vfix} m/s.` + (!done ? '' : k > 0.07 ? ` Der Sitz drückt dort mit der ${dn(k, 1)}-fachen Gewichtskraft.` : ' Der Sitz drückt dort nicht: Die Gewichtskraft allein ist die Zentripetalkraft.'));
     else say(sv == null ? '' : !fast ? 'no' : Math.abs(k) < 0.07 ? 'ok' : 'you', sv == null ? 'Nach deiner Eingabe fährt der Wagen mit diesem Tempo durch den höchsten Punkt.' : !fast ? 'Der Wagen löst sich vor dem höchsten Punkt von der Bahn.' : Math.abs(k) < 0.07 ? 'Genau die Grenze: Der Wagen bleibt gerade noch an der Bahn.' : 'Der Wagen schafft den Looping – es ginge aber auch langsamer.');
   };
-  return { onTry(val, hit) { if (fix) return; sv = val; ok = hit; b = 0; air = false; tr.clear(); }, onDone() { done = true; if (!fix && !ok) { sv = Math.sqrt(g * r); ok = true; b = 0; air = false; tr.clear(); } } };
+  return { onTry(val, hit) { if (fix) return; const gr = Math.sqrt(g * r); if (sl) sl.set(clamp(hit ? gr : val < gr ? Math.floor(val) : Math.ceil(val), 4, 20)); else sv = val; ok = hit; b = 0; air = false; tr.clear(); }, onDone() { done = true; if (!fix && !ok) { sv = Math.sqrt(g * r); if (sl) sl.set(sv); ok = true; b = 0; air = false; tr.clear(); } } };
 };
 
 /* Kettenkarussell oder Zentrifuge von der Seite.
@@ -1277,11 +1277,11 @@ SC.karussell = (cfg = {}) => ctx => {
     if (!kap) seat(-1); const [px, sx, sy] = seat(1);
     const lv = fr[done && fr.length > 1 ? 1 : 0];
     if (sv != null && cfg.ghost) { const g = cfg.ghost, as = ok ? al : g === 'deg' ? Math.min(89, Math.abs(sv)) * Math.PI / 180 : g === 'tan' ? Math.atan(Math.abs(sv)) : Math.atan(sv * sv / (g.r * 10)), ex = px + Lc * 1.3 * Math.sin(as), ey = yt + Lc * 1.3 * Math.cos(as); seg(c, px, yt, ex, ey, COL.pink, 3, { dash: [8, 7] }); pill(c, 'dein Wert', clamp(ex, 60, 660), clamp(ey + 20, 30, 480), COL.pink); }
-    const fs = (kap ? 112 : 86) * mf; if (lv >= 1) { varrow(c, sx, sy, sx, sy + fs, COL.coral, 'F', 'G'); const k = Math.min(250, fs * Math.sqrt(1 + tn * tn)); varrow(c, sx, sy, sx - k * Math.sin(al), sy - k * Math.cos(al), COL.blue, 'F', 'S', { side: 1 }); }
-    if (lv >= 2) varrow(c, sx, sy, sx - fs * Math.min(tn, 3), sy, COL.mint, 'F', 'Z', { dash: [8, 6], side: 1 });
+    const fs = (sld ? kap ? 50 : 60 : kap ? 112 : 86) * mf, kraft = () => { const fz = fs * Math.tan(al); if (lv >= 1) { varrow(c, sx, sy, sx, sy + fs, COL.coral, 'F', 'G'); varrow(c, sx, sy, sx - fz, sy - fs, COL.blue, 'F', 'S', { side: 1 }); }
+      if (lv >= 2) varrow(c, sx, sy, sx - fz, sy, COL.mint, sld && fz < 22 ? '' : 'F', 'Z', { dash: [8, 6], side: 1 }); }; if (!kap || !sld) kraft();   /* F_G und F_S ergeben zusammen F_Z */
     if (lv >= 1 && !sld) { const lx = kap ? 178 : 24, ly = kap ? 296 : 372, lg = (i, col, sub, t) => { const y = ly + i * 42; tx(c, 'F', lx, y, { font: FM, it: true, wt: 400, size: 30, col, al: 'left' }); tx(c, sub, lx + 18 * TS, y + 8, { size: 17, col, al: 'left' }); tx(c, t, lx + 40 * TS, y, { size: 25, wt: 600, col, al: 'left' }); };
       lg(0, COL.coral, 'G', 'Gewichtskraft'); lg(1, COL.blue, 'S', kap ? 'Sitzkraft' : 'Kettenkraft'); if (lv >= 2) lg(2, COL.mint, 'Z', 'Zentripetalkraft'); }
-    if (kap) { c.save(); c.translate(sx, sy); c.rotate(-al); const kg = c.createLinearGradient(-24, 0, 24, 0); kg.addColorStop(0, '#eef1f8'); kg.addColorStop(1, '#8f9cc0'); c.shadowColor = 'rgba(212,220,240,.35)'; c.shadowBlur = 16; c.fillStyle = kg; rr(c, -24, -40, 48, 80, 12); c.fill(); c.shadowBlur = 0; c.strokeStyle = COL.bench; c.lineWidth = 1.4; c.stroke(); c.fillStyle = '#16305f'; rr(c, -13, -26, 26, 22, 6); c.fill(); c.fillStyle = 'rgba(127,176,255,.5)'; rr(c, -9, -23, 9, 7, 3); c.fill(); c.restore(); }
+    if (kap) { c.save(); c.translate(sx, sy); c.rotate(-al); const kg = c.createLinearGradient(-24, 0, 24, 0); kg.addColorStop(0, '#eef1f8'); kg.addColorStop(1, '#8f9cc0'); c.shadowColor = 'rgba(212,220,240,.35)'; c.shadowBlur = 16; c.fillStyle = kg; rr(c, -24, -40, 48, 80, 12); c.fill(); c.shadowBlur = 0; c.strokeStyle = COL.bench; c.lineWidth = 1.4; c.stroke(); c.fillStyle = '#16305f'; rr(c, -13, -26, 26, 22, 6); c.fill(); c.fillStyle = 'rgba(127,176,255,.5)'; rr(c, -9, -23, 9, 7, 3); c.fill(); c.restore(); if (sld) kraft(); }
     else { ball(c, sx, sy, cfg.last ? 8 + 10 * mf : 14, COL.amber); ball(c, ax - L - Lc * Math.sin(al), yt + Lc * Math.cos(al), 14, COL.blue); }
     if (sv != null && cfg.ghost) say(ok ? 'ok' : 'you', ok ? 'Deine Linie liegt genau auf der Aufhängung: passt.' : 'Deine Linie (gestrichelt) weicht von der Aufhängung ab.');
     else if (sld) say('', `$v$ = ${sld.v} m/s · $α$ = <b>${cfg.frage === sld.v && !done ? '?' : Math.round(alT * 180 / Math.PI)}°</b>`);
@@ -1435,7 +1435,7 @@ SC.fall = cfg => ctx => {
 
 /* Newtons Kanone. cfg: slider {val, label} | test {vc} (Eingabe ist die Geschwindigkeit), name */
 SC.kanone = (cfg = {}) => ctx => {
-  const st = new Stage(ctx, { seed: 71 }), say = sayer(ctx), cx = 360, cy = 262, R = 92, r0 = 1.3, nm = cfg.name || 'Die Kugel', tr = new Trail(110);
+  const st = new Stage(ctx, { seed: 71 }), say = sayer(ctx), cx = 360, cy = 262, R = 92, r0 = 1.2, nm = cfg.name || 'Die Kugel', tr = new Trail(110);
   const sld = cfg.slider ? slider(ctx, { label: cfg.slider.label || 'Tempo', min: 30, max: 115, step: 5, value: cfg.slider.val, fmt: v => dn(v * 0.08, 1) + ' km/s' }) : null;
   let sv = null, ok = false, key = null, f = Math.PI / 2, wt = 0;
   st.draw = (c, dt) => {
@@ -1450,7 +1450,7 @@ SC.kanone = (cfg = {}) => ctx => {
     const rc = rf(f); if (k < 1 && rc <= 1.004 && f < Math.PI / 2 - 0.01) { if (wt === 0) { st.spark(cx + R * Math.cos(f), cy - R * Math.sin(f), COL.coral); st.ring(cx + R * Math.cos(f), cy - R * Math.sin(f), COL.coral, 30); } wt += dt; if (wt > 1.1) { f = Math.PI / 2; wt = 0; tr.clear(); } } else f -= k * r0 / (rc * rc) * 1.5 * dt;
     const r2 = rf(f), bx = cx + R * r2 * Math.cos(f), by = cy - R * r2 * Math.sin(f);
     if (wt === 0) { tr.push(bx, by); tr.draw(c, COL.amber, 8); if (k === 1) varrow(c, bx, by, bx + (cx - bx) * 0.36, by + (cy - by) * 0.36, COL.coral, 'F', 'G'); if (cfg.name) satIcon(c, bx, by, -f + Math.PI / 2, 0.85); else ball(c, bx, by, 9, COL.amber); }
-    say(k < 0.999 ? 'no' : k === 1 ? 'ok' : 'you', k < 0.999 ? `Zu langsam: ${nm} fällt auf die Erde zurück.` : k === 1 ? `Kreisbahn: ${nm} „fällt“ ständig um die Erde herum.` : `Zu schnell für die Kreisbahn: ${nm} läuft auf einer Ellipse.`);
+    say(k < 0.999 ? 'no' : k === 1 ? 'ok' : 'you', k < 0.999 ? rf(-Math.PI / 2) <= 1.004 ? `Zu langsam: ${nm} fällt auf die Erde zurück.` : `Etwas zu langsam für die Kreisbahn: ${nm} kommt der Erde näher.` : k === 1 ? `Kreisbahn: ${nm} „fällt“ ständig um die Erde herum.` : `Zu schnell für die Kreisbahn: ${nm} läuft auf einer Ellipse.`);
   };
   return { onTry(v, hit) { if (cfg.test) { sv = v; ok = hit; key = null; } }, onDone() { if (cfg.test && !ok) { sv = cfg.test.vc; ok = true; key = null; } } };
 };
@@ -1539,7 +1539,7 @@ SC.moon = cfg => ctx => {
 
 /* Startbild: Newtons Kanone schießt immer schneller, bis die Kugel die Erde umrundet */
 function heroScene(host, ctxLike) {
-  const st = new Stage(ctxLike, { host, w: 720, h: 400, seed: 5, label: 'Newtons Kanone: Die Kugel fliegt immer weiter, bis sie die Erde umrundet' }), cx = 360, cy = 215, R = 84, r0 = 1.3, ks = [0.55, 0.72, 0.85, 0.94, 1], old = [], tr = new Trail(120);
+  const st = new Stage(ctxLike, { host, w: 720, h: 400, seed: 5, label: 'Newtons Kanone: Die Kugel fliegt immer weiter, bis sie die Erde umrundet' }), cx = 360, cy = 215, R = 84, r0 = 1.2, ks = [0.55, 0.72, 0.85, 0.94, 1], old = [], tr = new Trail(120);
   const cap = el('div', { class: 'sc-cap' }); host.append(cap); let i = 0, f = Math.PI / 2, wt = 0, loops = 0;
   const mk = k => { if (k >= 1) return q => r0; const rp = r0 * k * k / (2 - k * k), e = (r0 - rp) / (r0 + rp), p = r0 * (1 - e); return q => p / (1 - e * Math.sin(q)); };
   st.draw = (c, dt) => {
@@ -1626,9 +1626,9 @@ const PIC = {
     if (o.art === 'auto') { circ(c, cx, cy, R, '#323c5e', 46, { glow: false }); circ(c, cx, cy, R, COL.ink, 2, { dash: [12, 12], glow: false, a: 0.45, cap: 'butt' }); } else { circ(c, cx, cy, R, COL.ink2, 1.6, { dash: [7, 7], glow: false, a: 0.75 }); seg(c, cx, cy, x, y, COL.ink2, 2, { glow: false }); }
     ball(c, cx, cy, 5, COL.ink, { glow: false }); if (o.F) varrow(c, x, y, x + ux * o.F(v), y + uy * o.F(v), COL.mint, o.lab || 'F', 'Z'); if (o.V) varrow(c, x, y, x - o.V(v) * Math.sin(a), y - o.V(v) * Math.cos(a), COL.blue, 'v', '', { side: -1 });
     if (o.art === 'auto') carTop(c, x, y, Math.atan2(-Math.cos(a), -Math.sin(a)), o.bus ? COL.coral : COL.amber, o.bus ? 54 : 38, 22); else ball(c, x, y, 13 * (o.gr ? o.gr(v) : 1), COL.amber); }; },
-  paar: o => (c, v) => { const m1 = o.m1 ? o.m1(v) : 1, m2 = o.m2 ? o.m2(v) : 1, r = o.r ? o.r(v) : 1, d = 250 * r / (o.rm || 4) + 44, x1 = 196 - d / 2, x2 = 196 + d / 2, y = 210, f = m1 * m2 / r / r, L = clamp(46 * f, 5, 150), r1 = 21 * Math.cbrt(m1), r2 = 21 * Math.cbrt(m2);
+  paar: o => (c, v) => { const m1 = o.m1 ? o.m1(v) : 1, m2 = o.m2 ? o.m2(v) : 1, r = o.r ? o.r(v) : 1, d = 300 * r / (o.rm || 4), x1 = 196 - d / 2, x2 = 196 + d / 2, y = 210, f = m1 * m2 / r / r, L = Math.max(5, (o.lf || 46) * f), r1 = 21 * Math.cbrt(m1), r2 = 21 * Math.cbrt(m2);
     ball(c, x1, y, r1, COL.amber); ball(c, x2, y, r2, COL.amber); arrow(c, x1, y + 78, x1 + L, y + 78, COL.coral, { w: 4, head: 13 }); arrow(c, x2, y + 116, x2 - L, y + 116, COL.coral, { w: 4, head: 13 }); seg(c, x1, y, x1, y + 78, COL.ink2, 1, { dash: [3, 5], glow: false }); seg(c, x2, y, x2, y + 116, COL.ink2, 1, { dash: [3, 5], glow: false });
-    seg(c, x1, y - 62, x2, y - 62, COL.ink, 1.6, { glow: false }); [x1, x2].forEach(x => seg(c, x, y - 69, x, y - 55, COL.ink, 1.6, { glow: false })); tx(c, 'Abstand', 196, y - 78, { size: 14 }); tx(c, 'Kraft auf jede Kugel', 196, y + 162, { size: 14, col: COL.coral }); },
+    seg(c, x1, y - 62, x2, y - 62, COL.ink, 1.6, { glow: false }); [x1, x2].forEach(x => seg(c, x, y - 69, x, y - 55, COL.ink, 1.6, { glow: false })); tx(c, 'Abstand', 196, y - 78, { size: 14 }); tx(c, 'Kraft auf jede Kugel', 196, y + 162, { size: 14, col: COL.coral }); if (L > 210) tx(c, 'Pfeile zu lang für das Bild', 196, y + 188, { size: 14, col: COL.coral }); },
   erde: o => { let a = 0.5; return (c, v, st, dt) => { const cx = 190, cy = 256, R0 = o.R0 || 36, R = o.R ? o.R(v) : 120; a += (o.om ? o.om(v) : 0) * dt; earth(c, cx, cy, R0, st.t * 0.12); circ(c, cx, cy, R, COL.ink2, 1.4, { dash: [6, 7], glow: false, a: 0.7 }); const x = cx + R * Math.cos(a), y = cy - R * Math.sin(a);
     if (o.V) varrow(c, x, y, x - o.V(v) * Math.sin(a), y - o.V(v) * Math.cos(a), COL.blue, 'v', '', { side: -1 }); if (o.F) varrow(c, x, y, x + (cx - x) / R * o.F(v), y + (cy - y) / R * o.F(v), COL.coral, 'F', 'G'); ball(c, x, y, 9 * (o.gr ? o.gr(v) : 1), COL.amber); }; },
   loop: () => (c, v) => { const cx = 196, cy = 330, R = 190; gl(c, COL.ink, 5, c => c.arc(cx, cy, R, -Math.PI * 0.86, -Math.PI * 0.14)); c.save(); c.translate(cx, cy - R + 16); c.fillStyle = COL.amber; rr(c, -26, -10, 52, 22, 7); c.fill(); c.restore(); varrow(c, cx + 13, cy - R + 26, cx + 13, cy - R + 70, COL.coral, 'F', 'G', { side: 1 }); const k = v * v / 100 - 1; if (k > 0.03) varrow(c, cx - 15, cy - R + 26, cx - 15, cy - R + 26 + 44 * Math.min(k, 6), COL.mint, 'F', 'S', { side: -1 }); tx(c, 'Fahrtrichtung', cx, 92, { size: 13, col: COL.ink2 }); arrow(c, cx + 60, 108, cx - 60, 108, COL.ink2, { w: 2.4, head: 11, glow: false }); },
@@ -1821,7 +1821,7 @@ station(3, 'Schreibweise und Sumoringer', 'Sehr kleine und sehr große Zahlen', 
 station(3, 'Supertanker und Je-desto', 'Die Proportionalitäten im Gravitationsgesetz', [
   G('Supertanker im Hafen', 'Zwei Supertanker mit je 100 000 t ($10^8 kg$) liegen nebeneinander; ihre Schwerpunkte sind 100 m voneinander entfernt. $G = 6·10^-11$ m³/(kg·s²).', SC.grav({ style: 'tanker', msg: 'Auch Schiffe ziehen sich gegenseitig an.' }), [
     n('Berechne die Gravitationskraft zwischen den Tankern.', '$F_G$', 60, 'N', '$10^8·10^8 = 10^16$ und $(10^2)^2 = 10^4$', '$F_G = 6·10^-11 · 10^12 N = 60 N$'),
-    n('Gib an, welcher Masse diese Kraft als Gewichtskraft auf der Erde entspricht.', '$m$', 6, 'kg', '$F = m·g$ mit $g = 10 m/s²$', '${60 N|10 m/s²}$ = 6 kg – etwa ein Kasten Mineralwasser.'),
+    n('Gib an, welcher Masse diese Kraft als Gewichtskraft auf der Erde entspricht.', '$m$', 6, 'kg', '$F = m·g$ mit $g = 10 m/s²$', '${60 N|10 m/s²}$ = 6 kg – etwa ein Sechserpack Wasser mit 1-Liter-Flaschen.'),
     n('Berechne die Beschleunigung, die ein Tanker dadurch erfährt.', '$a$', 6e-7, 'm/s²', '$a = {F|m}$', '$a = {60 N|10^8 kg} = 6·10^-7 m/s²$. Wind und Strömung überwiegen bei Weitem – die Tanker stoßen nicht zusammen.', SCI)]),
   G('Je-desto', 'Zwei Kugeln im Abstand $r$ ziehen sich mit der Kraft $F$ an. Ermittle die neue Kraft als Vielfaches von $F$. Brüche gibst du so ein: 1/4.', null, [
     n('Der Abstand $r$ wird verdoppelt. Wie groß ist die Kraft jetzt?', '$F_{neu} : F$', 0.25, '', '$r$ steht im Nenner im Quadrat.', '$(2r)^2 = 4r^2$, also ein Viertel von $F$.', { frac: true, sc: SC.grav({ scen: { m1: 1, m2: 1, r: 2 } }) }),
@@ -1953,16 +1953,16 @@ station(6, 'Test: Kanone und Satellit', 'Beschreiben und berechnen', [
   G('Newtons Kanone', 'Auf einem sehr hohen Berg steht eine Kanone, die Kugeln waagrecht abschießt.', kanSl(42), [
     c('Wie ändert sich die Bahn, wenn die Kugel immer schneller abgeschossen wird?', ['Sie fliegt immer weiter und umrundet schließlich die Erde auf einer Kreisbahn.', 'Sie schlägt immer näher am Berg auf.', 'Sie fliegt immer geradeaus ins All.'], 'Probiere es mit dem Regler aus.', 'Bei etwa 8 km/s fällt die Kugel genauso stark, wie sich die Erde wegkrümmt.'),
     c('Nenne die Kraft, die als Zentripetalkraft wirkt.', ['die Gravitationskraft der Erde', 'die Kraft der Kanone', 'eine Fliehkraft'], 'Es wirkt nur eine einzige Kraft.', 'Die Gravitationskraft hält die Kugel auf der Kreisbahn.', { sc: kanSl(100) })]),
-  G('Ein Satellit auf seiner Bahn', 'Ein Satellit kreist im Abstand $r = 1·10^7 m$ vom Erdmittelpunkt. Es gilt $v^2 = {G·M_E|r}$ mit $G·M_E = 3,6·10^14$ m³/s². Rechne mit $π ≈ 3$.', SC.bahnen({ orb: [{ rr: 0.35, w: 1.6, name: 'knapp über der Erde: 8 km/s, 75 min' }, { rr: 0.72, w: 0.75, name: 'r = 10^7 m' }], gi: 1, hi: 1, ghost: 'v' }), [
+  G('Ein Satellit auf seiner Bahn', 'Ein Satellit kreist im Abstand $r = 1·10^7 m$ vom Erdmittelpunkt. Es gilt $v^2 = {G·M_E|r}$ mit $G·M_E = 3,6·10^14$ m³/s². Rechne mit $π ≈ 3$.', SC.bahnen({ orb: [{ rr: 0.5, w: 1.6, name: 'knapp über der Erde: 8 km/s, 75 min' }, { rr: 0.83, w: 0.723, name: 'r = 10^7 m' }], gi: 1, hi: 1, ghost: 'v' }), [
     n('Berechne seine Bahngeschwindigkeit in km/s.', '$v$', 6, 'km/s', '$v^2 = {3,6·10^14|10^7} m²/s² = 36·10^6 m²/s²$', '$v = 6·10^3 m/s = 6 km/s$'),
-    n('Berechne seine Umlaufdauer in Sekunden.', '$T$', 1e4, 's', '$T = {2π·r|v} = {6·10^7|6·10^3} s$', '$T = 10^4 s ≈ 2,8 h$', { lo: 9800, hi: 10600, exp: true, show: '10^4', sc: SC.bahnen({ orb: [{ rr: 0.35, w: 1.6, name: 'knapp über der Erde: 8 km/s, 75 min' }, { rr: 0.72, w: 0.75, name: 'r = 10^7 m' }], gi: 1, hi: 1, ghost: 'T' }) }),
+    n('Berechne seine Umlaufdauer in Sekunden.', '$T$', 1e4, 's', '$T = {2π·r|v} = {6·10^7|6·10^3} s$', '$T = 10^4 s ≈ 2,8 h$', { lo: 9800, hi: 10600, exp: true, show: '10^4', sc: SC.bahnen({ orb: [{ rr: 0.5, w: 1.6, name: 'knapp über der Erde: 8 km/s, 75 min' }, { rr: 0.83, w: 0.723, name: 'r = 10^7 m' }], gi: 1, hi: 1, ghost: 'T' }) }),
     c('Vergleiche mit dem Satelliten knapp über der Erdoberfläche.', ['langsamer und längere Umlaufdauer', 'schneller und kürzere Umlaufdauer', 'langsamer, aber kürzere Umlaufdauer'], '6 km/s gegen 8 km/s, 10 000 s gegen 75 min', 'Weiter außen: kleinere Geschwindigkeit, längerer Umlauf.')])])
 ];
 const KOMP = '<svg class="ks-ko" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="112" fill="#0b1022" stroke="#ffc52e" stroke-width="10"/><circle cx="120" cy="120" r="103" fill="#141d3d"/><line x1="120.0" y1="20.0" x2="120.0" y2="38.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="170.0" y1="33.4" x2="165.0" y2="42.1" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="206.6" y1="70.0" x2="197.9" y2="75.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="220.0" y1="120.0" x2="202.0" y2="120.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="206.6" y1="170.0" x2="197.9" y2="165.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="170.0" y1="206.6" x2="165.0" y2="197.9" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="120.0" y1="220.0" x2="120.0" y2="202.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="70.0" y1="206.6" x2="75.0" y2="197.9" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="33.4" y1="170.0" x2="42.1" y2="165.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="20.0" y1="120.0" x2="38.0" y2="120.0" stroke="#ffc52e" stroke-width="7" stroke-linecap="round"/><line x1="33.4" y1="70.0" x2="42.1" y2="75.0" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><line x1="70.0" y1="33.4" x2="75.0" y2="42.1" stroke="#7f8db8" stroke-width="4" stroke-linecap="round"/><path d="M120 44L136 120L120 130L104 120Z" fill="#ffc52e"/><path d="M120 44L120 130L104 120Z" fill="#e0a800"/><path d="M120 196L136 120L120 110L104 120Z" fill="#c9d3f2"/><path d="M120 196L120 110L104 120Z" fill="#8f9cc0"/><circle cx="120" cy="120" r="11" fill="#0b1022" stroke="#ffc52e" stroke-width="5"/></svg>';
 const CH = { kom: '11-1', kapn: 1, kapname: 'Kreisbewegungen', next: ['schwingungenUndWellen.html', '2'], home: 'physik11.html', back: '← Physik 11 · Kapitel 1 · Kreisbewegungen', grade: 11 };
 /* Einstiegsfolie: Karte mit Herkunft, Kernaussage und der Frage, die nach der Antwort aufgelöst wird */
 function einKarte(k) { return ctx => { const d = el('div', { class: 'rk' }, el('div', { class: 'rk-k', text: '↩ ' + k.kopf }), ...k.zeilen.map(z => el('div', { class: 'rk-z', html: z })), el('div', { class: 'rk-f', text: k.frage }));
-  ctx.sceneEl.append(d); const f = d.lastChild; return { onDone() { f.textContent = k.antwort; f.classList.add('auf'); } }; }; }
+  ctx.sceneEl.append(d); const f = d.lastChild; return { onDone() { f.innerHTML = k.antwort; f.classList.add('auf'); } }; }; }
 /* ein1(id, Karte, Frage, Antworten, Erklärung, Tipp): die erste Antwort ist richtig */
 const ein1 = (id, k, q, opts, ok, hint) => ({ id, ref: k.ref, ein: 1, pts: 1, scene: einKarte(k), q: tex(q), ui: Task.mc({ opts: opts.map((x, i) => ({ t: tex(x), ok: i === 0 })), hint: tex(hint || ''), ok: tex(ok) }) });
 /* Einstiegsfolien in die Stationen einfügen (eigene IDs; die übrigen Schritt-IDs bleiben) */
@@ -1976,7 +1976,7 @@ const ein1 = (id, k, q, opts, ok, hint) => ({ id, ref: k.ref, ein: 1, pts: 1, sc
   [10, 0, ein1('k11e1', { ref: 'Aus Mathematik', kopf: 'Mathematik · Potenzgesetze', zeilen: ['6 · 10<sup>−11</sup> · 10<sup>6</sup> = ?'], frage: 'Ergebnis: ?', antwort: '6 · 10<sup>−5</sup>, die Exponenten werden addiert' },
     'Berechne 6 · 10<sup>−11</sup> · 10<sup>6</sup>.',
     ['6 · 10<sup>−5</sup>', '6 · 10<sup>−66</sup>', '6 · 10<sup>17</sup>'], 'Beim Multiplizieren werden die Exponenten addiert: −11 + 6 = −5. Mit Zahlen dieser Art rechnest du gleich die Gravitation aus.', 'Beim Multiplizieren von Zehnerpotenzen werden die Exponenten addiert, auch negative.')],
-  [13, 0, ein1('k14e1', { ref: 'Aus Klasse 8', kopf: 'Klasse 8 · Mechanik-Start, Station 5', zeilen: ['Erde: 720 N Gewichtskraft', 'Mond: ein Sechstel davon'], frage: 'Masse auf dem Mond: ?', antwort: '72 kg, wie auf der Erde' },
+  [13, 0, ein1('k14e1', { ref: 'Aus Klasse 8', kopf: 'Klasse 8 · Kräfte-Start, Station 1', zeilen: ['Erde: 720 N Gewichtskraft', 'Mond: ein Sechstel davon'], frage: 'Masse auf dem Mond: ?', antwort: '72 kg, wie auf der Erde' },
     'Ein Astronaut hat auf der Erde die Gewichtskraft 720 N. Auf dem Mond ist die Gewichtskraft nur ein Sechstel so groß. Welche Masse hat er auf dem Mond?',
     ['72 kg', '12 kg', '120 kg'], 'Die Masse bleibt 72 kg; nur die Gewichtskraft sinkt auf 120 N. Warum zieht der Mond schwächer an als die Erde? Nachlesen: <a href="gewichtskraft.html#st=1">Kräfte-Start (Klasse 8, Kapitel 8)</a>.', 'Die Masse hängt nicht vom Ort ab.')],
   [19, 0, ein1('k20e1', { ref: 'Aus Klasse 10', kopf: 'Klasse 10 · Bewegungen, Station 5', zeilen: ['eine Kugel waagrecht geworfen', 'eine Kugel fallen gelassen'], frage: 'zuerst am Boden: ?', antwort: 'beide gleichzeitig' },
@@ -2289,16 +2289,16 @@ const BILD = {
   s8_1: SC.reihe({ lab: 'Tempo', vals: [4, 6, 8, 10, 12], start: 4, frage: 10, f: v => v * v / 20, u: 'm/s', y: '$a_Z$ =', yu: 'm/s²', xl: 'v in m/s', yl: 'a in m/s²', bild: PIC.kreis({ art: 'auto', om: v => v / 7, F: v => 0.7 * v * v, V: v => 6 * v, bus: 1, lab: 'a' }) }),
   s8_5: SC.karussell({ slider: { r: 10, v0: 4 }, frage: 10, forces: 2 }),
   s8_6: SC.karussell({ tan: 0.8, forces: 1, last: 1 }),
-  s9_1: SC.reihe({ lab: 'Tempo', vals: [4, 6, 8, 9, 12], start: 4, frage: null, f: v => v * v / 2.5, u: 'm/s', y: 'nötige Kraft', yu: '% von $F_G$', xl: 'v in m/s', yl: 'Kraft in % von F', bild: PIC.kreis({ art: 'auto', om: v => v / 7, F: v => 0.7 * v * v, V: v => 6 * v }), linie: { y: 40, t: 'Haftung trocken' } }),
-  s9_2: SC.reihe({ lab: 'Masse', vals: [1, 2, 5, 10], start: 1, f: v => 40, u: 't', xl: 'm in t', linie: { y: 40, t: 'Haftung trocken' }, max: 60, bild: PIC.kreis({ art: 'auto', bus: 1, om: v => 1.4, F: v => 14 + 11 * v, V: v => 60 }), y: 'nötige Kraft', yu: '% von $F_G$', yl: 'Kraft in % von F' }),
-  s9_3: SC.reihe({ lab: 'Kurvenradius', vals: [20, 25, 40, 80, 100], start: 25, f: v => 1000 / v, u: 'm', xl: 'r in m', linie: { y: 20, t: 'Haftung nass' }, bild: PIC.kreis({ art: 'auto', R: v => 60 + v, om: v => 90 / (40 + v), F: v => 1500 / v, V: v => 60 }), y: 'nötige Kraft', yu: '% von $F_G$', yl: 'Kraft in % von F' }),
+  s9_1: SC.reihe({ lab: 'Tempo', vals: [4, 6, 8, 9, 12], start: 4, frage: null, f: v => v * v / 2.5, u: 'm/s', y: 'nötige Kraft', yu: '% von $F_G$', xl: 'v in m/s', yl: 'Kraft in % der Gewichtskraft', bild: PIC.kreis({ art: 'auto', om: v => v / 7, F: v => 0.7 * v * v, V: v => 6 * v }), linie: { y: 40, t: 'Haftung trocken' } }),
+  s9_2: SC.reihe({ lab: 'Masse', vals: [1, 2, 5, 10], start: 1, f: v => 40, u: 't', xl: 'm in t', linie: { y: 40, t: 'Haftung trocken' }, max: 60, bild: PIC.kreis({ art: 'auto', bus: 1, om: v => 1.4, F: v => 14 + 11 * v, V: v => 60 }), y: 'nötige Kraft', yu: '% von $F_G$', yl: 'Kraft in % der Gewichtskraft' }),
+  s9_3: SC.reihe({ lab: 'Kurvenradius', vals: [20, 25, 40, 80, 100], start: 25, f: v => 1000 / v, u: 'm', xl: 'r in m', linie: { y: 20, t: 'Haftung nass' }, bild: PIC.kreis({ art: 'auto', R: v => 60 + v, om: v => 90 / (40 + v), F: v => 1500 / v, V: v => 60 }), y: 'nötige Kraft', yu: '% von $F_G$', yl: 'Kraft in % der Gewichtskraft' }),
   s9_4: SC.reihe({ lab: 'Tempo', vals: [5, 10, 15, 20], start: 5, frage: 10, f: v => v * v / 40, u: 'm/s', y: '$a_Z$ =', yu: 'm/s²', xl: 'v in m/s', yl: 'a in m/s²', bild: PIC.bogen(1) }),
   s9_5: SC.kuppe({ pct: true, frage: 10, v0: 5 }),
   s9_6: SC.kuppe({ bind: true, max: 30 }),
-  s9_7: SC.reihe({ lab: 'Tempo', vals: [0, 5, 10, 15], start: 0, frage: 10, f: v => 100 + v * v / 4, u: 'm/s', y: 'Straße drückt mit', yu: '% von $F_G$', xl: 'v in m/s', yl: 'Kraft in % von F', bild: PIC.bogen(-1) }),
+  s9_7: SC.reihe({ lab: 'Tempo', vals: [0, 5, 10, 15], start: 0, frage: 10, f: v => 100 + v * v / 4, u: 'm/s', y: 'Straße drückt mit', yu: '% von $F_G$', xl: 'v in m/s', yl: 'Kraft in % der Gewichtskraft', bild: PIC.bogen(-1) }),
   s10_1: SC.looping({ r: 10, regler: 1 }),
   s10_3: SC.reihe({ lab: 'Tempo', vals: [10, 15, 20, 25], start: 10, frage: 20, f: v => v * v / 10, u: 'm/s', y: '$a_Z$ =', yu: 'm/s²', xl: 'v in m/s', yl: 'a in m/s²', bild: PIC.loop() }),
-  s10_4: SC.reihe({ lab: 'Tempo', vals: [10, 15, 20, 25], start: 10, frage: 20, f: v => v * v / 100 - 1, u: 'm/s', y: '$F_S$ =', yu: 'mal $F_G$', xl: 'v in m/s', yl: 'Sitzkraft : F', bild: PIC.loop() }),
+  s10_4: SC.reihe({ lab: 'Tempo', vals: [10, 15, 20, 25], start: 10, frage: 20, f: v => v * v / 100 - 1, u: 'm/s', y: '$F_S$ =', yu: 'mal $F_G$', xl: 'v in m/s', yl: 'Sitzkraft durch Gewichtskraft', bild: PIC.loop() }),
   s11_1: SC.tab({ lab: 'Exponent', vals: [1, 2, 3, 4, 5], start: 4, frage: 2, z: n => [`$10^${n}$`, '1' + '0'.repeat(n)] }),
   s11_2: SC.tab({ lab: 'Exponent', vals: [2, 1, 0, -1, -2, -3], start: 2, frage: -2, z: n => [`$10^${n}$`, n >= 0 ? '1' + '0'.repeat(n) : '0,' + '0'.repeat(-n - 1) + '1'] }),
   s11_3: SC.tab({ lab: 'Nullen', vals: [1, 2, 3, 4, 5], start: 1, frage: 4, z: n => ['1' + '0'.repeat(n), `$10^${n}$`] }),
@@ -2309,9 +2309,9 @@ const BILD = {
   s13_1: SC.tab({ lab: 'Exponent', vals: [1, 2, 3, 4], start: 1, frage: 2, z: n => [`$2·10^3 · 4·10^${n}$`, `$8·10^${3 + n}$`] }),
   s13_4: SC.tab({ lab: 'Komma', eq: '', vals: [0, 1, 2, 3], start: 0, frage: 3, fmt: n => n + (n === 1 ? ' Stelle' : ' Stellen'), z: n => [n ? `Komma ${n} nach links:` : 'Start:', `$${['4200', '420', '42', '4,2'][n]}·10^${11 + n}$`] }),
   s14_1: SC.tab({ lab: 'Komma', vals: [1, 2, 3, 4, 5], start: 1, fmt: n => n + (n === 1 ? ' Stelle' : ' Stellen'), z: n => ['0,' + '0'.repeat(n - 1) + '6', `$6·10^-${n}$`] }),
-  s15_4: SC.reihe({ lab: 'Abstand', vals: [1, 2, 3, 4, 5], start: 1, frage: 2, f: v => 1 / v / v, xf: v => dn(v, 2) + '·r', y: 'Kraft', yu: '· $F$', fmt: y => y >= 1 ? nf(y) : Math.abs(1 / y - Math.round(1 / y)) < 1e-6 ? '1/' + Math.round(1 / y) : dn(y, 2), xl: 'Abstand', yl: 'Kraft', bild: PIC.paar({ r: v => v, rm: 5 }) }),
-  s15_5: SC.reihe({ lab: 'Abstand', vals: [0.25, 0.5, 1, 2], start: 1, frage: 0.5, f: v => 1 / v / v, xf: v => dn(v, 2) + '·r', y: 'Kraft', yu: '· $F$', fmt: y => y >= 1 ? nf(y) : Math.abs(1 / y - Math.round(1 / y)) < 1e-6 ? '1/' + Math.round(1 / y) : dn(y, 2), xl: 'Abstand', yl: 'Kraft', bild: PIC.paar({ r: v => v, rm: 2 }) }),
-  s15_6: SC.reihe({ lab: 'Abstand', vals: [1, 2, 3, 4, 5], start: 1, frage: 3, f: v => 1 / v / v, xf: v => dn(v, 2) + '·r', y: 'Kraft', yu: '· $F$', fmt: y => y >= 1 ? nf(y) : Math.abs(1 / y - Math.round(1 / y)) < 1e-6 ? '1/' + Math.round(1 / y) : dn(y, 2), xl: 'Abstand', yl: 'Kraft', bild: PIC.paar({ r: v => v, rm: 5 }) }),
+  s15_4: SC.reihe({ lab: 'Abstand', vals: [1, 2, 3, 4, 5], start: 1, frage: 2, f: v => 1 / v / v, xf: v => dn(v, 2) + '·r', y: 'Kraft', yu: '· $F$', fmt: y => y >= 1 ? nf(y) : Math.abs(1 / y - Math.round(1 / y)) < 1e-6 ? '1/' + Math.round(1 / y) : dn(y, 2), xl: 'Abstand', yl: 'Kraft', bild: PIC.paar({ r: v => v, rm: 5, lf: 130 }) }),
+  s15_5: SC.reihe({ lab: 'Abstand', vals: [0.25, 0.5, 1, 2], start: 1, frage: 0.5, f: v => 1 / v / v, xf: v => dn(v, 2) + '·r', y: 'Kraft', yu: '· $F$', fmt: y => y >= 1 ? nf(y) : Math.abs(1 / y - Math.round(1 / y)) < 1e-6 ? '1/' + Math.round(1 / y) : dn(y, 2), xl: 'Abstand', yl: 'Kraft', bild: PIC.paar({ r: v => v, rm: 1.76, lf: 36 }) }),
+  s15_6: SC.reihe({ lab: 'Abstand', vals: [1, 2, 3, 4, 5], start: 1, frage: 3, f: v => 1 / v / v, xf: v => dn(v, 2) + '·r', y: 'Kraft', yu: '· $F$', fmt: y => y >= 1 ? nf(y) : Math.abs(1 / y - Math.round(1 / y)) < 1e-6 ? '1/' + Math.round(1 / y) : dn(y, 2), xl: 'Abstand', yl: 'Kraft', bild: PIC.paar({ r: v => v, rm: 5, lf: 130 }) }),
   s15_7: SC.reihe({ lab: 'Masse 1', x: '$m_1$', vals: [1, 2, 3, 4], start: 1, frage: 2, f: v => v, xf: v => dn(v, 2) + '-fach', y: 'Kraft', yu: '· $F$', xl: 'Masse 1', yl: 'Kraft', bild: PIC.paar({ m1: v => v, r: v => 1.4, rm: 2.2 }) }),
   s15_8: SC.reihe({ lab: 'alles mal', vals: [1, 2, 3], start: 1, frage: 2, f: v => 1, xf: v => dn(v, 2), max: 2, y: 'Kraft', yu: '· $F$', xl: 'alles mal', yl: 'Kraft', bild: PIC.paar({ m1: v => v, m2: v => v, r: v => v, rm: 3.4 }) }),
   s16_4: SC.reihe({ lab: 'Höhe', vals: [0, 3000, 6000, 18000], start: 0, frage: 6000, f: v => 800 / Math.pow(1 + v / 6000, 2), xf: v => dn(v / 1000, 1), sf: v => (v >= 10000 ? v / 1000 + ' 000' : v) + ' km', y: '$F_G$ =', yu: 'N', fmt: v => String(Math.round(v)), xl: 'Höhe in 1000 km', yl: 'F in N', bild: PIC.erde({ R0: 42, R: v => 56 + 42 * v / 6000, om: v => 0, F: v => 14 + 34 / Math.pow(1 + v / 6000, 2) }) }),
@@ -2319,7 +2319,7 @@ const BILD = {
   s16_6: SC.kanone({ name: 'Die ISS', slider: { val: 70, label: 'Tempo' } }),
   s18_1: SC.kanone({ slider: { val: 70 } }),
   s18_4: SC.reihe({ lab: 'Masse', vals: [100, 200, 500, 1000], start: 100, f: v => 8, u: 'kg', y: 'Kreisbahn bei', yu: 'km/s', max: 12, xl: 'm in kg', yl: 'v in km/s', bild: PIC.erde({ R0: 70, R: v => 104, om: v => 1, V: v => 60, F: v => 16 + v * 0.055, gr: v => 0.8 + v / 900 }) }),
-  s23_3: SC.reihe({ lab: 'Masse', vals: [100, 200, 500, 1000], start: 100, f: v => 1, u: 'kg', y: 'Kreisbahn bei', yu: 'km/s', max: 2, xl: 'm in kg', yl: 'v in km/s', bild: PIC.erde({ R0: 70, R: v => 104, om: v => 1, V: v => 60, F: v => 16 + v * 0.055, gr: v => 0.8 + v / 900 }) }),
+  s23_3: SC.reihe({ lab: 'Masse', vals: [100, 200, 500, 1000], start: 100, f: v => 1, u: 'kg', y: 'Kreisbahn bei', yu: 'km/s', max: 2, xl: 'm in kg', yl: 'v in km/s', bild: PIC.erde({ R0: 14, R: v => 153.6, om: v => 0.2, V: v => 45, F: v => 16 + v * 0.055, gr: v => 0.8 + v / 900 }) }),
   s20_1: SC.kanone({ slider: { val: 40 } }),
   s20_2: SC.kanone({ slider: { val: 70 } }),
   s20_3: SC.kanone({ slider: { val: 100 } }),

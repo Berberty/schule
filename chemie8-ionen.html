@@ -1554,6 +1554,14 @@ function partBox(ctx, o = {}) {
     s.append(e); const w = rnd() * 6.283;
     P.push({ e, lx, ly, x: lx, y: ly, gx: lx, gy: ly, vx: Math.cos(w), vy: Math.sin(w), p1: rnd() * 6.283, p2: rnd() * 6.283, p3: rnd() * 6.283 });
   }
+  /* flüssig: Die Teilchen gleiten dicht an dicht aneinander vorbei; über zwei Lagen hinaus sinken sie zurück, so füllen sie den Boden bis an beide Wände */
+  const ob = by + bh - r - 23, ab = 2 * r + 1, fliesse = (dt, v) => {
+    P.forEach(p => { p.p3 += (rnd() - 0.5) * 6 * Math.sqrt(dt); p.x += Math.cos(p.p3) * v * dt; p.y += (Math.sin(p.p3) * v * 0.7 + (p.y < ob ? 170 + 12 * Math.min(10, ob - p.y) : 30)) * dt; });
+    for (let n = 0; n < 6; n++) {
+      P.forEach((p, i) => { for (let j = 0; j < i; j++) { const q = P[j], dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < ab) { const f = (ab - d) / d / 2; p.x += dx * f; p.y += dy * f; q.x -= dx * f; q.y -= dy * f; } } });
+      P.forEach(p => { p.x = clamp(p.x, bx + r + 3, bx + bw - r - 3); p.y = clamp(p.y, by + r + 3, by + bh - r - 3); });
+    }
+  };
   const lab = tx(s, W / 2, H - 12, '', 'y');
   let T = o.T == null ? 20 : o.T, time = 0;
   const state = () => T < 0 ? 'fest' : T < 100 ? 'flüssig' : 'gasförmig';
@@ -1566,10 +1574,11 @@ function partBox(ctx, o = {}) {
     } };
   const place = (dt, jump) => {
     const st = state(), heat = clamp((T + 40) / 180, 0, 1);
+    if (st === 'flüssig') for (let n = jump ? 240 : 1; n > 0; n--) fliesse(Math.min(dt, 0.03), 50 + 90 * heat);
     P.forEach(p => {
       let X, Y;
       if (st === 'fest') { const a = 0.6 + 2.6 * heat; X = p.lx + a * Math.sin(time * 14 + p.p1); Y = p.ly + a * Math.cos(time * 12 + p.p2); }
-      else if (st === 'flüssig') { const a = sp * (0.42 + 0.2 * heat); X = p.lx + a * Math.sin(time * (0.9 + heat) + p.p1) + a * 0.45 * Math.sin(time * 2.3 + p.p3); Y = p.ly + a * 0.55 * Math.sin(time * (1.1 + heat) + p.p2); }
+      else if (st === 'flüssig') { X = p.x; Y = p.y; }
       else {
         if (jump && REDUCED) { p.gx = bx + r + 4 + ((p.p1 / 6.283) * (bw - 2 * r - 8)); p.gy = by + r + 4 + ((p.p2 / 6.283) * (bh - 2 * r - 8)); }
         else { const v = 90 + 260 * heat; p.gx += p.vx * v * dt; p.gy += p.vy * v * dt; if (p.gx < bx + r + 2) { p.gx = bx + r + 2; p.vx = Math.abs(p.vx); } if (p.gx > bx + bw - r - 2) { p.gx = bx + bw - r - 2; p.vx = -Math.abs(p.vx); } if (p.gy < by + r + 2) { p.gy = by + r + 2; p.vy = Math.abs(p.vy); } if (p.gy > by + bh - r - 2) { p.gy = by + bh - r - 2; p.vy = -Math.abs(p.vy); } }
@@ -1858,7 +1867,7 @@ function heroLab(host) {
 }
 /* Startbild Lernbereich II: Wasser schmilzt und siedet im Wechsel */
 function heroParts(host) {
-  const ctx = { sceneEl: host, add(o) { cur.objs.push(o); TICK.add(o); return o; } }, p = partBox(ctx, { label: 'Wasserteilchen beim Erwärmen: fest, flüssig, gasförmig' });
+  const ctx = { sceneEl: host, add(o) { cur.objs.push(o); TICK.add(o); return o; } }, p = partBox(ctx, { T: -30, label: 'Wasserteilchen beim Erwärmen: fest, flüssig, gasförmig' });
   const cap = el('div', { class: 'sc-cap', text: 'Dieselben Teilchen, nur anders bewegt.' }); host.append(cap);
   if (REDUCED) { p.set(20); return; }
   const o = { t: 0, tick(dt) { this.t += dt; const c = this.t % 12, T = c < 6 ? -30 + c * 30 : 150 - (c - 6) * 30; p.set(Math.round(T / 5) * 5); } }; cur.objs.push(o); TICK.add(o);
@@ -2661,7 +2670,7 @@ const ALLCOURSE = [
         id: 'e1', pts: 2, erst: { max: 1 },
         q: 'Was ändert sich beim Erwärmen auf der Teilchenebene?',
         how: 'Schiebe den Regler und beobachte die Teilchen.',
-        scene: ctx => { const p = partBox(ctx); slider(ctx, { label: 'Temperatur', min: -40, max: 140, step: 5, value: -20, fmt: v => MI(v) + ' °C', on: v => p.set(v) }); p.set(-20); return p; },
+        scene: ctx => { const p = partBox(ctx, { T: -20 }); slider(ctx, { label: 'Temperatur', min: -40, max: 140, step: 5, value: -20, fmt: v => MI(v) + ' °C', on: v => p.set(v) }); p.set(-20); return p; },
         ui: Task.mc({ opts: [{ t: 'Die Teilchen bewegen sich schneller.', ok: 1 }, { t: 'Die Teilchen werden größer und schwerer.', fb: 'Die Teilchen bleiben gleich groß. Nur ihre Bewegung und ihr Abstand ändern sich.' }, { t: 'Es entstehen neue Teilchen.', fb: 'Es bleiben dieselben Wasserteilchen.' }],
           ok: 'Fest: Die Teilchen schwingen auf ihren Plätzen. Flüssig: Sie gleiten aneinander vorbei. Gasförmig: Sie fliegen frei durch den Raum.' })
       },
@@ -2784,7 +2793,7 @@ const ALLCOURSE = [
           const s = XBILD(ctx, 'Zwei Bechergläser mit Wasser und Glasstab: in einem Salz, im anderen Sand', 170, 270), G = [[60, 'Salz', '#eef2fb'], [300, 'Sand', '#d9a86c']], gr = [];
           G.forEach(([x, n, f], j) => { xg(s, XBECHER(x, 214, 160, 180, 0.72, '#7fb0ff') + `<path d="M${x + 112} 196L${x + 70} 386" stroke="#d6e6ff" stroke-opacity=".8" stroke-width="5" stroke-linecap="round"/><text x="${x + 80}" y="428" font-size="14" fill="#aeb8d0" text-anchor="middle">${n}</text>`);
             for (let i = 0; i < 26; i++) { const hx = x + 30 + (i * 29) % 100 + (i % 2) * 3, hy = 386 - (i % 4) * 5 - (i % 7 === 0 ? 3 : 0); const e = j ? sv('circle', { cx: 0, cy: 0, r: 3, fill: f }) : sv('rect', { x: -2.6, y: -2.6, width: 5.2, height: 5.2, fill: f }); s.append(e); gr.push({ e, j, hx, hy, a: i * 0.7, r: 14 + (i % 5) * 8, cx: x + 80 }); } });
-          xg(s, XL(260, 190, 'Glasstab', 190, 230, '', 1));
+          xg(s, XL(260, 190, 'Glasstab', 164, 230));
           let gone = false;
           const put = k => gr.forEach(g => { const sw = k < 0.35 ? k / 0.35 : g.j ? Math.max(0, 1 - (k - 0.35) / 0.5) : 1, w = g.a + k * 14,
               x = g.hx + (g.cx + g.r * Math.cos(w) - g.hx) * sw, y = g.hy + (320 + g.r * 0.5 * Math.sin(w) - g.hy) * sw, sc = g.j ? 1 : gone ? 0 : 1 - clamp((k - 0.2) / 0.4, 0, 1);
@@ -2807,7 +2816,7 @@ const ALLCOURSE = [
           xg(s, XBECHER(60, 214, 160, 180, 0.75, '#7fb0ff', 0.45) + XBECHER(300, 214, 160, 180, 0.75, '#7fb0ff', 0.45) + `<text x="140" y="428" font-size="14" fill="#aeb8d0" text-anchor="middle">Salzwasser</text><text x="380" y="428" font-size="14" fill="#aeb8d0" text-anchor="middle">Sand in Wasser</text>`);
           const r = RND(2); let k = ''; for (let i = 0; i < 34; i++) k += `<circle cx="${(316 + r() * 128).toFixed(1)}" cy="${(368 + r() * 20).toFixed(1)}" r="3.2" fill="#d9b27a"/>`; xg(s, k);
           const zoom = sv('g', { opacity: 0, style: 'transition:opacity .4s' }); s.append(zoom);
-          const lupe = (x, sand) => { const r2 = RND(sand ? 3 : 8); let m = `<circle cx="260" cy="236" r="62" fill="#101a3a" stroke="#c8ccd6" stroke-width="5"/><text x="260" y="316" font-size="12" fill="#aeb8d0" text-anchor="middle">stark vergrößert</text>`; if (sand) { m += `<circle cx="236" cy="258" r="22" fill="#d9b27a" stroke="#a07a48"/><circle cx="284" cy="262" r="18" fill="#cfa26a" stroke="#a07a48"/>`; for (let i = 0; i < 18; i++) m += `<circle cx="${(214 + r2() * 92).toFixed(0)}" cy="${(194 + r2() * 40).toFixed(0)}" r="3" fill="#7fb0ff"/>`; } else { for (let i = 0; i < 30; i++) { const a = r2() * 6.28, d = Math.sqrt(r2()) * 54; m += `<circle cx="${(260 + Math.cos(a) * d).toFixed(0)}" cy="${(236 + Math.sin(a) * d).toFixed(0)}" r="3" fill="${i % 6 ? '#7fb0ff' : '#eef2fb'}"/>`; } } zoom.innerHTML = m + `<path d="M${x} 290L${sand ? 306 : 214} ${sand ? 282 : 282}" stroke="#c8ccd6" stroke-dasharray="4 4"/>`; zoom.setAttribute('opacity', 1); };
+          const lupe = (x, sand) => { let m = `<circle cx="260" cy="236" r="62" fill="#46639b" stroke="#c8ccd6" stroke-width="5"/><text x="260" y="316" font-size="12" fill="#aeb8d0" text-anchor="middle">stark vergrößert</text>`; if (sand) m += `<circle cx="236" cy="258" r="22" fill="#d9b27a" stroke="#a07a48"/><circle cx="284" cy="262" r="18" fill="#cfa26a" stroke="#a07a48"/>`; zoom.innerHTML = m + `<path d="M${x} 290L${sand ? 306 : 214} ${sand ? 282 : 282}" stroke="#c8ccd6" stroke-dasharray="4 4"/>`; zoom.setAttribute('opacity', 1); };
           [[140, 'Überall klar und gleich: Die Salzteilchen sind zu klein, um sie zu sehen.', 0], [380, 'Unter der Lupe: Sandkörner und Wasser sind getrennt sichtbar.', 1]].forEach(([x, h, sd]) => { const g = sv('g', {}); xg(g, `<circle cx="${x}" cy="300" r="36" fill="rgba(255,255,255,.07)" stroke="#c8ccd6" stroke-width="5"/><path d="M${x + 25} ${325}l26 26" stroke="#2b2f3a" stroke-width="10" stroke-linecap="round"/>`); s.append(g); tap(g, () => { lupe(x, sd); ctx.cap(h); }, 'Lupe'); });
           return s;
         },
@@ -2992,19 +3001,18 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = XBILD(ctx, 'Destillationsapparatur: Rundkolben mit Ethanol-Wasser-Gemisch im Heizpilz, Thermometer, Liebigkühler, Vorlage', 30, 410);
           const KX = 120, KY = 290, KR = 44, ang = 20, c0 = Math.cos(ang * Math.PI / 180), s0 = Math.sin(ang * Math.PI / 180), RT = (x, y) => [128 + (x - 128) * c0 - (y - 172) * s0, 172 + (x - 128) * s0 + (y - 172) * c0].map(v => +v.toFixed(1));
-          const [ix, iy] = RT(350, 198), [ox, oy] = RT(180, 146), ex = 128 + 260 * c0, ey = 172 + 260 * s0, vx = ex + 10;
+          const [ix, iy] = RT(350, 198), [ox, oy] = RT(180, 146), ex = 128 + 260 * c0, ey = 172 + 260 * s0, vx = ex + 10, vl = xg(s, '');
           xg(s, XSTATIV(30) + XMUFFE(30, 220, 108) + XKLEMME(KX, 220, 16) + XSTATIV(494) + XLINKS(494, 246, 338) + XKLEMME(330, 246, 24)
             + `<path d="M64 394V318q0 -28 56 -30q56 2 56 30V394Z" fill="#5a3a2e" stroke="#2a1a14"/><path d="M72 320q48 -22 96 0" fill="none" stroke="#ff7a3c" stroke-width="3"/>`
-            + XRUND(KX, KY, KR, 150, 0.45, '#c39bff', 0.7, 'f3k') + `<rect x="${KX - 10}" y="142" width="20" height="10" rx="2" fill="#6a3a2e"/>`
+            + XRUND(KX, KY, KR, 150, 0.45, '#d4e4ff', 0.4, 'f3k') + `<rect x="${KX - 10}" y="142" width="20" height="10" rx="2" fill="#6a3a2e"/>`
             + `<g transform="rotate(${ang} 128 172)"><path d="M128 168h260v8h-260z" fill="url(#x-gl)" stroke="#d6e6ff" stroke-opacity=".7"/><rect x="170" y="160" width="190" height="24" rx="4" fill="#7fb0ff" opacity=".18" stroke="#d6e6ff" stroke-opacity=".7"/><path d="M180 160v-14M350 184v14" stroke="#d6e6ff" stroke-opacity=".7" stroke-width="5"/></g>`
             + `<path d="M${ix} ${iy}q-4 40 -30 70" stroke="#4a6aa8" stroke-width="5" fill="none"/><path d="M${ox} ${oy}q-6 -30 30 -46" stroke="#4a6aa8" stroke-width="5" fill="none"/><path d="M${ex - 4} ${ey - 2}l14 10v26" fill="none" stroke="#d6e6ff" stroke-opacity=".8" stroke-width="5"/>`
-            + XERLEN(vx, 316, 78, 70, 0.12, '#c39bff')
             + XL(150, 52, 'Thermometer', 126, 80, '', 1) + XL(250, 112, 'Liebigkühler', 250, 214, 'Kühlwasser im Gegenstrom', 1) + XL(186, 330, 'Rundkolben', 160, 300, 'Ethanol und Wasser', 1) + XL(300, 372, 'Vorlage', vx - 20, 376, '', 1) + XL(12, 424, 'Heizpilz', 70, 382, '', 1)
             + `<text x="480" y="56" font-size="13" fill="#dfe6f5" text-anchor="end">Ethanol 78 °C</text><text x="480" y="74" font-size="13" fill="#aeb8d0" text-anchor="end">Wasser 100 °C</text>`);
-          const th = xg(s, ''), dz = xg(s, ''); let T = 60;
-          const drop = sv('circle', { cx: vx, cy: ey + 26, r: 3, fill: '#c39bff' }); s.append(drop);
+          const th = xg(s, ''), dz = xg(s, ''); let T = 60, menge = 0;
+          const drop = sv('circle', { cx: vx, cy: ey + 26, r: 3, fill: '#d4e4ff' }); s.append(drop);
           let t = 0; ctx.add({ tick(dt) { t = (t + dt) % 1.2; drop.setAttribute('cy', (ey + 26 + (REDUCED ? 0.5 : t) * 30).toFixed(1)); drop.setAttribute('opacity', T >= 78 && t < 1 ? 1 : 0); } });
-          const set = v => { T = v; th.innerHTML = XTHERMO(KX, 60, 186, 0, 100, v) + `<text x="${KX + 34}" y="${130}" font-size="15" font-weight="700" fill="#ff8a80">${v} °C</text>`; dz.innerHTML = v >= 78 && !REDUCED ? `<path d="M${KX} 248V178l26 10" stroke="#fff" stroke-opacity=".12" stroke-width="10" fill="none"/>` : ''; ctx.cap(v < 78 ? 'Noch tropft nichts.' : v < 100 ? 'Vor allem Ethanol verdampft und tropft.' : 'Jetzt verdampft auch das Wasser.'); };
+          const set = v => { T = v; menge = v < 78 ? 0 : Math.max(menge, 0.08 + (v - 78) * 0.008); vl.innerHTML = XERLEN(vx, 316, 78, 70, menge, '#d4e4ff', 0.5); th.innerHTML = XTHERMO(KX, 60, 186, 0, 100, v) + `<text x="${KX + 34}" y="${130}" font-size="15" font-weight="700" fill="#ff8a80">${v} °C</text>`; dz.innerHTML = v >= 78 && !REDUCED ? `<path d="M${KX} 248V178l26 10" stroke="#fff" stroke-opacity=".12" stroke-width="10" fill="none"/>` : ''; ctx.cap(v < 78 ? 'Noch tropft nichts.' : v < 100 ? 'Vor allem Ethanol verdampft und tropft.' : 'Jetzt verdampft auch das Wasser.'); };
           slider(ctx, { label: 'Temperatur im Kolben', min: 40, max: 100, step: 2, value: 60, fmt: v => v + ' °C', on: set }); set(60); ctx.cap('');
           return s;
         },
@@ -3078,7 +3086,7 @@ const ALLCOURSE = [
       },
       {
         id: 'gn2', pts: 2, erst: 4,
-        q: 'Klares Kalkwasser wird mit verschiedenen Gasen durchperlt. Welches Gas ist in ausgeatmeter Luft besonders viel enthalten?',
+        q: 'Klares Kalkwasser wird mit verschiedenen Gasen durchperlt. Welches Gas in der ausgeatmeten Luft trübt das Kalkwasser?',
         how: 'Leite jedes Gas in sein Glas und vergleiche.',
         scene: ctx => GASREIHE(ctx, 1),
         ui: Task.mc({ opts: [{ t: 'Kohlenstoffdioxid', ok: 1 }, { t: 'Sauerstoff', fb: 'Mit Sauerstoff blieb das Kalkwasser klar.' }, { t: 'Stickstoff', fb: 'Mit Stickstoff blieb das Kalkwasser klar.' }],
@@ -3116,7 +3124,7 @@ const ALLCOURSE = [
       },
       {
         id: 'g5', pts: 2, erst: 3,
-        q: 'In drei Standzylindern ist dasselbe unbekannte Gas. Welches ist es?',
+        q: 'Ein unbekanntes Gas wird mit drei Proben untersucht. Welches Gas ist es?',
         how: 'Führe alle drei Proben durch.',
         scene: ctx => {
           const s = XBILD(ctx, 'Drei Reagenzgläser mit einem unbekannten Gas für Glimmspanprobe, Kalkwasserprobe und Knallgasprobe', 120, 320);
@@ -3141,8 +3149,8 @@ const ALLCOURSE = [
         scene: ctx => {
           const s = board(ctx, 420, 230, 'Flasche mit Luftteilchen: Stickstoff- und Sauerstoffmoleküle');
           s.append(sv('path', { d: 'M110 14h44v22c0 10 64 14 64 46v124a10 10 0 0 1 -10 10h-152a10 10 0 0 1 -10 -10v-124c0-32 64-36 64-46z', fill: '#101a3a', stroke: '#d4dcf0', 'stroke-width': 2 }));
-          const O = [3, 8, 12, 17], ms = [], seen = new Set(), rd = tx(s, 330, 150, 'Sauerstoff gefunden: 0', 'dim sm');
-          for (let i = 0; i < 20; i++) { const k = O.includes(i) ? 'O2' : 'N2', x = 62 + (i % 5) * 36 + (Math.floor(i / 5) % 2) * 14, y = 100 + Math.floor(i / 5) * 28; const g = mol(s, x, y, k, 7, { lab: false }); g.setAttribute('transform', `rotate(${(i * 47) % 180} ${x} ${y})`); const w = sv('g', {}); w.append(g); s.append(w); ms.push(w);
+          const O = [3, 8, 12, 17], PL = [[131, 35], [69, 76], [147, 73], [107, 65], [191, 77], [93, 101], [125, 96], [154, 115], [187, 113], [65, 126], [116, 125], [194, 148], [66, 164], [97, 151], [134, 153], [168, 170], [75, 193], [140, 192], [107, 190], [192, 192]], ms = [], seen = new Set(), rd = tx(s, 330, 150, 'Sauerstoff gefunden: 0', 'dim sm');
+          for (let i = 0; i < 20; i++) { const k = O.includes(i) ? 'O2' : 'N2', [x, y] = PL[i]; const g = mol(s, x, y, k, 7, { lab: false }); g.setAttribute('transform', `rotate(${(i * 47) % 180} ${x} ${y})`); const w = sv('g', {}); w.append(g); s.append(w); ms.push(w);
             tap(w, () => { ctx.cap(k === 'O2' ? 'Sauerstoff O₂' : 'Stickstoff N₂'); if (k === 'O2' && !seen.has(i)) { seen.add(i); w.firstChild.querySelectorAll('circle').forEach(c => c.setAttribute('stroke', '#ffc52e')); rd.textContent = `Sauerstoff gefunden: ${seen.size}`; } }, k === 'O2' ? 'Sauerstoffmolekül' : 'Stickstoffmolekül'); }
           wob(ctx, ms, 2.2, 1.6);
           mol(s, 300, 40, 'N2', 7, { lab: false }); tx(s, 322, 44, 'Stickstoff N₂', 'sm', 'start'); mol(s, 300, 66, 'O2', 7, { lab: false }); tx(s, 322, 70, 'Sauerstoff O₂', 'sm', 'start');
@@ -4552,7 +4560,7 @@ function heroAnim(host) {
 
 /* Gasproben im Vergleich: drei bekannte Gase und ein unbekanntes. art 0 Glimmspan, 1 Kalkwasser, 2 Flamme */
 function GASREIHE(ctx, art) {
-  const G = [['Sauerstoff', 'Stickstoff', 'Kohlenstoffdioxid', 'Gas X'], ['Sauerstoff', 'Stickstoff', 'Kohlenstoffdioxid', 'Atemluft'], ['Sauerstoff', 'Kohlenstoffdioxid', 'Wasserstoff', 'Gas X']][art], pos = [[1, 0, 0, 1], [0, 0, 1, 1], [0, 0, 1, 1]][art];
+  const G = [['Sauerstoff', 'Stickstoff', 'Kohlenstoffdioxid', 'Gas X'], ['Sauerstoff', 'Stickstoff', 'Kohlenstoffdioxid', 'ausgeatmete Luft'], ['Sauerstoff', 'Kohlenstoffdioxid', 'Wasserstoff', 'Gas X']][art], pos = [[1, 0, 0, 1], [0, 0, 1, 1], [0, 0, 1, 1]][art];
   const s = XBILD(ctx, 'Vier Gefäße mit Gasen, die nacheinander geprüft werden: ' + G.join(', '), 90, 350), d = xg(s, ''), P = PROT(ctx, 'Beobachtung'), A = [0, 0, 0, 0];
   const E = [['Der Span flammt auf.', 'Der Span erlischt.'], ['trüb', 'klar'], ['Es ploppt.', '']][art];
   const zeig = () => { d.innerHTML = (art === 1 ? XRGST(66, 4, 129) : '') + G.map((n, i) => { const x = 66 + i * 129, a = A[i], p = pos[i]; let g = '';

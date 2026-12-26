@@ -1905,7 +1905,7 @@ function grc(svg, key, typ, stops, at = {}) {
   if (!svg.querySelector('#' + id)) { const g = sv(typ === 'r' ? 'radialGradient' : 'linearGradient', Object.assign({ id }, at)); stops.forEach(([o, c]) => g.append(sv('stop', { offset: o, 'stop-color': c }))); svg.insertBefore(sv('defs', {}, g), svg.firstChild); }
   return `url(#${id})`;
 }
-/* Himmelskörper mit Tag- und Nachtseite; a = Richtung zum Licht in Grad (0 = von links) */
+/* Himmelskörper mit Tag- und Nachtseite; a = Richtung zum Licht in Grad (0 = von links, null = ohne Nachtseite) */
 function koerper(svg, x, y, r, art, a = 0) {
   const g = sv('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
   if (art === 'saturn') g.append(sv('path', { d: `M${-r * 2.1} 0A${r * 2.1} ${r * 0.55} 0 0 1 ${r * 2.1} 0`, style: 'fill:none;stroke:#cdb985;stroke-width:' + Math.max(1, r * 0.32) + ';opacity:.75' }));
@@ -1914,7 +1914,7 @@ function koerper(svg, x, y, r, art, a = 0) {
   if (art === 'mars' && r > 3) g.append(sv('ellipse', { cx: 0, cy: -r * 0.82, rx: r * 0.38, ry: r * 0.14, style: 'fill:#fff;opacity:.85' }));
   if ((art === 'mond' || art === 'merkur') && r > 4) [[-0.3, -0.25, 0.18], [0.25, 0.1, 0.13], [-0.1, 0.4, 0.1], [0.35, -0.4, 0.08]].forEach(([u, v, s]) => g.append(sv('circle', { cx: u * r, cy: v * r, r: s * r, style: 'fill:rgba(60,60,55,.35)' })));
   if (art === 'jupiter' && r > 6) g.append(sv('ellipse', { cx: r * 0.3, cy: r * 0.28, rx: r * 0.2, ry: r * 0.11, style: 'fill:#c0583a;opacity:.85' }));
-  if (art !== 'sonne') g.append(sv('circle', { r: r + 0.2, style: `fill:${gr(svg, 'schatten')}`, transform: `rotate(${a + 180})` }));
+  if (art !== 'sonne' && a !== null) g.append(sv('circle', { r: r + 0.2, style: `fill:${gr(svg, 'schatten')}`, transform: `rotate(${a + 180})` }));
   if (art === 'saturn') g.append(sv('path', { d: `M${-r * 2.1} 0A${r * 2.1} ${r * 0.55} 0 0 0 ${r * 2.1} 0`, style: 'fill:none;stroke:#e6d3a0;stroke-width:' + Math.max(1, r * 0.32) + ';opacity:.9' }));
   return g;
 }
@@ -2023,13 +2023,14 @@ class Nordhimmel {
       C.l.forEach(([a, b]) => g.append(fl(`M${P[a][0].toFixed(1)} ${P[a][1].toFixed(1)}L${P[b][0].toFixed(1)} ${P[b][1].toFixed(1)}`, '#6f82bd', 1, 'opacity:.7')));
       C.s.forEach((s, i) => { const f = 0.85 + 0.15 * Math.sin(this.tw * 3 + i * 1.7 + s[0]); g.append(leucht(this.svg, P[i][0], P[i][1], magR(s[2]) * f * (k === 'klein' && i === 0 ? 1.3 : 1), s[3] || '#dfe9ff')); });
       const cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length;
-      if (k !== 'klein' || this.o.klein) g.append(sv('text', { x: cx.toFixed(1), y: (k !== 'wagen' ? cy - 16 : cy + 26 > 160 ? Math.min(...P.map(p => p[1])) - 10 : cy + 26).toFixed(1), class: 't1', 'text-anchor': 'middle', style: 'fill:#a9bbf0;paint-order:stroke;stroke:#050a1c;stroke-width:3px', text: C.n }));
+      const re = this.linie && k === 'wagen' && cy > 105; /* mit Hilfslinie steht der Name rechts neben dem Wagen, sonst verdeckt er die Marken */
+      if (k !== 'klein' || this.o.klein) g.append(sv('text', { x: (re ? Math.max(...P.map(p => p[0])) + 10 : cx).toFixed(1), y: (re ? cy : k !== 'wagen' ? cy - 16 : cy + 26 > 160 || this.linie && cy < 70 ? Math.min(...P.map(p => p[1])) - 10 : cy + 26).toFixed(1), class: 't1', 'text-anchor': re ? 'start' : 'middle', style: 'fill:#a9bbf0;paint-order:stroke;stroke:#050a1c;stroke-width:3px', text: C.n }));
     });
-    const pol = this.xy(2.53, 89.26, t); g.append(sv('text', { x: (pol[0] + 9).toFixed(1), y: (pol[1] - 7).toFixed(1), class: 't1', style: `fill:${AC.sun};paint-order:stroke;stroke:#050a1c;stroke-width:3px`, text: 'Polarstern' }));
+    const pol = this.xy(2.53, 89.26, t), li = this.linie && t > 24.1; g.append(sv('text', { x: (pol[0] + (!li ? 9 : t < 27.5 ? 3 : -9)).toFixed(1), y: (pol[1] + (li && t < 27.5 ? 21 : -7)).toFixed(1), class: 't1', 'text-anchor': li ? 'end' : 'start', style: `fill:${AC.sun};paint-order:stroke;stroke:#050a1c;stroke-width:3px`, text: 'Polarstern' }));
     if (this.linie) {
       const a = this.xy(11.03, 56.38, t), b = this.xy(11.06, 61.75, t), dx = b[0] - a[0], dy = b[1] - a[1];
-      g.append(fl(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${(a[0] + 5.6 * dx).toFixed(1)} ${(a[1] + 5.6 * dy).toFixed(1)}`, AC.gruen, 1.6, 'stroke-dasharray:5 4'));
-      for (let k = 1; k <= 5; k++) g.append(dot(a[0] + dx * (k + 0.06), a[1] + dy * (k + 0.06), 2.2, AC.gruen), sv('text', { x: (a[0] + dx * (k + 0.06) + 6).toFixed(1), y: (a[1] + dy * (k + 0.06) + 4).toFixed(1), class: 't1', style: `fill:${AC.gruen};font-size:9px`, text: String(k) }));
+      g.append(fl(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${(a[0] + 6.2 * dx).toFixed(1)} ${(a[1] + 6.2 * dy).toFixed(1)}`, AC.gruen, 1.6, 'stroke-dasharray:5 4'));
+      for (let k = 1; k <= 5; k++) g.append(dot(a[0] + dx * (k + 1), a[1] + dy * (k + 1), 2.2, AC.gruen), sv('text', { x: (a[0] + dx * (k + 1) + 6).toFixed(1), y: (a[1] + dy * (k + 1) + 4).toFixed(1), class: 't1', style: `fill:${AC.gruen};font-size:9px`, text: String(k) }));
     }
     this.lz.textContent = uhr(t); this.lw.textContent = Math.round((t - 18) * 15) + '°';
   }
@@ -2168,7 +2169,7 @@ class Stellung {
     g.append(fl(`M${E[0].toFixed(1)} ${E[1].toFixed(1)}L${(E[0] + vx / L * 130).toFixed(1)} ${(E[1] + vy / L * 130).toFixed(1)}`, AC.ink, 1, 'stroke-dasharray:4 3;opacity:.7'));
     g.append(koerper(svg, E[0], E[1], 7.5, 'erde', Math.atan2(sy, sx) / RAD), koerper(svg, P[0], P[1], inner ? 6 : 5.5, inner ? 'venus' : 'mars', Math.atan2(cy - P[1], cx - P[0]) / RAD));
     g.append(tlab(E[0], E[1] + 21, 'Erde', 't1'), tlab(P[0], P[1] - 11, inner ? 'Venus' : 'Mars', 't1'));
-    const eps = Math.acos(clamp((sx * vx + sy * vy) / (sl * L), -1, 1)) / RAD, ost = (sx * vy - sy * vx) > 0;
+    const eps = Math.acos(clamp((sx * vx + sy * vy) / (sl * L), -1, 1)) / RAD, ost = (sx * vy - sy * vx) * (inner ? -1 : 1) > 0; /* Mars: um Mitternacht im Osten; Venus: östlich der Sonne, also am Abendhimmel */
     let msg, c;
     if (!inner) {
       if (eps > 164) { msg = 'Opposition: die ganze Nacht zu sehen'; c = AC.gruen; this.seen.opp = 1; }
@@ -2266,7 +2267,7 @@ class Hell {
     L.forEach(([n, m, k], i) => {
       const e = this.w * this.w * (3 - 2 * this.w), sx = 46 + i * 64, x = sx + (this.X(m) - sx) * e, y = 80 + ([62, 106, 62, 106, 62, 106][i] - 80) * e;
       if (k === 'sonne') g.append(sonne(svg, x, y, 13, 1.7));
-      else if (k === 'mond') g.append(koerper(svg, x, y, 12, 'mond', 180));
+      else if (k === 'mond') g.append(koerper(svg, x, y, 12, 'mond', null));
       else if (k === 'venus') g.append(leucht(svg, x, y, 4.2, '#fff6d8'));
       else if (k === 's') g.append(leucht(svg, x, y, 3.4 + 0.4 * Math.sin(this.t * 6), '#cfe0ff'));
       else if (k === 'p') g.append(leucht(svg, x, y, 2.2, '#fff4d0'));
@@ -2284,7 +2285,7 @@ class Hell {
 function mondphase(g, x, y, r, psi) {
   g.append(sv('circle', { cx: x, cy: y, r, style: 'fill:#1c2238' }));
   const k = Math.cos(psi * RAD), wax = Math.sin(psi * RAD) >= 0, s = wax ? 1 : 0;
-  g.append(sv('path', { d: `M${x} ${y - r}A${r} ${r} 0 0 ${s} ${x} ${y + r}A${(r * Math.abs(k)).toFixed(2)} ${r} 0 0 ${k > 0 ? s : 1 - s} ${x} ${y - r}Z`, style: 'fill:#e8e6dc' }));
+  g.append(sv('path', { d: `M${x} ${y - r}A${r} ${r} 0 0 ${s} ${x} ${y + r}A${(r * Math.abs(k)).toFixed(2)} ${r} 0 0 ${k > 0 ? 1 - s : s} ${x} ${y - r}Z`, style: 'fill:#e8e6dc' }));
 }
 class Monat {
   constructor(host, o = {}) {
@@ -2491,7 +2492,7 @@ class Planeten {
     this.t += dt; const g = this.g, svg = this.svg;
     if (this.m === 'gr') {
       if (this.last === 'gr' + this.rv) return; this.last = 'gr' + this.rv; g.innerHTML = '';
-      g.append(sv('circle', { cx: -236, cy: 122, r: 270, style: `fill:${gr(svg, 'sunrim')}` }), sv('circle', { cx: -236, cy: 122, r: 262, style: `fill:${gr(svg, 'sun')}` }));
+      g.append(sv('circle', { cx: -345, cy: 122, r: 379, style: `fill:${gr(svg, 'sunrim')}` }), sv('circle', { cx: -345, cy: 122, r: 371, style: `fill:${gr(svg, 'sun')}` }));
       const k = 3.4, xl = []; let x = 34;
       PLN.forEach(([n, r, a, art], i) => {
         const rr = Math.max(1.6, r * k); x += rr + (n === 'Saturn' ? 22 : 6); xl.push([x - rr, x + rr]);
@@ -2542,7 +2543,7 @@ class Komet {
   tick(dt) {
     if (this.o.hand) this.M += clamp(this.zt - this.M, -dt * 3, dt * 3); else this.M += dt * 0.42; const g = this.g, svg = this.svg, { a, b, e, S } = this; g.innerHTML = '';
     let E = this.M; for (let i = 0; i < 12; i++) E -= (E - e * Math.sin(E) - this.M) / (1 - e * Math.cos(E));
-    const px = S[0] + a * e + a * Math.cos(E), py = S[1] - b * Math.sin(E);
+    const px = S[0] + a * e - a * Math.cos(E), py = S[1] + b * Math.sin(E); /* E = 0: sonnennächster Punkt */
     const rx = px - S[0], ry = py - S[1], r = Math.hypot(rx, ry), rAE = r / this.k, L = Math.min(70, 60 / Math.max(rAE, 0.8));
     if (rAE < 6) { const ux = rx / r, uy = ry / r; g.append(sv('path', { d: `M${px.toFixed(1)} ${py.toFixed(1)}L${(px + ux * L - uy * L * 0.18).toFixed(1)} ${(py + uy * L + ux * L * 0.18).toFixed(1)}L${(px + ux * L + uy * L * 0.18).toFixed(1)} ${(py + uy * L - ux * L * 0.18).toFixed(1)}Z`, style: 'fill:#bfe2ff;opacity:.35' }), fl(`M${px.toFixed(1)} ${py.toFixed(1)}L${(px + ux * L * 1.2).toFixed(1)} ${(py + uy * L * 1.2).toFixed(1)}`, '#e6f3ff', 1.4, 'opacity:.6')); }
     g.append(leucht(svg, px, py, 2.4, '#e6f3ff'));
@@ -2567,7 +2568,7 @@ class Trichter {
     for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; let d = ''; for (let r = 1; r <= 10; r += 0.25) d += (d ? 'L' : 'M') + (cx + Rx(r) * Math.cos(a)).toFixed(1) + ' ' + (Yd(r) + Rx(r) * 0.22 * Math.sin(a)).toFixed(1); this.st.append(fl(d, '#3a4a78', 0.9)); }
     this.st.append(koerper(svg, cx, Yd(1) + 4, 10, 'erde', 90), tlab(cx, 34, 'Schwerefeld als Trichter', 't1'));
     /* Diagramm */
-    this.D = diagramm(this.st, 252, 38, 172, 150, { x0: 1, x1: 10, y0: -65, y1: 5, xt: [1, 4, 7, 10], yt: [-60, -40, -20, 0], yl: 'Energie je kg in MJ', xl: 'Abstand in Erdradien' });
+    this.D = diagramm(this.st, 252, 38, 172, 150, { x0: 1, x1: 10, y0: -65, y1: 45, xt: [1, 4, 7, 10], yt: [-60, -40, -20, 0, 20, 40], yl: 'Energie je kg in MJ', xl: 'Abstand in Erdradien' });
     let d = ''; for (let r = 1; r <= 10.001; r += 0.05) d += (d ? 'L' : 'M') + this.D.X(r).toFixed(1) + ' ' + this.D.Y(-62.5 / r).toFixed(1);
     this.st.append(fl(d, AC.vio, 2.4));
     this.lv = lcd(this.st, 14, 210, 100, 'GESCHWINDIGKEIT', ''); this.lr = lcd(this.st, 120, 210, 100, 'ABSTAND', '');
@@ -2586,8 +2587,8 @@ class Trichter {
       else { const q = this.ph < 1 ? Math.sin(this.ph * Math.PI / 2) : Math.cos((this.ph - 1) * Math.PI / 2); this.r = 1 + (rmax - 1) * Math.max(0, q); if (this.ph >= 2) { this.seen.fall = 1; this.ph = -1; this.last = 'fall'; this.r = 1; } }
     }
     const r = Math.min(this.r, 10.4), vNow = Math.sqrt(Math.max(0, 2 * (E + 62.5 / r)));
-    g.append(fl(`M252 ${D.Y(Math.min(E, 4)).toFixed(1)}H424`, esc ? AC.gruen : AC.sun, 1.6, 'stroke-dasharray:6 4'), tlab(420, D.Y(Math.min(E, 4)) + 14, `Gesamtenergie ${de(E, 1)} MJ`, 't1', 'end'));
-    if (r <= 10) { const x = D.X(r), y = D.Y(-62.5 / r), ye = D.Y(Math.min(E, 4)); g.append(fl(`M${x.toFixed(1)} ${y.toFixed(1)}V${ye.toFixed(1)}`, AC.rot, 3), dot(x, y, 4, '#f4f7ff')); }
+    g.append(fl(`M252 ${D.Y(E).toFixed(1)}H424`, esc ? AC.gruen : AC.sun, 1.6, 'stroke-dasharray:6 4'), tlab(420, E < -14 || E > 30 ? D.Y(E) + 14 : D.Y(Math.max(E, -4)) - 6, `Gesamtenergie ${de(E, 1)} MJ`, 't1', 'end'));
+    if (r <= 10) { const x = D.X(r), y = D.Y(-62.5 / r), ye = D.Y(E); g.append(fl(`M${x.toFixed(1)} ${y.toFixed(1)}V${ye.toFixed(1)}`, AC.rot, 3), dot(x, y, 4, '#f4f7ff')); }
     /* Rakete im Trichter */
     if (r <= 10) {
       const x = this.cx + this.Rx(r) * 0.98, y = this.Yd(r), ang = Math.atan2(this.Yd(r + 0.2) - this.Yd(r), this.Rx(r + 0.2) - this.Rx(r)) / RAD;
@@ -2857,7 +2858,7 @@ class Sturm {
 }
 
 /* ---------- Spektroskop: Sonnenspektrum mit Fraunhoferlinien, Intensitätsverlauf, Laborspektrum ---------- */
-const FRAUN = [[434, 'Hγ', 'H'], [486, 'Hβ', 'H'], [517, 'Mg', 'Mg'], [527, 'Fe', 'Fe'], [589, 'Na', 'Na'], [656, 'Hα', 'H']];
+const FRAUN = [[410, 'Hδ', 'H'], [434, 'Hγ', 'H'], [486, 'Hβ', 'H'], [517, 'Mg', 'Mg'], [527, 'Fe', 'Fe'], [589, 'Na', 'Na'], [656, 'Hα', 'H']];
 class Spektrum {
   constructor(host, o = {}) {
     this.o = o; this.seen = {}; this.lab = o.lab || ''; this.last = null;
@@ -2866,8 +2867,10 @@ class Spektrum {
     /* Apparat: Fernrohr – Spalt – Linse – Gitter – Schirm */
     const y = 30; this.st.append(sonne(svg, 26, y, 9, 1.8), fl(`M36 ${y}H96`, AC.sun, 2, 'opacity:.7'), sv('rect', { x: 96, y: y - 12, width: 6, height: 24, style: `fill:${gr(svg, 'metall')}` }), fl(`M99 ${y - 2}v4`, '#fff', 1.4), tlab(99, y + 24, 'Spalt', 't1'));
     this.st.append(sv('ellipse', { cx: 150, cy: y, rx: 4, ry: 13, style: `fill:${gr(svg, 'glas')};stroke:#9fb2e8` }), tlab(150, y + 24, 'Linse', 't1'), sv('rect', { x: 196, y: y - 14, width: 5, height: 28, style: 'fill:#8f7fd0' }), tlab(198, y + 24, 'Gitter', 't1'));
-    for (let l = 400; l <= 700; l += 20) { const a = (l - 550) / 300 * 0.5; this.st.append(fl(`M201 ${y}L${(201 + 110 * Math.cos(a)).toFixed(1)} ${(y + 110 * Math.sin(a) * 0.25).toFixed(1)}`, wlCol(l), 1.2, 'opacity:.7')); }
-    this.st.append(fl(`M102 ${y}H196`, '#fff6d0', 2, 'opacity:.7'), sv('rect', { x: 310, y: y - 18, width: 6, height: 36, style: 'fill:#eef1f8' }), tlab(313, y + 30, 'Schirm', 't1'));
+    /* 1. Ordnung: alle Farben auf derselben Seite, Rot am weitesten außen; geradeaus das unzerlegte Licht */
+    for (let l = 400; l <= 700; l += 20) this.st.append(fl(`M201 ${y}L310 ${(y + l * 0.036).toFixed(1)}`, wlCol(l), 1.2, 'opacity:.7'));
+    this.st.append(fl(`M201 ${y}H310`, '#fff6d0', 2, 'opacity:.7'));
+    this.st.append(fl(`M102 ${y}H196`, '#fff6d0', 2, 'opacity:.7'), sv('rect', { x: 310, y: y - 10, width: 6, height: 42, style: 'fill:#eef1f8' }), tlab(322, y + 14, 'Schirm', 't1', 'start'));
     const X = this.X = l => 30 + (l - 400) / 300 * 380;
     this.st.append(sv('text', { x: 410, y: 72, class: 't1', 'text-anchor': 'end', style: 'font-size:10.5px', text: 'Sonnenlicht' }), sv('rect', { x: 30, y: 76, width: 380, height: 34, rx: 3, style: `fill:url(#${svg.id0}rb)` }));
     FRAUN.forEach(([l, n]) => this.st.append(sv('rect', { x: (X(l) - 1.6).toFixed(1), y: 76, width: n === 'Hα' || n === 'Na' ? 3.4 : 2.4, height: 34, style: 'fill:#05070f' })));
@@ -2885,7 +2888,6 @@ class Spektrum {
     g.append(sv('text', { x: 30, y: 202, class: 't1', style: 'font-size:10.5px', text: this.lab ? (this.lab === 'H' ? 'Wasserstoff im Labor' : 'Natrium im Labor') : 'Labor: ein Gas wählen' }));
     if (this.o.namen) FRAUN.forEach(([l, n]) => g.append(sv('text', { x: X(l), y: 74, class: 't1', 'text-anchor': 'middle', style: 'font-size:9.5px;fill:#c8d2ea', text: n })));
     if (this.lab) FRAUN.filter(f => f[2] === this.lab).forEach(([l]) => g.append(sv('rect', { x: (X(l) - 1.6).toFixed(1), y: 206, width: 3.2, height: 30, style: `fill:${wlCol(l)};filter:url(#${this.svg.id0}g)` }), fl(`M${X(l).toFixed(1)} 110V206`, '#ffffff', 0.8, 'stroke-dasharray:2 3;opacity:.6')));
-    if (this.lab === 'H') g.append(sv('rect', { x: X(410) - 1, y: 206, width: 2, height: 30, style: `fill:${wlCol(410)}` }));
   }
   fill() { this.all = 1; }
   destroy() { this.svg.remove(); }
@@ -3116,7 +3118,7 @@ class HRD {
         const M = Math.pow(10, -0.3 + r() * 1.6), T = 5800 * Math.pow(M, 0.55), L = Math.pow(M, 3.5), a = r(), b = r(), c = r();
         if (M <= Mto) g.append(sv('circle', { cx: X(T * (0.96 + a * 0.08)).toFixed(1), cy: Y(L * (0.8 + b * 0.4)).toFixed(1), r: 2.2, style: `fill:${bbCol(T)}` }));
         else if (M <= Mto * 1.25) g.append(sv('circle', { cx: X(3600 + a * 1500).toFixed(1), cy: Y(L * (1.5 + b)).toFixed(1), r: 3.4, style: `fill:${bbCol(4000)}` }));
-        else if (c < 0.3) g.append(sv('circle', { cx: X(9000 + a * 15000).toFixed(1), cy: Y(Math.pow(10, -3 + b * 1.2)).toFixed(1), r: 1.8, style: 'fill:#cfe0ff' }));
+        else if (M <= 8 && c < 0.3) g.append(sv('circle', { cx: X(9000 + a * 15000).toFixed(1), cy: Y(Math.pow(10, -3 + b * 1.2)).toFixed(1), r: 1.8, style: 'fill:#cfe0ff' }));
       }
       g.append(fl(`M60 ${Y(Math.pow(Mto, 3.5)).toFixed(1)}H410`, AC.gruen, 1.2, 'stroke-dasharray:4 4'), sv('text', { x: 404, y: Y(Math.pow(Mto, 3.5)) - 6, class: 't1', 'text-anchor': 'end', style: 'paint-order:stroke;stroke:#081130;stroke-width:3px', text: this.auf ? `Abknickpunkt: ${de(Mto, 1)} Sonnenmassen` : '' }));
     }
@@ -3138,7 +3140,7 @@ function stadium(svg, g, k, x, y, t, gross) {
 class Kreislauf {
   constructor(host, o = {}) {
     this.o = o; this.seen = {}; this.M = o.M || 1; this.t = 0; this.rv = !o.verdeckt;
-    const W = 440, H = 260, svg = this.svg = stage(host, W, H, 'Der Kreislauf der Materie: Gaswolke, Protostern, Hauptreihenstern, Riese, Ende des Sterns, angereichertes Gas für neue Sterne'); panel(svg, W, H);
+    const W = 440, H = 260, svg = this.svg = stage(host, W, H, 'Der Kreislauf der Materie: Gaswolke, Protostern, Hauptreihenstern, Riese, dann Planetarischer Nebel oder Supernova; von dort gelangt angereichertes Gas in neue Gaswolken, übrig bleibt der Rest des Sterns'); panel(svg, W, H);
     this.st = sv('g'); this.g = sv('g'); svg.append(this.st, this.g); himmel(this.st, 10, 10, 420, 240, 80, 53);
     if (!o.fix) wahl(host, '', [1, 20], this.M, v => v === 1 ? 'wie die Sonne' : '20 Sonnenmassen', v => { this.M = v; this.seen['m' + v] = 1; });
     this.tick(0);
@@ -3150,12 +3152,14 @@ class Kreislauf {
     const cx = 220, cy = 132, n = 6, cur = Math.floor(this.t / 1.8) % n;
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + i * TAU / n, b = a + TAU / n, x = cx + 150 * Math.cos(a), y = cy + 80 * Math.sin(a), x2 = cx + 150 * Math.cos(b), y2 = cy + 80 * Math.sin(b);
-      g.append(fl(`M${(x + (x2 - x) * 0.25).toFixed(1)} ${(y + (y2 - y) * 0.25).toFixed(1)}L${(x + (x2 - x) * 0.75).toFixed(1)} ${(y + (y2 - y) * 0.75).toFixed(1)}`, i === n - 1 ? AC.gruen : '#5d6fa6', 1.6, i === n - 1 ? 'stroke-dasharray:4 3' : ''));
+      /* das Gas mit neuen Elementen kommt aus Nebel oder Supernova (i = 4), nicht vom Sternrest */
+      if (i === n - 1) g.append(fl('M113 150Q126 100 192 64', AC.gruen, 1.6, 'stroke-dasharray:4 3'), fl('M185 64.1L192 64L188.1 69.8', AC.gruen, 1.6));
+      else g.append(fl(`M${(x + (x2 - x) * 0.25).toFixed(1)} ${(y + (y2 - y) * 0.25).toFixed(1)}L${(x + (x2 - x) * 0.75).toFixed(1)} ${(y + (y2 - y) * 0.75).toFixed(1)}`, '#5d6fa6', 1.6));
       const s = sv('g', { style: `opacity:${i === cur ? 1 : 0.6}` }); stadium(svg, s, i, x, y, this.t, gross); g.append(s);
       if (i === cur) g.append(ring(x, y, 30, AC.sun, 1.4, 'opacity:.7'));
       if (this.rv) st[i].split('|').forEach((z, k) => g.append(sv('text', { x, y: y + (y > cy ? 36 : -36 - (st[i].includes('|') ? 13 : 0)) + k * 13, class: 't1', 'text-anchor': 'middle', style: 'paint-order:stroke;stroke:#0c1530;stroke-width:3px', text: z })));
     }
-    if (!this.rv) g.append(tlab(cx, cy + 4, 'Die Namen erscheinen nach der Antwort.', 't1'));
+    if (!this.rv) g.append(tlab(cx, cy - 6, 'Die Namen erscheinen', 't1'), tlab(cx, cy + 12, 'nach der Antwort.', 't1'));
     else g.append(tlab(cx, cy - 6, gross ? 'Lebensdauer: einige Mio. Jahre' : 'Lebensdauer: rund 10 Mrd. Jahre', 't1'), tlab(cx, cy + 12, 'Grün: Gas mit neuen Elementen', 't1'));
   }
   fill() { this.all = 1; this.reveal(); }
@@ -3180,7 +3184,7 @@ class Doppel {
     const front = Math.sin(ph) > 0, dA = leucht(svg, A[0], A[1], 6 + this.q * 1.6, '#cfe0ff'), dB = leucht(svg, B[0], B[1], 6, '#ffc98a');
     if (front) g.append(dB, dA); else g.append(dA, dB);
     g.append(tlab(A[0], A[1] - 18 - this.q * 2, 'A', 't2'), tlab(B[0], B[1] - 18, 'B', 't2'), tlab(cx, 236, 'Grünes Kreuz: Schwerpunkt', 't1'));
-    const vA = Math.cos(ph) / (1 + this.q) * 2, vB = -Math.cos(ph) * this.q / (1 + this.q) * 2, tt = (ph / TAU) % 2;
+    const vA = -Math.cos(ph) / (1 + this.q) * 2, vB = Math.cos(ph) * this.q / (1 + this.q) * 2, tt = (ph / TAU) % 2;
     this.kurve.push([tt, vA * 0.5, vB * 0.5]); if (this.kurve.length > 400) this.kurve.shift();
     let da = '', db = '', last = null; this.kurve.forEach(([x, a1, b1]) => { const jump = last != null && x < last; da += (da && !jump ? 'L' : 'M') + this.D.X(x).toFixed(1) + ' ' + this.D.Y(a1).toFixed(1); db += (db && !jump ? 'L' : 'M') + this.D.X(x).toFixed(1) + ' ' + this.D.Y(b1).toFixed(1); last = x; });
     g.append(fl(da, '#9fc4ff', 1.8), fl(db, '#ffb36b', 1.8), tlab(426, 218, 'blau: A · orange: B', 't1', 'end'));
@@ -3280,21 +3284,21 @@ class Fenster {
     this.tick(0);
   }
   fmt(v) { const l = Math.pow(10, v); return l < 1e-9 ? de(l * 1e12, 0) + ' pm' : l < 1e-6 ? de(l * 1e9, 0) + ' nm' : l < 1e-3 ? de(l * 1e6, 0) + ' µm' : l < 1 ? de(l * 1e3, 0) + ' mm' : de(l, 0) + ' m'; }
-  durch(u) { if (u < -6.6) return 0; if (u < -6.12) return 0.9; if (u < -5.3) return 0.35 * (1 + Math.sin(u * 9)) / 2; if (u < -3.3) return 0.08; if (u < -2) return 0.5 * (u + 3.3) / 1.3; return 0.95; }
-  hoehe(u) { if (this.durch(u) > 0.6) return 0; if (u < -9) return 45 + (u + 12) * 8; if (u < -7.5) return 70; if (u < -6.6) return 28; return 10; }
+  durch(u) { if (u < -6.53) return 0; if (u < -6.12) return 0.9; if (u < -5.3) return 0.35 * (1 + Math.sin(u * 9)) / 2; if (u < -3.3) return 0.08; if (u < -2) return 0.5 * (u + 3.3) / 1.3; return 0.95; }
+  hoehe(u) { if (this.durch(u) > 0.6) return 0; if (u < -9) return 45 + (u + 12) * 8; if (u < -7.5) return 70; if (u < -6.53) return 28; return 10; }
   tick(dt) {
     this.tw = (this.tw || 0) + dt; const key = this.u + '|' + Math.floor(this.tw * 8); if (key === this.last) return; this.last = key;
     const g = this.g, Y = this.Y; g.innerHTML = '';
     this.B.forEach(([n, u], i) => { const x = 58 + i * 32, h = this.hoehe(u), y1 = Y(h); g.append(fl(`M${x} 14V${y1}`, '#c8d2ea', 1, 'opacity:.22')); });
-    const u = this.u, h = this.hoehe(u), x = 58 + clamp((u + 11.5) / 11.2, 0, 1) * 192, c = u > -6.42 && u < -6.12 ? wlCol(Math.pow(10, u) * 1e9) : u < -6.42 ? '#d9b8ff' : '#ffb39a', y1 = Y(h);
+    const u = this.u, h = this.hoehe(u), teil = h > 0 && (u > -6.12 && u < -4.65 || u > -3.3), x = 58 + clamp((u + 11.5) / 11.2, 0, 1) * 192, c = u > -6.42 && u < -6.12 ? wlCol(Math.pow(10, u) * 1e9) : u < -6.42 ? '#d9b8ff' : '#ffb39a', y1 = Y(h);
     const L = clamp(6 + (u + 12) * 1.6, 4, 26), ph = this.tw * 30; let d = '';
     for (let yy = 14; yy <= y1; yy += 1) d += (d ? 'L' : 'M') + (x + 5 * Math.sin((yy - ph) / L * TAU)).toFixed(1) + ' ' + yy;
     g.append(fl(d, c, 2.2));
-    if (h > 0) g.append(sv('circle', { cx: x, cy: y1, r: 7 + 2 * Math.sin(this.tw * 8), style: `fill:${c};opacity:.35;filter:url(#${this.svg.id0}g)` }), sv('text', { x: x + 12, y: y1 + 4, class: 't1', style: 'font-size:10px;paint-order:stroke;stroke:#0c1530;stroke-width:3px', text: 'verschluckt' }));
+    if (h > 0) g.append(sv('circle', { cx: x, cy: y1, r: 7 + 2 * Math.sin(this.tw * 8), style: `fill:${c};opacity:.35;filter:url(#${this.svg.id0}g)` }), sv('text', { x: x + 12, y: y1 + 4, class: 't1', style: 'font-size:10px;paint-order:stroke;stroke:#0c1530;stroke-width:3px', text: teil ? 'zum Teil' : 'verschluckt' }));
     else g.append(sv('path', { d: `M${x - 6} 176l6 9l6 -9`, style: `fill:${c}` }));
     g.append(fl(`M${this.X(u).toFixed(1)} 212V248`, '#ffffff', 2));
     this.lw.textContent = this.fmt(u); this.lh.textContent = h > 0 ? 'rund ' + Math.round(h) + ' km' : 'erreicht Boden';
-    g.append(tlab(368, 140, h > 0 ? 'Nur aus dem Weltraum' : 'Vom Boden aus', 't1'), tlab(368, 156, h > 0 ? 'zu beobachten' : 'zu beobachten', 't1'));
+    (teil ? ['Teilweise von', 'hohen Bergen aus', 'zu beobachten'] : [h > 0 ? 'Nur aus dem Weltraum' : 'Vom Boden aus', 'zu beobachten']).forEach((z, i) => g.append(tlab(368, 140 + 16 * i, z, 't1')));
   }
   fill() { this.all = 1; }
   destroy() { this.svg.remove(); }
@@ -3349,8 +3353,8 @@ class Zentrum {
     this.st.append(sv('rect', { x: 14, y: 14, width: 236, height: 232, rx: 4, style: 'fill:#070b14;stroke:#31406f' })); himmel(this.st, 16, 16, 232, 228, 120, 9);
     const z = zufall(4); for (let i = 0; i < 7; i++) this.st.append(leucht(svg, 20 + z() * 224, 20 + z() * 220, 1 + z() * 1.6, '#ffd9b0'));
     for (let k = 0; k <= 4; k++) this.st.append(fl(`M${14 + k * 59} 14V246M14 ${14 + k * 58}H250`, '#16203f', 0.8));
-    this.st.append(fl('M24 236h50', AC.ink, 1.4), tlab(49, 230, '1000 AE', 't1'), sv('text', { x: 244, y: 28, class: 't1', 'text-anchor': 'end', style: 'font-size:9.5px', text: 'Infrarotaufnahmen' }));
-    this.O = [[0.88, 70, 33, 0.5, 16, '#cfe0ff', 'S2'], [0.55, 52, 44, 2.2, 9, '#ffe8b0', ''], [0.4, 90, 82, 4.0, 30, '#ffc98a', ''], [0.7, 40, 28, 1.2, 6, '#bfe0ff', '']];
+    this.st.append(fl('M24 236h70', AC.ink, 1.4), tlab(59, 230, '1000 AE', 't1'), sv('text', { x: 244, y: 28, class: 't1', 'text-anchor': 'end', style: 'font-size:9.5px', text: 'Infrarotaufnahmen' }));
+    this.O = [[0.88, 70, 33, 0.5, 16, '#cfe0ff', 'S2'], [0.55, 52, 44, 2.2, 10, '#ffe8b0', ''], [0.4, 90, 82, 4.0, 23, '#ffc98a', ''], [0.7, 40, 28, 1.2, 7, '#bfe0ff', '']];
     this.cx = 132; this.cy = 130;
     this.st.append(sv('rect', { x: 266, y: 18, width: 160, height: 128, rx: 8, style: 'fill:#0f1b40;stroke:#31406f' }), tlab(278, 40, 'Stern S2', 't2', 'start'), tlab(278, 64, 'große Halbachse', 't1', 'start'), tlab(414, 82, '1000 AE', 't2', 'end'), tlab(278, 104, 'Umlaufzeit', 't1', 'start'), tlab(414, 122, '16 Jahre', 't2', 'end'));
     this.ly = lcd(this.st, 266, 158, 160, 'BEOBACHTUNGSJAHR', '');
@@ -3360,9 +3364,10 @@ class Zentrum {
   tick(dt) {
     this.t += dt; const g = this.g, yr = (this.t * 1.6) % 32; g.innerHTML = '';
     this.O.forEach(([e, a, b, w, T, c, n]) => {
+      const j0 = n ? 8 : 0; /* S2 war 2002 und 2018 dem Zentrum am nächsten */
       let d = ''; for (let k = 0; k <= 60; k++) { const p = this.pos(k / 60 * TAU, e, a, b, w); d += (k ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); } g.append(fl(d, c, 0.8, 'opacity:.25;stroke-dasharray:2 3'));
-      for (let j = 0; j <= Math.floor(yr); j++) { const p = this.pos((j / T) * TAU, e, a, b, w); g.append(sv('circle', { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 2.3, style: `fill:none;stroke:${c};stroke-width:1.2;opacity:.8` })); }
-      const p = this.pos((yr / T) * TAU, e, a, b, w); g.append(leucht(this.svg, p[0], p[1], 2.4, c)); if (n) g.append(sv('text', { x: p[0] + 8, y: p[1] - 6, class: 't1', style: 'paint-order:stroke;stroke:#070b14;stroke-width:3px', text: n }));
+      for (let j = 0; j <= Math.floor(yr); j++) { const p = this.pos(((j + j0) / T) * TAU, e, a, b, w); g.append(sv('circle', { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 2.3, style: `fill:none;stroke:${c};stroke-width:1.2;opacity:.8` })); }
+      const p = this.pos(((yr + j0) / T) * TAU, e, a, b, w); g.append(leucht(this.svg, p[0], p[1], 2.4, c)); if (n) g.append(sv('text', { x: p[0] + 8, y: p[1] - 6, class: 't1', style: 'paint-order:stroke;stroke:#070b14;stroke-width:3px', text: n }));
     });
     g.append(ring(this.cx, this.cy, 5, '#ff8a7a', 1.4), sv('path', { d: `M${this.cx - 14} ${this.cy}h6M${this.cx + 8} ${this.cy}h6M${this.cx} ${this.cy - 14}v6M${this.cx} ${this.cy + 8}v6`, style: 'stroke:#ff8a7a;stroke-width:1.2' }));
     this.ly.textContent = String(1994 + Math.floor(yr));
@@ -3387,7 +3392,7 @@ class Rotation {
   tick(dt) {
     this.t += dt; const g = this.g, svg = this.svg, cx = 118, cy = 102, mess = this.m === 'mess' || this.o.beide; g.innerHTML = '';
     galaxie(svg, g, cx, cy, 98, 0.34, 0, 41, -this.t * 0.05, 420);
-    [0.8, 1.6, 2.4, 3.2, 4.0].forEach((r, i) => { this.ang[i] += dt * this.v(r, this.m === 'mess') / r * 1.1; g.append(leucht(svg, cx + r * 23 * Math.cos(this.ang[i]), cy + r * 7.8 * Math.sin(this.ang[i]), 1.6, '#ffffff')); });
+    [0.8, 1.6, 2.4, 3.2, 4.0].forEach((r, i) => { this.ang[i] -= dt * this.v(r, this.m === 'mess') / r * 1.1; g.append(leucht(svg, cx + r * 23 * Math.cos(this.ang[i]), cy + r * 7.8 * Math.sin(this.ang[i]), 1.6, '#ffffff')); });
     g.append(sv('rect', { x: cx - 104, y: cy - 3, width: 208, height: 6, style: 'fill:none;stroke:#7dffb0;stroke-width:1.2' }), tlab(cx, cy - 42, 'Spalt des Spektrographen', 't1'));
     /* Spektrallinie: Ort im Spalt gegen Verschiebung */
     const sy = 166; g.append(sv('rect', { x: 14, y: sy, width: 208, height: 76, rx: 3, style: `fill:${grc(svg, 'spk', 'l', [[0, '#7a1a10'], [0.5, '#d8401c'], [1, '#7a1a10']], { x1: 0, y1: 0, x2: 0, y2: 1 })}` }));
@@ -3600,7 +3605,7 @@ const COURSE = [
     { id: 'w1a', ref: 'Fenster zum All', pts: 4,
       q: 'Schiebe durch alle Wellenlängen. Welche Strahlung aus dem All erreicht den Erdboden? Wähle alle zutreffenden.',scene: sc(Fenster),
       ui: Task.multi({ gate: sn('kurz', 'radio'), gateMsg: 'Zuerst ganz kurze und ganz lange Wellenlängen ausprobieren.', items: [{ t: 'sichtbares Licht', ok: 1 }, { t: 'Radiowellen', ok: 1 }, { t: 'Röntgenstrahlung', fb: 'Sie wird hoch in der Lufthülle verschluckt; zum Glück für uns.' }, { t: 'Gammastrahlung', fb: 'Auch sie erreicht den Boden nicht.' }],
-        ok: 'Durch zwei „Fenster“ sieht man vom Boden aus ins All: im sichtbaren Licht und bei Radiowellen. Für alles andere muss man über die Lufthülle hinaus.' }) },
+        ok: 'Durch zwei „Fenster“ sieht man vom Boden aus ins All: im sichtbaren Licht und bei Radiowellen. Einen Teil des Infraroten empfängt man noch auf hohen Bergen, für fast alles andere muss man über die Lufthülle hinaus.' }) },
     { id: 'w1b', ref: 'Wohin mit dem Teleskop?', pts: 4,
       q: 'Ordne zu: Wo muss das Teleskop stehen?',
       scene: sc(Fenster, { u: -9.5 }),
@@ -3712,7 +3717,7 @@ const COURSE = [
       ui: Task.mc({ gate: sn('z', 'B'), gateMsg: 'Zuerst die Zeit verstellen und von Galaxie B aus schauen.', opts: [{ t: 'Nein: Von jeder Galaxie aus sieht man alle anderen davonlaufen', ok: 1 }, { t: 'Ja, alles fliegt von der Milchstraße weg', fb: 'Sieh von Galaxie B aus.' }, { t: 'Das Zentrum ist dort, wo der Urknall stattfand', fb: 'Der Urknall fand überall zugleich statt.' }],
         ok: 'Der Raum selbst dehnt sich aus, wie ein Hefeteig, in dem sich alle Rosinen voneinander entfernen. Die Rotverschiebung der Galaxien heißt deshalb <b>kosmologische Rotverschiebung</b>: Das Licht wird mit dem Raum gedehnt.' }) },
     { id: 'w5f', ref: 'Das Alter des Weltalls', pts: 5,
-      q: 'Lässt man den Film rückwärts laufen, war alles vor der Zeit <i>t</i> = <x-b><x-z>1</x-z><x-n><i>H</i><sub>0</sub></x-n></x-b> an einem Ort. Wie lange ist das bei <i>H</i><sub>0</sub> = 70 km/s je Mpc? (1 Mpc = 3,1 · 10<sup>19</sup> km, 1 Jahr = 3,1 · 10<sup>7</sup> s)',scene: sc(Teig),
+      q: 'Lässt man den Film rückwärts laufen, war vor der Zeit <i>t</i> = <x-b><x-z>1</x-z><x-n><i>H</i><sub>0</sub></x-n></x-b> alles unvorstellbar dicht beisammen. Wie lange ist das bei <i>H</i><sub>0</sub> = 70 km/s je Mpc? (1 Mpc = 3,1 · 10<sup>19</sup> km, 1 Jahr = 3,1 · 10<sup>7</sup> s)',scene: sc(Teig),
       ui: withHint('<i>t</i> = 3,1 · 10<sup>19</sup> km/(70 km/s) in Sekunden, dann durch 3,1 · 10<sup>7</sup> s teilen.', Task.table({ list: [{ pre: '<i>t</i> ≈', a: 14.3, tol: 0.03, unit: 'Mrd. Jahre' }], ok: 'Die beiden 3,1 kürzen sich: <i>t</i> = 10<sup>12</sup>/70 Jahre ≈ 14 Milliarden Jahre. Genauere Rechnungen ergeben 13,8 Milliarden Jahre.' })) }
   ]
 },

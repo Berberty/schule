@@ -1900,7 +1900,8 @@ const TST = {
   btb: ['Bromthymolblau', 0, (c, p) => p && c === 3 ? ['#e8d23a', 0.8] : ['#3caa5a', 0.8], 'Nur Essigsäure: Der Indikator wird gelb, die Lösung ist sauer.'],
   rojahn: ['Rojahn', 1, (c, p) => (p >= 1 && c === 3) || (p === 2 && c === 4) ? ['#f4e8f0', 0.25] : ['#e84a9a', 0.8], 'Essigsäure ist sofort farblos, der Ester wird es erst beim Erwärmen.', 'Essigsäure entfärbt sofort. Jetzt ins Wasserbad.']
 };
-function schrank(ctx, keys, P = PRB) {
+/* X: eigene Bildtexte je Test, wenn andere Proben im Schrank stehen */
+function schrank(ctx, keys, P = PRB, X = {}) {
   const n = P.length, d = n > 1 ? 95 : 0, x0 = n > 1 ? 70 : 260, s = XBILD(ctx, 'Reagenzgläser mit ' + P.map(p => p[0].replace('|', '')).join(', '), 150, 290), bad = xg(s, ''), G = xg(s, ''); let key = null, ph = 0, gen = 0;
   const rk = xg(s, XRGST(x0, n, d));
   /* heißes Wasserbad: Becherglas auf der Heizplatte, Gläser im Drahthalter */
@@ -1912,14 +1913,16 @@ function schrank(ctx, keys, P = PRB) {
         + nm.split('|').map((t, k) => `<text x="${x}" y="${416 + k * 14}" font-size="12.5" fill="#dfe6f5" text-anchor="middle">${t}</text>`).join(''); }).join('')
       + (T ? `<text x="260" y="186" font-size="14" fill="#ffc52e" text-anchor="middle">${T[0]}${T[1] && ph === 2 ? ', erwärmt' : ''}</text>` : ''); };
   keys.forEach(k => sbtn(ctx, TST[k][0], () => { const g = ++gen, T = TST[k]; key = k; ph = 0; draw(); ctx.cap('');
-    ctx.later(() => { if (g !== gen) return; ph = 1; draw(); ctx.cap(T[1] ? T[4] : T[3]); }, REDUCED ? 0 : 700);
-    if (T[1]) ctx.later(() => { if (g !== gen) return; ph = 2; draw(); ctx.cap(T[3]); }, REDUCED ? 0 : 2200); }));
+    ctx.later(() => { if (g !== gen) return; ph = 1; draw(); ctx.cap(T[1] ? (n > 1 ? T[4] : 'Das Glas kommt ins heiße Wasserbad.') : X[k] || T[3]); }, REDUCED ? 0 : 700);
+    if (T[1]) ctx.later(() => { if (g !== gen) return; ph = 2; draw(); ctx.cap(X[k] || T[3]); }, REDUCED ? 0 : 2200); }));
   draw(); return s; }
-/* Reagenzglasreihe: N = [[Name, Zeile 2]], T = [[Knopf, i => [Farbe, Deckkraft, Niederschlagsfarbe, Blasen 0…1], Text]] */
+/* Reagenzglasreihe: N = [[Name, Zeile 2]], T = [[Knopf, i => [Farbe, Deckkraft, Niederschlagsfarbe, Blasen 0…1], Text]]
+   o.flamme: Statt des ersten Glases steht ein Gasbrenner; beim ersten Versuch kommt die Probe hinein und die Flamme nimmt diese Farbe an */
 function reihe(ctx, label, N, T, o = {}) {
   const n = N.length, d = n > 3 ? 105 : 150, x0 = 260 - (n - 1) * d / 2, s = XBILD(ctx, label, 150, 290), G = xg(s, ''), B = []; let st = null;
-  xg(s, XRGST(x0, n, d));
-  const draw = () => { G.innerHTML = N.map(([nm, z], i) => { const x = x0 + i * d, [c, op, bc] = st ? st(i) : ['#cfe3ff', 0.3]; return XRG(x, 220, 172, 40, 0.45, c, op, bc ? 0.1 : 0, bc || '#fff') + `<text x="${x}" y="418" font-size="13" fill="#dfe6f5" text-anchor="middle">${nm}</text>` + (z ? `<text x="${x}" y="434" font-size="12" fill="#aeb8d0" text-anchor="middle">${z}</text>` : ''); }).join(''); };
+  xg(s, o.flamme ? XRGST(x0 + d, n - 1, d) : XRGST(x0, n, d));
+  const brenner = x => { const an = st === T[0][1]; return XBRENNER(x, '') + `<path d="${flamePath(x, 297, 18, 80)}" fill="${an ? o.flamme : '#7fb0ff'}" opacity=".8"/>` + (an ? `<path d="M${x - 80} 192L${x - 10} 236" stroke="#eef2fb" stroke-width="3" stroke-linecap="round"/><circle cx="${x - 8}" cy="238" r="4" fill="#f4f6fb"/>` + XL(x + 20, 176, 'Magnesiastäbchen', x - 40, 216) : ''); };
+  const draw = () => { G.innerHTML = N.map(([nm, z], i) => { const x = x0 + i * d, [c, op, bc] = st ? st(i) : ['#cfe3ff', 0.3]; return (o.flamme && !i ? brenner(x) : XRG(x, 220, 172, 40, 0.45, c, op, bc ? 0.1 : 0, bc || '#fff')) + `<text x="${x}" y="418" font-size="13" fill="#dfe6f5" text-anchor="middle">${nm}</text>` + (z ? `<text x="${x}" y="434" font-size="12" fill="#aeb8d0" text-anchor="middle">${z}</text>` : ''); }).join(''); };
   ctx.add({ tick(dt) { if (st) N.forEach((_, i) => { const r = st(i)[3]; if (r && Math.random() < dt * 14 * r) { const b = sv('circle', { cx: x0 + i * d - 12 + Math.random() * 24, cy: 384, r: 1.8, fill: 'none', stroke: '#eef2fb' }); s.append(b); B.push(b); } });
     B.forEach(b => b.setAttribute('cy', +b.getAttribute('cy') - dt * 50)); while (B.length && +B[0].getAttribute('cy') < 318) B.shift().remove(); } });
   T.forEach(([k, f, t]) => sbtn(ctx, k, () => { st = f; draw(); ctx.cap(t || ''); }));
@@ -2481,11 +2484,11 @@ const ALLCOURSE = [
           s.append(sv('rect', { x: 80, y: 14, width: 260, height: 172, rx: 8, fill: '#eef2fb' }));
           const t = (x, y, str, w) => { const e = tx(s, x, y, str, 'sm'); e.style.fill = '#1b2440'; if (w) e.style.fontWeight = 700; return e; };
           t(210, 40, 'Quelle am Berg', 1); t(210, 58, 'Natürliches Mineralwasser');
-          const R = [['Calcium', '120 mg/L', 'Calcium-Ionen: Flammenfärbung ziegelrot'], ['Hydrogencarbonat', '380 mg/L', 'Hydrogencarbonat: Sprudeln mit Säure, Gas trübt Kalkwasser'], ['Chlorid', '25 mg/L', 'Chlorid: weißer Niederschlag mit Silbernitrat'], ['pH-Wert', '6', 'pH 6: schwach sauer; Universalindikator wird orange']];
+          const R = [['Calcium', '120 mg/L', 'Calcium-Ionen: Flammenfärbung ziegelrot'], ['Hydrogencarbonat', '380 mg/L', 'Hydrogencarbonat: Sprudeln mit Säure, Gas trübt Kalkwasser'], ['Chlorid', '25 mg/L', 'Chlorid: weißer Niederschlag mit Silbernitrat'], ['pH-Wert', '6', 'pH 6: schwach sauer; Universalindikator wird gelb bis gelbgrün']];
           R.forEach(([n, w, i], k) => { const y = 92 + k * 24; t(100, y, n).setAttribute('text-anchor', 'start'); t(320, y, w).setAttribute('text-anchor', 'end'); const h = sv('rect', { x: 90, y: y - 16, width: 240, height: 22, fill: 'transparent' }); s.append(h); tap(h, () => ctx.cap(i), n); });
           return s;
         },
-        ui: Task.match({ pairs: [['Hydrogencarbonat', 'Säure zugeben: Gas trübt Kalkwasser'], ['Chlorid', 'Silbernitrat: weißer Niederschlag'], ['Ammonium', 'Natronlauge, erwärmen: Gas bläut feuchtes Indikatorpapier'], ['Oxonium', 'Universalindikator zeigt pH unter 7']],
+        ui: Task.match({ pairs: [['Calcium', 'Flammenfärbung: ziegelrot'], ['Hydrogencarbonat', 'Säure zugeben: Gas trübt Kalkwasser'], ['Chlorid', 'Silbernitrat: weißer Niederschlag'], ['Oxonium', 'Universalindikator zeigt pH unter 7']],
           ok: 'Jeder Nachweis braucht seine Blindproben. Dann lassen sich Angaben auf Produkten selbst überprüfen.' })
       },
       {
@@ -2505,8 +2508,8 @@ const ALLCOURSE = [
         id: 'anr', pts: 2, erst: 3,
         q: 'Eine unbekannte Salzlösung wird geprüft. Welches Salz ist gelöst?',
         how: 'Führe die drei Tests durch.',
-        scene: ctx => reihe(ctx, 'Drei Proben derselben unbekannten Salzlösung', [['Probe', 'Flamme'], ['Probe', 'Salzsäure, BaCl₂'], ['Probe', 'Salpetersäure, AgNO₃']],
-          [['Flammenprobe', i => i === 0 ? ['#ffcc33', 0.6] : ['#cfe3ff', 0.3], 'Die Flamme leuchtet kräftig gelb.'], ['Bariumchlorid-Test', i => i === 1 ? ['#f6f7fb', 0.85, '#fff'] : ['#cfe3ff', 0.3], 'Weißer Niederschlag, auch in der angesäuerten Lösung.'], ['Silbernitrat-Test', () => ['#cfe3ff', 0.3], 'Die Lösung bleibt klar.']]),
+        scene: ctx => reihe(ctx, 'Drei Proben derselben unbekannten Salzlösung: eine für die Brennerflamme, zwei in Reagenzgläsern', [['Gasbrenner', 'für die Flammenprobe'], ['Probe', 'Salzsäure, BaCl₂'], ['Probe', 'Salpetersäure, AgNO₃']],
+          [['Flammenprobe', () => ['#cfe3ff', 0.3], 'Die Flamme leuchtet kräftig gelb.'], ['Bariumchlorid-Test', i => i === 1 ? ['#f6f7fb', 0.85, '#fff'] : ['#cfe3ff', 0.3], 'Weißer Niederschlag, auch in der angesäuerten Lösung.'], ['Silbernitrat-Test', () => ['#cfe3ff', 0.3], 'Die Lösung bleibt klar.']], { flamme: '#ffcc33' }),
         ui: Task.mc({ opts: [{ t: 'Natriumsulfat', ok: 1 }, { t: 'Natriumchlorid', fb: 'Der Silbernitrat-Test ist negativ: kein Chlorid.' }, { t: 'Kaliumsulfat', fb: 'Kalium färbt die Flamme blassviolett, nicht gelb.' }, { t: 'Natriumcarbonat', fb: 'Der Niederschlag mit Bariumchlorid ist säurefest, also kein Carbonat.' }],
           ok: 'Gelbe Flamme: Natrium. Säurefester Niederschlag mit Bariumchlorid: Sulfat. Kein Chlorid. Also Na₂SO₄.' })
       },
@@ -2567,7 +2570,7 @@ const ALLCOURSE = [
           sbtn(ctx, 'Oxidieren', b => { ox = !ox; b.textContent = ox ? 'Ausgangsstoffe' : 'Oxidieren'; draw(); }); draw(); return s;
         },
         ui: Task.mc({ opts: [{ t: 'Die Aldehydgruppe trägt ein H-Atom und lässt sich zur Carboxygruppe oxidieren. Cu²⁺ wird dabei reduziert.', ok: 1 }, { t: 'Propanon hat keine C=O-Gruppe.', fb: 'Propanon hat eine C=O-Gruppe, aber in der Mitte der Kette.' }, { t: 'Propanal ist ein Alkohol.', fb: 'Propanal ist ein Aldehyd, erkennbar an der Endung -al.' }],
-          ok: 'Aldehyde wirken reduzierend, Ketone nicht. Dasselbe nutzen die Tollens-Probe (Silberspiegel) und die Schiff-Probe (Violettfärbung).' })
+          ok: 'Aldehyde wirken reduzierend, Ketone nicht. Das nutzt auch die Tollens-Probe (Silberspiegel). Die Schiff-Probe (Violettfärbung) zeigt ebenfalls Aldehyde an, ist aber keine Redoxreaktion.' })
       },
       {
         id: 'fga', pts: 2, erst: 3,
@@ -2613,7 +2616,7 @@ const ALLCOURSE = [
         id: 'fg6', pts: 2, erst: 4,
         q: 'Eine unbekannte farblose Flüssigkeit X wird untersucht. Zu welcher Stoffklasse gehört sie?',
         how: 'Führe die Tests mit X durch.',
-        scene: ctx => schrank(ctx, ['dnph', 'fehling', 'btb', 'can'], [['X', 2]]),
+        scene: ctx => schrank(ctx, ['dnph', 'fehling', 'btb', 'can'], [['X', 2]], { dnph: 'Gelboranger Niederschlag: Hinweis auf eine C=O-Gruppe.', fehling: 'Auch beim Erwärmen bleibt die Lösung blau, kein Niederschlag.', btb: 'Der Indikator bleibt grün, die Lösung ist nicht sauer.', can: 'Die Lösung bleibt gelb: kein Hinweis auf eine Hydroxygruppe.' }),
         ui: Task.mc({ opts: [{ t: 'Keton', ok: 1 }, { t: 'Aldehyd', fb: 'Ein Aldehyd würde Fehling-Lösung rot färben.' }, { t: 'Alkohol', fb: 'Ein Alkohol zeigt keinen Niederschlag mit 2,4-DNPH.' }],
           ok: '2,4-DNPH positiv: eine C=O-Gruppe. Fehling negativ: kein Aldehyd. Also ein Keton, zum Beispiel Propanon.' })
       },
@@ -2698,7 +2701,7 @@ const ALLCOURSE = [
         },
         ui: Task.classify({ cats: ['falsch positiv', 'falsch negativ'],
           items: [{ t: 'Chlorid-Test nach Ansäuern mit Salzsäure', a: 0 }, { t: 'Fruchtzucker hat keine Aldehydgruppe, färbt Fehling-Lösung aber trotzdem ziegelrot. Das Ergebnis wird als Aldehydgruppe gedeutet.', a: 0 }, { t: 'Chlorid unterhalb der Nachweisgrenze', a: 1 }, { t: 'Reagenz zu alt, es reagiert nicht mehr', a: 1 }],
-          ok: 'Falsch positiv: Das Reagenz oder ein anderer Stoff täuscht einen Treffer vor. Falsch negativ: Der Test ist zu unempfindlich oder unbrauchbar. Blindproben decken beides auf.' })
+          ok: 'Falsch positiv: Das Reagenz oder ein anderer Stoff täuscht einen Treffer vor. Falsch negativ: Der Test ist zu unempfindlich oder unbrauchbar. Blindproben decken nur Fehler am Reagenz auf, keine störenden Stoffe und keine zu kleinen Mengen in der Probe.' })
       },
       {
         id: 'vuq', pts: 2, erst: { max: 1 },

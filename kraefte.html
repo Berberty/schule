@@ -1594,19 +1594,19 @@ class Incline {
 /* ---------- Feder mit Gewichtsstücken, Lineal und Diagramm ---------- */
 class Hooke {
   constructor(host, o = {}) {
-    this.max = o.max || 4; this.n = 0; this.e = 0; this.seen = { 0: 1 }; const W = 420, H = 262, svg = this.svg = stage(host, W, H, 'Feder mit angehängten Gewichtsstücken neben einem Lineal, rechts ein Diagramm Dehnung gegen Kraft'); panel(svg, W, H);
+    this.max = o.max || 4; this.n = 0; this.e = 0; this.rest = 0; this.seen = { 0: 1 }; const W = 420, H = 262, svg = this.svg = stage(host, W, H, 'Feder mit angehängten Gewichtsstücken neben einem Lineal, rechts ein Diagramm Dehnung gegen Kraft'); panel(svg, W, H);
     svg.append(fl('M40 20H150', FC.ax, 5)); this.sp = fl('', FC.ax, 2.5); this.ws = sv('g'); this.mk = fl('', FC.f, 2); svg.append(this.sp, this.ws, this.mk);
     let d = `M150 70V188`; for (let c = 0; c <= 16; c++) { d += `M150 ${70 + c * 7}h${c % 2 ? 5 : 9}`; if (c % 4 === 0) svg.append(tlab(164, 74 + c * 7, String(c), 't1', 'start')); } svg.append(fl(d, FC.ax, 1.5), tlab(150, 60, 'cm', 't1'));
     const ox = 244, oy = 222; let gd = ''; for (let x = 0; x <= 6; x++) { gd += `M${ox + x * 24} ${oy}V${oy - 160}`; if (x) svg.append(tlab(ox + x * 24, oy + 14, String(x), 't1')); } for (let y = 0; y <= 16; y += 2) { gd += `M${ox} ${oy - y * 10}H${ox + 144}`; if (y && y % 4 === 0) svg.append(tlab(ox - 6, oy - y * 10 + 4, String(y), 't1', 'end')); }
     svg.append(fl(gd, FC.g, 1), fl(`M${ox} ${oy - 166}V${oy}H${ox + 150}`, FC.ax, 2), tlab(ox + 150, oy + 30, 'Kraft in N', 't1', 'end'), tlab(ox - 6, oy - 172, 'Dehnung in cm', 't1', 'start')); this.line = fl('', FC.v, 2, 'stroke-dasharray:5 4'); this.pts = sv('g'); svg.append(this.line, this.pts); this.P = (F, s) => [ox + F * 24, oy - s * 10];
     this.rd = tlab(96, 250, '', 't2'); svg.append(this.rd);
-    const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Gewichtsstück dazu', () => { if (this.n < this.max) { this.n++; this.seen[this.n] = 1; } }); benchBtn(row, 'eins weg', () => { if (this.n > 0) this.n--; }); host.append(row); this.tick(0);
+    const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Gewichtsstück dazu', () => { if (this.n < this.max) { this.n++; this.seen[this.n] = 1; if (this.n > 5) this.rest = 3; } }); benchBtn(row, 'eins weg', () => { if (this.n > 0) this.n--; }); host.append(row); this.tick(0);
   }
-  ext(n) { return n <= 5 ? 2 * n : 15; }
+  ext(n) { return n <= 5 ? 2 * n + this.rest : 15; }   /* nach dem Überdehnen bleiben 3 cm Dehnung zurück */
   fill() { this.all = 1; for (let k = 0; k <= this.max; k++) this.seen[k] = 1; }
   tick(dt) {
     const tar = this.ext(this.n); this.e += (tar - this.e) * Math.min(1, (dt || 1) * 6); const L = 50 + this.e * 7, y1 = 20 + L; let z = 'M96 20'; for (let k = 0; k < 10; k++) z += `L${k % 2 ? 84 : 108} ${(20 + (k + 0.5) * L / 10).toFixed(1)}`; this.sp.setAttribute('d', z + `L96 ${y1.toFixed(1)}`);
-    if (this.wn !== this.n) { this.wn = this.n; this.ws.innerHTML = ''; for (let k = 0; k < this.n; k++) this.ws.append(sv('rect', { x: 82, y: k * 10, width: 28, height: 9, rx: 2, style: 'fill:#ffc94a;stroke:#0d1630;stroke-width:1.1' })); this.pts.innerHTML = ''; Object.keys(this.seen).forEach(k => { const p = this.P(+k, this.ext(+k)); this.pts.append(sv('circle', { cx: p[0], cy: p[1], r: 5, fill: +k === this.n ? FC.f : FC.v, stroke: FC.k })); }); const m = Math.min(5, Math.max(...Object.keys(this.seen).map(Number))); const a = this.P(0, 0), b = this.P(m, 2 * m); this.line.setAttribute('d', m > 1 ? `M${a[0]} ${a[1]}L${b[0]} ${b[1]}` : ''); }
+    if (this.wn !== this.n) { this.wn = this.n; this.ws.innerHTML = ''; for (let k = 0; k < this.n; k++) this.ws.append(sv('rect', { x: 82, y: k * 10, width: 28, height: 9, rx: 2, style: 'fill:#ffc94a;stroke:#0d1630;stroke-width:1.1' })); this.pts.innerHTML = ''; Object.keys(this.seen).forEach(k => { const p = this.P(+k, +k <= 5 ? 2 * k : 15); this.pts.append(sv('circle', { cx: p[0], cy: p[1], r: 5, fill: +k === this.n && (!this.rest || this.n > 5) ? FC.f : FC.v, stroke: FC.k })); }); if (this.rest && this.n <= 5) { const p = this.P(this.n, this.ext(this.n)); this.pts.append(sv('circle', { cx: p[0], cy: p[1], r: 5, fill: FC.f, stroke: FC.k })); } const m = Math.min(5, Math.max(...Object.keys(this.seen).map(Number))); const a = this.P(0, 0), b = this.P(m, 2 * m); this.line.setAttribute('d', m > 1 ? `M${a[0]} ${a[1]}L${b[0]} ${b[1]}` : ''); }
     this.ws.setAttribute('transform', `translate(0 ${y1.toFixed(1)})`); this.mk.setAttribute('d', `M112 ${y1.toFixed(1)}H148`); this.rd.textContent = `${this.n} N · Dehnung ${fmtNum(Math.round(this.e * 10) / 10)} cm`;
   }
   destroy() { this.svg.remove(); }
@@ -1701,8 +1701,8 @@ const COURSE = [
   title: 'Die schiefe Ebene', sub: 'Station 4 · Eine Kraft zerlegen', min: 7, acc: '#7048e8', acc2: '#ebe5fd',
   steps: [
     { id: "z4e1", ref: "Aus Klasse 8", pts: 1, ein: 1,
-      q: "Aus Kapitel 5 kennt ihr die Gewichtskraft: <b><i>F</i> = <i>m</i> · <i>g</i></b> mit <i>g</i> = 10 N/kg. Wie groß ist die Gewichtskraft eines Klotzes mit 5 kg?",
-      scene: sc(RueckK, { kopf: "Klasse 8 · Mechanik-Start, Station 5", zeilen: ["F = m · g", "g = 10 N/kg"], frage: "m = 5 kg: F = ?", antwort: "F = 50 N" }),
+      q: "Aus Teil 1 dieses Kapitels kennt ihr die Gewichtskraft: <b><i>F</i> = <i>m</i> · <i>g</i></b> mit <i>g</i> = 10 N/kg. Wie groß ist die Gewichtskraft eines Klotzes mit 5 kg?",
+      scene: sc(RueckK, { kopf: "Klasse 8 · Kräfte-Start, Station 1", zeilen: ["F = m · g", "g = 10 N/kg"], frage: "m = 5 kg: F = ?", antwort: "F = 50 N" }),
       ui: rev(Task.table({ list: [{ pre: "<i>F</i> =", a: 50, unit: "N" }], ok: "5 kg · 10 N/kg = 50 N. Genau diese Kraft wird gleich auf der schiefen Ebene zerlegt. Nachlesen: <a href=\"gewichtskraft.html#st=1\">Kräfte-Start</a> (Klasse 8, Kapitel 8)." })) },
     { id: 'z4a', ref: 'Zwei Teile', pts: 3,
       q: 'Die Gewichtskraft ist in zwei Teile zerlegt. Welcher Teil zieht den Klotz die Ebene hinunter?',scene: sc(Incline),

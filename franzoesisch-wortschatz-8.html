@@ -861,7 +861,9 @@ const WS_KEY = 'wortschatz-franzoesisch-' + WS_GRADE + '-v1', MIT = new Set(MIT_
 const IDX = WS_WORDS.map(([th, id, lat, de, la, dt, alt]) => { const teil = [...la.matchAll(/\*(.+?)\*/g)].map(m => m[1]); return { th, id, lat, de, la, dt, alt: alt || [], teil, form: teil.join(' … ') }; });
 let LV = {}; try { LV = JSON.parse(sessionStorage.getItem(WS_KEY) || '{}') || {}; } catch (e) { LV = {}; }
 const save = () => { try { sessionStorage.setItem(WS_KEY, JSON.stringify(LV)); } catch (e) { /* ohne Speicher */ } };
-const lv = w => LV[w.id] || 0, plain = s => s.replace(/\*/g, ''), mark = w => esc(w.la).replace(/\*(.+?)\*/g, '<u>$1</u>');
+const lv = w => LV[w.id] || 0, plain = s => s.replace(/\*/g, '');
+/* Im Französischen steht vor ? und ! ein (geschütztes) Leerzeichen. Nur die Anzeige bekommt es: Am Satztext selbst hängen Tonaufnahme und Bausteine. */
+const fein = s => s.replace(/([?!])/g, '\u00a0$1'), mark = w => fein(esc(w.la)).replace(/\*(.+?)\*/g, '<u>$1</u>');
 const EIGEN = /^(Paul|Léa|Lyon|Paris|Marseille|Noël|Pâques|Vercingétorix|César|France|Allemagne|Gaulois|Romain)/, klein = t => EIGEN.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1), gross = t => t.charAt(0).toUpperCase() + t.slice(1);
 /* Bedeutungen, die sich überschneiden, stehen nie gemeinsam zur Wahl */
 const teile = de => de.replace(/\([^)]*\)/g, '').split(/[;,:]/).map(s => s.trim().toLowerCase()).filter(Boolean), nah = (a, b) => { const B = teile(b.de); return teile(a.de).some(x => B.includes(x)); };
@@ -927,10 +929,13 @@ function home() {
     el('div', { class: 'ws-reset' }, reset, ...[6, 7, 8].filter(n => n !== WS_GRADE).map(n => el('a', { class: 'btn small plain', href: `franzoesisch-wortschatz-${n}.html`, text: `Wortschatz ${n}` })), el('a', { class: 'btn small plain', href: `franzoesisch${WS_GRADE}.html`, text: '← Französisch ' + WS_GRADE })));
 }
 
-/* ---------- Satzbau: Die Wortstellung ist fest. Auch richtig: Zeit- oder Ortsangabe am Ende nach vorn, dazu die Varianten in w.alt (ziel.py). ---------- */
+/* ---------- Satzbau: Die Wortstellung ist fest. Auch richtig: Zeit- oder Ortsangabe am Ende nach vorn, wenn der Rest ein ganzer Satz bleibt (nicht nach à, être, rester, viens), dazu die Varianten in w.alt (ziel.py). ---------- */
 const nackt = t => t.replace(/[„“".,:;!?–]/g, '').trim().toLowerCase();
 const HINTEN = /^(.+) ((?:aujourd'hui|maintenant|demain|ce soir|ici|à (?:midi|(?:deux|cinq|six|sept|huit|neuf|dix|vingt) heures)|en France|à la montagne|à la ferme|dans le jardin|chez Léa|après l'école|en septembre|en mars|en février))$/i;
-function pruefe(w, orig, got) { const o = orig.map(nackt).join(' '), g = got.map(nackt).join(' '); if (o === g) return 'ja'; const m = o.match(HINTEN); return (m && m[2] + ' ' + m[1] === g) || w.alt.includes(g) ? 'frei' : 'nein'; }
+const OFFEN = /(?:^| )(?:à|suis|est|c'est|reste)$|^viens$/;
+/* Variante mit Bindestrich (est-il): Die Bausteine haben keinen, die Rückmeldung zeigt ihn. */
+const strich = (w, g) => w.alt.find(a => a !== g && a.replace(/-/g, ' ') === g);
+function pruefe(w, orig, got) { const o = orig.map(nackt).join(' '), g = got.map(nackt).join(' '); if (o === g) return 'ja'; const m = o.match(HINTEN); return (m && !OFFEN.test(m[1]) && m[2] + ' ' + m[1] === g) || w.alt.includes(g) || strich(w, g) ? 'frei' : 'nein'; }
 
 /* ---------- Runde ---------- */
 function round(thk) {
@@ -959,7 +964,7 @@ function show(R, c) {
   task.append(prompt);
   if (kind === 'gap' || kind === 'hear') {
     prompt.textContent = (kind === 'hear' ? 'Hört zu. ' : '') + (w.teil.length > 1 ? 'Was fehlt?' : 'Welches Wort fehlt?'); const cap = /^\*/.test(w.la) || /[.!?:] \*/.test(w.la), cf = s => cap ? gross(s) : s, ziel = cf(klein(w.form));
-    const sent = el('p', { class: 'ws-sent', lang: 'fr', html: esc(w.la).replace(/\*(.+?)\*/g, '<span class="slot">&nbsp;</span>') }), opts = el('div', { class: 'chips ws-opts' });
+    const sent = el('p', { class: 'ws-sent', lang: 'fr', html: fein(esc(w.la)).replace(/\*(.+?)\*/g, '<span class="slot">&nbsp;</span>') }), opts = el('div', { class: 'chips ws-opts' });
     task.append(sent); if (kind === 'gap') task.append(el('p', { class: 'ws-de', text: w.dt }));
     else { const p = el('button', { class: 'btn small ghost', type: 'button', text: '🔊 Satz anhören' }); p.addEventListener('click', () => say(plain(w.la))); task.append(p); setTimeout(() => { if (p.isConnected && !fertig) say(plain(w.la)); }, 300); }
     shuffle([ziel, ...andere(w, 3).map(cf)]).forEach(o => { const b = el('button', { class: 'chip', type: 'button', lang: 'fr', text: o }); b.addEventListener('click', () => {
@@ -979,11 +984,11 @@ function show(R, c) {
     task.append(el('p', { class: 'ws-de big', text: w.dt }));
     const line = el('div', { class: 'ordline', lang: 'fr' }), pool = el('div', { class: 'chips' }), placed = [], chk = el('button', { class: 'btn small ghost', type: 'button', text: 'Prüfen', disabled: true }); let zu = false;
     const draw = () => { line.replaceChildren(); if (!placed.length) line.append(el('span', { class: 'ord-ph', lang: 'de', text: extra.length ? 'Tippt die Wörter an. Nicht alle werden gebraucht.' : 'Tippt die Wörter der Reihe nach an.' }));
-      placed.forEach((b, i) => { const x = el('button', { class: 'chip', type: 'button', text: i ? b.dataset.w : gross(b.dataset.w) }); x.addEventListener('click', () => { if (zu) return; placed.splice(i, 1); b.hidden = false; draw(); }); line.append(x); }); if (placed.length && endm) line.append(el('span', { class: 'ord-end', text: endm })); chk.disabled = zu || placed.length < toks.length; };
+      placed.forEach((b, i) => { const x = el('button', { class: 'chip', type: 'button', text: fein(i ? b.dataset.w : gross(b.dataset.w)) }); x.addEventListener('click', () => { if (zu) return; placed.splice(i, 1); b.hidden = false; draw(); }); line.append(x); }); if (placed.length && endm) line.append(el('span', { class: 'ord-end', text: fein(endm) })); chk.disabled = zu || placed.length < toks.length; };
     let mix = shuffle(toks.concat(extra)); for (let k = 0; k < 6 && mix.length > 1 && mix.slice(0, toks.length).join() === toks.join(); k++) mix = shuffle(mix);
-    mix.forEach(t => { const b = el('button', { class: 'chip', type: 'button', text: t }); b.dataset.w = t; b.addEventListener('click', () => { if (zu) return; placed.push(b); b.hidden = true; draw(); }); pool.append(b); });
-    chk.addEventListener('click', () => { zu = true; const r = pruefe(w, toks, placed.map(b => b.dataset.w)), ok = r !== 'nein'; line.classList.add(ok ? 'is-ok' : 'is-no'); [...line.querySelectorAll('button'), ...pool.children].forEach(b => b.disabled = true); chk.hidden = true; pool.hidden = true;
-      done(ok, r === 'ja' ? (c.again ? 'Jetzt sitzt der Satz.' : pick(['Genau so.', 'Richtig gebaut.', 'Stimmt.'])) : r === 'frei' ? 'Auch richtig. Hier hieß es: <i lang="fr">' + esc(raw) + '</i>' : 'So heißt der Satz: <i lang="fr">' + esc(raw) + '</i> Er kommt gleich noch einmal.'); });
+    mix.forEach(t => { const b = el('button', { class: 'chip', type: 'button', text: fein(t) }); b.dataset.w = t; b.addEventListener('click', () => { if (zu) return; placed.push(b); b.hidden = true; draw(); }); pool.append(b); });
+    chk.addEventListener('click', () => { zu = true; const got = placed.map(b => b.dataset.w), r = pruefe(w, toks, got), ok = r !== 'nein', bs = strich(w, got.map(nackt).join(' ')); line.classList.add(ok ? 'is-ok' : 'is-no'); [...line.querySelectorAll('button'), ...pool.children].forEach(b => b.disabled = true); chk.hidden = true; pool.hidden = true;
+      done(ok, r === 'ja' ? (c.again ? 'Jetzt sitzt der Satz.' : pick(['Genau so.', 'Richtig gebaut.', 'Stimmt.'])) : r === 'frei' ? 'Auch richtig' + (bs ? ', mit Bindestrich geschrieben: <i lang="fr">' + fein(esc(gross(bs) + endm)) + '</i> ' : '. ') + 'Hier hieß es: <i lang="fr">' + fein(esc(raw)) + '</i>' : 'So heißt der Satz: <i lang="fr">' + fein(esc(raw)) + '</i> Er kommt gleich noch einmal.'); });
     draw(); task.append(line, pool, chk);
   }
   task.append(fb); let bahn = zug(R);
