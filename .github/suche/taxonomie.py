@@ -15,7 +15,7 @@ import json
 import os
 import re
 
-BASIS = 'https://berberty.github.io/schule/'
+BASIS = ('https://berberty.github.io/schule/', 'https://goldrichtig-lernen.de/')   # alte und neue Adresse
 RECHT = {'impressum.html', 'datenschutz.html'}
 OK = frozenset(b'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./%:')
 
@@ -311,7 +311,7 @@ def ordne(grund, S):
 
     # Kanten
     def ziel(n, von):
-        n = n[len(BASIS):] if n.startswith(BASIS) else n
+        n = next((n[len(b):] for b in BASIS if n.startswith(b)), n)
         n = os.path.normpath(os.path.join(os.path.dirname(von), n)).replace(os.sep, '/')
         return n if n in S else None
     kanten = collections.defaultdict(set)
