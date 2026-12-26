@@ -99,10 +99,10 @@ function saeulen(w, h) {                                            // Anfang ge
 }
 
 // ---------- Tafeln ----------
-let seit = 0, ort = [0, 0];                                          // Der zweite Tipp eines Doppeltipps gilt nicht der Karte, die gerade erst erschienen ist
-addEventListener('click', e => { const zweiter = e.detail && performance.now() - seit < 300 && Math.hypot(e.clientX - ort[0], e.clientY - ort[1]) < 30; ort = [e.clientX, e.clientY]; if (zweiter && e.target.closest('.tafel')) { e.stopPropagation(); e.preventDefault(); } }, true);
+let seit = 0, ort = [0, 0];                                          // Der zweite Tipp eines Doppeltipps gilt nicht dem, was unter dem Finger gerade erst erschienen ist
+addEventListener('click', e => { const zweiter = e.detail && performance.now() - seit < 300 && Math.hypot(e.clientX - ort[0], e.clientY - ort[1]) < 30; ort = [e.clientX, e.clientY]; if (zweiter) { e.stopPropagation(); e.preventDefault(); } }, true);
 function tafel(id, html) { for (const n of ['karte', 'heft']) if (n !== id) $(n).hidden = true; const k = $(id); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>` + html; k.hidden = false; k.scrollTop = 0; seit = performance.now(); k.querySelector('.zu').onclick = zu; klasse(); ziel(); return k; }
-function zu() { $('karte').hidden = $('heft').hidden = true; if (meit) { meit = 0; S.tropf = 0; for (const e of $('schilder').querySelectorAll('.tr')) e.hidden = true; } klasse(); if (S) ziel(); }
+function zu() { seit = performance.now(); $('karte').hidden = $('heft').hidden = true; if (meit) { meit = 0; S.tropf = 0; for (const e of $('schilder').querySelectorAll('.tr')) e.hidden = true; } klasse(); if (S) ziel(); }
 let hv = 0, hm = 0, hR = 76, zR = 76, wandert = 0;                   // Ansicht, Anteil zerlegt, Länge der Zeitachse jetzt und am Ziel
 function gleite(m1, R1) { cancelAnimationFrame(wandert); zR = R1; const m0 = hm, R0 = hR, t0 = performance.now(), tu = () => { const k = min(1, (performance.now() - t0) / 1300), e = k * k * (3 - 2 * k); hm = m0 + (m1 - m0) * e; hR = R0 * (R1 / R0) ** e; const g = $('hg'); if (!g || $('heft').hidden || hv === 2) { hm = m1; hR = R1; return; } g.innerHTML = graph(334, 214, { R: hR, m: hm }); if (k < 1) wandert = requestAnimationFrame(tu); }; tu(); }
 function heft(v = hv) {
@@ -174,7 +174,7 @@ function tropfenschilder() {
 }
 
 // ---------- Schilder im Raum ----------
-const dn = ROEM.map((n, i) => { const d = document.createElement('div'); d.className = 'sch boot'; d.innerHTML = `<i style="background:${FARBE[i]}"></i>${n}`; $('schilder').append(d); return d; }), dz = document.createElement('div'); dz.className = 'sch zahl'; $('schilder').append(dz);
+const dn = ROEM.map((n, i) => { const d = document.createElement('div'); d.className = 'sch boot'; d.hidden = true; d.innerHTML = `<i style="background:${FARBE[i]}"></i>${n}`; $('schilder').append(d); return d; }), dz = document.createElement('div'); dz.className = 'sch zahl'; dz.hidden = true; $('schilder').append(dz);
 const setz = (d, p, my = 0) => { d.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,${my}%)`; };
 function beschrifte() {
   if (meit) { for (const d of dn) d.hidden = true; dz.hidden = true; tropfenschilder(); return; } tropfenschilder(); const unten = frei.y + frei.h, a = S.bild(ORT.boot(0)), b = S.bild(ORT.boot(1)), eng = abs(b.x - a.x) < 40;
@@ -195,12 +195,12 @@ function bewege(dt) {
 }
 
 // ---------- Umschauen und Antippen ----------
-const ptr = new Map(); let pz = 0, tipp = null; const cv = $('gl'), gpp = () => 2 * min(60, S.sicht.f / S.dreh.z) / S.frei.w;
+const ptr = new Map(); let pz = 0, tipp = null; const cv = $('gl'), gpp = () => 2 * min(max(60, S.sicht.f), S.sicht.f / S.dreh.z) / S.frei.w;
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); pz = 0; tipp = ptr.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
 cv.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p || !S || meit) return; const n = [e.clientX, e.clientY]; if (tipp && Math.hypot(n[0] - tipp.x, n[1] - tipp.y) > 9) tipp = null; if (ptr.size === 1) { const g = min(.35, gpp()); S.dreh.a -= (n[0] - p[0]) * g; S.dreh.b = max(-80 - S.sicht.b, min(80 - S.sicht.b, S.dreh.b + (n[1] - p[1]) * g)); S.heim = false; } ptr.set(e.pointerId, n); if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pz) { S.dreh.z = max(.4, min(6, S.dreh.z * d / pz)); S.heim = false; } pz = d; } wach = 3; });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { ptr.delete(e.pointerId); pz = 0; if (n === 'pointerup' && tipp && performance.now() - tipp.t < 450) tippe(tipp); tipp = null; });
 function tippe(p) {
-  if (!S || z !== 'bereit' || auto || !frei0()) return; ton.start(); const nah = [], ding = (o, f, rad) => { const q = S.bild(o); if (!q.da) return; const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < rad) nah.push([d / rad, f]); }, m = S.frei.w / 2 / Math.tan(S.sicht.f / S.dreh.z * PI / 180);      // m = Bildpunkte je Meter in 1 m Abstand
+  if (!S || z !== 'bereit' || auto || !frei0() || performance.now() - seit < 300) return; ton.start(); const nah = [], ding = (o, f, rad) => { const q = S.bild(o); if (!q.da) return; const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < rad) nah.push([d / rad, f]); }, m = S.frei.w / 2 / Math.tan(S.sicht.f / S.dreh.z * PI / 180);      // m = Bildpunkte je Meter in 1 m Abstand
   S.boote.forEach((g, i) => { if (g.userData.k < .1) ding(g.position, () => lege(i), max(26, .045 * m)); }); if (wahl >= 0) ding(ORT.fach, () => lege(-1), max(20, .035 * m)); ding(ORT.block, klappe, max(26, .07 * m)); ding(ORT.zahl, los, max(24, .05 * m)); ding(ORT.stopp, los, max(20, .035 * m)); ding(ORT.heft, () => heft(), max(26, .10 * m)); ding(ORT.uhr, () => vor(1), max(26, .045 * m)); ding(ORT.kal, () => vor(24), max(26, .045 * m)); nah.sort((a, b) => a[0] - b[0]); if (nah.length) nah[0][1]();
 }
 cv.addEventListener('wheel', e => { e.preventDefault(); if (!S || meit) return; S.dreh.z = max(.4, min(6, S.dreh.z * Math.exp(-e.deltaY * .0012))); S.heim = false; wach = 3; }, { passive: false });
@@ -214,7 +214,7 @@ $('los').onclick = los; $('frage').onclick = () => frage(); $('buch').onclick = 
 addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (MUSEUM && $('karte').hidden && $('heft').hidden && !auto) MUSEUM.postMessage({ versuch: 'zu' }, '*'); if (auto) autoEnde(); else { const x = document.querySelector('.tafel:not([hidden]) .zu'); if (x) x.click(); else zu(); } });
 $('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); };
 $('beleg').onclick = () => { $('intro').hidden = true; tafel('karte', BELEG).querySelector('.zu').onclick = () => { zu(); if (z === 'intro') $('intro').hidden = false; platz(); }; };
-const beginne = () => { z = 'bereit'; klasse(); schau('raum'); wach = 8; if (q.erst) { q.erst = false; frage(); } };
+const beginne = () => { seit = performance.now(); z = 'bereit'; klasse(); schau('raum'); wach = 8; if (q.erst) { q.erst = false; frage(); } };
 $('go').onclick = () => { ton.start(); $('intro').hidden = true; beginne(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && auto) autoEnde(); wach = 3; });
 
@@ -223,7 +223,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && aut
 let laut = true;
 function imMuseum(e) {
   const m = e.data; if (e.source !== MUSEUM || !m) return;
-  if (m.versuch === 'an') { if (!laut) { laut = true; ton.schalte(true); } platz(); S.sicht = { a: m.a, b: m.b, f: m.f }; S.dreh = { a: 0, b: 0, z: 1 }; S.frei = { ...m.frei }; if (z === 'intro') beginne(); else schau('raum'); wach = 8; focus(); }
+  if (m.versuch === 'an') { seit = performance.now(); if (!laut) { laut = true; ton.schalte(true); } platz(); S.sicht = { a: m.a, b: m.b, f: m.f }; S.dreh = { a: 0, b: 0, z: 1 }; S.frei = { ...m.frei }; if (z === 'intro') beginne(); else schau('raum'); wach = 8; focus(); }
   if (m.versuch === 'aus') { clearTimeout(gleich); if (auto) autoEnde(); zu(); if (ton.an) { laut = false; ton.schalte(false); } }
 }
 if (MUSEUM) addEventListener('message', imMuseum);
