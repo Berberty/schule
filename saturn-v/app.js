@@ -8,7 +8,8 @@ import {Ton} from './ton.js';
 import {Film} from './film.js';
 import {Rauch, MARSCH, VOLQ, wirbel, rauchStand, ausklang} from './rauch.js';
 import {Schwaden} from './schwaden.js';
-import {strahl, zuendfeuer, feuerStand, FE} from './feuer.js';
+import {Fahne} from './russ.js';
+import {strahl, zuendfeuer, feuerStand, strahlLang, FE} from './feuer.js';
 import {Eis} from './eis.js';
 import {GY, SUN, FOG, U, SKY, MT, einbau, himmel, gelaende} from './welt.js';
 import {pflanzen} from './umland.js';
@@ -154,8 +155,9 @@ fxS.add(plume, zuend.m);
 
 // ---- Kleiner Dampf ----
 const sU = {fp: v3(), fi: {value: 0}};      // Ort und Stärke des Feuerscheins, für Schwaden und Eis
-// Kalter Dampf an den Tanks und Abgasfahne: folgen allein aus der Zeit
+// Kalter Dampf an den Tanks und Rußfahne hinter der Flamme: folgen allein aus der Zeit
 const schwaden = new Schwaden(fxS, PRE, {...gU, bn: rU.bn, vol: U.vol, vk: U.vk, sun: {value: SUN}, fogc: {value: FOG}, fq, fp: sU.fp, fi: sU.fi});
+const fahne = new Fahne(fxS, PRE, {...gU, bn: rU.bn, sun: {value: SUN}, fogc: {value: FOG}, fq});
 
 // ---- Eis: Reif, Schollen, Krümel, Reifschleier (eis.js). Jedes Bild folgt allein aus der Zeit. ----
 let eis = null;      // entsteht beim Laden, während die Daten unterwegs sind: Das Zerbrechen der Reifschicht kostet einmal etwa eine Sekunde Rechenzeit
@@ -389,7 +391,7 @@ function feinheit() {
 // Maße des Abgasstrahls zur Zeit t: Länge L, Radien des Kegels, Feuer auf dem Deck, Lauf der Wirbel (n = laufende Zeit, Weg je Sekunde mal Feinheit)
 function strahlStand(L, fm, h, y) {
   const u = pU, wt = 1 + .6 * ss(2500, 8000, h), n = simClock;
-  u.L.value = L; u.wt.value = wt; u.mp.value = fm; u.hy.value = h > 260 ? 1e5 : y; u.steps.value = Q.steps;
+  u.L.value = L; u.wt.value = wt; u.mp.value = fm; u.hy.value = h > 260 ? 1e5 : y; u.fl.value = ss(60, 200, h); u.steps.value = Q.steps;
   u.sp.value = 3 * ss(1, 6, h) * (1 - ss(45, 110, h)); u.r0.value = 7.4 * wt + u.sp.value; u.r1.value = (9.5 + L * .115) * wt + u.sp.value;
   u.ph.value.set(n * 330 * .018 % 1, n * 170 * .0165 % 1, n * 260 * .06 % 1, n * 190 * .034 % 1);
 }
@@ -407,7 +409,7 @@ function draw() {
   U.rs.value.x = mix(.33, 1, ss(-6, 7, t)); U.ruz.value = Math.max(0, t + 6.4) / 29.8;
   skyB.position.copy(cam.position); skyB.material.uniforms.alt.value = ss(1500, 9000, cam.position.y); scene.fog.density = dunst(CAMS[camera.i]); fq.value = scene.fog.density ** 2;
   // Abgasstrahl
-  const L = mix(14, h < 4 ? 34 : Math.min(230, 34 + h * 1.5), fm) * (1 + .35 * ss(3000, 8000, h));
+  const L = fm < 1 ? mix(14, strahlLang(h), fm) : strahlLang(h);
   uhr.value = U.gt.value = simClock % 600; U.pw.value = pU.pw.value = [0, 1, 2, 3, 4].map(i => flame(i, t));
   strahlStand(L, fm, h, rp.y); feuerStand({t, h, L, fm, fk, rp, ax});
   plume.visible = fm > .01; plume.matrix.copy(rocket.matrixWorld); plume.matrixWorldNeedsUpdate = true;
@@ -415,7 +417,7 @@ function draw() {
   // Rauchvolumen auf den Stand der Zeit bringen
   if (film) { RA.traege = run && speed < .5; RA.update(t, film); }      // in der Zeitlupe genügt es, die Volumen jedes zweite Bild neu zu mischen
   U.vk.value.set(RA.any ? 1 : 0, 1);
-  schwaden.zeit(t, ss(1500, 3500, cam.position.distanceTo(rp)));
+  schwaden.zeit(t); fahne.zeit(t, cam, R1.height, Math.round(Q.steps * .8));
   sU.fp.value.set(rp.x, h < 40 ? mix(-14, h - 20, ss(5, 40, h)) : h - 30, rp.z); sU.fi.value = fm * (h < 30 ? 11 : 17) * fk;
   // Eis
   eis.zeige(t, rocket, h, p, cam, Hh * Q.dpr);
@@ -724,8 +726,8 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
     // Shader vorab übersetzen, damit der Start nicht ruckt (höchstens 10 s warten)
     $('go').textContent = 'Bereitet vor …';
     await Promise.race([Promise.all([ren.compileAsync(scene, cam), ren.compileAsync(fxS, cam)]).catch(() => {}), new Promise(r => setTimeout(r, 10000))]);
-    // Ein Bild mitten in der Zündung zeichnen: Manches Programm übersetzt der Treiber erst beim ersten Gebrauch, das soll nicht im Lauf geschehen
-    for (const t of [-3, .5]) { springe(t); camera(0); draw(); } RA.leer(); springe(bahn.T0); camera(0); camera.cut = true;
+    // Zwei Bilder beim Zünden und eins mit der Rußfahne zeichnen: Manches Programm übersetzt der Treiber erst beim ersten Gebrauch, das soll nicht im Lauf geschehen
+    for (const t of [-3, .5, 16]) { springe(t); camera(0); draw(); } RA.leer(); springe(bahn.T0); camera(0); camera.cut = true;
     $('go').textContent = 'Zünden'; $('go').disabled = false;
     requestAnimationFrame(n => { last = n; frame(n); });
   } catch (e) { console.error(e); $('go').textContent = 'Laden fehlgeschlagen: ' + (e.message || e); }

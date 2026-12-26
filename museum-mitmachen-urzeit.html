@@ -98,7 +98,7 @@ EXP({ id: 'einschlag', titel: 'Wie viel Energie hat ein Einschlag?', fach: 'Phys
   buehne: `<canvas height="250"></canvas>
   <div class="regler"><label>Durchmesser</label><input type="range" class="d" min="0.01" max="15" step="0.01" value="10"><output class="do"></output>
   <label>Geschwindigkeit</label><input type="range" class="v" min="11" max="40" step="1" value="20"><output class="vo"></output></div>
-  <div class="knoepfe"><button type="button" class="los voll">Einschlag!</button><button type="button" data-d="0.05">Wie bei Tscheljabinsk 2013 (etwa 20 m)</button></div>
+  <div class="knoepfe"><button type="button" class="los voll">Einschlag!</button><button type="button" data-d="0.02">Wie bei Tscheljabinsk 2013 (etwa 20 m)</button></div>
   <div class="werte"><div><small>Bewegungsenergie</small><b class="e"></b></div><div><small>Das entspricht</small><b class="h"></b></div><div><small>Krater, etwa</small><b class="k"></b></div></div>`,
   quiz: ['Der Asteroid ist doppelt so schnell. Wie ändert sich seine Energie?', ['Sie wird viermal so groß', 'Sie wird doppelt so groß', 'Sie bleibt gleich'], 0],
   erkl: `Die Bewegungsenergie ist <i>E</i> = ${bruch('1', '2')} · <i>m</i> · <i>v</i><sup>2</sup>. Ein Gesteinsbrocken von 10 km Durchmesser hat eine Masse von etwa 1,6 · 10<sup>15</sup> kg; mit 20 km/s ergibt das rund 3 · 10<sup>23</sup> Joule – mehr als eine Million Mal so viel wie bei der stärksten je gezündeten Bombe. Der Chicxulub-Krater ist etwa 180 km groß. Staub und Ruß verdunkelten danach jahrelang die Sonne; die Dinosaurier (außer den Vögeln) starben aus.`,
@@ -108,16 +108,23 @@ EXP({ id: 'einschlag', titel: 'Wie viel Energie hat ein Einschlag?', fach: 'Phys
     const werte = () => { const { E, mt, k } = rechne(); q('.do').textContent = +D.value < 1 ? zahl(+D.value * 1000) + ' m' : zahl(+D.value, 1) + ' km'; q('.vo').textContent = V.value + ' km/s';
       q('.e').innerHTML = wZ(E) + ' J'; q('.h').innerHTML = mt < 1 ? zahl(mt * 1000) + ' Kilotonnen TNT' : wZ(mt) + ' Megatonnen TNT'; q('.k').textContent = +D.value < .1 ? 'zerbricht meist in der Luft' : (k >= 1 ? zahl(k) + ' km' : zahl(k * 1000) + ' m'); };
     const mal = t => { const [g, w, h] = leinwand(c), p = t0 === null ? -1 : (t - t0) / 3000, boden = h * .72, r = Math.max(2, Math.sqrt(+D.value) * 6), kr = Math.min(w * .45, Math.sqrt(+D.value) * 40);
+      const luft = +D.value < .1, kb = luft ? .5 : 1, ex = w * .85 - w * .35 * kb, ey = h * .15 + (boden - h * .15) * kb; // unter 100 m zerbricht der Brocken auf halbem Weg in der Luft
+      const rauch = a => { g.strokeStyle = `rgba(205,210,225,${.5 * a})`; g.lineWidth = 3; g.beginPath(); g.moveTo(w * .85, h * .15); g.lineTo(ex, ey); g.stroke(); g.fillStyle = `rgba(205,210,225,${.3 * a})`; for (let i = -3; i <= 3; i++) { g.beginPath(); g.arc(ex + i * 6, ey - i * 3 + (i * i % 3) * 3, 11 - Math.abs(i) * 1.5, 0, 7); g.fill(); } };
       g.fillStyle = '#16213e'; g.fillRect(0, 0, w, boden); g.fillStyle = '#7a6a4a'; g.fillRect(0, boden, w, h - boden); g.fillStyle = '#3f8a2e'; g.fillRect(0, boden, w, 4);
+      if (p < 0 && fertig && luft) { rauch(1); txt(g, 'ZERBRICHT IN DER LUFT', ex, ey + 34, 13, '#eef2fb', 'center', 700); return; }
       if (p < 0 && fertig) { g.fillStyle = '#3a2a1a'; g.beginPath(); g.ellipse(w * .5, boden, kr, kr * .22, 0, 0, Math.PI); g.fill(); g.strokeStyle = '#a08a6a'; g.lineWidth = 3; g.beginPath(); g.ellipse(w * .5, boden, kr, kr * .22, 0, Math.PI, 0); g.stroke(); txt(g, 'KRATER', w * .5, boden + kr * .22 + 16, 13, '#eef2fb', 'center', 700); return; }
       if (p < 0) { g.fillStyle = '#8a7a6a'; g.beginPath(); g.arc(w * .85, h * .15, r, 0, 7); g.fill(); return; }
-      if (p < .35) { const k = p / .35, x = w * .85 - (w * .35) * k, y = h * .15 + (boden - h * .15) * k; g.strokeStyle = 'rgba(255,170,60,.8)'; g.lineWidth = r; g.beginPath(); g.moveTo(x + 40, y - 30); g.lineTo(x, y); g.stroke(); g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+      if (p < .35 * kb) { const k = p / .35, x = w * .85 - (w * .35) * k, y = h * .15 + (boden - h * .15) * k; g.strokeStyle = 'rgba(255,170,60,.8)'; g.lineWidth = r; g.beginPath(); g.moveTo(x + 40, y - 30); g.lineTo(x, y); g.stroke(); g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+      else if (luft) { const k = p - .35 * kb; rauch(Math.min(1, k * 3));
+        if (k < .5) { g.fillStyle = `rgba(255,240,180,${.9 * (1 - k / .5)})`; g.beginPath(); g.arc(ex, ey, 8 + k * 120, 0, 7); g.fill(); }
+        g.fillStyle = `rgba(255,190,80,${Math.max(0, 1 - k / .6)})`; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(ex - k * (40 + i * 17), ey + k * (10 + (i * 4 % 9) * 9), 2, 0, 7); g.fill(); }
+        if (k > .65) { t0 = null; fertig = true; } }
       else { const k = p - .35; g.fillStyle = '#3a2a1a'; g.beginPath(); g.ellipse(w * .5, boden, kr, kr * .22, 0, 0, Math.PI); g.fill(); g.strokeStyle = '#a08a6a'; g.lineWidth = 3; g.beginPath(); g.ellipse(w * .5, boden, kr, kr * .22, 0, Math.PI, 0); g.stroke();
         if (k < .8) { g.fillStyle = `rgba(255,240,180,${.9 * (1 - k / .8)})`; g.beginPath(); g.arc(w * .5, boden, 10 + k * w, 0, 7); g.fill(); }
         g.fillStyle = `rgba(90,70,50,${Math.min(.7, k)})`; for (let i = 0; i < 30; i++) { const a = Math.PI + i / 30 * Math.PI, d = k * 160 * (1 + (i % 4) * .3); g.beginPath(); g.arc(w * .5 + Math.cos(a) * d, boden + Math.sin(a) * d * .6, 6 + k * 8, 0, 7); g.fill(); }
         if (k > .65) { t0 = null; fertig = true; } } };
     const lauf = schleife('einschlag', mal);
-    D.oninput = V.oninput = () => { fertig = false; werte(); }; q('.los').onclick = () => { t0 = performance.now(); lauf(); }; q('[data-d]').onclick = () => { D.value = .05; V.value = 19; werte(); t0 = performance.now(); lauf(); };
+    D.oninput = V.oninput = () => { fertig = false; werte(); }; q('.los').onclick = () => { t0 = performance.now(); lauf(); }; q('[data-d]').onclick = () => { D.value = .02; V.value = 19; werte(); t0 = performance.now(); lauf(); };
     return () => { werte(); lauf(); }; } });
 
 /* ---------- Urzeit: Gestein datieren ---------- */
@@ -148,7 +155,7 @@ EXP({ id: 'datierung', titel: 'Woher weiß man, wie alt ein Gestein ist?', fach:
 EXP({ id: 'oberschenkel', titel: 'Ein Knochen verrät die Größe', fach: 'Biologie · Mathematik',
   frage: 'Oft findet man nur einzelne Knochen eines Dinosauriers. Aus der Länge des Oberschenkelknochens kann man trotzdem schätzen, wie groß das Tier war.',
   buehne: `<canvas height="250"></canvas>
-  <div class="regler"><label>Länge des Oberschenkelknochens</label><input type="range" class="f" min="0.2" max="2" step="0.01" value="1.3"><output class="fo"></output></div>
+  <div class="regler"><label>Länge des Oberschenkelknochens</label><input type="range" class="f" min="0.1" max="2" step="0.01" value="1.3"><output class="fo"></output></div>
   <div class="knoepfe"><button type="button" data-f="0.45">Mensch (zum Vergleich)</button><button type="button" data-f="1.3">Tyrannosaurus</button><button type="button" data-f="0.6">Velociraptor? – miss nach!</button></div>
   <div class="werte"><div><small>Geschätzte Körperlänge</small><b class="l"></b></div><div><small>Hüfthöhe</small><b class="hh"></b></div></div>`,
   quiz: ['Der Oberschenkel eines verwandten Tieres ist halb so lang. Wie lang ist das Tier vermutlich?', ['Etwa halb so lang', 'Genauso lang', 'Ein Viertel so lang'], 0],
