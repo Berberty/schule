@@ -1,8 +1,8 @@
 // Dateien holen und entpacken
 import * as THREE from '../saturn-v/lib/three.module.min.js';
 import {MeshoptDecoder} from '../saturn-v/lib/addons/libs/meshopt_decoder.module.js';
-import {U} from './licht.js';
-export const DATEI = n => new URL('daten/' + n, import.meta.url).href;
+import {U} from './licht.js?v=41f00d09';
+export const DATEI = n => new URL('daten/' + n + '?v=41f00d09', import.meta.url).href;
 export async function lade(ren, klein, melde) {
   await MeshoptDecoder.ready; const TL = new THREE.TextureLoader(); let fertig = 0; const N = 11, eins = p => p.then(x => { melde?.(++fertig / N); return x; }), an = Math.min(8, ren.capabilities.getMaxAnisotropy());
   const tex = (n, o = {}) => eins(new Promise((r, j) => TL.load(DATEI(n), x => { x.flipY = false; x.colorSpace = o.farbe ? THREE.SRGBColorSpace : THREE.NoColorSpace; x.wrapS = o.rund || o.kachel ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; x.wrapT = o.kachel ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; x.anisotropy = o.ani || an; if (o.glatt) { x.generateMipmaps = false; x.minFilter = THREE.LinearFilter; } r(x); }, undefined, () => j(new Error(n)))));

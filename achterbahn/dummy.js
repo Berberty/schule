@@ -1,8 +1,8 @@
 // Der Dummy: Testpuppe aus Kunststoff, Gummi und Stahl, wie in Unfallversuchen. Jedes Glied hängt starr an einem Gelenk.
 // Die Haltungen werden einmal gerechnet und im Netz abgelegt: Sitzen, halb, Arme schwebend. Alle Plätze im Zug sind Abzüge davon.
 import * as THREE from '../saturn-v/lib/three.module.min.js';
-import {stoff} from './licht.js';
-import {Netz, F, PUNKT, TEIL, ecken} from './netz.js';
+import {stoff} from './licht.js?v=41f00d09';
+import {Netz, F, PUNKT, TEIL, ecken} from './netz.js?v=41f00d09';
 // Gelenke in der Ruhelage (Arme waagrecht, Blick nach +z), Meter ab der Hüfte
 const J = {huefte: [0, -.02, 0], ruecken: [0, .10, -.01], brust: [0, .27, -.01], hals: [0, .475, -.012], kopf: [0, .575, 0], oarmL: [.180, .405, -.012], uarmL: [.455, .405, -.022], handL: [.705, .405, -.004], oarmR: [-.180, .405, -.012], uarmR: [-.455, .405, -.022], handR: [-.705, .405, -.004], schenkelL: [.088, -.075, 0], schieneL: [.084, -.485, .012], fussL: [.074, -.905, -.018], schenkelR: [-.088, -.075, 0], schieneR: [-.084, -.485, .012], fussR: [-.074, -.905, -.018]};
 const REIHE = Object.keys(J), ELT = {ruecken: 'huefte', brust: 'ruecken', hals: 'brust', kopf: 'hals', oarmL: 'brust', uarmL: 'oarmL', handL: 'uarmL', oarmR: 'brust', uarmR: 'oarmR', handR: 'uarmR', schenkelL: 'huefte', schieneL: 'schenkelL', fussL: 'schieneL', schenkelR: 'huefte', schieneR: 'schenkelR', fussR: 'schieneR'};

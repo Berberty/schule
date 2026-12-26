@@ -1,5 +1,5 @@
 // Wo die Kameras „Daneben“ und „Überblick“ stehen: nur Zahlen, nur aus der Fahrt R und der Zeit t. Auch bau/kameras.mjs rechnet damit (Bäume und Stützen machen Platz).
-import {bei, WS} from './physik.js';
+import {bei, WS} from './physik.js?v=41f00d09';
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 export const FREI = {ax: 0, ay: 0, r: 1}, ANLAUF = 8.5;      // so viele Meter vor der Kuppe beginnt die Fahrt
 const stelle = (W, i, k) => W.s(W.ende + W.m.el[i][k]);
