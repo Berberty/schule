@@ -19,7 +19,7 @@ const ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x);
 const rnd = (a = 1, b) => b === undefined ? (Math.random() * 2 - 1) * a : a + Math.random() * (b - a);
 const phone = matchMedia('(pointer:coarse)').matches, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const DECK = {x0: -35.05, x1: 13.72, z: 20.57, loch: 6.86};
-const STAND = {"apollo.glb": "8c18134a", "saturn.jpg": "49f92064", "karte_nah.jpg": "eff3db76", "karte_fern.jpg": "7f70f47c", "karte_wasser.jpg": "07b44ad7", "himmel.webp": "a60df84d", "pflanzen.webp": "35ea51bd", "rauch.mp4": "9374ef23", "wirbel.jpg": "3c8347c4"};
+const STAND = {"apollo.glb": "d043c536", "saturn.jpg": "49f92064", "karte_nah.jpg": "eff3db76", "karte_fern.jpg": "7f70f47c", "karte_wasser.jpg": "07b44ad7", "himmel.webp": "a60df84d", "pflanzen.webp": "35ea51bd", "rauch.mp4": "9374ef23", "wirbel.jpg": "3c8347c4"};
 const DATEI = n => new URL(n + '?v=' + STAND[n], import.meta.url).href;      // alle Daten liegen neben diesem Skript
 // Die Wege nach draußen (Impressum, Datenschutz, Logo) stehen auf der Startansicht
 { const z = document.querySelector('.npm-zeile'), f = document.querySelector('.npm-fuss'); if (z) $('intro').prepend(z); if (f) $('intro').append(f); }
@@ -37,6 +37,9 @@ if (phone) {
   const c = THREE.ShaderChunk.shadowmap_pars_fragment, i = c.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), j = c.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )');
   if (i > 0 && j > i) THREE.ShaderChunk.shadowmap_pars_fragment = c.slice(0, i) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
    vec2 texelSize = vec2( 1.0 ) / shadowMapSize; vec2 uv = shadowCoord.xy; vec2 f = fract( uv * shadowMapSize + 0.5 ); uv -= f * texelSize;
+   if ( shadowRadius > 1.5 ) { shadow = 0.0;      // nahe Ansichten: über 3 × 3 Kartenpunkte gemittelt, die Schattenkante wird weich statt gezackt
+    for ( int n = 0; n < 16; n ++ ) { ivec2 o = ivec2( n & 3, n >> 2 ); vec2 w = vec2( o.x == 0 ? 1.0 - f.x : o.x == 3 ? f.x : 1.0, o.y == 0 ? 1.0 - f.y : o.y == 3 ? f.y : 1.0 ); shadow += w.x * w.y * texture2DCompare( shadowMap, uv + ( vec2( o ) - 1.0 ) * texelSize, shadowCoord.z ); }
+    shadow /= 9.0; } else
    shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( texelSize.x, 0.0 ), shadowCoord.z ), f.x ),
     mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );
   ` + c.slice(j);
@@ -51,6 +54,15 @@ const SUNC = new THREE.Color(1, .93, .82), sun = new THREE.DirectionalLight(SUNC
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .12;
 Object.assign(sun.shadow.camera, {left: -115, right: 115, top: 112, bottom: -112, near: 10, far: 720});
 sun.position.copy(SUN).multiplyScalar(320).add(new V3(-8, 28, 0)); sun.target.position.set(-8, 28, 0); scene.add(sun, sun.target);
+// In den nahen Ansichten am Heck deckt die Schattenkarte nur die nächsten 34 m um die Triebwerke ab: Schattenkanten werden dreimal so fein.
+// Der Ausschnitt folgt aus Ansicht und Ort der Rakete und rückt nur um ganze Kartenpunkte weiter, damit nichts flimmert.
+const SX = new V3(0, 1, 0).cross(SUN).normalize(), SY = new V3().crossVectors(SUN, SX).normalize(), SP = new V3();
+function schattenFenster(nah, ort) {
+  const S = sun.shadow, c = S.camera; let x = 0, y = 0, w = 115, h = 112;
+  if (nah) { SP.copy(ort).sub(sun.target.position); const r = 68 / 2048; w = h = 34; x = Math.round(SP.dot(SX) / r) * r; y = Math.round((SP.dot(SY) + 3) / r) * r; }
+  if (c.left === x - w && c.bottom === y - h) return false;
+  c.left = x - w; c.right = x + w; c.bottom = y - h; c.top = y + h; c.updateProjectionMatrix(); S.bias = nah ? -.00022 : -.0006; S.normalBias = nah ? .05 : .12; S.radius = nah ? 2 : 1; return true;
+}
 const hemi = new THREE.HemisphereLight(new THREE.Color(.55, .72, 1), new THREE.Color(.34, .31, .24), .35); scene.add(hemi);
 const skyB = himmel(scene);
 gelaende(scene); let wiese = null;      // Pflanzen kommen dazu, sobald die Karten geladen sind
@@ -84,7 +96,9 @@ const mBlur = fs(`uniform sampler2D a;uniform vec2 d;void main(){vec3 s=texture2
 // Blende des Feuers (ex) hin gestaucht. Der Übergang läuft stetig über gut drei Blendenstufen.
 const mOut = fs(`uniform sampler2D a,b,c,e;uniform float ex,exh,t,bl;vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
  uniform sampler2D dp,dt;uniform vec2 rf,ra,nf,mv;uniform float A,wv,wt,zm;uniform vec3 sr,cp,cr,cu,cf;uniform highp sampler3D noi;float lz(float z){return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}float ld(vec2 q){return lz(texture2D(dp,q).r);}
- vec4 rauch(vec2 u,float z0){z0=min(z0,zm);vec2 gg=u*rf-.5,i=floor(gg),k=gg-i;vec4 f=vec4(0.);float ws=0.;for(int n=0;n<4;n++){vec2 o=vec2(float(n&1),float(n>>1)),q=(i+o+.5)/rf;float w=((o.x>.5?k.x:1.-k.x)*(o.y>.5?k.y:1.-k.y)+.02)/(1.+40.*max(0.,abs(min(zm,lz(texture2D(dt,q).r))-z0)/z0-.1));f+=texture2D(b,q)*w;ws+=w;}return f/ws;}
+ vec4 rauch(vec2 u,float z0){z0=min(z0,zm);vec2 gg=u*rf-.5,i=floor(gg),k=gg-i;vec4 f=vec4(0.);float ws=0.;for(int n=0;n<4;n++){vec2 o=vec2(float(n&1),float(n>>1)),q=(i+o+.5)/rf;float w=((o.x>.5?k.x:1.-k.x)*(o.y>.5?k.y:1.-k.y)+.02),x=max(0.,abs(min(zm,lz(texture2D(dt,q).r))-z0)/z0-.1);w/=1.+40.*x+4000.*x*x;f+=texture2D(b,q)*w;ws+=w;}
+  if(ws<.015)for(int n=0;n<16;n++){vec2 o=vec2(float(n%4),float(n/4))-1.,q=(i+o+.5)/rf;float x=max(0.,abs(min(zm,lz(texture2D(dt,q).r))-z0)/z0-.1),w=.3*exp(-dot(o-k,o-k))/(1.+40.*x+4000.*x*x);f+=texture2D(b,q)*w;ws+=w;}      // Keine der vier Stellen liegt in dieser Entfernung: weiter außen suchen, sonst franst die Kante aus
+  return f/ws;}
  float G(float z){return z/(z+60.);}
  // Bild und Rauch an einer Stelle zusammensetzen, an Kanten nach Anteilen getrennt
  vec3 farbe(vec2 u){float z0=ld(u);vec4 g0=texture2D(a,u),f=rauch(u,z0);vec3 c0=g0.rgb*(1.-f.a)+f.rgb;
@@ -126,7 +140,8 @@ const rU = {dp: {value: null}, nf: gU.nf, cp: v3(), cr: v3(), cu: v3(), cf: v3()
 const mVol = new THREE.ShaderMaterial({glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, vertexShader: VS, fragmentShader: MARSCH, uniforms: rU});
 // Auflegen der niedriger aufgelösten Rauchlagen, ohne über die Kanten der Bauteile zu verschmieren
 const mLay = fs(`uniform sampler2D a,dp,dz;uniform vec2 rs,nf;uniform float zm;float lz(float z){return min(zm,nf.x*nf.y/(nf.y-z*(nf.y-nf.x)));}
- void main(){float z0=lz(texture2D(dz,u).r);vec4 s=vec4(0.);float ws=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y)),q=u+o/rs;float w=(1.-.5*abs(o.x))*(1.-.5*abs(o.y))/(1.+40.*max(0.,abs(lz(texture2D(dp,q).r)-z0)/z0-.1));s+=texture2D(a,q)*w;ws+=w;}
+ void main(){float z0=lz(texture2D(dz,u).r);vec4 s=vec4(0.);float ws=0.;vec2 g=floor(u*rs)+.5,k=u*rs-g;      // genau auf die Mitte der Bildpunkte zielen: dazwischen mischt die Textur Rauch von beiden Seiten einer Kante
+ for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y)),q=(g+o)/rs,d=abs(o-k),e=mix(.75-d*d,.5*(1.5-d)*(1.5-d),step(.5,d));float r=max(0.,abs(lz(texture2D(dp,q).r)-z0)/z0-.1),w=(e.x*e.y+.01)/(1.+40.*r+4000.*r*r);s+=texture2D(a,q)*w;ws+=w;}
  gl_FragColor=s/ws;}`, {a: {}, dp: {}, dz: {}, rs: {value: new THREE.Vector2()}, nf: gU.nf, zm: gU.zm});
 Object.assign(mLay, PRE);
 
@@ -404,6 +419,7 @@ function draw() {
   lab('lT', aT, AK * F.T / 1e6); lab('lG', aG, -AK * F.W / 1e6 + 4); lab('lR', aR, AK * F.m * F.a / 2e6);
   // Szene
   draw.n = (draw.n || 0) + 1;
+  if (schattenFenster(camera.i === 1 || camera.i === 2 || camera.i === NF, rp)) schatten = true;
   if (draw.n < 4 || (schatten && draw.n % Q.sch === 0)) { ren.shadowMap.needsUpdate = true; schatten = false; }
   U.sp.value.set(rp.x, rp.y, rp.z, fm * fk); if (wiese) wiese(cam, Q.aa);
   feinheit(); ren.setRenderTarget(R0); ren.clear(); ren.render(scene, cam);
@@ -431,7 +447,8 @@ function draw() {
   const bl = (s, d, x, y) => { mBlur.uniforms.a.value = s.texture; mBlur.uniforms.d.value.set(x / d.width, y / d.height); pass(mBlur, d); };
   bl(B1, B2, 1.5, 0); bl(B2, B1, 0, 1.5); bl(B1, C1, 1, 0); bl(C1, C2, 0, 1); bl(C2, C1, 2, 0); bl(C1, C2, 0, 2);
   o.a.value = R0.texture; o.dp.value = R0.depthTexture; o.dt.value = T1.depthTexture; o.ra.value.set(R0.width, R0.height); o.b.value = R1.texture; o.c.value = B1.texture; o.e.value = C2.texture;
-  o.ex.value = exNow * (1 + (camera.A || 0) * .05 * Math.sin(simClock * 140)); o.exh.value = Math.max(o.ex.value, Math.min(.72, o.ex.value * 1.4 + 4 * Math.max(0, o.ex.value - .12))); o.mv.value.copy(mv); o.A.value = camera.A || 0; o.wv.value = beben ? p * (1 - ss(150, 600, h)) : p * .3; o.wt.value = simClock % 300;
+  o.ex.value = exNow * (1 + (camera.A || 0) * .05 * Math.sin(simClock * 140)); o.exh.value = Math.max(o.ex.value, Math.min(.72, o.ex.value * 1.4 + 4 * Math.max(0, o.ex.value - .12))); o.mv.value.copy(mv); o.A.value = camera.A || 0; o.wv.value = (beben ? p * (1 - ss(150, 600, h)) : p * .3) * (camera.i === NF ? .2 : 1);      // dicht am Triebwerk liegt kaum heiße Luft dazwischen: nur wenig Flimmern
+  o.wt.value = simClock % 300;
   o.sr.value.set(rp.x, Math.max(-8, h - 12), rp.z); o.t.value = performance.now() % 997 / 997;
   pass(mOut, null);
 }

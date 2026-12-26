@@ -413,15 +413,16 @@ export class Eis {
     const uni = {sT: {value: this.datenTextur(daten)}, bT: {value: this.datenTextur(R)}, et: this.et, rp: this.rpU};
     const kopf = `attribute float st;attribute vec4 dl;uniform highp sampler2D sT,bT;uniform float et;${BEWEGUNG}
  vec3 kern(float g){vec3 p=position+dl.xyz*g;return vec3(cos(p.x)*p.z,p.y,-sin(p.x)*p.z);}
- float alter;
- vec3 stelle(out vec3 P){alter=1.;int i=int(st+.5)*2;vec4 a=hol(sT,i),b=hol(sT,i+1);P=kern(0.);if(et>=b.w)return vec3(0.,-999.,0.);int r=int((et<b.x?a.x:et<b.y?a.y:et<b.z?a.z:a.w)+.5);float T=hol(bT,int(a.x+.5)*7).w;if(et<T)return vec3(0.,-999.,0.);
+ float alter;int rN=0;
+ vec3 stelle(out vec3 P){alter=1.;int i=int(st+.5)*2;vec4 a=hol(sT,i),b=hol(sT,i+1);P=kern(0.);if(et>=b.w)return vec3(0.,-999.,0.);int r=int((et<b.x?a.x:et<b.y?a.y:et<b.z?a.z:a.w)+.5);rN=r;float T=hol(bT,int(a.x+.5)*7).w;if(et<T)return vec3(0.,-999.,0.);
   alter=smoothstep(T,T+.35,et);P=kern(1.-smoothstep(T,max(b.x,T+.25),et));vec3 w=bewegt(r,P,et);
   // Im Abgasstrahl verdampft das Stück; beim Aufschlag dagegen zerspringt es im Augenblick, dort übernehmen die Splitter
   float k=1.-smoothstep(b.w-.12,b.w,et);if(k<1.&&hol(bT,int(a.w+.5)*7+6).z<.5){vec4 e=hol(bT,r*7+5);w=mix(bewegt(r,e.xyz,et),w,k);}return w;}`;
+    // Dicht vor der Linse (Kamera am Triebwerk) wären die Stücke bildfüllende Splitter: Auf den letzten Metern schrumpfen sie weg
     const ortP = 'vec3 tP;transformed=stelle(tP);';
     // Außen körniger Reif, innen glattes, klares Eis mit dem Abdruck der Wand, an den Bruchflächen bläulich und rau. Die Richtung der Fläche
     // im Eis selbst (nicht im Raum) entscheidet, welche Seite man sieht.
-    const mat = einbau(new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .6, envMapIntensity: .8, flatShading: true}), {eis: 1, uni, buckel: '1.', vdecl: 'varying float rS,vA;uniform vec3 rp;' + kopf + RAKS, decl: 'varying float rS,vA;vec3 nR=vec3(0.);float nW=0.;' + KORN(this.o.phone), vert: ortP + `lP=tP;vA=alter;rS=rakS(transformed,rp);transformedNormal=(viewMatrix*vec4(${glv(SUN)},0.)).xyz;`,      // Richtung, in der three den Ort für die Schattenabfrage versetzt
+    const mat = einbau(new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .6, envMapIntensity: .8, flatShading: true}), {eis: 1, uni, buckel: '1.', vdecl: 'varying float rS,vA;uniform vec3 rp;' + kopf + RAKS, decl: 'varying float rS,vA;vec3 nR=vec3(0.);float nW=0.;' + KORN(this.o.phone), vert: ortP + `{vec3 m_=bewegt(rN,hol(bT,rN*7+5).xyz,et);transformed=mix(m_,transformed,smoothstep(3.5,6.,distance(m_,cameraPosition)));}lP=tP;vA=alter;rS=rakS(transformed,rp);transformedNormal=(viewMatrix*vec4(${glv(SUN)},0.)).xyz;`,      // Richtung, in der three den Ort für die Schattenabfrage versetzt
      
       farbe: `{vec3 q=lP,l1=dFdx(lP),l2=dFdy(lP),l3=cross(l1,l2),w1=dFdx(wP),w2=dFdy(wP),rd=vec3(normalize(lP.xz),0.).xzy;float nr=dot(normalize(l3),rd);
      // Außen- und Innenseite sind sanft gewölbt wie der Tank, nicht geknittert wie Folie: Wölbungsrichtung aus dem Stück in die Welt gedreht
@@ -490,8 +491,8 @@ export class Eis {
  vec4 hol(int i){return texelFetch(kT,ivec2(i&511,i>>9),0);}float h1(float x){return fract(sin(x)*43758.5453);}
  void main(){int id=int(st+.5),k=id/6,e=id-k*6;vec4 a=hol(k*4),b=hol(k*4+1),c=hol(k*4+2),u=hol(k*4+3);float s=et-a.w;gl_Position=vec4(2.,2.,2.,1.);if(s<0.||s>u.z)return;      // u.z: Aufschlag auf dem Deck oder am Boden
   float r=mix(1.05,.42,clamp(b.w*11.,0.,1.));vec3 w=vec3(u.x,-9.81/r,u.y),p=a.xyz+w*s+(b.xyz-w)*(1.-exp(-r*s))/r;
-  if(thr>.25&&p.y<rp.y+1.2&&length(p.xz-rp.xz)<7.5)return;      // im Abgasstrahl verdampft es
-  vec4 mv=viewMatrix*vec4(p,1.);if(-mv.z<1.2)return;float px=-mv.z*pxk,g=b.w,g2=max(g,px*.95);fd=g*g/(g2*g2);sd=c.w;sc=rakS(p,rp);
+  float u_=length(p.xz-rp.xz),da=u_<7.1?smoothstep(4.2,6.5,p.y-rp.y):1.;if(thr>.25&&p.y<rp.y+1.2&&u_<7.5||da<=0.)return;      // im Abgasstrahl verdampft es; unter dem Heck, zwischen den Triebwerken, fällt keins
+  vec4 mv=viewMatrix*vec4(p,1.);da*=smoothstep(2.,5.,-mv.z);if(da<=0.)return;float px=-mv.z*pxk,g=b.w*da,g2=max(g,px*.95);fd=g*g/(g2*g2);sd=c.w;sc=rakS(p,rp);
   // sechs Ecken, jede mit eigenem Abstand; flach oder klobig
   float z=c.w*91.7,fl=mix(.16,.85,h1(z)),q=float(e);vec3 d=e<4?vec3(cos(q*1.5708*(e<2?2.:1.)+(e<2?0.:-1.5708)+(h1(z+q)-.5)*.9),0.,sin((e<2?q*3.1416:(q*2.-5.)*1.5708)+(h1(z+q+9.)-.5)*.9)):vec3((h1(z+q)-.5)*.7,e==4?fl:-fl,(h1(z+q+4.)-.5)*.7);
   d*=(.55+.75*h1(z+q*3.7+2.))*g2;d.x*=mix(.7,1.7,h1(z+5.));
