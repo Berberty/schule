@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2539,7 +2540,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3674,7 +3675,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3728,16 +3729,18 @@ const V = v => v && v.list ? v.list.map(V) : v && v.f !== undefined ? v.f : v;
 const K = v => String(V(v)).replace('.', ',');
 const bsp = (src, sag, o = {}) => ctx => pyStage(ctx, src, Object.assign({ lh: 16, fs: 12.5, sag: sagNach(sag) }, o));
 /* Obst: Breite und Höhe in cm; 0 = Apfel, 1 = Birne */
-const OBST = [[6, 5, 0], [7, 6, 0], [7.5, 4.8, 0], [6.3, 6.4, 0], [8, 5.8, 0], [3.5, 8, 1], [4.5, 8.8, 1], [3, 7, 1], [4.2, 7.4, 1], [5, 9, 1], [6.9, 5.3, 1]];
+const OBST = [[6, 5, 0], [7, 6, 0], [7.5, 4.8, 0], [6.3, 6.4, 0], [8, 5.8, 0], [3.5, 8, 1], [4.8, 8.4, 1], [3, 7.5, 1], [4.2, 7.4, 1], [5, 9, 1], [6.8, 4.6, 1]];
 function obstBild(ctx, q, o = {}) {
-  const s = board(ctx, 420, 186, o.label || 'Äpfel und Birnen nach Breite und Höhe, dazu eine neue Frucht');
-  const W = OB.punkte(s, OBST, { x: 34, y: 12, w: 230, h: 150, lo: 2, hi: 10, ax: ['Breite', 'Höhe'] });
+  const s = board(ctx, 420, 196, o.label || 'Äpfel und Birnen nach Breite und Höhe, dazu eine neue Frucht');
+  /* beide Achsen im gleichen Maßstab, sonst stimmen Abstände und Kreise nicht */
+  const W = OB.punkte(s, OBST, { x: 70, y: 12, w: 160, h: 160, lo: 2, hi: 9.5, r: 5, ax: ['Breite', 'Höhe'] });
   s.append(sv('circle', { cx: 300, cy: 30, r: 6, fill: W.F[0] })); tx(s, 312, 35, 'Apfel', 'sm', 'start'); s.append(sv('circle', { cx: 300, cy: 56, r: 6, fill: W.F[1] })); tx(s, 312, 61, 'Birne', 'sm', 'start');
   if (q) { const c = sv('circle', { cx: W.sx(q[0]), cy: W.sy(q[1]), r: 9, fill: '#ffc52e', stroke: '#0d1630', 'stroke-width': 2 }); s.append(c); tx(s, W.sx(q[0]), W.sy(q[1]) + 4, '?', 'ink sm'); s.append(sv('circle', { cx: 300, cy: 82, r: 7, fill: '#ffc52e' })); tx(s, 312, 87, 'neue Frucht', 'sm', 'start'); }
   s.W = W; return s;
 }
 const naechste = (q, k) => OBST.map((p, i) => [Math.hypot(p[0] - q[0], p[1] - q[1]), i]).sort((a, b) => a[0] - b[0]).slice(0, k).map(x => x[1]);
-function kreisUm(s, W, q, k) { const n = naechste(q, k), r = Math.hypot(OBST[n[k - 1]][0] - q[0], OBST[n[k - 1]][1] - q[1]); const c = sv('circle', { cx: W.sx(q[0]), cy: W.sy(q[1]), r: r * (W.sx(1) - W.sx(0)) + 9, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2, 'stroke-dasharray': '5 4' }); s.append(c); return c; }
+/* Kreis um q: Der Rand liegt in der Mitte zwischen dem k-ten und dem nächsten Nachbarn, innen liegen also genau k Früchte */
+function kreisUm(s, W, q, k) { const [i, j] = naechste(q, k + 1).slice(k - 1), d = n => Math.hypot(OBST[n][0] - q[0], OBST[n][1] - q[1]); const c = sv('circle', { cx: W.sx(q[0]), cy: W.sy(q[1]), r: (d(i) + d(j)) / 2 * (W.sx(1) - W.sx(0)), fill: 'none', stroke: '#ffc52e', 'stroke-width': 2, 'stroke-dasharray': '5 4' }); s.append(c); return c; }
 /* Neuron: zwei Eingänge, Gewichte, Schwellenwert */
 function neuron(s, x1, x2, w1, w2, th, o = {}) {
   const g = zg(s); [[x1, w1, 40], [x2, w2, 110]].forEach(([x, w, y], i) => { box(g, 10, y - 18, 56, 36, 'tile on', 6); tx(g, 38, y + 5, typeof x === 'number' ? 'x' + (i + 1) + ' = ' + x : x, 'sm'); arrow(g, 68, y, 178, 76, 'w', 6); tx(g, 120, y + (i ? 20 : -8), 'w' + (i + 1) + ' = ' + w, 'y sm'); });
@@ -3746,9 +3749,9 @@ function neuron(s, x1, x2, w1, w2, th, o = {}) {
 }
 function HERO(host) {
   const s = sv('svg', { viewBox: '0 0 420 150', class: 'board fd', role: 'img', 'aria-label': 'Punkte zweier Sorten; ein neuer Punkt wird nach seinen nächsten Nachbarn eingeordnet' }); host.append(s);
-  const W = OB.punkte(s, OBST, { x: 100, y: 8, w: 220, h: 130, lo: 2, hi: 10 }); const q = sv('circle', { r: 8, fill: '#ffc52e', stroke: '#0d1630', 'stroke-width': 2 }); s.append(q);
+  const W = OB.punkte(s, OBST, { x: 145, y: 8, w: 130, h: 130, lo: 2, hi: 9.5, r: 5 }); const q = sv('circle', { r: 8, fill: '#ffc52e', stroke: '#0d1630', 'stroke-width': 2 }); s.append(q);
   host.append(el('div', { class: 'sc-cap', text: 'Wer neben wem liegt, entscheidet über die Einordnung.' }));
-  const Q = [[5.2, 7], [6.8, 5.1], [4.8, 6.3], [7.5, 6.5], [4, 8.2]]; let k = 0;
+  const Q = [[5.2, 7], [6.6, 3.8], [4.7, 6], [7.5, 6.5], [4, 8.2]]; let k = 0;
   const step = () => { if (!s.isConnected) return; const p = Q[k % Q.length], n = naechste(p, 3), a = n.filter(i => OBST[i][2] === 1).length >= 2 ? 1 : 0; q.setAttribute('cx', W.sx(p[0])); q.setAttribute('cy', W.sy(p[1])); q.setAttribute('fill', '#ffc52e'); setTimeout(() => { if (s.isConnected) q.setAttribute('fill', W.F[a]); }, 900); k++; setTimeout(step, 2000); };
   step();
 }
@@ -3827,14 +3830,14 @@ const COURSE = [
       {
         id: 'n2', pts: 2,
         q: 'Wie wird die neue Frucht mit k = 3 eingeordnet?',
-        scene: ctx => obstBild(ctx, [4.8, 6.3]),
+        scene: ctx => obstBild(ctx, [4.7, 6]),
         ui: Task.mc({ opts: [{ t: 'Apfel', ok: true }, { t: 'Birne', fb: 'Der nächste Nachbar ist eine Birne. Bei k = 3 zählen aber drei Nachbarn.' }], ok: 'Der nächste Nachbar ist eine Birne, die beiden folgenden sind Äpfel. Mit k = 3 gewinnt der Apfel 2 : 1.' }),
-        done: ctx => { const q = [4.8, 6.3]; kreisUm(ctx.s, ctx.s.W, q, 3); }
+        done: ctx => { const q = [4.7, 6]; kreisUm(ctx.s, ctx.s.W, q, 3); }
       },
       {
         id: 'n3', pts: 2,
         q: 'Für diese Frucht liefert k = 1 „Birne“, k = 3 aber „Apfel“. Woran liegt das?',
-        scene: ctx => { const q = [6.8, 5.1], s = obstBild(ctx, q); kreisUm(s, s.W, q, 1); kreisUm(s, s.W, q, 3); return s; },
+        scene: ctx => { const q = [6.6, 3.8], s = obstBild(ctx, q); kreisUm(s, s.W, q, 1); kreisUm(s, s.W, q, 3); return s; },
         ui: Task.mc({ opts: [{ t: 'Die eine nahe Birne wird bei k = 3 von zwei Äpfeln überstimmt.', ok: true }, { t: 'Mit k = 3 wird der Abstand ungenauer gemessen als mit k = 1.', fb: 'Die Abstände bleiben gleich. Es stimmen nur mehr Nachbarn ab.' }, { t: 'Das Verfahren ist zufällig und liefert jedes Mal etwas anderes.', fb: 'Bei gleichen Daten kommt jedes Mal dasselbe heraus. Zähle, wer mitstimmt.' }],
           ok: 'k ist ein Parameter, den man selbst wählt. Ist k zu klein, kann ein Ausreißer, vielleicht ein Messfehler, das Ergebnis kippen.' })
       },

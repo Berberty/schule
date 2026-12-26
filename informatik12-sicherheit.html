@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2539,7 +2540,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3561,7 +3562,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3651,8 +3652,8 @@ const COURSE = [
         id: 's2', pts: 3,
         q: 'Welches Schutzziel ist jeweils verletzt?',
         scene: ctx => { const s = board(ctx, 420, 60, 'Vier Vorfälle'); ZIELE.forEach((z, i) => { box(s, 6 + i * 103, 16, 97, 28, 'fill-w', 5); tx(s, 54 + i * 103, 35, z, 'ink sm'); }); return s; },
-        ui: Task.classify({ cats: ZIELE, items: [{ t: 'Ein USB-Stick mit Zeugnissen wird im Bus verloren.', a: 0 }, { t: 'Ein Virus vertauscht Zahlen in einer Tabelle.', a: 1 }, { t: 'Die Lernplattform ist am Prüfungstag überlastet.', a: 2 }, { t: 'Eine Mail mit gefälschtem Absender „Schulleitung“.', a: 3 }],
-          ok: 'Verlorene Daten: Vertraulichkeit. Veränderte Daten: Integrität. Nicht erreichbar: Verfügbarkeit. Falscher Absender: Authentizität.' })
+        ui: Task.classify({ cats: ZIELE, items: [{ t: 'Ein Fremder liest Zeugnisse auf einem gefundenen USB-Stick.', a: 0 }, { t: 'Ein Virus vertauscht Zahlen in einer Tabelle.', a: 1 }, { t: 'Die Lernplattform ist am Prüfungstag überlastet.', a: 2 }, { t: 'Eine Mail mit gefälschtem Absender „Schulleitung“.', a: 3 }],
+          ok: 'Fremde lesen mit: Vertraulichkeit. Veränderte Daten: Integrität. Nicht erreichbar oder verloren: Verfügbarkeit. Falscher Absender: Authentizität.' })
       },
       {
         id: 's3', pts: 2,
@@ -3701,7 +3702,7 @@ const COURSE = [
         id: 'a1', pts: 1, ein: 1,
         q: 'Im echten Leben: Dein Fahrrad soll nicht gestohlen werden. Welche Maßnahme ist keine technische?',
         scene: ctx => { const s = board(ctx, 420, 80, 'Schutz fürs Fahrrad'); GZ.put(s, GZ.fahrrad(210, 73, 1.350)); return s; },
-        ui: Task.mc({ opts: [{ t: 'Die Regel, es nachts nie draußen zu lassen.', ok: true }, { t: 'Ein Bügelschloss aus besonders hartem Stahl.', fb: 'Ein Schloss ist ein Gegenstand, also Technik.' }, { t: 'Ein GPS-Sender im Rahmen des Fahrrads.', fb: 'Ein Sender ist ein Gerät, also Technik.' }],
+        ui: Task.mc({ opts: [{ t: 'Die Regel, es nachts nie draußen zu lassen.', ok: true }, { t: 'Ein Bügelschloss aus besonders hartem Stahl.', fb: 'Ein Bügelschloss ist ein Gerät am Fahrrad, also Technik.' }, { t: 'Ein GPS-Sender im Rahmen des Fahrrads.', fb: 'Ein Sender ist ein Gerät, also Technik.' }],
           ok: 'Eine Regel ist eine organisatorische Maßnahme. Schloss und Sender sind technisch, ein abschließbarer Fahrradkeller wäre baulich.' })
       },
       {
@@ -3712,7 +3713,7 @@ const COURSE = [
           zeigTeile(ctx, [
             { zeige: [G[0]], t: '<b>Organisatorisch</b>: Regeln, Zuständigkeiten und Schulungen. Sie wirken gegen organisatorische Mängel und menschliche Fehler.' },
             { zeige: [G[1]], t: '<b>Technisch</b>: Hard- und Software, die schützt. Sie wirken vor allem gegen technisches Versagen und Angriffe.' },
-            { zeige: [G[2]], t: '<b>Baulich</b>: Räume, Schlösser, Brandschutz. Sie wirken gegen höhere Gewalt und Diebstahl.' },
+            { zeige: [G[2]], t: '<b>Baulich</b>: Räume, abschließbare Türen, Brandschutz. Sie wirken gegen höhere Gewalt und Diebstahl.' },
             { t: 'Erst zusammen ergeben sie ein Sicherheitskonzept: Die beste Verschlüsselung hilft nicht, wenn das Passwort am Bildschirm klebt.' }]);
           return s; },
         ui: Task.zeig({ ok: 'Organisatorisch, technisch, baulich. Jede Gefährdung braucht eine passende Art von Maßnahme.' })
@@ -3738,8 +3739,9 @@ const COURSE = [
       {
         id: 'w1b', pts: 1,
         q: 'Beispiel: Absolute Sicherheit gibt es nicht. Man schätzt das Risiko ab: Wie wahrscheinlich ist ein Schaden, und wie groß wäre er? Tippe dich durch.',
-        scene: ctx => { const s = board(ctx, 420, 210, 'Senkrecht Wahrscheinlichkeit, waagrecht Schaden');
+        scene: ctx => { const s = board(ctx, 420, 228, 'Senkrecht Wahrscheinlichkeit, waagrecht Schaden');
           const X = 90, Y = 20, C = 100, R = 56; ['gering', 'mittel', 'hoch'].forEach((t, i) => { tx(s, X - 8, Y + 34 + i * R, ['hoch', 'mittel', 'gering'][i], 'dim sm', 'end'); tx(s, X + 50 + i * C, Y + 3 * R + 18, t, 'dim sm'); });
+          tx(s, 6, 14, 'Wahrscheinlichkeit', 'sm', 'start'); tx(s, X + 3 * C - 4, Y + 3 * R + 36, 'Schaden', 'sm', 'end');
           const F = [];
           for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const v = (2 - r) + c; const b = box(s, X + c * C, Y + r * R, C - 4, R - 4, v >= 3 ? 'fill-r' : v === 2 ? 'fill-y' : 'fill-g', 4); b.style.opacity = .35; F.push(b); }
           const dot = (c, r, t) => { const g = zg(s); g.append(sv('circle', { cx: X + c * C + 48, cy: Y + r * R + 22, r: 7, class: 'fill-w' })); tx(g, X + c * C + 48, Y + r * R + 44, t, 'sm'); return g; };

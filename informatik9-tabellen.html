@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2537,7 +2538,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3553,7 +3554,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3665,7 +3666,7 @@ const COURSE = [
         q: 'Eine Funktion macht aus ihren Eingabewerten genau einen Ausgabewert. Welchen liefert sie hier?',
         scene: ctx => { const s = (ctx => { const s = board(ctx, 420, 120, 'Datenfluss: Länge 6 und Breite 4 in die Funktion produkt'); flow(s, ['Länge 6', 'Breite 4'], 'produkt', '?', { y: 18 }); return s; })(ctx); ctx.s = s; return s; },
         ui: Task.num({ v: 24, sym: 'Ausgabewert', nopm: true, ph: '?',
-          ok: 'produkt(6; 4) = 24. Zwei Eingabewerte, ein Ausgabewert: So sieht jede Funktion aus, egal wie viele Eingaben sie hat.' }),
+          ok: 'produkt(6; 4) = 24. Egal wie viele Eingabewerte eine Funktion hat: Sie liefert immer genau einen Ausgabewert.' }),
         done: ctx => { const s = ctx.s, q = tbFlowTxt(s, '?'), e = s.querySelector('ellipse'); tbTok(ctx, s, 6, [[130, 35], [184, 60]], .1, .9); tbTok(ctx, s, 4, [[130, 85], [184, 60]], .1, .9, () => { tbBump(e); tbTok(ctx, s, 24, [[276, 60], [316, 60]], .3, .7, () => { q.textContent = '24'; q.setAttribute('class', 't y'); q.classList.add('tbpop'); }); }); }
       },
       {
@@ -3806,7 +3807,7 @@ const COURSE = [
             { zeige: [f3, r3], t: 'In D4 steht =SUMME(D2:D3). D2:D3 ist der Bereich von D2 bis D3.' },
             { weg: [f3, r3], zeige: [v3], t: 'Die Summe ist 6 + 4 = 10. Ändert sich ein Preis, rechnet die Tabelle alles neu.' }]);
           return s; },
-        ui: Task.zeig({ ok: 'Eine <b>Formel</b> beginnt mit <code>=</code> und rechnet mit Zellbezügen wie B2. Ein <b>Bereich</b> wie D2:D3 umfasst alle Zellen dazwischen.' })
+        ui: Task.zeig({ ok: 'Eine <b>Formel</b> beginnt mit <code>=</code> und rechnet mit Zellbezügen wie B2. Ein <b>Bereich</b> wie D2:D3 umfasst alle Zellen von D2 bis D3.' })
       },
       {
         id: 't7', pts: 2,
@@ -3913,7 +3914,7 @@ const COURSE = [
       {
         id: 't14', pts: 1, ein: 1,
         q: 'B2:B5 heißt: alle Zellen von B2 bis B5. In B6 steht =MAX(B2:B5). Welcher Wert erscheint?',
-        scene: ctx => { const s = (ctx => sheet(ctx, ['A', 'B'], [['Lauf', 'Punkte'], ['Ada', '12'], ['Ben', '7'], ['Cleo', '15'], ['Dan', '9'], ['Bester', '?']], { sel: ['5,2'], w: [28, 188, 188] }))(ctx); ctx.s = s; return s; },
+        scene: ctx => { const s = (ctx => sheet(ctx, ['A', 'B'], [['Name', 'Punkte'], ['Ada', '12'], ['Ben', '7'], ['Cleo', '15'], ['Dan', '9'], ['Bester', '?']], { sel: ['5,2'], w: [28, 188, 188] }))(ctx); ctx.s = s; return s; },
         ui: Task.num({ v: 15, sym: 'Wert in B6', nopm: true, ph: '?',
           ok: 'MAX liefert den größten Wert im Bereich, MIN den kleinsten. Hier: 15.' }),
         done: ctx => { const s = ctx.s, V = [12, 7, 15, 9], [x0, y0, w, h] = tbCellXY(s, 1, 2), cur = sv('rect', { x: x0 + 1.5, y: y0 + 1.5, width: w - 3, height: h - 3, rx: 3, fill: 'none', stroke: '#ffc52e', 'stroke-width': 2.5 }); cur.style.transition = 'y .35s'; s.append(cur); let best = 0;
@@ -3964,7 +3965,7 @@ const COURSE = [
         q: 'Funktionen lassen sich verketten. Was zeigt E2?',
         scene: ctx => { const s = (ctx => { code(ctx, ['=WENN(SUMME(B2:D2)>=10;"Bonus";"kein Bonus")'], { fs: 13 }); return sheet(ctx, ['A', 'B', 'C', 'D', 'E'], [['Name', 'R1', 'R2', 'R3', 'Ergebnis'], ['Fin', '3', '4', '2', '?']], { sel: ['1,5'], w: [28, 88, 60, 60, 60, 108] }); })(ctx); ctx.s = s; return s; },
         ui: Task.mc({ opts: [{ t: CODE('kein Bonus'), ok: true }, { t: CODE('Bonus'), fb: 'Rechne die Summe aus. Ist sie mindestens 10?' }, { t: CODE('9'), fb: 'Das ist die Summe, also nur der Zwischenschritt. Was macht WENN daraus?' }],
-          ok: 'Die innere Funktion liefert 3 + 4 + 2 = 9. Ihr Ausgabewert wird zum Eingabewert von WENN: 9 ≥ 10 ist falsch.' }),
+          ok: 'Die innere Funktion liefert 3 + 4 + 2 = 9. Dieser Ausgabewert geht in die Bedingung von WENN ein: 9 ≥ 10 ist falsch.' }),
         done: ctx => { const s = ctx.s; tbFrame(s, 1, 2, 1, 4); const [x, y] = tbMid(s, 1, 3), [x2, y2] = tbMid(s, 1, 5); tbTok(ctx, s, '9', [[x, y], [x2, y2]], .5, .9, () => tbSet(s, 1, 5, 'kein Bonus', 'r sm')); }
       }
     ]

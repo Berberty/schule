@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2537,7 +2538,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -3553,7 +3554,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3929,18 +3930,18 @@ const COURSE = [
         id: 'c1b', pts: 1,
         q: 'Beispiel: Drei Objekte, ein Bauplan. Tippe dich durch.',
         scene: ctx => { const s = board(ctx, 420, 170, 'Drei verschiedene Kreise und die Klassenkarte KREIS, die zu allen passt'); const id = o6defs(s);
-          [['kreis1', 16, 's', 'gelb', '1 cm'], ['kreis2', 26, 'g', 'grün', '2 cm'], ['kreis3', 20, 'd', 'rot', '1,5 cm']].forEach(([n, r, f, fa], i) => { s.append(sv('circle', { cx: 40 + i * 70, cy: 50, r, fill: `url(#${id}${f})`, filter: `url(#${id}f)` })); tx(s, 40 + i * 70, 96, n, 'y sm'); });
+          [['kreis1', 14, 's', 'gelb', '1 cm'], ['kreis2', 28, 'g', 'grün', '2 cm'], ['kreis3', 21, 'd', 'rot', '1,5 cm']].forEach(([n, r, f, fa], i) => { s.append(sv('circle', { cx: 40 + i * 70, cy: 50, r, fill: `url(#${id}${f})`, filter: `url(#${id}f)` })); tx(s, 40 + i * 70, 96, n, 'y sm'); });
           const g1 = zg(s); [['1 cm', 'gelb'], ['2 cm', 'grün'], ['1,5 cm', 'rot']].forEach(([r, f], i) => { tx(g1, 40 + i * 70, 118, 'r = ' + r, 'dim sm'); tx(g1, 40 + i * 70, 136, f, 'dim sm'); });
           const g2 = zg(s); classCard(g2, 230, 12, 180, 'KREIS', ['Radius', 'Füllfarbe'], ['füllfarbeSetzen()']);
           const g3 = zg(s); g3.append(sv('rect', { x: 234, y: 47, width: 172, height: 44, rx: 5, fill: '#ffc52e', opacity: .25 }));
           const g4 = zg(s); g4.append(sv('rect', { x: 234, y: 99, width: 172, height: 24, rx: 5, fill: '#ffc52e', opacity: .25 }));
-          const g5 = zg(s); arrow(g5, 226, 60, 202, 60, 'y', 6); tx(g5, 320, 154, 'kreis1 : KREIS', 'y sm');
+          const g5 = zg(s); arrow(g5, 226, 60, 202, 60, 'y', 6); tx(g5, 320, 154, 'kreis3 : KREIS', 'y sm');
           zeigTeile(ctx, [
             { zeige: [g1], t: 'Drei Kreise. Jeder hat eigene Attributwerte für Radius und Füllfarbe.' },
             { zeige: [g2], t: 'Alle drei haben dieselben Attribute, nur die Werte sind verschieden. Der gemeinsame Bauplan heißt Klasse: KREIS.' },
             { zeige: [g3], t: 'In der Mitte der Klassenkarte stehen die Attribute, ohne Werte.' },
             { weg: [g3], zeige: [g4], t: 'Unten stehen die Methoden, die du in der letzten Station kennengelernt hast. Jeder Kreis kann damit seine Füllfarbe ändern.' },
-            { weg: [g4], zeige: [g5], t: 'Jedes Objekt gehört zu seiner Klasse. Auf der Objektkarte steht das so: kreis1 : KREIS.' }]);
+            { weg: [g4], zeige: [g5], t: 'Jedes Objekt gehört zu seiner Klasse. Auf der Objektkarte steht das so: kreis3 : KREIS.' }]);
           return s; },
         ui: Task.zeig({ ok: 'Eine <b>Klasse</b> ist der Bauplan: Name, Attribute ohne Werte, Methoden. Die Objekte der Klasse tragen eigene Werte.' })
       },
@@ -3953,7 +3954,7 @@ const COURSE = [
           const id = o6defs(s), V = [['kreis1', 16, `url(#${id}s)`, 'gelb'], ['kreis2', 24, `url(#${id}g)`, 'grün'], ['kreis3', 12, `url(#${id}d)`, 'rot']], G = []; let n = 0;
           const make = () => { if (n >= 3) { G.forEach(g => g.remove()); G.length = 0; n = 0; }
             const [nm, r, f, fa] = V[n], x = 250 + n * 58, g = sv('g', { class: 'o6t' }); g.style.transform = 'translate(-120px,0) scale(.3)'; g.style.opacity = 0;
-            g.append(sv('circle', { cx: x, cy: 70, r, fill: f, filter: `url(#${id}f)` })); tx(g, x, 118, nm, 'y sm'); tx(g, x, 138, `r = ${r / 8} cm`, 'dim sm'); tx(g, x, 156, fa, 'dim sm');
+            g.append(sv('circle', { cx: x, cy: 70, r, fill: f, filter: `url(#${id}f)` })); tx(g, x, 118, nm, 'y sm'); tx(g, x, 138, `r = ${dn(r / 8)} cm`, 'dim sm'); tx(g, x, 156, fa, 'dim sm');
             s.append(g); G.push(g); requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transform = ''; g.style.opacity = 1; })); n++; };
           gxBtn(ctx, 'Objekt erzeugen', make);
           return s;
@@ -4058,7 +4059,7 @@ const COURSE = [
           items: [{ t: 'Schriftgröße', a: 0 }, { t: 'Ausrichtung (zentriert)', a: 1 }, { t: 'Schriftstil (fett)', a: 0 }, { t: 'Zeilenabstand', a: 1 }],
           ok: 'Jedes Zeichen hat eigene Werte für Schriftart, Größe, Farbe und Stil. Ausrichtung und Zeilenabstand gelten für den ganzen Absatz.' }),
         done: ctx => { const s = ctx.sceneEl.querySelector('svg'); const ts = [...s.querySelectorAll('text')].slice(0, 3); ts[1].style.fontWeight = 800; ts.forEach(t => { t.style.transition = 'transform .8s'; });
-          const note = tx(s, 110, 146, '', 'y sm'); let k = 0; const al = () => { if (!s.isConnected) return; ts.forEach(t => t.setAttribute('text-anchor', ['middle', 'start', 'end'][k % 3])); ts.forEach(t => t.setAttribute('x', [110, 22, 198][k % 3])); note.textContent = ['ABSATZ.ausrichtung = zentriert', 'ABSATZ.ausrichtung = links', 'ABSATZ.ausrichtung = rechts'][k % 3]; k++; gxLater(ctx, al, 1500); };
+          const note = tx(s, 110, 146, '', 'y sm'); let k = 0; const al = () => { if (!s.isConnected) return; ts.forEach(t => t.setAttribute('text-anchor', ['middle', 'start', 'end'][k % 3])); ts.forEach(t => t.setAttribute('x', [110, 22, 198][k % 3])); note.textContent = ['absatz1.ausrichtung = zentriert', 'absatz1.ausrichtung = links', 'absatz1.ausrichtung = rechts'][k % 3]; k++; gxLater(ctx, al, 1500); };
           s.querySelectorAll('text').forEach(t => { if (t.textContent === 'zentriert, ein Wort fett') t.remove(); }); al(); }
       },
       {

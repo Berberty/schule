@@ -2672,9 +2672,9 @@ const amino = c => GCODE[16 * UCAG.indexOf(c[0]) + 4 * UCAG.indexOf(c[1]) + UCAG
 function kachel(b, x, y, w, h, rot) { const g = sv('g'), t = tlab(x + w / 2, y + h / 2 + 4.5, b, 'bt2'); t.setAttribute('style', 'fill:#0d1630;font-weight:700;font-size:12.5px'); g.append(sv('rect', { x, y, width: w, height: h, rx: 3, style: `fill:${BG[b]};stroke:${rot ? '#ff3b3b' : '#0d1630'};stroke-width:${rot ? 2.6 : 1}` }), t); return g; }
 
 /* ---------- Genmutationen: Austausch, Verlust, Einschub einer Base und die Folgen für das Protein ---------- */
-const GM0 = 'AUGGCUUGGAAAGAAUAA';
-const GMV = [['Original', 'Das Gen im Original: fünf Aminosäuren, dann Stopp', GM0, -1, 'Je drei Basen bilden ein Codon.'], ['Austausch 1', 'Austausch einer Base', 'AUGGCCUGGAAAGAAUAA', 5, 'Stumme Mutation: Die Aminosäure bleibt gleich.'], ['Austausch 2', 'Austausch einer Base', 'AUGGCUUGGAAAGUAUAA', 13, 'Eine andere Aminosäure wird eingebaut.'],
-  ['Austausch 3', 'Austausch einer Base', 'AUGGCUUGAAAAGAAUAA', 8, 'Ein Stoppcodon entsteht: Das Protein bricht ab.'], ['Verlust', 'Verlust einer Base', 'AUGCUUGGAAAGAAUAA', -3, 'Das Leseraster verschiebt sich: Alles Folgende ändert sich.'], ['Einschub', 'Einschub einer Base', 'AUGCGCUUGGAAAGAAUAA', 3, 'Das Leseraster verschiebt sich: Alles Folgende ändert sich.']];
+const GM0 = 'AUGGCUUGGACAGAAUAA';
+const GMV = [['Original', 'Das Gen im Original: fünf Aminosäuren, dann Stopp', GM0, -1, 'Je drei Basen bilden ein Codon.'], ['Austausch 1', 'Austausch einer Base', 'AUGGCCUGGACAGAAUAA', 5, 'Stumme Mutation: Die Aminosäure bleibt gleich.'], ['Austausch 2', 'Austausch einer Base', 'AUGGCUUGGACAGUAUAA', 13, 'Eine andere Aminosäure wird eingebaut.'],
+  ['Austausch 3', 'Austausch einer Base', 'AUGGCUUGAACAGAAUAA', 8, 'Ein Stoppcodon entsteht: Das Protein bricht ab.'], ['Verlust', 'Verlust einer Base', 'AUGCUUGGACAGAAUAA', -3, 'Das Leseraster verschiebt sich: Alles Folgende ändert sich.'], ['Einschub', 'Einschub einer Base', 'AUGCGCUUGGACAGAAUAA', 3, 'Das Leseraster verschiebt sich: Alles Folgende ändert sich.']];
 class Punkt {
   constructor(host, o = {}) {
     this.seen = {}; this.k = o.k || 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Eine mRNA als Folge von Codons mit den zugehörigen Aminosäuren, im Original und nach einer Mutation'); panel(svg, W, H);
@@ -2762,9 +2762,11 @@ class Crispr {
 
 /* ---------- Insulin aus Bakterien: Gen ausschneiden, in ein Plasmid einsetzen, übertragen, herstellen ---------- */
 const PLT = ['Ausgangsmaterial: Insulin-Gen und Plasmid', 'Schneiden: Ein Restriktionsenzym öffnet DNA und Plasmid.', 'Einsetzen: Das Gen wird in das Plasmid eingefügt.', 'Übertragen: Ein Bakterium nimmt das Plasmid auf.', 'Herstellen: Die Bakterien bilden menschliches Insulin.'];
+/* Bakterienchromosom: geschlossener, verknäuelter Ring */
+const CHROM = (() => { let d = ''; for (let i = 0; i < 360; i++) { const t = i * Math.PI / 180; d += (i ? 'L' : 'M') + (-21 + (24 + 5 * Math.sin(5 * t)) * Math.cos(t) + 6 * Math.cos(13 * t)).toFixed(1) + ' ' + ((14 + 4 * Math.sin(4 * t + 1)) * Math.sin(t) + 6 * Math.sin(11 * t)).toFixed(1); } return d + 'Z'; })();
 class Plasmid {
   constructor(host, o = {}) {
-    this.seen = {}; this.o = o; this.st = o.st || 0; this.w = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Die Herstellung von Insulin mit Bakterien: Das Insulin-Gen des Menschen wird in ein Plasmid eingesetzt, Bakterien nehmen es auf und bilden Insulin'); panel(svg, W, H);
+    this.seen = {}; this.o = o; this.st = o.st || 0; this.w = 0; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Die Herstellung von Insulin mit Bakterien: Das Insulin-Gen des Menschen wird ohne Introns in ein Plasmid eingesetzt, Bakterien nehmen es auf und bilden Insulin'); panel(svg, W, H);
     this.rd = tlab(210, 28, '', 'bt2'); this.g = sv('g'); svg.append(this.rd, this.g);
     if (!o.fix) { const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Nächster Schritt', () => { if (this.st < 4) { this.st++; if (this.st === 4) this.seen.s4 = 1; this.draw(); } }); benchBtn(row, 'Neu', () => { this.st = 0; this.draw(); }); host.append(row); }
     this.draw();
@@ -2772,16 +2774,16 @@ class Plasmid {
   fill() { this.all = 1; this.st = 4; this.draw(); }
   tick(dt) { if (this.o.auto) { this.w += Math.min(dt || 0, 0.05); if (this.w > 3) { this.w = 0; this.st = (this.st + 1) % 5; this.draw(); } } }
   ring(g, x, y, r, mit, w = 6) { const a = -2.4, b = -0.9, P = t => `${(x + r * Math.cos(t)).toFixed(1)} ${(y + r * Math.sin(t)).toFixed(1)}`; g.append(ml(`M${P(b)}A${r} ${r} 0 1 1 ${P(a)}`, '#5aa2ff', w, 'stroke-linecap:butt')); if (mit) g.append(ml(`M${P(a)}A${r} ${r} 0 0 1 ${P(b)}`, '#ff8a4c', w + 1, 'stroke-linecap:butt')); }
-  bakt(g, x, y, s, ins) { const b = sv('g', { transform: `translate(${x} ${y}) scale(${s})` }); b.append(sv('rect', { x: -70, y: -34, width: 140, height: 68, rx: 34, style: `fill:${rgrad(this.svg, [[0, '#3f6fb8'], [1, '#22407a']])};stroke:#c8d2ea;stroke-width:${1.6 / s}` }), ml('M-48 4C-36 -18 -24 18 -12 -4S6 16 14 -2', '#8fa0c8', 3)); this.ring(b, 38, 0, 15, 1, 5); g.append(b);
+  bakt(g, x, y, s, ins) { const b = sv('g', { transform: `translate(${x} ${y}) scale(${s})` }); b.append(sv('rect', { x: -70, y: -34, width: 140, height: 68, rx: 34, style: `fill:${rgrad(this.svg, [[0, '#3f6fb8'], [1, '#22407a']])};stroke:#c8d2ea;stroke-width:${1.6 / s}` }), ml(CHROM, '#8fa0c8', 1.8)); this.ring(b, 38, 0, 15, 1, 5); g.append(b);
     if (ins) [[-52, -46], [-10, -52], [40, -48], [66, -22], [62, 30], [8, 48]].forEach(([dx, dy]) => g.append(sv('circle', { cx: x + dx * s, cy: y + dy * s, r: 3.6, style: 'fill:#5fd17a;stroke:#0d1630;stroke-width:.8' }))); }
   draw() {
     const g = this.g, st = this.st; g.innerHTML = '';
     if (st < 3) { const dy = st ? 26 : 0; g.append(ml('M30 96H86', '#8fa0c8', 6, 'stroke-linecap:butt'), ml('M146 96H202', '#8fa0c8', 6, 'stroke-linecap:butt'));
-      if (st < 2) g.append(ml(`M86 ${96 + dy}H146`, '#ff8a4c', 7, 'stroke-linecap:butt'), tlab(116, 118 + dy, 'Insulin-Gen', 'bt')); g.append(tlab(116, 76, 'DNA des Menschen', 'bt'));
+      if (st < 2) g.append(ml(`M86 ${96 + dy}H146`, '#ff8a4c', 7, 'stroke-linecap:butt'), tlab(116, 118 + dy, 'Insulin-Gen', 'bt')); g.append(tlab(116, 76, 'DNA-Kopie ohne Introns', 'bt'));
       this.ring(g, 310, 112, 34, st === 2); if (st === 0) g.append(ml('M284.9 89A34 34 0 0 1 331.1 85.4', '#5aa2ff', 6, 'stroke-linecap:butt')); g.append(tlab(310, 170, 'Plasmid: DNA-Ring', 'bt'), tlab(310, 185, 'aus einem Bakterium', 'bt'));
       if (st === 1) g.append(ml('M80 84L92 108M92 84L80 108M140 84L152 108M152 84L140 108M282 76L296 92M296 76L282 92', '#ff3b3b', 2.2));
       if (st === 2) g.append(ml('M150 122C200 150 240 120 272 100M262 98L273 100L268 110', '#ff8a4c', 2, 'stroke-dasharray:5 4'), tlab(310, 116, 'mit Gen', 'bt')); }
-    else if (st === 3) { this.bakt(g, 210, 122, 1.25, 0); g.append(tlab(210, 196, 'Bakterium mit Plasmid', 'bt'), tlab(150, 226, 'eigene DNA des Bakteriums', 'bt'), ml('M176 214L182 140', '#8592b3', 1)); }
+    else if (st === 3) { this.bakt(g, 210, 122, 1.25, 0); g.append(tlab(210, 196, 'Bakterium mit Plasmid', 'bt'), tlab(150, 226, 'eigene DNA des Bakteriums', 'bt'), ml('M126 213L166 142', '#8592b3', 1)); }
     else { this.bakt(g, 110, 96, 0.62, 1); this.bakt(g, 300, 104, 0.62, 1); this.bakt(g, 204, 168, 0.62, 1); g.append(sv('circle', { cx: 132, cy: 226, r: 4, style: 'fill:#5fd17a;stroke:#0d1630;stroke-width:.8' }), tlab(142, 230, 'Insulin: dasselbe Protein wie beim Menschen', 'bt', 'start')); }
     this.rd.textContent = PLT[st];
   }
@@ -2906,11 +2908,11 @@ const COURSE = [
       q: 'Menschen mit Diabetes brauchen häufig Insulin. Geht die Schritte im Bild durch. Wer stellt das Insulin am Ende her?',
       scene: sc(Plasmid),
       ui: Task.mc({ gate: sn('s4'), gateMsg: 'Zuerst unter dem Bild „Nächster Schritt“ drücken, bis der letzte Schritt erreicht ist.', opts: [{ t: 'Bakterien, die das Insulin-Gen des Menschen tragen', ok: 1 }, { t: 'Zellen aus der Bauchspeicheldrüse von Spendern', fb: 'Im Bild arbeiten Bakterien.' }, { t: 'ein chemisches Verfahren ohne Lebewesen', fb: 'Das Protein wird an den Ribosomen der Bakterien gebildet.' }],
-        ok: 'Der genetische Code gilt für alle Lebewesen. Deshalb können Bakterien ein Gen des Menschen richtig ablesen.' }) },
+        ok: 'Der genetische Code gilt auch für Bakterien. Weil sie aber nicht spleißen können, setzt man eine Kopie des Gens ohne Introns ein.' }) },
     { id: 'p4a', ref: 'Verfahren', pts: 4,
       q: 'Ordnet die Schritte der Insulin-Herstellung.',
       scene: sc(Plasmid),
-      ui: withHint('Geht die Schritte im Bild noch einmal durch. Die Zeile oben beginnt jeweils mit dem Stichwort.', Task.order({ items: ['Das Insulin-Gen wird aus der DNA ausgeschnitten, das Plasmid geöffnet.', 'Das Gen wird in das Plasmid eingefügt.', 'Bakterien nehmen das Plasmid auf.', 'Die Bakterien vermehren sich und bilden Insulin.'],
+      ui: withHint('Geht die Schritte im Bild noch einmal durch. Die Zeile oben beginnt jeweils mit dem Stichwort.', Task.order({ items: ['Das Insulin-Gen ohne Introns wird ausgeschnitten, das Plasmid geöffnet.', 'Das Gen wird in das Plasmid eingefügt.', 'Bakterien nehmen das Plasmid auf.', 'Die Bakterien vermehren sich und bilden Insulin.'],
         ok: 'Ein <b>Plasmid</b> ist ein kleiner DNA-Ring. Es dient als Fähre, die ein Gen in die Bakterienzelle bringt.' })) },
     { id: 'p4b', ref: 'Anwendungen', pts: 4,
       q: 'Ordnet jedem Bereich ein Beispiel zu.',
@@ -2921,7 +2923,7 @@ const COURSE = [
       q: 'Eine Gentherapie kann Körperzellen betreffen oder die Keimbahn. Ordnet zu.',
       scene: sc(Crispr, { st: 3, m: 1 }),
       ui: withHint('Denkt an Station 2: Was gelangt in die nächste Generation, was nicht?', Task.classify({ cats: ['Körperzellen', 'Keimbahn'], items: [
-        { t: 'Die Änderung betrifft nur den behandelten Menschen.', a: 0 }, { t: 'Die Änderung wird an alle Nachkommen vererbt.', a: 1 }, { t: 'wird bei einzelnen schweren Krankheiten angewendet', a: 0 }, { t: 'in Deutschland verboten', a: 1, fb: 'Das Embryonenschutzgesetz verbietet Eingriffe in die Keimbahn des Menschen.' },
+        { t: 'Die Änderung betrifft nur den behandelten Menschen.', a: 0 }, { t: 'Die Änderung kann an Nachkommen vererbt werden.', a: 1 }, { t: 'wird bei einzelnen schweren Krankheiten angewendet', a: 0 }, { t: 'in Deutschland verboten', a: 1, fb: 'Das Embryonenschutzgesetz verbietet Eingriffe in die Keimbahn des Menschen.' },
         { t: 'betrifft Menschen, die nicht zustimmen können', a: 1, fb: 'Die Nachkommen werden nicht gefragt und tragen die Änderung doch ein Leben lang.' }],
         ok: 'Ein Eingriff in die Keimbahn verändert künftige Menschen, ohne dass sie mitentscheiden können. Deshalb ist er in Deutschland verboten.' })) },
     { id: 'p4d', ref: 'Urteilen', pts: 4,

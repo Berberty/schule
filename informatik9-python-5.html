@@ -2172,7 +2172,8 @@ const gxFromCmds = cmds => cmds.map(c => ({ S: 'schritt()', L: 'linksDrehen()', 
 const GX_KW = /^(wiederhole|mal|solange|nicht|wenn|sonst|ende|public|private|protected|class|int|double|boolean|String|char|long|void|return|if|elif|else|while|do|for|in|new|this|super|extends|instanceof|final|null|true|false|static|def|and|or|not|True|False|None|pass|break|continue|is|self)$/;
 const PRGL = SPRN + '-Programm';
 function gxLineSpans(t, l, fs) {
-  const parts = l.match(/(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
+  /* // beginnt nur in Java einen Kommentar, in Python ist es das Rechenzeichen der ganzzahligen Division */
+  const parts = l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"|\b\d+(?:\.\d+)?\b|\b\w+(?=\()|\b\w+\b|\s+|[^\w\s])/g) || [];
   parts.forEach(p => { const sp = sv('tspan'); sp.textContent = p.replace(/ /g, ' ');
     const c = /^(#|\/\/)/.test(p) ? GX.com : /^"/.test(p) ? GX.str : /^\d/.test(p) ? GX.num : GX_KW.test(p) ? GX.kw : /^\w+$/.test(p) && l.indexOf(p + '(') >= 0 && !GX_KW.test(p) ? GX.fn : GX.txt;
     sp.setAttribute('fill', c); if (c === GX.kw) sp.setAttribute('font-weight', 700); t.append(sp); });
@@ -2184,7 +2185,7 @@ function code(ctx, lines, o = {}) {
   const cpr = Math.max(16, Math.floor((BW - 58 - (bad ? 70 : 0)) / cw)), R = [], start = [], anz = [];
   lines.forEach((l, i) => { start.push(R.length);
     if (l.length <= cpr) { R.push([i, l, 0]); anz.push(1); return; }
-    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(/("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
+    const ein = ' '.repeat(Math.min(cpr - 8, (l.match(/^ */) || [''])[0].length + 4)), T = l.match(JAVA ? /("[^"]*"|\/\/.*$|#.*$|\s+|[^\s"]+)/g : /("[^"]*"|#.*$|\s+|[^\s"]+)/g) || [l]; let cur = '', n = 0;
     const raus = () => { R.push([i, cur, n]); n++; cur = ein; };
     T.forEach(t => { while (t.length) {
       if (cur.length + t.length <= (n ? cpr : cpr)) { cur += t; t = ''; }
@@ -2385,7 +2386,10 @@ function pyVal(v, objs) {
 /* Wert neben dem Namen kürzen, bis beide in die Karte passen (gemessen, falls die Schrift breiter ist als geschätzt) */
 function pyPasst(n, t, voll, platz) { try { if (!t.getComputedTextLength()) return; let k = t.textContent.length; while (k > 2 && n.getComputedTextLength() + t.getComputedTextLength() + 10 > platz) { k--; t.textContent = voll.slice(0, k - 1) + '…'; } } catch (e) {} }
 function pyStage(ctx, src, opt = {}) {
-  const lines = src.split('\n'), r = PY.run(src);
+  const lines = src.split('\n'), r = PY.run(src, { listId: opt.listen });
+  /* opt.listen: Jede Liste ist ein eigenes Objekt, auf das die Variablen mit Pfeilen zeigen */
+  if (opt.listen) r.steps.forEach(st => { st.objs = st.objs.slice(); Object.entries(st.g).forEach(([k, v]) => { if (!v || !v.list) return;
+    if (!st.objs.some(o => o.id === v.id)) st.objs.push({ id: v.id, titel: PJ('Liste', 'ArrayList'), a: { Werte: { list: v.list } } }); st.g[k] = { ref: v.id }; }); });
   const panel = code(ctx, lines, { lh: opt.lh || 18, fs: opt.fs || 13, label: PRGL });
   ctx.code = panel;
   const W = 420, objsAll = r.steps.reduce((m, s) => Math.max(m, s.objs.length), 0), outMax = Math.max(1, r.out.length + (r.err ? 1 : 0));
@@ -2409,7 +2413,7 @@ function pyStage(ctx, src, opt = {}) {
       st.objs.forEach((o, i) => { const cx = (cols === 2 ? 150 : 206) + (i % cols) * (cardW + 8), cy = 28 + Math.floor(i / cols) * (cardH + 10); pos[o.id] = [cx, cy];
         const g = sv('g'); const isNew = anim && prev && !prev.objs.some(q => q.id === o.id);
         g.append(sv('rect', { x: cx, y: cy, width: cardW, height: cardH, rx: 8, fill: PYC.card, stroke: PYC.line, 'stroke-width': 1.5 }), sv('rect', { x: cx, y: cy, width: cardW, height: 22, rx: 8, fill: PYC.head }), sv('rect', { x: cx, y: cy + 14, width: cardW, height: 8, fill: PYC.head }));
-        const h = sv('text', { x: cx + 10, y: cy + 16, style: 'font:700 12px var(--f-display,sans-serif);letter-spacing:.06em', fill: '#eef2fb' }); h.textContent = `${o.cls}-Objekt`; g.append(h);
+        const h = sv('text', { x: cx + 10, y: cy + 16, style: 'font:700 12px var(--f-display,sans-serif);letter-spacing:.06em', fill: '#eef2fb' }); h.textContent = o.titel || `${o.cls}-Objekt`; g.append(h);
         Object.entries(o.a).forEach(([k, v], j) => { const y = cy + 24 + j * rowH; const pv = pyVal(v, st.objs);
           const old = prev && prev.objs.find(q => q.id === o.id); const ch = anim && old && JSON.stringify(old.a[k]) !== JSON.stringify(v);
           if (ch) g.append(sv('rect', { class: 'py-flash', x: cx + 3, y: y + 1, width: cardW - 6, height: rowH - 2, rx: 4, fill: PYC.flash }));
@@ -2537,7 +2541,7 @@ function pyRobot(src, w) {
 const edEsc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function edHL(src, errLine) {
   return src.split('\n').map((l, i) => {
-    const h = (l.match(/(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
+    const h = (l.match(JAVA ? /(#.*$|\/\/.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g : /(#.*$|"[^"]*"?|'[^']*'?|\b\d+(?:\.\d+)?\b|\b\w+(?=\s*\()|\b\w+\b|\s+|[^\w\s])/g) || []).map(p => {
       const c = /^(#|\/\/)/.test(p) ? 'co' : /^["']/.test(p) ? 'st' : /^\d/.test(p) ? 'nu' : GX_KW.test(p) ? 'kw' : /^\w+$/.test(p) && new RegExp('\\b' + p + '\\s*\\(').test(l) ? 'fn' : '';
       return c ? `<span class="${c}">${edEsc(p)}</span>` : edEsc(p); }).join('');
     return i === errLine ? `<span class="errl">${h || ' '}</span>` : h;
@@ -2691,7 +2695,7 @@ function pyRobotTry(ctx, toSrc) {
 
 /* ---------- Konsole: Ausgabe eines Programms, Zeile für Zeile getippt; rechts daneben das Ziel mit Haken, darunter der Speicher am Ende ---------- */
 function pyConsole(ctx, o = {}) {
-  const goal = o.goal || null, rows = Math.max(o.rows || 3, goal ? goal.length : 0), mem = o.mem !== false, W = 340, H = 34 + rows * 21 + 12 + (mem ? 40 : 0);
+  const goal = o.goal || null, rows = Math.max(o.rows || 3, goal ? goal.length : 0), mem = o.mem !== false, W = 340, HM = 34 + rows * 21 + 12 + (mem ? 40 : 0), memZ = o.memZ || 1, H = HM + (mem ? (memZ - 1) * 22 : 0); /* memZ: Zeilen im Speicher */
   const OW = goal ? 150 : W - 28, OX = 16, GX0 = 178, maxC = goal ? 19 : 41;
   const s = board(ctx, W, H, o.label || 'Konsole: Ausgabe des Programms' + (goal ? ', daneben das Ziel' : ''));
   s.append(sv('rect', { x: 4, y: 2, width: W - 8, height: H - 4, rx: 10, fill: '#070d22', stroke: GX.room, 'stroke-width': 1.2 }));
@@ -2708,8 +2712,8 @@ function pyConsole(ctx, o = {}) {
     c.setAttribute('fill', ok ? GX.goal : '#ff8a80'); pth.setAttribute('d', ok ? `M${W - 30} ${cy}l3 3l6 -6` : `M${W - 29} ${cy - 3}l6 6m0 -6l-6 6`); m.setAttribute('opacity', out == null ? 0 : 1); });
   const G = sv('g'), cur = sv('rect', { class: 'gx-led', width: 7, height: 13, fill: GX.led, x: OX, y: 33 }); s.append(G, cur);
   const memG = sv('g'); s.append(memG);
-  if (mem) { s.append(sv('line', { x1: 14, y1: H - 44, x2: W - 14, y2: H - 44, stroke: '#1f2a52', 'stroke-dasharray': '3 4' }));
-    const ml = sv('text', { x: 14, y: H - 30, style: 'font:600 9.5px var(--f-display,sans-serif);letter-spacing:.14em', fill: PYC.dim }); ml.textContent = 'SPEICHER AM ENDE'; s.append(ml); }
+  if (mem) { s.append(sv('line', { x1: 14, y1: HM - 44, x2: W - 14, y2: HM - 44, stroke: '#1f2a52', 'stroke-dasharray': '3 4' }));
+    const ml = sv('text', { x: 14, y: HM - 30, style: 'font:600 9.5px var(--f-display,sans-serif);letter-spacing:.14em', fill: PYC.dim }); ml.textContent = 'SPEICHER AM ENDE'; s.append(ml); }
   let queue = [], li = 0, ci = 0, acc = 0, tEl = null, last = null;
   const lineY = i => 44 + i * 21;
   const place = () => { let x = OX, y = lineY(0);
@@ -2730,11 +2734,11 @@ function pyConsole(ctx, o = {}) {
     if (!L.length) L = [['(keine Ausgabe)', PYC.dim]];
     if (L.length > rows) L = [['…', PYC.dim], ...L.slice(L.length - rows + 1)];
     queue = L; place();
-    if (mem && r.steps && r.steps.length) { const st = r.steps[r.steps.length - 1]; let x = 14;
+    if (mem && r.steps && r.steps.length) { const st = r.steps[r.steps.length - 1]; let x = 14, z = 0;
       Object.entries(st.g).forEach(([k, v]) => { if (v && typeof v === 'object' && !('f' in v) && !('list' in v) && !('ref' in v)) return;
-        const t = `${k} = ${pyVal(v, st.objs).t}`, w = t.length * 7.4 + 14; if (x + w > W - 14) return;
-        memG.append(sv('rect', { x, y: H - 24, width: w, height: 18, rx: 9, fill: PYC.var }));
-        const e = sv('text', { x: x + 7, y: H - 11, style: `font:600 11.5px ${MONO}`, fill: PYC.val }); e.textContent = t; memG.append(e); x += w + 6; }); }
+        const t = `${k} = ${pyVal(v, st.objs).t}`, w = t.length * 7.4 + 14; if (x + w > W - 14 && x > 14 && z < memZ - 1) { x = 14; z++; } if (x + w > W - 14) return;
+        memG.append(sv('rect', { x, y: HM - 24 + z * 22, width: w, height: 18, rx: 9, fill: PYC.var }));
+        const e = sv('text', { x: x + 7, y: HM - 11 + z * 22, style: `font:600 11.5px ${MONO}`, fill: PYC.val }); e.textContent = t; memG.append(e); x += w + 6; }); }
   };
   if (goal) s.append(sv('line', { x1: GX0 - 8, y1: 30, x2: GX0 - 8, y2: 34 + rows * 21 + 4, stroke: '#1f2a52' }));
   s.show = show; s.goal = goal; s.clear = () => show({ out: [] });
@@ -3318,10 +3322,12 @@ const PY = (() => {
     const objs = []; const frames = [{ name: null, vars: G }];
     const TY = new WeakMap(); /* Java: Datentyp je Variable, je Umgebung */
     const tyOf = (env, k) => { const m = TY.get(env); return m && m[k]; };
+    /* opt.listId: gleiche Nummer = dieselbe Liste im Speicher */
+    const LID = new Map(), lid = v => { if (!LID.has(v)) LID.set(v, 'L' + (LID.size + 1)); return LID.get(v); };
     const snap = (line, extra) => {
       const fr = frames[frames.length - 1];
       const vv = o => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && k !== '__cls__' && !(J && k === 'this') && !(v instanceof PyFn || v instanceof PyClass || v instanceof Builtin)).map(([k, v]) => [k, cp(v)]));
-      const cp = v => v instanceof PyObj ? { ref: v.id } : Array.isArray(v) ? { list: v.map(cp) } : isF(v) ? { f: +v } : v instanceof JChr ? v.c : v;
+      const cp = v => v instanceof PyObj ? { ref: v.id } : Array.isArray(v) ? Object.assign({ list: v.map(cp) }, opt.listId ? { id: lid(v) } : {}) : isF(v) ? { f: +v } : v instanceof JChr ? v.c : v;
       steps.push(Object.assign({ line, depth: frames.length - 1, fn: fr.name, g: vv(G), loc: frames.length > 1 ? vv(fr.vars) : null, objs: objs.map(o => ({ id: o.id, cls: o.cls.name, a: vv(o.a) })), out: out.slice() }, extra || {}));
       if (++n > LIMIT) throw new PyErr('Das Programm läuft zu lange (Endlosschleife?)', line);
     };
@@ -3553,7 +3559,7 @@ const PY = (() => {
           case 'multi': for (const d of s.b) { const v = d.e ? coerce(d.t, ev(d.e, env, line), line, d.v) : undefined; declare(env, d.v, d.t, v, line, SC); } snap(line); break;
           case 'blk': exec(s.b, env); break;
           case 'ret': { const v = s.e ? ev(s.e, env, line) : (J ? undefined : null); snap(line, { ret: v === undefined ? '' : show(v, true) }); const r = new Ret(v); r.line = line; throw r; }
-          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine, { check: true }); exec(s.el, env); } break; }
+          case 'if': { let done = false; for (const [c, b, ln] of s.br) { const v = truth(ev(c, env, ln), ln); snap(ln, { check: v }); if (v) { exec(b, env); done = true; break; } } if (!done && s.el) { snap(s.elLine); exec(s.el, env); } break; }
           case 'while': for (;;) { const v = truth(ev(s.c, env, line), line); snap(line, { check: v }); if (!v) break; try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } } break;
           case 'dowhile': for (;;) { try { exec(s.b, env); } catch (x) { if (x === BRK) break; if (x !== CNT) throw x; } const v = truth(ev(s.c, env, s.cl), s.cl); snap(s.cl, { check: v }); if (!v) break; } break;
           case 'cfor': { const sc = SC; SC = []; let k = 0;
@@ -3613,11 +3619,11 @@ const Jx = (...l) => l.join('\n');
 const con = (rows, goal) => ctx => { ctx.con = pyConsole(ctx, { rows, goal }); return ctx.con; };
 function HERO(host) {
   const box0 = el('div'); host.append(box0); const ctx = { sceneEl: box0 };
-  pyStage(ctx, PJ(P('a = [1, 2]', 'b = a', 'b.append(3)', 'print(a)'), AB), { auto: 1, speed: 900, lh: 18, fs: PJ(13, 12) });
+  pyStage(ctx, PJ(P('a = [1, 2]', 'b = a', 'b.append(3)', 'print(a)'), AB), { auto: 1, speed: 900, lh: 18, fs: PJ(13, 12), listen: 1 });
   host.append(el('div', { class: 'sc-cap', text: 'a und b zeigen auf dieselbe Liste. Was b ändert, sieht auch a.' }));
 }
 const ROAD = [
-  ['I', 'Anlegen und lesen', s => { tx(s, 100, 50, PJ('[4, 7, 1]', '{4, 7, 1}'), 'y'); tx(s, 100, 78, 'noten[0]', 'sm'); }],
+  ['I', 'Anlegen und lesen', s => { tx(s, 100, 50, PJ('[4, 5, 1]', '{4, 5, 1}'), 'y'); tx(s, 100, 78, 'noten[0]', 'sm'); }],
   ['II', 'Durchlaufen', s => { tx(s, 100, 50, PJ('for n in namen:', 'for (String n : namen)'), 'y'); tx(s, 100, 78, 'Ali · Bea · Cem', 'sm'); }],
   ['III', 'Verändern', s => { tx(s, 100, 50, PJ('.append(5)', '.add(5)'), 'y'); tx(s, 100, 78, PJ('liste[0] = 1', 'liste.set(0, 1)'), 'sm'); }]];
 
@@ -3635,8 +3641,8 @@ const COURSE = [
       },
       {
         id: 'l1b', pts: 1,
-        q: 'Beispiel: Eine Liste anlegen und lesen. Tippe dich durch.',
-        scene: bsp(PJ(P('noten = [4, 7, 1]', 'print(noten[0])', 'print(len(noten))', 'noten[2] = 2', 'print(noten[2])'), Jx('int[] noten = {4, 7, 1};', 'System.out.println(noten[0]);', 'System.out.println(noten.length);', 'noten[2] = 2;', 'System.out.println(noten[2]);')), [
+        q: PJ('Beispiel: Eine Liste anlegen und lesen. Tippe dich durch.', 'Beispiel: Ein Feld anlegen und lesen. Tippe dich durch.'),
+        scene: bsp(PJ(P('noten = [4, 5, 1]', 'print(noten[0])', 'print(len(noten))', 'noten[2] = 2', 'print(noten[2])'), Jx('int[] noten = {4, 5, 1};', 'System.out.println(noten[0]);', 'System.out.println(noten.length);', 'noten[2] = 2;', 'System.out.println(noten[2]);')), [
           [/noten = [\[{]/, PJ('Eine Liste mit drei Werten.', 'Ein Feld mit drei Werten.') + ' Der erste hat den Index 0.'],
           ['noten[0]', 'noten[0] ist der erste Wert: 4.'],
           [/len\(|length/, PJ('len(noten)', 'noten.length') + ' zählt die Werte: 3.'],
@@ -3646,8 +3652,8 @@ const COURSE = [
       },
       {
         id: 'l2', pts: 2,
-        q: PJ('noten = [4, 7, 1, 9]', 'int[] noten = {4, 7, 1, 9};') + ' Was liefert jeder Ausdruck? Ordne zu.',
-        ui: Task.match({ pairs: PJ([['noten[1]', '7'], ['noten[len(noten) - 1]', '9'], ['len(noten)', '4'], ['noten[0] + noten[2]', '5']], [['noten[1]', '7'], ['noten[noten.length - 1]', '9'], ['noten.length', '4'], ['noten[0] + noten[2]', '5']]),
+        q: PJ('noten = [2, 3, 4, 1]', 'int[] noten = {2, 3, 4, 1};') + ' Was liefert jeder Ausdruck? Ordne zu.',
+        ui: Task.match({ pairs: PJ([['noten[1]', '3'], ['noten[len(noten) - 1]', '1'], ['len(noten)', '4'], ['noten[0] + noten[2]', '6']], [['noten[1]', '3'], ['noten[noten.length - 1]', '1'], ['noten.length', '4'], ['noten[0] + noten[2]', '6']]),
           ok: PJ('Der Index zählt ab 0. Der letzte Wert hat darum den Index len(noten) - 1.', 'Der Index zählt ab 0. Der letzte Wert hat darum den Index noten.length - 1.') })
       }
     ]
@@ -3659,19 +3665,19 @@ const COURSE = [
         id: 'l3', pts: 1, ein: 1,
         q: PJ('for n in namen nimmt nacheinander jeden Wert der Liste. Was gibt das Programm aus?', 'for (String n : namen) nimmt nacheinander jeden Wert des Feldes. Was gibt das Programm aus?'),
         scene: show(PJ(P('namen = ["Ali", "Bea", "Cem"]', 'for n in namen:', '    print(n)'), J('String[] namen = {"Ali", "Bea", "Cem"};', 'for (String n : namen) {', '    System.out.println(n);', '}')), { hidden: 1, lh: 20 }),
-        ui: Task.mc({ opts: [{ t: CODE('Ali') + ', ' + CODE('Bea') + ', ' + CODE('Cem') + ', jeweils in einer Zeile', ok: true }, { t: CODE('0') + ', ' + CODE('1') + ', ' + CODE('2'), fb: 'Das wären die Nummern der Plätze. Die Schleife nimmt die Werte selbst.' }, { t: 'Die ganze Liste dreimal', fb: 'In jedem Durchlauf enthält n nur einen einzigen Wert.' }],
+        ui: Task.mc({ opts: [{ t: CODE('Ali') + ', ' + CODE('Bea') + ', ' + CODE('Cem') + ', jeweils in einer Zeile', ok: true }, { t: CODE('0') + ', ' + CODE('1') + ', ' + CODE('2'), fb: 'Das wären die Nummern der Plätze. Die Schleife nimmt die Werte selbst.' }, { t: PJ('Die ganze Liste dreimal', 'Das ganze Feld dreimal'), fb: 'In jedem Durchlauf enthält n nur einen einzigen Wert.' }],
           ok: PJ('for n in namen nimmt nacheinander jeden Wert der Liste. Mit range bekommt man Zahlen, mit einer Liste ihre Werte.', 'for (String n : namen) nimmt nacheinander jeden Wert des Feldes. Mit einem Zähler i bekommt man Zahlen, mit dem Doppelpunkt die Werte.') }),
         done: reveal
       },
       {
         id: 'l3b', pts: 1,
         q: 'Beispiel: Alle Werte der Reihe nach. Tippe dich durch.',
-        scene: bsp(PJ(P('noten = [4, 7, 1]', 'summe = 0', 'for n in noten:', '    summe = summe + n', 'print(summe)'), Jx('int[] noten = {4, 7, 1};', 'int summe = 0;', 'for (int n : noten) {', '    summe = summe + n;', '}', 'System.out.println(summe);')), [
+        scene: bsp(PJ(P('noten = [4, 5, 1]', 'summe = 0', 'for n in noten:', '    summe = summe + n', 'print(summe)'), Jx('int[] noten = {4, 5, 1};', 'int summe = 0;', 'for (int n : noten) {', '    summe = summe + n;', '}', 'System.out.println(summe);')), [
           ['noten =', 'Drei Noten.'],
           ['summe = summe', st => `summe wächst um ${st.g.n}: summe = ${st.g.summe}.`],
           ['summe = 0', 'summe startet mit 0.'],
           ['for', st => st.check === false ? 'Alle Werte waren dran.' : `n ist jetzt ${st.g.n}.`],
-          ['print', 'Ausgabe: 4 + 7 + 1 = 12.']]),
+          ['print', 'Ausgabe: 4 + 5 + 1 = 10.']]),
         ui: Task.zeig({ ok: PJ('<code>for n in noten</code>', '<code>for (int n : noten)</code>') + ' nimmt nacheinander jeden Wert und führt den Rumpf damit aus.' })
       },
       {
@@ -3713,14 +3719,14 @@ const COURSE = [
       {
         id: 'l6', pts: 2,
         q: 'Nur b wird verändert. Führe das Programm aus und beobachte den Speicher. Warum ändert sich auch a?',
-        scene: show(PJ(P('a = [1, 2]', 'b = a', 'b.append(3)', 'print(a)'), AB), { lh: PJ(22, 19), fs: PJ(14, 12.5) }),
+        scene: show(PJ(P('a = [1, 2]', 'b = a', 'b.append(3)', 'print(a)'), AB), { lh: PJ(22, 19), fs: PJ(14, 12.5), listen: 1 }),
         ui: Task.mc({ opts: [{ t: 'b = a kopiert nicht die Liste, sondern den Verweis. a und b zeigen auf dieselbe Liste.', ok: true }, { t: PJ('append verändert immer alle Listen im Programm.', 'add verändert immer alle Listen im Programm.'), fb: 'Nein, geändert wird nur eine Liste. Wie viele Listen siehst du im Speicher?' }, { t: PJ('print(a) gibt in Wirklichkeit b aus.', 'System.out.println(a) gibt in Wirklichkeit b aus.'), fb: 'Ausgegeben wird schon a. Wohin zeigt a im Speicher, und wohin b?' }],
           ok: PJ('Bei Zahlen wurde in Kurs 1 der Wert kopiert. Eine Liste ist ein Objekt im Speicher, und b = a lässt b nur auf dasselbe Objekt zeigen. Genau so verhalten sich später deine eigenen Objekte.', 'Bei Zahlen wurde in Kurs 1 der Wert kopiert. Eine ArrayList ist ein Objekt im Speicher, und b = a lässt b nur auf dasselbe Objekt zeigen. Genau so verhalten sich später deine eigenen Objekte.') })
       },
       {
         id: 'l7', pts: 3,
         q: 'Lege eine neue Liste warm an, die nur die Temperaturen ab 20 Grad enthält, und gib sie aus wie im Ziel.',
-        scene: con(2, ['[25, 30]']),
+        scene: ctx => (ctx.con = pyConsole(ctx, { rows: 2, goal: ['[25, 30]'], memZ: 2 })),
         ui: outCode({ start: PJ(P('temps = [12, 18, 25, 9, 30]', ''), J('int[] temps = {12, 18, 25, 9, 30};', '')), keys: PJ(['warm', '=', '[]', 'for', 't', 'in', 'temps', ':', 'if', '>=', '.append(', ')', 'print(', '\n'], ['ArrayList<Integer> warm = new ArrayList<>();', 'for (int t : temps) {', 'if (', '>=', ') {', '}', 'warm.add(', ');', 'System.out.println(', '\n']),
           hint: PJ('warm beginnt als leere Liste []. In der Schleife hängst du mit append nur die passenden Werte an.', 'warm beginnt als leere Liste new ArrayList<>(). In der Schleife hängst du mit add nur die passenden Werte an.'),
           test: (r, src) => !PJ(/\.append\(/, /\.add\(/).test(src) ? PJ('Fülle warm mit append.', 'Fülle warm mit add.') : /\[\s*25\s*,\s*30\s*\]/.test(src) ? 'Die Werte soll die Schleife heraussuchen.' : outEq(r, ['[25, 30]']) ? true : 'Vergleiche deine Ausgabe mit dem Ziel.',
