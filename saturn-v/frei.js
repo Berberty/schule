@@ -1,6 +1,7 @@
 // Freie Kamera: geht überall hin, vom Triebwerk bis 24 Kilometer weit weg und 12 Kilometer hoch.
 // Zwei Punkte im Raum beschreiben sie ganz: E = Auge, T = Punkt, um den der Finger dreht (anfangs die Rakete).
 // Ein Finger dreht (drehen), zwei Finger verschieben (schieben) und gehen näher oder weiter (zoomen), „Umsehen“ dreht nur den Kopf.
+// Was der Finger einstellt, bleibt stehen (halt), auch wenn die Rakete steigt. Nur auf Wunsch geht der Blick mit ihr mit („Zur Rakete“: folgt) oder die ganze Kamera („Mitfliegen“: fly).
 // Fest sind allein Boden, Startplattform, Rakete und die Montagehalle; dort gleitet das Auge entlang, statt stehen zu bleiben.
 import * as THREE from 'three';
 import {HALLEN} from './weite.js';
@@ -15,7 +16,7 @@ const rumpf = y => { if (y < RUMPF[0][0] || y > 110) return 0; for (let i = 1; i
 export class Frei {
   // boden(x, z) = Höhe des Geländes, DECK = Umriss der Startplattform
   constructor({boden, DECK}) {
-    Object.assign(this, {boden, DECK, E: new V3(), T: new V3(0, 30, 0), rp: new V3(0, -1.5, 0), gier: 0, heb: 0, tele: 1, fly: false, folgt: true, um: false, alt: null});
+    Object.assign(this, {boden, DECK, E: new V3(), T: new V3(0, 30, 0), rp: new V3(0, -1.5, 0), gier: 0, heb: 0, tele: 1, fly: false, folgt: true, um: false, alt: null, quer: 1, H: 700, aspekt: .5});
     this.ax = new V3(0, 1, 0); this.dr = new V3(1, 0, 0); this.wi = 0; this.r1 = new V3(); this.r2 = new V3();
     this.eW = new V3(); this.tW = new V3(); this.vor = new V3(); this.re = new V3(); this.ob = new V3(); this.q = new V3();
     this.standort({a: -1.15, d: 330, y: 62, yl: 44});
@@ -81,7 +82,9 @@ export class Frei {
     this.raus(this.eW); this.tW.copy(this.rp).addScaledVector(this.ax, yl); this.merke(); if (this.um) this.kopf();
   }
   get lage() { const E = this.E, m = this.fly ? 0 : 1; const x = E.x - m * this.rp.x, z = E.z - m * this.rp.z; return {a: Math.atan2(z, x), d: Math.hypot(x, z), y: E.y}; }
-  setFly(v) { this.welt(); this.fly = v; this.merke(); }
+  setFly(v) { this.welt(); this.fly = v; if (!v) this.folgt = false; this.merke(); }      // ausgestiegen: Die Kamera bleibt stehen, wo sie gerade ist
+  // Ab jetzt steht der Blick still (mit „Mitfliegen“: gegenüber der Rakete), Ort und Richtung bleiben, wie sie gerade sind
+  halt() { if (this.folgt) { this.welt(); this.folgt = false; this.merke(); } }
   // Zurück zur Rakete schauen, von da aus, wo man gerade ist
   zurRakete() {
     this.welt(); this.raus(this.eW); this.folgt = true; this.gier = this.heb = 0; const d = Math.hypot(this.eW.x - this.rp.x, this.eW.z - this.rp.z);
@@ -101,7 +104,7 @@ export class Frei {
   // Um den Drehpunkt kreisen: waagrecht herum, senkrecht von ganz unten bis genau darüber.
   drehen(dx, dy) {
     if (this.um) return this.umsehen(dx, dy);
-    this.welt(); if (this.gier) this.mitte();
+    this.halt(); this.welt(); if (this.gier) this.mitte();
     const {eW, tW, q} = this; this.raus(eW);
     q.subVectors(eW, tW); const r = Math.max(q.length(), .5); let el = Math.asin(cl(q.y / r, -1, 1)); const a = Math.atan2(q.z, q.x) + dx * .0075;
     let de = dy * .0058;
@@ -118,7 +121,7 @@ export class Frei {
   }
   // Kopf drehen, der Standort bleibt
   umsehen(dx, dy) {
-    this.welt(); const r = this.achsen(), k = 2 * this.tan(r) * this.quer / this.H, v = this.q.subVectors(this.tW, this.eW), e = Math.asin(cl(v.y / Math.max(v.length(), 1e-3), -1, 1));
+    this.halt(); this.welt(); const r = this.achsen(), k = 2 * this.tan(r) * this.quer / this.H, v = this.q.subVectors(this.tW, this.eW), e = Math.asin(cl(v.y / Math.max(v.length(), 1e-3), -1, 1));
     this.gier = THREE.MathUtils.euclideanModulo(this.gier - dx * k / Math.max(.25, Math.cos(e + this.heb)) + Math.PI, 2 * Math.PI) - Math.PI;
     this.heb = cl(this.heb + dy * k, -STEIL - e, STEIL - e);
   }
@@ -126,19 +129,19 @@ export class Frei {
   mitte() { const r = this.achsen(); this.tW.copy(this.eW).addScaledVector(this.vor, r); this.gier = this.heb = 0; }
   // Bild mit zwei Fingern verschieben: Was in der Entfernung des Drehpunkts liegt, bleibt unter den Fingern
   schieben(dx, dy) {
-    this.welt(); const r = this.achsen(), s = 2 * r * this.tan(r) * this.quer / this.H, v = this.q.set(0, 0, 0).addScaledVector(this.re, -dx * s).addScaledVector(this.ob, dy * s);
+    this.halt(); this.welt(); const r = this.achsen(), s = 2 * r * this.tan(r) * this.quer / this.H, v = this.q.set(0, 0, 0).addScaledVector(this.re, -dx * s).addScaledVector(this.ob, dy * s);
     this.eW.add(v); this.tW.add(v); this.fest(); this.merke();
   }
   // Näher (k < 1) oder weiter weg (k > 1); mx, my = Ort der Finger gegen die Bildmitte: In der Nähe und abseits der Rakete geht es darauf zu
   zoomen(k, mx = 0, my = 0) {
-    this.welt(); if (this.gier || this.heb < 0) this.mitte();
+    this.halt(); this.welt(); const da = this.imBild(); if (this.gier || this.heb < 0) this.mitte();
     let r = this.achsen(); const s = 2 * r * this.tan(r) * this.quer / this.H;
     if (this.tele < 1) {      // Blick durchs Fernrohr: Hinaus wird zuerst der Bildwinkel weiter, hinein geht es schneller voran
       if (k > 1) { const u = Math.min(k, 1 / this.tele); this.tele *= u; k /= u; } else { const u = Math.min(Math.pow(k, -.5), 1 / this.tele); this.tele *= u; k /= u; }
     } else if (this.tele > 1 && k < 1) this.tele = Math.max(1, this.tele * k);      // nur beim Herangehen; hinaus würde die Rakete sonst größer statt kleiner
     const f = this.q.set(0, 0, 0).addScaledVector(this.re, mx * s).addScaledVector(this.ob, -my * s), w = new V3().subVectors(this.eW, this.tW);
-    // Solange die Kamera der Rakete folgt, geht es von weitem immer genau auf sie zu (oder von ihr weg), egal wo die Finger liegen
-    if (this.folgt) { const u = new V3().copy(this.rp).addScaledVector(this.ax, cl(this.hoehe(this.tW), 2, 105)).sub(this.tW); f.multiplyScalar(.5).lerp(u, ss(60, 400, r)); }
+    // Solange die Rakete im Bild ist, geht es von weitem immer genau auf sie zu (oder von ihr weg), egal wo die Finger liegen
+    if (da) { const u = new V3().copy(this.rp).addScaledVector(this.ax, cl(this.hoehe(this.tW), 2, 105)).sub(this.tW); f.multiplyScalar(.5).lerp(u, ss(60, 400, r)); }
     let n = Math.min(r + (k - 1) * Math.max(r, 15), 1.4 * WEIT); const vorbei = Math.max(0, NAH - n); n = Math.max(n, NAH); k = n / r;      // dicht vor dem Drehpunkt nicht immer langsamer werden
     if (k > 1) {      // am Rand der Welt ist Schluss: nur so weit hinaus, wie das Auge darf, sonst liefe der Drehpunkt davon
       const M = new V3().copy(this.tW).add(f), D = new V3().subVectors(this.eW, M), drau = q => Math.hypot(M.x + D.x * q, M.z + D.z * q) > WEIT || M.y + D.y * q > HOCH_MAX;
@@ -155,10 +158,10 @@ export class Frei {
     this.raus(this.eW); const T = this.tW; T.y = cl(T.y, (this.aufDeck(T.x, T.z) && T.y > -4 ? 0 : this.boden(T.x, T.z)) + .3, 2 * HOCH_MAX);
     const w = Math.hypot(T.x, T.z); if (w > 1.5 * WEIT) { T.x *= 1.5 * WEIT / w; T.z *= 1.5 * WEIT / w; }
   }
-  // Nach jeder Geste: Der Blick folgt der Rakete, solange sie im Bild ist. Wer sie aus dem Bild schiebt, schaut in Ruhe woanders hin.
-  folgen(aspekt) {
-    this.welt(); const r = this.achsen(), ty = this.tan(r) * this.quer, tx = ty * aspekt; let da = false;
-    for (let h = 0; h <= 105 && !da; h += 15) { const v = this.q.copy(this.rp).addScaledVector(this.ax, h).sub(this.eW); const z = v.dot(this.vor); da = z > 0 && Math.abs(v.dot(this.re)) < z * tx && Math.abs(v.dot(this.ob)) < z * ty; }
-    if (da !== this.folgt) { this.folgt = da; this.merke(); }
+  // Ist ein Stück der Rakete im Bild?
+  imBild() {
+    this.welt(); const r = this.achsen(), ty = this.tan(r) * this.quer, tx = ty * this.aspekt;
+    for (let h = 0; h <= 105; h += 15) { const v = this.q.copy(this.rp).addScaledVector(this.ax, h).sub(this.eW), z = v.dot(this.vor); if (z > 0 && Math.abs(v.dot(this.re)) < z * tx && Math.abs(v.dot(this.ob)) < z * ty) return true; }
+    return false;
   }
 }

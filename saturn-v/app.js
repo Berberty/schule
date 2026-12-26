@@ -217,7 +217,7 @@ const boden = (x, z) => {
   if (x > 68.5 && Z < 21) h = Math.max(h, -14.3 - 12.7 * (x - 68.5) / 256);
   return Math.max(GY, h);
 };
-const frei = new Frei({boden, DECK}); frei.snap = true; frei.quer = 1; frei.H = 700;
+const frei = new Frei({boden, DECK}); frei.snap = true;
 // Standort am Triebwerk: a Richtung, y Höhe über der Düsenmündung, d Abstand von der Düsenachse; e = geglättet
 const NAH0 = {a: -.62, y: 3.1, d: 4.6}, nf = {...NAH0, e: {...NAH0}}, NX = 3.267, NZ = -3.267;
 function naheEye() {
@@ -336,7 +336,7 @@ function camera(dt) {
   if (i === 10) tgt.y -= ss(0, 14, h) * 22;
   let sh = c.sh, ex = c.ex, nah = 0; const quer = cam.aspect < 1 ? Math.min(1.55, 1 / cam.aspect) : 1;      // im Hochformat wird der Bildwinkel größer
   if (c.free) {
-    frei.rakete(rp, ax); frei.H = Hh; frei.quer = quer; f = frei.stand(eye, tgt);
+    frei.rakete(rp, ax); frei.H = Hh; frei.quer = quer; frei.aspekt = cam.aspect; f = frei.stand(eye, tgt);
     const e = frei.snap ? 1 : 1 - Math.exp(-rawDt * 11);
     if (!frei.snap) { tmp.subVectors(rp, camera.rp); if (frei.fly) cE.add(tmp); if (frei.fly || frei.folgt) cT.add(tmp); }      // mit der Rakete mit, ohne hinterherzuhinken
     frei.snap = false; cE.lerp(eye, e); cT.lerp(tgt, e); cF += (f - cF) * e; eye.copy(cE); tgt.copy(cT); f = cF;
@@ -491,7 +491,10 @@ function hud() {
   if (last_.l3 !== art) $('b3').style.background = DRITTE[art];
   put('l3', art);
   if (!zieht) zrZeigen(t);
+  // „Zur Rakete“ leuchtet, solange der Blick mit ihr mitgeht, und tritt hervor, wenn sie aus dem stehenden Bild geflogen ist
+  const z = camera.i !== FR ? 0 : frei.folgt && !frei.fly ? 1 : frei.imBild() ? 0 : 2; if (z !== zurZ) { zurZ = z; press($('zur'), z === 1); $('zur').classList.toggle('ruf', z === 2); }
 }
+let zurZ = 0;
 
 // ---- Bedienung ----
 const press = (b, v) => b.setAttribute('aria-pressed', v);
@@ -499,8 +502,9 @@ const press = (b, v) => b.setAttribute('aria-pressed', v);
 let tippZeit = 0;
 function tipp() {
   if (!began || tipp.da) return; tipp.da = true; const e = $('tipp');
-  e.textContent = matchMedia('(pointer:coarse)').matches ? 'Ein Finger dreht. Zwei Finger verschieben oder gehen näher und weiter weg, bis zu 24\u00a0km.' : 'Ziehen dreht, die rechte Maustaste verschiebt, das Rad geht näher und weiter weg, bis zu 24\u00a0km.';
-  e.classList.add('an'); clearTimeout(tippZeit); tippZeit = setTimeout(() => e.classList.remove('an'), 7000);
+  e.textContent = matchMedia('(pointer:coarse)').matches ? 'Ein Finger dreht, zwei Finger verschieben und zoomen.' : 'Ziehen dreht, die rechte Maustaste verschiebt, das Rad zoomt.';
+  e.textContent += ' So bleibt die Kamera dann stehen. „Zur Rakete“ schaut ihr nach, „Mitfliegen“ nimmt dich mit.';
+  e.classList.add('an'); clearTimeout(tippZeit); tippZeit = setTimeout(() => e.classList.remove('an'), 9000);
 }
 $('cams').insertAdjacentHTML('beforeend', CAMS.map((c, i) => `<button id="c${i}" aria-pressed="${!i}">${c.n}</button>`).join('')); $('c' + FR).after($('zur'), $('um'), $('fly'));      // was „Frei“ zusätzlich kann, steht gleich daneben in derselben Reihe
 function ansicht(i) { for (const [k, v] of [['nah', i === NF], ['frei', i === FR], ['fern', !!CAMS[i].fern]]) document.body.classList.toggle(k, v); }
@@ -552,6 +556,7 @@ let pinch = 0, mx = 0, my = 0, moved = 0;
 // Weit weg vom Triebwerk gezogen: Aus „Triebwerk nah“ wird die freie Kamera, die an derselben Stelle weitermacht
 const hinaus = () => { if (camera.i !== NF || nf.d <= 7.5) return false; uebernahme(true); return true; };
 cv.oncontextmenu = e => e.preventDefault();
+cv.addEventListener('touchstart', e => e.preventDefault(), {passive: false});      // sonst hält der Browser schnelles Drehen für Schwung und verschluckt das nächste Antippen eines Knopfes
 cv.onpointerdown = e => { pt.set(e.pointerId, [e.clientX, e.clientY]); if (pt.size === 1) moved = 0; pinch = 0; try { cv.setPointerCapture(e.pointerId); } catch (_) {} };
 cv.onpointermove = e => {
   const o = pt.get(e.pointerId); if (!o || !began) return;
@@ -562,7 +567,6 @@ cv.onpointermove = e => {
   if (pt.size !== 1) return;
   if (camera.i === NF) { nf.a += dx * .006; nf.y += dy * .014; return; }
   if (e.buttons & 6 || e.shiftKey) frei.schieben(dx, dy); else frei.drehen(dx, dy);
-  frei.folgen(cam.aspect);
 };
 let zwei = false;
 function zweiFinger() {
@@ -570,20 +574,20 @@ function zweiFinger() {
   if (pt.size === 2) {
     const [p, q] = [...pt.values()], d = Math.max(20, Math.hypot(p[0] - q[0], p[1] - q[1])), x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2;
     if (pinch && camera.i === NF) { nf.d *= pinch / d; hinaus(); }
-    else if (pinch) { frei.schieben(x - mx, y - my); frei.zoomen(pinch / d, x - W / 2, y - Hh / 2); frei.folgen(cam.aspect); }
+    else if (pinch) { frei.schieben(x - mx, y - my); frei.zoomen(pinch / d, x - W / 2, y - Hh / 2); }
     pinch = d; mx = x; my = y;
   }
 }
 cv.onpointerup = cv.onpointercancel = e => { zweiFinger(); pt.delete(e.pointerId); pinch = 0; if (moved < 6 && began && !pt.size && !zieht) document.body.classList.toggle('clean'); };      // nicht, solange der andere Finger am Zeitregler zieht
 cv.addEventListener('wheel', e => {
   e.preventDefault(); if (!began) return; grab(); const k = Math.exp(cl(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * .0011);
-  if (camera.i === NF) { nf.d *= k; hinaus(); } else { frei.zoomen(k, e.clientX - W / 2, e.clientY - Hh / 2); frei.folgen(cam.aspect); }
+  if (camera.i === NF) { nf.d *= k; hinaus(); } else { frei.zoomen(k, e.clientX - W / 2, e.clientY - Hh / 2); }
 }, {passive: false});
 $('fly').onclick = () => { const soll = camera.i !== FR || !frei.fly; grab(); if (camI !== FR) return; frei.rakete(rocket.position, ax); frei.setFly(soll); press($('fly'), soll); };
-$('zur').onclick = () => { grab(); if (camera.i !== FR && camI !== FR) return; frei.rakete(rocket.position, ax); frei.zurRakete(); };
-$('um').onclick = () => { grab(); frei.rakete(rocket.position, ax); frei.setUm(!frei.um); frei.folgen(cam.aspect); press($('um'), frei.um); };
+$('zur').onclick = () => { const an = camera.i === FR && frei.folgt && !frei.fly; grab(); if (camera.i !== FR && camI !== FR) return; frei.rakete(rocket.position, ax); if (an) frei.halt(); else frei.zurRakete(); };      // noch einmal: Der Blick bleibt stehen
+$('um').onclick = () => { grab(); frei.rakete(rocket.position, ax); frei.setUm(!frei.um); press($('um'), frei.um); };
 addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && e.key === ' ') return; if (e.key === ' ' && began) { e.preventDefault(); if (!e.repeat) umschalten(); } if (e.key >= '0' && e.key <= '9') pick(+e.key); if (e.key === 'r') { again(); setRun(will); }
-  const nah = {'+': .85, '-': 1.18}[e.key]; if (nah && began && !e.ctrlKey && !e.metaKey) { grab(); if (camera.i === NF) nf.d *= nah; else { frei.zoomen(nah); frei.folgen(cam.aspect); } }
+  const nah = {'+': .85, '-': 1.18}[e.key]; if (nah && began && !e.ctrlKey && !e.metaKey) { grab(); if (camera.i === NF) nf.d *= nah; else { frei.zoomen(nah); } }
   const d = {ArrowLeft: -.25, ArrowRight: .25, PageDown: -2, PageUp: 2}[e.key]; if (d && began && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); stelle((gewollt ?? F.t) + d); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && began) setRun(false); });
 // Vibrationsmotor (Android) und zitternde Anzeige
