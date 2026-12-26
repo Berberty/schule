@@ -14,7 +14,15 @@ export const uGlut = { value: 1 };
 const beulen = m => { m.onBeforeCompile = s => {      // dünnes Blech ist nie ganz glatt: zwischen den Spanten spiegelt es leicht wellig
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOrt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOrt=(modelMatrix*vec4(transformed,1.)).xyz;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOrt;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  { vec3 q=vOrt*vec3(6.6,5.2,5.2);vec3 b=vec3(sin(q.x+1.3*sin(q.y*.7)+q.z*.3)*.6+.4*sin(q.x*2.3+q.y),sin(q.y*1.1+1.7*sin(q.x*.45)+2.)+.5*sin(q.z*2.1+q.x*.8),sin(q.z*1.2+1.1*sin(q.x*.6+1.)));normal=normalize(normal+mat3(viewMatrix)*b*.0085); }`);
+  { vec3 q=vOrt*vec3(6.6,5.2,5.2);vec3 b=vec3(sin(q.x+1.3*sin(q.y*.7)+q.z*.3)*.6+.4*sin(q.x*2.3+q.y),sin(q.y*1.1+1.7*sin(q.x*.45)+2.)+.5*sin(q.z*2.1+q.x*.8),sin(q.z*1.2+1.1*sin(q.x*.6+1.)));normal=normalize(normal+mat3(viewMatrix)*b*.0085); }`).replace('#include <opaque_fragment>', `#include <opaque_fragment>
+  #ifdef KANTE
+  gl_FragColor.rgb=min(gl_FragColor.rgb,vec3(mix(99.,KANTE,smoothstep(1.48,1.51,vOrt.y))));      // Sonnenglanz auf der haarfeinen oberen Heckkante, sonst eine Strichlinie
+  #endif`);
+}; return m; };
+// Räder: die Verdeckung durch Radkasten und Gondel gilt für den Ort am Auto und dreht sich nicht mit
+const radlicht = m => { m.onBeforeCompile = s => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOrt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOrt=(modelMatrix*vec4(transformed,1.)).xyz;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOrt;').replace('#include <aomap_fragment>', '{ float v=mix(.62,.05,smoothstep(.06,.46,vOrt.y)); reflectedLight.indirectDiffuse*=v; reflectedLight.indirectSpecular*=v; }');
 }; return m; };
 export async function ladeAuto(datei, umg) {
   await MeshoptDecoder.ready; const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
@@ -23,7 +31,8 @@ export async function ladeAuto(datei, umg) {
   const haut = () => beulen(new THREE.MeshStandardMaterial({ envMap: umg, map: farbe, bumpMap: hoehe, bumpScale: 1.6, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 }));
   const glut = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { tRa: U.tRa, uZeit: U.uZeit, uGlut }, vertexShader: 'varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
     fragmentShader: HIMMEL + `varying vec3 p;uniform float uZeit,uGlut;void main(){vec2 q=vec2(p.y-.945,abs(p.z)-1.18);float r=length(q),a=atan(q.y,q.x),n=fbm(vec2(a*3.,p.x*3.+uZeit*300.)),tief=smoothstep(-5.7,-4.2,p.x);float h=mix(.25,1.,tief)*(.6+.8*n)*uGlut;gl_FragColor=vec4(vec3(1.,.30,.055)*h*2.2+vec3(1.,.72,.38)*h*tief*tief*2.4+vec3(.02),1.);}` });
-  const MAT = { lack: haut(), heck: haut(), lack2: S({ f: [.017, .017, .018], r: .42 }), blank: S({ f: [.62, .60, .57], r: .24, m: 1 }), kanal: S({ f: [.42, .41, .40], r: .42, m: 1 }), schwarz: S({ f: [.02, .02, .02], r: .7 }), rohr: S({ f: [.42, .37, .31], r: .34, m: 1 }), duese: S({ f: [.20, .145, .11], r: .55, m: .8, emissive: new THREE.Color(.16, .035, .008) }), brenner: glut, glut, heckblech: S({ f: [.42, .37, .31], r: .45, m: .8 }), stahl: S({ f: [.5, .49, .47], r: .35, m: 1 }), boden: S({ f: [.14, .12, .095], r: .75 }), rad: S({ f: [.52, .47, .40], r: .50, m: .55 }) };
+  const MAT = { lack: haut(), heck: haut(), lack2: S({ f: [.017, .017, .018], r: .42 }), blank: S({ f: [.62, .60, .57], r: .24, m: 1 }), kanal: S({ f: [.42, .41, .40], r: .42, m: 1 }), schwarz: S({ f: [.02, .02, .02], r: .7 }), rohr: S({ f: [.42, .37, .31], r: .34, m: 1 }), duese: S({ f: [.20, .145, .11], r: .55, m: .8, emissive: new THREE.Color(.16, .035, .008) }), brenner: glut, glut, heckblech: S({ f: [.42, .37, .31], r: .45, m: .8 }), stahl: S({ f: [.5, .49, .47], r: .35, m: 1 }), boden: S({ f: [.14, .12, .095], r: .75 }), rad: radlicht(S({ f: [.20, .18, .155], r: .50, m: .55 }, { vertexColors: false })) };
+  MAT.heck.defines.KANTE = '.25';
   MAT.lack2.side = MAT.schwarz.side = MAT.boden.side = MAT.heckblech.side = MAT.duese.side = MAT.kanal.side = THREE.DoubleSide;
   const w = g.scene, rad = {}; w.traverse(o => { if (o.isMesh) { const n = o.material.name.split('.')[0]; o.material = MAT[n] || MAT.lack2; if (!o.geometry.attributes.color && o.material.vertexColors) o.material.vertexColors = false; o.castShadow = o.receiveShadow = !(n === 'glut' || n === 'brenner'); } });
   for (const n of ['rad_v', 'rad_h']) { const o = w.getObjectByName(n); rad[n] = o; o.parent.remove(o); }
