@@ -30,10 +30,10 @@ const TM = new THREE.MeshDepthMaterial({side: THREE.DoubleSide}); TM.colorWrite 
 export class Schatten {
   constructor(klein) {
     const karte = (w, h) => { const r = new THREE.WebGLRenderTarget(w, h, {format: THREE.RedFormat, depthBuffer: true, generateMipmaps: false}), d = r.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; return r; };
-    this.S = klein ? karte(4096, 1024) : karte(8192, 2048); this.D = klein ? karte(768, 768) : karte(1280, 1280); this.cS = new THREE.OrthographicCamera(-250, 250, 62.5, -62.5, 1, 420); this.cD = new THREE.OrthographicCamera(-9.5, 9.5, 9.5, -9.5, 1, 60);
-    const z = new THREE.Vector3(-2, 14, 30); this.cS.position.copy(z).addScaledVector(SUN, 210); this.cS.up.set(0, 1, 0).cross(SUN).set(0, 0, 1); this.cS.lookAt(z); this.cS.updateMatrixWorld(); U.schS.value = this.S.depthTexture; U.schD.value = this.D.depthTexture;
+    this.S = klein ? karte(4096, 1024) : karte(8192, 2048); this.D = klein ? karte(768, 768) : karte(1280, 1280); this.cS = new THREE.OrthographicCamera(-252, 252, 63.6, -63.6, 1, 420); this.cD = new THREE.OrthographicCamera(-9.5, 9.5, 9.5, -9.5, 1, 60);
+    const z = new THREE.Vector3(0, 15.5, 25.3); this.cS.position.copy(z).addScaledVector(SUN, 210); this.cS.up.set(0, 1, 0).cross(SUN).set(0, 0, 1); this.cS.lookAt(z); this.cS.updateMatrixWorld(); U.schS.value = this.S.depthTexture; U.schD.value = this.D.depthTexture;
   }
-  _(ren, sz, cam, ziel, M) { const a = ren.getRenderTarget(); cam.updateMatrixWorld(); sz.overrideMaterial = TM; ren.setRenderTarget(ziel); ren.clear(); ren.render(sz, cam); ren.setRenderTarget(a); sz.overrideMaterial = null; M.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse); }
+  _(ren, sz, cam, ziel, M) { const a = ren.getRenderTarget(), alt = []; cam.updateMatrixWorld(); sz.traverse(o => { if (o.isMesh) { alt.push([o, o.material]); o.material = o.userData.tiefe || TM; } }); ren.setRenderTarget(ziel); ren.clear(); ren.render(sz, cam); ren.setRenderTarget(a); for (const [o, m] of alt) o.material = m; M.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse); }
   // sz: eigene Szene, die nur das Schattenwerfende enthält (Objekte werden kurz umgehängt)
   fest(ren, gr) { this.nur(ren, gr, this.cS, this.S, U.mS); U.sAn.value = 1; }
   zug(ren, gr, ort) { this.cD.position.copy(ort).addScaledVector(SUN, 30); this.cD.up.set(0, 0, 1); this.cD.lookAt(ort); this.nur(ren, gr, this.cD, this.D, U.mD); }

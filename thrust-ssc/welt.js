@@ -4,7 +4,7 @@ export const SONNE = new THREE.Vector3(.370, .485, -.793).normalize();      // 1
 export const SK = 2.7;      // Helligkeit der Sonne
 // Zufallszahlen für das weiche Rauschen: 256 × 256 Werte, einmal gewürfelt, immer dieselben
 const zufall = (() => { let s = 7; const d = new Uint8Array(65536); for (let i = 0; i < 65536; i++) { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; d[i] = (Math.imul(s ^ s >>> 13, 0x297a2d39) >>> 24); } const t = new THREE.DataTexture(d, 256, 256, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
-export const U = { tRa: { value: zufall }, uSonne: { value: SONNE }, tBerge: { value: null }, tBoden: { value: null }, tSchatten: { value: null }, tStSch: { value: null }, uT: { value: [] }, uWeg: { value: 0 }, uV: { value: 336 }, uM: { value: 1 }, uAc: { value: 2 }, uZeit: { value: 0 }, uBlur: { value: 0 }, uKreise: { value: 0 }, uXe: { value: new Float32Array(28) }, uRe: { value: new Float32Array(28) }, uStaub: { value: 1 } };
+export const U = { tRa: { value: zufall }, uSonne: { value: SONNE }, tBerge: { value: null }, tBoden: { value: null }, tSchatten: { value: null }, tStSch: { value: null }, uT: { value: [] }, uWeg: { value: 0 }, uV: { value: 336 }, uM: { value: 1 }, uAc: { value: 2 }, uZeit: { value: 0 }, uBlur: { value: 0 }, uKreise: { value: 0 }, uXe: { value: new Float32Array(28) }, uRe: { value: new Float32Array(28) }, uStaub: { value: 1 }, uLin: { value: 0 }, uOrt: { value: new THREE.Vector4(0, 0, 0, 0) } };
 export const HIMMEL = /* glsl */`
 uniform vec3 uSonne; uniform sampler2D tBerge,tRa;
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return textureLod(tRa,(i+f+.5)/256.,0.).r;}
@@ -25,7 +25,7 @@ vec3 himmel(vec3 d,bool scheibe){
   return c;
 }`;
 export const BODEN = /* glsl */`
-uniform sampler2D tBoden,tSchatten;uniform highp sampler3D tStSch;uniform vec3 uT[24];uniform float uWeg,uV,uM,uAc,uZeit,uBlur,uKreise,uStaub;uniform float uXe[28],uRe[28];
+uniform sampler2D tBoden,tSchatten;uniform highp sampler3D tStSch;uniform vec3 uT[24];uniform float uWeg,uV,uM,uAc,uZeit,uBlur,uKreise,uStaub;uniform float uXe[28],uRe[28];uniform float uLin;uniform vec4 uOrt;
 const vec3 ERDE=vec3(.392,.284,.180);
 float alterK(float tau){return min(log(1.+max(tau,0.)/.012)/.2864,22.999);}
 // Reichweite der Stoßwelle seitlich am Boden: rund 15 m bei 740 mph, 45 m kurz über Mach 1, bis 90 m
@@ -74,6 +74,14 @@ vec3 bodenfarbe(vec3 ro,vec3 rd,float t,vec2 gx,vec2 gy,out vec2 sch){
   // Staubschleier, den die Stoßwelle aus der Kruste schlägt
   if(uStaub>0.){float d=wellenstaub(q);if(d>.001){float al=1.-exp(-d*.075/max(-rd.y,.05));vec3 sc=vec3(.76,.625,.47)*(vec3(1.,.93,.82)*${SK.toFixed(2)}*(.54+.34*pow(max(dot(rd,uSonne),0.),4.))*mix(s,1.,.4)+vec3(.30,.34,.40));c=mix(c,sc,al*uStaub*.85);}}
   if(uKreise>0.){vec3 k=vec3(0.);for(int i=0;i<28;i++){float r=uRe[i];if(r>0.){float d=abs(distance(q,vec2(uXe[i],0.))-r),b=max(.10,.75*length(gy)+.0*r);k+=vec3(.25,.85,1.)*(1.-smoothstep(b*.6,b*1.7,d))*exp(-r*.012)*.9*min(1.,.14/b+.35);}}c=mix(c,c*.72,uKreise)+k*uKreise;}
+  // Knall-Linien: wo Bugwelle (rot) und Heckwelle (violett) gerade den Boden berühren; dazu der markierte Standort
+  if(uLin>0.){float a=abs(q.y),m=cotM(uM),f=length(vec2(gx.x,gy.x)),b=max(.16,.95*f),an=uLin*exp(-a*.011),a1=an*smoothstep(1.004,1.008,uM),a2=an*smoothstep(1.0005,1.003,uM);      // die Bugwelle erst, wenn die Näherung für ihren Abstand trägt
+    float d1=q.x-(5.2+bugAb(uM)-(sqrt(a*a+36.)-6.)*m),d2=q.x-(-9.5-(sqrt(a*a+9.)-3.)*m);
+    float k1=(1.-smoothstep(b*.7,b*1.7,abs(d1)))*min(1.,.3/b+.3),k2=(1.-smoothstep(b*.7,b*1.7,abs(d2)))*min(1.,.3/b+.3);
+    float s1=d1<0.?exp(d1*.55)*.38:0.,s2=d2<0.?exp(d2*.55)*.38:0.;
+    c=mix(c,vec3(1.35,.05,.20),a1*min(1.,max(k1,s1)));c=mix(c,vec3(.30,.16,1.50),a2*min(1.,max(k2,s2)));}
+  if(uOrt.w>0.){float r=distance(q,uOrt.xy),b=max(.12,.9*max(length(gx),length(gy)));float k=1.-smoothstep(b*.7,b*1.7,abs(r-1.5));k=max(k,1.-smoothstep(.35,.35+b,r));c=mix(c,vec3(2.2),k*uOrt.w);
+    if(uOrt.z>0.){float R=1.5+uOrt.z*16.,e=1.-uOrt.z;c=mix(c,vec3(2.6,2.2,1.2),(1.-smoothstep(b*1.2,b*1.2+1.2*e+.1,abs(r-R)))*e*uOrt.w);}}
   return c;
 }
 vec3 welt(vec3 ro,vec3 rd,bool scheibe){
@@ -106,6 +114,18 @@ export const FAHNE = 50, faehnchen = (() => {
       else if(art<2.5){f=vec3(1.25,.20,.02);p.x+=(p.x<-.1?-.5:.5)*uBlur;a=.55/(.55+uBlur);}      else{f=vec3(.05,.035,.02);float l=p.y*1.5;p=vec3(-.763*l+p.x*(hw+uBlur*.5),.012,1.635*l);a*=.55*hw/(hw+uBlur*.5);}
       a*=1.-smoothstep(1300.,1900.,e);c=vec4(f,a);gl_Position=projectionMatrix*viewMatrix*vec4(b+p,1.);}`, fragmentShader: 'varying vec4 c;void main(){gl_FragColor=c;}' });
   const n = new THREE.Mesh(g, m); n.frustumCulled = false; n.renderOrder = 5; return n; })();
+// Knall-Linien in der Luft: Bugwelle und Heckwelle als durchsichtige Flächen mit Linien darauf, Drehkörper um die Fahrtlinie (dieselbe Form wie in ton.js und am Boden)
+export const fronten = (() => {
+  const A = 48, B = 20, pos = [], idx = []; for (const w of [0, 1]) { const n = pos.length / 3; for (let i = 0; i <= A; i++) for (let j = 0; j <= B; j++) pos.push((j / B) ** 1.5, i / A, w); for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const k = n + i * (B + 1) + j; idx.push(k, k + 1, k + B + 2, k, k + B + 2, k + B + 1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uM: U.uM, uLin: U.uLin }, vertexShader: `uniform float uM;varying vec3 o,p;
+    void main(){float r=position.x*46.,f=position.y*3.14159265,q=max(uM*uM-1.,1e-4),c=sqrt(q);float x=position.z<.5?5.2+.62*pow(q,-.6667)-(sqrt(r*r+36.)-6.)*c:-9.5-(sqrt(r*r+9.)-3.)*c;p=vec3(x,r*sin(f),r*cos(f));o=vec3(r,f,position.z);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    fragmentShader: `uniform float uM,uLin;varying vec3 o,p;
+    void main(){float r=o.x,w=fwidth(r),u=fwidth(o.y),a=abs(fract(r/6.-.5)-.5)*6./w,b=abs(fract(o.y/.2617994-.5)-.5)*.2617994/u;
+      float k=max((1.-smoothstep(.5,1.5,a))*smoothstep(3.,1.2,w),(1.-smoothstep(.4,1.4,b))*.6*smoothstep(.13,.05,u))*smoothstep(2.,6.,r);
+      float s=pow(1.-abs(normalize(p-cameraPosition).x),4.);float al=(.024+.5*k+.16*s)*smoothstep(3.,11.,r)*(1.-smoothstep(20.,45.,r))*(o.z<.5?smoothstep(1.004,1.008,uM):smoothstep(1.0005,1.003,uM))*uLin;
+      gl_FragColor=vec4(o.z<.5?vec3(1.35,.07,.24):vec3(.34,.20,1.5),al);}` });
+  const n = new THREE.Mesh(g, m); n.frustumCulled = false; n.renderOrder = 6; return n; })();
 // Umgebung für Spiegelungen im Lack: Himmel, Berge und ein ruhiger, heller Boden
 export function umgebung(ren) {
   const m = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: U, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
