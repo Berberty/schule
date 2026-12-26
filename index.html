@@ -242,7 +242,7 @@ const c = document.getElementById('funkeln'), x = c.getContext('2d');
 #apw{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:#fff;overflow:auto;font:400 17px/1.35 Barlow,system-ui,-apple-system,sans-serif}
 #apw::backdrop{background:rgba(6,2,40,.72)}
 #apw *{box-sizing:border-box}#apw [hidden]{display:none!important}
-#apw .apk{position:relative;width:min(27rem,calc(100% - 24px));margin:calc(12px + env(safe-area-inset-top)) auto 12px;background:#120a52;border:1.5px solid #f5d27a;border-radius:16px;padding:14px 16px 16px;box-shadow:0 14px 44px rgba(0,0,0,.6)}
+#apw .apk{position:relative;z-index:1;width:min(27rem,calc(100% - 24px));margin:calc(12px + env(safe-area-inset-top)) auto 12px;background:#120a52;border:1.5px solid #f5d27a;border-radius:16px;padding:14px 16px 16px;box-shadow:0 14px 44px rgba(0,0,0,.6)}
 #apw h2{font:700 1.5rem/1.1 "Barlow Condensed",system-ui,sans-serif;letter-spacing:.02em;margin:0 44px 4px 0;color:#f5d27a}
 #apw p{margin:0;color:#d5dcf8;font-size:1rem}
 #apw ol{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
@@ -252,6 +252,7 @@ const c = document.getElementById('funkeln'), x = c.getContext('2d');
 #apw li span{display:block;color:#c3ccef;font-size:.93rem;line-height:1.25}
 #apw .apx{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:none;color:#f5d27a;font:400 1.9rem/1 system-ui;cursor:pointer}
 #apw .apb{display:block;width:100%;margin-top:12px;border:0;border-radius:12px;padding:13px;background:#f5d27a;color:#170b6b;font:700 1.15rem/1.1 "Barlow Condensed",system-ui,sans-serif;letter-spacing:.03em;cursor:pointer}
+#apw a.apb{text-align:center;text-decoration:none}#apw .apb+.apb{background:none;color:#f5d27a;box-shadow:inset 0 0 0 1.5px #f5d27aa6}
 #apw :focus-visible{outline:3px solid #fff;outline-offset:2px}
 #appf{position:fixed;width:64px;height:112px;margin-left:-32px;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6));animation:appf 1.1s ease-in-out infinite}
 #appf.unten{bottom:8px}#appf.oben{top:8px;rotate:180deg}
@@ -259,10 +260,10 @@ const c = document.getElementById('funkeln'), x = c.getContext('2d');
 @keyframes appf{50%{translate:0 var(--weg,-14px)}}
 @media(prefers-reduced-motion:reduce){#appf{animation:none}}
 </style>
-<dialog id="apw" aria-labelledby="apt"><div class="apk"><button type="button" class="apx" aria-label="Schließen">×</button><h2 id="apt"></h2><p id="aps"></p><ol id="apl"></ol><button type="button" class="apb" hidden></button></div>
+<dialog id="apw" aria-labelledby="apt"><div class="apk"><button type="button" class="apx" aria-label="Schließen">×</button><h2 id="apt"></h2><p id="aps"></p><ol id="apl"></ol><a class="apb" id="apc" hidden>In Chrome öffnen</a><button type="button" class="apb" id="apn" hidden></button></div>
 <svg id="appf" viewBox="0 0 64 112" aria-hidden="true" hidden><path d="M22 4h20v62h18L32 108 4 66h18z" fill="#f5d27a" stroke="#170b6b" stroke-width="3" stroke-linejoin="round"/></svg></dialog>
 <script>
-// „App installieren“: Wo der Browser es erlaubt (Chrome, Edge, Samsung), installiert der Knopf selbst.
+// „App installieren“: Wo der Browser es erlaubt (Chrome, Edge), installiert der Knopf selbst.
 // Apple erlaubt das keiner Webseite. Dort zeigt der Knopf die vier Tipps, und ein Pfeil steht über der Stelle in der Safari-Leiste.
 window.AppKnopf = (() => {
   const $ = id => document.getElementById(id), ua = navigator.userAgent, w = $('apw');
@@ -271,52 +272,61 @@ window.AppKnopf = (() => {
   const andere = /CriOS|FxiOS|EdgiOS|OPT\/|OPiOS|DuckDuckGo|Brave|YaBrowser/.test(ua);   // Browser auf iPhone und iPad, die nicht Safari sind
   const eingebaut = apfel && !andere && (!/Version\/\d/.test(ua) || /Instagram|FBA[NV]|Line\/|Snapchat|musical_ly|Bytedance|GSA\/|Teams|WhatsApp/i.test(ua));   // Fenster in einer anderen App
   const safari = /Version\/\d/.test(ua) && /Safari\//.test(ua) && !/Chrom(e|ium)|Android/.test(ua), fassung = +(/Version\/(\d+)/.exec(ua) || [])[1] || 0;
-  let dp = null;
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; dispatchEvent(new Event('app-bereit')); });
+  const android = /Android/.test(ua) || (/Linux/.test(ua) && navigator.maxTouchPoints > 1);   // Tablets melden sich oft als Linux-Rechner
+  const eingebautA = android && /; wv\)|Instagram|FBA[NV]|Snapchat|musical_ly|Bytedance|GSA\//i.test(ua);   // dort gibt es keinen Menüpunkt „Installieren“
+  const samsung = /SamsungBrowser/.test(ua);   // Dessen Installation blockiert Android oft als unsichere App (github.com/SamsungInternet/support/issues/123), deshalb Chrome
+  let dp = null, auf = 0, fragt = false;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; dispatchEvent(new Event('app-bereit')); if (w.open && !fragt) zeigen(); });
   addEventListener('appinstalled', () => { dp = null; dispatchEvent(new Event('app-fertig')); });
 
   const Z = (i, extra = '') => `<svg viewBox="0 0 42 42" aria-hidden="true" fill="none" stroke="#170b6b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${i}${extra}</svg>`;
   const Z_MENUE = Z('<path d="M12 14h18M12 21h18M12 28h18"/>'), Z_PUNKTE = Z('', '<g fill="#170b6b" stroke="none"><circle cx="12" cy="21" r="2.6"/><circle cx="21" cy="21" r="2.6"/><circle cx="30" cy="21" r="2.6"/></g>');
   const Z_TEILEN = Z('<path d="M21 26V9M15.5 14 21 8.5 26.5 14M15 19h-3v14h18V19h-3"/>'), Z_PLUS = Z('<rect x="11" y="11" width="20" height="20" rx="5"/><path d="M21 16v10M16 21h10"/>'), Z_HAKEN = Z('<path d="m12 22 6 6 12-14"/>'), Z_DOCK = Z('<rect x="8" y="10" width="26" height="22" rx="4"/><path d="M13 27h16"/>');
-  const HOME = [Z_PLUS, 'Home-Bildschirm', 'Nicht zu sehen? Zuerst „Mehr anzeigen“.'], DAZU = [Z_HAKEN, 'Hinzufügen', 'Oben rechts. Fertig.'];
+  const HOME = !andere && fassung && fassung < 26 ? [Z_PLUS, 'Zum Home-Bildschirm', 'Nicht zu sehen? In der Liste nach unten scrollen.'] : [Z_PLUS, 'Home-Bildschirm', andere ? 'Nicht zu sehen? Nach unten scrollen oder „Mehr anzeigen“.' : 'Nicht zu sehen? Zuerst „Mehr anzeigen“.'], DAZU = [Z_HAKEN, 'Hinzufügen', 'Oben rechts. Fertig.'];
   const quer = () => innerWidth > innerHeight, NICHT = 'Apple erlaubt Webseiten keine Installation per Knopf. Mit diesen Tipps geht es am schnellsten:';
 
   function weg() {
     const klein = scrollY > 40 ? ' Fehlt die Leiste, tippe unten auf die kleine Adresse.' : '';   // Safari schrumpft seine Leiste beim Scrollen
     // -> Titel, Satz, Schritte, Pfeil [unten|oben, links in Punkten]
+    if (dp && !samsung) return ['App installieren', 'Jetzt genügt ein Tipp.', [], null, 'installieren'];   // Der Browser hat sich gemeldet, während der Hinweis offen war
     if (eingebaut) return ['Erst in Safari öffnen', 'Diese Seite ist gerade in einer anderen App offen. Kopiere die Adresse und füge sie in Safari ein.', [], null, 'kopieren'];
     if (apfel && andere) return ['App installieren', NICHT, [[Z_TEILEN, 'Teilen', 'In oder neben der Adressleiste, sonst im Menü.'], HOME, DAZU], null];
     if (pad) return ['App installieren', NICHT, [[Z_TEILEN, 'Teilen', 'Oben rechts neben der Adresse.'], HOME, DAZU], ['oben', innerWidth - 112]];
     if (phone && fassung >= 27) return ['App installieren', NICHT, [[Z_MENUE, 'Menü öffnen', 'Die drei Striche links neben der Adresse.' + klein], [Z_TEILEN, 'Teilen', 'Steht es schon in der Leiste, tippe gleich darauf.'], HOME, DAZU], quer() ? null : ['unten', 114.7]];   // Lage im Simulator gemessen, auf allen iPhone-Breiten gleich
     if (phone && fassung === 26) return ['App installieren', NICHT, [[Z_PUNKTE, 'Drei Punkte', 'Unten rechts neben der Adresse.' + klein], [Z_TEILEN, 'Teilen', 'Steht es schon in der Leiste, tippe gleich darauf.'], HOME, DAZU], quer() ? null : ['unten', innerWidth - 58.5]];
-    if (phone) return ['App installieren', NICHT, [[Z_TEILEN, 'Teilen', 'Unten in der Mitte.'], HOME, DAZU], quer() ? null : ['unten', innerWidth / 2]];
-    if (safari && /Macintosh/.test(ua)) return ['App installieren', 'Apple erlaubt Webseiten keine Installation per Knopf. Am Mac sind es zwei Klicks:', [[Z_TEILEN, 'Ablage', 'Ganz oben in der Menüleiste.'], [Z_DOCK, 'Zum Dock hinzufügen', '']], null];
-    if (/Android/.test(ua)) return ['App installieren', 'Dein Browser meldet gerade keine Installation. Von Hand geht es so:', [[Z_PUNKTE, 'Menü des Browsers', 'Meist drei Punkte.'], [Z_PLUS, 'Installieren', 'Oder „Zum Startbildschirm hinzufügen“.']], null];
+    if (phone) return ['App installieren', NICHT, [[Z_TEILEN, 'Teilen', (quer() ? 'Oben rechts neben der Adresse.' : 'Unten in der Mitte.') + (klein && ' Fehlt die Leiste, tippe auf die kleine Adresse.')], HOME, DAZU], quer() ? null : ['unten', innerWidth / 2]];
+    if (safari && /Macintosh/.test(ua)) return ['App installieren', 'Apple erlaubt Webseiten keine Installation per Knopf. Am Mac geht es so:', [[Z_TEILEN, 'Ablage', 'Ganz oben in der Menüleiste.'], [Z_DOCK, 'Zum Dock hinzufügen', 'Dann „Hinzufügen“. Fehlt der Eintrag (vor macOS 14), nimm Chrome oder Edge.']], null];
+    if (eingebautA) return ['Erst in Chrome öffnen', 'Diese Seite ist gerade in einer anderen App offen. Kopiere die Adresse und füge sie in Chrome ein.', [], null, 'kopieren'];
+    if (samsung) return ['Am besten mit Chrome', 'Im Samsung-Browser meldet Android die App oft als unsicher. In Chrome klappt es mit einem Tipp.', [], null, 'chrome'];
+    if (android) return ['App installieren', 'Dein Browser meldet gerade keine Installation, oder die App ist schon auf dem Gerät. Von Hand geht es so:', [[Z_PUNKTE, 'Menü des Browsers', 'Meist drei Punkte.'], [Z_PLUS, 'Installieren', 'Oder „Zum Startbildschirm hinzufügen“.']], null];
     return ['App installieren', 'Dieser Browser kann das nicht, oder die App ist schon installiert. Mit Chrome oder Edge genügt ein Klick.', [], null];
   }
   function zeigen() {
-    const [t, s, l, pfeil, tun] = weg(), k = w.querySelector('.apb'), f = $('appf');
+    const [t, s, l, pfeil, tun] = weg(), k = $('apn'), c = $('apc'), f = $('appf');
     $('apt').textContent = t; $('aps').textContent = s; $('apl').innerHTML = l.map(x => `<li>${x[0]}<div><b>${x[1]}</b>${x[2] ? `<span>${x[2]}</span>` : ''}</div></li>`).join(''); $('apl').hidden = !l.length;
     k.hidden = !tun; k.textContent = 'Adresse kopieren'; k.onclick = async () => { try { await navigator.clipboard.writeText(new URL('index.html', location.href).href); k.textContent = '✓ Kopiert'; } catch { k.textContent = 'berberty.github.io/schule'; } };
+    if (tun === 'installieren') { k.textContent = 'Jetzt installieren'; k.onclick = () => { w.close(); AppKnopf.los(); }; }
+    c.hidden = tun !== 'chrome'; if (tun === 'chrome') c.href = 'intent://' + location.host + new URL('app.html', location.href).pathname + '#Intent;scheme=https;package=com.android.chrome;end';
     const zoom = window.visualViewport ? visualViewport.scale : 1, geht = pfeil && zoom < 1.05;   // vergrößerte Seite: Der Pfeil träfe daneben
     f.toggleAttribute('hidden', !geht); w.classList.toggle('obenfrei', !!geht && pfeil[0] === 'oben');
     if (geht) { f.setAttribute('class', pfeil[0]); f.style.left = pfeil[1] + 'px'; f.style.setProperty('--weg', pfeil[0] === 'oben' ? '14px' : '-14px'); }
-    if (!w.open) w.showModal();
+    if (!w.open) { w.showModal(); auf = performance.now(); }
   }
   w.querySelector('.apx').onclick = () => w.close();
-  w.onclick = e => { if (e.target === w) w.close(); };
+  // Der zweite Tipp eines Doppeltipps soll den Hinweis nicht gleich wieder schließen
+  w.onclick = e => { if (e.target === w && performance.now() - auf > 500) w.close(); };
   addEventListener('resize', () => { if (w.open) zeigen(); });
   return {
     drin, apfel, bereit: () => !!dp,
     // true, wenn die App danach installiert ist
-    async los() { if (!dp) { zeigen(); return false; } const e = dp; dp = null; e.prompt(); const a = await e.userChoice.catch(() => null); return !!a && a.outcome === 'accepted'; }
+    async los() { if (fragt) return false; if (!dp || samsung) { zeigen(); return false; } const e = dp; dp = null; fragt = true; let a = null; try { await e.prompt(); a = await e.userChoice; } catch {} fragt = false; return !!a && a.outcome === 'accepted'; }
   };
 })();
 </script>
 <style>
 #inst{position:fixed;inset:auto 0 0 0;z-index:9999;display:flex;justify-content:center;padding:0 .8rem calc(.9rem + env(safe-area-inset-bottom));pointer-events:none}
 #inst[hidden]{display:none}
-#inst .ik{pointer-events:auto;display:flex;align-items:center;gap:.9rem;max-width:30rem;width:100%;background:#120a52;color:#fff;border:1.5px solid #f5d27a;border-radius:14px;padding:.85rem .9rem;box-shadow:0 .8rem 2.4rem rgba(0,0,0,.55);font:400 1rem/1.35 inherit;animation:instPop .5s cubic-bezier(.2,1.4,.4,1) both}
+#inst .ik{pointer-events:auto;display:flex;align-items:center;gap:.9rem;max-width:30rem;width:100%;background:#120a52;color:#fff;border:1.5px solid #f5d27a;border-radius:14px;padding:.85rem .9rem;max-height:calc(100svh - 1.8rem);overflow:auto;flex-wrap:wrap;box-shadow:0 .8rem 2.4rem rgba(0,0,0,.55);font:400 1rem/1.35 inherit;animation:instPop .5s cubic-bezier(.2,1.4,.4,1) both}
 #inst img{width:4rem;height:4rem;border-radius:22%;flex:none;box-shadow:0 .2rem .6rem rgba(0,0,0,.4)}
 #inst b{display:block;font-weight:700;font-size:1.1rem;letter-spacing:.02em}
 #inst p{margin:.2rem 0 .55rem;color:#d5d0f0;font-size:.92rem}
@@ -328,13 +338,13 @@ window.AppKnopf = (() => {
 @keyframes instPop{0%{transform:translateY(2.5rem) scale(.7);opacity:0}100%{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){#inst .ik{animation:none}}
 </style>
-<div id="inst" hidden role="dialog" aria-label="Goldrichtig als App installieren"><div class="ik"><img src="lernen_app_192.png" alt=""><div><b>Goldrichtig als App</b><p>Mit eigenem Zeichen auf deinem Startbildschirm.</p><div class="kn"><button type="button" class="ja" id="inst-ja">App installieren</button><button type="button" class="nein" id="inst-nein">Später</button></div></div></div></div>
+<div id="inst" hidden role="region" aria-label="Goldrichtig als App installieren"><div class="ik"><img src="lernen_app_192.png" alt=""><div style="flex:1 1 9rem;min-width:0"><b>Goldrichtig als App</b><p>Mit eigenem Zeichen auf deinem Startbildschirm.</p><div class="kn"><button type="button" class="ja" id="inst-ja">App installieren</button><button type="button" class="nein" id="inst-nein">Später</button></div></div></div></div>
 <script>
-(()=>{const box=document.getElementById('inst'),K=window.AppKnopf;if(!box||!K||K.drin)return;
+(()=>{const box=document.getElementById('inst'),K=window.AppKnopf;if(!box||!K||K.drin||document.referrer.startsWith(new URL('.',location.href).href))return;   // nicht noch einmal, wenn man von einer Lernseite zurückkommt; gespeichert wird dafür nichts
 let zu=false;const zeig=()=>{if(!zu)box.hidden=false},weg=()=>{zu=true;box.hidden=true};
 addEventListener('app-bereit',()=>setTimeout(zeig,1200));addEventListener('app-fertig',weg);
-document.getElementById('inst-nein').onclick=weg;
-document.getElementById('inst-ja').onclick=()=>{weg();K.los()};
+document.getElementById('inst-nein').onclick=weg;addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden&&!document.querySelector('dialog[open]'))weg()});
+document.getElementById('inst-ja').onclick=()=>{setTimeout(weg,500);K.los()};   // bleibt kurz stehen, damit ein Doppeltipp nicht die Kachel darunter trifft
 if(K.bereit())setTimeout(zeig,1200);
 if(K.apfel)setTimeout(zeig,1500);
 })();
