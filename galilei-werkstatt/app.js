@@ -186,7 +186,7 @@ const BELEG = `<h2>Was ist belegt?</h2><ul><li><b>Belegt:</b> 1638 beschreibt Ga
 $('teile').onclick = e => { const b = e.target.closest('button'); if (b) stelle(+b.dataset.e, hub); };
 $('regler').oninput = e => stelle(+e.target.value, hub); $('hub').onclick = e => { const b = e.target.closest('button'); if (b) stelle(ellen, +b.dataset.h); };
 $('los').onclick = los; $('stopp').addEventListener('pointerdown', e => { e.preventDefault(); stopp(); }); $('stopp').onclick = () => stopp();
-addEventListener('keydown', e => { if (e.code === 'Space' && z === 'lauf' && !auto) { e.preventDefault(); stopp(); } if (e.code === 'Escape') { if (MUSEUM && $('karte').hidden && $('heft').hidden && !auto) MUSEUM.postMessage({ versuch: 'zu' }, '*'); if (auto) anhalten(); else zu(); } });
+addEventListener('keydown', e => { if (e.code === 'Space' && z === 'lauf' && !auto) { e.preventDefault(); stopp(); } if (e.code === 'Escape') { if (MUSEUM && $('karte').hidden && $('heft').hidden && !auto) MUSEUM.postMessage({ versuch: 'zu' }, '*'); if (auto) anhalten(); else document.querySelector('.tafel:not([hidden]) .zu')?.click(); } });
 $('frage').onclick = frage; $('buch').onclick = heft; $('auto').onclick = () => automatisch(); $('halt').onclick = anhalten;
 $('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); };
 $('beleg').onclick = () => { $('intro').hidden = true; tafel('karte', BELEG).querySelector('.zu').onclick = () => { zu(); if (z === 'intro') $('intro').hidden = false; platz(); }; };
