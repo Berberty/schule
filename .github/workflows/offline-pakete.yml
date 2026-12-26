@@ -38,7 +38,7 @@ jobs:
           fetch-depth: 1
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /*.html
+            /**/*.html
             /*.js
             /*.json
             /**/*.js
@@ -47,11 +47,14 @@ jobs:
 
       - name: Pakete erzeugen und pushen
         id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          python3 .github/offline/pakete.py .
+          gh api "repos/$GITHUB_REPOSITORY/git/trees/$(git rev-parse HEAD)?recursive=1" > "$RUNNER_TEMP/baum.json"
+          python3 .github/offline/pakete.py . "$RUNNER_TEMP/baum.json"
           if [ -z "$(git status --porcelain -- offline-pakete.json)" ]; then echo 'Unverändert.'; exit 0; fi
           git add -- offline-pakete.json
           git commit --quiet -m 'Offline-Pakete aktualisiert'
