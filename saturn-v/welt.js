@@ -90,27 +90,28 @@ const GLUT = `{vec2 q=lP.xz;float kw=length(q)<2.1?pw[0]:(q.x>0.?(q.y<0.?pw[1]:p
   vec3 g=mix(gg,gf,film)+vec3(1.,.80,.56)*46.*smoothstep(3.1,4.05,y);
   totalEmissiveRadiance+=g*kw*kw*(.78+.44*fl);}}`;
 
+const RUSS = .36;      // Stärke des Rußes im Flug (FLUGRUSS): .20 leicht, .36 mittel, .60 kräftig
 // Was sich im blanken Metall unter dem Heck spiegelt: oben nicht der Himmel, sondern der Hitzeschutzboden, seitlich die Nachbartriebwerke.
 // Ebene und Kegel werden vom gespiegelten Sehstrahl getroffen oder nicht; je rauer das Metall, desto weicher der Rand.
 const HECKSPIEGEL = `if(lP.y<4.25&&lP.y>-.3&&dot(lP.xz,lP.xz)<60.){vec3 R=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);float ro=material.roughness,L=max(length(R.xz),1e-3);vec2 D=R.xz/L;
  radiance*=mix(vec3(.37,.38,.48),vec3(1.12),smoothstep(-.75,.05,R.y));vec2 cE=dot(lP.xz,lP.xz)<4.41?vec2(0.):sign(lP.xz)*3.267;vec3 hier=fF*fE;radiance+=hier*(.025+.32*pow(abs(D.x),7.)+.05*max(dot(D,vec2(${SUN.clone().setY(0).normalize().x.toFixed(4)},${SUN.clone().setY(0).normalize().z.toFixed(4)})),0.))*smoothstep(-.95,-.25,R.y)*(1.-smoothstep(.15,.7,R.y))+hier*vec3(1.1,.85,.6)*.10*(1.-smoothstep(-.75,-.05,R.y))*exp(-max(lP.y,0.)/1.1);vec3 dunkel=.12*radiance+hier*.03;
  for(int i=0;i<5;i++){vec2 cN=i==0?vec2(0.):vec2(i<3?3.267:-3.267,(i&1)==1?3.267:-3.267),v=cN-lP.xz;if(distance(cN,cE)<.1)continue;float b=dot(v,D);if(b<0.)continue;float y=lP.y+R.y/L*b,ra=y<2.2?1.80:mix(1.7,.75,clamp((y-2.2)/1.4,0.,1.));
   radiance=mix(radiance,dunkel,(1.-smoothstep(ra-.5*ro,ra+.1+.9*ro,length(v-D*b)))*smoothstep(-.35,.05,y)*(1.-smoothstep(4.,4.4,y)));}
- vec2 h=lP.xz+R.xz*(4.2-lP.y)/max(R.y,.04);float a=(1.-smoothstep(5.-1.6*ro,5.4+3.*ro,length(h)))*smoothstep(-.35*ro,.06+.5*ro,R.y);radiance=mix(radiance,(vec3(.19,.187,.18)+hier*vec3(.17,.18,.20))*exp(-1.6*ruz),a);}`;
+ vec2 h=lP.xz+R.xz*(4.2-lP.y)/max(R.y,.04);float a=(1.-smoothstep(5.-1.6*ro,5.4+3.*ro,length(h)))*smoothstep(-.35*ro,.06+.5*ro,R.y);radiance=mix(radiance,(vec3(.19,.187,.18)+hier*vec3(.17,.18,.20))*exp(-${(1.6 * RUSS).toFixed(3)}*ruz),a);}`;
 
 // Ruß im Flug. Das Abgas der Turbinen ist fett und rußt; es tritt an der Düse aus, und ein Teil wirbelt zwischen den fünf Triebwerken nach oben
 // gegen den Boden und an ihm entlang nach außen. Gerechnet wird wie bei einem echten Belag: Die Dicke wächst gleichmäßig mit der Zeit (ruz: 1 bei
 // T+23 s), F sagt, wo wie viel ankommt, M streut es in feinen Strähnen, und gedeckt wird 1-exp(-Dicke). So gibt es keine Flecken mit Rand.
-// art: 0 Triebwerk, 1 Hitzeschutzboden und Matten, 2 Verkleidungen, Flossen, Außenhaut, 3 wie 0, aber von den Dichtungen halb blank gewischt
+// art: 0 Triebwerk, 1 Hitzeschutzboden und Matten, 2 Verkleidungen, Flossen, Außenhaut, 3 Kolbenstangen und Schellen
 const FLUGRUSS = (art, eigen) => `if(ruz>.002&&lP.y<${art === 2 ? '20.' : '6.'}){vec3 p=lP;vec2 c=length(p.xz)<2.1?vec2(0.):sign(p.xz)*3.267;vec2 e=p.xz-c;float y=p.y,rr=max(length(e),.01),F,n;      // rN: Strähnen und Flecken, schon in GEBRAUCH gelesen
  ${eigen ? 'rN=vec4(.5,.5,texture(noi,p*.9+c.x).g,texture(noi,p*3.1).r);' : ''}
  vec3 nR=mat3(rI)*inverseTransformDirection(normalize(vNormal),viewMatrix);if(!gl_FrontFacing)nR=-nR;
  ${art === 1 ? `float r=length(p.xz);vec2 er=p.xz/max(r,.3);rN.x=texture(noi,vec3(er.x*1.4,r*.09+.3,er.y*1.4)).r;rN.y=texture(noi,vec3(er.x*5.2,r*.32,er.y*5.2)).g;
- F=2.2+2.4*exp(-r*r/11.)+1.5*exp(-max(rr-1.45,0.)/.30);n=dot(rN,vec4(.30,.18,.28,.24));`
- : art === 2 ? `F=1.25*exp(-max(y-4.2,0.)/2.6);n=dot(rN,vec4(.32,.38,.16,.14));`
- : `float inn=dot(c,c)>0.?-dot(e,c)/(rr*4.62):.45;F=(y<2.3?5.2-.75*y:3.4+.2*(y-2.3))*(1.+.22*inn-.30*nR.y)${art === 3 ? '*.55' : ''};n=dot(rN,vec4(.26,.28,.24,.22));`}
- float k=1.-exp(-ruz*F*exp2((n-.5)*${art === 1 ? '2.5' : '3.2'}));
- diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.050,.046,.043),vec3(.0135,.0140,.0148),k*k)*(.65+.7*rN.w),k);uSoot=max(uSoot,k);uR+=k*(.06-.22*smoothstep(.56,.80,rN.y));}`;      // fette Stellen glänzen wie Teer
+ F=1.2+1.7*exp(-r*r/8.)+1.2*exp(-max(rr-1.45,0.)/.45);n=dot(rN,vec4(.42,.24,.14,.20));`
+ : art === 2 ? `F=.9*exp(-max(y-4.2,0.)/1.9);n=dot(rN,vec4(.36,.42,.08,.14));`
+ : `float inn=dot(c,c)>0.?-dot(e,c)/(rr*4.62):.45;float rg=1.-smoothstep(.03,.06,abs(fract(y*3.125+.5)-.5)*.32);F=(y<2.05?5.4-1.75*y+1.6*rg:2.1)*(1.+.20*inn-.50*nR.y)${eigen ? '*1.7' : ''};n=dot(rN,vec4(.34,.36,.08,.22));`}
+ float k=1.-exp(-${RUSS}*ruz*F*exp2((n-.5)*${art === 1 ? '1.6' : '2.4'}));
+ diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.040,.043,.048),vec3(.0122,.0140,.0170),k*k)*(.65+.7*rN.w),k);uSoot=max(uSoot,k);uR+=k*(.06-.22*smoothstep(.56,.80,rN.y));}`;      // fette Stellen glänzen wie Teer
 
 export function einbau(m, o = {}) {
   m.customProgramCacheKey = () => 'w' + JSON.stringify(o, (k, v) => k === 'uni' ? Object.keys(v) : v);      // Schlüssel ohne die laufenden Werte: sonst würde bei jeder Änderung neu übersetzt
@@ -142,7 +143,7 @@ ${o.flug !== undefined ? 'uniform float ruz;uniform mat4 rI;' : ''}${o.decl || '
       .replace('#include <color_fragment>', `#include <color_fragment>\n${o.vor || ''}${farbe}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (o.used !== undefined ? `roughnessFactor=clamp(roughnessFactor+uR+uSoot*.42${[0, 4, 5].includes(o.used) ? '' : '+(texture(noi,lP*.9).g-.5)*.35'},.16,1.);` : `roughnessFactor=clamp(roughnessFactor+uR${o.flug !== undefined ? '+uSoot*.42' : ''},.05,1.);`) + (o.rauh || ''))
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-uSoot*.75;')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (o.flug !== undefined ? 'material.specularColor*=1.-.62*uSoot;' : ''))      // Ruß schluckt auch den Glanz
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (o.flug !== undefined ? 'material.specularColor*=(1.-.62*uSoot)*mix(vec3(1.),vec3(.78,1.,1.25),uSoot);' : ''))      // Ruß schluckt auch den Glanz; leicht bläulich, damit er im Feuerschein schwarz wirkt und nicht wie braunes Holz
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.used !== undefined || o.buckel ? BUCKEL(o.buckel || '.8') : ''))
       .replace('#include <lights_fragment_begin>', `${o.rak ? 'fF=mix(vec3(.56,.385,.245),fF,smoothstep(3.,26.,lP.y));' : ''}${o.heck ? 'if(lP.y<4.25&&lP.y>-.3&&dot(lP.xz,lP.xz)<60.){fG=.25;fF=mix(fF,vec3(.62,.37,.18),.8);}' : ''}vS=volicht(wP+vec3(0.,1.,0.),vec3(${SUN.toArray().map(v => v.toFixed(5))}));
 ${LICHT.replace(DIR, DIR + 'directLight.color*=vS.b;')}
