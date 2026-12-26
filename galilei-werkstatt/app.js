@@ -16,7 +16,9 @@ const MUSEUM = location.hash === '#museum' && parent !== window && parent; if (M
 
 // ---------- Bilder ----------
 const lade = n => new Promise((ja, nein) => { const i = new Image(); i.decoding = 'async'; i.onload = () => (i.decode ? i.decode() : Promise.resolve()).catch(() => 0).then(() => ja(i)); i.onerror = () => nein(new Error(n)); i.src = window.BILDER?.[n] || ORDNER + n; });
-const geraete = {}; const geraet = h => geraete[h] ||= lade(GERAET[h].datei).then(img => ({ img, feld: GERAET[h].feld }));
+const geraete = {}; const geraet = h => geraete[h] ||= lade(GERAET[h].datei).then(img => ({ img, feld: GERAET[h].feld }), e => { delete geraete[h]; throw e; });
+let steht = 1;                                                      // Neigung, die im Raum zu sehen ist
+let dran = 0; const danach = (ms, f) => { const n = ++dran, tu = () => { if (n !== dran) return; if (z !== 'bereit' || auto || !$('karte').hidden || !$('heft').hidden) setTimeout(tu, 300); else f(); }; setTimeout(tu, ms); };      // Frage oder Urteil wartet, bis Kugel und Tafeln Ruhe geben
 
 // ---------- Bedienteile ----------
 $('teile').innerHTML = Object.entries(TEIL).map(([e, t]) => `<button data-e="${e}" aria-label="${NAME[e]}">${t}</button>`).join('');
@@ -45,12 +47,12 @@ const schau = (w, sofort) => { blickAuf = w; S.heim = true; ziel(sofort); wach =
 // ---------- Versuch ----------
 function stelle(e, h, blick = true) {
   if (z === 'lauf' || z === 'wiegen' || auto) return; const neuH = h !== hub; ellen = e; hub = h; zeigeWahl(); zahl = null;
-  if (neuH) { leereReihe(); geraet(h).then(g => { if (hub === h) { S.neigung(h, g); S.setzeKugel(ellen); ziel(); wach = 3; } }); }
+  if (neuH) { leereReihe(); geraet(h).then(g => { if (hub === h) { steht = h; S.neigung(h, g); S.setzeKugel(ellen); ziel(); wach = 3; } }, () => { if (hub !== h) return; hub = steht; zeigeWahl(); satz('Diese Neigung wurde nicht geladen. Prüfe die Verbindung.', 6); wach = 3; }); }
   S.setzeRiegel(e); S.offen = false; S.setzeKugel(e); if (blick) schau('kugel');
 }
 function leereReihe() { for (const r of S.reihe) S.vorn.remove(r.m); S.reihe = []; schilder(); }
 function los() {
-  if (z !== 'bereit') return; ton.start(); satz(''); zahl = null; S.setzeKugel(ellen); S.setzeRiegel(ellen); S.offen = false;
+  if (z !== 'bereit') return; if (steht !== hub) { satz('Die Rinne wird noch umgestellt.', 2); wach = 3; return; } ton.start(); satz(''); zahl = null; S.setzeKugel(ellen); S.setzeRiegel(ellen); S.offen = false;
   const nah = blickAuf === 'kugel' && abs(S.sicht.a - S.ziel.a) < 1.5 && abs(S.dreh.a) < 4 && S.dreh.z < 1.3; schau(auto ? 'raum' : 'kugel'); z = 'lauf'; $('stopp').hidden = false; $('stopp').disabled = true; $('stopp').textContent = 'Achtung …'; klasse(); S.neuesGlas();
   lauf = { t0: 0, dauer: P.zeit(ellen, hub), a: P.beschl(hub), stop: 0, an: 0, warte: nah || auto ? .45 : 1.25 };
 }
@@ -69,8 +71,8 @@ function frame_lauf(jetzt, dt) {
 }
 function ende() { z = 'bereit'; ziel(); lauf = null; $('stopp').hidden = true; S.offen = false; S.setzeKugel(ellen); klasse(); }
 // ---------- Automatisch messen: fünf Wege nacheinander, in dreifacher Geschwindigkeit ----------
-async function automatisch(h = hub) { if (z !== 'bereit' || auto) return; ton.start(); zu(); if (h !== hub) stelle(12, h, false); const a = auto = { liste: [12, 9, 8, 6, 3], i: -1 }; satz(''); leereReihe(); klasse(); schau('raum'); live(); await geraet(h); if (auto === a) { tempo(3); naechste(); } }
-function naechste() { auto.i++; const e = auto.liste[auto.i]; if (e === undefined) { autoEnde(); mm = 1; setTimeout(() => z === 'bereit' && !auto && heft(), 500); return; } ellen = e; zeigeWahl(); los(); }
+async function automatisch(h = hub) { if (z !== 'bereit' || auto) return; ton.start(); zu(); if (h !== hub) stelle(12, h, false); const a = auto = { liste: [12, 9, 8, 6, 3], i: -1 }; satz(''); leereReihe(); klasse(); schau('raum'); live(); try { await geraet(h); } catch { if (auto === a) autoEnde(); return; } if (auto === a) { tempo(3); naechste(); } }
+function naechste() { auto.i++; const e = auto.liste[auto.i]; if (e === undefined) { autoEnde(); mm = 1; setTimeout(() => z === 'bereit' && !auto && $('karte').hidden && $('heft').hidden && heft(), 500); return; } ellen = e; zeigeWahl(); los(); }
 function autoEnde() { auto = null; tempo(1); klasse(); schau('raum'); }
 function anhalten() { if (!auto) return; if (z === 'wiegen') { plan = []; S.last = LEER; while (S.klotz.children.length) S.klotz.remove(S.klotz.children[0]); if (S.gl) S.vorn.remove(S.gl); S.gl = null; zahl = null; ende(); } else abbruch(); autoEnde(); }
 function live() { $('lg').innerHTML = graph(334, 206, 1, [hub], buch[buch.length - 1]); }
@@ -85,7 +87,7 @@ function wiege() {
   tu(t + 2.0, () => { ende(); zahl = null; if (auto) naechste(); else pruefeFrage(e, h, round(g)); });
 }
 function schilder() { for (const s of $('schilder').querySelectorAll('.r')) s.remove(); for (const r of S.reihe) { const d = document.createElement('div'); d.className = 'sch r'; d.innerHTML = `<b>${r.g}\u00a0g</b>${TEIL[r.e] || el(r.e)}`; r.s = d; $('schilder').append(d); } }
-const dz = document.createElement('div'), dk = document.createElement('div'); dz.className = 'sch zahl'; dk.className = 'sch kugel'; $('schilder').append(dz, dk);
+const dz = document.createElement('div'), dk = document.createElement('div'); dz.className = 'sch zahl'; dk.className = 'sch kugel'; dz.hidden = dk.hidden = true; $('schilder').append(dz, dk);
 const setz = (d, p, my = 0) => { d.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,${my}%)`; };
 function beschrifte() {
   const n = S.reihe.length, oben = z === 'intro' ? 0 : frei.y + frei.h; let ok = n > 0 && z !== 'intro' && z !== 'lauf'; if (n > 0) { const a = S.bild(ORT.schild(0, 5)), b = S.bild(ORT.schild(1, 5)); if (abs(b.x - a.x) < 42) ok = false; }
@@ -122,8 +124,10 @@ cv.addEventListener('wheel', e => { e.preventDefault(); if (!S) return; S.dreh.z
 for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
 
 // ---------- Tafeln ----------
-function tafel(id, html) { for (const t of ['karte', 'heft']) if (t !== id) $(t).hidden = true; const k = $(id); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>` + html; k.hidden = false; k.scrollTop = 0; k.querySelector('.zu').onclick = zu; klasse(); return k; }
-function zu() { $('karte').hidden = $('heft').hidden = true; klasse(); if (S) ziel(); }
+let seit = 0, tippOrt = [0, 0];                                      // Der zweite Tipp eines Doppeltipps gilt nicht dem, was gerade erst erschienen ist
+addEventListener('click', e => { const zweiter = e.detail && performance.now() - seit < 300 && Math.hypot(e.clientX - tippOrt[0], e.clientY - tippOrt[1]) < 30; tippOrt = [e.clientX, e.clientY]; if (zweiter) { e.stopPropagation(); e.preventDefault(); } }, true);
+function tafel(id, html) { for (const t of ['karte', 'heft']) if (t !== id) $(t).hidden = true; const k = $(id); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>` + html; k.hidden = false; k.scrollTop = 0; seit = performance.now(); k.querySelector('.zu').onclick = zu; klasse(); return k; }
+function zu() { $('karte').hidden = $('heft').hidden = true; seit = performance.now(); klasse(); if (S) ziel(); }
 const mittel = (e, h) => { const m = buch.filter(x => x.e === e && x.h === h); return m.length ? m.reduce((a, x) => a + x.g, 0) / m.length : null; }, letzte = (e, h) => buch.filter(x => x.e === e && x.h === h).pop()?.g;
 const FRAGEN = [
   { vor: [12, 1], f: g => `Auf dem ganzen Weg sind ${g}\u00a0g Wasser gelaufen. Wie viel Wasser läuft auf dem halben Weg?`, w: ['rund 25 g', 'rund 50 g', 'rund 71 g'], r: 2, mess: () => [6, 1],
@@ -136,7 +140,7 @@ const FRAGEN = [
     gut: () => `Die Wege wachsen wie die Quadrate der Zeiten. Das schreibt Galilei 1638 in seinem Buch, nach gut hundert Messungen. Heute schreiben wir: s = ${br(1, 2)} · a · t²`, schlecht: () => 'Vergleiche den ganzen Weg mit einem Viertel des Weges. Wie viel Wasser läuft jeweils?' },
 ];
 function frage() {
-  const F = FRAGEN[q.nr]; if (!F) { q.nr = 0; q.stufe = 'neu'; return frage(); }
+  dran++; const F = FRAGEN[q.nr]; if (!F) { q.nr = 0; q.stufe = 'neu'; return frage(); }
   if (F.vor && mittel(...F.vor) === null) { const [e, h] = F.vor, k = tafel('karte', `<p class="f">Miss zuerst den ganzen Weg bei ${h === 1 ? '1 Elle' : h + ' Ellen'} Anhebung.</p><div class="wahl"><button class="gold">Einstellen</button></div>`); k.querySelector('.gold').onclick = () => { zu(); q.stufe = 'vor'; stelle(e, h); }; return; }
   q.stufe = 'wahl'; const k = tafel('karte', `<p class="f">${F.f(F.vor ? letzte(...F.vor) : 0)}</p><div class="wahl">${F.w.map((t, i) => `<button data-i="${i}">${t}</button>`).join('')}</div>`);
   for (const b of k.querySelectorAll('[data-i]')) b.onclick = () => { q.wahl = +b.dataset.i; if (!F.mess) return urteil(q.wahl === F.r); q.stufe = 'mess'; const [e, h] = q.soll = F.mess(q.wahl); zu(); stelle(e, h); satz('Miss nach!', 3); };
@@ -147,8 +151,8 @@ function urteil(gut, g) {
   k.querySelector('.gold').onclick = () => { if (!gut && F.schlecht) return frage(); q.nr++; q.stufe = 'neu'; if (letzteF) { q.nr = 0; mm = 1; heft(); } else frage(); };
 }
 function pruefeFrage(e, h, g) {
-  if (q.stufe === 'vor') { q.stufe = 'neu'; setTimeout(() => z === 'bereit' && frage(), 900); return; } if (q.stufe !== 'mess' || q.soll[0] !== e || q.soll[1] !== h) return; const s = P.wasser(e, h);
-  if (abs(g - s) > 8) { satz('Knapp daneben gestoppt. Miss noch einmal!', 6); return; } q.stufe = 'neu'; const F = FRAGEN[q.nr]; setTimeout(() => { if (z === 'bereit') urteil(!F.schlecht || q.wahl === F.r, g); }, 900);
+  if (q.stufe === 'vor') { q.stufe = 'neu'; danach(900, frage); return; } if (q.stufe !== 'mess' || q.soll[0] !== e || q.soll[1] !== h) return; const s = P.wasser(e, h);
+  if (abs(g - s) > 8) { satz('Knapp daneben gestoppt. Miss noch einmal!', 6); return; } q.stufe = 'neu'; const F = FRAGEN[q.nr]; danach(900, () => urteil(!F.schlecht || q.wahl === F.r, g));
 }
 // Messbuch: Aus dem Wasser wird die Zeit (FLUSS), aus Ellen werden Meter. s über t² ist eine Gerade durch den Ursprung (Norbert, 26.12.2026: „dass man gleich sieht, aha, … das ist ein direkt proportionaler Zusammenhang“).
 let mm = 1;                                                         // 0 = s über t, 1 = s über t²; dazwischen wandern die Punkte
@@ -178,7 +182,7 @@ function heft() {
     + `<table><tr><th>s in m</th><th>Wasser in g</th><th>t in s</th><th>t² in s²</th><th>${br('s', 't²')} in ${MS2}</th></tr>${es.map(e => { const g = mittel(e, h0), t = inS(g); return `<tr><td>${inM(e).toFixed(2).replace('.', ',')}</td><td>${komma(g)}</td><td>${t.toFixed(2).replace('.', ',')}</td><td>${(t * t).toFixed(1).replace('.', ',')}</td><td>${(inM(e) / t / t).toFixed(2).replace('.', ',')}</td></tr>`; }).join('')}</table><small>${el(h0)} angehoben, in 1 s laufen ${komma(P.FLUSS)} g Wasser.</small>` + knopf + '</div></div>');
   const stand = () => { for (const b of $('heft').querySelectorAll('[data-m]')) b.setAttribute('aria-pressed', +b.dataset.m === round(mm)); $('hs').innerHTML = sagt(); }; stand();
   for (const b of $('heft').querySelectorAll('[data-m]')) b.onclick = () => { const m = +b.dataset.m; if (m === round(mm)) return; wechsle(m); const alt_ = mm; mm = m; stand(); mm = alt_; };
-  $('ba').onclick = () => automatisch(offen); $('bl').onclick = () => { buch = []; q.nr = 0; q.stufe = 'neu'; leereReihe(); zu(); stelle(12, 1); };
+  $('ba').onclick = () => automatisch(offen); $('bl').onclick = () => { dran++; buch = []; q.nr = 0; q.stufe = 'neu'; leereReihe(); zu(); stelle(12, 1); };
 }
 const BELEG = `<h2>Was ist belegt?</h2><ul><li><b>Belegt:</b> 1638 beschreibt Galilei in seinem Buch die Leiste (12 Ellen lang, eine halbe Elle hoch, drei Finger breit), die glatte Rinne mit Pergament, die harte Bronzekugel, den Eimer mit dem dünnen Röhrchen und die genaue Waage.</li><li><b>Wahrscheinlich:</b> Mit schiefen Ebenen arbeitete er schon in Padua. Im Oktober 1604 nennt er das Fallgesetz in einem Brief. Ob er die Wasseruhr damals schon benutzte, ist offen.</li><li><b>Angenommen:</b> der Raum, die Möbel, die Kugel mit 5 cm Durchmesser, die Böcke, das Hähnchen und die Form der Waage. Gramm gab es noch nicht.</li><li><b>Legende:</b> Die Kugeln vom Schiefen Turm kennt man nur aus der Erzählung seines Schülers Viviani.</li></ul>`;
 
@@ -190,7 +194,7 @@ addEventListener('keydown', e => { if (e.code === 'Space' && z === 'lauf' && !au
 $('frage').onclick = frage; $('buch').onclick = heft; $('auto').onclick = () => automatisch(); $('halt').onclick = anhalten;
 $('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); };
 $('beleg').onclick = () => { $('intro').hidden = true; tafel('karte', BELEG).querySelector('.zu').onclick = () => { zu(); if (z === 'intro') $('intro').hidden = false; platz(); }; };
-$('go').onclick = () => { ton.start(); $('intro').hidden = true; z = 'bereit'; klasse(); schau('raum'); satz('Stoppe das Wasser genau, wenn die Kugel unten anschlägt.', 6); wach = 8; };
+$('go').onclick = () => { ton.start(); $('intro').hidden = true; z = 'bereit'; seit = performance.now(); klasse(); schau('raum'); satz('Stoppe das Wasser genau, wenn die Kugel unten anschlägt.', 6); wach = 8; };
 const abbruch = () => { if (z !== 'lauf') return; S.laeuft = false; if (S.gl) S.vorn.remove(S.gl); S.gl = null; ton.setze(0, 0, false, 0); ende(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (auto) anhalten(); else abbruch(); } wach = 3; });
 
@@ -199,13 +203,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 let laut = true;
 function imMuseum(e) {
   const m = e.data; if (e.source !== MUSEUM || !m) return;
-  if (m.versuch === 'an') { if (!laut) { laut = true; ton.schalte(true); } platz(); S.sicht = { a: m.a, b: m.b, f: m.f }; S.dreh = { a: 0, b: 0, z: 1 }; S.frei = { ...m.frei }; if (z === 'intro') { z = 'bereit'; klasse(); satz('Stoppe das Wasser genau, wenn die Kugel unten anschlägt.', 6); } schau('raum'); wach = 8; focus(); }
-  if (m.versuch === 'aus') { if (auto) anhalten(); else abbruch(); if (ton.an) { laut = false; ton.schalte(false); } }
+  if (m.versuch === 'an') { seit = performance.now(); if (!laut) { laut = true; ton.schalte(true); } platz(); S.sicht = { a: m.a, b: m.b, f: m.f }; S.dreh = { a: 0, b: 0, z: 1 }; S.frei = { ...m.frei }; if (z === 'intro') { z = 'bereit'; klasse(); satz('Stoppe das Wasser genau, wenn die Kugel unten anschlägt.', 6); } schau('raum'); wach = 8; focus(); }
+  if (m.versuch === 'aus') { dran++; if (auto) anhalten(); else abbruch(); if (ton.an) { laut = false; ton.schalte(false); } }
 }
 if (MUSEUM) addEventListener('message', imMuseum);
 
 // ---------- Start ----------
-const [rund, nah, g1] = await Promise.all([lade(RUND.datei), NAH ? lade(NAH.datei) : null, geraet(1)]);
-S = new Szene(cv, { rund: { img: rund }, nah: nah && { img: nah, feld: NAH.feld } }); S.neigung(1, g1, true); S.setzeKugel(12); S.setzeRiegel(12); zeigeWahl(); klasse(); S.frei = { ...frei }; ziel(true); requestAnimationFrame(frame);
-{ const f = document.querySelector('.npm-fuss'); if (f) $('intro').append(f); }      // Fußzeile mit Logo steht auf der Startansicht
-$('go').disabled = false; $('go').textContent = 'Experimentieren'; platz(); if (MUSEUM) MUSEUM.postMessage({ versuch: 'bereit' }, '*'); setTimeout(() => { geraet(2); geraet(1.5); }, 1200);
+{ const f = document.querySelector('.npm-fuss'); if (f) $('intro').append(f); }      // Fußzeile mit Logo steht auf der Startansicht, schon beim Laden
+const [rund, nah, g1] = await Promise.all([lade(RUND.datei), NAH ? lade(NAH.datei) : null, geraet(1)]).catch(e => { const g = $('go'); g.textContent = 'Neu laden'; g.disabled = false; g.onclick = () => location.reload(); $('in').querySelector('p').textContent = 'Ein Bild wurde nicht geladen. Prüfe die Verbindung und lade die Seite neu.'; throw e; });
+S = new Szene(cv, { rund: { img: rund }, nah: nah && { img: nah, feld: NAH.feld } }); cv.addEventListener('webglcontextrestored', () => { S.spiegel(); wach = 3; }); S.neigung(1, g1, true); S.setzeKugel(12); S.setzeRiegel(12); zeigeWahl(); klasse(); S.frei = { ...frei }; ziel(true); requestAnimationFrame(frame);
+$('go').disabled = false; $('go').textContent = 'Experimentieren'; platz(); if (MUSEUM) MUSEUM.postMessage({ versuch: 'bereit' }, '*'); setTimeout(() => { for (const h of [2, 1.5]) geraet(h).catch(() => 0); }, 1200);
