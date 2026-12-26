@@ -682,6 +682,7 @@ html.fit .scene > .sc-panels{flex:0 1 auto;min-height:0}
   .work{gap:.5rem}
   .scene{padding:.25rem}
   .scene > svg{max-height:21vh}
+  .scene > svg.py-hoch{max-height:32vh}   /* Speicherbild mit Pfeilen: Objekte untereinander, sonst zu klein */
   .st-head .eyebrow{display:none}
   .scene .sc-row{padding:0 .25rem .25rem;gap:.375rem}
   .scene .sc-btn{font-size:.8125rem}
@@ -2484,11 +2485,16 @@ function pyVal(v, objs) {
 function pyPasst(n, t, voll, platz) { try { if (!t.getComputedTextLength()) return; let k = t.textContent.length; while (k > 2 && n.getComputedTextLength() + t.getComputedTextLength() + 10 > platz) { k--; t.textContent = voll.slice(0, k - 1) + '…'; } } catch (e) {} }
 /* Kennt ein Attribut ein anderes Objekt, bekommt jedes Objekt einen festen Platz in der Reihenfolge der Verweise, damit jeder Pfeil frei liegt:
    Kette untereinander (ab vier Objekten zu zweit nebeneinander), Baum (ein Objekt mit mehreren Verweisen) in Ebenen. Ohne solche Verweise: null, Anordnung wie bisher */
+const pyFeld = v => v && typeof v === 'object' && v.list ? v.list.filter(x => x && typeof x === 'object' && 'ref' in x).map(x => x.ref) : []; /* Verweise in einem Feld */
 function pyLage(steps) {
   const ziele = o => Object.values(o.a).filter(v => v && typeof v === 'object' && 'ref' in v).map(v => v.ref), n = new Map(), reihe = [], rein = id => { if (!reihe.includes(id)) reihe.push(id); };
   let kennt = false, baum = false;
   steps.forEach(s => s.objs.forEach(o => { const z = ziele(o).length; n.set(o.id, Math.max(n.get(o.id) || 0, Object.keys(o.a).length)); if (z) kennt = true; if (z > 1) baum = true; }));
-  if (!kennt) return null;
+  if (!kennt) { /* Verweise in einem Feld: alle Objekte untereinander, rechts bleibt Platz für die Pfeile */
+    const feld = steps.some(s => s.objs.some(o => Object.values(o.a).some(v => pyFeld(v).length))), pos = {}; let y = 28; if (!feld) return null;
+    n.forEach((k, id) => { const h = Math.max(30, 26 + k * 22); pos[id] = [150, y, h]; y += h + (y === 28 ? 20 : 10); });
+    return { feld, zwei: true, pos, w: 230, h: y - 28 };
+  }
   const E = steps[steps.length - 1], innen = E.objs.flatMap(ziele), hoch = id => Math.max(30, 26 + n.get(id) * 22), pos = {};
   if (!baum) ziele({ a: E.g }).forEach(rein);
   E.objs.forEach(o => { if (!innen.includes(o.id)) rein(o.id); });
@@ -2508,6 +2514,14 @@ function pyWeg(x, y, a, p, lage) {
   else d = (m < x ? 'v6q0 5 -5 5H139q-5 0 -5 5' : 'H277q5 0 5 5') + `V${ty - 5}q0 5 5 5H${p[0] - 7}`;
   return [sv('path', { d: `M${x} ${y}` + d, fill: 'none', stroke: PYC.arrow, 'stroke-width': 1.8 }), sv('path', { d: sp, fill: PYC.arrow }), sv('circle', { cx: x, cy: y, r: 4, fill: PYC.arrow })];
 }
+/* Pfeile aus einem Feld: von jedem ● im Text t (Objekt an Platz a) zum Objekt an Platz p, zum ersten gerade hinunter, zu den anderen rechts herum */
+function pyFeldPfeile(t, y, a, ziele, lage) {
+  const z = t.textContent, P = []; let i = -1, r = 0;
+  ziele.forEach((p, k) => { i = z.indexOf('●', i + 1); if (!p || i < 0) return; let x; try { x = (t.getStartPositionOfChar(i).x + t.getEndPositionOfChar(i).x) / 2; } catch (e) { return; }
+    const R = a[0] + lage.w, L = R + 10 + 9 * r, h = a[1] + a[2] + 12 - 6 * r, ty = p[1] + 11, gerade = !k && p[1] === a[1] + a[2] + 20; if (!gerade) r++;
+    P.push(sv('path', { d: gerade ? `M${x} ${y}V${p[1] - 6}` : `M${x} ${y}V${h - 5}q0 5 5 5H${L - 5}q5 0 5 5V${ty - 5}q0 5 -5 5H${R + 7}`, fill: 'none', stroke: PYC.arrow, 'stroke-width': 1.8 }), sv('path', { d: gerade ? `M${x} ${p[1] - 1}l-4 -7h8z` : `M${R + 1} ${ty}l7 -4v8z`, fill: PYC.arrow }), sv('circle', { cx: x, cy: y, r: 4, fill: PYC.arrow })); });
+  return P;
+}
 function pyStage(ctx, src, opt = {}) {
   const lines = src.split('\n'), r = PY.run(src);
   const panel = code(ctx, lines, { lh: opt.lh || 18, fs: opt.fs || 13, label: PRGL });
@@ -2518,7 +2532,7 @@ function pyStage(ctx, src, opt = {}) {
   const lage = pyLage(r.steps), rowH = 22, cardH = 26 + attrsMax * rowH, cols = lage ? (lage.zwei ? 2 : 1) : objsAll > 2 ? 2 : 1, cardW = lage ? lage.w : cols === 2 ? 128 : 190, cardsH = lage ? lage.h : Math.ceil(objsAll / cols) * (cardH + 10);
   const memH = opt.mem === false ? 0 : Math.max(varsMax * 30 + (opt.types ? varsMax * 12 : 0), cardsH) + 46;
   const H = memH + 30 + outMax * 18 + 10;
-  const s = board(ctx, W, H, 'Speicher und Ausgabe des Programms');
+  const s = board(ctx, W, H, 'Speicher und Ausgabe des Programms'); if (lage && lage.feld) s.classList.add('py-hoch');
   s.append(sv('rect', { x: 4, y: 2, width: W - 8, height: H - 4, rx: 10, fill: '#08042e', stroke: GX.room, 'stroke-width': 1.2 }));
   const lab = (x, y, t) => { const e = sv('text', { x, y, style: 'font:600 10.5px var(--f-display,sans-serif);letter-spacing:.12em', fill: PYC.dim }); e.textContent = t; s.append(e); return e; };
   if (memH) { lab(14, 18, 'VARIABLEN'); if (objsAll) lab(cols === 2 ? 150 : 206, 18, 'OBJEKTE'); }
@@ -2528,7 +2542,7 @@ function pyStage(ctx, src, opt = {}) {
   let prev = null;
   const draw = (st, anim) => {
     G.innerHTML = ''; O.innerHTML = '';
-    const pos = {}, von = [];
+    const pos = {}, von = [], felder = [];
     if (memH) {
       st.objs.forEach((o, i) => { const [cx, cy, hoehe] = pos[o.id] = lage ? lage.pos[o.id] : [(cols === 2 ? 150 : 206) + (i % cols) * (cardW + 8), 28 + Math.floor(i / cols) * (cardH + 10), cardH];
         const g = sv('g'); const isNew = anim && prev && !prev.objs.some(q => q.id === o.id);
@@ -2538,8 +2552,9 @@ function pyStage(ctx, src, opt = {}) {
           const old = prev && prev.objs.find(q => q.id === o.id); const ch = anim && old && JSON.stringify(old.a[k]) !== JSON.stringify(v);
           if (ch) g.append(sv('rect', { class: 'py-flash', x: cx + 3, y: y + 1, width: cardW - 6, height: rowH - 2, rx: 4, fill: PYC.flash }));
           const t = sv('text', { x: cx + 10, y: y + 15, style: `font:500 12px ${MONO}`, fill: PYC.txt }); t.textContent = k; g.append(t); if (pv.ref) { von.push([cx + cardW - 14, y + 11, pos[o.id], pv.ref]); return; }
-          const t2 = sv('text', { x: cx + cardW - 10, y: y + 15, 'text-anchor': 'end', style: `font:700 12px ${MONO}`, fill: PYC.val }); t2.textContent = pv.t; g.append(t2); });
+          const t2 = sv('text', { x: cx + cardW - 10, y: y + 15, 'text-anchor': 'end', style: `font:700 12px ${MONO}`, fill: PYC.val }); t2.textContent = pv.t; g.append(t2); if (lage && lage.feld && pyFeld(v).length) felder.push([t2, y + 11, pos[o.id], pyFeld(v)]); });
         if (isNew) g.setAttribute('class', 'py-new'); O.append(g); });
+      felder.forEach(([t, y, a, ids]) => O.append(...pyFeldPfeile(t, y, a, ids.map(id => pos[id]), lage)));
       von.forEach(([x, y, a, id]) => { if (pos[id]) O.append(...pyWeg(x, y, a, pos[id], lage)); });
       Object.entries(st.g).forEach(([k, v], i) => { const y = 28 + i * (30 + (opt.types ? 12 : 0)); const pv = pyVal(v, st.objs);
         const ch = anim && prev && JSON.stringify(prev.g[k]) !== JSON.stringify(v);
@@ -2912,11 +2927,10 @@ function pyStepper(ctx, src, w, o = {}) {
     if (t.loop) return JAVA ? (/^for\s*\(.*:/.test(zl) ? `Durchlauf ${t.loop}` : t.loop) + ': Die Zeilen zwischen { und } kommen jetzt dran.' : `Durchlauf ${t.loop}: Die eingerückten Zeilen kommen jetzt dran.`;
     if (JAVA && t.check === false && /^for\b/.test(zl)) return 'Die Bedingung im for-Kopf ist falsch: Die Wiederholung endet.';
     if (t.check != null) return `${c ? c.badge[0].toUpperCase() + c.badge.slice(1) : 'Bedingung geprüft'}: Die Bedingung ist ${t.check ? 'wahr' : 'falsch'}.`;
-    const sc = JAVA ? ';' : '';
-    if (e && e.a === 'S') return `schritt()${sc}: ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
-    if (e && e.a === 'L') return `links()${sc}: eine Vierteldrehung nach links.`;
-    if (e && e.a === 'R') return `rechts()${sc}: eine Vierteldrehung nach rechts.`;
-    if (e && e.a === 'P') return `aufheben()${sc}: Das Paket wird geladen.`;
+    if (e && e.a === 'S') return `schritt(): ein Feld vor. Bisher ${n} ${n === 1 ? 'Schritt' : 'Schritte'}.`;
+    if (e && e.a === 'L') return `links(): eine Vierteldrehung nach links.`;
+    if (e && e.a === 'R') return `rechts(): eine Vierteldrehung nach rechts.`;
+    if (e && e.a === 'P') return `aufheben(): Das Paket wird geladen.`;
     return 'Diese Zeile ist ausgeführt.'; };
   const show = () => { info.textContent = k === 0 ? 'Tippe auf „Nächste Zeile“. Die markierte Zeile wird ausgeführt.' : k >= T.length ? `Fertig. ${o.ende || ''}` : ''; };
   const next = () => { if (k >= T.length) return; const t = T[k++]; if (t.ev.some(x => x.a === 'S')) n++;
@@ -3522,12 +3536,12 @@ const PY = (() => {
         switch (op) { case '+': return fa ? fl(x + y) : x + y; case '-': return fa ? fl(x - y) : x - y; case '*': return fa ? fl(x * y) : x * y; case '/': return fa ? fl(x / y) : Math.trunc(x / y); case '%': return fa ? fl(x % y) : x % y; }
         throw new PyErr(`Den Operator „${op}“ gibt es hier nicht`, line);
       }
-      const fa = isF(a) || isF(b); const x = num(a), y = num(b);
+      const fa = isF(a) || isF(b); const x = typeof a === 'boolean' ? +a : num(a), y = typeof b === 'boolean' ? +b : num(b); /* True rechnet als 1, False als 0 */
       if (op === '+') { if (typeof x === 'string' && typeof y === 'string') return x + y; if (Array.isArray(x) && Array.isArray(y)) return x.concat(y); if (typeof x === 'string' || typeof y === 'string') throw new PyErr('Text und Zahl lassen sich nicht mit + verbinden; str(…) hilft', line); }
-      if (op === '*' && typeof x === 'string' && typeof y === 'number') return x.repeat(y);
+      if (op === '*' && typeof x === 'string' && typeof y === 'number' && !fa) return x.repeat(Math.max(0, y));
       if (op === '*' && typeof x === 'number' && typeof y === 'string' && !fa) return y.repeat(Math.max(0, x));
-      if (op === '*' && Array.isArray(x) && typeof y === 'number') return [].concat(...Array(Math.max(0, y)).fill(x));
-      if (op === '*' && typeof x === 'number' && Array.isArray(y)) return [].concat(...Array(Math.max(0, x)).fill(y));
+      if (op === '*' && Array.isArray(x) && typeof y === 'number' && !fa) return [].concat(...Array(Math.max(0, y)).fill(x));
+      if (op === '*' && typeof x === 'number' && Array.isArray(y) && !fa) return [].concat(...Array(Math.max(0, x)).fill(y));
       if (typeof x !== 'number' || typeof y !== 'number') { if (typeof x === 'boolean' || typeof y === 'boolean') {} else throw new PyErr(`Mit ${typeName(a)} und ${typeName(b)} geht „${op}“ nicht`, line); }
       const X = +x, Y = +y;
       if ((op === '/' || op === '//' || op === '%') && Y === 0) throw new PyErr('Division durch null', line);

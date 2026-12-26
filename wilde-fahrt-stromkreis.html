@@ -104,7 +104,7 @@ h1 span{color:var(--el)}
 }
 
 /* Aufgaben */
-#s-quiz{flex-direction:column;align-items:center;padding:.5rem .9rem .8rem;gap:.45rem}
+#s-quiz{flex-direction:column;align-items:center;padding:.5rem .9rem .8rem;gap:.45rem;overflow-y:auto}
 .streif{width:100%;max-width:40rem;display:flex;align-items:center;gap:.6rem}
 .streif .seg4{flex:1;display:flex;gap:.3rem}
 .streif .seg4 i{flex:1;height:.5rem;border-radius:.25rem;background:#1b2550;border:1px solid var(--line)}
@@ -112,8 +112,8 @@ h1 span{color:var(--el)}
 .streif .seg4 i.halb{background:linear-gradient(90deg,var(--gold) 50%,#1b2550 50%);border-color:var(--gold)}
 .streif .seg4 i.jetzt{border-color:var(--el);box-shadow:0 0 0 2px rgba(110,160,255,.35)}
 .streif small{font-size:.8rem;color:var(--ink2);white-space:nowrap}
-.qk{width:100%;max-width:40rem;flex:1;min-height:0;display:flex;flex-direction:column;gap:.45rem}
-.qbild{flex:1 1 9rem;min-height:5.5rem;max-height:15rem;border-radius:.8rem;background:var(--bench);border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.qk{width:100%;max-width:40rem;flex:1 0 auto;display:flex;flex-direction:column;gap:.45rem}
+.qbild{flex:1 1 5.5rem;min-height:5.5rem;max-height:15rem;border-radius:.8rem;background:var(--bench);border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden}
 .qbild svg{width:100%;height:100%}
 .qref{font:600 .78rem/1 var(--fd);letter-spacing:.12em;text-transform:uppercase;color:var(--el)}
 .qq{margin:0;font-weight:600;font-size:1.05rem;line-height:1.3}
@@ -209,7 +209,7 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NS = 'http://www.w3.org/2000/svg';
 
 /* ---------- gemeinsamer Zustand ---------- */
-const S = { on: false, ui: 2, tOn: 0, burnt: false };
+const S = { on: false, ui: 2, burnt: false };
 /* Netzgerät 0 bis 12 V; Lämpchen für 12 V (brennt im Regelbereich nicht durch, Norbert 15.12.2026). Strom wächst langsamer als die Spannung (heißer Draht, größerer Widerstand). */
 const US = [0, 1.5, 3, 4.5, 6, 7.5, 9, 10.5, 12];
 const IS = [0, .16, .24, .32, .38, .43, .48, .52, .56];
@@ -332,7 +332,7 @@ startLoop();
 
 function schalterStart() {
   if (phase !== 'start') return;
-  S.on = true; S.tOn = performance.now();
+  S.on = true;
   setCircuit('ov', true, .9);
   $('#cap').textContent = 'Das Lämpchen leuchtet sofort: Alle Elektronen im ganzen Kreis setzen sich im selben Augenblick in Bewegung.';
   $('#b-schalter').disabled = true;
@@ -441,7 +441,7 @@ const EL = sprite('#e6f0ff', '#4f86ff', '#16307a', '-');
 const ride = { vw: 0, vh: 0, cx0: 0 };
 const st = {};
 function resetRide() {
-  Object.assign(st, { x: .45, y: -.3, z: 0, vx: 0, vy: 0, vz: 0, t: 0, ts: 1, tsZ: 1, shake: 0, flash: 0, flashC: '200,220,255', stoesse: 0,
+  Object.assign(st, { x: .45, y: -.3, z: 0, vx: 0, vy: 0, vz: 0, t: 0, ts: 1, tsZ: 1, shake: 0, flash: 0, flashC: '200,220,255', stoesse: 0, geflossen: 0,
     heat: 0, last: '', cool: 0, flares: new Map(), done: new Set(), block: null, toastT: 0, ende: false, els: [], zickT: 0 });
   thermal(1);
   for (let i = 0; i < 70; i++) st.els.push(neuesEl(Math.random() * 15 + .5));
@@ -516,12 +516,12 @@ function mmPos(z) {
 }
 
 function setOn(on) {
-  S.on = on; if (on) S.tOn = performance.now();
+  S.on = on;
   const b = $('#r-schalter'); b.textContent = on ? 'Schalter: an' : 'Schalter: aus'; b.classList.toggle('aus', !on);
   Ton.klick();
   if (S.burnt) { toast('Das Lämpchen ist durchgebrannt: Es fließt kein Strom mehr.', 3.5, true); return; }
   if (!on) toast('Schalter aus: Überall im Kreis fehlt im selben Augenblick der Antrieb. Das Gewimmel bleibt, vorwärts geht nichts mehr.', 1e9, true);
-  else toast('Schalter an: Alle Elektronen setzen sich gleichzeitig wieder in Bewegung.', 3.5);
+  else toast(S.ui === 0 ? 'Schalter an, aber 0 V: kein Antrieb, kein Strom.' : 'Schalter an: Alle Elektronen setzen sich gleichzeitig wieder in Bewegung.', 3.5);
 }
 $('#r-schalter').onclick = () => setOn(!S.on);
 document.getElementById('mm-sw').addEventListener('click', () => setOn(!S.on));
@@ -672,7 +672,7 @@ function hud(dt) {
   const q = mmPos(z); document.getElementById('mm-du').setAttribute('transform', `translate(${q[0]},${q[1]})`);
   setCircuit('mm', S.on, antrieb() ? Math.min(1, .25 + .12 * U()) : 0);
   if (st.block && st.block.zz) {
-    const n = antrieb() ? (performance.now() - S.tOn) / 1000 * IS[S.ui] / .16 : 0, txt = n.toFixed(1).replace('.', ',') + ' Trillionen';
+    const txt = st.geflossen.toFixed(1).replace('.', ',') + ' Trillionen';
     $('#call-z').innerHTML = `<div>hinein<b>${txt}</b></div><div>heraus<b>${txt}</b></div>`;
   }
   Ton.set(.3 + .7 * Math.min(1, Math.abs(st.vz) / 12), fz * st.heat + .25);
@@ -680,7 +680,8 @@ function hud(dt) {
 
 function loop(now) {
   if (phase !== 'ride') return;
-  const rdt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+  const echt = Math.max(0, now - lastT) / 1000, rdt = Math.min(.05, echt); lastT = now;
+  if (antrieb()) st.geflossen += echt * IS[S.ui] / .16;   // Trillionen Elektronen durch das Lämpchen, laufend aufsummiert
   st.ts += (st.tsZ - st.ts) * Math.min(1, rdt * 6);
   const dt = rdt * st.ts;
   // feine Schritte, damit kein Atomrumpf übersprungen wird
@@ -749,7 +750,7 @@ const Quiz = {
     const opts = a.opts.slice(); for (let i = opts.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [opts[i], opts[j]] = [opts[j], opts[i]]; }
     const box = $('#q-opts'); box.innerHTML = '';
     opts.forEach(o => { const b = knopf(o.t, 'opt', () => this.wahl(o, b)); box.appendChild(b); });
-    $('#q-fb').textContent = ''; $('#q-fb').className = 'fb'; $('#q-w').classList.remove('on');
+    $('#q-fb').textContent = ''; $('#q-fb').className = 'fb'; $('#q-w').classList.remove('on'); $('#s-quiz').scrollTop = 0;
   },
   wahl(o, b) {
     const cur = this.queue[0], a = AUFG[cur.i];

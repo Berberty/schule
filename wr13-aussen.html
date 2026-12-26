@@ -1676,7 +1676,7 @@ class Markt {
     for (let m = 20; m <= o.mmax; m += 20) svg.append(wt(this.X(m), 272, m + '', 't1'));
     svg.append(wl('M56 256H362M56 256V50', WC.ink2, 2), wt(60, 46, 'Preis in ' + o.einheit, 't1', 'start'), wt(360, 290, 'Menge (' + o.ware + ')', 't1', 'end'));
     this.cN = wl('', WC.blau, 3); this.cA = wl('', WC.orange, 3); svg.append(this.cN, this.cA);
-    this.lN = wt(0, 0, 'Nachfrage', 't2'); this.lA = wt(0, 0, 'Angebot', 't2'); this.lN.style.fill = WC.blau; this.lA.style.fill = WC.orange; svg.append(this.lN, this.lA);
+    this.lN = wt(0, 0, 'Nachfrage', 't2', 'start'); this.lA = wt(0, 0, 'Angebot', 't2'); this.lN.style.fill = WC.blau; this.lA.style.fill = WC.orange; svg.append(this.lN, this.lA);
     this.g = sv('g'); svg.append(this.g); this.rd = wt(210, 28, o.start || 'Wähle einen Preis.', 't2'); svg.append(this.rd);
     benchChips(host, 'Preis', o.preise, -1, p => de(p, Number.isInteger(p) ? 0 : 2) + ' ' + o.einheit, p => { this.p = p; this.seen['p' + p] = 1; this.mark(); });
     if (o.shift) benchChips(host, 'Ereignis', [0, 1], 0, v => v ? o.shift.t : 'wie vorher', v => { this.dN0 = this.dN; this.dN1 = v ? o.shift.d : 0; this.tt = 0; this.seen[v ? 'shift' : 'base'] = 1; });
@@ -1687,7 +1687,7 @@ class Markt {
     const o = this.o, ptsN = [], ptsA = [];
     for (let p = 0.2; p <= o.pmax - 0.2; p += 0.1) { const n = this.nf(p), a = o.A(p); if (n >= 0 && n <= o.mmax) ptsN.push(`${this.X(n).toFixed(1)} ${this.Y(p).toFixed(1)}`); if (a >= 0 && a <= o.mmax) ptsA.push(`${this.X(a).toFixed(1)} ${this.Y(p).toFixed(1)}`); }
     this.cN.setAttribute('d', 'M' + ptsN.join('L')); this.cA.setAttribute('d', 'M' + ptsA.join('L'));
-    const pN = o.pmax - 0.6, pA = o.pmax - 0.6; this.lN.setAttribute('x', clamp(this.X(this.nf(0.6)) + 6, 60, 380)); this.lN.setAttribute('y', this.Y(0.6) - 6);
+    const pN = o.pmax - 0.6, pA = o.pmax - 0.6; this.lN.setAttribute('x', Math.min(this.X(this.nf(0.4)) + 8, 344)); this.lN.setAttribute('y', this.Y(0.5));
     this.lA.setAttribute('x', clamp(this.X(o.A(pA)) - 4, 80, 380)); this.lA.setAttribute('y', this.Y(pA) - 8);
   }
   mark() {
@@ -3723,6 +3723,8 @@ WS.wechsel = { dauer: 9, schluss: 8.6, alt: 'Wechselstube: Eine Reisende legt 10
   /* die Scheine liegen als Fächer in der Hand */
   if (u > 1.9 && (neu || t < 4.6)) o += u < 2.95 ? wsScheine(b.hand, n, -1) : wsScheine(r.hand, n, 1);
   return o; } };
+/* nur der erste Kurs: zur Aufgabe mit 1,10 $ */
+WS.kurs = { dauer: 4.6, schluss: 4.6, alt: 'Wechselstube: Auf der Tafel steht 1 Euro = 1,10 Dollar. Eine Reisende legt 10 rote Euro-Münzen hin und bekommt 11 Dollarscheine.', zeichne: t => WS.wechsel.zeichne(t) };
 WS.abwertung = { dauer: 9, schluss: 8.6, alt: 'Wechselstube: Eine Reisende legt 10 rote Euro-Münzen hin und bekommt 12 Dollarscheine. Dann sinkt der Kurs auf der Tafel von 1,20 auf 1,00 Dollar je Euro, und für dieselben 10 Euro gibt es nur noch 10 Scheine.', zeichne: t => WS.wechsel.zeichne(t, ['1,20', 12, '1,00', 10]) };
 
 /* Zukunftstrends: vier Entwicklungen nacheinander */
@@ -3835,6 +3837,16 @@ WS.stakeholder = { dauer: 8, schluss: 7.6, alt: 'Eine Fabrik in der Mitte. Vier 
   o += zieh(268, -1, 2.2, { haar: 'locken', korb: 1 });
   o += zieh(318, -1, .8, { haar: 'lang', kleid: 'rock' }) + wer(0, 346, { g: 11, haar: 'zopf', kleid: 'rock', blick: -1 }).svg;
   return o; } };
+
+/* Marktformen: viele, wenige, ein Anbieter */
+WS.marktformen = { dauer: 7, schluss: 7, alt: 'Drei Felder mit Läden. Links: viele kleine Läden. Mitte: wenige größere Läden. Rechts: ein einziger großer Laden.', zeichne(t) {
+  let o = flur() + kasten(122, 16, 2, B - 16) + kasten(236, 16, 2, B - 16);
+  const L = (x, y, k0, ab) => { const u = k(t, ab, 0, ab + .4, 1); return u > 0 ? setz(0, 0, D.laden(x, y, k0, ROT), { sicht: u }) : ''; };
+  o += [90, 141].map(y => kasten(14, y, 104, 2.5)).join('') + (t > 4.3 ? kasten(153, 141, 54, 2.5) : '');
+  [[66, 'viele', 0], [180, 'wenige', 3], [294, 'einer', 5.2]].forEach(([x, s, ab]) => { if (t >= ab) o += zahl(x, 40, s, 18); });
+  for (let i = 0; i < 9; i++) o += L(32 + (i % 3) * 34, [90, 141, B][i / 3 | 0], .22, .3 + i * .25);
+  for (let i = 0; i < 3; i++) o += L([153, 207, 180][i], [B, B, 141][i], .36, 3.3 + i * .5);
+  return o + L(294, B, .68, 5.6); } };
 
 WS.breakeven = { dauer: 9, schluss: 8.8, alt: 'Diagramm: Die schwarze Kostenlinie beginnt bei den Fixkosten und steigt langsam, die rote Erlöslinie beginnt bei null und steigt steiler. Ein Punkt wandert nach rechts; wo sich die Linien schneiden, bei 500 Stück, liegt die Gewinnschwelle.', zeichne(t) {
   const x0 = 50, y0 = 182, X = m => x0 + m / 1000 * 280, Y = v => y0 - v / 20000 * 150;
@@ -4107,6 +4119,15 @@ WS.parken = { dauer: 7, schluss: 6.6, alt: 'Ein Auto steht vor einem Halteverbot
   if (t < 4.4) o += po.svg;
   if (t > 2.4) o += setz(242, B - 46, kasten(-6, -9, 14, 12, ROT, 1), { dreh: -10 });
   if (t > 4.4) o += erw(t, [4.4, -40, 6, 150], { haar: 'kurz', av: t > 6.2 ? [110, 130] : undefined }).svg;
+  return o; } };
+
+/* Notstand: Hund im heißen Auto, eine Seitenscheibe ist eingeschlagen */
+WS.hitzeauto = { dauer: 5, schluss: 5, alt: 'Ein Hund sitzt hechelnd in einem geschlossenen Auto, die Sonne brennt. Dann ist die vordere Seitenscheibe eingeschlagen, Scherben liegen am Boden.', zeichne(t) {
+  let o = flur() + sonne(66, 52, 20, ROT, t * .2) + D.auto(196, B, I, 2.3);
+  const hund = form([[-24, -28], [-22, -34], [-19, -40], [-13, -40], [-8, -36.5], [-7.5, -34.5], [-12, -34], [-13, -28]]) + kreis(-14.5, -37.6, .7, P) + linie('M-18.5 -38.5Q-21 -35.5 -19.5 -33.5Q-17.5 -34.5 -17.5 -37.5', .6, P) + form([[-10.8, -34.3], [-9, -34.3], [-8.8, -31.5], [-10, -30.8], [-11, -31.8]], ROT);
+  o += setz(196, B + Math.sin(t * 9) * .5, hund, { k: 2.3 });
+  if (t > 2.4) o += setz(196, B, linie('M8.5 -36.5L0 -39M8.5 -36.5L5 -42M8.5 -36.5L13 -41M8.5 -36.5L18.5 -34M8.5 -36.5L12 -30M8.5 -36.5L5 -30M8.5 -36.5L0 -33', .6) + vieleck([[4.5, -38], [7.5, -38.5], [9, -41], [10, -38], [13.5, -37], [11, -35.5], [11.5, -32.5], [8.5, -34.5], [5.5, -32.5], [6, -35.5]], I), { k: 2.3 });
+  if (t > 2.4) o += [[-14, 6, 20], [-2, 9, 70], [10, 5, -30], [22, 9, 140], [33, 6, 200]].map(([x, y, a], i) => { const u = k(t, 2.4 + i * .05, 0, 3.2 + i * .05, 1); return setz(216 + x * (.3 + .7 * u), B - 84 + (84 + y) * u * u, vieleck([[-4, 3], [4, 2], [0, -5]], P) + linie('M-4 3L4 2L0 -5Z', .8), { dreh: a * u }); }).join('');
   return o; } };
 
 /* ===== Geld und Preisniveau ===== */
@@ -4742,7 +4763,7 @@ const ST11_SCHUTZ = ST('Schutz oder Freihandel', 'Protektionismus', 6, ...AC[1],
 const ST11_WECHSEL = ST('Wechselkurse und Euro', 'Auf- und Abwertung', 8, ...AC[2], [
   { id: 'w3e', ref: 'Kurs', pts: 1, ein: 1,
     q: 'Der <b>Wechselkurs</b> gibt an, wie viel eine Währung in einer anderen kostet. Bei 1&nbsp;€ = 1,10&nbsp;$: Wie viele Dollar bekommt man für 10&nbsp;€?',
-    scene: SN('wechsel'),
+    scene: SN('kurs'),
     ui: NU('erhalten', 11, '$', ['$', '€'], '10 · 1,10&nbsp;$ = 11&nbsp;$.'),
     hint: 'Multipliziere mit 1,10.' },
   { id: 'w3a', ref: 'Aufwertung', pts: 3,
@@ -5323,7 +5344,7 @@ ST12_SOZ_EA.steps.push({ id: 's4c', ref: 'Rawls', pts: 3,
 const ST12_MARKT_EA = ST('Vertiefung (eA): Markt und Produktion', 'Marktformen, Stückkosten, Preisstrategie', 7, ...AC[4], [
   { id: 'u5a', ref: 'Marktformen', pts: 4,
     q: EA + ' Wie viele Anbieter gibt es? Ordne zu: <b>Polypol</b> (viele), <b>Oligopol</b> (wenige), <b>Monopol</b> (einer).',
-    scene: SS('breakeven'),
+    scene: SS('marktformen'),
     ui: CL(['Polypol', 'Oligopol', 'Monopol'], [['Bäckereien in einer Großstadt', 0, 'Viele kleine Anbieter.'], ['Mobilfunknetze in Deutschland', 1, 'Nur wenige große Netzbetreiber.'], ['Die Wasserversorgung einer Gemeinde', 2, 'Es gibt nur einen Anbieter.'], ['Tankstellenketten', 1, 'Wenige große Ketten beobachten sich gegenseitig.']],
       'Je weniger Anbieter, desto mehr Einfluss hat jeder auf den Preis. Im Monopol fehlt der Wettbewerb ganz, deshalb wacht oft der Staat.'),
     hint: 'Zähle die Anbieter.' },
@@ -5531,7 +5552,7 @@ const ST13_STRAF_EA = ST('Vertiefung (eA): Bußgeld, Notstand, Grenzen des Geset
     hint: 'Wer klemmt den Zettel hinter den Wischer?' },
   { id: 'f4b', ref: 'Notstand', pts: 3,
     q: EA + ' Um einen Hund aus einem überhitzten Auto zu retten, schlägt jemand die Scheibe ein. Nach § 34 StGB (<b>rechtfertigender Notstand</b>) ist das erlaubt, wenn …',
-    scene: SS('parken'),
+    scene: SS('hitzeauto'),
     ui: MC(['… das gerettete Interesse das beeinträchtigte wesentlich überwiegt und es kein milderes Mittel gibt', ['… man den Halter nicht leiden kann', 'Abneigung rechtfertigt nichts.'], ['… die Scheibe billig ist', 'Es geht um eine Abwägung der Interessen, nicht nur um den Preis.']],
       'Anders als bei der Notwehr wird hier kein Angriff abgewehrt, sondern eine Gefahr. Dafür muss ein deutlich weniger wichtiges Rechtsgut zurückstehen, hier das Eigentum an der Scheibe.'),
     hint: 'Was wiegt schwerer?' },
