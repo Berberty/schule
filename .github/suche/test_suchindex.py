@@ -109,6 +109,12 @@ class MitSeiten(unittest.TestCase):
         return {(d['seiten'][d['orte'][i][0]][0], d['orte'][i][2], d['orte'][i][1]): stark for i, stark in w.get(wort, ())}
 
 
+class Kurzname(unittest.TestCase):
+    def test_seitenname_faellt_weg(self):
+        for name in ('Goldrichtig', 'Active Recall'):   # heutiger und früherer Name der Startseite
+            self.assertEqual(taxonomie.kurzname(f'Mathematik · {name}', ['Mathematik']), 'Mathematik')
+
+
 class Kodierung(unittest.TestCase):
     def test_zahlen_hin_und_zurueck(self):
         for x in [*range(3000), 2698, 2699, 2700, 10000, 19000, 19259]:

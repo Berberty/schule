@@ -215,7 +215,7 @@ def anker(b):
 
 def kurzname(t, faecher):
     """'Zellen-Entdecker Biologie 5' -> 'Zellen-Entdecker'"""
-    t = re.sub(r'\s*·\s*(Lernseiten|Lernpfade?|Active Recall|Lehrkraft)\b', '', t)
+    t = re.sub(r'\s*·\s*(Lernseiten|Lernpfade?|Active Recall|Goldrichtig|Lehrkraft)\b', '', t)
     f = '|'.join(sorted(faecher + ['Religion', 'Astrophysik'], key=len, reverse=True))
     n = re.sub(r'\s*[·–]?\s*(?:Vorschau und Rückblick\s+)?(?:Deutsch als Zweitsprache [AB][12]|\b(?:' + f + r')\s+\d{1,2}(?:\s*(?:–|/|→|bis)\s*\d{1,2})?(?:\s*\(?(?:SG|WWG|NTG)\)?)?)$', '', t).strip()
     return n or t
