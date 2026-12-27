@@ -5,7 +5,10 @@ const { sin, cos, tan, min, max, abs, sign, PI } = Math, G = PI / 180;
 // Farben für Kräfte und Diagramme, auf Canvas und in SVG dieselben
 export const FARBE = { gewicht: '#9fd0ff', kraft: '#ffc52e', luft: '#b9c2d6', gut: '#7ff0a8', falsch: '#ff8d7a', punkt: '#fff', achse: '#7f95cf', zahl: '#c9d5f7', plus: '#ff8070', minus: '#78b2ff', flaeche: '#2a3f80', kante: '#8fa8ee' };
 
+// Für jede Fläche mit touch-action:none: Sonst verschluckt Chrome auf Android nach einem schnellen Wischer rund eine halbe Sekunde lang jeden Tipp, auch den auf den gelben Knopf.
+export const wischfest = e => e.addEventListener('touchmove', t => { if (t.cancelable) t.preventDefault(); }, { passive: false });
 export function zeichner(canvas) {                                              // WebGL mit filmischer Tonwertkurve und weichen Schatten
+  wischfest(canvas);
   const r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.02; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; return r;
 }
 // Abendliches Studio: Metall spiegelt warme Leuchtflächen und kühle Fenster, dahinter ein fast schwarzer, unscharfer Raum. Ein warmer Strahler von rechts vorn wirft den Schatten, ein kühles Licht von hinten löst die Kanten.
