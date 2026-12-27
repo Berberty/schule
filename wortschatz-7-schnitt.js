@@ -423,6 +423,12 @@ const hupf = (t, f = 5, h = 9) => B - h * Math.abs(sin(t * f));
 const herzen = (x, y, t, f = I) => [0, 1, 2].map(i => { const u = (t * .6 + i / 3) % 1; return D.herz(x + 10 * sin(u * 5 + i * 2), y - 34 * u, 5 * (1 - u * .5), f); }).join('');
 const noten = (x, y, t, f, dir = 1) => [0, 1, 2].map(i => { const u = (t * .5 + i / 3) % 1; return D.note(x + dir * 70 * u, y - 22 * u + 7 * sin(u * 9 + i), .7 + .5 * u, f, i === 1); }).join('');
 const pult = x => D.tisch(x, 52, 44);
+/* fern(svg): Hintergrund (Baum, Haus, Schule, Stadt, Wolke) hinter einer gleichfarbigen Figur in Grau, damit sie im Vorbeigehen sichtbar bleibt
+   (Norbert, 25.12.2026: Hintergrund heller, kein heller Rand um die Figur; 27.12.2026: „Mädchen geht an schwarzem Baum vorbei → nicht mehr zu sehen“).
+   grund = Papier darunter, damit nichts durchscheint; grund '' lässt durchscheinen (vor nachtgrauem Himmel mit o um .45; oder wenn die Figur dahinter steht und trotzdem zu sehen sein soll).
+   blende(svg, u): Figur blendet ein oder aus (u von 0 bis 1), z. B. an einer Haustür. */
+const fern = (s, o = .32, grund = P) => (grund ? `<g fill="${grund}">${s.split(I).join(grund)}</g>` : '') + `<g opacity="${o}">${s}</g>`;
+const blende = (s, u) => u <= 0 ? '' : u >= 1 ? s : `<g opacity="${u.toFixed(2)}">${s}</g>`;
 
 /* Dinge, die rot gefüllt falsch oder erschreckend wirken (Wasser, Milch, Schnee, Zähne): weiß mit rotem Rand */
 const rr = (s, w = 2.6) => s.replace(/<(path|rect|circle|ellipse)([^>]*?)fill="#ffffff"([^>]*?)\/>/g, (m, a, b, c) => /stroke/.test(m) ? m : `<${a}${b}fill="#ffffff"${c} stroke="${ROT}" stroke-width="${w}" stroke-linejoin="round"/>`);

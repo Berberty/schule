@@ -10,6 +10,12 @@ const hupf = (t, f = 5, h = 9) => B - h * Math.abs(sin(t * f));
 const herzen = (x, y, t, f = I) => [0, 1, 2].map(i => { const u = (t * .6 + i / 3) % 1; return D.herz(x + 10 * sin(u * 5 + i * 2), y - 34 * u, 5 * (1 - u * .5), f); }).join('');
 const noten = (x, y, t, f, dir = 1) => [0, 1, 2].map(i => { const u = (t * .5 + i / 3) % 1; return D.note(x + dir * 70 * u, y - 22 * u + 7 * sin(u * 9 + i), .7 + .5 * u, f, i === 1); }).join('');
 const pult = x => D.tisch(x, 52, 44);
+/* fern(svg): Hintergrund (Baum, Haus, Schule, Stadt, Wolke) hinter einer gleichfarbigen Figur in Grau, damit sie im Vorbeigehen sichtbar bleibt
+   (Norbert, 25.12.2026: Hintergrund heller, kein heller Rand um die Figur; 27.12.2026: „Mädchen geht an schwarzem Baum vorbei → nicht mehr zu sehen“).
+   grund = Papier darunter, damit nichts durchscheint; grund '' lässt durchscheinen (vor nachtgrauem Himmel mit o um .45; oder wenn die Figur dahinter steht und trotzdem zu sehen sein soll).
+   blende(svg, u): Figur blendet ein oder aus (u von 0 bis 1), z. B. an einer Haustür. */
+const fern = (s, o = .32, grund = P) => (grund ? `<g fill="${grund}">${s.split(I).join(grund)}</g>` : '') + `<g opacity="${o}">${s}</g>`;
+const blende = (s, u) => u <= 0 ? '' : u >= 1 ? s : `<g opacity="${u.toFixed(2)}">${s}</g>`;
 
 /* Dinge, die rot gefüllt falsch oder erschreckend wirken (Wasser, Milch, Schnee, Zähne): weiß mit rotem Rand */
 const rr = (s, w = 2.6) => s.replace(/<(path|rect|circle|ellipse)([^>]*?)fill="#ffffff"([^>]*?)\/>/g, (m, a, b, c) => /stroke/.test(m) ? m : `<${a}${b}fill="#ffffff"${c} stroke="${ROT}" stroke-width="${w}" stroke-linejoin="round"/>`);
@@ -207,11 +213,11 @@ Object.assign(SZENEN, {
   /* proficisci – Romam proficiscor. Bündel geschultert, Abschied gewinkt: Der Wanderer (rot) bricht auf. */
   'b3-5': { dauer: 8, schluss: 4.4, alt: 'Ein roter Mann schultert sein Bündel, winkt Frau und Kind vor dem Haus zum Abschied und bricht auf: Er wandert an einem Meilenstein vorbei davon, die beiden winken ihm nach.', zeichne(t) {
     const ab = t >= 2.6, m = vir(t, [0, 150, 2.6, 150, 8, 400], { f: ROT, ...(ab ? {} : { blick: -1, av: t > .8 ? wink(t) : [10, 20] }), ah: [-24, 50], hh: 'zu' }), f = fem(t, 92, { av: t > 1.4 ? wink(t + 1) : [10, 20] }), c = pu(t, 58, { g: 14, haar: 'zopf', av: t > 2 ? wink(t + 2) : [10, 20] }), r = ab ? -1 : 1;
-    return flur() + D.haus(30, B, 80, 150, I, { schorn: 0 }) + kasten(318, B - 34, 12, 34, I, 4) + c.svg + f.svg + linie(`M${N(m.hand2[0])} ${N(m.hand2[1])}L${N(m.schulter[0] + 40 * r)} ${N(m.schulter[1] - 24)}`, 3, ROT) + setz(m.schulter[0] + 42 * r, m.schulter[1] - 12, form([[-8, -12], [0, -15], [8, -12], [12, 2], [6, 13], [-6, 13], [-12, 2]], ROT, .12)) + m.svg; } },
+    return flur() + fern(D.haus(30, B, 80, 150, I, { schorn: 0 })) + kasten(318, B - 34, 12, 34, I, 4) + c.svg + f.svg + linie(`M${N(m.hand2[0])} ${N(m.hand2[1])}L${N(m.schulter[0] + 40 * r)} ${N(m.schulter[1] - 24)}`, 3, ROT) + setz(m.schulter[0] + 42 * r, m.schulter[1] - 12, form([[-8, -12], [0, -15], [8, -12], [12, 2], [6, 13], [-6, 13], [-12, 2]], ROT, .12)) + m.svg; } },
   /* iacere – Puer sub arbore iacet. Der Junge legt sich in den Schatten: rot liegt er unter dem Baum. */
   'b3-8': { dauer: 7.5, schluss: 4.6, alt: 'Ein Junge kommt müde zu einem Baum, streckt sich und legt sich in den Schatten. Rot liegt er auf dem Rücken unter dem Baum, ein Knie angewinkelt; ein Vogel fliegt vorbei.', zeichne(t) {
     const li = t > 3.2, c = li ? setz(206, B - 8, mensch({ x: 0, y: 0, huefte: 0, g: 16, haar: 'kurz', kleid: 'tunika', f: ROT, bv: [58, -24], bh: [6, 0], av: [150, 200], ah: [10, 30] }).svg, { dreh: -90 }) : pu(t, [0, -20, 2, 200], { g: 16, ...(t > 2 ? { av: [160, 176], ah: [150, 168], rumpf: -6 } : {}) }).svg;
-    return flur() + baum(128, B, 180) + c + vogel(k(t, 4.4, -20, 7.5, 380), 40 + 8 * sin(t * 2), 9, sin(t * 10)); } },
+    return flur() + fern(baum(128, B, 180)) + c + vogel(k(t, 4.4, -20, 7.5, 380), 40 + 8 * sin(t * 2), 9, sin(t * 10)); } },
   /* sedere – Senex ante domum sedet. Der Alte geht am Stock zur Bank, lässt sich nieder und sitzt (rot). */
   'b3-9': { dauer: 8, schluss: 5, alt: 'Ein alter Mann mit Bart geht gebückt am Stock zur Bank vor dem Haus, lässt sich nieder und sitzt nun rot auf der Bank; eine Katze kommt und setzt sich zu ihm.', zeichne(t) {
     const u = k(t, 3, 0, 4.2, 1), q = u > .6 ? ROT : I, m = t < 3 ? vir(t, [0, -20, 3, 190], { rumpf: 16, av: [50, 70], hv: 'zu' }) : mensch({ x: 190 + 8 * u, y: B, g: 18, kind: false, haar: 'kurz', kleid: 'tunika', f: q, boden: B, huefte: B - 72 + 32 * u, bv: [86 * u, 0], bh: [80 * u, -5 * u], av: [50, 70 + 20 * u], ah: [10 + 24 * u, 30 + 44 * u], rumpf: 16 * (1 - u), hv: 'zu' });
@@ -226,7 +232,7 @@ Object.assign(SZENEN, {
   /* reddere – Librum tibi reddo. Geliehen, gelesen, zurückgegeben: roter Pfeil zurück. */
   'b4-0': { dauer: 8.5, schluss: 7, alt: 'Eine Frau leiht einem Mann eine rote Schriftrolle. Die Sonne zieht vorbei; dann gibt er sie ihr zurück, und ein roter Pfeil zeigt zu ihr zurück.', zeichne(t) {
     const u = k(t, .8, 0, 1.8, 1, 5, 1, 6.2, 0), f = fem(t, 100, { av: t < 2 || t > 4.6 ? [72, 88] : [10, 20], hv: u < .5 ? 'zu' : t < 2 || t > 4.6 ? .8 : 'frei' }), m = vir(t, 262, { blick: -1, haar: 'locken', av: [72, 88], hv: u > .5 ? 'zu' : .8 });
-    return flur() + (an(t, 2, 5) ? sonne(100 + 60 * (t - 2), 46 + 5 * (t - 3.5) ** 2, 11, I, t) : '') + f.svg + m.svg + rol([f.hand[0] + 4 + (m.hand[0] - f.hand[0] - 8) * u, f.hand[1] + (m.hand[1] - f.hand[1]) * u - 5]) + bogenpfeil(236, 124, 74, 34, teil(t, 5.4, 6.8)); } },
+    return flur() + (an(t, 2, 5) ? fern(sonne(100 + 60 * (t - 2), 46 + 5 * (t - 3.5) ** 2, 11, I, t)) : '') + f.svg + m.svg + rol([f.hand[0] + 4 + (m.hand[0] - f.hand[0] - 8) * u, f.hand[1] + (m.hand[1] - f.hand[1]) * u - 5]) + bogenpfeil(236, 124, 74, 34, teil(t, 5.4, 6.8)); } },
   /* curare – Mater pueros curat. Die Mutter (rot) bringt Suppe und streicht den Kindern über den Kopf. */
   'b4-3': { dauer: 8, schluss: 4.6, alt: 'Zwei Kinder sitzen am Tisch. Die rote Mutter bringt ihnen eine dampfende Schüssel, stellt sie hin und streicht dem Kind liebevoll über den Kopf.', zeichne(t) {
     const da = t > 2.6, m = fem(t, [0, -30, 2.4, 92], { f: ROT, av: t < 2.6 ? [60, 92] : t < 3.2 ? [66, 80] : k(t, 3.2, [66, 80], 4, [58, 76 + 6 * sin(t * 5)]), hv: t < 2.6 ? 'zu' : 1 }), s = da ? [200, B - 48] : [m.hand[0] + 8, m.hand[1]];
@@ -305,7 +311,7 @@ Object.assign(SZENEN, {
   /* parvus – Domus parva est. Zwischen großen Häusern ein winziges rotes; der Mann muss sich tief bücken. */
   'b9-9': { dauer: 7, schluss: 3.6, alt: 'Zwischen zwei hohen Häusern steht ein winziges rotes Haus. Es reicht dem Mann nur bis zur Hüfte; er bleibt stehen, staunt und bückt sich, um durch das Fenster zu schauen.', zeichne(t) {
     const m = vir(t, [0, -20, 2.4, 140], t > 2.4 ? { rumpf: k(t, 3.6, 0, 4.6, 54), av: t < 3.6 ? [60, 140] : [40, 60], bv: [k(t, 3.6, 6, 4.6, 40), 0], bh: [k(t, 3.6, -6, 4.6, 20), k(t, 3.6, -4, 4.6, -30)] } : {});
-    return flur() + D.haus(56, B, 84, 176, I, { schorn: 0 }) + D.haus(306, B, 90, 180, I, { schorn: 0 }) + D.haus(208, B, 46, 58, ROT, { schorn: 0 }) + m.svg; } },
+    return flur() + fern(D.haus(56, B, 84, 176, I, { schorn: 0 }) + D.haus(306, B, 90, 180, I, { schorn: 0 })) + D.haus(208, B, 46, 58, ROT, { schorn: 0 }) + m.svg; } },
   /* dux – Dux milites ducit. Der Anführer (rot) geht mit dem Feldzeichen voran, die Soldaten folgen. */
   'b10-1': { dauer: 7, schluss: 4.4, alt: 'Ein roter Anführer mit Helm und langem Stab geht voran. Er dreht sich um und winkt, und eine Reihe schwarzer Soldaten folgt ihm.', zeichne(t) {
     const W1 = d => [d, -30, 6 + d, 260], d = leg(t, [0, 20, 2.4, 130, 3.4, 130, 7, 300], { f: ROT, hf: ROT, g: 19, hv: 'zu', ...(an(t, 2.4, 3.4) ? { blick: -1, starr: 1 } : {}), av: an(t, 2.4, 3.4) ? [80, 170 + 20 * sin(t * 9)] : [50, 90] });
@@ -477,11 +483,11 @@ Object.assign(SZENEN, {
   /* sol – Sol omnia videt. Die Sonne (rot) steigt groß auf und bescheint alles. */
   'b16-7': { dauer: 7.5, schluss: 4.4, alt: 'Eine große rote Sonne steigt über den Dächern auf. Sie strahlt über Häuser, Baum und Menschen; ein Mann wischt sich den Schweiß von der Stirn und setzt sich in den Schatten.', zeichne(t) {
     const y = k(t, 0, 200, 3.4, 62), s = t > 5.2;
-    return sonne(180, y, 34, ROT, t * .25) + flur() + D.haus(46, B, 76, 110, I, { schorn: 0 }) + baum(312, B, 128) + (s ? mensch({ x: 286, y: B, boden: B, huefte: B - 8, bv: [100, 74], bh: [96, 70], g: 16, haar: 'kurz', kleid: 'tunika', blick: -1, av: [40, 80] }).svg : vir(t, [0, 120, 3.2, 200, 4.2, 200, 5.2, 282], { g: 16, ...(an(t, 3.2, 4.2) ? { av: [92, 206 + 8 * sin(t * 9)], blick: 1 } : {}) }).svg) + (an(t, 3.2, 4.6) ? tropf(222, 110 + 30 * ((t * 1.5) % 1), .8, I) : ''); } },
+    return sonne(180, y, 34, ROT, t * .25) + flur() + fern(D.haus(46, B, 76, 110, I, { schorn: 0 }) + baum(312, B, 128)) + (s ? mensch({ x: 286, y: B, boden: B, huefte: B - 8, bv: [100, 74], bh: [96, 70], g: 16, haar: 'kurz', kleid: 'tunika', blick: -1, av: [40, 80] }).svg : vir(t, [0, 120, 3.2, 200, 4.2, 200, 5.2, 282], { g: 16, ...(an(t, 3.2, 4.2) ? { av: [92, 206 + 8 * sin(t * 9)], blick: 1 } : {}) }).svg) + (an(t, 3.2, 4.6) ? tropf(222, 110 + 30 * ((t * 1.5) % 1), .8, I) : ''); } },
   /* campus – In campo currunt. Kinder rennen über das weite Feld (rot). */
   'b16-8': { dauer: 7, schluss: 3.4, alt: 'Vor den Mauern der Stadt liegt ein weites, freies rotes Feld. Kinder rennen kreuz und quer darüber hin, ein Hund läuft bellend hinterher.', zeichne(t) {
     const R = (w, o) => pu(t, w, { renn: 1, ...o }).svg;
-    return setz(0, 132, mauer(8, 100, 0, 22) + D.haus(34, -22, 24, 28, I, { schorn: 0 }) + D.haus(66, -22, 28, 36, I, { schorn: 0 })) + baum(330, 134, 54) + kasten(0, 130, 360, 90, ROT) + [[60, 150], [150, 142], [250, 154], [320, 146], [100, 204], [200, 210], [300, 200]].map(([x, y]) => linie(`M${x} ${y}l-3 -6M${x} ${y}l3 -7`, 2, P)).join('') + R([0, 380, 6, -40], { g: 12, y: 160, haar: 'zopf' }) + R([.4, -30, 5.4, 390], { g: 15, y: 190, haar: 'kurz' }) + R([1, -40, 6.4, 390], { g: 15, y: 194, haar: 'locken' }) + D.hund(k(t, 1.8, -50, 7, 380), 198, { ph: t * 3, wedel: t * 10 }); } },
+    return fern(setz(0, 132, mauer(8, 100, 0, 22) + D.haus(34, -22, 24, 28, I, { schorn: 0 }) + D.haus(66, -22, 28, 36, I, { schorn: 0 })) + baum(330, 134, 54)) + kasten(0, 130, 360, 90, ROT) + [[60, 150], [150, 142], [250, 154], [320, 146], [100, 204], [200, 210], [300, 200]].map(([x, y]) => linie(`M${x} ${y}l-3 -6M${x} ${y}l3 -7`, 2, P)).join('') + R([0, 380, 6, -40], { g: 12, y: 160, haar: 'zopf' }) + R([.4, -30, 5.4, 390], { g: 15, y: 190, haar: 'kurz' }) + R([1, -40, 6.4, 390], { g: 15, y: 194, haar: 'locken' }) + D.hund(k(t, 1.8, -50, 7, 380), 198, { ph: t * 3, wedel: t * 10 }); } },
   /* saxum – Saxum magnum movet. Mit aller Kraft und einem Balken bewegt er den großen Stein (rot). */
   'b16-9': { dauer: 7.5, schluss: 4.4, alt: 'Ein großer roter Felsblock liegt im Weg. Ein Mann stemmt sich mit aller Kraft dagegen, rutscht mit den Füßen, und langsam rollt der Stein davon.', zeichne(t) {
     const x = k(t, 0, 200, 3, 204, 7, 300), dr = (x - 200) * 1.3, dr2 = t > 1.6, m = vir(t, dr2 ? x - 80 : [0, -20, 1.6, 124], dr2 ? { starr: 1, rumpf: 36, bv: [20 + 14 * sin(t * 5), -34], bh: [-30 - 14 * sin(t * 5), -50], av: [52, 70], ah: [44, 62], hv: 1, hh: 1, kopf: 10 } : {});
