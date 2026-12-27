@@ -1,6 +1,6 @@
 // Ablauf: Stabmagnete drehen und losschicken, vermuten, Silberatome einzeln, Ofen auf, Platte entwickeln, vergleichen. Nichts wird gespeichert.
 import * as P from './physik.js';
-import { beschrifte } from './buehne.js';
+import { beschrifte, auftritt } from './buehne.js';
 import { Szene, ORT, V, XP, FELD_CM, mikroskop } from './szene.js';
 import { Ton } from './ton.js';
 const $ = i => document.getElementById(i), { min, max, abs, round, PI, exp, cos } = Math, G = PI / 180, E_ = '\u00a0', C = document.body.classList;
@@ -57,6 +57,7 @@ function einer() {
   if (art === 'stab') { satz(!S.feldAn ? 'Ohne Feld wirkt keine Kraft auf ihn.' : 'Der gelbe Pfeil zeigt die Kraft auf den Stabmagneten.'); S.einer('stab', l => { S.zeigStart = 0; fahre('zeigStart', 1, .5, .25); angekommen(l); }); } else { satz('Ein einzelnes Silberatom fliegt zur Platte.'); S.einer('atom', angekommen); } zeige();
 }
 function angekommen(l) {
+  const neu = $('viele').hidden;
   const h = l.e.z - P.ZSTRAHL; rechneVor(); ton.ping(520 + 1500 * (h + .2), .35, .12);
   if (l.art === 'stab') {
     const c = cos(l.th), gleich = schuesse.length && abs(schuesse.at(-1) - c) < .12, wo = !S.feldAn ? 'Ohne Feld fliegt er geradeaus.' : c > .25 ? 'Die Schneide zieht den Nordpol stärker an als die Rinne den Südpol.' : c < -.25 ? 'Die Schneide stößt den Südpol stärker ab als die Rinne den Nordpol.' : 'Fast quer: Er landet in der Mitte.'; schuesse.push(c); if (stufe === 0 && schuesse.length >= 3 && max(...schuesse) - min(...schuesse) > .5) stufe = 1;
@@ -64,18 +65,18 @@ function angekommen(l) {
   } else {
     if (!S.feldAn) satz('Ohne Feld fliegt es geradeaus.'); else { zahl[h > 0 ? 'o' : 'u']++; const n = zahl.o + zahl.u; if (stufe === 3 && n >= 5 && zahl.o && zahl.u) stufe = 4; satz(stufe === 4 ? `${n} Atome: nur oben oder unten, keines in der Mitte. Bleibt das so?` : (h > 0 ? 'Oben.' : 'Unten.') + (stufe === 3 ? n < 2 ? ' Und das nächste?' : ' Noch eins!' : '')); }
   }
-  zeige();
+  zeige(); if (neu && !$('viele').hidden) auftritt($('viele'));      // der gelbe Knopf erscheint von selbst
 }
 function viele() {
   if (!bereit || laeuft()) return; ton.start(); plan = []; platteNeu(true);
-  if (art === 'stab') { satz('Tausende Stabmagnete, jeder zufällig gedreht.'); fahre('zeigStart', 0, .3); schau('magnet'); S.viel('stab', 50000, 7, () => { if (stufe < 2) stufe = 2; dicht = 'fertig'; hell(); fahre('entw', 1, 1.2, .9); satz(S.feldAn ? 'Ein verschmierter Fleck ohne Lücke, denn jede Neigung kommt vor.' : 'Ohne Feld: ein einziger Strich.'); zeige(); }); ton.rausch(7); }
-  else { satz('Der Ofen ist offen. Atom um Atom setzt sich auf das Glas.'); S.unsichtbar = true; ton.rausch(9); schau('apparat'); S.viel('atom', 56000, 9, () => { dicht = 'unsichtbar'; if (stufe < 5) stufe = 5; hell(); satz('Das Silber ist zu dünn zum Sehen. Erst der Entwickler macht es schwarz.'); zeige(); }); fahre('entw', 0, .01); }
+  if (art === 'stab') { satz('Tausende Stabmagnete, jeder zufällig gedreht.'); fahre('zeigStart', 0, .3); schau('magnet'); S.viel('stab', 50000, 7, () => { if (stufe < 2) stufe = 2; dicht = 'fertig'; hell(); fahre('entw', 1, 1.2, .9); satz(S.feldAn ? 'Ein verschmierter Fleck ohne Lücke, denn jede Neigung kommt vor.' : 'Ohne Feld: ein einziger Strich.'); zeige(); auftritt($('einer')); }); ton.rausch(7); }
+  else { satz('Der Ofen ist offen. Atom um Atom setzt sich auf das Glas.'); S.unsichtbar = true; ton.rausch(9); schau('apparat'); S.viel('atom', 56000, 9, () => { dicht = 'unsichtbar'; if (stufe < 5) stufe = 5; hell(); satz('Das Silber ist zu dünn zum Sehen. Erst der Entwickler macht es schwarz.'); zeige(); auftritt($('einer')); }); fahre('entw', 0, .01); }
   zeige();
 }
 function hell() { schau('platte'); fahre('licht', 1, .9, .3); spaeter(1.1, () => blickAuf === 'platte' && C.add('hell')); }      // zur Platte fahren, Licht von hinten an
 function entwickle() {
   dicht = 'warten'; satz('Der Entwickler färbt das Silber schwarz.'); fahre('entw', 1, 3.6, .2); ton.tropf(); zeige(); const ohne = !S.feldAn;
-  spaeter(4.1, () => { dicht = 'fertig'; satz(ohne ? 'Ohne Feld: ein einziger Strich.' : 'Zwei Spuren, und in der Mitte nichts! Außen laufen sie zusammen.'); zeige(); });
+  spaeter(4.1, () => { dicht = 'fertig'; satz(ohne ? 'Ohne Feld: ein einziger Strich.' : 'Zwei Spuren, und in der Mitte nichts! Außen laufen sie zusammen.'); zeige(); auftritt($('einer')); });
 }
 function platteNeu(still) { S.platte.leer(); S.unsichtbar = false; S.setze(); dicht = 'leer'; zahl = { o: 0, m: 0, u: 0 }; C.remove('hell'); fahre('licht', 0, .4); fahrten.delete('entw'); S.entw = 0; if (art === 'stab') fahre('zeigStart', 1, .5, .2); if (!still) schau(art === 'stab' ? 'magnet' : 'apparat'); }
 const frage = () => satz(art === 'stab' ? 'Dreh ihn und schick ihn los.' : 'Schick ein Atom los oder öffne den Ofen.');
@@ -136,7 +137,6 @@ cv.addEventListener('pointermove', e => {
 });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { ptr.delete(e.pointerId); pz = 0; if (greift && tippte && n === 'pointerup') einer(); greift = false; tippte = null; });      // Antippen des Stabmagneten schickt ihn los
 cv.addEventListener('wheel', e => { e.preventDefault(); if (!S || blickAuf === 'platte') return; S.dreh.z = max(.5, min(4, S.dreh.z * exp(-e.deltaY * .0012))); S.heim = false; wach = 3; }, { passive: false });
-cv.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });      // sonst verschluckt Chrome auf Android nach einem schnellen Wischer eine halbe Sekunde lang jeden Tipp
 for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
 
 // ---------- Knöpfe ----------
