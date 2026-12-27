@@ -10,6 +10,12 @@ const hupf = (t, f = 5, h = 9) => B - h * Math.abs(sin(t * f));
 const herzen = (x, y, t, f = I) => [0, 1, 2].map(i => { const u = (t * .6 + i / 3) % 1; return D.herz(x + 10 * sin(u * 5 + i * 2), y - 34 * u, 5 * (1 - u * .5), f); }).join('');
 const noten = (x, y, t, f, dir = 1) => [0, 1, 2].map(i => { const u = (t * .5 + i / 3) % 1; return D.note(x + dir * 70 * u, y - 22 * u + 7 * sin(u * 9 + i), .7 + .5 * u, f, i === 1); }).join('');
 const pult = x => D.tisch(x, 52, 44);
+/* fern(svg): Hintergrund (Baum, Haus, Schule, Stadt, Wolke) hinter einer gleichfarbigen Figur in Grau, damit sie im Vorbeigehen sichtbar bleibt
+   (Norbert, 25.12.2026: Hintergrund heller, kein heller Rand um die Figur; 27.12.2026: „Mädchen geht an schwarzem Baum vorbei → nicht mehr zu sehen“).
+   grund = Papier darunter, damit nichts durchscheint; grund '' lässt durchscheinen (vor nachtgrauem Himmel mit o um .45; oder wenn die Figur dahinter steht und trotzdem zu sehen sein soll).
+   blende(svg, u): Figur blendet ein oder aus (u von 0 bis 1), z. B. an einer Haustür. */
+const fern = (s, o = .32, grund = P) => (grund ? `<g fill="${grund}">${s.split(I).join(grund)}</g>` : '') + `<g opacity="${o}">${s}</g>`;
+const blende = (s, u) => u <= 0 ? '' : u >= 1 ? s : `<g opacity="${u.toFixed(2)}">${s}</g>`;
 
 /* Dinge, die rot gefüllt falsch oder erschreckend wirken (Wasser, Milch, Schnee, Zähne): weiß mit rotem Rand */
 const rr = (s, w = 2.6) => s.replace(/<(path|rect|circle|ellipse)([^>]*?)fill="#ffffff"([^>]*?)\/>/g, (m, a, b, c) => /stroke/.test(m) ? m : `<${a}${b}fill="#ffffff"${c} stroke="${ROT}" stroke-width="${w}" stroke-linejoin="round"/>`);
@@ -203,7 +209,7 @@ const segler = (x, y, s, f, t) => setz(x, y, form([[-62, -26], [-52, -14], [-44,
 Object.assign(SZENEN, {
   /* praesidium – Praesidium in urbe relinquit. Das Heer zieht ab, die Besatzung (rot) bleibt auf der Mauer. */
   'c5-0': { dauer: 7.5, schluss: 5, alt: 'Ein Heer marschiert aus einer Stadt davon. Drei rote Soldaten bleiben zurück: Sie stehen mit Speeren auf der Stadtmauer und halten Wache.', zeichne(t) {
-    return flur() + mauer(0, 190, B, 56) + tor(150, B, 38, 52, 1) + [26, 66, 106].map((x, i) => { const m = leg(t, x, { f: ROT, hf: ROT, g: 13.5, y: B - 63, av: [40, 80], hv: 'zu', blick: t % 4 > 2 && i === 1 ? -1 : 1 }); return speer(m.hand[0], B - 63, 0, ROT, 84) + m.svg; }).join('') + [0, 1, 2].map(i => leg(t, [i * .7, 150, 5 + i * .7, 400], { g: 15, sch: I, sp: I }).svg).join(''); } },
+    return flur() + fern(mauer(0, 190, B, 56) + tor(150, B, 38, 52, 1)) + [26, 66, 106].map((x, i) => { const m = leg(t, x, { f: ROT, hf: ROT, g: 13.5, y: B - 63, av: [40, 80], hv: 'zu', blick: t % 4 > 2 && i === 1 ? -1 : 1 }); return speer(m.hand[0], B - 63, 0, ROT, 84) + m.svg; }).join('') + [0, 1, 2].map(i => leg(t, [i * .7, 150, 5 + i * .7, 400], { g: 15, sch: I, sp: I }).svg).join(''); } },
   /* classis – Classis ad urbem venit. Viele Schiffe (rot) laufen auf die Stadt zu. */
   'c5-1': { dauer: 7.5, schluss: 4.4, alt: 'Auf dem Meer taucht ein rotes Schiff nach dem anderen auf, bis es eine ganze Flotte ist. Mit vollen Segeln fahren sie auf die Stadt am Ufer zu.', zeichne(t) {
     return pf('M306 150H360V220H296Z') + setz(0, 150, mauer(306, 360, 0, 40) + D.haus(326, -38, 26, 32, I, { schorn: 0 }) + D.haus(350, -38, 24, 40, I, { schorn: 0 })) + [[0, 146, .42], [1, 150, .5], [2, 156, .6], [.5, 164, .72], [1.6, 172, .8]].map(([d, y, s], i) => segler(k(t, d, -50 - i * 6, 6.6 + d, 200 - i * 28), y + 2 * sin(t * 2 + i), s, ROT, t + i)).join('') + pf('M0 220V176' + [...Array(8)].map((_, i) => `q9.5 ${N(-6 + 3 * sin(t * 3 + i))} 19 0t19 0`).join('') + 'V220Z'); } },
@@ -220,9 +226,9 @@ Object.assign(SZENEN, {
     const h = an(t, 2, 6) ? 26 * Math.abs(sin(t * 3)) : 0;
     return flur() + kasten(206, 26, 154, B - 26, ROT) + [0, 1, 2, 3, 4].map(i => kasten(206 + i * 34, 14, 20, 14, ROT)).join('') + [...Array(8)].map((_, j) => linie(`M206 ${46 + j * 20}H360`, 1.8, P) + [0, 1, 2, 3, 4].map(i => linie(`M${222 + i * 34 + (j % 2) * 17} ${26 + j * 20}v20`, 1.8, P)).join('')).join('') + pu(t, [0, -20, 1.8, 180], { g: 16, y: B - h, ...(t > 1.8 ? { av: k(t, 1.8, [10, 20], 2.4, [172, 180]), ah: k(t, 1.8, [-8, 6], 2.4, [164, 176]), kopf: -20, hv: 1, hh: 1 } : {}) }).svg; } },
   /* porta – Per portam in urbem eunt. Das Tor (rot) geht auf, die Leute gehen hindurch. */
-  'c5-7': { dauer: 7.5, schluss: 4, alt: 'In einer schwarzen Stadtmauer ist ein großes rotes Tor. Seine Flügel öffnen sich, und eine Familie geht durch das Tor in die Stadt hinein.', zeichne(t) {
-    const u = k(t, 1, 0, 2.4, 1), F = (d, f, o) => { const w = [d, -20, 4 + d, 214], x = k(t, ...w); return x > 212 ? '' : f(t, w, o).svg; };
-    return flur() + mauer(120, 360, B, 118) + pf(`M168 ${B}V104a46 46 0 0 1 92 0V${B}Z`, ROT) + pf(`M178 ${B}V106a36 36 0 0 1 72 0V${B}Z`, P) + D.haus(214, B, 34, 60, I, { schorn: 0 }) + (u < .98 ? [[178, 1], [250, -1]].map(([x, s]) => pf(`M${x} ${B}V106${s > 0 ? `Q${x} 74 ${N(x + 36 * (1 - u))} 70` : `Q${x} 74 ${N(x - 36 * (1 - u))} 70`}V${B}Z`, ROT) + linie(`M${N(x + s * 18 * (1 - u))} 90V${B}`, 2, P)).join('') : [[166, 178], [250, 262]].map(([a, b]) => kasten(a, 98, b - a, B - 98, ROT)).join('')) + F(1.6, vir, {}) + F(2.2, fem, {}) + F(2.8, pu, { haar: 'zopf' }); } },
+  'c5-7': { dauer: 7.5, schluss: 4, alt: 'In einer grauen Stadtmauer ist ein großes rotes Tor. Seine Flügel öffnen sich, und eine Familie geht durch das Tor in die Stadt hinein.', zeichne(t) {
+    const u = k(t, 1, 0, 2.4, 1), F = (d, f, o) => { const w = [d, -20, 4 + d, 214], x = k(t, ...w); return blende(f(t, w, o).svg, 1 - teil(x, 200, 212)); };
+    return flur() + fern(mauer(120, 360, B, 118)) + pf(`M168 ${B}V104a46 46 0 0 1 92 0V${B}Z`, ROT) + pf(`M178 ${B}V106a36 36 0 0 1 72 0V${B}Z`, P) + fern(D.haus(214, B, 34, 60, I, { schorn: 0 })) + (u < .98 ? [[178, 1], [250, -1]].map(([x, s]) => pf(`M${x} ${B}V106${s > 0 ? `Q${x} 74 ${N(x + 36 * (1 - u))} 70` : `Q${x} 74 ${N(x - 36 * (1 - u))} 70`}V${B}Z`, ROT) + linie(`M${N(x + s * 18 * (1 - u))} 90V${B}`, 2, P)).join('') : [[166, 178], [250, 262]].map(([a, b]) => kasten(a, 98, b - a, B - 98, ROT)).join('')) + F(1.6, vir, {}) + F(2.2, fem, {}) + F(2.8, pu, { haar: 'zopf' }); } },
   /* servus – Servus domino paret. Der Sklave (rot) trägt alles, der Herr geht mit leeren Händen voran. */
   'c7-0': { dauer: 7.5, schluss: 4, alt: 'Ein Herr in der Toga geht mit leeren Händen voran und zeigt den Weg. Hinter ihm schleppt sein roter Sklave gebückt eine Truhe, einen Sack und einen Krug.', zeichne(t) {
     const d = vir(t, [0, 110, 7, 390], { av: [60, 84], haar: 'locken' }), s = vir(t, [0, -20, 7, 252], { f: ROT, rumpf: 24, av: [56, 84], ah: [50, 80], hv: 'zu', hh: 'zu' });
@@ -319,7 +325,7 @@ Object.assign(SZENEN, {
   /* prope – Prope urbem vivit. Sein Haus (rot) steht gleich neben der Stadtmauer: zwei Schritte. */
   'c12-0': { dauer: 7, schluss: 4, alt: 'Dicht neben der Mauer einer großen Stadt steht ein kleines rotes Haus. Ein kurzer roter Strich zeigt, wie nah es ist; der Mann tritt aus der Tür und ist mit wenigen Schritten am Stadttor.', zeichne(t) {
     const u = teil(t, .8, 1.6);
-    return flur() + mauer(170, 360, B, 84) + tor(204, B, 40, 60, 1) + D.haus(262, B - 90, 40, 56, I, { schorn: 0 }) + D.haus(312, B - 90, 46, 72, I, { schorn: 0 }) + D.haus(88, B, 76, 96, ROT, { schorn: 0 }) + (u > .02 ? linie(`M130 72H${N(130 + 34 * u)}`, 5, ROT) + kasten(126, 58, 5, 28, ROT) + (u > .95 ? kasten(164, 58, 5, 28, ROT) : '') : '') + pu(t, [2, 100, 4, 200], { g: 13, kind: false }).svg; } },
+    return flur() + fern(mauer(170, 360, B, 84) + tor(204, B, 40, 60, 1) + D.haus(262, B - 90, 40, 56, I, { schorn: 0 }) + D.haus(312, B - 90, 46, 72, I, { schorn: 0 })) + D.haus(88, B, 76, 96, ROT, { schorn: 0 }) + (u > .02 ? linie(`M130 72H${N(130 + 34 * u)}`, 5, ROT) + kasten(126, 58, 5, 28, ROT) + (u > .95 ? kasten(164, 58, 5, 28, ROT) : '') : '') + pu(t, [2, 100, 4, 200], { g: 13, kind: false }).svg; } },
   /* praeter – Omnes praeter te veniunt. Alle gehen mit, nur einer (rot) bleibt. */
   'c12-1': { dauer: 7.5, schluss: 5, alt: 'Fünf Leute stehen beisammen. Einer winkt, und alle gehen los, nur ein einziger roter Junge bleibt mit verschränkten Armen sitzen.', zeichne(t) {
     const g = (x, d, f, o) => f(t, [2 + d, x, 6 + d, x + 330], o).svg;
