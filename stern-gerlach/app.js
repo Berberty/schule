@@ -136,6 +136,7 @@ cv.addEventListener('pointermove', e => {
 });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { ptr.delete(e.pointerId); pz = 0; if (greift && tippte && n === 'pointerup') einer(); greift = false; tippte = null; });      // Antippen des Stabmagneten schickt ihn los
 cv.addEventListener('wheel', e => { e.preventDefault(); if (!S || blickAuf === 'platte') return; S.dreh.z = max(.5, min(4, S.dreh.z * exp(-e.deltaY * .0012))); S.heim = false; wach = 3; }, { passive: false });
+cv.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });      // sonst verschluckt Chrome auf Android nach einem schnellen Wischer eine halbe Sekunde lang jeden Tipp
 for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
 
 // ---------- Knöpfe ----------
