@@ -5,7 +5,7 @@ export const HWZ = 83 / 60, HWZ_AC = 6.15;                        // Stunden
 export const STOFF = [81, 72, 81];                                // Impulse je Minute des Stoffs aus dem Uran, zurückgerechnet auf den Anfang (Hahn, Straßmann, 10.2.1939)
 export const RADIUM = [67.6, 25, 11];                             // Impulse je Minute des Radiums am Ende
 export const NULL = 5;                                            // Impulse je Minute ohne Probe (Annahme)
-export const FERTIG = .75;                                        // Stunden vom Beginn des Trennens bis zur ersten Messung (Annahme)
+export const FERTIG = .5;                                         // Stunden vom Beginn des Trennens bis zur ersten Messung (Annahme)
 export const ENDE = 72;                                           // Stunden; gemessen wurde mehr als 70 Stunden lang
 export const stoff = (i, t) => STOFF[i] * 2 ** (-t / HWZ), radium = (i, t) => RADIUM[i] * (1 - 2 ** (-t / HWZ_AC));
 export const rate = (i, t) => (i < 0 ? 0 : stoff(i, t) + radium(i, t)) + NULL;      // Impulse je Minute, t in Stunden; i = -1: leer
