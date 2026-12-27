@@ -6,7 +6,7 @@ export const V = (x, y, z) => new T.Vector3(x, z, -y);            // Raummaße (
 const AUGE = V(0, 0, 1.50);
 // Maße wie in raum/geraet.py und raum/raum.py
 const A = -.13, B = .42, TZ = .76, BY = 1.16, BB = .17, BT = .13, Z1 = .030, Z2 = .060, Z3 = .092, Z4 = .134, ABL = .878, WAND = 4.70, UHR = [.325, 2.95], KAL = [-1.00, 1.81];
-export const FARBE = ['#ffc52e', '#7fdcff', '#ff9a7a'], ROEM = ['I', 'II', 'III'];
+export const FARBE = ['#ff9a7a', '#a5e887', '#d9b8ff'], ROEM = ['I', 'II', 'III'];
 const brett = i => V(A + (i - 1) * .118, ABL, TZ + .012), vorFach = V(A, BY - BT / 2 - .062, TZ + Z1 + .003), imFach = V(A, BY - .004, TZ + Z1);
 
 const roh = (map, map2, deck = 1, saum = 0) => new T.ShaderMaterial({ uniforms: { map: { value: map }, map2: { value: map2 || map }, n: { value: 0 }, deck: { value: deck }, saum: { value: saum } }, transparent: true, premultipliedAlpha: true, depthWrite: false,
@@ -93,8 +93,8 @@ export class Szene {
     if (tag === this.tag) return; const male = (m, d) => { const { x, t } = m.userData.L; x.fillStyle = '#fbf6e8'; x.fillRect(0, 0, 270, 300); x.textAlign = 'center'; x.fillStyle = '#2a2622'; x.font = '600 32px Georgia,"Times New Roman",serif'; x.fillText('Dezember 1938', 135, 44); x.fillStyle = TAG[(d + 3) % 7] === 'Sonntag' ? '#a8261b' : '#1d1a17'; x.font = '700 168px Georgia,"Times New Roman",serif'; x.fillText(d, 135, 212); x.font = '600 36px Georgia,"Times New Roman",serif'; x.fillText(TAG[(d + 3) % 7], 135, 272); t.needsUpdate = true; };
     if (this.tag !== undefined && !sofort) { male(this.blatt[1], this.tag); this.riss = 0; this.blatt[1].visible = true; } this.tag = tag; male(this.blatt[0], tag);
   }
-  schreibe(zeilen) {                                              // letzte Messungen im Laborbuch: [Text, …]
-    const { x, t } = this.hf; x.fillStyle = '#f6f0df'; x.fillRect(0, 0, 512, 720); x.strokeStyle = '#a9bccb'; x.lineWidth = 1.5; for (let y = 110; y < 710; y += 50) { x.beginPath(); x.moveTo(24, y); x.lineTo(500, y); x.stroke(); } x.fillStyle = '#22304f'; x.font = 'italic 600 34px Georgia,"Times New Roman",serif'; x.fillText('Impulse pro Minute', 34, 60); x.font = 'italic 400 34px Georgia,"Times New Roman",serif'; zeilen.slice(-12).forEach((z, i) => { x.textAlign = 'left'; x.fillText(z[0], 34, 100 + i * 50); x.fillText(z[1], 270, 100 + i * 50); x.textAlign = 'right'; x.fillText(z[2], 480, 100 + i * 50); x.textAlign = 'left'; }); t.needsUpdate = true;
+  schreibe(zeilen, kopf = 'Messungen') {                                              // letzte Messungen im Laborbuch: [Text, …]
+    const { x, t } = this.hf; x.fillStyle = '#f6f0df'; x.fillRect(0, 0, 512, 720); x.strokeStyle = '#a9bccb'; x.lineWidth = 1.5; for (let y = 110; y < 710; y += 50) { x.beginPath(); x.moveTo(24, y); x.lineTo(500, y); x.stroke(); } x.fillStyle = '#22304f'; x.font = 'italic 600 34px Georgia,"Times New Roman",serif'; x.fillText(kopf, 34, 60); x.font = 'italic 400 34px Georgia,"Times New Roman",serif'; zeilen.slice(-12).forEach((z, i) => { x.textAlign = 'left'; x.fillText(z[0], 34, 100 + i * 50); x.fillText(z[1], 270, 100 + i * 50); x.textAlign = 'right'; x.fillText(z[2], 480, 100 + i * 50); x.textAlign = 'left'; }); t.needsUpdate = true;
   }
   licht_(h) {                                                     // Helligkeit nach der Uhrzeit: Sonnenaufgang 8:11, Untergang 15:53 (Berlin, 17. Dezember)
     const k = (a, b) => max(0, min(1, (h - a) / (b - a))); this.n = 1 - glatt(k(7.7, 9.0)) * (1 - glatt(k(15.3, 16.6)));
@@ -102,7 +102,7 @@ export class Szene {
   // ---------- Blick ----------
   auf3(p) { const d = p.clone().sub(AUGE); return { a: atan2(d.x, -d.z) / G, b: atan2(d.y, hypot(d.x, d.z)) / G, d: d.length() }; }
   blick(p, halb, sofort, weit) { const o = this.auf3(p); this.richte(o.a, o.b, atan(halb / o.d) / G, sofort, weit); }   // p in die Mitte der freien Fläche, halb = halbe Breite in m
-  richte(a, b, f, sofort, weit = 1.9, voll = .92) { const { w, h } = this.frei; if (w > h * voll) f = atan(tan(f * G) * min(weit, w / (h * voll))) / G; this.ziel = { a, b, f }; if (sofort) this.sicht = { ...this.ziel }; }
+  richte(a, b, f, sofort, weit = 1.9, voll = .92) { const { w, h } = this.soll || this.frei; if (w > h * voll) f = atan(tan(f * G) * min(weit, w / (h * voll))) / G; this.ziel = { a, b, f }; if (sofort) this.sicht = { ...this.ziel }; }
   groesse(w, h, frei) { this.w = w; this.h = h; this.frei = frei; this.r.setPixelRatio(min(2, devicePixelRatio || 1)); this.r.setSize(w, h, false); this.cam.aspect = w / h; }
   bild(p) { const q = p.clone().project(this.cam); return { x: (q.x + 1) / 2 * this.w, y: (1 - q.y) / 2 * this.h, da: q.z < 1 }; }
   bereit() { return this.boote.every(g => g.userData.k === (g.userData.i === this.wahl ? 1 : 0)); }
