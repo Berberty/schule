@@ -4,7 +4,7 @@ import { Mikroskop, STRECKE, FELD } from './mikroskop.js';
 import { Treppe } from './treppe.js';
 import { Ton } from './ton.js';
 import { Szene } from './szene.js';
-import { beschrifte, wischfest } from './buehne.js';
+import { auftritt, beschrifte, wischfest } from './buehne.js';
 const $ = i => document.getElementById(i), { min, max, abs, round, exp, log, random, sqrt, hypot } = Math, NB = '\u00a0', E19 = 1e19;
 const komma = (x, n = 1) => x.toFixed(n).replace('.', ','), br = (a, b) => `<span class="br"><i>${a}</i><i>${b}</i></span>`, gauss = () => sqrt(-2 * log(1 - random())) * Math.cos(2 * Math.PI * random());
 const zehner = (x, n = 1) => { let e = Math.floor(Math.log10(x)), m = x / 10 ** e; if (+m.toFixed(n) >= 10) { m /= 10; e++; } return `${komma(m, n)}${NB}·${NB}10<sup>${String(e).replace('-', '−')}</sup>`; }, ladung = q => `<span class="nb">${komma(q)}${NB}·${NB}10<sup>−19</sup>${NB}C</span>`;
@@ -40,10 +40,10 @@ M.verloren = unten => { if (auto) return; ton.nein(); zustand('leer'); satz(unte
 function pruefeSchweben(dt) {
   const t = w(); if (!t || auto) return; if (z === 'fall') { const u = M.uhr; $('uhr').innerHTML = `${komma(u ? u.t : 0)}${NB}s`; $('weg').firstElementChild.style.width = `${u ? max(0, min(1, (t.y - u.y) / STRECKE)) * 100 : 0}%`; if (M.U && !hebel) satz('Stell die Spannung zuerst auf 0. Erst wiegen, dann auffangen.'); return; }
   if (z !== 'fang') return; gemerkt -= dt; const U = M.U; ruhe += dt;
-  if (t.n <= 0 && U > 900 && ruhe > .5) { zustand('falsch'); satz(t.n ? 'Es fällt sogar schneller: Dieses Tröpfchen ist positiv geladen.' : 'Die Spannung ändert nichts: Dieses Tröpfchen ist nicht geladen.'); ton.nein(); return; }
+  if (t.n <= 0 && U > 900 && ruhe > .5) { zustand('falsch'); auftritt($('los')); satz(t.n ? 'Es fällt sogar schneller: Dieses Tröpfchen ist positiv geladen.' : 'Die Spannung ändert nichts: Dieses Tröpfchen ist nicht geladen.'); ton.nein(); return; }
   const Us = schwebeU(), d = Us ? U / Us - 1 : -1;
   drin = Us && abs(d) < FANG ? drin + dt : 0; if (drin > .28) {                                     // nah genug: Der Regler rastet sanft ein, ein kleiner Messfehler bleibt
-    if (!haelt) { haelt = Us * (1 + .007 * gauss()); t.haelt = 1; } spanne(U + (haelt - U) * (1 - exp(-dt * 9))); if (drin > .8) { t.Us = haelt; spanne(haelt); drin = 0; zustand('schwebt'); satz(buch.length > 1 ? 'Es schwebt!' : 'Es schwebt! Die elektrische Kraft hält genau sein Gewicht.'); ton.schwebt(); } return;
+    if (!haelt) { haelt = Us * (1 + .007 * gauss()); t.haelt = 1; } spanne(U + (haelt - U) * (1 - exp(-dt * 9))); if (drin > .8) { t.Us = haelt; spanne(haelt); drin = 0; zustand('schwebt'); auftritt($('los')); satz(buch.length > 1 ? 'Es schwebt!' : 'Es schwebt! Die elektrische Kraft hält genau sein Gewicht.'); ton.schwebt(); } return;
   }
   if (gemerkt > 0 && (!bewegt || d < 0 && ruhe < .3)) return; if (!U) satz('Schiebe die Spannung hoch, bis das Tröpfchen schwebt.'); else satz(d < -.25 ? 'Es sinkt noch. Mehr Spannung!' : d < 0 ? 'Fast. Noch etwas mehr.' : d < .3 ? 'Fast. Etwas weniger.' : 'Es steigt. Weniger Spannung!');
 }
@@ -70,7 +70,7 @@ function autoSchritt(dt) {
   const a = auto, takt = a.i < 3 ? 1 : a.i < 7 ? .68 : .46; a.t += dt / takt;
   if (!a.phase) { let t = M.tr.filter(t => abs(t.y - M.cam) < FELD * .6 && abs(t.x) < FELD * .6 && !t.fertig).sort((p, q) => p.z - q.z)[0]; if (!t) { t = M.neu(M.cam + (random() - .5) * FELD); t.x *= .5; M.tr.push(t); } t.frei = false; M.nimm(t); t.fertig = true; do t.n = 1 + Math.floor(random() * 6); while (P.schwebe(t.r, t.n) > P.UMAX * .97); t.fall = STRECKE * 1e-3 / P.fallen(t.r) * (1 + .008 * gauss()); hebel = { von: M.U, nach: P.schwebe(t.r, t.n) * (1 + .005 * gauss()), t: 0, d: .34 * takt }; a.phase = 1; a.t = 0; ton.tick(); }
   else if (a.phase === 1 && a.t > .52) { const t = w(); if (t) trage({ t: t.fall, U: hebel ? hebel.nach : M.U, n: t.n }); a.phase = 2; a.i++; satz(`${a.i} von ${a.n} Tröpfchen gemessen`); }
-  else if (a.phase === 2 && a.t > .74) { a.phase = 0; if (a.i >= a.n) { auto = null; M.nimm(null); gleite(0, .3); ton.fertig(); if (frei) { zustand('leer'); satz('24 neue Werte, wieder auf der Treppe.'); } else { zustand('suche'); satz('Nach der Größe geordnet: Was siehst du?'); } } }
+  else if (a.phase === 2 && a.t > .74) { a.phase = 0; if (a.i >= a.n) { auto = null; M.nimm(null); gleite(0, .3); ton.fertig(); if (frei) { zustand('leer'); satz('24 neue Werte, wieder auf der Treppe.'); } else { zustand('suche'); auftritt($('los')); satz('Nach der Größe geordnet: Was siehst du?'); } } }
 }
 
 // ---------- Auswertung: die Treppe ----------

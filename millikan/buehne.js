@@ -7,17 +7,28 @@ export const FARBE = { gewicht: '#9fd0ff', kraft: '#ffc52e', luft: '#b9c2d6', gu
 
 // Für jede Fläche mit touch-action:none: Sonst verschluckt Chrome auf Android nach einem schnellen Wischer rund eine halbe Sekunde lang jeden Tipp, auch den auf den gelben Knopf.
 export const wischfest = e => e.addEventListener('touchmove', t => { if (t.cancelable) t.preventDefault(); }, { passive: false });
+// Erscheint ein Knopf von selbst (nicht als Antwort auf einen Tipp), liegt oft gerade ein Finger darunter und der Satz wird übersprungen. Darum blendet er sich weich ein und nimmt erst danach Tipps an. Nach zustand(…) aufrufen: auftritt($('los')).
+const bald = new WeakMap(); let wache;
+export function auftritt(knopf, ms = 900) {
+  knopf.classList.remove('neu'); void knopf.offsetWidth; knopf.style.setProperty('--auftritt', ms + 'ms'); knopf.classList.add('neu'); bald.set(knopf, performance.now() + ms); setTimeout(() => performance.now() >= bald.get(knopf) && knopf.classList.remove('neu'), ms + 40);
+  wache ||= addEventListener('click', e => { const k = e.target.closest?.('button'); if (k && performance.now() < (bald.get(k) || 0)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true) || true;
+}
 export function zeichner(canvas) {                                              // WebGL mit filmischer Tonwertkurve und weichen Schatten
   wischfest(canvas);
   const r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.02; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; return r;
 }
 // Abendliches Studio: Metall spiegelt warme Leuchtflächen und kühle Fenster, dahinter ein fast schwarzer, unscharfer Raum. Ein warmer Strahler von rechts vorn wirft den Schatten, ein kühles Licht von hinten löst die Kanten.
 export function licht(r, szene) {
-  const s = new T.Scene(), k = (f, h, x, y, z, a, b, c) => { const m = new T.Mesh(new T.BoxGeometry(a, b, c), new T.MeshBasicMaterial({ color: new T.Color(f).multiplyScalar(h), side: T.DoubleSide })); m.position.set(x, y, z); s.add(m); };
-  k('#6b6258', .8, 0, 0, 0, 40, 26, 40); k('#0c0a08', .5, 0, -9, 0, 40, .4, 40); k('#ffe3bd', 15, 8, 11, 7, 7, .6, 6); k('#fff0da', 5, -11, 3, 15, 5, 8, .5); k('#ffdca8', 3.2, 13, 1, 15, 4, 9, .5); k('#fff0dc', 1.6, 0, 12, 2, 12, .5, 10); k('#cfe0ff', 1.6, -4, -3, 19, 16, 2, .5); k('#ffb35c', 5, -10, 4, -13, 2, 2.4, 2); k('#5b7fc0', 1, 19, 3, -5, .5, 11, 6); k('#5b7fc0', 1, 19, 3, 4, .5, 11, 6); k('#ffd9a0', 3, -16, 6, 12, 1, 4, 7); k('#8a5a2a', .5, 10, -3, -17, 18, 7, 1);
-  const p = new T.PMREMGenerator(r), t = p.fromScene(s, .02, .1, 60).texture; szene.environment = t; szene.environmentIntensity = 1.15; szene.background = t; szene.backgroundBlurriness = .34; szene.backgroundIntensity = .20; p.dispose();
+  spiegelung(r, szene); szene.environmentIntensity = 1.15; szene.backgroundBlurriness = .34; szene.backgroundIntensity = .20;
+  // Holt das Handy die Seite aus dem Hintergrund, ist oft die Grafik verloren. Spiegelungen lagen nur auf der Grafikkarte: ohne diese Zeile bleibt das Messing danach dunkel. Das Ereignis „resize“ lässt die Seite neu zeichnen.
+  if (!szene.userData.wieder) szene.userData.wieder = r.domElement.addEventListener('webglcontextrestored', () => { spiegelung(r, szene); setTimeout(() => dispatchEvent(new Event('resize'))); }) || true;
   const l = new T.SpotLight('#ffe2b8', 1900, 60, 26 * G, .7, 2); l.position.set(10, 16, 12); l.target.position.set(0, 0, 0); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.camera.near = 6; l.shadow.camera.far = 45; l.shadow.bias = -.0006; l.shadow.normalBias = .03; szene.add(l, l.target);
   const b = new T.DirectionalLight('#7ea4e8', .7); b.position.set(-8, 7, -9); szene.add(b, new T.HemisphereLight('#8fa6d8', '#6b4a2c', .9));
+}
+function spiegelung(r, szene) {
+  const s = new T.Scene(), k = (f, h, x, y, z, a, b, c) => { const m = new T.Mesh(new T.BoxGeometry(a, b, c), new T.MeshBasicMaterial({ color: new T.Color(f).multiplyScalar(h), side: T.DoubleSide })); m.position.set(x, y, z); s.add(m); };
+  k('#6b6258', .8, 0, 0, 0, 40, 26, 40); k('#0c0a08', .5, 0, -9, 0, 40, .4, 40); k('#ffe3bd', 15, 8, 11, 7, 7, .6, 6); k('#fff0da', 5, -11, 3, 15, 5, 8, .5); k('#ffdca8', 3.2, 13, 1, 15, 4, 9, .5); k('#fff0dc', 1.6, 0, 12, 2, 12, .5, 10); k('#cfe0ff', 1.6, -4, -3, 19, 16, 2, .5); k('#ffb35c', 5, -10, 4, -13, 2, 2.4, 2); k('#5b7fc0', 1, 19, 3, -5, .5, 11, 6); k('#5b7fc0', 1, 19, 3, 4, .5, 11, 6); k('#ffd9a0', 3, -16, 6, 12, 1, 4, 7); k('#8a5a2a', .5, 10, -3, -17, 18, 7, 1);
+  const p = new T.PMREMGenerator(r), t = p.fromScene(s, .02, .1, 60).texture; szene.environment = szene.background = t; p.dispose();
 }
 const std = o => new T.MeshStandardMaterial(o);
 export const stoffe = () => ({
