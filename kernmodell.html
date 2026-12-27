@@ -1630,14 +1630,17 @@ class ATun {
   tick() {} destroy() { this.svg.remove(); }
 }
 
-/* ---------- Energiespektren der drei Strahlungsarten ---------- */
+/* ---------- Energiespektren der drei Strahlungsarten; Alpha und Gamma am Beispiel Radium-226: 4,784 MeV (94 %) in den Grundzustand von Radon-222, 4,601 MeV (6 %) in den angeregten Zustand, danach Gamma 0,186 MeV (Werte geprüft bei IAEA und NNDC, 27.12.2026) ---------- */
 class Spek {
   constructor(host, o = {}) {
-    this.k = o.k || 'a'; this.seen = { [this.k]: 1 }; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Energiespektrum: Häufigkeit gegen Energie der Strahlungsteilchen'); panel(svg, W, H); svg.append(nl('M60 40V200H390', NC.ax, 2), tlab(56, 32, 'Häufigkeit', 't1', 'start'), tlab(388, 216, 'Energie', 't1', 'end')); this.g = sv('g'); svg.append(this.g);
+    this.k = o.k || 'a'; this.seen = { [this.k]: 1 }; const W = 420, H = 250, svg = this.svg = stage(host, W, H, 'Energiespektrum: Häufigkeit gegen Energie der Strahlungsteilchen'); panel(svg, W, H); svg.append(nl('M60 40V200H390', NC.ax, 2), tlab(56, 32, 'Häufigkeit', 't1', 'start')); this.g = sv('g'); svg.append(this.g);
     if (!o.fix) wahl(host, '', ['a', 'b', 'g'], this.k, v => ({ a: 'Alpha', b: 'Beta', g: 'Gamma' }[v]), v => { this.k = v; this.seen[v] = 1; this.draw(); }); this.draw();
   }
-  draw() { const g = this.g; g.innerHTML = ''; if (this.k === 'b') { let d = 'M60 200'; for (let x = 0; x <= 260; x += 4) { const u = x / 260; d += `L${60 + x} ${(200 - 480 * u * (1 - u) * (1 - u)).toFixed(1)}`; } g.append(sv('path', { d: d + 'Z', style: 'fill:#5cd2ff;opacity:.35' }), nl(d, NC.b, 3), nl('M320 200V186', NC.ax, 2), tlab(320, 178, 'Höchstwert', 't1'), tlab(210, 240, this.auf ? 'Elektronen kommen mit allen Energien bis zum Höchstwert vor.' : '', 't1')); }
-    else { const xs = this.k === 'a' ? [250] : [150, 230], c = this.k === 'a' ? NC.p : NC.y; xs.forEach((x, i) => g.append(nl(`M${x} 200V${70 + i * 40}`, c, 5))); g.append(tlab(210, 240, !this.auf ? '' : this.k === 'a' ? 'Alle Alphateilchen eines Zerfalls haben dieselbe Energie.' : 'Gammaphotonen haben einzelne, scharfe Energien.', 't1')); } }
+  draw() { const g = this.g, k = this.k; g.innerHTML = ''; g.append(tlab(390, 217, k === 'b' ? 'Energie' : 'Energie in MeV', 't1', 'end'));
+    this.svg.setAttribute('aria-label', { a: 'Alphaspektrum von Radium-226: niedrige Linie bei 4,60 MeV mit 6 Prozent, hohe Linie bei 4,78 MeV mit 94 Prozent', b: 'Betaspektrum: breite Kurve von null bis zu einem Höchstwert', g: 'Gammaspektrum des Tochterkerns Radon-222: eine scharfe Linie bei 0,186 MeV' }[k]);
+    if (k === 'b') { let d = 'M60 200'; for (let x = 0; x <= 260; x += 4) { const u = x / 260; d += `L${60 + x} ${(200 - 480 * u * (1 - u) * (1 - u)).toFixed(1)}`; } g.append(sv('path', { d: d + 'Z', style: 'fill:#5cd2ff;opacity:.35' }), nl(d, NC.b, 3), nl('M320 200V186', NC.ax, 2), tlab(320, 178, 'Höchstwert', 't1'), tlab(210, 240, this.auf ? 'Elektronen kommen mit allen Energien bis zum Höchstwert vor.' : '', 't1')); }
+    else { const a = k === 'a'; (a ? [[125, .06, '4,60', '6\u00a0%'], [245, .94, '4,78', '94\u00a0%']] : [[190, .94, '0,186', '']]).forEach(([x, q, E, p]) => g.append(sv('rect', { x: x - 2.5, y: 199 - 140 * q, width: 5, height: 140 * q, style: `fill:${a ? NC.p : NC.y}` }), tlab(x, 217, E, 't1'), tlab(x, 192 - 140 * q, p, 't1')));
+      g.append(a ? nl('M76 206l5 -12M83 206l5 -12', NC.ax, 2) : tlab(60, 217, '0', 't1'), tlab(390, 52, a ? 'Radium-226' : 'Radon-222', 't2', 'end'), tlab(390, 70, a ? 'Mutterkern' : 'Tochterkern', 't1', 'end'), tlab(210, 240, !this.auf ? '' : a ? 'Bei 6\u00a0% der Zerfälle bleibt der Tochterkern angeregt.' : 'Der angeregte Tochterkern gibt 0,186\u00a0MeV ab.', 't1')); } }
   reveal() { this.auf = 1; if (this.draw) this.draw(); }
   fill() { this.all = 1; }
   tick() {} destroy() { this.svg.remove(); }
@@ -1798,7 +1801,7 @@ const COURSE = [
     { id: 'n4b', ref: 'Scharfe Linien', pts: 3,
       q: 'Vergleiche die Spektren. Was sagen die scharfen Linien bei Alpha und Gamma über den Kern?',scene: sc(Spek),
       ui: Task.mc({ gate: sn('g'), gateMsg: 'Zuerst auch das Gammaspektrum ansehen.', opts: [{ t: 'Der Kern hat diskrete Energiestufen', ok: 1 }, { t: 'Die Messgeräte sind ungenau', fb: 'Ungenaue Geräte würden die Linien verbreitern.' }, { t: 'Alle Kerne sind gleich', fb: 'Jedes Nuklid hat eigene Linien.' }],
-        ok: 'Scharfe Energien bedeuten Übergänge zwischen festen Stufen, wie bei den Spektrallinien der Atomhülle.' }) },
+        ok: 'Scharfe Energien bedeuten Übergänge zwischen festen Stufen, wie bei den Spektrallinien der Atomhülle. Bleibt der Tochterkern angeregt, fehlen dem Alphateilchen rund 0,2 MeV. Etwa diese Energie hat danach das Gammaphoton.' }) },
     { id: 'n4c', ref: 'Betaspektrum', pts: 4,
       q: 'Bei jedem Betazerfall dieses Nuklids wird dieselbe Energie frei. Trotzdem haben die Elektronen verschiedene Energien. Wie erklärt man das?',scene: sc(Spek, { k: 'b' }),
       ui: Task.mc({ opts: [{ t: 'Ein Neutrino trägt den Rest der Energie fort', ok: 1 }, { t: 'Die Energieerhaltung gilt im Atomkern nicht', fb: 'Genau das wollte man nicht annehmen und sagte deshalb ein neues Teilchen vorher.' }, { t: 'Die Elektronen werden im Kern gebremst', fb: 'Dann wäre die Verteilung nicht bei jedem Nuklid so regelmäßig.' }],
@@ -1806,7 +1809,7 @@ const COURSE = [
     { id: 'n4d', ref: 'Überblick', pts: 4,
       q: 'Ordne jeder Strahlungsart ihr Spektrum zu.', how: 'Links antippen, dann rechts.',
       scene: sc(Spek),
-      ui: Task.match({ heads: ['Strahlung', 'Energiespektrum'], pairs: [['Alpha', 'eine scharfe Linie je Zerfall'], ['Beta', 'kontinuierlich bis zu einem Höchstwert'], ['Gamma', 'scharfe Linien, für jedes Nuklid typisch']],
+      ui: Task.match({ heads: ['Strahlung', 'Energiespektrum'], pairs: [['Alpha', 'scharfe Linien, meist 4 bis 9 MeV'], ['Beta', 'kontinuierlich bis zu einem Höchstwert'], ['Gamma', 'scharfe Linien, meist unter 3 MeV']],
         ok: 'Diskret bei Alpha und Gamma, kontinuierlich bei Beta.' }) }
   ]
 }
