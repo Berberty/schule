@@ -84,7 +84,7 @@ villa:[[775,775,'Mit nackten Füßen','Beim Stampfen platzen die Trauben, aber d
    - Alle anderen Filme sind Stummfilme ohne Knopf „Ton an“ (nur Lachen, Gesang oder Geraeusche; im Kaiserpalast sagt die Stimme etwas anderes als die ueberlieferte Szene). Ihre Tonspur steckt weiter in der Datei.
    Neuer Film: Zeile mit dem Dateinamen vor „-film.mp4“ ergaenzen; vor ton:1 anhoeren oder mit Spracherkennung pruefen, was gesagt wird. */
 const UNTERTITEL={
-curia:[[.1,'Sapienter dēcernere dēbēmus, patrēs cōnscrīptī!','Wir müssen mit Weisheit entscheiden, Senatoren.'],[3.3,'Fortūna Rōmae in manū nostrā est.','Die Zukunft Roms liegt in unserer Hand.'],[5.8,'Cōgitāte, quid populō nostrō ēventūrum sit!','Bedenkt die Folgen für unser Volk.']],
+curia:[[.9,'Patrēs cōnscrīptī,','Senatoren,'],[2.35,'pāx melior est quam bellum.','Frieden ist besser als Krieg.'],[4.75,'Sed hostēs appropinquant!','Aber die Feinde kommen näher!'],[6.9,'Lēgātum audiāmus!','Hören wir den Gesandten an!'],[8.7,'Rēctē monēs.','Du hast recht.']],
 castra:[[1.5,'Hīc flūmen trānsībimus.','Hier überqueren wir den Fluss.'],[4.3,'Latus sinistrum servāte!','Achtet auf die linke Flanke.'],[6.6,'Prīmā lūce proficīscēmur.','Wir brechen im Morgengrauen auf.']],
 tributum:[[.7,'Dā pecūniam!','Gib das Geld!'],[2.3,'Ego nihil habeō!','Ich habe nichts!'],[4.6,'Ergō dā frūmentum!','Dann gib Getreide!']],
 ludus:[[.8,'Didicistīne hodiē aliquid novī?','Hast du heute etwas Neues gelernt?'],[5.3,'Optimē! Id mē valdē dēlectat.','Sehr schön, das freut mich wirklich sehr.']],
