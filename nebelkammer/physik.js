@@ -2,7 +2,8 @@
 export const ME = .511, MA = 3727.4, MP = 938.3, C = 29.979;                     // Ruheenergien in MeV, Lichtgeschwindigkeit in cm je ns
 export const RHO0 = 1.225e-3, X0 = 36.62, W = 34e-6;                              // Luft bei 15 °C in g/cm³, Strahlungslänge in g/cm², Energie je Ionenpaar in MeV
 export const DEHNUNG = 1.33;                                                      // Volumen nach dem Ausdehnen durch Volumen vorher
-export const RHO = 1.204e-3 / DEHNUNG;                                            // Dichte der Luft in der Kammer nach dem Ausdehnen (vorher 20 °C, Normaldruck)
+export const LUFT = { kalt: 1.204e-3 * 293.15 / 243.15, gedehnt: 1.204e-3 / DEHNUNG };      // Dichte der Luft in g/cm³: rund −30 °C dicht über der eiskalten Platte (Annahme) und nach dem Ausdehnen in Andersons Kammer
+export let RHO = LUFT.kalt; export const fuelle = rho => { RHO = rho; };                    // womit die Kammer gerade gefüllt ist
 const { sqrt, exp, log, min, max, abs, PI, cos, sin, hypot } = Math;
 
 // ---------- Zufall mit Startwert, damit sich ein Ereignis wiederholen lässt ----------
