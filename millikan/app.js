@@ -4,7 +4,7 @@ import { Mikroskop, STRECKE, FELD } from './mikroskop.js';
 import { Treppe } from './treppe.js';
 import { Ton } from './ton.js';
 import { Szene } from './szene.js';
-import { beschrifte } from './buehne.js';
+import { beschrifte, wischfest } from './buehne.js';
 const $ = i => document.getElementById(i), { min, max, abs, round, exp, log, random, sqrt, hypot } = Math, NB = '\u00a0', E19 = 1e19;
 const komma = (x, n = 1) => x.toFixed(n).replace('.', ','), br = (a, b) => `<span class="br"><i>${a}</i><i>${b}</i></span>`, gauss = () => sqrt(-2 * log(1 - random())) * Math.cos(2 * Math.PI * random());
 const zehner = (x, n = 1) => { let e = Math.floor(Math.log10(x)), m = x / 10 ** e; if (+m.toFixed(n) >= 10) { m /= 10; e++; } return `${komma(m, n)}${NB}·${NB}10<sup>${String(e).replace('-', '−')}</sup>`; }, ladung = q => `<span class="nb">${komma(q)}${NB}·${NB}10<sup>−19</sup>${NB}C</span>`;
@@ -132,7 +132,7 @@ const frisch = f => () => { if (performance.now() < sperre) return; ton.start();
 $('los').onclick = frisch(los); $('xr').onclick = frisch(roentgen); $('auto').onclick = frisch(automatisch); $('aus').onclick = frisch(heft); $('neu').onclick = frisch(neu); $('streifen').onclick = frisch(() => { if (!auto && (frei || z === 'suche')) heft(); });
 $('ton').onclick = () => { const an = !ton.an; ton.start(); ton.schalte(an); $('ton').setAttribute('aria-pressed', an); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && (!$('karte').hidden || !$('heft').hidden)) zu(); });
-$('mi').addEventListener('pointerdown', e => { if (ort !== 'rohr' || performance.now() < sperre) return; if (!$('karte').hidden || !$('heft').hidden) return zu(); const r = $('mi').getBoundingClientRect(), t = M.waehle(e.clientX - r.left, e.clientY - r.top); if (t && t !== w()) waehle(t); });
+wischfest($('rohr')); $('mi').addEventListener('pointerdown', e => { if (ort !== 'rohr' || performance.now() < sperre) return; if (!$('karte').hidden || !$('heft').hidden) return zu(); const r = $('mi').getBoundingClientRect(), t = M.waehle(e.clientX - r.left, e.clientY - r.top); if (t && t !== w()) waehle(t); });
 { let p = null; const g = $('gl'); g.addEventListener('pointerdown', e => { if (ort === 'geraet' && S) { p = { x: e.clientX, y: e.clientY, a: S.dreh.a, b: S.dreh.b }; g.setPointerCapture(e.pointerId); } }); g.addEventListener('pointermove', e => { if (p) { S.dreh.a = max(-.9, min(.9, p.a - (e.clientX - p.x) * .006)); S.dreh.b = max(-.2, min(.7, p.b + (e.clientY - p.y) * .005)); } }); for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => p = null); }
 
 // ---------- Größe, Bildschleife ----------
