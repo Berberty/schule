@@ -1,10 +1,10 @@
-// Ablauf in sieben Schritten (Norbert, 27.12.2026: „Ich verstehe nicht, was da passiert.“): Frage, Trick, Vermutung, erster Tag, drei Tage später, Ergebnis, Kernspaltung.
+// Ablauf in sieben Schritten (Norbert, 27.12.2026: „Ich verstehe nicht, was da passiert.“, danach: „Ich verstehe die Basis nicht.“): Frage, Vergleich in einer Flüssigkeit, Kristalle, neuer Stoff, echtes Radium, Schluss, Kernspaltung.
 // Je Schritt eine Zeichnung, höchstens drei kurze Sätze und ein goldener Knopf, der weiterführt. Die Kurven stehen am Ende unter „Mehr dazu“. Nichts wird gespeichert.
 import * as P from './physik.js';
 import { Szene, ORT, V, FARBE, ROEM } from './szene.js';
 import { Ton } from './ton.js';
 import { BILD } from './daten/felder.js';
-import { beschuss, kristalle, schalen, saeulen, legende, NEU, RAD } from './bilder.js';
+import { beschuss, trick, kristalle, schalen, muster, legende, NEU, RAD } from './bilder.js';
 const ORDNER = 'labor-kernspaltung/daten/';
 const $ = i => document.getElementById(i), { min, max, abs, round, PI, floor, sqrt } = Math, NB = '\u00a0';
 const br = (a, b) => `<span class="br"><i>${a}</i><i>${b}</i></span>`, komma = (x, n = 1) => String(+x.toFixed(n)).replace('.', ',');
@@ -28,7 +28,7 @@ function platz() {                                                  // freie Fl�
   if (tropf === 2 && $('karte').hidden) f.w = w; else if (h > w || r.width > w * .72 || z !== 'intro' && w - r.right > 60) f.h = max(120, r.top - o); else if (z !== 'intro') f.w = max(180, r.left); else f.h = max(150, r.top - o);
   frei = f; if (S) S.soll = f; if (S && !S.w) S.groesse(w, h, { ...f }); else if (S) S.groesse(w, h, S.frei); wach = 3;
 }
-addEventListener('resize', () => { platz(); if (S) S.frei = { ...frei }; ziel(); if (S) wo(); });
+addEventListener('resize', () => { passe(); platz(); if (S) S.frei = { ...frei }; ziel(); if (S) wo(); });
 let blickAuf = 'raum';
 function ziel(sofort) {
   if (!S) return;
@@ -40,29 +40,32 @@ function ziel(sofort) {
 const schau = (w, sofort) => { blickAuf = w; S.heim = true; ziel(sofort); wach = 3; };
 
 // ---------- Die sieben Schritte ----------
-const fertig = n => M[n].every(v => v !== null), leer = n => z !== 'zaehl' && M[n].every(v => v === null), offen = n => M[n].findIndex(v => v === null), saeule = live => saeulen({ sa: M[4], di: M[5], nr, live });
+const fertig = n => M[n].every(v => v !== null), leer = n => z !== 'zaehl' && M[n].every(v => v === null), offen = n => M[n].findIndex(v => v === null), saeule = live => muster({ sa: M[4], di: nr > 4 ? M[5] : [null, null, null], nr, live });
 const messKnoepfe = n => { const i = offen(n); return [[`Portion ${ROEM[i]} messen`, () => messen([i])], ...(M[n].filter(v => v === null).length > 1 ? [['Alle messen', () => messen([0, 1, 2].filter(i => M[n][i] === null))]] : [])]; };
 const SCHRITT = {
-  1: () => ({ h: 'Berlin, Dezember 1938', bild: beschuss, d: 2.6, p: 'Otto Hahn und Fritz Straßmann haben Uran mit Neutronen beschossen. Ein neuer Stoff ist entstanden, der strahlt. Sie halten ihn für Radium.', f: 'Ist der neue Stoff wirklich Radium?', k: [['Prüfen', () => geh(2)]] }),
-  2: () => ({ h: 'So erkennt man Radium', bild: kristalle, d: 5.5, leg: [0, 1, 4], p: 'Zum neuen Stoff kommen echtes Radium als Vergleich und Barium, das nicht strahlt. Das Barium bildet drei gleich große Portionen Kristalle.', f: 'Radium geht zuerst in die Kristalle, also vor allem in Portion\u00a0I.', k: [['Weiter', () => geh(3)]] }),
-  3: () => ({ h: 'Falls der neue Stoff Radium ist', bild: () => schalen({ art: 'wenn' }), leg: [1, 3], p: 'Dann muss auch er sich vor allem in Portion\u00a0I sammeln.', f: 'Miss nach, wo er wirklich steckt.', k: [['Strahlung messen', () => geh(4)]] }),
-  4: () => fertig(4) ? { h: 'Samstag: der neue Stoff', bild: () => saeule(), f: 'Kein großer Unterschied: Der neue Stoff sammelt sich nicht in Portion\u00a0I.', n: 'Das echte Radium strahlt erst in drei Tagen kräftig.', k: [['Drei Tage warten', () => geh(5)]] }
-    : { h: 'Samstag: der neue Stoff', bild: () => saeule(), p: leer(4) ? 'Heute strahlt fast nur der neue Stoff, das Radium noch kaum.' : '', f: 'In welcher Portion steckt der neue Stoff?', k: messKnoepfe(4) },
-  5: () => z === 'zeit' ? { h: 'Drei Tage vergehen', bild: () => zerfall(), leg: [1, 2], p: 'Der neue Stoff zerfällt. Das Radium strahlt immer kräftiger.', k: [['Warten …', null]] }
-    : fertig(5) ? { h: 'Dienstag: das echte Radium', bild: () => saeule(), f: 'Wie erwartet: Das echte Radium sammelt sich vor allem in Portion\u00a0I.', k: [['Vergleichen', () => geh(6)]] }
-    : { h: 'Dienstag: das echte Radium', bild: () => leer(5) ? zerfall() : saeule(), leg: leer(5) ? [1] : 0, p: leer(5) ? 'Der neue Stoff ist zerfallen. Das Radium strahlt jetzt kräftig, durch einen Stoff, der aus ihm entsteht.' : '', f: 'In welcher Portion steckt das Radium?', k: messKnoepfe(5) },
-  6: () => teil ? { h: 'Kein Radium, sondern Barium', bild: () => schalen({ art: 'ist', ba: 1 }), leg: [0, 1, 2], p: 'Der neue Stoff verteilt sich so gleichmäßig wie das Barium. Auch in anderen Versuchen lassen sich die beiden nicht trennen.', f: 'Also ist er selbst Barium, aber strahlendes.', k: [['Woher kommt es?', () => geh(7)]] }
-    : { h: 'Vergleiche die Säulen', bild: () => saeule(), f: 'Ist der neue Stoff Radium?', k: [['Ja', () => zeige('Die gelben Säulen fallen steil ab. Die blauen sind ungefähr gleich hoch.'), 'wahl'], ['Nein', () => geh(6, 1), 'wahl']] },
+  1: () => ({ h: 'Berlin, Dezember 1938', bild: beschuss, d: 2.6, p: 'Otto Hahn und Fritz Straßmann haben Uran mit Neutronen beschossen. Dabei ist ein neuer Stoff entstanden, der strahlt. Nach Vorversuchen kann er nur Radium oder Barium sein.', f: 'Welches von beiden ist es?', n: 'Bisher tippten sie auf Radium, denn Bariumatome sind viel leichter als Uranatome.', k: [['Prüfen', () => geh(2)]] }),
+  2: () => ({ h: 'Der Trick: ein direkter Vergleich', bild: trick, d: 3.6, p: 'Sie geben echtes Radium und Barium in dieselbe Flüssigkeit. Atome eines Elements verhalten sich chemisch gleich, egal wie sie strahlen.', f: 'Ist der neue Stoff Radium, muss er dort landen, wo das echte Radium landet.', k: [['Weiter', () => geh(3)]] }),
+  3: () => ({ h: 'Drei Portionen Kristalle', bild: kristalle, d: 5.5, leg: [0, 1, 3], p: 'Nacheinander wachsen drei Portionen Kristalle, jede mit gleich viel Barium. Radium geht vor allem in Portion\u00a0I. Und der neue Stoff?', f: 'Vor allem in\u00a0I? Dann Radium.<br>Überall gleich viel? Dann Barium.', k: [['Strahlung messen', () => geh(4)]] }),
+  4: () => !fertig(4) ? { h: 'Samstag: den neuen Stoff messen', bild: () => saeule(), p: leer(4) ? 'Das Zählrohr misst jetzt fast nur den neuen Stoff. Das echte Radium wird erst später messbar, das zugegebene Barium strahlt nicht.' : '', f: 'Wie viel steckt in jeder Portion?', k: messKnoepfe(4) }
+    : teil ? { h: 'Er gleicht dem Barium', bild: () => saeule(), p: 'Zur Gegenprobe: Steckt das echte Radium in denselben Kristallen wirklich vor allem in Portion\u00a0I? Das lässt sich messen, sobald der neue Stoff zerfallen ist.', k: [['Drei Tage warten', () => geh(5)]] }
+    : { h: 'Samstag: der neue Stoff', bild: () => saeule(), p: 'Kleine Unterschiede sind bei diesem Versuch normal.', f: 'Wem gleicht der neue Stoff?', k: [['Radium', () => zeige('Dann müsste in Portion\u00a0I viel mehr stecken als in Portion\u00a0III.'), 'wahl'], ['Barium', () => geh(4, 1), 'wahl']] },
+  5: () => z === 'zeit' ? { h: 'Drei Tage vergehen', bild: () => zerfall(), leg: [0, 1, 2], p: 'Der neue Stoff zerfällt. Aus dem echten Radium entsteht ein Folgestoff, der kräftig strahlt.', k: [['Warten …', null]] }
+    : fertig(5) ? { h: 'Dienstag: das echte Radium', bild: () => saeule(), f: 'Das echte Radium steckt vor allem in Portion\u00a0I.', n: 'Der neue Stoff war in denselben Kristallen anders verteilt.', k: [['Was heißt das?', () => geh(6)]] }
+    : { h: 'Dienstag: das echte Radium messen', bild: () => saeule(), p: leer(5) ? 'Es sind dieselben Kristalle, nur der neue Stoff ist zerfallen. Jetzt verrät der Folgestoff das echte Radium.' : '', f: 'Wie viel steckt in jeder Portion?', k: messKnoepfe(5) },
+  6: () => ({ h: 'Kein Radium, sondern Barium', bild: () => schalen({ ba: 1, wann: 'So waren sie am Samstag verteilt' }), leg: [0, 1, 2], p: 'Atome eines Elements verhalten sich chemisch gleich. Als Radium müsste der neue Stoff also vor allem in Portion\u00a0I stecken. Er ist aber gleichmäßig verteilt, wie das Barium.', f: 'Also ist er kein Radium, sondern strahlendes Barium.', k: [['Woher kommt es?', () => geh(7)]] }),
   7: () => teil ? { h: 'Der Kern hat sich geteilt', p: `Aus einem Urankern werden zwei kleinere Kerne, zum Beispiel Barium und Krypton. Die Protonen gehen genau auf: 92${NB}=${NB}56${NB}+${NB}36.`, f: 'Das ist die Kernspaltung.', k: [['Mehr dazu', mehr], ['Von vorn', () => neu()]] }
-    : { h: 'Meitner und Frisch erklären es', p: 'Lise Meitner hat mit Hahn geforscht, bis sie vor den Nationalsozialisten fliehen musste. Mit ihrem Neffen Otto Frisch vergleicht sie den Urankern mit einem Wassertropfen.', f: 'Was macht ein Neutron mit dem Kern?', k: [['Neutron abschießen', spalte]] },
+    : { h: 'Meitner und Frisch lösen das Rätsel', p: 'Wie wird aus Uran das viel leichtere Barium? Lise Meitner hat lange mit Hahn geforscht, bis sie vor den Nationalsozialisten fliehen musste. Mit ihrem Neffen Otto Frisch vergleicht sie den Urankern mit einem Wassertropfen.', f: 'Was macht ein Neutron mit dem Kern?', k: [['Neutron abschießen', spalte]] },
 };
-const zerfall = () => { const h = max(0, t - SA), r = 2 ** (-h / P.HWZ); return schalen({ art: 'ist', rest: r, hof: 1 - 2 ** (-h / P.HWZ_AC) }); };
+const zerfall = () => { const h = max(0, t - SA), r = 2 ** (-h / P.HWZ); return schalen({ rest: r, hof: 1 - 2 ** (-h / P.HWZ_AC), ba: .45 }); };
 function zeige(tipp) {                                              // Bedienfeld füllen
   if (z === 'intro') return; seit = performance.now(); const s = SCHRITT[nr](), zaehlt = z === 'zaehl'; if (zaehlt) { s.p = 'Das Zählwerk zählt, wie oft Strahlung das Zählrohr trifft.'; s.f = ''; } $('wo').textContent = `Schritt ${nr} von 7`; $('her').disabled = nr === 1 && !teil || z === 'zeit';
-  $('titel').textContent = s.h; $('text').innerHTML = `${s.p ? `<p>${s.p}</p>` : ''}${tipp ? `<p class="tipp">${tipp}</p>` : ''}${s.f ? `<p class="f">${s.f}</p>` : ''}${s.n && !zaehlt ? `<p>${s.n}</p>` : ''}`; $('leg').innerHTML = s.leg ? legende(...s.leg) : ''; $('bild').hidden = !s.bild;
+  $('titel').textContent = s.h; $('text').innerHTML = `${s.p && !tipp ? `<p>${s.p}</p>` : ''}${tipp ? `<p class="tipp">${tipp}</p>` : ''}${s.f ? `<p class="f">${s.f}</p>` : ''}${s.n && !zaehlt ? `<p>${s.n}</p>` : ''}`; $('leg').innerHTML = s.leg ? legende(...s.leg) : ''; $('bild').hidden = !s.bild;
   if (!s.bild) film = null; else if (s.d && film?.nr === nr) { /* läuft schon */ } else { film = s.d && !tipp ? { nr, u: 0, d: s.d, f: s.bild } : null; $('bild').innerHTML = s.bild(film ? 0 : 1); } $('bild').classList.toggle('noch', !!s.d);
   $('knoepfe').innerHTML = ''; $('knoepfe').className = 'reihe' + (s.k[0][2] ? ' ' + s.k[0][2] : ''); (zaehlt ? [['Zählt …', null]] : s.k).forEach(([n, was, art], i) => { const b = document.createElement('button'); b.textContent = n; b.disabled = !was; if (!i && !art) b.className = 'gold'; if (was) b.onclick = was; $('knoepfe').append(b); });
-  $('tun').scrollTop = 0; $('tun').dataset.s = nr + (teil ? 'b' : ''); klasse(); ziel();
+  $('tun').scrollTop = 0; passe(); klasse(); ziel();
+}
+function passe() {                                                 // Reicht der Platz nicht, wird die Zeichnung kleiner, nicht der Text abgeschnitten
+  const T = $('tun'), v = $('bild').querySelector('svg'); $('bild').style.setProperty('--h', 'none'); if (!v || $('bild').hidden) return; const zuviel = T.scrollHeight - T.clientHeight; if (zuviel > 0) $('bild').style.setProperty('--h', max(46, v.getBoundingClientRect().height - zuviel - 1) + 'px');
 }
 function geh(n, tl = 0) {
   abbruch(); nr = n; teil = tl; tropf = n === 7 ? tl ? 3 : 1 : 0; S.tropf = tropf ? 1 : 0; gezaehlt = false; satz(''); film = null; if (tropf === 1) S.tropfen.ruhe(); if (tropf === 3) S.tropfen.ende();
@@ -72,7 +75,7 @@ function geh(n, tl = 0) {
 function wo() {                                                    // Ort über dem Tropfen; ist dort kein Platz, steht er oben im Bedienfeld
   if (tropf !== 1) return; const D = S.tropfen; satz('Schweden, Weihnachten 1938', 1e9); D.massstab(frei); if ($('satz').getBoundingClientRect().bottom + 8 > D.mitte(frei) - 7.8 / D.fm) { satz(''); $('wo').textContent = `Schritt 7 von 7 · Schweden, Weihnachten 1938`; }
 }
-function zurueck() { if (nr === 7) return teil ? geh(7) : geh(6, 1); if (nr === 6 && teil) return geh(6); if (nr > 1) geh(nr - 1); }
+function zurueck() { if (teil) return geh(nr); if (nr > 1) geh(nr - 1, nr === 5 && fertig(4) ? 1 : 0); }
 function neu() { abbruch(); M[4].fill(null); M[5].fill(null); buch = []; S.zaehler(0); S.stopp(0); S.schreibe([]); geh(1); }
 
 // ---------- Messen ----------
@@ -144,7 +147,7 @@ function mehr() { const k = tafel('<h2>Mehr dazu</h2><div class="wahl"><button>W
 function blatt(html) { const k = tafel(html + '<div class="wahl"><button class="mitte">Zurück</button></div>', '', mehr); k.querySelector('.mitte').onclick = mehr; }
 const ENERGIE = `<h2>Rund 200 Millionen Elektronenvolt</h2><p>Die zwei Kerne sind beide positiv geladen. Sie stoßen sich ab und fliegen auseinander. Im Augenblick der Teilung liegen ihre Mitten schätzungsweise r${NB}=${NB}14,5${NB}fm auseinander:</p><p class="fo">E = ${br('1', '4π · ε<sub>0</sub>')} · ${br('56' + NB + 'e · 36' + NB + 'e', 'r')} ≈ 200${NB}MeV</p><p>Zusammen sind die Teile um rund ein Fünftel einer Protonenmasse leichter als vorher. Das ergibt etwa dasselbe:</p><p class="fo">E = Δm · c² ≈ 200${NB}MeV</p><p>Ein Kohlenstoffatom liefert beim Verbrennen nur 4${NB}eV, rund 50 Millionen Mal weniger.</p>`;
 const DANACH = '<h2>Und danach?</h2><p>Hahn und Straßmann veröffentlichen ihre Entdeckung im Januar 1939, Meitner und Frisch ihre Erklärung im Februar. Otto Frisch prägt dabei das Wort „fission“, auf Deutsch Kernspaltung.</p><p>Den Nobelpreis für Chemie 1944 bekommt Otto Hahn allein. Lise Meitner, Fritz Straßmann und Otto Frisch gehen leer aus.</p>';
-const BELEG = `<h2>Was ist belegt?</h2><ul><li><b>Belegt:</b> der Versuch vom 17.${NB}Dezember 1938 mit drei Portionen Bariumbromid, die Messwerte (neuer Stoff 81, 72, 81, Radium 67,6, 25, 11 Impulse pro Minute), Zählrohr im Bleiblock, Röhrenverstärker, mechanische Zählwerke und zwölf Batterien zu je 90${NB}Volt unter dem Tisch. Der gelbe Stuhl und die Papierrollen neben Telefon und Türklinke gehörten zu den Regeln gegen radioaktiven Schmutz.</li><li><b>Mitgearbeitet haben</b> Irmgard Bohne und Clara Lieber.</li><li><b>Vereinfacht:</b> Bestrahlt, getrennt und gezählt wurde in drei verschiedenen Räumen. Hier siehst du nur den Messraum. Damals zählte man drei Tage lang immer wieder und rechnete die zwei Anteile heraus. Hier genügen zwei Zählungen. Der Computer würfelt sie neu, passend zu den Messwerten von damals und auf denselben Zeitpunkt umgerechnet. In jeder Zahl stecken rund 50 Treffer aus der Umgebung. Die gemalten Punkte zeigen nur die Verteilung. In Wahrheit kommen auf ein Atom des neuen Stoffs Billiarden Bariumatome.</li><li><b>Angenommen:</b> Raum, Möbel, Farben, Form der Geräte, genaue Uhrzeiten und die Nullrate von 5 Impulsen pro Minute (überliefert sind 10 bis 20). Die zwei Personen sind keine Porträts.</li><li><b>Heute weiß man:</b> Der neue Stoff war Barium-139 mit 83${NB}min Halbwertszeit. Damals maß man 86${NB}min. Es entsteht meist auf einem Umweg: Der Kern teilt sich in andere Paare, und eines der Teile wird durch weitere Zerfälle zu Barium.</li></ul>`;
+const BELEG = `<h2>Was ist belegt?</h2><ul><li><b>Belegt:</b> der Versuch vom 17.${NB}Dezember 1938 mit drei Portionen Bariumbromid, dass chemisch nur Radium oder Barium in Frage kamen, die Messwerte (neuer Stoff 81, 72, 81, Radium 67,6, 25, 11 Impulse pro Minute), Zählrohr im Bleiblock, Röhrenverstärker, mechanische Zählwerke und Batterien in Reihe unter dem Tisch (am Tisch im Deutschen Museum sind es zwölf zu je 90${NB}Volt). Der gelbe Stuhl und die Papierrollen neben Telefon und Türklinke gehörten zu den Regeln gegen radioaktiven Schmutz.</li><li><b>Mitgearbeitet haben</b> Irmgard Bohne und Clara Lieber.</li><li><b>Vereinfacht:</b> Bestrahlt, getrennt und gezählt wurde in drei verschiedenen Räumen. Hier siehst du nur den Messraum. Damals zählte man drei Tage lang immer wieder und rechnete die zwei Anteile heraus. Hier genügen zwei Zählungen. Der Computer würfelt sie neu, passend zu den Messwerten von damals und auf denselben Zeitpunkt umgerechnet. In jeder Zahl stecken rund 50 Treffer aus der Umgebung. Die gestrichelten Säulen folgen den Messwerten von damals, die gemalten Punkte zeigen nur die Verteilung. In Wahrheit kommen auf ein Atom des neuen Stoffs Billiarden Bariumatome.</li><li><b>Angenommen:</b> Raum, Möbel, Farben, Form der Geräte, genaue Uhrzeiten und die Nullrate von 5 Impulsen pro Minute (überliefert sind 10 bis 20). Die zwei Personen sind keine Porträts.</li><li><b>Heute weiß man:</b> Der neue Stoff war Barium-139 mit 83${NB}min Halbwertszeit. Damals maß man 86${NB}min. Es entsteht meist auf einem Umweg: Der Kern teilt sich in andere Paare, und eines der Teile wird durch weitere Zerfälle zu Barium.</li></ul>`;
 
 // ---------- Lise Meitner und Otto Frisch: der Kern als Tropfen ----------
 function spalte() { if (tropf !== 1) return; tropf = 2; satz(''); klasse(); ton.start(); S.tropfen.los(); }
@@ -205,7 +208,7 @@ let laut = true;
 function imMuseum(e) {
   const m = e.data; if (e.source !== MUSEUM || !m) return;
   if (m.versuch === 'an') { seit = performance.now(); if (!laut) { laut = true; ton.schalte(true); } platz(); S.sicht = { a: m.a, b: m.b, f: m.f }; S.dreh = { a: 0, b: 0, z: 1 }; S.frei = { ...m.frei }; if (z === 'intro') beginne(); else geh(nr, teil); wach = 8; focus(); }
-  if (m.versuch === 'aus') { zu(); abbruch(); if (nr === 7) teil ? neu() : geh(6, 1); else if (nr === 5 && t < DI) geh(4); if (ton.an) { laut = false; ton.schalte(false); } }      // der Raum bleibt stehen, der Tropfen nicht
+  if (m.versuch === 'aus') { zu(); abbruch(); if (nr === 7) teil ? neu() : geh(6); else if (nr === 5 && t < DI) geh(4, 1); if (ton.an) { laut = false; ton.schalte(false); } }      // der Raum bleibt stehen, der Tropfen nicht
 }
 if (MUSEUM) addEventListener('message', imMuseum);
 
