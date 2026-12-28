@@ -1,7 +1,7 @@
 // Das Auto im Studio (three.js): Hülle aus koerper.js, Bauteile aus teile.js, Glas und Hervorheben aus versuch-stil/glas.js, dazu Kamera, Fahrt und der Weg der Energie.
 import * as T from '../saturn-v/lib/three.module.min.js';
 import { zeichner, leinwand, einpassen, aufsBild, punkt } from './buehne.js';
-import { Glaeser } from './glas.js';
+import { Glaeser, versatz } from './glas.js';
 import { karosserie, MASS as M } from './koerper.js';
 import { bauteile, WASSER } from './teile.js';
 import { Vorgaenge, faltbar, wand } from './vorgang.js';
@@ -47,7 +47,8 @@ export class Szene {
     const streif = this.streif = new T.CanvasTexture(leinwand(256, 256, g => { g.fillStyle = '#fff'; g.fillRect(20, 40, 130, 9); g.fillRect(20, 207, 130, 9); })); streif.wrapS = T.RepeatWrapping; streif.repeat.set(5, 1); streif.anisotropy = 8; this.bahn = new T.Mesh(new T.PlaneGeometry(26, 9).rotateX(-PI / 2), new T.MeshBasicMaterial({ map: streif, alphaMap: rund, transparent: true, opacity: 0, depthWrite: false })); this.bahn.position.y = BODEN + .004; this.bahn.renderOrder = -1; s.add(this.bahn);
     // Leuchtpunkte für die Energie
     this.fluss = {}; for (const n in WEGE) { const w = WEGE[n], k = w.wege.map(q => new T.CatmullRomCurve3(q.map(e => V(...e)), false, 'centripetal')), je = k.map(c => max(7, Math.round(c.getLength() / .17))), g = new T.BufferGeometry(); for (const c of k) c.arcLengthDivisions = 300; g.setAttribute('position', new T.BufferAttribute(new Float32Array(je.reduce((a, c) => a + c) * 3), 3)); const pt = new T.Points(g, new T.PointsMaterial({ map: punkt(), color: w.farbe, size: .34, transparent: true, opacity: 0, depthTest: false, depthWrite: false, blending: n === 'abgas' || n === 'giftig' ? T.NormalBlending : T.AdditiveBlending, toneMapped: false })); pt.renderOrder = 9; pt.frustumCulled = false; auto.add(pt); this.fluss[n] = { k, je, pt, t: 0 }; }
-    this.dreh = { a: 0, b: 0, z: 1 }; this.jetzt = null; this.art = 'benzin'; this.offen = 0; this.zerlegt = false; this.tempo = 0; this.weg = 0; this.sack = 0; this.zeit = 0; this.matt = 0; this.kette = []; this.schatten = 2; this.stelleArt('benzin');
+    this.dreh = { a: 0, b: 0, z: 1, weg: V() };      // weg: mit zwei Fingern verschoben
+    this.jetzt = null; this.art = 'benzin'; this.offen = 0; this.zerlegt = false; this.tempo = 0; this.weg = 0; this.sack = 0; this.zeit = 0; this.matt = 0; this.kette = []; this.schatten = 2; this.stelleArt('benzin');
   }
   stelleArt(a) { this.art = a; for (const n in NUR) for (const t of NUR[n]) this.gruppen[t].traverse(o => { o.visible = n === a; }); this.schatten = 2; this.beweg.zelle.visible = false; }
   // Teil und Umriss, auf den die Kamera schaut
@@ -55,9 +56,18 @@ export class Szene {
     const box = new T.Box3(); if (wahl) { for (const n of this.gl.teile.get(wahl).netze) if (!n.userData.klein) box.expandByObject(n); if (wahl === 'akku') box.max.y = max(box.max.y, BODEN + 1.02 * GR); if (this.crash != null) box.set(...(wahl === 'gurte' || wahl === 'airbags' ? [V(-.45, .25, -.6), V(1.75, 1.45, .6)] : [V(-.6, 0, -.85), V(2.75, 1.5, .85)])), box.min.multiplyScalar(GR), box.max.multiplyScalar(GR), box.translate(V(0, BODEN, 0)); } else { const o = glatt(this.zerlegt ? 1 : 0); box.set(V(-2.56 - .45 * o, .0, -.93 - .75 * o).multiplyScalar(GR), V(2.46 + .40 * o, 1.54 + .95 * o, .93 + .75 * o).multiplyScalar(GR)); box.translate(V(0, BODEN, 0)); } return box;
   }
   blick(wahl, seite, dt, sofort) {
-    const box = this.ziel(wahl), m = box.getCenter(V()), h = box.getSize(V()).multiplyScalar(.5), a = seite.a * G + this.dreh.a, b = klemm(seite.b * G + this.dreh.b, -.02, 1.45), re = V(cos(a), 0, -sin(a)), ob = V(-sin(a) * sin(b), cos(b), -cos(a) * sin(b)), breit = q => 2 * (abs(q.x) * h.x + abs(q.y) * h.y + abs(q.z) * h.z), tief = abs(sin(a) * h.x) + abs(cos(a) * h.z), rand = wahl ? 1.28 : 1.02 + .012 * tief;
+    const box = this.ziel(wahl), m = box.getCenter(V()).add(this.dreh.weg), h = box.getSize(V()).multiplyScalar(.5), a = seite.a * G + this.dreh.a, b = klemm(seite.b * G + this.dreh.b, -.02, 1.45), re = V(cos(a), 0, -sin(a)), ob = V(-sin(a) * sin(b), cos(b), -cos(a) * sin(b)), breit = q => 2 * (abs(q.x) * h.x + abs(q.y) * h.y + abs(q.z) * h.z), tief = abs(sin(a) * h.x) + abs(cos(a) * h.z), rand = wahl ? 1.28 : 1.02 + .012 * tief;
     const z = { m, a, b, w: max(wahl ? 1.7 : 0, breit(re)) * rand / this.dreh.z, h: max(wahl ? 1.15 : 0, breit(ob)) * rand / this.dreh.z }, j = this.jetzt; if (!j || sofort) { this.jetzt = z; return; }
     const k = 1 - exp(-dt * 3.2), f = 1 - exp(-dt * 14), dreht = this.zieht; j.m.lerp(z.m, k); j.w += (z.w - j.w) * (dreht ? f : k); j.h += (z.h - j.h) * (dreht ? f : k); j.a += (z.a - j.a) * (dreht ? f : k); j.b += (z.b - j.b) * (dreht ? f : k);
+  }
+  gerade() { this.dreh.z = 1; this.dreh.weg.set(0, 0, 0); }
+  // Verschieben und Zoomen folgen den Fingern sofort. Der Blickpunkt bleibt am Auto, damit man es nicht verliert
+  schieb(wahl, x, y) {
+    const j = this.jetzt, F = this.F, W = this.dreh.weg, alt = W.clone(), m = this.ziel(wahl).getCenter(V()), weit = einpassen({ w: this.w, h: this.h, frei: F, mitte: V(), breite: j.w, hoehe: j.h, a: j.a, b: j.b }).ort.length();
+    W.add(versatz(this.k, weit, x, y, this.h)).add(m); this.ziel(null).clampPoint(W, W).sub(m); j.m.add(W).sub(alt);
+  }
+  zoome(wahl, f, x, y) {
+    const D = this.dreh, F = this.F, j = this.jetzt, z = klemm(D.z * f, .7, wahl ? 5 : 4), q = z / D.z; D.z = z; j.w /= q; j.h /= q; this.schieb(wahl, (x - F.x - F.w / 2) * (1 - q), (y - F.y - F.h / 2) * (1 - q));
   }
   schritt(dt, z) {
     this.zeit += dt; this.gl.schritt(dt); this.matt += ((z.kette ? 1 : 0) - this.matt) * (1 - exp(-dt * 4));      // Beim Fahren treten nur die Teile hervor, durch die gerade Energie fließt
@@ -76,6 +86,7 @@ export class Szene {
     for (const n in this.fluss) { const f = this.fluss[n], an = z.fluss[n] || 0, m = f.pt.material; m.opacity += (abs(an) * (n === 'abgas' || n === 'giftig' ? .9 : 1) - m.opacity) * (1 - exp(-dt * 5)); f.pt.visible = m.opacity > .01; if (!f.pt.visible) continue; f.t += dt * an * (n === 'dose' || n === 'wechsel' ? 1.5 * cos(this.zeit * 5) : .55); const a = f.pt.geometry.attributes.position; let i = 0; f.k.forEach((c, q) => { const l = c.getLength(), je = f.je[q]; for (let e = 0; e < je; e++) { const u = ((e / je + f.t / l) % 1 + 1) % 1, p = c.getPointAt(u); a.setXYZ(i++, p.x, p.y, p.z); } }); a.needsUpdate = true; m.size = (n === 'heiss' || n === 'kalt' ? .13 : .115) * this.jetzt.w; }
   }
   groesse(w, h, F) {
+    this.F = F;
     const d = min(2, devicePixelRatio || 1); if (this.w !== w || this.h !== h || this.d !== d) { this.w = w; this.h = h; this.d = d; this.r.setPixelRatio(d); this.r.setSize(w, h, false); }
     const j = this.jetzt, e = einpassen({ w, h, frei: F, mitte: j.m, breite: j.w, hoehe: j.h, a: j.a, b: j.b }); this.k.aspect = w / h; this.k.position.copy(e.ort); if (this.k.position.y < BODEN + .3) this.k.position.y = BODEN + .3; this.k.lookAt(j.m); this.k.setViewOffset(w, h, -e.x, -e.y, w, h); this.k.updateProjectionMatrix(); this.k.updateMatrixWorld();
   }
