@@ -3,13 +3,14 @@ import * as T from '../saturn-v/lib/three.module.min.js';
 import { SORTEN, anteil } from './physik.js';
 import { zeichner, bauer, dreher, leinwand, einpassen, aufsBild } from './buehne.js';
 import { Glanz } from './glanz.js';
+import { Lupe4, Erde } from './tiefer.js';
 const { sin, cos, min, max, PI, sqrt, floor, abs, exp } = Math, G = PI / 180, V = (x, y, z) => new T.Vector3(x, y, z), glatt = k => k * k * (3 - 2 * k), klemm = (x, a = 0, b = 1) => max(a, min(b, x)), stueck = (k, a, b) => glatt(klemm((k - a) / (b - a)));
 let saat = 11; const zufall = () => (saat = (saat * 16807) % 2147483647) / 2147483647;
 const std = o => new T.MeshStandardMaterial(o), lack = o => new T.MeshPhysicalMaterial(o), leucht = (f, h = 1) => new T.MeshBasicMaterial({ color: new T.Color(f).multiplyScalar(h) });
 export const FARBE = ['#dbe8ff', '#35d6bd', '#3f95ff', '#a873ff', '#ff6f3c']; const F3 = FARBE.map(f => new T.Color(f)), WEISS = new T.Color('#f2f5fb'), ROHOEL = '#0b0705';
 const TX = .35, TR = .95, BODEN = [6.95, 5.45, 4.05, 2.7, .72], FEED = 1.85;           // Turm: Mitte, Radius, Höhe der Böden je Sorte (Gas verlässt oben den Turm)
 const TANK = i => 5.62 - i * .86, TZ = 1.15, TH = 2.6, TR2 = .33;                     // Tanks: Gas ganz rechts, Schweres neben dem Turm
-const LINSE = 1.75, L1 = V(-3.4, 4.9, 2.2), L2 = V(TX, 3.3, 3.2), L3 = V(3.9, 4.4, 3.0), Q1 = V(-4.4, 1.5, .5), Q2 = V(TX, 2.8, .9), Q3 = V(3.7, 3.0, -1.2);
+const LINSE = 1.75, L1 = V(-3.4, 4.9, 2.2), L2 = V(TX, 3.3, 3.2), L3 = V(3.9, 4.4, 3.0), L4 = V(2.9, 4.4, 3.0), Q4 = V(3.04, 1.2, 1.5), Q1 = V(-4.4, 1.5, .5), Q2 = V(TX, 2.8, .9), Q3 = V(3.7, 3.0, -1.2);
 
 function rund(w, h, d, r = .06, f = min(r, .05)) {                               // Quader mit runden Ecken und Fase
   const a = w / 2 - f, b = h / 2 - f, q = max(.001, r - f), s = new T.Shape(); s.moveTo(-a + q, -b); s.lineTo(a - q, -b); s.quadraticCurveTo(a, -b, a, -b + q); s.lineTo(a, b - q); s.quadraticCurveTo(a, b, a - q, b); s.lineTo(-a + q, b); s.quadraticCurveTo(-a, b, -a, b - q); s.lineTo(-a, -b + q); s.quadraticCurveTo(-a, -b, -a + q, -b);
@@ -39,16 +40,17 @@ class Ketten {
   constructor(o, nc, nh) { const k = new T.SphereGeometry(1, 16, 12), h = new T.SphereGeometry(1, 10, 8); this.c = new T.InstancedMesh(k, lack({ roughness: .24, clearcoat: .8, clearcoatRoughness: .15 }), nc); this.h = new T.InstancedMesh(h, lack({ roughness: .3, clearcoat: .5 }), nh); for (const e of [this.c, this.h]) { e.frustumCulled = false; e.setColorAt(0, WEISS); o.add(e); } this.max = [nc, nh]; }
   beginne() { this.i = this.j = 0; }
   // p: Mitte, r: Richtung in der Bildebene (Bogenmaß), n: Atome, d: Abstand, zapp: Zittern, bieg: Krümmung, dh: Doppelbindung am Anfang (ein H weniger an den ersten zwei)
-  setze({ x, y, z, r = 0, n, d = .1, f, zapp = .1, bieg = .25, ph = 0, t = 0, s = 1, h = true, dh = false, kipp = 0 }) {
+  setze({ x, y, z, r = 0, n, d = .1, f, zapp = .1, bieg = .25, ph = 0, t = 0, s = 1, h = true, dh = false, kipp = 0, oA = false, oE = false }) {
     if (s < .02 || this.i + n > this.max[0] || this.j + 2 * n + 2 > this.max[1]) return; d *= s; const px = [], py = []; let a = r, X = 0, Y = 0, sx = 0, sy = 0;
     for (let i = 0; i < n; i++) { const w = r + bieg * sin(i * .42 + ph + t * .7) + zapp * sin(i * 1.3 + ph * 3 + t * 9) * .55; a = w; px.push(X); py.push(Y); sx += X; sy += Y; X += cos(a) * d; Y += sin(a) * d; } sx /= n; sy /= n;
     for (let i = 0; i < n; i++) {
       const e = min(i + 1, n - 1), v = max(i - 1, 0), ux = px[e] - px[v], uy = py[e] - py[v], l = Math.hypot(ux, uy) || 1; A.set(ux / l, uy / l, 0); B.set(-uy / l, ux / l, 0).multiplyScalar(cos(kipp)); B.z = sin(kipp); C.crossVectors(A, B); const zz = (i % 2 ? 1 : -1), b = zapp * d * .16; P.set(x + px[i] - sx, y + py[i] - sy, z).addScaledVector(B, zz * d * .3).add(O.set(sin(t * 23 + i * 2.1 + ph) * b, sin(t * 27 + i * 3.7 + ph) * b, sin(t * 25 + i * 1.3) * b));
       const q = d * .86; M.makeScale(q, q, q).setPosition(P); this.c.setMatrixAt(this.i, M); this.c.setColorAt(this.i++, f); if (!h) continue;
       const kl = d * .5, H = (a, b, c) => { M.makeScale(kl, kl, kl).setPosition(P.x + A.x * a + B.x * b + C.x * c, P.y + A.y * a + B.y * b + C.y * c, P.z + A.z * a + B.z * b + C.z * c); this.h.setMatrixAt(this.j, M); this.h.setColorAt(this.j++, WEISS); };
-      if (!(dh && i === 1)) H(0, zz * d * .62, d * .8); H(0, zz * d * .62, -d * .8); if (i === n - 1) H(d * .95, 0, 0); if (i === 0 && !dh) H(-d * .95, 0, 0);
+      if (!(dh && i === 1)) H(0, zz * d * .62, d * .8); H(0, zz * d * .62, -d * .8); if (i === n - 1 && !oE) H(d * .95, 0, 0); if (i === 0 && !dh && !oA) H(-d * .95, 0, 0);
     }
   }
+  kugel(x, y, z, r, f) { if (r < .001 || this.i >= this.max[0]) return; M.makeScale(r, r, r).setPosition(x, y, z); this.c.setMatrixAt(this.i, M); this.c.setColorAt(this.i++, f); }
   ende() { this.c.count = this.i; this.h.count = this.j; for (const e of [this.c, this.h]) { e.instanceMatrix.needsUpdate = true; e.instanceColor.needsUpdate = true; } }
 }
 const VSP = 'attribute float gr;attribute vec4 fa;varying vec4 f;uniform float s;void main(){f=fa;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=min(gr*s/-p.z,400.);gl_Position=projectionMatrix*p;}', FSP = 'varying vec4 f;void main(){float r=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.0,r);gl_FragColor=vec4(f.rgb,f.a*a*a);}';
@@ -67,14 +69,14 @@ function spiegelung(r, szene) {                                                 
 
 export class Szene {
   constructor(cv) {
-    const r = this.r = zeichner(cv); r.toneMapping = T.NoToneMapping; r.shadowMap.autoUpdate = false; this.nach = new Glanz(r); const s = this.s = new T.Scene(); this.k = new T.PerspectiveCamera(30, 1, .3, 160); this.dreh = { a: 0, b: 0 }; this.dichte = 2; this.zeit = 0; this.bilder = 0; this.m = bauer(s);
-    spiegelung(r, s); s.environmentIntensity = .85; const bg = s.background = new T.CanvasTexture(leinwand(256, 256, (g, w) => { const v = g.createRadialGradient(w * .5, w * .42, 0, w * .5, w * .42, w * .75); v.addColorStop(0, '#3d5f92'); v.addColorStop(.45, '#1d3157'); v.addColorStop(1, '#090e1c'); g.fillStyle = v; g.fillRect(0, 0, w, w); })); bg.colorSpace = T.SRGBColorSpace;
-    const l = new T.SpotLight('#fff4e6', 1500, 70, 27 * G, .8, 2); l.position.set(9, 17, 13); l.target.position.set(0, 2, 0); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.camera.near = 8; l.shadow.camera.far = 42; l.shadow.bias = -.0005; l.shadow.normalBias = .03; l.shadow.radius = 5; const b = new T.DirectionalLight('#7fb0ff', 1.2); b.position.set(-7, 7, -10); s.add(l, l.target, b, new T.HemisphereLight('#bcd2f7', '#1c2636', .4));
+    const r = this.r = zeichner(cv); r.toneMapping = T.NoToneMapping; r.shadowMap.autoUpdate = false; this.nach = new Glanz(r); const haupt = this.s = new T.Scene(), s = this.h = new T.Group(); haupt.add(s); this.saftMat = saft; this.k = new T.PerspectiveCamera(30, 1, .3, 160); this.dreh = { a: 0, b: 0 }; this.dichte = 2; this.zeit = 0; this.bilder = 0; this.m = bauer(s);
+    spiegelung(r, haupt); haupt.environmentIntensity = .85; const bg = haupt.background = new T.CanvasTexture(leinwand(256, 256, (g, w) => { const v = g.createRadialGradient(w * .5, w * .42, 0, w * .5, w * .42, w * .75); v.addColorStop(0, '#3d5f92'); v.addColorStop(.45, '#1d3157'); v.addColorStop(1, '#090e1c'); g.fillStyle = v; g.fillRect(0, 0, w, w); })); bg.colorSpace = T.SRGBColorSpace;
+    const l = new T.SpotLight('#fff4e6', 1500, 70, 27 * G, .8, 2); l.position.set(9, 17, 13); l.target.position.set(0, 2, 0); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.camera.near = 8; l.shadow.camera.far = 42; l.shadow.bias = -.0005; l.shadow.normalBias = .03; l.shadow.radius = 5; const b = new T.DirectionalLight('#7fb0ff', 1.2); b.position.set(-7, 7, -10); haupt.add(l, l.target, b, new T.HemisphereLight('#bcd2f7', '#1c2636', .4));
     this.glut = new T.PointLight('#ff8a35', 0, 7, 1.8); this.glut.position.set(-2.25, 1.0, .3); s.add(this.glut);
-    cv.addEventListener('webglcontextlost', () => { cv.style.visibility = 'hidden'; }); cv.addEventListener('webglcontextrestored', () => { spiegelung(r, s); this.nach.w = 0; this.gw = 0; cv.style.visibility = ''; setTimeout(() => dispatchEvent(new Event('resize'))); });
+    cv.addEventListener('webglcontextlost', () => { cv.style.visibility = 'hidden'; }); cv.addEventListener('webglcontextrestored', () => { spiegelung(r, haupt); this.nach.w = 0; this.gw = 0; cv.style.visibility = ''; setTimeout(() => dispatchEvent(new Event('resize'))); });
     this.st = { stahl: std({ color: '#cbd2dc', metalness: 1, roughness: .27 }), matt: std({ color: '#9aa4b2', metalness: 1, roughness: .42 }), dunkel: lack({ color: '#1c222c', roughness: .4, metalness: .6, clearcoat: .5, clearcoatRoughness: .3 }), hell: lack({ color: '#c6ced8', roughness: .34, metalness: .15, clearcoat: .6, clearcoatRoughness: .25 }), glas: lack({ color: '#e6f2ff', roughness: .03, transparent: true, opacity: .13, envMapIntensity: 1.5, depthWrite: false }) };
     this.fl = []; this.saefte = []; this.baueGrund(); this.baueRohoel(); this.baueOfen(); this.baueTurm(); this.baueTanks(); this.baueCracker(); this.baueLinsen();
-    this.ketten = new Ketten(s, 1700, 2600); this.feuer = new Schwarm(420, true, s); this.dunst = new Schwarm(260, false, s); this.bereite();
+    this.ketten = new Ketten(s, 1700, 2600); this.feuer = new Schwarm(420, true, s); this.dunst = new Schwarm(260, false, s); this.li.push(this.linse(L4, Q4)); this.lupe4 = new Lupe4(this, this.li[3]); this.erde = new Erde(this); this.bereite();
   }
   baueGrund() {
     const { m, st } = this; m(rund(12.7, .5, 5.6, .14), std({ color: '#161b25', roughness: .34, metalness: .75 }), .55, -.26, -.2); const e = m(rund(12.74, .035, 5.64, .015), leucht('#8fc2ff', 1.6), .55, -.12, -.2); e.castShadow = false;
@@ -102,7 +104,7 @@ export class Szene {
     this.schlange = this.rohr(p.filter((q, i) => !i || V(...q).distanceTo(V(...p[i - 1])) > .02), .095, '#1d120a', '#8a3a14', 0, 0, .14); this.schlange.u.voll.value = 1;
     for (const a of [-.42, 0, .42]) m(dreher([[.05, 0], [.12, .02], [.13, .12], [.1, .16], [.05, .16]], 32), st.stahl, x + a, .24, .2);
     // Koks, der sich bei zu großer Hitze festsetzt
-    const c = this.schlange.c, n = 260, k = this.koks = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), std({ color: '#070606', roughness: .95 }), n); this.kp = Array.from({ length: n }, () => { const q = c.getPointAt(.12 + zufall() * .6), w = zufall() * 6.28; return [q.x + cos(w) * .02, q.y + sin(w) * .1, q.z + cos(w) * .1, .03 + zufall() * .045]; }); k.frustumCulled = false; k.visible = false; this.s.add(k);
+    const c = this.schlange.c, n = 260, k = this.koks = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), std({ color: '#070606', roughness: .95 }), n); this.kp = Array.from({ length: n }, () => { const q = c.getPointAt(.12 + zufall() * .6), w = zufall() * 6.28; return [q.x + cos(w) * .02, q.y + sin(w) * .1, q.z + cos(w) * .1, .03 + zufall() * .045]; }); k.frustumCulled = false; k.visible = false; this.h.add(k);
   }
   baueTurm() {
     const { m, st } = this, H = 6.9, y0 = .3; this.warm = new T.CanvasTexture(leinwand(4, 256, (g, w, h) => { const v = g.createLinearGradient(0, 0, 0, h); for (const [k, f] of [[0, '#2f7fe8'], [.3, '#58a9d8'], [.52, '#e0a050'], [.78, '#ff6a22'], [1, '#ff3a12']]) v.addColorStop(k, f); g.fillStyle = v; g.fillRect(0, 0, w, h); })); this.warm.colorSpace = T.SRGBColorSpace;
@@ -133,7 +135,7 @@ export class Szene {
     this.speise = this.rohr([[TANK(4), .5, TZ - TR2], [TANK(4), .5, -.5], [2.55, .5, z], [2.55, 1.5, z], [2.82, 1.5, z]], .075, '#7a2a14');
   }
   linse(ort, quelle) {                                                              // runde Lupe: Stahlring, dunkle Scheibe, zarter Lichtkegel von der Stelle, die sie vergrößert
-    const g = new T.Group(), { st } = this; this.s.add(g); const s = this.m(new T.CircleGeometry(LINSE, 96), new T.ShaderMaterial({ vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform vec3 a,b;void main(){float r=length(u-.5)*2.;vec3 c=mix(a,b,smoothstep(0.,1.,r));gl_FragColor=vec4(c,1.);}', uniforms: { a: { value: new T.Color('#1d3158') }, b: { value: new T.Color('#070d1c') } } }), 0, 0, -.55, g); s.castShadow = false; s.receiveShadow = false;
+    const g = new T.Group(), { st } = this; this.h.add(g); const s = this.m(new T.CircleGeometry(LINSE, 96), new T.ShaderMaterial({ vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform vec3 a,b;void main(){float r=length(u-.5)*2.;vec3 c=mix(a,b,smoothstep(0.,1.,r));gl_FragColor=vec4(c,1.);}', uniforms: { a: { value: new T.Color('#1d3158') }, b: { value: new T.Color('#070d1c') } } }), 0, 0, -.55, g); s.castShadow = false; s.receiveShadow = false;
     this.m(new T.TorusGeometry(LINSE + .05, .075, 24, 128), st.stahl, 0, 0, -.5, g); this.m(new T.TorusGeometry(LINSE + .05, .11, 16, 128), st.dunkel, 0, 0, -.6, g); return { g, s, ort, quelle, k: 0 };
   }
   baueLinsen() {
@@ -157,8 +159,9 @@ export class Szene {
     this.steig = Array.from({ length: 11 }, (_, j) => ({ k: j / 11, i: [1, 3, 2, 3, 1, 3][j % 6], g: j % 2, l: j % 4 < 2 ? 1 : -1, ph: j * 1.7, z: ((j * 7) % 5 - 2) * .1 })); this.liegt = Array.from({ length: 6 }, (_, j) => ({ x: zufall(), y: zufall(), z: zufall(), ph: j }));
     this.perlen = Array.from({ length: 44 }, () => ({ k: zufall(), g: floor(zufall() * 2), a: zufall() * 6.28, r: .5 + zufall() }));
   }
+  zeige(tief) { this.tief = tief; this.h.visible = !tief; this.erde.g.visible = tief; this.bilder = 0; }
   stell(z, dt) {
-    this.zeit += dt; const t = this.zeit, K = this.ketten, hitze = klemm((z.ofen - 20) / 350), px = this.r.domElement.height / 2 / Math.tan(15 * G); K.beginne();
+    this.zeit += dt; if (this.tief) return this.erde.stell(z, this.zeit, dt); const t = this.zeit, K = this.ketten, hitze = klemm((z.ofen - 20) / 350), px = this.r.domElement.height / 2 / Math.tan(15 * G); K.beginne();
     for (const q of this.saefte) q.mat.userData.zeit.value = t; this.bad.mat.userData.zeit.value = t; for (const f of this.fl) f.u.weg.value += dt * f.v * (f.lauf ?? 1);
     // Ofen: Flammen, Glut, heißes Rohr
     const heiz = z.heiz * (.12 + .88 * hitze); this.glut.intensity = 26 * heiz * (1 + .12 * sin(t * 17) + .08 * sin(t * 29)); this.innen.emissiveIntensity = .5 * heiz; this.fz = (this.fz || 0) + dt * 130 * heiz; while (this.fz > 1) { this.fz--; const a = floor(zufall() * 3) - 1; this.feuer.neu(-2.25 + a * .42 + (zufall() - .5) * .16, .4, .2 + (zufall() - .5) * .16, (zufall() - .5) * .25, 1.1 + zufall() * 1.6 * heiz, (zufall() - .5) * .25, .35 + zufall() * .35, .5, .16, FLAMME); }
@@ -169,14 +172,14 @@ export class Szene {
       q.k += dt * q.v * (q.i === 4 ? .2 : .13) * (q.dampf ? 1 : 1.3); if (q.k >= 1 || q.dampf === undefined) { q.k = q.dampf === undefined ? q.k : 0; q.dampf = q.i < 4 && q.sied <= z.ofen; q.a = zufall() * 6.28; q.q = zufall(); } if (an < .02) return;
       const n = SORTEN[q.i].c, ein = stueck(q.k, 0, .14), ziel = q.dampf ? BODEN[q.i] + (q.i ? .2 : .2) : .55, w = q.dampf ? stueck(q.k, .08, .86) : stueck(q.k, .06, .5) ** 1.4, r = (.12 + .5 * sqrt(q.q)) * (q.dampf ? 1 : .8), dreh = q.a + t * .5 * (q.q - .5); let x = TX - TR + (TR + r * cos(dreh)) * ein, y = FEED + (ziel - FEED) * w, zz = r * sin(dreh) * ein * .8 + .1; const nass = q.dampf && q.i ? stueck(q.k, .84, .9) : 0, s = an * min(1, q.k * 12) * min(1, (1 - q.k) * 9); y += .05 * sin(t * 3 + q.ph) * (1 - nass);
       K.setze({ x, y: y - nass * .06, z: zz, r: q.dampf ? (1.1 + sin(t * .8 + q.ph) * .5) * (1 - nass) : .15 + sin(q.ph) * .3, n, d: .042, f: F3[q.i], zapp: q.dampf ? .5 * (1 - nass) + .12 : .12, bieg: .32, ph: q.ph, t, s, h: false }); });
-    const da = z.heiz * an, l = .05; for (let i = 1; i < 5; i++) { const f = this.pfuetze[i], w = (i === 4 ? .75 : .3 * min(1, .3 + anteil(i, z.ofen)) * (anteil(i, z.ofen) > .04 ? 1 : 0)) * da; f.stell(f.h + (w - f.h) * (1 - exp(-dt * .9))); }
+    const da = z.heiz * an; for (let i = 1; i < 5; i++) { const f = this.pfuetze[i], w = (i === 4 ? .75 : .3 * min(1, .3 + anteil(i, z.ofen)) * (anteil(i, z.ofen) > .04 ? 1 : 0)) * da; f.stell(f.h + (w - f.h) * (1 - exp(-dt * .9))); }
     if (an > .3 && zufall() < dt * 40 * hitze) { const w = zufall() * 6.28, r = sqrt(zufall()) * .6; this.dunst.neu(TX + cos(w) * r, FEED + zufall() * 4.4 * hitze, sin(w) * r, 0, .5 + zufall() * .4, 0, 1.8, .3, .9, DAMPF); }
     // Abfluss und Tanks
-    z.tanks.forEach((soll, i) => { const f = this.tank[i], a = this.ab[i], ziel = min(1, soll / 50) * TH * z.hahn, da = stueck(z.hahn, .0, .06); a.u.voll.value = klemm(z.offen * 1.02); a.i.visible = z.offen > .01 && soll > .3; const vor = z.offen > .95 ? 1 - exp(-dt * 1.4) : 0; const d = (ziel - f.h) * vor; f.stell(f.h + (z.offen > .01 ? d : -f.h)); const s = this.strahl[i], h = TH - f.h; s.e.visible = i > 0 && i < 4 && z.offen > .95 && soll > .3 && h > .05; s.e.scale.set(1, h, 1); s.u.weg.value += dt * 2.6; f.mat.userData.welle.value = .007 + .02 * min(1, abs(d) / dt * .5); void da; });
+    z.tanks.forEach((soll, i) => { const f = this.tank[i], a = this.ab[i], ziel = min(1, soll / 50) * TH * z.hahn; a.u.voll.value = klemm(z.offen * 1.02); a.i.visible = z.offen > .01 && soll > .3; const vor = z.offen > .95 ? 1 - exp(-dt * 1.4) : 0; const d = (ziel - f.h) * vor; f.stell(f.h + (z.offen > .01 ? d : -f.h)); const s = this.strahl[i], h = TH - f.h; s.e.visible = i > 0 && i < 4 && z.offen > .95 && soll > .3 && h > .05; s.e.scale.set(1, h, 1); s.u.weg.value += dt * 2.6; f.mat.userData.welle.value = .007 + .02 * min(1, abs(d) / dt * .5); });
     this.ring.visible = z.ring > .02; this.ring.scale.setScalar(1 + .35 * (1 - z.ring) + .03 * sin(t * 4)); this.guck.material.color.set('#ff7a2a').multiplyScalar(.15 + 3 * z.crack * (1 + .15 * sin(t * 9))); for (const f of [...this.kreis, this.speise]) { f.u.voll.value = z.crack; f.i.visible = z.crack > .01; }
     // Lupen
-    [z.l1, z.l2, z.l3].forEach((k, i) => { const l = this.li[i], q = glatt(k); l.k = q; l.g.visible = q > .01; l.g.scale.setScalar(max(.001, q)); l.g.position.lerpVectors(l.quelle, l.ort, q); });
-    if (z.l1 > .01) this.maleGemisch(z, t, dt); if (z.l2 > .01) this.maleBoden(z, t, dt); if (z.l3 > .01) this.maleBruch(z, t); K.ende(); this.feuer.stell(dt, px); this.dunst.stell(dt, px);
+    [z.l1, z.l2, z.l3, z.l4].forEach((k, i) => { const l = this.li[i], q = glatt(k); l.k = q; l.g.visible = q > .01; l.g.scale.setScalar(max(.001, q)); l.g.position.lerpVectors(l.quelle, l.ort, q); });
+    if (z.l1 > .01) this.maleGemisch(z, t, dt); if (z.l2 > .01) this.maleBoden(z, t, dt); if (z.l3 > .01) this.maleBruch(z, t); if (z.l4 > .01) this.lupe4.male(z, t); K.ende(); this.feuer.stell(dt, px); this.dunst.stell(dt, px);
   }
   maleGemisch(z, t, dt) {                                                           // erst alles durcheinander, dann Paare: Die obere Kette löst sich, sobald ihr Siedepunkt erreicht ist
     const { g, k } = this.li[0], o = z.ordne, hitze = klemm((z.probe - 20) / 350) * o, H = this.haft; let h = 0; const O_ = g.position;
@@ -205,13 +208,13 @@ export class Szene {
     for (const q of this.perlen) { q.k += dt * (.7 + q.r * .3); if (q.k > 1) { q.k = 0; q.a = zufall() * 6.28; } const gx = q.g ? .5 : -.75; blase(gx + cos(q.a) * (.47 + .1 * q.k) + .03 * sin(t * 9 + q.a * 3), -.38 + .56 * q.k ** 1.2, sin(q.a) * .42, .045 * q.r * min(1, q.k * 5) * (.6 + q.k * .6)); } B_.count = b; B_.instanceMatrix.needsUpdate = true;
   }
   maleBruch(z, t) {                                                                 // b1, b2: 0 ganz, ab .55 gebrochen. weg: Stücke fliegen davon, neu: nächste Kette kommt
-    const { g, k } = this.li[2], p = g.position, { b1, b2 } = z, d = .1, zug = b => stueck(b, .05, .5) * (1 - stueck(b, .55, .62)), a1 = stueck(b1, .55, 1), a2 = stueck(b2, .55, 1), y0 = .2 + z.neu * .0, kx = -2.6 * (1 - glatt(z.neu)), zapp = .75 + .5 * max(zug(b1), zug(b2)), f = z.weg;
+    const { g, k } = this.li[2], p = g.position, { b1, b2 } = z, d = .1, zug = b => stueck(b, .05, .5) * (1 - stueck(b, .55, .62)), a1 = stueck(b1, .55, 1), a2 = stueck(b2, .55, 1), y0 = .2, kx = -2.6 * (1 - glatt(z.neu)), zapp = .75 + .5 * max(zug(b1), zug(b2)), f = z.weg;
     const S = (x, y, n, i, r, dh, w = 0) => { const l = Math.hypot(x, y), s = klemm((2.0 - l) * 3) * k * (1 - w); this.ketten.setze({ x: p.x + x * k, y: p.y + y * k, z: p.z + .12 * k, r, n, d, f: F3[i], zapp, bieg: .1 + .12 * a1, ph: n + r, t, s, dh }); }; const senk = -.12 * max(zug(b1), 0), w = 1.7 * f * f;
     if (b1 < .55) S(kx, y0 + senk, 24, 4, .03 * sin(t), false); else { S(-.82 - .12 * a1, y0 + .42 * a1 + w, 8, 1, .5 * a1, false, stueck(f, .8, 1)); if (b2 < .55) S(.4 + .1 * a1, y0 - .02 - .1 * zug(b2), 16, 3, -.04 * a1, true); else { S(.1 - .1 * a2, y0 + .1 * a2 + w * .9, 8, 1, .25 * a2, true, stueck(f, .8, 1)); S(.9 + .1 * a2, y0 + .5 * a2 + w * .8, 8, 1, -.5 * a2, true, stueck(f, .8, 1)); } }
     const g1 = zug(b1), g2 = zug(b2), l = max(g1, g2); this.bruch.visible = l > .02; this.bruch.position.set(g1 > g2 ? -.4 : .5, y0 + .02 - .1 * l, .2); this.bruch.scale.setScalar(.05 + .07 * l * (1 + .3 * sin(t * 40))); this.koernerM.emissiveIntensity = .16 + .3 * l; this.koerner.forEach((e, i) => { e.position.y = e.userData.y + .02 * sin(t * 1.3 + i * 2) + (i < 2 ? .16 * (i ? g2 : g1) : 0); e.position.x = e.userData.x + (i === 0 ? .38 * g1 : i === 1 ? .08 * g2 : 0); e.rotation.set(t * .05 + i, t * .08 + i * 2, 0); });
   }
   sicht(n, w, h, F) {                                                              // Mitte, Breite, Höhe, Winkel, Unschärfe
-    const quer = F.w / F.h > 1.15, L = (p, k = 3.85) => [p.x, p.y, p.z, k, k, 0, 4, .5], S = { ganz: [.5, 3.9, 0, quer ? 13.2 : 12.6, 9, -8, 11, .05], l1: L(L1), l2: L(L2), l3: L(L3), ofen: [-.9, 3.95, 0, 5.2, 8.3, -6, 6, .1], turm: [TX + .1, 3.95, 0, 3.3, 8.2, 0, 4, .1], tanks: [3.85, 2.05, TZ, 5.1, 4.6, 3, 9, .12], alles: [1.9, 3.95, 0, 10.2, 9, -4, 8, .05] }[n], [x, y, z, b, hh, a, c, u] = S, m = V(x, y, z), e = einpassen({ w, h, frei: F, mitte: m, breite: b, hoehe: hh, a: a * G + this.dreh.a, b: klemm(c * G + this.dreh.b, .02, 1.3) });
+    const quer = F.w / F.h > 1.15, L = (p, k = 3.85) => [p.x, p.y, p.z, k, k, 0, 4, .5], S = { ganz: [.5, 3.9, 0, quer ? 13.2 : 12.6, 9, -8, 11, .05], l1: L(L1), l2: L(L2), l3: L(L3), l4: L(L4), erde: [0, 3.55, 0, 6.1, 7.4, -10, 6, .05], bohr: [0, 4.4, 0, 6.1, 9.4, -10, 6, .05], ofen: [-.9, 3.95, 0, 5.2, 8.3, -6, 6, .1], turm: [TX + .1, 3.95, 0, 3.3, 8.2, 0, 4, .1], tanks: [3.85, 2.05, TZ, 5.1, 4.6, 3, 9, .12], alles: [1.9, 3.95, 0, 10.2, 9, -4, 8, .05] }[n], [x, y, z, b, hh, a, c, u] = S, m = V(x, y, z), e = einpassen({ w, h, frei: F, mitte: m, breite: b, hoehe: hh, a: a * G + this.dreh.a, b: klemm(c * G + this.dreh.b, .02, 1.3) });
     return { ...e, ziel: m, u };
   }
   groesse(w, h) { const d = min(devicePixelRatio || 1, this.dichte); if (this.gw === w && this.gh === h && this.gd === d) return; this.gw = w; this.gh = h; this.gd = d; this.r.setPixelRatio(d); this.r.setSize(w, h, false); this.nach.groesse(floor(w * d), floor(h * d)); }
