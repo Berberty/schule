@@ -1,4 +1,4 @@
-// Nur Rechnung, ohne Grafik: Kerne im Magnetfeld, Form und Gewebe des Testkopfs, Schichtwahl, Bild aus Messungen, Abklingen. Alles selbst gerechnet, keine Aufnahme eines Menschen.
+// Nur Rechnung, ohne Grafik: Kerne im Magnetfeld, Form des Testkopfs, Schichtwahl, Bild aus Messungen, Abklingen. Alles selbst gerechnet, keine Aufnahme eines Menschen.
 const { sin, cos, abs, max, min, sqrt, hypot, PI, exp, floor, round } = Math, TAU = 2 * PI;
 export const B0 = 1.5, GAMMA = 42.577, F0 = GAMMA * B0;                          // Tesla, MHz je Tesla, MHz
 export const G = .020, KOPF = .225;                                              // Feldanstieg Tesla je Meter, Kopfhöhe in Metern
@@ -43,50 +43,17 @@ export function haut(h, w) {
 }
 
 // ---------- Gewebe: Wassergehalt (Anteil) und Abklingzeit T2 bei 1,5 T in Millisekunden ----------
-export const GEWEBE = { wasser: { pd: 1, t2: 791 }, grau: { pd: .82, t2: 95 }, weiss: { pd: .64, t2: 72 }, fett: { pd: .9, t2: 58 } };
-export const NAMEN = ['wasser', 'grau', 'weiss', 'fett'], N = 256, WEIT = 1.02;    // Bildpunkte, Bildbreite in Kopfhöhen
-// Feine Abstände: jeder Punkt einer Linie trägt sich in seine Umgebung ein. So bleiben auch Spalten unter einer Bildpunktbreite glatt.
-class Feld {
-  constructor() { this.d = new Float32Array(N * N).fill(99); }
-  punkt(x, y, r, weit) { const a = (x + WEIT / 2) / PX, b = (WEIT / 2 + TIEFER - y) / PX, { d } = this; r /= PX; const R = weit + r; for (let j = max(0, floor(b - R)); j <= min(N - 1, b + R); j++) for (let i = max(0, floor(a - R)); i <= min(N - 1, a + R); i++) { const e = hypot(i + .5 - a, j + .5 - b) - r, p = j * N + i; if (e < d[p]) d[p] = e; } }
-}
-const PX = WEIT / N, TIEFER = .03, X = i => (i + .5) * PX - WEIT / 2, Y = j => WEIT / 2 + TIEFER - (j + .5) * PX, um = (a, b) => max(0, min(1, a - b + .5)), oval = (x, y, a, b) => (1 - hypot(x / a, y / b)) * min(a, b);
-const lager = new Map(); export const stufe = h => round(h / .015) * .015;
-export function schicht(h0) {                                                    // Anteile der Gewebe je Bildpunkt. Oben im Bild ist vorn.
-  const h = stufe(h0); if (lager.has(h)) return lager.get(h);
-  const innen = new Uint8Array(N * N), w = Object.fromEntries(NAMEN.map(n => [n, new Float32Array(N * N)])), rand = new Feld(), [V, H, B] = umriss(h), M = 720, p = []; for (let i = 0; i < M; i++) p.push(haut(h, i / M * TAU));
-  for (let i = 0; i < M; i++) { const [a, b] = p[i], [c, d] = p[(i + 1) % M], n = Math.ceil(hypot(c - a, d - b) / PX); for (let k = 0; k < n; k++) rand.punkt(a + (c - a) * k / n, b + (d - b) * k / n, 0, 24); }
-  for (let j = 0; j < N; j++) { const y = Y(j), s = []; for (let i = 0; i < M; i++) { const [a, b] = p[i], [c, d] = p[(i + 1) % M]; if (b > y !== d > y) s.push(a + (y - b) / (d - b) * (c - a)); } s.sort((a, b) => a - b); for (let i = 0; i < N; i++) { const x = X(i); let n = 0; for (const q of s) if (q < x) n++; innen[j * N + i] = n % 2; } }
-  const ks = min(1, sqrt(max(0, 1 - h)) * 2.2), haut_ = .021 / PX, kn = haut_ + .027 / PX, unten = weich(.57, .5, h), wachs = 1 + 2.4 * weich(.505, .57, h);      // Fett unter der Haut, dann Knochen (fast ohne Signal), dann Hirn
-  // Unten zerfällt das Hirn in Schläfenlappen, Hirnstamm und Kleinhirn, nach oben wachsen sie zusammen
-  const hirnRand = (x, y, t) => { const a = t * PX - .048; return wachs > 3.3 ? a : min(a, max(oval(abs(x) - .165, y - .055, .115 * wachs, .165 * wachs), oval(x, y + .245, .235 * wachs, .155 * wachs), oval(x, y + .045, .062 * wachs, .062 * wachs))); };
-  const furche = new Feld(); let z = 5; const q = () => (z = z * 16807 % 2147483647) / 2147483647, n = 54, C = 7;
-  for (let i = 0; i < n; i++) {                                                  // Furchen: gewundene Spalten vom Rand nach innen, die sich mit der Höhe langsam verschieben
-    const e = q(), l = q(), k = q(), a = (i + .7 * e) / n * TAU + .14 * sin(h * 9 + e * 9), c = cos(a), s = sin(a), rr = .05, R = [(B - rr) * s, (c > 0 ? V - rr : -H - rr) * c], lang = (i % 3 ? .05 + .05 * l : .1 + .06 * l) * ks; let [x, y] = R, r = Math.atan2(-R[1], -R[0]) + .7 * (k - .5);
-    if (y < -.1 && unten > .5 || unten > .7 && y > .19) continue; for (let t = 0; t < lang; t += PX * .7) { r += PX * 11 * sin(t * 62 + e * 20 + h * 7) * (1 + l); x += cos(r) * PX * .7; y += sin(r) * PX * .7; furche.punkt(x, y, .0028 * (1.3 - .9 * t / lang), C); }
-    if (i % 3 === 0) for (const v of [1, -1]) { let r2 = r + v * 1.1, x2 = x, y2 = y; for (let t = 0; t < .034 * ks; t += PX * .7) { r2 += v * PX * 5; x2 += cos(r2) * PX * .7; y2 += sin(r2) * PX * .7; furche.punkt(x2, y2, .0012, C); } }
-  }
-  const kammer = weich(.545, .6, h) * weich(.8, .73, h), balken = weich(.53, .58, h) * weich(.86, .8, h);      // Hirnkammern und Balken nur in mittlerer Höhe
-  if (unten < .5) for (let y = H + .04; y < V - .04; y += PX * .7) if (abs(y + .02) > .19 * balken) furche.punkt(.004 * sin(y * 40 + h * 8), y, .0026, C);      // Spalt zwischen den Hälften
-  for (const v of [1, -1]) { if (h > .5 && h < .7) for (let t = 0; t < .15; t += PX * .7) furche.punkt(v * (B - .05 - t * .82), .07 - t * .2 + .018 * sin(t * 40), .0035, C);      // seitliche Furche
-    if (kammer > .02) for (let t = -1; t <= 1; t += .015) { const y = .015 + t * .145, b = t > 0 ? .02 + .05 * t * t : .022 + .085 * t * t; furche.punkt(v * b, y, .001 + .0135 * kammer * (.5 + .5 * cos(t * 2.2 + (t > 0 ? -.6 : .9))) * (1 - .25 * abs(t)), 2); } }
-  if (kammer > .5 && h < .66) for (let y = -.06; y < .03; y += PX * .7) furche.punkt(0, y, .003, 2);
-  const rinde = .0155 / PX;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const p = j * N + i, x = X(i), y = Y(j), t = innen[p] ? rand.d[p] : -rand.d[p]; if (t < -1) continue; const da = um(t, 0), fett = da * um(haut_ * (1 + .25 * sin(i * .13) * sin(j * .11)), t), r = hirnRand(x, y, t) / PX, hirn = um(r, 0) * da; let auge = 0, polster = 0;
-    if (h < .57 && y > .15) { const R = sqrt(max(0, .062 ** 2 - ((h - .475) * 1.05) ** 2)), a = hypot(abs(x) - .142, y - .285); if (R > .012) { auge = um(R / PX, a / PX) * da; polster = (1 - auge) * um((R + .034) / PX, a / PX) * um(t, haut_ * .4) * .9; } }
-    w.fett[p] = max(fett * (1 - auge), polster);
-    if (unten > .1 && t > haut_ && !hirn) w.weiss[p] = unten * (.2 + .1 * sin(i * .31 + 2 * sin(j * .17)) * sin(j * .23)) * (1 - auge) * (1 - polster) * um(t, haut_ + 4) * (abs(r) < 3 ? 0 : 1);      // Knochen und Muskeln unter dem Hirn
-    w.wasser[p] = auge; if (!hirn) { if (r > -2.5 && t > kn - 2) w.wasser[p] = max(auge, .8 * um(r, -2)); continue; }
-    const d = min(furche.d[p], r + .3), nass = um(.6, d); let grau = um(rinde * (1 + .16 * sin(i * .21 + j * .17)), d);
-    if (kammer > .02 && abs(x) < .16 && abs(y) < .14) { if (abs(x) < .1 && hypot(x / .11, (y - .01) / .15) < 1.1) grau = 0; const a = (abs(x) - .105) / .042, b = (y - .01) / .085; grau = max(grau, .8 * kammer * max(weich(1.25, .95, hypot(a - b * .25, b)), weich(1.2, .9, hypot((abs(x) - .04) / .034, (y + .045) / .055)) * weich(.7, .66, h))); }      // graue Kerne neben den Kammern
-    { const unten_ = unten * weich(-.08, -.14, y); if (unten_ > .01) { const f = .5 + .5 * sin(hypot(x * .75, y + .1) / .0056 + 1.4 * sin(x * 22) + .8 * sin(y * 50)); grau = grau * (1 - unten_) + unten_ * (.35 + .5 * f); } }
-    w.wasser[p] = hirn * nass; w.grau[p] = hirn * (1 - nass) * grau; w.weiss[p] = hirn * (1 - nass) * (1 - grau);
-  }
-  const e = { h, w }; lager.set(h, e); return e;
+export const GEWEBE = { wasser: { pd: 1, t2: 791 }, grau: { pd: .82, t2: 95 }, weiss: { pd: .64, t2: 72 }, fett: { pd: .9, t2: 58 }, muskel: { pd: .78, t2: 44 } };
+export const NAMEN = ['wasser', 'grau', 'weiss', 'fett', 'muskel'], N = 256, WEIT = 1.02;    // Bildpunkte, Bildbreite in Kopfhöhen
+// Den künstlichen Kopf rechnet kopf/kopf.py vorab. Er liegt in Kacheln: je Gewebe 37 Schichten, Helligkeit = Anteil. Die Seite gibt mit lade() eine Funktion Kachelnummer -> Bytes.
+export const KACHEL = { b: 176, h: 242, x: 40, y: 14, reihe: 16, von: 29, zahl: 37 };
+let quelle = null; const lager = new Map(); export const lade = f => { quelle = f; lager.clear(); }, stufe = h => round(h / .015) * .015;
+export function schicht(h) {                                                     // Anteile der Gewebe je Bildpunkt. Oben im Bild ist vorn.
+  const { b, h: H, x, y, von, zahl } = KACHEL, i = max(0, min(zahl - 1, round(h / .015) - von)); if (lager.has(i)) return lager.get(i);
+  const w = Object.fromEntries(NAMEN.map((n, a) => { const f = new Float32Array(N * N), q = quelle(a * zahl + i); for (let j = 0; j < H; j++) for (let k = 0; k < b; k++) f[(j + y) * N + k + x] = max(0, q[j * b + k] - 2) / 253; return [n, f]; })), e = { h: stufe(h), w }; lager.set(i, e); return e;
 }
 export const rest = (n, ms) => GEWEBE[n].pd * exp(-ms / GEWEBE[n].t2);           // Signalstärke nach ms Millisekunden
-export function bild({ w }, ms, ziel = new Float32Array(N * N)) { const f = NAMEN.map(n => rest(n, ms)), a = NAMEN.map(n => w[n]); for (let i = 0; i < ziel.length; i++) { let s = 0; for (let k = 0; k < 4; k++) s += f[k] * a[k][i]; ziel[i] = s; } return ziel; }
+export function bild({ w }, ms, ziel = new Float32Array(N * N)) { const f = NAMEN.map(n => rest(n, ms)), a = NAMEN.map(n => w[n]); for (let i = 0; i < ziel.length; i++) { let s = 0; for (let k = 0; k < f.length; k++) s += f[k] * a[k][i]; ziel[i] = s; } return ziel; }
 
 // ---------- Aus Messungen wird ein Bild ----------
 // Jede Messung liefert für alle Spalten zugleich ein Streifenmuster einer Feinheit (Zeile im Frequenzraum). Hier wird das fertige Bild zerlegt und Messung für Messung wieder zusammengesetzt.
