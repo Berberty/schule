@@ -1,13 +1,13 @@
-// Zwei Bilder auf Canvas: der Blick ins Fernrohr und die Verschiebung der Streifen über der Drehung des Steins.
+// Zwei Bilder auf Canvas: das Bild der Kamera und die Verschiebung der Streifen über der Drehung des Tisches.
 import { streifen, zweiWellen } from './interferometer.js';
 import { FARBE } from './buehne.js';
 import { TAU, BAHN, beiWind, passt } from './physik.js';
 const { min, max, abs, round, PI } = Math, G = PI / 180, GELB = FARBE.kraft;
 
-/** Streifen im Fernrohr mit einer Skala: Wo der schwarze Streifen liegt, kommen beide Hälften gleichzeitig an. Kommt eine später, rückt er auf ihren Namen zu. stand: Verschiebung, erwartet: Lage der dunklen Mitte mit Ätherwind (oder null), sicht: 0 dunkel bis 1. */
-export function fernrohr(c, d, { stand, erwartet = null, sicht = 1 }) {
+/** Streifen im Kamerabild mit einer Skala: Wo der schwarze Streifen liegt, kommen beide Hälften gleichzeitig an. Kommt eine später, rückt er auf ihren Namen zu. stand: Verschiebung, erwartet: Lage der dunklen Mitte mit Ätherwind (oder null), sicht: 0 dunkel bis 1. */
+export function kamerabild(c, d, { stand, erwartet = null, sicht = 1 }) {
   const q = min(3, devicePixelRatio || 1), n = round(d * q); if (!n) return; if (c.width !== n || c.height !== n) c.width = c.height = n; const g = c.getContext('2d'), a = n * .58;
-  g.globalAlpha = 1; g.fillStyle = '#050403'; g.fillRect(0, 0, n, n); if (sicht > .01) { g.globalAlpha = sicht; streifen(g, { x: 0, y: 0, b: n, h: n, verschiebung: stand, abstand: a, weiss: true, rund: true, warm: .5 }); g.globalAlpha = 1; }
+  g.globalAlpha = 1; g.fillStyle = '#04060c'; g.fillRect(0, 0, n, n); if (sicht > .01) { g.globalAlpha = sicht; streifen(g, { x: 0, y: 0, b: n, h: n, verschiebung: stand, abstand: a, weiss: true, rund: true, warm: .1 }); g.globalAlpha = 1; }
   const v = g.createRadialGradient(n / 2, n / 2, n * .26, n / 2, n / 2, n * .5); v.addColorStop(0, '#0000'); v.addColorStop(1, '#000c'); g.fillStyle = v; g.fillRect(0, 0, n, n); if (sicht < .5) return;
   const strich = (x, f, w, bis) => { g.strokeStyle = f; g.lineWidth = w * q; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, n * bis); g.moveTo(x, n); g.lineTo(x, n * (1 - bis)); g.stroke(); }; strich(n / 2, '#000a', 5, .15); strich(n / 2, '#fff', 2.4, .15); if (d < 100) { if (erwartet !== null) { g.setLineDash([5 * q, 3 * q]); strich(n / 2 + erwartet * a, GELB, 2.4, .5); g.setLineDash([]); } return; }
   const f = max(12, min(18, d * .086)), schild = (x, y, z, farbe, an) => { g.font = `600 ${f * q}px "Barlow Condensed",sans-serif`; g.textAlign = 'center'; const h = f * 1.06 * q, b = max(...z.map(t => g.measureText(t).width)) + 9 * q, H = h * z.length + 5 * q; g.fillStyle = an ? farbe : '#0b1534d8'; g.beginPath(); (g.roundRect || g.rect).call(g, x - b / 2, y - H / 2, b, H, 5 * q); g.fill(); g.fillStyle = an ? '#06101f' : farbe; z.forEach((t, i) => g.fillText(t, x, y - H / 2 + 2.5 * q + h * (i + .83))); };
@@ -22,7 +22,7 @@ export function wellen(c, { spaet, lauf }) {
   const q = min(3, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (!w || !h) return; const W = round(w * q), H = round(h * q); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const g = c.getContext('2d'); g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h);
   const R = min(34, h * .165), b = w - 108, x = w - 47, y = h * .8, I = Math.sin(PI * spaet) ** 2; zweiWellen(g, { x: 2, y: 8, b, h: h - 8, phase: spaet, lauf, wellen: 2.5, dunkel: true, farben: ['#ff9b3d', '#6fbfff', '#fff'], strich: 3 });
   g.font = '600 16px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; const M = m => 8 + (h - 8) * m; for (const [t, f, Y] of [['Orange', '#ff9b3d', M(.14) + 5], ['Blau,', '#6fbfff', M(.4) - 4], ['umgedreht', '#6fbfff', M(.4) + 12], ['beide zusammen', '#fff', y - R - 8]]) { g.fillStyle = f; g.fillText(t, x, Y); }
-  g.fillStyle = '#050403'; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.globalAlpha = I; g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.globalAlpha = 1; g.strokeStyle = '#d9b066'; g.lineWidth = 4; g.stroke(); g.textAlign = 'center'; g.fillStyle = I > .45 ? '#1b1500' : '#fff'; g.fillText(I < .1 ? 'schwarz' : I > .9 ? 'hell' : 'grau', x, y + 5);
+  g.fillStyle = '#04060c'; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.globalAlpha = I; g.fillStyle = '#eef4ff'; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.globalAlpha = 1; g.strokeStyle = '#cdd8e8'; g.lineWidth = 4; g.stroke(); g.textAlign = 'center'; g.fillStyle = I > .45 ? '#1b1500' : '#fff'; g.fillText(I < .1 ? 'schwarz' : I > .9 ? 'hell' : 'grau', x, y + 5);
 }
 
 /** Verschiebung über der Drehung.
