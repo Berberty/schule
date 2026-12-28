@@ -1,0 +1,13 @@
+// Liest das fertige F-1-Triebwerk (f1.glb, erzeugt von ../f1.mjs) ohne den großen Lader von three.js. Ergebnis: [{ stoff, geometrie }, …], Maße in Metern, x zur Turbopumpe, y nach oben
+import * as T from '../saturn-v/lib/three.module.min.js';
+const ART = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, ZAHL = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+export async function ladeF1(adresse) {
+  let b; if (adresse.startsWith('data:')) b = Uint8Array.from(atob(adresse.split(',')[1]), c => c.charCodeAt(0)).buffer; else { const a = await fetch(adresse); if (!a.ok) throw Error('F-1 ' + a.status); b = await a.arrayBuffer(); }      // data: nur in der Vorschau
+  const d = new DataView(b), nj = d.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, nj))), anfang = 28 + nj;
+  let M; if (J.extensionsUsed?.includes('EXT_meshopt_compression')) { M = (await import('../saturn-v/lib/addons/libs/meshopt_decoder.module.js')).MeshoptDecoder; await M.ready; }
+  const sicht = J.bufferViews.map(s => { const e = s.extensions?.EXT_meshopt_compression, q = e || s, roh = new Uint8Array(b, anfang + (q.byteOffset || 0), q.byteLength); if (!e) return { b: roh.slice().buffer, s: s.byteStride }; const z = new Uint8Array(e.count * e.byteStride); M.decodeGltfBuffer(z, e.count, e.byteStride, roh, e.mode, e.filter); return { b: z.buffer, s: e.mode === 'ATTRIBUTES' ? e.byteStride : 0 }; });
+  const wert = i => { const c = J.accessors[i], s = sicht[c.bufferView], A = ART[c.componentType], n = ZAHL[c.type], g = A.BYTES_PER_ELEMENT, o = c.byteOffset || 0; if (!s.s || s.s === n * g) return new T.BufferAttribute(new A(s.b, o, c.count * n), n, !!c.normalized); return new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new A(s.b, 0, s.b.byteLength / g | 0), s.s / g), n, o / g, !!c.normalized); };
+  const aus = [], geh = (i, m) => { const k = J.nodes[i], e = new T.Matrix4(); if (k.matrix) e.fromArray(k.matrix); else e.compose(new T.Vector3(...(k.translation || [0, 0, 0])), new T.Quaternion(...(k.rotation || [0, 0, 0, 1])), new T.Vector3(...(k.scale || [1, 1, 1]))); e.premultiply(m);
+    if (k.mesh !== undefined) for (const p of J.meshes[k.mesh].primitives) { const g = new T.BufferGeometry(); g.setIndex(wert(p.indices)); for (const [n, w] of [['POSITION', 'position'], ['NORMAL', 'normal'], ['COLOR_0', 'color']]) if (p.attributes[n] !== undefined) g.setAttribute(w, wert(p.attributes[n])); aus.push({ stoff: J.materials[p.material].name, geometrie: g, lage: e }); } for (const c of k.children || []) geh(c, e); };
+  for (const i of J.scenes[J.scene || 0].nodes) geh(i, new T.Matrix4()); return aus;
+}
