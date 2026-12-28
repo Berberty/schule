@@ -8,6 +8,7 @@ export class Atom {
   constructor() { this.neu(); let s = 7; const z = () => (s = (s * 16807) % 2147483647) / 2147483647; this.e = Array.from({ length: 79 }, () => { const a = z() * 2 * PI, r = Math.sqrt(z()) * .95; return [r * cos(a), r * sin(a)]; }); }
   neu() { this.s = 0; this.R = ATOM; this.H = FENSTER[0]; this.schuesse = []; this.plan = []; this.y = .3; this.weit = false; this.lauf = null; this.t = 0; this.fang = false; this.ruft = true; }
   drueck() { if (this.s > 3 || this.lauf) return false; this.schuesse.length = this.plan.length = 0; const s = ++this.s; this.lauf = { art: 'druck', t: 0, R0: this.R, R1: ATOM / 10 ** s, H0: this.H, H1: FENSTER[s] }; return true; }
+  stelle(s) { this.schuesse.length = this.plan.length = 0; this.lauf = null; this.weit = false; this.s = s; this.R = ATOM / 10 ** s; this.H = FENSTER[s]; }      // ohne Fahrt auf diese Stufe, für „Zurück“
   fern() { if (this.lauf) return; this.schuesse.length = this.plan.length = 0; this.weit = true; this.lauf = { art: 'fern', t: 0, H0: this.H, H1: FENSTER[0] }; }
   schuss(y, verz = 0) { this.plan.push({ y, verz }); }
   salve(n) { for (let i = 0; i < n; i++) this.schuss(-.92 + 1.84 * (i + .5) / n + (random() - .5) * .02, .05 * ((i * 7) % n) + .02 * random()); }
