@@ -5,6 +5,8 @@ import * as B from './motorteile.js';
 import * as P from './viertakt.js';
 const { sin, cos, asin, PI, round } = Math, G = PI / 180, N = B.NEIGUNG, SITZ = [.53, 5.47], NOCKE = 3, X = i => (1.5 - i) * P.ABSTAND;
 export const EINS = .0415, ORT = [1.56, .375, .155];                               // 1 Einheit = halbe Bohrung, Mitte der Kurbelwelle im Auto
+// Die Mantelfläche des Kolbens zeigt in motorteile.js nach innen, hier nach außen drehen
+const wenden = g => { const q = g.children[0].geometry, i = q.index.array; for (let k = 0; k < i.length; k += 3) [i[k + 1], i[k + 2]] = [i[k + 2], i[k + 1]]; const n = q.attributes.normal.array; for (let k = 0; k < n.length; k++) n[k] *= -1; return g; };
 export function baueMotor(um, st0, buendeln) {
   const st = { ...st0, schnitt: st0.schnittfl, schmiede: st0.stahl, blank: st0.stahl, ring: st0.dunkel, graphit: st0.dunkel, bronze: st0.kupfer, kolben: st0.alu, feder: st0.stahl, schwarz: st0.dunkel, carbon: st0.lack };
   const g = new T.Group(); g.position.set(...ORT); g.rotation.y = -PI / 2; g.scale.set(EINS, EINS, -EINS); um.add(g);      // Längsachse des Motors zeigt quer zum Auto, die offene Seite nach vorn
@@ -12,7 +14,7 @@ export function baueMotor(um, st0, buendeln) {
   const a = -4.75, b = 4.75, zyl = [], kurbel = lose(), wellen = [];
   const feder = B.feder(.78), nase = new T.ExtrudeGeometry(new T.Shape(B.nocken(P.DAUER, .3).filter((_, i) => i % 3 < 1).map(p => new T.Vector2(...p))), { depth: .2, bevelEnabled: true, bevelSize: .015, bevelThickness: .015, bevelSegments: 1, bevelOffset: -.015 }).translate(0, 0, -.1).rotateY(PI / 2);
   for (let i = 0; i < 4; i++) {
-    const z = { i, kolben: lose(), pleuel: lose(), ventile: [] }; zyl.push(z); z.kolben.add(B.kolben(st, m)); z.pleuel.add(B.pleuel(st, m, P.PLEUEL)); z.kolben.position.x = z.pleuel.position.x = X(i); buendeln(z.kolben); buendeln(z.pleuel);
+    const z = { i, kolben: lose(), pleuel: lose(), ventile: [] }; zyl.push(z); z.kolben.add(wenden(B.kolben(st, m))); z.pleuel.add(B.pleuel(st, m, P.PLEUEL)); z.kolben.position.x = z.pleuel.position.x = X(i); buendeln(z.kolben); buendeln(z.pleuel);
     const k = B.kroepfung(st, m, P.KURBEL, P.ABSTAND).g; k.position.x = X(i); k.rotation.x = -P.VERSATZ[i] * G; kurbel.add(k);
     for (const s of [1, -1]) { const kipp = new T.Group(); kipp.position.set(X(i), SITZ[1], s * SITZ[0]); kipp.rotation.x = s * N; g.add(kipp); const v = lose(kipp), f = lose(kipp); f.position.y = 1.66; for (const x of [-.44, .44]) { const e = B.ventil(st, m, s > 0 ? st.stahl : st.heiss); e.position.x = x; v.add(e); m(feder, st.feder, x, 0, 0, f); } buendeln(v); buendeln(f); z.ventile.push({ v, f, aus: s < 0 }); }
     const gas = z.gas = m(new T.CylinderGeometry(.95, .95, 1, 32), st0.glut.clone(), X(i), 5, 0); gas.userData.fluessig = gas.userData.lose = true; gas.castShadow = false;
