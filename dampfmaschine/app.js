@@ -109,4 +109,4 @@ if (MUSEUM) addEventListener('message', e => { const m = e.data; if (e.source !=
 
 // ---------- Start ----------
 { const f = document.querySelector('.npm-fuss'); if (f) $('unten').append(f); }      // Fußzeile mit Logo steht nur auf dem Startbild
-S = new Szene(cv); $('los').disabled = false; platz(); gehe(0); S.stelle(K, .001); document.fonts?.ready.then(platz); S.male(); schilder(); requestAnimationFrame(frame); if (MUSEUM) MUSEUM.postMessage({ versuch: 'bereit' }, '*');
+S = new Szene(cv); $('los').disabled = false; platz(); gehe(!MUSEUM && location.hash === '#turbine' ? 7 : 0); S.stelle(K, .001); document.fonts?.ready.then(platz); S.male(); schilder(); requestAnimationFrame(frame); if (MUSEUM) MUSEUM.postMessage({ versuch: 'bereit' }, '*');

@@ -45,7 +45,7 @@ function text() {
 }
 function knoepfe() {                                                            // [gelb, blau]
   if (stufe === 5) return [fertig && !Z.fall ? 'Wohin mit der Hitze?' : '']; const fertigJetzt = da(); if (stufe === 17 && Z.ph === 2) return ['Zur Auswahl'];
-  let blau = ''; if (stufe === 0) blau = 'Themen'; else if (stufe === 8 && Z.ph) blau = Z.echt ? 'Zeitlupe' : 'Echtes Tempo'; else if (stufe === HOECHSTE && Z.ph === 2) blau = 'Von vorn'; else if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
+  let blau = ''; if (stufe === 0) blau = 'Themen'; else if (stufe === 8 && !Z.ph) blau = 'Turbine erkunden'; else if (stufe === 8 && Z.ph) blau = Z.echt ? 'Zeitlupe' : 'Echtes Tempo'; else if (stufe === HOECHSTE && Z.ph === 2) blau = 'Von vorn'; else if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
   return [fertigJetzt ? st().knopf[Z.ph] : '', fertigJetzt ? blau : ''];
 }
 let stand = '';
@@ -92,7 +92,7 @@ function los() {
   if (!bereit || !knoepfe()[0]) return; ton.start(); if (Z.ph < letzte(stufe)) { ton.ping([0, 420, 300, 200, 600, 0, 260, 320, 240, 520, 360, 160, 480, 140][stufe] || 300, .5, .08, 'triangle', 1.3); return phase(Z.ph + 1, true); }
   if (st().nach) return st().nach(); if (stufe >= HOECHSTE) { if (stufe === HOECHSTE) herkunft = HOECHSTE; return auswahl(); } fliege(stufe + 1);
 }
-function noch() { if (!bereit) return; ton.start(); if (stufe === 0) { herkunft = 0; return auswahl(); } if (stufe === HOECHSTE && Z.ph === 2) return fliege(0); if (stufe === 8) { Z.echt = !Z.echt; return zeige(); } phase(Z.ph, true); }
+function noch() { if (!bereit) return; ton.start(); if (stufe === 0) { herkunft = 0; return auswahl(); } if (stufe === HOECHSTE && Z.ph === 2) return fliege(0); if (stufe === 8 && !Z.ph) { history.replaceState(null, '', '#turbine'); location.href = 'dampfmaschine.html#turbine'; return; } if (stufe === 8) { Z.echt = !Z.echt; return zeige(); } phase(Z.ph, true); }
 function zurueck() {
   ton.start(); if (!$('karte').hidden) return zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(st().wo); S.fahr(blick(stufe, Z.ph), 0); bereit = true; }
   if (Z.ph) return phase(Z.ph - 1, false); fliege(stufe > HOECHSTE ? herkunft : stufe - 1);
