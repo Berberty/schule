@@ -7,6 +7,7 @@ export class Absturz {
   neu() { this.art = 'kreis'; this.t = 0; this.a = -1; this.r = 1; this.welle = []; this.photon = []; this.zeit = 0; this.n = 1; this.weg = null; this.gesehen = new Set(); this.blitz = 0; this.naechste = 3; }
   sturz() { this.art = 'sturz'; this.t = 0; this.r = 1; this.welle = []; this.blitz = 0; }
   bohr() { this.art = 'bohr'; this.n = 1; this.k = 1; this.welle = []; this.photon = []; this.weg = null; this.blitz = 0; this.auf = 0; }
+  zurueck() { const b = this.art === 'bohr'; this.art = b ? 'weg' : 'kreis'; this.t = b ? 1 : 0; this.r = b ? 0 : 1; this.welle = []; this.photon = []; this.weg = null; this.blitz = 0; this.n = 1; }      // gesehene Farben bleiben
   heb(n) { if (this.art !== 'bohr' || this.weg) return false; this.weg = { t: 0, ph: 0, n }; return true; }
   schritt(dt) {
     this.zeit += dt; this.blitz = max(0, this.blitz - dt * 1.3); const W = this.welle; let f = .55;
