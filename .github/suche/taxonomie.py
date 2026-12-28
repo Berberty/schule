@@ -59,6 +59,7 @@ ART_DATEI = [(re.compile(p), a) for p, a in [
     (r'^ilv-|-lernpfad$', 'Zusatz-Lernpfad'),
     (r'^geographie-karten$', 'Training'),
     (r'^audio-guide-', 'Audio-Guide'),
+    (r'^(volta-saeule|michelson-morley|millikan|rutherford-streuversuch|stern-gerlach|laser|pound-rebka)$', 'Simulation'),
     (r'^(saturn-v|galilei-werkstatt|newton-prisma|gauss-observatorium|labor-kernspaltung|insel|lambda-.*)$', 'Simulation'),
     (r'^(stratosphere|kinder-rennbob/.*)$', 'Projekt'),
 ]]
@@ -81,6 +82,13 @@ FEST = {
     'newton-prisma.html': dict(faecher=['Physik'], grund='Versuch zur Zerlegung des Sonnenlichts, Station im Museum; keine Klasse genannt'),
     'gauss-observatorium.html': dict(faecher=['Physik'], grund='Versuch zur Stärke des Erdmagnetfelds, Station im Museum; keine Klasse genannt'),
     'labor-kernspaltung.html': dict(faecher=['Physik', 'Geschichte', 'Chemie'], grund='Versuch von 1938 zur Kernspaltung, Station im Museum; keine Klasse genannt'),
+    'volta-saeule.html': dict(faecher=['Physik'], grund='Batterie, Versuch in einem Saal des Museums; kein Lehrplanstoff (Norbert, 28.12.2026)'),
+    'michelson-morley.html': dict(faecher=['Physik'], grund='Lichtgeschwindigkeit und Äther, Versuch in einem Saal des Museums; kein Lehrplanstoff (Norbert, 28.12.2026)'),
+    'millikan.html': dict(faecher=['Physik'], grund='Elementarladung, Versuch in einem Saal des Museums; kein Lehrplanstoff (Norbert, 28.12.2026)'),
+    'rutherford-streuversuch.html': dict(faecher=['Physik'], grund='Atomkern, Versuch in einem Saal des Museums; kein Lehrplanstoff (Norbert, 28.12.2026)'),
+    'stern-gerlach.html': dict(faecher=['Physik'], grund='Spin, Versuch in einem Saal des Museums; kein Lehrplanstoff (Norbert, 28.12.2026)'),
+    'laser.html': dict(faecher=['Physik'], grund='Funktionsweise des Lasers, Versuch in einem Saal des Museums; kein Lehrplanstoff (Norbert, 28.12.2026)'),
+    'pound-rebka.html': dict(faecher=['Physik'], grund='Gravitationsrotverschiebung, Versuch in einem Saal des Museums; kein Lehrplanstoff (Norbert, 28.12.2026)'),
     'saturn-v.html': dict(faecher=['Physik'], grund='Schub, Gewicht, Resultierende; keine Klasse genannt'),
     'lambda-viertel-plaettchen.html': dict(faecher=['Physik'], grund='Polarisation, Wellenoptik; keine Klasse genannt'),
     'muschelschloss-2.html': dict(faecher=['Physik'], klasse=(7, 13), grund='wie Runde 1 (Startseite: Physik 7–13)'),
@@ -155,6 +163,7 @@ def verweise(b):
     return out
 
 
+SAAL = re.compile(rb'\["([a-z][a-z0-9-]*)",[\w$]+,"')
 H1_JS = [(a, re.compile(rb'((?:[^' + a[-1:] + rb'\\]|\\.){2,160})' + a[-1:])) for a in (b'"h1": "', b" h1: '", b"el('h1', { html: '")]
 MERK = {'lernpfad': b'id="chain"', 'kurs': b'const COURSE', 'kugel': b'SphereGeometry', 'ar': b'immersive-ar', 'klassenkopf': b'Jahrgangsstufe '}
 
@@ -168,6 +177,8 @@ def lies_seite(name, b, grund):
     kopf = b[:max(4000, b.find(b'<style'))][:60000]
     d = leer()
     d.update(refs=[(n, pre) for n, _, pre, _ in verweise(b)], merk={k for k, v in MERK.items() if v in b})
+    if name == 'museum.html':                                                  # Versuche in den Saelen: ["laser",Bild,"Der Laser, 1960",…], ".html" haengt erst das Skript an
+        d['refs'] += [(m.decode() + '.html', '"') for m in SAAL.findall(b)]
     m = re.search(rb'<title[^>]*>(.*?)</title>', b[max(0, b.find(b'<title')):][:3000], re.S)
     d['title'] = text(m.group(1).decode('utf-8', 'replace')) if m else ''
     for n in (b'description', b'claude:search'):
