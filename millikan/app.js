@@ -1,4 +1,4 @@
-// Ablauf: Öl zerstäuben, ins Fernrohr schauen, ein Tröpfchen zum Schweben bringen, Röntgenblitz, viele messen, am Ende die Treppe suchen. Danach ist alles frei. Nichts wird gespeichert.
+// Ablauf: Öl zerstäuben, das Kamerabild ansehen, ein Tröpfchen zum Schweben bringen, Röntgenblitz, viele messen, am Ende die Treppe suchen. Danach ist alles frei. Nichts wird gespeichert.
 import * as P from './physik.js';
 import { Mikroskop, STRECKE, FELD } from './mikroskop.js';
 import { Treppe } from './treppe.js';
@@ -9,7 +9,7 @@ const $ = i => document.getElementById(i), { min, max, abs, round, exp, log, ran
 const komma = (x, n = 1) => x.toFixed(n).replace('.', ','), br = (a, b) => `<span class="br"><i>${a}</i><i>${b}</i></span>`, gauss = () => sqrt(-2 * log(1 - random())) * Math.cos(2 * Math.PI * random());
 const zehner = (x, n = 1) => { let e = Math.floor(Math.log10(x)), m = x / 10 ** e; if (+m.toFixed(n) >= 10) { m /= 10; e++; } return `${komma(m, n)}${NB}·${NB}10<sup>${String(e).replace('-', '−')}</sup>`; }, ladung = q => `<span class="nb">${komma(q)}${NB}·${NB}10<sup>−19</sup>${NB}C</span>`;
 const ton = new Ton(), M = new Mikroskop($('mi')), klein = new Treppe($('streifen').firstElementChild, false); let S;
-let ort = 'geraet', z = 'geraet', buch = [], auto = null, tipp = '', hebel = null, ruhe = 0, drin = 0, haelt = 0, gemerkt = 0, bewegt = false, gefunden = false, frei = false, sperre = 0, zuletzt = null, meins = null, vermutet = '', hin = 0;
+let ort = 'geraet', z = 'geraet', buch = [], auto = null, tipp = '', hebel = null, ruhe = 0, drin = 0, haelt = 0, gemerkt = 0, bewegt = false, gefunden = false, frei = false, sperre = 0, zuletzt = null, meins = null, vermutet = '', hin = 0, viel = 0, fuell = 0;      // viel: von selbst gemessene Tröpfchen, fuell: Zeit, bis die ersten im Kamerabild auftauchen
 
 // ---------- Spannung: der Regler teilt gleichmäßig nach Verhältnissen, darum lässt sich überall gleich fein einstellen ----------
 const FANG = .07, U0 = 150, zuVolt = v => v < 12 ? 0 : U0 * (P.UMAX / U0) ** ((v - 12) / 988), zuRegler = U => U < U0 ? 0 : 12 + 988 * log(U / U0) / log(P.UMAX / U0);
@@ -25,10 +25,10 @@ const w = () => M.wahl, schwebeU = () => w() && w().n > 0 ? P.schwebe(w().r, w()
 function satz(t) { if (t !== tipp) { const S = $('satz'), h = S.offsetHeight; tipp = t; S.innerHTML = `<p>${t}</p>`; if (S.offsetHeight !== h) platz(); } }
 function zustand(n) {
   z = n; const L = $('los'), c = document.body.classList, viele = n === 'fertig' && !frei && buch.length > 1;
-  const t = { geraet: 'Öl zerstäuben', nebel: 'Ins Fernrohr schauen', schwebt: 'Ladung messen', leer: !frei && buch.length > 1 ? 'Viele Tröpfchen messen' : '', fertig: frei ? 'Neues Tröpfchen' : viele ? 'Viele Tröpfchen messen' : 'Röntgenblitz', falsch: 'Anderes Tröpfchen', suche: 'Rampe oder Treppe?' }[n] || '';
+  const t = { geraet: 'Öl zerstäuben', nebel: 'Kamerabild ansehen', schwebt: 'Ladung messen', leer: !frei && buch.length > 1 ? viel >= 24 ? 'Rampe oder Treppe?' : 'Viele Tröpfchen messen' : '', fertig: frei ? 'Neues Tröpfchen' : viele ? 'Viele Tröpfchen messen' : 'Röntgenblitz', falsch: 'Anderes Tröpfchen', suche: 'Rampe oder Treppe?' }[n] || '';
   if (t) L.textContent = t; L.classList.toggle('weg', !t); L.classList.toggle('gruen', n === 'schwebt'); $('xr').hidden = !frei; $('xr').disabled = !(w()?.fall && w().n > 0 && ['fang', 'schwebt', 'fertig'].includes(n));
-  for (const s of ['geraet', 'nebel', 'leer', 'fall', 'fang', 'schwebt', 'fertig', 'falsch', 'auto', 'suche']) c.toggle('z-' + s, s === n); c.toggle('idle', n === 'geraet'); c.toggle('frei', frei); c.toggle('daten', buch.length > 0 || n === 'auto'); c.toggle('genug', !frei && buch.length > 1); $('reg').disabled = n === 'schwebt' || n === 'fertig'; $('reg').classList.toggle('ruft', n === 'fang' && buch.length < 2); for (const i of ['auto', 'aus', 'neu']) $(i).disabled = !!auto;
-  if (n === 'geraet') satz('Zwei Messingplatten, darüber eine Kammer. Zerstäube Öl hinein!'); if (n === 'nebel') satz('Einige Tröpfchen fallen durch ein Loch zwischen die Platten. Im Licht leuchten sie.');
+  for (const s of ['geraet', 'nebel', 'leer', 'fall', 'fang', 'schwebt', 'fertig', 'falsch', 'auto', 'suche']) c.toggle('z-' + s, s === n); $('zur').hidden = frei || n === 'geraet'; c.toggle('idle', n === 'geraet'); c.toggle('frei', frei); c.toggle('daten', buch.length > 0 || n === 'auto'); c.toggle('genug', !frei && buch.length > 1); $('reg').disabled = n === 'schwebt' || n === 'fertig'; $('reg').classList.toggle('ruft', n === 'fang' && buch.length < 2); for (const i of ['auto', 'aus', 'neu']) $(i).disabled = !!auto;
+  if (n === 'geraet') satz('Zwei Stahlplatten, darüber eine Kammer. Zerstäube Öl hinein!'); if (n === 'nebel') satz('Einige Tröpfchen fallen durch ein Loch zwischen die Platten. Im Licht leuchten sie.');
   if (n === 'leer') satz(buch.length ? 'Tippe ein Tröpfchen an.' : 'Jeder Lichtpunkt ist ein winziges Öltröpfchen. Tippe eines an.'); if (n === 'fall') satz(buch.length > 1 ? 'Die Stoppuhr misst, wie schnell es sinkt.' : 'Schau zu: Es sinkt. Je schneller, desto schwerer ist es.'); platz();
 }
 function waehle(t) {
@@ -52,24 +52,37 @@ function trage(e) {                                                            /
 }
 function los() {
   sperre = performance.now() + 350;
-  if (z === 'geraet') { ton.sprueh(); S?.spruehe(); return zustand('nebel'); }
-  if (z === 'nebel') return insRohr(); if (z === 'suche') return heft(); if (z === 'leer') return vermuten();
+  if (z === 'geraet') { ton.sprueh(); S?.spruehe(); fuell = 1.3; return zustand('nebel'); }
+  if (z === 'nebel') return insRohr(); if (z === 'suche') return heft(); if (z === 'leer') return viel >= 24 ? automatisch() : vermuten();
   if (z === 'schwebt') {
-    sperre = performance.now() + 700; const t = w(); trage({ t: t.fall, U: t.Us, n: t.n }); const n = buch.length, vor = n > 1 ? buch[n - 2] : null; zustand('fertig');
+    sperre = performance.now() + 700; const t = w(); if (!derselbe()) { trage({ t: t.fall, U: t.Us, n: t.n }); zuletzt.tr = t; } const n = buch.length, vor = n > 1 ? buch[n - 2] : null; zustand('fertig');
     satz(n === 1 ? `Ladung: ${ladung(zuletzt.q)} (Coulomb). Ein Röntgenblitz ändert sie.` : n === 2 && !frei ? `Vorher ${komma(vor.q)}, jetzt ${komma(zuletzt.q)}. Welche Werte sind möglich?` : `Ladung: ${ladung(zuletzt.q)}${gefunden && P.passt(zuletzt.q, klein.s) ? `, also ${round(zuletzt.q / klein.s)}${NB}e.` : ''}`); return;
   }
   if (z === 'fertig' && !frei) return buch.length < 2 ? roentgen() : vermuten();
   if (z === 'fertig' || z === 'falsch') { M.nimm(null); M.frisch(); gleite(0, .3); ton.klack(); zustand('leer'); }
 }
+const derselbe = () => zuletzt && !auto && zuletzt.tr === w() && zuletzt.n === w().n;                    // schon gemessen: Wer zurückgeht und wieder misst, bekommt keinen zweiten Punkt
+// ---------- Zurück: ein Schritt nach dem anderen, alles Gemessene bleibt stehen ----------
+function halte(e) { const t = w(); t.n = e.n; t.Us = haelt = e.U; t.haelt = 1; hebel = null; spanne(e.U); }
+function zurueck() {
+  sperre = performance.now() + 350; ton.klack(); const t = w(); drin = 0;
+  if (z === 'auto') { auto = null; M.nimm(null); gleite(0, .3); zustand('leer'); return satz(`${viel} von 24 Tröpfchen gemessen. Weiter?`); }
+  if (z === 'suche') return zustand('leer'); if (z === 'nebel') return anfang();
+  if (z === 'fertig') { zustand('schwebt'); return satz('Es schwebt! Die elektrische Kraft hält genau sein Gewicht.'); }
+  if (z === 'schwebt') { t.haelt = haelt = 0; gleite(0, .3); zustand('fang'); gemerkt = 0; return satz('Schiebe die Spannung hoch, bis das Tröpfchen schwebt.'); }
+  if (z === 'fang' && t && zuletzt?.tr === t) { halte(zuletzt); zustand('fertig'); return satz(`Ladung: ${ladung(zuletzt.q)} (Coulomb). ${buch.length > 1 ? 'Und viele Tröpfchen?' : 'Ein Röntgenblitz ändert sie.'}`); }
+  if (['fall', 'fang', 'falsch'].includes(z)) { M.nimm(null); M.frisch(); gleite(0, .3); return zustand('leer'); }
+  if (z === 'leer') { M.nimm(null); ort = 'geraet'; klasse(); S?.vomBild(); if (!S) hin = 0; gleite(0, .3); zustand('nebel'); }
+}
 function roentgen() {                                                          // Röntgenstrahlen laden die Luft auf: Das Tröpfchen fängt Ladung ein oder verliert welche
   const t = w(); if (!t || !t.fall || auto) return; const alt = t.n, wahl = [1, 2, 3, 4, 5, 6].filter(n => n !== alt && P.schwebe(t.r, n) < P.UMAX * .95).sort((a, b) => abs(a - alt) - abs(b - alt)); t.n = wahl[random() < .7 || !frei ? 0 : min(1 + Math.floor(random() * 2), wahl.length - 1)]; t.haelt = 0; haelt = 0; ruhe = 0; M.blitz = 1; ton.roentgen(); zustand('fang'); satz(!M.U ? 'Die Ladung ist gesprungen. Schiebe die Spannung hoch.' : `Die Ladung ist gesprungen, es ${M.U > schwebeU() ? 'steigt' : 'sinkt'}! Bring es wieder zum Schweben.`); gemerkt = 3; bewegt = false;
 }
 // ---------- Viele Tröpfchen von selbst messen: erst gemächlich, dann schneller ----------
-function automatisch() { if (auto) return; $('karte').hidden = true; heftZu(); hebel = null; auto = { i: 0, n: 24, t: 0, phase: 0 }; zustand('auto'); satz('24 Tröpfchen im Zeitraffer'); }
+function automatisch() { if (auto) return; $('karte').hidden = true; heftZu(); hebel = null; if (frei) viel = 0; if (viel >= 24) { zustand('suche'); return satz('Nach der Größe geordnet: Was siehst du?'); } auto = { i: viel, n: 24, t: 0, phase: 0 }; zustand('auto'); satz('24 Tröpfchen im Zeitraffer'); }
 function autoSchritt(dt) {
   const a = auto, takt = a.i < 3 ? 1 : a.i < 7 ? .68 : .46; a.t += dt / takt;
   if (!a.phase) { let t = M.tr.filter(t => abs(t.y - M.cam) < FELD * .6 && abs(t.x) < FELD * .6 && !t.fertig).sort((p, q) => p.z - q.z)[0]; if (!t) { t = M.neu(M.cam + (random() - .5) * FELD); t.x *= .5; M.tr.push(t); } t.frei = false; M.nimm(t); t.fertig = true; do t.n = 1 + Math.floor(random() * 6); while (P.schwebe(t.r, t.n) > P.UMAX * .97); t.fall = STRECKE * 1e-3 / P.fallen(t.r) * (1 + .008 * gauss()); hebel = { von: M.U, nach: P.schwebe(t.r, t.n) * (1 + .005 * gauss()), t: 0, d: .34 * takt }; a.phase = 1; a.t = 0; ton.tick(); }
-  else if (a.phase === 1 && a.t > .52) { const t = w(); if (t) trage({ t: t.fall, U: hebel ? hebel.nach : M.U, n: t.n }); a.phase = 2; a.i++; satz(`${a.i} von ${a.n} Tröpfchen gemessen`); }
+  else if (a.phase === 1 && a.t > .52) { const t = w(); if (t) trage({ t: t.fall, U: hebel ? hebel.nach : M.U, n: t.n }); a.phase = 2; viel = ++a.i; satz(`${a.i} von ${a.n} Tröpfchen gemessen`); }
   else if (a.phase === 2 && a.t > .74) { a.phase = 0; if (a.i >= a.n) { auto = null; M.nimm(null); gleite(0, .3); ton.fertig(); if (frei) { zustand('leer'); satz('24 neue Werte, wieder auf der Treppe.'); } else { zustand('suche'); auftritt($('los')); satz('Nach der Größe geordnet: Was siehst du?'); } } }
 }
 
@@ -101,35 +114,37 @@ function karte(h, ohne) { const K = $('karte'); K.innerHTML = (ohne ? '' : '<but
 $('karte').addEventListener('click', e => { if (e.target.closest('.zu')) return zu(); tat(e); });
 function tat(e) {
   const b = e.target.closest('[data-t]'); if (!b || performance.now() < sperre) return; const t = b.dataset.t;
-  if (t === 'zu') return zu(); if (t === 'auto') { $('karte').hidden = true; return automatisch(); } if (t === 'heft') return heft(); if (t === 'rampe' || t === 'treppe') { vermutet = t; return automatisch(); } if (t === 'warum') return warum(); if (t === 'rechnen') return rechnen(); if (t === 'wirklich') return wirklich(); if (t === 'neu') return neu();
+  if (t === 'zu') return zu(); if (t === 'auto') { $('karte').hidden = true; return automatisch(); } if (t === 'heft') return heft(); if (t === 'rampe' || t === 'treppe') { vermutet = t; return automatisch(); } if (t === 'ohne') { vermutet = ''; return automatisch(); } if (t === 'warum') return warum(); if (t === 'rechnen') return rechnen(); if (t === 'wirklich') return wirklich(); if (t === 'neu') return neu();
 }
+const HER = t => `<button class="her" data-t="${t}" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5m6-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
 const RAMPE = '<svg viewBox="0 0 120 70" aria-hidden="true"><path d="M6 64 114 64 114 10z" fill="#2a3f80" stroke="#8fa8ee" stroke-width="2" stroke-linejoin="round"/>' + [[22, 52], [37, 44.500], [49, 38.500], [58, 34], [74, 26], [83, 21.500], [101, 12.500]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.500" fill="#fff"/>`).join('') + '</svg>';
 const TREPPE = '<svg viewBox="0 0 120 70" aria-hidden="true"><path d="M6 64V52H33V39H60V26H87V13H114V64z" fill="#2a3f80" stroke="#8fa8ee" stroke-width="2" stroke-linejoin="round"/>' + [[13, 47.500], [24, 47.500], [40, 34.500], [52, 34.500], [73, 21.500], [93, 8.500], [106, 8.500]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.500" fill="#fff"/>`).join('') + '</svg>';
-function vermuten() { karte(`<h2>Was glaubst du?</h2><p>Wir messen 24 weitere und ordnen alle nach der Größe ihrer Ladung. Was kommt heraus?</p><div class="bilder"><button data-t="rampe">${RAMPE}<b>Rampe</b>Jeder Wert ist möglich.</button><button data-t="treppe">${TREPPE}<b>Treppe</b>Es gibt nur feste Stufen.</button></div>`); sperre = performance.now() + 700; }
+function vermuten() { karte(`<h2>Was glaubst du?</h2><p>Wir messen 24 weitere und ordnen alle nach der Größe ihrer Ladung. Was kommt heraus?</p><div class="bilder"><button data-t="rampe">${RAMPE}<b>Rampe</b>Jeder Wert ist möglich.</button><button data-t="treppe">${TREPPE}<b>Treppe</b>Es gibt nur feste Stufen.</button></div><div class="reihe" style="margin-top:12px"><button data-t="ohne">Ohne Vermutung messen</button></div>`); sperre = performance.now() + 700; }
 // Tröpfchen mit überzähligen Elektronen auf den ersten Stufen
 const kugel = (x, y, r, n) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#oel)" stroke="#e9c46a" stroke-width="1.500"/>` + [...Array(n)].map((_, i) => { const a = i / n * 2 * Math.PI - Math.PI / 2, d = n > 1 ? r * .52 : 0; return `<g transform="translate(${x + d * Math.cos(a)} ${y + d * Math.sin(a)})"><circle r="5.500" fill="#2f7bff" stroke="#dbe8ff" stroke-width="1.200"/><path d="M-3 0H3" stroke="#fff" stroke-width="1.700"/></g>`; }).join('');
 function warum() {
-  karte(`<h2>Warum Stufen?</h2><svg viewBox="0 0 320 128" role="img" aria-label="Treppe: Tröpfchen mit einem, zwei und drei überzähligen Elektronen"><defs><radialGradient id="oel" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff2c4"/><stop offset=".5" stop-color="#d9a441" stop-opacity=".75"/><stop offset="1" stop-color="#7a5418" stop-opacity=".8"/></radialGradient></defs><path d="M4 124V104H108V80H212V56H316V124z" fill="#2a3f80" stroke="#8fa8ee" stroke-width="2" stroke-linejoin="round"/>${kugel(56, 84, 18, 1)}${kugel(160, 60, 18, 2)}${kugel(264, 36, 18, 3)}<g font-family="Barlow Condensed,sans-serif" font-weight="600" font-size="17" fill="#fff" text-anchor="middle"><text x="56" y="120">1 e</text><text x="160" y="108">2 e</text><text x="264" y="96">3 e</text></g></svg><p>Ladung gibt es nur in ganzen Portionen. Ein Tröpfchen trägt ein Elektron zu viel, oder zwei, oder drei, aber nie ein halbes. Eine Portion heißt Elementarladung:</p><p class="gross">e = 1,602${NB}·${NB}10<sup>−19</sup>${NB}C</p><p>${vermutet ? vermutet === 'treppe' ? 'Du hast richtig vermutet. ' : 'Statt der Rampe kam eine Treppe heraus. ' : ''}Dein Messwert: ${komma(klein.s || 1.6, 2)}${NB}·${NB}10<sup>−19</sup>${NB}C.</p><p><small>Quarks tragen Drittel davon, kommen aber nie einzeln vor.</small></p><div class="reihe"><button class="gold" data-t="zu">Frei weitermessen</button><button data-t="wirklich">Was ist belegt?</button></div>`);
+  karte(`<h2>Warum Stufen?</h2><svg viewBox="0 0 320 128" role="img" aria-label="Treppe: Tröpfchen mit einem, zwei und drei überzähligen Elektronen"><defs><radialGradient id="oel" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff2c4"/><stop offset=".5" stop-color="#d9a441" stop-opacity=".75"/><stop offset="1" stop-color="#7a5418" stop-opacity=".8"/></radialGradient></defs><path d="M4 124V104H108V80H212V56H316V124z" fill="#2a3f80" stroke="#8fa8ee" stroke-width="2" stroke-linejoin="round"/>${kugel(56, 84, 18, 1)}${kugel(160, 60, 18, 2)}${kugel(264, 36, 18, 3)}<g font-family="Barlow Condensed,sans-serif" font-weight="600" font-size="17" fill="#fff" text-anchor="middle"><text x="56" y="120">1 e</text><text x="160" y="108">2 e</text><text x="264" y="96">3 e</text></g></svg><p>Ladung gibt es nur in ganzen Portionen. Ein Tröpfchen trägt ein Elektron zu viel, oder zwei, oder drei, aber nie ein halbes. Eine Portion heißt Elementarladung:</p><p class="gross">e = 1,602${NB}·${NB}10<sup>−19</sup>${NB}C</p><p>${vermutet ? vermutet === 'treppe' ? 'Du hast richtig vermutet. ' : 'Statt der Rampe kam eine Treppe heraus. ' : ''}Dein Messwert: ${komma(klein.s || 1.6, 2)}${NB}·${NB}10<sup>−19</sup>${NB}C.</p><p><small>Quarks tragen Drittel davon, kommen aber nie einzeln vor.</small></p><div class="reihe">${HER('heft')}<button class="gold" data-t="zu">Frei messen</button><button data-t="wirklich">Was ist belegt?</button></div>`);
 }
 function rechnen() {
   const e = meins || zuletzt; if (!e) return; karte(`<h2>So wird gerechnet</h2><p>Dein letztes Tröpfchen sank ${komma(STRECKE)}${NB}mm in ${komma(e.t)}${NB}s. Daraus folgt sein Gewicht: <span class="nb">G = ${zehner(e.G)}${NB}N.</span></p><p>Beim Schweben zieht die elektrische Kraft genau so stark nach oben. Sie ist Ladung q mal Feldstärke, also Spannung U durch Plattenabstand d:</p><p class="formel"><span class="nb">q · ${br('U', 'd')} = G</span> &nbsp;→&nbsp; <span class="nb">q = ${br('G · d', 'U')}</span><br><span class="nb">q = ${br(`${zehner(e.G)}${NB}N · 0,016${NB}m`, `${round(e.U)}${NB}V`)}</span><br><span class="nb"><b>q = ${zehner(e.q / E19)}${NB}C</b></span></p><div class="reihe"><button class="gold" data-t="heft">Zurück zur Treppe</button></div>`);
 }
-function wirklich() { karte(TEXT); }
+function wirklich() { karte(TEXT + `<div class="reihe">${HER('warum')}<button class="gold" data-t="zu">Frei messen</button></div>`); }
 const TEXT = `<h2>Was ist belegt?</h2><ul>
 <li><b>So war es.</b> Robert Millikan und sein Doktorand Harvey Fletcher maßen ab Dezember 1909 gemeinsam in Chicago: zwei Messingplatten, 16${NB}mm voneinander entfernt, mehrere Tausend Volt und Öl aus einem Zerstäuber. Im Fernrohr leuchtete ein Tröpfchen wie ein Stern.</li>
 <li><b>Fletchers Anteil.</b> Über der großen Arbeit von 1910 steht nur Millikans Name, erst im Text nennt er Fletcher. Den Nobelpreis bekam 1923 Millikan allein.</li>
 <li><b>Der Wert.</b> 1913 kam Millikan auf <span class="nb">1,592${NB}·${NB}10<sup>−19</sup>${NB}C,</span> das sind 0,6${NB}% zu wenig. Er hatte vor allem mit einem zu kleinen Wert für die Zähigkeit der Luft gerechnet.</li>
 <li><b>Die Auswahl.</b> Millikan schrieb, seine 58 Tröpfchen seien alle gewesen, die er in 60 Tagen untersuchte. In seinen Notizbüchern stehen mehr. Sein Ergebnis hätten sie kaum verändert.</li>
-<li><b>Hier vereinfacht.</b> Bei Öl stoppte man meist, wie schnell ein Tröpfchen sinkt und steigt, statt es schweben zu lassen. Röntgenstrahlen kamen erst später dazu, vorher half Radium. Das Gerät ist vereinfacht nachgebaut, die Kammer hier aus Glas. Die Messwerte berechnet der Computer, mit kleinen Messfehlern.</li></ul>
+<li><b>Das Gerät ist modern nachgestellt.</b> So würde man es heute bauen: Edelstahl statt Messing, Leuchte statt Bogenlampe, Kamera und Bildschirm statt Fernrohr. Die Kammer ist hier aus Glas, damit man den Ölnebel sieht.</li>
+<li><b>Hier vereinfacht.</b> Bei Öl stoppte man meist, wie schnell ein Tröpfchen sinkt und steigt, statt es schweben zu lassen. Röntgenstrahlen kamen erst später dazu, vorher half Radium. Die Messwerte berechnet der Computer, mit kleinen Messfehlern.</li></ul>
 <small>Quellen: Millikan, Science 32 (1910) 436, Physical Review 32 (1911) 349 und 2 (1913) 109. Bearden, Physical Review 56 (1939) 1023. Franklin, Historical Studies in the Physical Sciences 11 (1981) 185.</small>`;
 
-// ---------- Gerät und Fernrohr ----------
+// ---------- Gerät und Kamerabild ----------
 function klasse() { const c = document.body.classList; for (const o of ['geraet', 'rohr']) c.toggle(o, o === ort); }
-function insRohr() { ort = 'rohr'; klasse(); hin = 0; M.fuelle(); S?.zumRohr(); zustand('leer'); }
-function anfang() { ort = 'geraet'; klasse(); S?.zumGeraet(); zustand('geraet'); }
-function neu() { auto = null; buch = []; gefunden = frei = false; zuletzt = meins = null; vermutet = ''; klein.zeigStufe = klein.fertig = false; klein.setze([]); klein.p = []; klein.wach = 1; M.nimm(null); M.nr = 0; hebel = null; spanne(0); $('karte').hidden = true; heftZu(); anfang(); }
+function insRohr() { ort = 'rohr'; klasse(); hin = 0; fuell = 0; if (!M.da) M.fuelle(); S?.zumBild(); zustand('leer'); }
+function anfang() { ort = 'geraet'; klasse(); fuell = 0; M.nimm(null); M.da = false; M.tr = []; S?.zumGeraet(); zustand('geraet'); }
+function neu() { auto = null; buch = []; gefunden = frei = false; zuletzt = meins = null; vermutet = ''; viel = 0; klein.zeigStufe = klein.fertig = false; klein.setze([]); klein.p = []; klein.wach = 1; M.nimm(null); M.nr = 0; hebel = null; spanne(0); $('karte').hidden = true; heftZu(); anfang(); }
 const frisch = f => () => { if (performance.now() < sperre) return; ton.start(); f(); };
-$('los').onclick = frisch(los); $('xr').onclick = frisch(roentgen); $('auto').onclick = frisch(automatisch); $('aus').onclick = frisch(heft); $('neu').onclick = frisch(neu); $('streifen').onclick = frisch(() => { if (!auto && (frei || z === 'suche')) heft(); });
+$('los').onclick = frisch(los); $('zur').onclick = frisch(zurueck); $('xr').onclick = frisch(roentgen); $('auto').onclick = frisch(automatisch); $('aus').onclick = frisch(heft); $('neu').onclick = frisch(neu); $('streifen').onclick = frisch(() => { if (!auto && (frei || z === 'suche')) heft(); });
 $('ton').onclick = () => { const an = !ton.an; ton.start(); ton.schalte(an); $('ton').setAttribute('aria-pressed', an); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && (!$('karte').hidden || !$('heft').hidden)) zu(); });
 wischfest($('rohr')); $('mi').addEventListener('pointerdown', e => { if (ort !== 'rohr' || performance.now() < sperre) return; if (!$('karte').hidden || !$('heft').hidden) return zu(); const r = $('mi').getBoundingClientRect(), t = M.waehle(e.clientX - r.left, e.clientY - r.top); if (t && t !== w()) waehle(t); });
@@ -146,13 +161,14 @@ function platz() {
 }
 let alt = 0;
 function bewege(dt) {
+  if (fuell > 0 && (fuell -= dt) <= 0) { M.fuelle(); for (const t of M.tr) t.an = -4 * random(); }
   if (hebel) { hebel.t = min(hebel.d, hebel.t + dt); const k = hebel.t / hebel.d, e = k * k * (3 - 2 * k); spanne(hebel.von + (hebel.nach - hebel.von) * e); if (k === 1) hebel = null; }
-  if (ort === 'rohr') { hin = min(1, hin + dt / 1.25); const o = ziel - feld.y; if (abs(o) > .3) { feld.y += o * (1 - exp(-dt * 8)); if (S?.fahrt === 1) { S.setze(); S.wach = true; } } else feld.y = ziel; } if (ort === 'rohr' && $('karte').hidden && !g || auto) { M.schritt(dt); if (auto) autoSchritt(dt); else pruefeSchweben(dt); } else M.zeit += dt; klein.schritt(dt); g?.schritt(dt); if (S && (ort !== 'rohr' || S.fahrt < 1)) { S.schritt(dt); S.wach = true; }
+  if (ort === 'rohr') { hin = min(1, hin + dt / 1.25); const o = ziel - feld.y; if (abs(o) > .3) { feld.y += o * (1 - exp(-dt * 8)); if (S?.fahrt === 1) { S.setze(); S.wach = true; } } else feld.y = ziel; } if (ort === 'geraet' && M.da) M.schritt(dt); else if (ort === 'rohr' && $('karte').hidden && !g || auto) { M.schritt(dt); if (auto) autoSchritt(dt); else pruefeSchweben(dt); } else M.zeit += dt; klein.schritt(dt); g?.schritt(dt); if (S && (ort !== 'rohr' || S.fahrt < 1)) { S.schritt(dt); S.wach = true; }
 }
 function zeichne() {
-  const R = $('rohr'), f = S ? S.fahrt : hin, k = ort === 'rohr' ? max(0, min(1, (f - .45) / .4)) : 0, a = S && f < 1 ? S.auge() : { x: feld.x + feld.d / 2, y: feld.y + feld.d / 2, d: feld.d };       // Das Bild entsteht im Okular und wächst mit ihm
+  const R = $('rohr'), f = S ? S.fahrt : ort === 'rohr' ? hin : 0, k = max(0, min(1, (f - .6) / .3)), a = S && f < 1 ? S.auge() : { x: feld.x + feld.d / 2, y: feld.y + feld.d / 2, d: feld.d };       // Das Bild leuchtet erst auf dem Bildschirm im Gerät und wächst mit ihm
   R.style.visibility = k > .01 ? 'visible' : 'hidden'; R.style.opacity = k; R.style.transform = `translate(${a.x - feld.d / 2}px,${a.y - feld.d / 2}px) scale(${a.d / feld.d})`;
-  if (k > .01) M.male({ schwebt: z === 'schwebt' || z === 'fertig' }); klein.male(); g?.male(); if (S?.wach) { S.male(); S.wach = false; if (ort === 'geraet') schilder(); }
+  if (k > .01 || S && S.wach) M.male({ schwebt: z === 'schwebt' || z === 'fertig' }); if (S?.wach && f < 1) S.neuesBild(); klein.male(); g?.male(); if (S?.wach) { S.male(); S.wach = false; $('schilder').style.visibility = f > 0 ? 'hidden' : ''; if (ort === 'geraet') schilder(); }
 }
 function schilder() { const U = $('unten').getBoundingClientRect(), quer = U.left > 20; beschrifte($('schilder'), S.schilder(), { r: quer && U.top < 60 ? U.left : innerWidth, u: quer ? innerHeight : U.top }); }
 function frame(t) { requestAnimationFrame(frame); const dt = min(.2, max(0, (t - alt) / 1000)); alt = t; bewege(dt); zeichne(); }
@@ -160,5 +176,5 @@ addEventListener('resize', () => { platz(); if (S) S.wach = true; });
 
 // ---------- Start ----------
 { const f = document.querySelector('.npm-fuss'); if (f) $('unten').append(f); }      // Fußzeile mit Logo steht nur auf der Startansicht
-try { S = new Szene($('gl')); } catch (e) { console.warn('ohne 3D', e); }
+try { S = new Szene($('gl'), $('mi')); } catch (e) { console.warn('ohne 3D', e); }
 klein.setze([]); spanne(0); anfang(); document.fonts?.ready.then(platz); requestAnimationFrame(frame); $('los').disabled = false;

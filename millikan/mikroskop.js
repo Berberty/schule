@@ -1,4 +1,4 @@
-// Blick durch das Fernrohr: Öltröpfchen leuchten im Bogenlicht wie Sterne. Orte in mm (x nach rechts, y nach unten), Mitte zwischen den Platten bei y = 0.
+// Kamerabild auf dem Bildschirm: Öltröpfchen leuchten im Bogenlicht wie Sterne. Orte in mm (x nach rechts, y nach unten), Mitte zwischen den Platten bei y = 0.
 import * as P from './physik.js';
 import { FARBE, pfeil } from './buehne.js';
 export const FELD = 1.5, STRECKE = .6, PLATTE = P.D * 500;                    // Halbmesser des Gesichtsfelds, Abstand der Messlinien, halber Plattenabstand (mm)
@@ -10,7 +10,7 @@ const STAPEL = [3, 2, 4, 1, 5, 2, 3, 4, 1, 2, 5, 3];                          //
 export class Mikroskop {
   constructor(cv) { this.cv = cv; this.x = cv.getContext('2d'); this.tr = []; this.U = 0; this.cam = 0; this.wahl = null; this.nr = 0; this.oel = 0; this.zeit = 0; this.blitz = 0; this.leise = false; this.gross = 0; }
   groesse(px, dicht) { this.px = px; this.k = dicht; const n = round(px * dicht); if (this.cv.width !== n) { this.cv.width = this.cv.height = n; } this.m = px / 2 / FELD; this.sprites(); }
-  // Ein Lichtpunkt je Farbe und Schärfe. Scharf: heller Kern mit Hof. Unscharf: Scheibchen mit Ringen, wie durch ein echtes Fernrohr.
+  // Ein Lichtpunkt je Farbe und Schärfe. Scharf: heller Kern mit Hof. Unscharf: Scheibchen mit Ringen, wie in einem echten Objektiv.
   sprites() {
     const k = this.k, q = this.q = max(20, this.px * .062), n = Math.ceil(q * 2 * k); this.sp = TOENE.map(t => [0, 1, 2, 3].map(u => {
       const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.scale(k, k); x.translate(q, q);
@@ -51,31 +51,31 @@ export class Mikroskop {
   }
   male(stand = {}) {
     const { x, px, m, k } = this, r = px / 2; x.setTransform(k, 0, 0, k, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
-    let g = x.createRadialGradient(r * .8, r, r * .05, r, r, r); g.addColorStop(0, '#191c20'); g.addColorStop(.6, '#0e1115'); g.addColorStop(1, '#050608'); x.fillStyle = g; x.fillRect(0, 0, px, px);
+    let g = x.createRadialGradient(r * .8, r, r * .05, r, r, r); g.addColorStop(0, '#1b2638'); g.addColorStop(.6, '#0d1524'); g.addColorStop(1, '#060a13'); x.fillStyle = g; x.fillRect(0, 0, px, px);
     if (this.blitz) { x.fillStyle = `rgba(120,255,170,${.20 * this.blitz})`; x.fillRect(0, 0, px, px); }
     // Messlinien
     const Y = y => r + (y - this.cam) * m, w = this.wahl, u = this.uhr; for (let l = Math.ceil((this.cam - FELD) / STRECKE); l * STRECKE < this.cam + FELD; l++) {
-      const y = Y(l * STRECKE), b = sqrt(max(0, r * r - (y - r) ** 2)) * .82; x.strokeStyle = 'rgba(214,224,240,.30)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(r - b, y); x.lineTo(r + b, y); x.stroke();
+      const y = Y(l * STRECKE), b = r * .86; x.strokeStyle = 'rgba(214,224,240,.30)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(r - b, y); x.lineTo(r + b, y); x.stroke();
     }
     x.globalCompositeOperation = 'lighter'; for (const t of this.tr) { const X = r + t.x * m, y = Y(t.y), s = t === w ? 0 : min(3, floor(t.z * 4.6) % 4), hell = (.62 + .38 * sin(this.zeit * (5 + t.ph) + t.ph * 7) * .5 + .19) * (t === w ? 1.25 : s ? .9 : .85), q = this.q * (.8 + (t.r * 1e6 - .8) * .8) * (t === w ? 1.15 : 1); x.globalAlpha = min(1, hell) * max(0, min(1, t.an ?? 1)); x.drawImage(this.sp[t.ton][s], X - q, y - q, q * 2, q * 2); }
     x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
     if (w && !stand.stumm) {
       const X = r + w.x * m, y = Y(w.y), R = max(15, px * .046), G = px * .17, f = max(0, w.n) * P.E * this.U / P.D / P.gewicht(w.r), auf = min(2.1, f) * G, rest = G - auf, still = stand.schwebt;
-      const von = w.spur[0] ? Y(w.spur[0][1]) : y; if (abs(von - y) > 5) { const g = x.createLinearGradient(0, von, 0, y); g.addColorStop(0, 'rgba(255,236,190,0)'); g.addColorStop(1, 'rgba(255,236,190,.55)'); x.fillStyle = g; x.beginPath(); x.moveTo(X, von); x.lineTo(X + R * .62, y); x.lineTo(X - R * .62, y); x.fill(); }      // Schweif: zeigt auch dann, dass es sinkt oder steigt, wenn das Fernrohr mitfährt
+      const von = w.spur[0] ? Y(w.spur[0][1]) : y; if (abs(von - y) > 5) { const g = x.createLinearGradient(0, von, 0, y); g.addColorStop(0, 'rgba(255,236,190,0)'); g.addColorStop(1, 'rgba(255,236,190,.55)'); x.fillStyle = g; x.beginPath(); x.moveTo(X, von); x.lineTo(X + R * .62, y); x.lineTo(X - R * .62, y); x.fill(); }      // Schweif: zeigt auch dann, dass es sinkt oder steigt, wenn die Kamera mitfährt
       x.lineWidth = 2.2; x.strokeStyle = still ? FARBE.gut : FARBE.kraft; x.beginPath(); x.arc(X, y, R, 0, 7); x.stroke();
-      const d = clamp(px * .013, 4, 7), a = d * 2.3, platzRechts = r + sqrt(max(0, r * r - (max(abs(y - G - r), abs(y + G - r)) * .9) ** 2)) * .94 - X, seite = platzRechts < px * .30 + 16 && X > r * .8 ? -1 : 1; if (w.fall) { pfeil(x, X, y, G, FARBE.gewicht, d, a); if (auf > 2) pfeil(x, X, y, -auf, FARBE.kraft, d, a); if (!still && abs(rest) > G * .06) pfeil(x, X - seite * d * 1.9, y, -rest, FARBE.luft, d * .62, a * .7); }
+      const d = clamp(px * .013, 4, 7), a = d * 2.3, platzRechts = px - 12 - X, seite = platzRechts < px * .30 + 16 && X > r * .8 ? -1 : 1; if (w.fall) { pfeil(x, X, y, G, FARBE.gewicht, d, a); if (auf > 2) pfeil(x, X, y, -auf, FARBE.kraft, d, a); if (!still && abs(rest) > G * .06) pfeil(x, X - seite * d * 1.9, y, -rest, FARBE.luft, d * .62, a * .7); }
       x.font = `600 ${clamp(px * .046, 15, 20)}px "Barlow Condensed",sans-serif`; x.textAlign = seite > 0 ? 'left' : 'right'; x.textBaseline = 'middle'; x.lineWidth = 4; x.strokeStyle = '#05070acc'; x.lineJoin = 'round'; const text = (s, dx, dy, c) => { x.strokeText(s, X + dx * seite, dy); x.fillStyle = c; x.fillText(s, X + dx * seite, dy); };
-      if (w.fall) { text('Gewicht', a + 3, y + G - 8, FARBE.gewicht); if (auf > G * .3) { const breit = x.measureText('elektrische Kraft').width + a + 8, da = seite > 0 ? X - r : r - X; let yl = y - auf + 9; while (yl < y - R && r * r * .88 < (yl - r) ** 2 + (da + breit) ** 2) yl += 3; text('elektrische Kraft', a + 3, yl, FARBE.kraft); }      // so weit herunter, dass es ganz im Bild steht
+      if (w.fall) { text('Gewicht', a + 3, y + G - 8, FARBE.gewicht); if (auf > G * .3) { const yl = max(px * .12, y - auf + 9); text('elektrische Kraft', a + 3, yl, FARBE.kraft); }
       if (!still && abs(rest) > G * .3) { x.textAlign = seite > 0 ? 'right' : 'left'; const o = X - seite * (d * 1.9 + a * .6 + 3); x.strokeText('Luft', o, y - rest * .72); x.fillStyle = FARBE.luft; x.fillText('Luft', o, y - rest * .72); } }
       if (u) {                                                                 // Start- und Ziellinie, die Zeit steht im Bedienfeld
         const oben = Y(u.y), un = Y(u.y + STRECKE), b = min(r * .62, abs(X - 0) - 12, px - X - 12), l = max(40, b); x.strokeStyle = FARBE.kraft; x.lineWidth = 2; x.beginPath(); for (const y of [oben, un]) { x.moveTo(X - l, y); x.lineTo(X + l, y); } x.stroke();
       }
     }
     // Rand des Gesichtsfelds
-    g = x.createRadialGradient(r, r, r * .80, r, r, r); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.72)'); x.fillStyle = g; x.fillRect(0, 0, px, px);
+    g = x.createRadialGradient(r, r, r * .80, r, r, r); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.4)'); x.fillStyle = g; x.fillRect(0, 0, px, px);
     if (this.U) {                                                              // obere Platte plus, untere minus
       const a = min(1, .35 + this.U / 3000), q = clamp(px * .022, 6, 11), z = (X, y, plus) => { x.beginPath(); x.moveTo(X - q, y); x.lineTo(X + q, y); if (plus) { x.moveTo(X, y - q); x.lineTo(X, y + q); } x.stroke(); }; x.lineCap = 'round'; x.lineWidth = q * .42;
-      for (let i = -3; i <= 3; i++) { const w = i * .27, X = r + sin(w) * r * .88, y = cos(w) * r * .88; x.strokeStyle = `rgba(255,128,112,${a})`; z(X, r - y, true); x.strokeStyle = `rgba(120,178,255,${a})`; z(X, r + y, false); } x.lineCap = 'butt';
+      for (let i = -3; i <= 3; i++) { const X = r + i * r * .27, y = r * .92; x.strokeStyle = `rgba(255,128,112,${a})`; z(X, r - y, true); x.strokeStyle = `rgba(120,178,255,${a})`; z(X, r + y, false); } x.lineCap = 'butt';
     }
   }
 }
