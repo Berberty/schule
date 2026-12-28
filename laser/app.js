@@ -162,7 +162,7 @@ function schilder() {
   schild('lampe', 'Lampe', ...o(-2.6, .75, 1), a && S.tor > .8); schild('rubin', 'Rubin', ...o(2.75, 2.9, 1), a && S.tor > .8); schild('ziel', 'Mond', ...o(1.75, 8.5), a);
   schild('hin', 'hinein: 7', ...o(2.15, -.75), k); const n = R.lauf ? R.lauf.y > P.HOCH ? R.lauf.p.length : null : veraltet ? null : bild.punkte.at(-1)?.raus; schild('her', `heraus: ${n ?? ''}`, ...o(2.15, 5.95), k && n !== undefined && n !== null);
   const pa = z === 'atom' && E.paar; schild('takt', 'gleicher Takt', ...o(1.02, 2.8 + (pa ? pa.y : 0) + .314), !!pa && pa.k > .8);
-  const L = R.lauf; schild('zug', 'gleicher Takt', ...o(-2.4, L ? L.y : 0), !!L && L.y > .2 && L.y < 5.4 && !offen); schild('wellen', 'gleicher Takt', ...o(1.9, 3.1), (z === 'lauf' || z === 'frei') && S.strahl > .28);
+  const L = R.lauf; schild('zug', 'gleicher Takt', ...o(-2.4, L ? L.y : 0), !!L && L.y > .2 && L.y < 5.4 && !offen); schild('wellen', 'gleicher Takt', ...o(1.9, 3.1), (z === 'lauf' || z === 'frei') && S.strahl > .16);
   schild('s1', 'Spiegel', ...o(2.6, -.36), sp); schild('s2', 'halb durchlässig', ...o(2.9, P.HOCH + .3), sp);
 }
 function vorlesen() { const p = bild.punkte.at(-1), t = bild.art === 'stufen' ? `Energie des Atoms: ${['es ruht', 'angeregt', 'ganz oben'][E.stufe]}` : `${round(bild.n)} von 56 Atomen angeregt` + (bild.art === 'hinraus' && p ? `, zuletzt 7 Lichtteilchen hinein und ${p.raus} heraus` : ''); if ($('streifen').ariaLabel !== t) $('streifen').setAttribute('aria-label', t); }

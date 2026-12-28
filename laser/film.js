@@ -53,9 +53,9 @@ export class Film {
   }
   schraege(t, von, bis, takt) { const g = this.masse(); for (let i = floor((t - 1.4) / takt); i <= t / takt; i++) { const t0 = i * takt; if (t0 < von || t0 > bis) continue; const u = t - t0, a = this.atome[floor(zufall(i + 300) * SP * RE)], [x, y] = this.ort(a), s = i % 2 ? 1 : -1, e = (zufall(i + 400) - .5) * 1.3, dx = s * cos(e), dy = sin(e), l = u * this.h * .62; this.welle(x + dx * l, y + dy * l, dx, dy, ROT, min(1, u * 6) * (1 - glatt(u, .75, 1.3))); } return g; }
   pendel(t, zahl) { const g = this.masse(), L = g.H + 8, tempo = L / .62; for (let i = 0; i < zahl; i++) { const q = ((t * tempo + i * 61.8) % (2 * L)), auf = q < L, y = g.y + g.H + 4 - (auf ? q : 2 * L - q); this.welle(this.m + (i ? (zufall(i + 600) - .5) * g.B * .62 : 0), y, 0, auf ? -1 : 1, '#ff7070', 1, 28); } }
-  gleichlauf(t, g) {                                                            // viele Wellen Berg an Berg, Linien verbinden die Berge
-    const c = this.c, n = 5, L = g.H / 5.5, A = min(6, g.B * .035), y0 = g.y + g.H, y1 = this.h * .17, ph = t * 7, ab = g.B * .125; c.strokeStyle = '#ffffffb0'; c.lineWidth = 1.3; for (let k = Math.ceil((-ph) / (2 * PI)); ; k++) { const y = y0 - (ph + 2 * PI * k) / (2 * PI) * L; if (y > y0) continue; if (y < y1) break; c.beginPath(); c.moveTo(this.m - ab * 2.7, y); c.lineTo(this.m + ab * 2.7 + A, y); c.stroke(); }
-    for (let i = 0; i < n; i++) { const x = this.m + (i - (n - 1) / 2) * ab, p = []; for (let y = y0; y >= y1; y -= 2) p.push([x + A * cos((y0 - y) / L * 2 * PI - ph), y]); this.linie(p, 'rgba(255,60,60,.35)', 6); this.linie(p, '#ffd2cc', 2.2); }
+  gleichlauf(t, g) {                                                            // viele einzelne Lichtteilchen in Reihen, alle Berg an Berg
+    const n = 7, L = g.H / 9.5, A = min(5, g.B * .032), R = 3 * L, y0 = g.y + g.H, y1 = this.h * .19, ab = g.B * .105, v = t * L * 1.15;
+    for (let r = floor(-v / R); ; r++) { const m = y0 - v - r * R; if (m > y0 + L) continue; if (m < y1 - L) break; for (let i = 0; i < n; i++) { const x = this.m + (i - (n - 1) / 2) * ab, p = []; for (let d = -1.1 * L; d <= 1.1 * L; d += 1.5) if (m + d < y0 && m + d > y1) p.push([x + A * exp(-((d / L) ** 2) * 1.9) * cos(d / L * 2 * PI), m + d]); if (p.length > 2) { this.linie(p, 'rgba(255,60,60,.35)', 6); this.linie(p, '#ffd2cc', 2.2); } } }
   }
   schraeg(t) { this.rubin(a => +a.an, min(1, .01 + t / .8)); this.schraege(t, .9, 3.2, .26); }
   strahl(t) {
