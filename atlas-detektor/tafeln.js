@@ -1,0 +1,21 @@
+// Tafeln: Auswahl der Experimente, was echt ist, wer dahintersteckt
+const N = '\u00a0', namen = l => `<dl class="namen">${l.map(([j, n, t]) => `<dt>${j}</dt><dd><b>${n}</b> ${t}</dd>`).join('')}</dl>`;
+export const TAFELN = {
+  ziele: `<h2 id="karte-titel">Wohin zuerst?</h2><div class="themen"><button data-ziel="1">Der Detektor von innen</button><button data-ziel="5">Welche Schicht fängt welches Teilchen?</button><button data-ziel="10">Experiment 1: Wer war das?</button><button data-ziel="11">Experiment 2: Ein Teilchen wiegen</button><button data-ziel="16">Experiment 3: Was darf in den Speicher?</button><button data-ziel="17">Experiment 4: Das Higgs-Teilchen finden</button><button data-ziel="19">Was ist noch offen?</button></div>`,
+  echt: `<h2 id="karte-titel">Was ist echt?</h2><ul>
+<li><b>Der Detektor:</b> Größe und Lage der Schichten folgen den veröffentlichten Maßen von ATLAS am CERN: 46${N}Meter lang, 25${N}Meter hoch, rund 7000${N}Tonnen schwer. Die Form haben wir selbst und vereinfacht gebaut, die Farben sind erfunden.</li>
+<li><b>Alle Ereignisse sind nachgestellt.</b> Dein Gerät würfelt sie nach den bekannten Regeln aus. Es sind keine Messdaten vom CERN.</li>
+<li><b>Blick von vorn:</b> Die Spurkammer ist nur gut 2${N}Meter breit. Damit du sie siehst, ist das Innere gestreckt gezeichnet. Die Bahnen sind dreimal so stark gebogen wie in Wirklichkeit. Die Lupe beim Wiegen zeigt dagegen echte Millimeter.</li>
+<li><b>So wird gewogen:</b> Im Magnetfeld von 2${N}Tesla fliegt ein geladenes Teilchen auf einem Kreis. Sein Impuls in GeV ist 0,3${N}·${N}2${N}·${N}Radius in Metern. Bei 45${N}GeV sind das 75${N}Meter, auf 1${N}Meter weicht die Bahn um knapp 7${N}Millimeter ab. Bei so schnellen Teilchen sind Impuls und Energie praktisch gleich. Fliegen beide nicht genau entgegengesetzt, rechnet man den Winkel mit ein.</li>
+<li><b>Noch ein Magnet:</b> Auch die acht großen Spulen außen biegen Myonen, aber längs des Strahls. Von vorn sieht man das nicht.</li>
+<li><b>Proton und Neutron:</b> Manche zerplatzen schon im Blei. Meist fliegen statt ihrer andere Teilchen aus Quarks durch den Detektor, vor allem Pionen. Sie bleiben genauso im Stahl stecken.</li>
+<li><b>Aussortieren:</b> 40${N}Millionen Begegnungen pro Sekunde und rund 3000 gespeicherte sind echte Zahlen (seit 2022). Wirklich entscheiden Computer in zwei Stufen nach vielen Merkmalen, nicht nur nach einer Energie. Ein Higgs-Teilchen entsteht nur etwa einmal in einer Milliarde Zusammenstößen, hier viel öfter.</li>
+<li><b>Higgs:</b> 111${N}791 Photonenpaare hat ATLAS bis Ende 2012 zwischen 105 und 160${N}GeV gezählt. Wir verteilen ebenso viele neu, darunter rund 500 aus Higgs-Teilchen (von uns abgeschätzt). Die CMS-Daten und die Daten ohne Higgs sind auf dieselbe Weise gewürfelt. In Wirklichkeit fanden beide Teams den Buckel unabhängig voneinander an derselben Stelle. Bei der Entdeckung im Juli 2012 gab es erst knapp die Hälfte. Damals halfen weitere Zerfälle, zum Beispiel in vier Elektronen oder Myonen.</li></ul>
+<p><small>Quellen: ATLAS Collaboration, JINST 3 S08003 (2008), Phys. Lett. B 716, 1 (2012), Phys. Rev. D 90, 112015 (2014), JINST 19 P06029 (2024). Diese Seite ist kein Angebot des CERN.</small></p>`,
+  wer: `<h2 id="karte-titel">Wer steckt dahinter?</h2>${namen([
+    ['1964', 'Peter Higgs, François Englert, Robert Brout', 'sagen ein Feld voraus, das Teilchen ihre Masse gibt. Gerald Guralnik, Carl Hagen und Tom Kibble kommen im selben Jahr auf dieselbe Idee.'],
+    ['1968', 'Georges Charpak', 'baut am CERN eine Kammer aus vielen feinen Drähten. Zum ersten Mal zeichnet Elektronik Teilchenspuren auf, Fotos braucht man nicht mehr.'],
+    ['1983', 'Carlo Rubbia, Simon van der Meer', 'und zwei große Teams finden am CERN das Z-Teilchen und seine Verwandten, die W-Teilchen.'],
+    ['1992', 'ATLAS und CMS', 'werden geplant: zwei verschiedene Detektoren, damit einer den anderen prüfen kann. Peter Jenni leitet ATLAS bis 2009.'],
+    ['2012', 'Fabiola Gianotti und Joe Incandela', 'geben für ATLAS und CMS das neue Teilchen bekannt. Hinter ihnen stehen Tausende Menschen, allein bei ATLAS heute über 6000 aus rund 45 Ländern.'],
+    ['2013', 'François Englert und Peter Higgs', 'erhalten den Nobelpreis. Robert Brout war 2011 gestorben.']])}` };
