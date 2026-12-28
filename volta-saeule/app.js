@@ -7,7 +7,7 @@ import { Ton } from './ton.js';
 import { auftritt, beschrifte } from './buehne.js';
 const $ = i => document.getElementById(i), { min, max, abs, round } = Math, NB = '\u00a0', N = 20, A = 7, B = 14, TROCKEN = 10, HOECHST = 66;
 const volt = u => `${(abs(u || 0) < .04 ? 0 : u).toFixed(1).replace('.', ',').replace('-', '−')}${NB}V`, ton = new Ton(), cl = document.body.classList;
-let S, z = 'start', bau = turm(N), mess = spannungen(bau), wo = mess.length - 1, war = [], frei = false, sperre = 0, warte = 0, danach = null, griff = null, fertigSatz = false, tippe = '', vermutet = '', film = null, folge = true;
+let S, z = 'start', bau = turm(N), mess = spannungen(bau), wo = mess.length - 1, war = [], frei = false, sperre = 0, warte = 0, danach = null, griff = null, fertigSatz = false, fertigText = '', tippe = '', vermutet = '', film = null, folge = true;
 
 // ---------- Messen ----------
 const jetzt = () => mess[wo] || { u: 0, i: 0 };
@@ -25,7 +25,7 @@ function pruefeFahrt() {
   if (z === 'trocken') { if (wo * 1.5 > TROCKEN * 3 + 1.5) { if (teil > .62) fertig('Ab der trockenen Pappe: 0' + NB + 'V. Kein Wasser, kein Strom. Fass den Turm ruhig an!'); else satz('Über der trockenen Pappe: 0' + NB + 'V.'); } else satz(`${volt(u)}. Weiter nach oben!`); }
   if (z === 'kopf') { const o = wo / 2; if (teil > .95 && o > 19) fertig('Hinauf, hinunter, hinauf! Falsch herum zieht jedes Stockwerk 0,9' + NB + 'V ab.'); else satz(o <= A ? 'Es steigt.' : o <= B ? 'Hier stehen sie kopf: Es fällt!' : 'Und es steigt wieder.'); }
 }
-function fertig(t) { fertigSatz = true; satz(t); ton.fertig(); knoepfe(); auftritt($('los')); }
+function fertig(t) { fertigSatz = true; fertigText = t; satz(t); ton.fertig(); knoepfe(); auftritt($('los')); }
 
 // ---------- Anfassen: eine Hand im Salzwasser, die andere oben an der Messspitze ----------
 const GEFUEHL = ['Nichts zu spüren.', 'Ein leichtes Kribbeln im Finger.', 'Ein Schlag in den ganzen Finger.', 'Der Schlag reicht bis zum Handgelenk.', 'Zuck! Der Schlag reicht bis zum Ellbogen.', 'Autsch! Bis in die Schulter.'];
@@ -35,7 +35,7 @@ function fasse() { if (warte > 0) return; const k = schlag(jetzt().u); griff = {
 function satz(t) { if (t !== tippe) { const s = $('satz'), h = s.offsetHeight; tippe = t; s.innerHTML = `<p>${t}</p>`; if (s.offsetHeight !== h) platz(); } }
 function knoepfe() {
   const L = $('los'), n = bau.length, t = z === 'start' ? 'Turm anfassen' : z === 'schlag' ? 'Zerlegen' : z === 'bau' ? (n === 1 ? 'Zink auflegen' : n === 2 ? 'Nasse Pappe auflegen' : n === 3 ? 'Silber auflegen' : n < 10 ? 'Noch ein Stockwerk' : 'Auf 20 Stockwerke') : !fertigSatz ? '' : z === 'fahren' ? 'Eine Pappe trocknen' : z === 'trocken' ? 'Die Mitte umdrehen' : 'Warum ist das so?';
-  L.textContent = t || '…'; L.hidden = !t || frei; $('fass').hidden = !(frei || z === 'schlag' || z === 'bau' && n >= 10 || ['fahren', 'trocken', 'kopf'].includes(z) && fertigSatz); $('fass').textContent = z === 'schlag' ? 'Noch einmal' : 'Anfassen'; $('haupt').hidden = L.hidden && $('fass').hidden; platz();
+  L.textContent = t || '…'; L.hidden = !t || frei; $('fass').hidden = !(frei || z === 'schlag' || z === 'bau' && n >= 10 || ['fahren', 'trocken', 'kopf'].includes(z) && fertigSatz); $('fass').textContent = z === 'schlag' ? 'Noch einmal' : 'Anfassen'; const allein = L.hidden && $('fass').hidden; $('zur').hidden = z === 'start'; $('haupt').classList.toggle('allein', allein); $('haupt').hidden = allein && $('zur').hidden; platz();
 }
 function zustand(n) { z = n; fertigSatz = false; for (const s of ['start', 'schlag', 'bau', 'lauf', 'fahren', 'trocken', 'kopf']) cl.toggle('z-' + s, s === n && !frei); cl.toggle('idle', n === 'start'); cl.toggle('frei', frei); griff = null; cl.remove('arm'); knoepfe(); }
 const hinweis = links => { $('schieb').className = 'schieb' + (links ? ' links' : ''); $('schieb').innerHTML = (links ? 'nach unten' : 'nach oben') + '<svg viewBox="0 0 34 16"><path d="M1 8H30M23 2l8 6-8 6" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg>'; $('reg').classList.add('ruft'); };
@@ -46,15 +46,34 @@ function los() {
   if (z === 'schlag') { zustand('bau'); zeigWert(); neuerTurm('A', { takt: .03, dann: () => { satz(SAETZE[1]); knoepfe(); } }); satz('Alles herunter, bis auf die unterste Scheibe.'); return; }
   if (z === 'bau') {
     griff = null; cl.remove('arm'); const n = bau.length;
-    if (n >= 10) { zustand('lauf'); satz('Stockwerk für Stockwerk'); neuerTurm(turm(N), { takt: .05, dann: () => { zustand('fahren'); setzeSpitze(mess.length - 1); satz('18' + NB + 'V! Fahr mit der Messspitze hinunter: Wo springt die Spannung?'); hinweis(true); } }); return; }
-    const neu = n < 4 ? bau + 'ZNA'[n - 1] : bau + 'ZNA'; neuerTurm(neu, { takt: .16, dann: () => { satz(SAETZE[neu.length]); knoepfe(); if (neu.length > 3) ton.fertig(); } }); return;
+    if (n >= 10) { zustand('lauf'); satz('Stockwerk für Stockwerk'); neuerTurm(turm(N), { takt: .05, dann: () => schritt('fahren') }); return; }
+    const neu = n < 4 ? bau + 'ZNA'[n - 1] : bau + 'ZNA'; legeBau(neu); return;
   }
-  if (z === 'fahren') { zustand('trocken'); const s = [...turm(N)]; s[TROCKEN * 3 - 1] = 'T'; neuerTurm(s.join(''), { trocknen: true, unten: true }); ton.lege('T'); satz('Die zehnte Pappe ist jetzt trocken. Fahr von unten nach oben!'); hinweis(false); return; }
+  if (z === 'fahren') return schritt('trocken');
   if (z === 'trocken') return vermuten();
   if (z === 'kopf') return kino(0);
 }
-function kopfstand(v) { vermutet = v; zu(); if (S && bau.includes('T')) S.stapel(turm(N), { trocknen: true }); zustand('kopf'); neuerTurm(kopf(N, A, B), { takt: .06, unten: true, dann: () => { satz('Sieben Stockwerke stehen kopf. Fahr von unten nach oben!'); hinweis(false); } }); satz('Sieben Stockwerke werden umgedreht.'); }
-function freigeben() { zu(); frei = true; zustand('frei'); neuerTurm('A', { takt: .03 }); satz('Jetzt baust du. Was bringt am meisten?'); }
+// ---------- Schritte mit der Messspitze. Was schon gemessen ist, steht beim Zurückgehen und beim zweiten Mal wieder da ----------
+const TROCKNER = [...turm(N)].map((t, i) => i === TROCKEN * 3 - 1 ? 'T' : t).join(''), STAPEL = { fahren: turm(N), trocken: TROCKNER, kopf: kopf(N, A, B) }; let merk = {};
+const ANFANG = { fahren: '18' + NB + 'V! Fahr mit der Messspitze hinunter: Wo springt die Spannung?', trocken: 'Die zehnte Pappe ist jetzt trocken. Fahr von unten nach oben!', kopf: 'Sieben Stockwerke stehen kopf. Fahr von unten nach oben!' };
+function merke() { if (STAPEL[z] && warte <= 0) merk[z] = { war: [...war], wo, fertig: fertigSatz, text: fertigSatz ? fertigText : tippe }; }
+function schritt(n) {
+  merke(); const m = merk[n], s = STAPEL[n], nurPappe = bau.length === s.length && [...s].every((t, i) => t === bau[i] || 'NT'.includes(t) && 'NT'.includes(bau[i])); zustand(n); $('reg').classList.remove('ruft');
+  if (!nurPappe) satz(m ? 'Der Turm wird umgebaut.' : n === 'kopf' ? 'Sieben Stockwerke werden umgedreht.' : 'Stockwerk für Stockwerk'); else if (n !== 'kopf') ton.lege('T');
+  neuerTurm(s, { trocknen: nurPappe, takt: .05, unten: !m && n !== 'fahren', dann: () => { if (!m) { setzeSpitze(n === 'fahren' ? mess.length - 1 : 0); satz(ANFANG[n]); hinweis(n === 'fahren'); return; } war = [...m.war]; setzeSpitze(m.wo); fertigSatz = m.fertig; fertigText = m.text; satz(m.text); knoepfe(); } });
+}
+function legeBau(s) { neuerTurm(s, { takt: .16, dann: () => { satz(SAETZE[s.length]); knoepfe(); } }); }
+function zurueck() {
+  if (warte > 0 || z === 'start' || z === 'lauf') return; sperre = performance.now() + 350; griff = null; cl.remove('arm'); const n = bau.length;
+  if (frei) { frei = false; return schritt('kopf'); }
+  if (z === 'schlag') return anfang(true);
+  if (z === 'kopf') return schritt('trocken'); if (z === 'trocken') return schritt('fahren');
+  if (z === 'fahren') { merke(); zustand('bau'); satz('Zurück auf drei Stockwerke.'); return legeBau(turm(3)); }
+  if (n > 1) return legeBau(bau.slice(0, n <= 4 ? n - 1 : n - 3));
+  zustand('schlag'); neuerTurm(turm(N), { takt: .05, dann: () => satz('Fass den Turm noch einmal an oder zerlege ihn.') }); S?.schau(true); satz('Der Turm wird wieder aufgebaut.');
+}
+function kopfstand(v) { vermutet = v; zu(); if (S && bau.includes('T')) { S.stapel(turm(N), { trocknen: true }); } schritt('kopf'); }
+function freigeben() { merke(); zu(); frei = true; zustand('frei'); neuerTurm('A', { takt: .03 }); satz('Jetzt baust du. Was bringt am meisten?'); }
 
 // ---------- Frei bauen ----------
 function lege(t) {
@@ -69,11 +88,11 @@ $('zwanzig').onclick = () => { if (warte > 0) return; ton.start(); if (bau !== t
 function tafel() { cl.toggle('tafelauf', !$('karte').hidden); sperre = performance.now() + 260; }
 function zu() { film = null; $('karte').hidden = true; $('karte').classList.remove('kino'); tafel(); }
 function karte(h, ohne) { const K = $('karte'); film = null; K.classList.remove('kino'); K.innerHTML = (ohne ? '' : '<button class="zu" aria-label="Schließen">✕</button>') + h; K.hidden = false; K.scrollTop = 0; tafel(); }
-$('karte').addEventListener('click', e => { if (e.target.closest('.zu')) return z === 'kopf' && !frei && film ? freigeben() : zu(); const b = e.target.closest('[data-t]'); if (!b || performance.now() < sperre) return; const t = b.dataset.t; if (t === 'gerade' || t === 'zack') return kopfstand(t); if (t === 'weiter') return kino(film.nr + 1); if (t === 'zurueck') return kino(film.nr - 1); if (t === 'frei') return freigeben(); if (t === 'belegt') return belegt(); if (t === 'film') return kino(0); });
+$('karte').addEventListener('click', e => { if (e.target.closest('.zu')) return z === 'kopf' && !frei && film?.nr === SZENEN.length - 1 ? freigeben() : zu(); const b = e.target.closest('[data-t]'); if (!b || performance.now() < sperre) return; const t = b.dataset.t; if (t === 'gerade' || t === 'zack') return kopfstand(t); if (t === 'weiter') return kino(film.nr + 1); if (t === 'zurueck') return film.nr ? kino(film.nr - 1) : zu(); if (t === 'frei') return freigeben(); if (t === 'belegt') return belegt(); if (t === 'film') return kino(0); });
 const kurve = (d, w) => `<svg viewBox="0 0 120 70" aria-hidden="true"><path d="M8 4V64H116" fill="none" stroke="#7f95cf" stroke-width="2"/><rect x="43" y="6" width="36" height="57" fill="#ff8d7a22"/><path d="${d}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function vermuten() { karte(`<h2>Was glaubst du?</h2><p>In der Mitte drehen wir sieben Stockwerke um. Was zeigt die Messspitze auf dem Weg nach oben?</p><div class="bilder"><button data-t="gerade">${kurve('M10 62 112 12')}<b>Weiter hinauf</b>Die Reihenfolge ist egal.</button><button data-t="zack">${kurve('M10 62 43 16 79 62 112 22')}<b>Zickzack</b>In der Mitte fällt es.</button></div>`); sperre = performance.now() + 700; }
 function kino(nr) {
-  const letzte = nr === SZENEN.length - 1, vor = nr === 0 && vermutet && !frei ? (vermutet === 'zack' ? 'Richtig vermutet! ' : '') : ''; karte(`<h2>${nr < 4 ? 'Warum gibt der Turm Strom?' : 'Was daraus wurde'}</h2><canvas id="film" role="img" aria-label="Animation zum Satz darunter"></canvas><p id="ft" role="status">${vor}${SZENEN[nr][0]}</p><div class="punkte" aria-hidden="true">${SZENEN.map((_, i) => `<i class="${i === nr ? 'an' : ''}"></i>`).join('')}</div><div class="reihe">${nr ? '<button data-t="zurueck">Zurück</button>' : ''}${letzte ? '<button data-t="belegt">Was ist belegt?</button><button class="gold" data-t="frei">Frei bauen</button>' : '<button class="gold" data-t="weiter">Weiter</button>'}</div>`);
+  const letzte = nr === SZENEN.length - 1, vor = nr === 0 && vermutet && !frei ? (vermutet === 'zack' ? 'Richtig vermutet! ' : '') : ''; karte(`<h2>${nr < 4 ? 'Warum gibt der Turm Strom?' : 'Was daraus wurde'}</h2><canvas id="film" role="img" aria-label="Animation zum Satz darunter"></canvas><p id="ft" role="status">${vor}${SZENEN[nr][0]}</p><div class="punkte" aria-hidden="true">${SZENEN.map((_, i) => `<i class="${i === nr ? 'an' : ''}"></i>`).join('')}</div><div class="reihe"><button data-t="zurueck">Zurück</button>${letzte ? '<button data-t="belegt">Was ist belegt?</button><button class="gold" data-t="frei">Frei bauen</button>' : '<button class="gold" data-t="weiter">Weiter</button>'}</div>`);
   $('karte').classList.add('kino'); film = { nr, t: 0 };
 }
 function belegt() { karte(TEXT); }
@@ -88,9 +107,9 @@ const TEXT = `<h2>Was ist belegt?</h2><ul>
 
 // ---------- Tasten und Finger ----------
 const frisch = f => () => { if (performance.now() < sperre) return; ton.start(); f(); };
-$('los').onclick = frisch(los); $('fass').onclick = () => { ton.start(); if (performance.now() > sperre) fasse(); }; $('warum').onclick = frisch(() => kino(0)); $('neu').onclick = frisch(neu);
+$('los').onclick = frisch(los); $('fass').onclick = () => { ton.start(); if (performance.now() > sperre) fasse(); }; $('warum').onclick = frisch(() => kino(0)); $('neu').onclick = frisch(neu); $('zur').onclick = frisch(zurueck);
 $('ton').onclick = () => { const an = !ton.an; ton.start(); ton.schalte(an); $('ton').setAttribute('aria-pressed', an); };
-function neu() { zu(); frei = false; vermutet = ''; if (S) { S.dreh.a = S.dreh.b = 0; } $('reg').classList.remove('ruft'); anfang(true); }
+function neu() { zu(); merk = {}; frei = false; vermutet = ''; if (S) { S.dreh.a = S.dreh.b = 0; } $('reg').classList.remove('ruft'); anfang(true); }
 function anfang(sanft) { z = 'start'; cl.add('idle'); neuerTurm(turm(N), { sofort: !sanft }); S?.schau(true); zustand('start'); satz('Eine Hand ins Salzwasser, die andere oben an den Turm!'); }
 { let p = null; const g = $('gl'); g.addEventListener('pointerdown', e => { if (!S) return; const q = S.ort(2.1, S.spitzeY, 0), nah = $('mess').offsetHeight && !$('reg').hidden && ['fahren', 'trocken', 'kopf', 'frei'].includes(z) && abs(e.clientX - q.x) < 60 && abs(e.clientY - q.y) < 34; p = { x: e.clientX, y: e.clientY, a: S.dreh.a, b: S.dreh.b, nah }; g.setPointerCapture(e.pointerId); });
   g.addEventListener('pointermove', e => { if (!p) return; if (p.nah) { let best = 0, d = 1e9; mess.forEach((m, i) => { const q = abs(S.ort(1, mitte(m), 0).y - e.clientY); if (q < d) { d = q; best = i; } }); if (best !== wo) fahre(best); return; } S.dreh.a = p.a - (e.clientX - p.x) * .006; S.dreh.b = max(-.13, min(.75, p.b + (e.clientY - p.y) * .005)); }); for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => p = null); }
