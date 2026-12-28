@@ -128,6 +128,7 @@ const DAMALS = () => `<h2>14.${E_}September 2015</h2><p>${{ gegen: 'Richtig verm
 <p class="gross">4 · 10<sup>−18</sup>${E_}m</p><p>Das ist 400-mal kleiner als ein Proton. Und wenn nur ein Lastwagen vorbeifuhr? Zwei Detektoren, <span class="z">3000${E_}km</span> voneinander entfernt, zeichneten fast gleichzeitig das gleiche Zittern auf.</p>
 <div class="reihe"><button data-t="hoer" class="gold">Welle anhören</button><button data-t="echt">Was ist echt?</button><button data-t="vorn">Von vorn</button></div>`;
 const BELEG = `<h2>Was ist echt?</h2><ul>
+<li><b>Die Menschen dahinter:</b> Albert Einstein sagte die Wellen 1916 voraus. Rainer Weiss, Kip Thorne und Ronald Drever gründeten LIGO, Barry Barish führte den Bau zum Erfolg. Weiss, Thorne und Barish erhielten 2017 den Nobelpreis, Drever war kurz vorher gestorben. Gemessen haben über tausend Menschen gemeinsam.</li>
 <li><b>Echt:</b> Der Aufbau heißt LIGO und steht zweimal in den USA. Datum, Massen und Längen stammen aus der Veröffentlichung von 2016.</li>
 <li><b>Selbst gerechnet:</b> Die Kurve folgt vereinfachten Formeln nach Einstein. Die echten Messdaten waren verrauscht und mussten gefiltert werden.</li>
 <li><b>Zeit:</b> Der Zusammenstoß ist <span class="z">50-mal</span> verlangsamt, der Ton viermal so hoch. Die Reise der Welle ist auf Sekunden verkürzt.</li>

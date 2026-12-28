@@ -2,7 +2,7 @@
 import { summe, addiere, ziffern, wert, STELLEN } from './logik.js';
 import { Ton } from './ton.js';
 import { Szene } from './szene.js';
-import { auftritt } from './buehne.js';
+import { auftritt, wer, namen } from './buehne.js';
 const $ = i => document.getElementById(i), { min, max, abs, hypot, exp, log10 } = Math, NB = '\u00a0', ton = new Ton();
 let S, stufe = 0, plan = [], uhr = 0, bereit = true, seit = 0, geschafft = false, blende = null;
 const Z = { auf: 0, aufSoll: 0, an: 0, a: 0, b: 0, rechnen: false, q: 0, strom: 1, add: { z: [ziffern(77), ziffern(51)], s: [], ueber: [], bis: 0, dran: -1, lauf: -1, von: 0 } };
@@ -25,6 +25,8 @@ function text() {
     Z.add.bis > STELLEN ? `Fertig, wie beim schriftlichen Addieren! Ein heutiger Prozessor schafft 64${NB}Stellen in einem einzigen Takt.` : 'Acht Addierwerke, jedes aus rund 28 Schaltern. Ändere Ziffern durch Antippen, dann rechne!',
     !Z.strom ? 'Strom weg, Ziffer weg! Auch der Arbeitsspeicher vergisst beim Ausschalten alles.' : warAus ? 'Der Strom ist wieder da, die alte Ziffer aber vergessen. Was jetzt hier steht, hat niemand geschrieben.' : gemerkt ? `Gemerkt! Die linke Seite hält die rechte fest und die rechte die linke. So bleibt die ${Z.q}, solange Strom da ist.` : 'Zwei Paare aus Schaltern, im Kreis verbunden: Jedes Paar macht aus 1 eine 0 und aus 0 eine 1. Schreib eine Ziffer hinein!'][stufe];
 }
+// Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
+const WER = { 0: 'Erster programmgesteuerter Computer: Konrad Zuse, 1941', 1: 'Erster Chip: Jack Kilby, 1958', 2: 'Leitungen fest auf dem Chip: Robert Noyce, 1959', 3: 'Transistor mit Tor: Mohamed Atalla und Dawon Kahng, 1960', 4: 'Mit Schaltern entscheiden: Claude Shannon, 1937', 5: 'Zwei Sorten Schalter: Frank Wanlass und Chih-Tang Sah, 1963', 8: 'Schaltung, die sich etwas merkt: William Eccles und Frank Jordan, 1918' };
 function zeige() {
   const e = $('eins'), n = $('noch'), fertig = stufe < 3 || geschafft; let t = ['Hineinfliegen', 'Tiefer in den Chip', 'Zu einem Schalter', geschafft ? 'Zwei Schalter verbinden' : 'Einschalten', 'Damit rechnen', 'Wieder auftauchen', 'Noch einmal', Z.add.bis > STELLEN ? 'Neue Zahlen' : 'Rechnen', !Z.strom ? 'Strom einschalten' : 'Strom ausschalten'][stufe], nt = '';
   if (stufe === 3 && geschafft) nt = Z.an ? 'Ausschalten' : 'Einschalten'; if (stufe === 6) nt = 'Was ist belegt?'; if (!stufe) nt = 'Überspringen'; if (stufe === 7) nt = Z.add.bis > STELLEN ? 'Sich etwas merken' : 'Andere Zahlen'; if (stufe === 8 && warAus) nt = 'Zur Auswahl'; const da = stufe === 3 || stufe === 6 || stufe === 7 || stufe === 8 && gemerkt > 0 || fertig;
@@ -32,7 +34,7 @@ function zeige() {
   const ab = stufe === 4 || stufe === 5; $('tasten').hidden = !ab; $('wahl').hidden = stufe !== 6; $('merk').hidden = stufe !== 8; $('rechnung').hidden = stufe !== 5 && stufe !== 7; for (const x of $('wahl').children) x.setAttribute('aria-disabled', !bereit); if (stufe === 8) for (const x of $('merk').children) { const i = +x.dataset.q; x.setAttribute('aria-disabled', !bereit || !Z.strom); x.setAttribute('aria-pressed', !!Z.strom && gemerkt > 0 && Z.q === i); x.classList.toggle('gold', !gemerkt && i === 1); } $('mass').hidden = stufe > 3 || !stufe; if (ab) { const ziel = geschafft ? -1 : !Z.a ? 0 : !Z.b ? 1 : -1; for (const x of $('tasten').children) { const i = +x.dataset.i, an = i ? Z.b : Z.a; x.textContent = `${'AB'[i]} ${an ? 'ausschalten' : 'einschalten'}`; x.setAttribute('aria-pressed', !!an); x.classList.toggle('gold', i === ziel); } }
   if (stufe === 5) { $('re').textContent = `${Z.a} + ${Z.b} = ${summe(Z.a, Z.b)}`; $('rl').textContent = `Lampen: ${Z.a && Z.b ? 1 : 0}${NB}${Z.a !== Z.b ? 1 : 0}`; $('rechnung').classList.toggle('gut', !!(Z.a && Z.b)); }
   $('rechnung').classList.toggle('lang', stufe === 7); if (stufe === 7) { const [a, b] = Z.add.z.map(wert), da_ = Z.add.bis > STELLEN; $('re').textContent = `${a} + ${b} = ${da_ ? wert(Z.add.s) : '?'}`; $('rl').textContent = ''; $('rechnung').classList.toggle('gut', da_); }
-  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) satz(text()); platz();
+  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(WER[stufe]); } platz();
 }
 function platz() {                                                              // freie Fläche für das Bild
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), k = $('karte').hidden ? null : $('karte').getBoundingClientRect(), quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), flach = quer && h <= 520, l = flach ? 60 : 0, o = stufe === 0 && !quer && ti.height ? ti.bottom + 2 : flach ? 12 : 58; let r = quer ? u.left : w, b = quer ? h - 10 : u.top - 6;
@@ -92,10 +94,21 @@ function zurueck() { ton.start(); if (!$('karte').hidden) return zu(); if (!stuf
 
 // ---------- Tafel ----------
 function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); $('noch').focus({ preventScroll: true }); }
+const ERFINDER = [
+  ['1918', 'William Eccles und Frank Jordan', 'erfinden die Schaltung, die sich eine Ziffer merkt, damals mit Elektronenröhren.'],
+  ['1937', 'Claude Shannon', 'zeigt, dass Schalter logisch entscheiden und rechnen können. Akira Nakashima in Japan kam kurz vorher auf Ähnliches.'],
+  ['1941', 'Konrad Zuse', 'baut in Berlin die Z3, den ersten Computer, der einem Programm folgt. Seine Schalter sind Relais.'],
+  ['1947', 'John Bardeen, Walter Brattain und William Shockley', 'bauen den ersten Transistor, der funktioniert. Julius Edgar Lilienfeld hatte schon 1925 ein Patent auf eine ähnliche Idee beantragt.'],
+  ['1958', 'Jack Kilby und Robert Noyce', 'bringen mehrere Bauteile auf ein Stück. Kilby zeigt den ersten Chip, Noyce findet 1959 den Weg, die Leitungen gleich mit aufzubringen.'],
+  ['1960', 'Mohamed Atalla und Dawon Kahng', 'bauen den Transistor mit isoliertem Tor. Nach diesem Prinzip schalten alle Prozessoren von heute.'],
+  ['1963', 'Frank Wanlass und Chih-Tang Sah', 'verbinden zwei Sorten Schalter, die umgekehrt arbeiten. Das spart sehr viel Strom.'],
+];
 function belegt() {
   const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Was ist belegt?</h2><ul><li>Die größten Prozessoren haben heute auf einem Chip rund 90 bis 100${NB}Milliarden Transistoren, so nennt man die Schalter. Mit zwei Chips nebeneinander kommen sie auf rund 200${NB}Milliarden.</li><li>Moderne Transistoren bestehen aus gestapelten Siliziumblättern, etwa fünf Millionstel Millimeter dick, das sind rund 20 Atome. Das Tor greift ganz um sie herum. Auf die Breite eines Haars passen über tausend.</li><li>Darüber liegen über 15${NB}Etagen Leitungen, hier sind es neun.</li><li>Computer zählen nur mit 0 und 1. Statt 2 schreiben sie deshalb 10: ein Zweier, kein Einer. Genau das zeigen die beiden Lampen.</li><li>Vereinfacht: Echte Chips nehmen zum Rechnen einige Schalter mehr, damit das Signal kräftig bleibt. Beide Sorten, auch die umgekehrte, gibt es dort wirklich.</li><li>Ein Addierwerk mit Übertrag braucht in der klassischen Bauweise 28${NB}Transistoren. Echte Prozessoren lassen den Übertrag nicht Stelle für Stelle laufen, sondern berechnen ihn geschickt voraus. Darum schaffen sie 64${NB}Stellen in einem Takt.</li><li>Vier Schalter im Kreis halten eine Ziffer, zwei weitere zum Schreiben sind weggelassen. So merkt sich der schnelle Speicher im Prozessor etwas. Der große Arbeitsspeicher nutzt winzige Ladungen, die ständig aufgefrischt werden. Auch er vergisst ohne Strom alles.</li><li>Die hellen Kugeln zeigen nur, wo Strom fließen kann. Die Schalter der Rechnung sind stark vergrößert.</li><li>Gerät, Chip und Farben sind frei gestaltet.</li></ul><div class="reihe"><button class="gold">Schließen</button></div>`;
-  k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', 'Was ist belegt?'); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz();
+  tafelAuf();
 }
+function erfinder() { $('karte').innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Wer hat es erfunden?</h2>${namen(ERFINDER)}<div class="reihe"><button class="gold">Schließen</button></div>`; tafelAuf(); }
+function tafelAuf() { const k = $('karte'); k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', k.querySelector('h2').textContent); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz(); }
 // Wer beim Warten weitertippt, soll nichts überspringen: Eine Tippfolge, die vor dem letzten Wechsel begann, löst danach nichts aus.
 let folge = 0, letzter = 0; addEventListener('pointerdown', e => { const j = e.timeStamp; if (j - letzter > 450) folge = j; letzter = j; }, true);
 addEventListener('click', e => { if (e.detail && folge < seit && e.target.closest?.('#eins') && performance.now() - seit < 2000) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -116,7 +129,7 @@ function schilder(orte) {                                                       
 function male() {
   S.groesse(innerWidth, innerHeight, F); S.setze(); S.male(); const orte = bereit && $('karte').hidden && !S.fahrt ? S.orte(Z, F.w > 620) : {}; schilder(orte);
 }
-$('eins').onclick = los; $('noch').onclick = noch; for (const b of $('wahl').children) b.onclick = () => { if (bereit) { ton.start(); fliege(+b.dataset.n); } }; for (const b of $('merk').children) b.onclick = () => schreibe(+b.dataset.q); $('zurueck').onclick = zurueck; for (const b of $('tasten').children) b.onclick = () => schalte(+b.dataset.i);
+$('eins').onclick = los; $('noch').onclick = noch; for (const b of $('wahl').children) b.onclick = () => { if (bereit) { ton.start(); +b.dataset.n ? fliege(+b.dataset.n) : erfinder(); } }; for (const b of $('merk').children) b.onclick = () => schreibe(+b.dataset.q); $('zurueck').onclick = zurueck; for (const b of $('tasten').children) b.onclick = () => schalte(+b.dataset.i);
 $('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden) zu(); }); for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
 { let q = null; const g = $('gl'); g.addEventListener('pointerdown', e => { if (!e.isPrimary) return; q = { x: e.clientX, y: e.clientY, a: S.dreh.a, b: S.dreh.b }; g.setPointerCapture(e.pointerId); });
   g.addEventListener('pointermove', e => { if (!q || !e.isPrimary || !bereit) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; if (hypot(dx, dy) > 8) q.zog = true; if (q.zog) { S.dreh.a = q.a - dx * .007; S.dreh.b = max(-.9, min(1.2, q.b + dy * .005)); } });

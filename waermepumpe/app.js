@@ -2,7 +2,7 @@
 import * as P from './physik.js';
 import { Szene } from './szene.js';
 import { Ton } from './ton.js';
-import { auftritt } from './buehne.js';
+import { auftritt, wer, namen } from './buehne.js';
 const $ = i => document.getElementById(i), { min, max, abs, exp } = Math, NB = '\u00a0', ton = new Ton(), grad = t => `${P.zahl(t)}${NB}°C`, wort = t => `${P.zahl(t)}${NB}Grad`;
 let S, stufe = 0, uhr = 0, seit = 0, bereit = true, offen = false, blick = null, frei = null, zeit = 0, geschafft = {}, letzt = null;
 const E = { druck: 0, luft: -7, wasser: 35 }, F = { x: 0, y: 0, w: 1, h: 1 };
@@ -49,8 +49,10 @@ function gehe(n, zurueck) {
   if (zurueck) for (const i in z) if (!s.an[i]) z[i] = 0;
   bereit = !(s.warte && !geschafft[n]) && !(n === N.druck && !geschafft.druck) && !(n === N.heisser && !geschafft.wasser); satz(s.satz || deutung()); werte(); zeige(); if (n === N.druck && geschafft.druck) druckSatz(); if (n === N.heisser && geschafft.wasser) wasserSatz();
 }
+// Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
+const WER = { start: 'Wärmepumpe erdacht: William Thomson, 1852', mittel: 'Kreis mit Kältemittel: Jacob Perkins, 1834', kreis: 'Kreis mit Kältemittel: Jacob Perkins, 1834', kuehl: 'Kühlen mit diesem Kreis: Jacob Perkins, 1834', grenze: 'Grenze gefunden: Sadi Carnot, 1824' };
 function zeige() {
-  const s = st(), c = document.body.classList; c.toggle('idle', !stufe); c.toggle('frei', !!s.frei); c.toggle('m-druck', !!s.druck); c.toggle('m-wasser', !!s.wasser); c.toggle('m-anteil', !!s.anteil); c.toggle('m-luft', !!s.luft); for (const i of ['grenze', 'formel', 'kueche']) c.toggle('m-' + i, !!s[i]); c.toggle('m-los', bereit); $('los').textContent = s.knopf || ''; $('los').setAttribute('aria-disabled', !bereit); rufe(); platz();
+  const s = st(), c = document.body.classList; c.toggle('idle', !stufe); c.toggle('frei', !!s.frei); c.toggle('m-druck', !!s.druck); c.toggle('m-wasser', !!s.wasser); c.toggle('m-anteil', !!s.anteil); c.toggle('m-luft', !!s.luft); for (const i of ['grenze', 'formel', 'kueche']) c.toggle('m-' + i, !!s[i]); c.toggle('m-los', bereit); $('los').textContent = s.knopf || ''; $('los').setAttribute('aria-disabled', !bereit); rufe(); wer(WER[st().id]); platz();
 }
 function rufe() { const a = ist('druck') && E.druck < .03, b = ist('heisser') && E.wasser < 37; $('s1').hidden = !a; $('druck').classList.toggle('ruft', a); $('s2').hidden = !b; $('wasser').classList.toggle('ruft', b); }
 function da() { if (bereit) return; bereit = true; zeige(); auftritt($('los')); }
@@ -71,10 +73,16 @@ $('wasser').oninput = () => { let v = +$('wasser').value; if (ist('heisser')) { 
 const grenzSatz = () => `Im Bruch oben: der Abstand. Unten: das Heizwasser, gezählt ab dem absoluten Nullpunkt.`;
 $('luft').oninput = () => { E.luft = +$('luft').value; werte(); satz(ist('formel') ? grenzSatz() : deutung()); };
 const BELEGT = `<h2 id="karte-titel">Was ist belegt?</h2><ul><li><b>Es entsteht keine Energie aus dem Nichts.</b> Die Wärme im Haus ist genau die Summe aus Strom und Wärme aus der Luft. Die Luft draußen wird dabei etwas kälter.</li><li><b>Kältemittel:</b> Propan, wie in vielen neuen Geräten. Bei 3${NB}bar kocht es schon bei ${wort(-14)}, bei 13${NB}bar erst bei ${wort(38)}. Drücke und Temperaturen sind mit Stoffdaten von Propan gerechnet.</li><li><b>Strom:</b> angepasst an Prüfwerte von 210 zertifizierten Propan-Wärmepumpen (Daten bis Anfang 2024). Das Abtauen von Eis ist darin enthalten. Die Hälfte der Geräte liegt höchstens rund 6${NB}Prozent daneben, die übrigen mehr.</li><li><b>Im Alltag:</b> Das Fraunhofer-Institut ISE hat Luft-Wärmepumpen in älteren Wohnhäusern vermessen (Bericht 2025). Im Mittel gaben sie übers Jahr 3,4-mal so viel Wärme ab, wie sie Strom brauchten.</li><li><b>Grenze:</b> Sie folgt aus einer Überlegung von Sadi Carnot (1824). Temperaturen zählen dabei ab dem absoluten Nullpunkt, minus 273${NB}Grad.</li><li><b>Kühlschrank:</b> 100${NB}Watt Strom und 200${NB}Watt Wärme sind Beispielwerte.</li><li><b>Vereinfacht:</b> Die 10 Pakete sind gerundet, genauer sind es 6,7 aus der Luft und 3,3 aus Strom, der Ventilator eingerechnet. Echte Verdichter pressen meist mit zwei ineinandergreifenden Spiralen statt mit einem Kolben. Farben und Teilchen sind gedacht. Die Geräte sind frei entworfen.</li></ul>`;
-const WAHL = `<h2 id="karte-titel">Tiefer gehen</h2><div id="wahl"><button data-n="${N.kuehl}"><b>Der Kühlschrank</b><span>Derselbe Kreis. Kühlt eine offene Tür die Küche?</span></button><button data-n="${N.grenze}"><b>Die Grenze der Physik</b><span>Wie wenig Strom wäre überhaupt möglich?</span></button><button data-n="b"><b>Was ist belegt?</b><span>Quellen, Annahmen, Vereinfachungen</span></button><button data-n="0"><b>Von vorn</b></button></div>`;
+const ERFINDER = [
+  ['1824', 'Sadi Carnot', 'findet die Grenze, die keine Wärmemaschine überschreiten kann.'],
+  ['1834', 'Jacob Perkins', 'lässt sich den Kreis aus Kochen, Verdichten und Verflüssigen patentieren, um Eis zu machen.'],
+  ['1852', 'William Thomson', 'schlägt vor, mit so einer Maschine Häuser zu heizen. Später heißt er Lord Kelvin.'],
+  ['1856', 'Peter von Rittinger', 'arbeitet in der Saline Ebensee in Österreich an einer der ersten Wärmepumpen. Sie soll Salzwasser eindampfen.'],
+];
+const WAHL = `<h2 id="karte-titel">Tiefer gehen</h2><div id="wahl"><button data-n="${N.kuehl}"><b>Der Kühlschrank</b><span>Derselbe Kreis. Kühlt eine offene Tür die Küche?</span></button><button data-n="${N.grenze}"><b>Die Grenze der Physik</b><span>Wie wenig Strom wäre überhaupt möglich?</span></button><button data-n="e"><b>Wer hat es erfunden?</b><span>Die Namen hinter der Wärmepumpe</span></button><button data-n="b"><b>Was ist belegt?</b><span>Quellen, Annahmen, Vereinfachungen</span></button><button data-n="0"><b>Von vorn</b></button></div>`;
 function tafel(inhalt) {
   offen = true; const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>` + inhalt; k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; seit = performance.now();
-  for (const b of k.querySelectorAll('[data-n]')) b.onclick = () => { if (performance.now() - seit < 350) return; if (b.dataset.n === 'b') return tafel(BELEGT); zu(); gehe(+b.dataset.n, b.dataset.n === '0'); }; k.focus({ preventScroll: true }); platz();
+  for (const b of k.querySelectorAll('[data-n]')) b.onclick = () => { if (performance.now() - seit < 350) return; if (b.dataset.n === 'b') return tafel(BELEGT); if (b.dataset.n === 'e') return tafel(`<h2 id="karte-titel">Wer hat es erfunden?</h2>${namen(ERFINDER)}`); zu(); gehe(+b.dataset.n, b.dataset.n === '0'); }; k.focus({ preventScroll: true }); platz();
 }
 function zu() { offen = false; $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); $('tief').focus({ preventScroll: true }); platz(); }
 function platz() {

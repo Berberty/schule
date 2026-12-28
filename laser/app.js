@@ -80,7 +80,7 @@ function ergebnis(ab = 0) {
 }
 const TEXT = `<h2>Was ist echt?</h2><ul class="echt">
 <li><b>Der erste Laser</b> lief am 16. Mai 1960 in Kalifornien. Theodore Maimans Gerät ist unser Vorbild. Es lag waagrecht, der Rubin war nur etwa 2 cm lang und seine Enden selbst waren die Spiegel.</li>
-<li><b>Die Idee</b> hatte Albert Einstein schon 1916.</li>
+<li><b>Die Idee</b>, Licht durch Licht auszulösen, hatte Albert Einstein schon 1916. Wie man daraus einen Strahl macht, schrieben Arthur Schawlow und Charles Townes 1958 auf. Gordon Gould hatte 1957 Ähnliches notiert, auch das Wort Laser. Nach langem Streit bekam er 1977 ein Patent.</li>
 <li><b>Zwei Bedingungen</b> hat der Rubin: Über die Hälfte der Atome ist angeregt, sonst schluckt er mehr Licht, als dazukommt. Und zwei Spiegel schicken es hin und her. Manche Laser brauchen weniger.</li>
 <li><b>Zum Mond</b> schoss am 1. August 1969 ein viel stärkerer Rubinlaser durch ein großes Fernrohr in Kalifornien. Der Strahl war am Mond nur etwa 3 km breit, zurück kamen einzelne Lichtteilchen.</li>
 <li><b>Vereinfacht:</b> 56 Atome statt Trillionen, ruhiges Licht statt vieler kurzer Blitze. Schiebetüren sind ausgedacht, alle Zahlen sind berechnet.</li>
