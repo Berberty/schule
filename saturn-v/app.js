@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {flame} from './physik.js';
+import {flame, MDOT} from './physik.js';
 import {bahn, HOCH, ZEIT0, ZEIT1} from './zeit.js';
 import {Ton} from './ton.js';
 import {Film} from './film.js';
@@ -430,6 +430,7 @@ function draw() {
   } else aT.visible = aG.visible = aR.visible = false;
   // von oben nach unten; aus der Ferne sind die Pfeile klein, dann rücken die Wörter auseinander, statt übereinander zu liegen
   let frei_ = -1e9; for (const o of [lab('lT', aT, AK * F.T / 1e6), lab('lR', aR, AK * F.m * F.a / 2e6), lab('lG', aG, -AK * F.W / 1e6 + 4)].filter(Boolean).sort((a, b) => a.y - b.y)) { o.y = Math.max(o.y, frei_); frei_ = o.y + 19; o.e.style.transform = `translate(${o.x}px,${o.y}px)`; }
+  if (glas) { glas.stand(F.m, calm ? 9 : Math.max(.001, rawDt)); glas.beschrifte(rocket, cam, W, Hh, vec ? -1 : 1, Hh - $('bot').offsetHeight); }
   // Szene
   draw.n = (draw.n || 0) + 1;
   if (schattenFenster(camera.i === 1 || camera.i === 2 || camera.i === NF, rp)) schatten = true;
@@ -490,6 +491,7 @@ function hud() {
   const art = hold ? 'Haltekraft' : F.free ? 'Resultierende' : 'Auflage';      // Resultierende erst, wenn nichts mehr hält
   if (last_.l3 !== art) $('b3').style.background = DRITTE[art];
   put('l3', art);
+  if (glas && glasAn) { const q = glas.rest(F.m); put('m1', de(q.sauer / 1e3, 0) + ' t'); put('m2', de(q.kerosin / 1e3, 0) + ' t'); put('m3', de(MDOT * (F.throttle || 0) / 1e3) + ' t/s'); $('v1').style.width = $('v2').style.width = q.k * 100 + '%'; $('v3').style.width = (F.throttle || 0) * 100 + '%'; }
   if (!zieht) zrZeigen(t);
   // „Zur Rakete“ leuchtet, solange der Blick mit ihr mitgeht, und tritt hervor, wenn sie aus dem stehenden Bild geflogen ist
   const z = camera.i !== FR ? 0 : frei.folgt && !frei.fly ? 1 : frei.imBild() ? 0 : 2; if (z !== zurZ) { zurZ = z; press($('zur'), z === 1); $('zur').classList.toggle('ruf', z === 2); }
@@ -529,6 +531,20 @@ $('play').onclick = umschalten;
 $('again').onclick = () => { again(); setRun(true); };
 $('loop').onclick = () => { loop = !loop; press($('loop'), loop); };
 $('vec').onclick = () => { vec = !vec; press($('vec'), vec); if (vec && ![6, 7, 11].includes(camera.i)) pick(6); };
+// Gläsern: Das Innenleben wird erst beim ersten Antippen geladen, der Start läuft derweil weiter
+let glas = null, glasAn = false, glasLaedt = null;
+$('glas').onclick = async () => {
+  glasAn = !glasAn; press($('glas'), glasAn); document.body.classList.toggle('glas', glasAn && !!glas);
+  if (!glas) {
+    if (glasLaedt) return; $('glas').textContent = 'Lädt …';
+    glasLaedt = import('./glaesern.js').then(async m => { const g = new m.Glasrakete(rocket, hautBild, aussen); g.rest = m.rest; await g.bereit(ren, R0, scene, cam); glas = g; });
+    try { await glasLaedt; } catch (e) { console.warn('Innenleben fehlt', e); glasAn = false; press($('glas'), false); $('glas').textContent = 'Nicht geladen'; glasLaedt = null; return; }
+    $('glas').textContent = 'Gläsern'; document.body.classList.toggle('glas', glasAn);
+  }
+  glas.an(glasAn);
+  // Aus der Regie heraus geht es neben die Rakete und mit ihr hinauf: Dort sieht man die Tanks groß. Eine selbst gewählte Kamera bleibt
+  if (glasAn && auto) { pick(FR); $('tipp').classList.remove('an'); frei.rakete(rocket.position, ax); frei.setUm(false); press($('um'), false); frei.standort({a: -1.15, d: 78, y: 20, yl: 8, fly: true}); press($('fly'), true); frei.snap = true; }
+};
 $('snd').onclick = () => { ton.on = !ton.on; press($('snd'), ton.on); };
 $('go').onclick = () => { $('intro').hidden = true; document.body.classList.remove('idle'); began = true; M.ruhe = 1; M.aus = 3; try { ton.start(); ton.c?.resume?.(); } catch (e) {} film?.wecken(); again(); setRun(true); };
 // ---- Zeitregler ----
@@ -677,7 +693,7 @@ function frame(now) {
 
 // ---- Laden ----
 const img = (u, srgb) => new Promise((r, j) => new THREE.TextureLoader().load(DATEI(u), t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; r(t); }, undefined, j));
-const geladen = {};
+const geladen = {}, aussen = []; let hautBild = null;      // Außenhaut und Bemalung, die der Knopf „Gläsern“ austauscht
 async function hole(url) {            // Datei mit Fortschrittsanzeige laden
   const res = await fetch(DATEI(url)); if (!res.ok) throw Error(url + ' ' + res.status);
   const rd = res.body.getReader(), ch = [];
@@ -700,7 +716,7 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
     if (wolken) { wolken.wrapS = THREE.RepeatWrapping; wolken.generateMipmaps = false; wolken.minFilter = THREE.LinearFilter; wolken.format = THREE.RedFormat; U.himmel.value = wolken; }
     wasser.format = THREE.RGFormat;
     if (gruen) try { wiese = pflanzen(scene, {U, GY, SUN, FOG, fq, VOLQ, karten: {nah, fern, wasser, pflanzen: gruen}, handy: phone}); } catch (e) { console.warn('Pflanzen fehlen', e); }
-    haut.flipY = false; haut.wrapS = THREE.RepeatWrapping; haut.anisotropy = 8;
+    hautBild = haut; haut.flipY = false; haut.wrapS = THREE.RepeatWrapping; haut.anisotropy = 8;
     const lader = new GLTFLoader(); lader.setMeshoptDecoder(MeshoptDecoder);
     const g = await new Promise((r, j) => lader.parse(glb, '', r, j));
     g.scene.updateMatrixWorld(true); await eisFertig;
@@ -711,7 +727,7 @@ async function hole(url) {            // Datei mit Fortschrittsanzeige laden
         if (alt && (name === 'paint' || name === 'sm') && !neu.map) { const t = haut.clone(); t.offset.copy(alt.offset); t.repeat.copy(alt.repeat); t.needsUpdate = true; neu.map = t; }
         m.material = neu; m.castShadow = m.receiveShadow = true;
       });
-      if (o.name === 'rocket') rocket.add(o, eis.krusten);
+      if (o.name === 'rocket') { rocket.add(o, eis.krusten); aussen.push(o, eis.krusten); }
       else if (o.name.startsWith('f1')) {
         rocket.add(o); const T = F1[+o.name.slice(-1)], L = o.name.startsWith('f1fein') ? T.fein : T.grob;
         o.traverse(m => { if (m.isMesh) { m.userData.mat = m.material; L.push(m); if (L === T.fein) m.castShadow = false; } });
