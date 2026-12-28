@@ -42,7 +42,7 @@ export class Glaeser {
     }
   }
   // Umriss eines oder mehrerer Teile in Weltmaßen, für die Kamera
-  umriss(...ids) { const b = new T.Box3(); for (const i of ids.length ? ids : this.teile.keys()) for (const n of this.teile.get(i).netze) if (n.visible) b.expandByObject(n); return b; }
+  umriss(...ids) { const b = new T.Box3(); for (const i of ids.length ? ids : this.teile.keys()) for (const n of this.teile.get(i).netze) if (sichtbar(n) && !n.userData.nebenbei) b.expandByObject(n); return b; }
   // Welches Teil liegt unter dem Finger? Erst genau, dann im Umkreis einer Fingerkuppe. Glashülle zählt nicht. Liegt ein kleines Teil hinter einer Flüssigkeit, gewinnt das kleine.
   treffer(x, y, w, h, kamera, um = 15) {
     const netze = []; for (const t of this.teile.values()) if (!t.huelle || this.glasZiel < .5) netze.push(...t.netze.filter(sichtbar)); const p = new T.Vector2();
