@@ -116,7 +116,7 @@ function bewege(dt) {
   const vorher = w; let v = 0; if (S.fahrt < 1) stand = 0; else stand += dt; const bereit = S.fahrt >= 1; if (bereit && (stufe === 1 || stufe === 8) && gesperrt()) { sperre(false); auftritt($('eins')); }
   if (art === 'lauf') v = stufe === 8 && !bereit ? 40 : 85;
   if (art === 'takt' && ziel !== null && bereit) { const k = klemm((w % 180) / 180), t = P.takt(w); v = (t === 2 ? 62 : 88) * min(1, .25 + 5 * k, .18 + 5 * (1 - k)); if (w + v * dt >= ziel) { w = ziel; v = 0; angekommen(); auftritt($('eins')); } }
-  if (art === 'hand') { if (vonAllein) { v = P.takt(w) === 2 ? 75 : 110; hand = w + v * dt; gedreht += v * dt; } else { v = (hand - w) * min(1, dt * 16) / dt; } }
+  if (art === 'hand') { if (vonAllein) { v = P.takt(w) === 2 ? 75 : 110; hand = w + v * dt; gedreht += v * dt; } else { v = (hand - w) * min(16, 1 / dt); } }
   if ((art === 'druck' || art === 'turbo' || art === 'klopf') && bereit) v = (art === 'turbo' ? [120, 200, 75, 130] : art === 'klopf' ? [420, 100, P.runde(w) < 386 ? 13 : P.runde(w) < 440 ? 60 : 140, 420] : [400, 90, r < 10 ? 62 - (10 - r) * 4 : 62 + (r - 10) * 9, 330])[P.takt(w)];
   if (art === 'gas') { const zl = P.LEER + (P.VOLL - P.LEER) * gas ** 1.15; n += (zl - n) * (1 - exp(-dt * (zl > n ? 1.5 : 1.9))); lupe *= ((echtzeit ? 1 : ZEITLUPE) / lupe) ** (1 - exp(-dt * 2.2)); if (echtzeit && lupe < 1.02) lupe = 1; v = n * 6 / lupe; ton.motor(P.zuendungen(n), gas); wertZeigen(); if (!vollDa && n > 7050) { vollDa = true; if (stufe === 9) { knopf('Ergebnis', TEMPO(), true); auftritt($('eins')); } } if (stufe === 9 || echtzeit || gas > .08) gasText(); }
   w += v * dt; tempo = v;
@@ -138,7 +138,7 @@ function male() {
   S.groesse(innerWidth, innerHeight, F); S.setze(); S.male(); verwisch(); let o = {}, da = S.fahrt >= 1; if (da && stufe === 0) o = S.orte('ganz'); else if (da && (stufe === 1 || stufe === 2 && ziel !== null)) o = S.orte('eins'); else if (da && art === 'turbo') o = S.orte('turbo'); else if (da && stufe === 8) o = S.orte('vier');
   if (!$('karte').hidden) o = {}; beschrifte($('schilder'), o, { l: F.x, r: F.x + F.w, o: F.y + 14, u: F.y + F.h }); for (const e of $('schilder').children) { e.style.visibility = e.textContent in o ? 'visible' : 'hidden'; e.classList.toggle('an', e.textContent === 'treibt an'); }
 }
-let alt = 0; function frame(t) { requestAnimationFrame(frame); const dt = min(.05, (t - alt) / 1000 || 0); alt = t; bewege(dt); male(); }
+let alt = 0; function frame(t) { requestAnimationFrame(frame); const dt = min(.05, (t - alt) / 1000 || 0); if (dt <= 0) return; alt = t; bewege(dt); male(); }      // manche Bildschirme melden zweimal denselben Zeitpunkt
 
 // ---------- Bedienung ----------
 $('eins').onclick = () => {
