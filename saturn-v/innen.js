@@ -24,7 +24,9 @@ export class Innenleben {
   // Tank mit Inhalt: leuchtend gefärbte Flüssigkeit, darin feine Ringe, die das Schwappen bremsen
   fass(id, g, prof, farbe, ringe = []) { this.teil(id, g, t => { this.netz(t, dreh(prof), this.fluessig(farbe)).userData.fluessig = true; for (const [r, y] of ringe) this.netz(t, dreh([[r - .34, y - .02], [r, y - .02], [r, y + .02], [r - .34, y + .02], [r - .34, y - .02]], 72), this.st.alu); if (ringe.length > 2) { const a = ringe[0][1], b = ringe.at(-1)[1], r = ringe[0][0]; this.viele(t, new T.BoxGeometry(.13, b - a, .03), this.st.alu, this.kreis(48, r - .06, (a + b) / 2)); } this.pegelflaeche(t, id, prof, farbe); }); }
   // Oberfläche der Flüssigkeit: eine Scheibe, die mit dem Füllstand sinkt
-  pegelflaeche(t, id, prof, farbe) { const e = this.netz(t, new T.CircleGeometry(1, 64), std({ color: farbe, roughness: .08, opacity: .82, emissive: farbe, emissiveIntensity: .25 })); e.rotation.x = -PI / 2; e.userData.fluessig = true; e.visible = false; (this.tanks ||= {})[id] = { e, prof, u: Math.min(...prof.map(q => q[1])), o: Math.max(...prof.map(q => q[1])) }; }
+  pegelflaeche(t, id, prof, farbe) { const e = this.netz(t, new T.CircleGeometry(1, 64), std({ color: farbe, roughness: .08, opacity: .82, emissive: farbe, emissiveIntensity: .25 })); e.rotation.x = -PI / 2; e.userData.fluessig = true; e.visible = false;
+    const rand = this.netz(e, new T.CylinderGeometry(1.006, 1.006, .035, 64, 1, true).rotateX(PI / 2), std({ color: '#fff', roughness: .4, emissive: new T.Color(farbe).lerp(new T.Color('#fff'), .75), emissiveIntensity: 1.6, side: T.DoubleSide })); rand.renderOrder = 1;          // heller Rand: Hier steht der Pegel
+    (this.tanks ||= {})[id] = { e, prof, u: Math.min(...prof.map(q => q[1])), o: Math.max(...prof.map(q => q[1])) }; }
   // k: 0 leer bis 1 voll. Außen- und Innenrand der Flüssigkeit kommen aus dem Profil
   fuelle(id, k) {
     const q = this.tanks[id]; q.e.visible = k < 1 && k > .004; if (k >= 1) return this.G.pegel(id, null); const breit = y => { let a = 0, b = 1e9; for (let i = 1; i < q.prof.length; i++) { const [p, o] = [q.prof[i - 1], q.prof[i]]; if ((p[1] - y) * (o[1] - y) <= 0 && p[1] !== o[1]) { const r = mix(p[0], o[0], (y - p[1]) / (o[1] - p[1])); a = max(a, r); b = min(b, r); } } return [a, b]; };
@@ -65,11 +67,37 @@ export class Innenleben {
     const bogen = (q, r) => this.netz(g, new T.TubeGeometry(new T.CatmullRomCurve3(q.map(a => v(...a))), 20, r, 10), S.rohr); bogen([[1.02, 4.9, 0], [.95, 5.3, .1], [.5, 5.35, .1], [.15, 5, 0]], .15); bogen([[1.02, 4.3, .3], [.8, 4.5, .62], [.3, 4.65, .6]], .12); bogen([[1.02, 4.3, -.3], [.8, 4.5, -.62], [.3, 4.65, -.6]], .12);
     for (const q of [-1, 1]) this.stab(g, [-.5, 3.4, q * .75], [-.5, 5.5, q * .75], .09, S.helium);          // Stellzylinder zum Schwenken
   }
+  // Ein Punkt am Triebwerk i der ersten Stufe, in den Maßen des Triebwerks (x zur Turbopumpe, z nach oben), wie in physik/saturn-v/triebwerk.py und modell3.py
+  amTriebwerk(i, x, y, z) { const w = i ? G45 + (i - 1) * PI / 2 : 0, a = i ? w + G45 : 0, X = (i ? 4.62 * cos(w) : 0) + x * cos(a) - y * sin(a), Y = (i ? 4.62 * sin(w) : 0) + x * sin(a) + y * cos(a); return v(X, z, -Y); }
+  // Leitungen der ersten Stufe, an beiden Enden angeschlossen: je Triebwerk ein Sauerstoffrohr durch den Kerosintank oben in die Pumpe, zwei Kerosinrohre seitlich hinein
+  leitungen() {
+    const S = this.st, kurve = q => new T.CatmullRomCurve3(q, false, 'centripetal'), boden = r => 11.3 - 3.5 * sqrt(1 - (min(r, 4.8) / 4.9) ** 2); this.wege = { sauer: [], kerosin: [] };
+    const bund = (t, p, d, r, h = .1) => { const e = this.netz(t, new T.CylinderGeometry(r, r, h, 28), S.stahl); e.position.copy(p); e.quaternion.setFromUnitVectors(v(0, 1, 0), d); return e; }, hoch = v(0, 1, 0);
+    const rohr = (t, c, r, n = 40) => this.netz(t, new T.TubeGeometry(c, n, r, 18), S.rohr);
+    this.teil('rohre', 0, t => { for (let i = 0; i < 5; i++) {
+      const p = this.amTriebwerk(i, 1.42, 0, 4.4), k = i ? 2.86 / hypot(p.x, p.z) : 0, X = p.x * k, Z = p.z * k, d = hypot(X, Z), oben = 25.9 - 3.4 * sqrt(1 - (d / 4.9) ** 2), u = boden(d), q = (y, m) => v(mix(X, p.x, m), y, mix(Z, p.z, m));
+      const c = kurve([q(oben, 0), q(17, 0), q(u + .5, 0), q(u - .15, .02), q(mix(u, 5.4, .5), .5), q(5.55, .97), q(5, 1), q(4.4, 1)]); rohr(t, c, .29, 90); this.wege.sauer.push(c);
+      for (const y of [oben - .05, 17.8, 14, u + .02]) bund(t, q(y, 0), hoch, .37, .16); for (const y of [4.46, 5]) bund(t, q(y, 1), hoch, .4, .09);
+    } });
+    this.teil('leitung', 0, t => { for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
+      const P = (x, y, z) => this.amTriebwerk(i, x, y, z), e = P(2.12, s * .5, 4.6), r = hypot(e.x, e.z), k = min(1, 4.1 / r), o = v(e.x * k, 0, e.z * k), u = boden(hypot(o.x, o.z)); o.y = u + .12;
+      const c = kurve([o, v(o.x, u - .5, o.z), v(mix(o.x, e.x, .5), mix(u, 5.1, .6), mix(o.z, e.z, .5)), v(e.x, 5.1, e.z), P(2.12, s * .5, 4.1), P(2.0, s * .42, 3.72), P(1.68, s * .18, 3.64)]); rohr(t, c, .15); this.wege.kerosin.push(c); bund(t, v(o.x, u - .02, o.z), hoch, .21, .1); bund(t, P(2.12, s * .5, 4.6), hoch, .2, .08);
+    } });
+    if (this.flug) this.kopf(kurve, bund, hoch);
+  }
+  // Was im Raketenstart über dem Hitzeschutz verborgen bleibt: Kopf der Brennkammer mit Gelenk, Druckrohre von der Pumpe in den Kopf, Verlängerung der Schwenkzylinder
+  kopf(kurve, bund, hoch) {
+    const S = this.st; this.teil('kopf', 0, t => { for (let i = 0; i < 5; i++) {
+      const P = (x, y, z) => this.amTriebwerk(i, x, y, z), m = P(0, 0, 0), g = this.netz(t, dreh([[.632, 4.1], [.69, 4.14], [.69, 4.34], [.65, 4.38], [.65, 4.6], [.6, 4.74], [.46, 4.9], [.28, 4.99], [.2, 5.02], [.2, 5.12], [.3, 5.14], [.3, 5.24], [.17, 5.28], [.17, 6], [.42, 6.02], [.42, 6.1]], 40), S.stahl); g.position.set(m.x, 0, m.z);
+      for (const s of [-1, 1]) for (const [q, r] of [[[[.64, .97, 4.2], [.64, .97, 4.36], [.6, .9, 4.49], [.36, .54, 4.5]], .115], [[[.93, .68, 4.3], [.93, .68, 4.55], [.84, .61, 4.72], [.36, .26, 4.74]], .125]]) { this.netz(t, new T.TubeGeometry(kurve(q.map(([x, y, z]) => P(x, s * y, z))), 20, r, 14), S.rohr); const [x, y, z] = q[0]; bund(t, P(x, s * y, z + .06), hoch, r + .05, .06); }
+      for (const s of [-1, 1]) { const w = .75 * PI * s, A = k => P((1.24 + .62 * k) * cos(w), (1.24 + .62 * k) * sin(w), 2.92 + 1.53 * k), a = A(.86), b = A(1.97); this.stab(t, a.toArray(), b.toArray(), .075, S.helium, .075, 16); const k = this.netz(t, new T.SphereGeometry(.16, 16, 12), S.stahl); k.position.copy(b); }
+    } });
+  }
   stufe1() {
     const S = this.st, orte = [[0, 0], ...[0, 1, 2, 3].map(i => [4.62 * cos(G45 + i * PI / 2), 4.62 * sin(G45 + i * PI / 2)])]; if (!this.flug) this.teil('f1', 0, t => { for (const [x, z] of orte) this.triebwerk(t, x, z, 0, 1, true); });
     this.teil('schub', 0, t => { for (const y of [6.1, 7.1]) { for (const w of [G45, -G45]) { const e = this.netz(t, new T.BoxGeometry(9.8, .3, .5), S.gruen, 0, y, 0); e.rotation.y = w; } const e = this.netz(t, new T.TorusGeometry(4.85, .14, 8, 72), S.gruen, 0, y, 0); e.rotation.x = PI / 2; } for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI, b = a + PI / 12; this.stab(t, [4.85 * cos(a), 6.1, 4.85 * sin(a)], [4.85 * cos(b), 7.1, 4.85 * sin(b)], .07, S.gruen); } for (const [x, z] of orte) for (let i = 0; i < 4; i++) { const a = i * PI / 2; this.stab(t, [x + .25 * cos(a), 5.7, z + .25 * sin(a)], [x * .93 + .8 * cos(a), 7.1, z * .93 + .8 * sin(a)], .1, S.gruen); } });
     this.fass('kerosin', 0, tank(4.9, 11.3, 16.9, 3.5, 3.5), FARBE.kerosin, [11.4, 12.8, 14.2, 15.6, 16.8].map(y => [4.86, y]));
-    this.teil('rohre', 0, t => { for (const [x, z] of orte) { const k = x ? .62 : 0, X = x * k, Z = z * k, d = hypot(X, Z), oben = 25.9 - 3.4 * sqrt(1 - (d / 4.9) ** 2); this.stab(t, [X, 8.3, Z], [X, oben, Z], .3, S.rohr, .3, 18); this.netz(t, new T.TubeGeometry(new T.CatmullRomCurve3([v(X, 8.35, Z), v(X * 1.05, 7.6, Z * 1.05), v(x + (x ? .5 : 1) * .6, 6.4, z), v(x + (x ? 0 : .95), 5, z)]), 20, .28, 12), S.rohr); for (const y of [10.4, 14, 17.8]) this.stab(t, [X, y - .08, Z], [X, y + .08, Z], .37, S.stahl, .37, 18); } });
+    this.leitungen();
     this.fass('sauer1', 0, tank(4.9, 25.9, 38.1, 3.4, 3.4), FARBE.sauer, [26, 28, 30, 32, 34, 36, 38].map(y => [4.86, y]));
     this.teil('helium', 0, t => { for (let i = 0; i < 4; i++) { const a = i * PI / 2 + .2, x = 3.9 * cos(a), z = 3.9 * sin(a); this.netz(t, new T.CapsuleGeometry(.28, 5.4, 8, 20), S.helium, x, 31.5, z); for (const y of [29.6, 33.4]) this.stab(t, [x, y, z], [4.85 * cos(a), y, 4.85 * sin(a)], .07, S.alu); } });
   }

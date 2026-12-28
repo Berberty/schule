@@ -19,20 +19,17 @@ export class Glasrakete {
     // Dünne gläserne Tankwände, damit man sieht, wie weit ein Tank schon leer ist
     for (const id of ['kerosin', 'sauer1']) I.teil('wand' + id, 0, t => I.netz(t, new THREE.LatheGeometry(I.tanks[id].prof.map(q => new THREE.Vector2(Math.max(0, q[0] + .04), q[1])), 64), new THREE.MeshStandardMaterial({ color: '#dfe8f5', roughness: .3, side: THREE.DoubleSide })), { huelle: true });
     this.stroeme(); I.welt.visible = false; rocket.add(I.welt);
-    this.schilder = SCHILDER.map(([y, s]) => { const e = document.createElement('div'); e.className = 'lab tank'; e.textContent = s; e.hidden = true; document.body.append(e); return { y, e }; });
+    this.schilder = SCHILDER.map(([y, s]) => { const e = document.createElement('div'); e.className = 'lab tank'; e.textContent = s; e.hidden = true; document.body.append(e); return { y, e, s }; });
   }
-  // Leuchtende Ringe, die auf den Rohren mit der wirklichen Strömung wandern
+  // Leuchtende Ringe, die auf den Rohren (innen.js, leitungen()) mit der wirklichen Strömung wandern
   stroeme() {
-    const I = this.I, K = Math.PI / 4, orte = [[0, 0], ...[0, 1, 2, 3].map(i => [4.62 * Math.cos(K + i * 2 * K), 4.62 * Math.sin(K + i * 2 * K)])], P = (x, y, z) => new THREE.Vector3(x, y, z), kurve = q => new THREE.CatmullRomCurve3(q);
-    const sauer = orte.map(([x, z]) => { const k = x ? .62 : 0, X = x * k, Z = z * k; return kurve([22.6, 19.5, 16, 12.5, 10, 8.35].map(y => P(X, y, Z)).concat(P(X * 1.05, 7.6, Z * 1.05), P(x + (x ? .5 : 1) * .6, 6.4, z), P(x + (x ? 0 : .95), 5, z))); });
-    const kero = orte.flatMap(([x, z], i) => [-1, 1].map(s => { const w = i ? K + (i - 1) * 2 * K : 0, qx = -Math.sin(w) * s * .55, qz = Math.cos(w) * s * .55, k = x ? .8 : 0; return kurve([P(x * k + qx * 1.6, x ? 9.35 : 8.0, z * k + qz * 1.6), P(x * k + qx * 1.7, 7.4, z * k + qz * 1.7), P(x + qx * 1.6, 6.2, z + qz * 1.6), P(x + qx, 4.7, z + qz)]); }));
-    I.teil('leitung', 0, t => { for (const c of kero) I.netz(t, new THREE.TubeGeometry(c, 24, .16, 12), I.st.rohr); });
+    const I = this.I, { sauer, kerosin } = I.wege;
     const ringe = (kurven, radius, farbe, weg, abstand) => {
       const n = Math.max(...kurven.map(c => Math.ceil(c.getLength() / abstand))), g = new THREE.CylinderGeometry(radius, radius, .55, 20, 1, true), m = new THREE.MeshBasicMaterial({ color: farbe, side: THREE.DoubleSide });
       const e = new THREE.InstancedMesh(g, m, n * kurven.length); e.frustumCulled = false; e.renderOrder = 1; I.gr[0].add(e);
       return { e, kurven, n, weg, abstand, lang: kurven.map(c => c.getLength()) };
     };
-    this.ringe = [ringe(sauer, .335, new THREE.Color(.5, 1.5, 3.2), WEG, 2.4), ringe(kero, .19, new THREE.Color(3, 1.3, .2), WEGK, 1.6)];
+    this.ringe = [ringe(sauer, .325, new THREE.Color(.5, 1.5, 3.2), WEG, 2.4), ringe(kerosin, .18, new THREE.Color(3, 1.3, .2), WEGK, 1.6)];
   }
   fliesse(verbraucht) {
     const d = this.d ||= new THREE.Object3D(), hoch = new THREE.Vector3(0, 1, 0);
@@ -50,7 +47,8 @@ export class Glasrakete {
     const G = this.I.G; G.schritt(dt); const da = G.glasZiel > 0 || G.g > .01;
     if (da !== this.zeigt) { this.zeigt = da; this.I.welt.visible = da; for (const o of this.alt) o.visible = !da; }
     if (!da || m === this.m) return; this.m = m;
-    const q = rest(m); for (const id of ['kerosin', 'sauer1']) this.I.fuelle(id, q.k); this.fliesse(M0 - m);
+    const q = rest(m), voll = `\u00a0${Math.round(q.k * 100)}\u00a0%`; for (const s of this.schilder.slice(0, 2)) if (s.voll !== voll) { s.voll = voll; s.e.textContent = s.s + voll; }      // die ersten beiden Schilder: Tanks der ersten Stufe
+    for (const id of ['kerosin', 'sauer1']) this.I.fuelle(id, q.k); this.fliesse(M0 - m);
   }
   // seite: 1 rechts neben der Rakete, −1 links. unten: hier beginnt das Bedienfeld
   beschrifte(rocket, cam, W, H, seite, unten) {
