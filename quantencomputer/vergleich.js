@@ -60,12 +60,32 @@ export function jaNein(g, w, h, code, ja, t, uhr) {
 }
 // Schritt „schwierigerer Fall“: Welche Zahl von 0 bis 15 ergibt mit sich selbst malgenommen 169? Vier Quantenbits, genaue Grover-Rechnung.
 export const ZIEL = 169, passt = x => x * x === ZIEL;
-export function suchlauf(runden) { let z = Array(16).fill(.25); for (let k = 0; k < runden; k++) { z = z.map((a, x) => passt(x) ? -a : a); const m = z.reduce((a, b) => a + b) / 16; z = z.map(a => 2 * m - a); } return z; }
+// Stärken nach s halben Runden: ungerade heißt geprüft (die passende ist umgedreht), gerade heißt überlagert
+export function lage(s) { let z = Array(16).fill(.25); for (let k = 0; k < s; k++) if (k % 2) { const m = z.reduce((a, b) => a + b) / 16; z = z.map(a => 2 * m - a); } else z = z.map((a, x) => passt(x) ? -a : a); return z; }
+// Was beim Überlagern zusammenkommt: Jede Zahl erhält von jeder anderen Welle ein Achtel, von der eigenen minus sieben Achtel. z: Stärken davor. Liefert Beiträge für die passende und für jede falsche.
+export function beitraege(z) { const j = z.findIndex((_, x) => passt(x)), A = z[j], B = z[j ? 0 : 1]; return { gut: [15 * B / 8, -7 * A / 8], schlecht: [14 * B / 8, A / 8, -7 * B / 8] }; }
 export const zellen = (w, h) => { const b = min(w - 20, 560), hh = min(h - 8, 420), oben = hh * .56; return { b, x0: (w - b) / 2, y0: (h - hh) / 2, hh, oben, c: b / 8, z: oben / 2 }; };
-export function quadrat(g, w, h, wahl, alt, neu, t, uhr) {                        // alt, neu: Stärken vor und nach der Runde; t: Sekunden seit der letzten Runde
-  const { b, x0, y0, hh, oben, c, z } = zellen(w, h), k = min(1, max(0, t / .9)), s = k * k * (3 - 2 * k);
-  for (let i = 0; i < 16; i++) { const x = x0 + i % 8 * c, y = y0 + floor(i / 8) * z, a = alt[i] + (neu[i] - alt[i]) * s, p = a * a, an = i === wahl, gut = p > .9; g.fillStyle = FELD; g.fillRect(x + 2, y + 2, c - 4, z - 4); g.fillStyle = gut ? GUT : BLAU; const bh = max(1.5, p * (z - 32)); g.globalAlpha = .75; g.fillRect(x + 6, y + z - 26 - bh, c - 12, bh); g.globalAlpha = 1; g.strokeStyle = an ? '#ffffff' : gut ? GUT : RAND; g.lineWidth = an ? 2.5 : 1.2; g.beginPath(); g.roundRect(x + 2, y + 2, c - 4, z - 4, 7); g.stroke(); schrift(g, String(i), x + c / 2, y + z - 14, 20, an ? '#fff' : gut ? GUT : LEISE, 700); if (p > .1) schrift(g, round(p * 100) + '%', x + c / 2, min(y + z - 36, max(y + 15, y + z - 34 - bh)), min(17, c / 2.3), INK, 700); }
-  const y2 = y0 + oben + 6, h2 = hh - oben - 6, da = wahl >= 0, ja = da && passt(wahl), m = y2 + 24 + (h2 - 28) / 2, q = b / 4, kh = min(54, h2 - 36), x = i => x0 + q * (i + .5), kb = q - 18; karte(g, x0, y2, b, h2, da ? `Prüfung für die Welle ${wahl}` : 'So prüft er jede Welle');
-  kiste(g, x(0), m, kb, kh, kh > 44 ? ['Zahl', da ? String(wahl) : '?'] : [da ? String(wahl) : 'Zahl'], RAND); kiste(g, x(1), m, kb, kh, kh > 44 ? ['mal sich', da ? '= ' + wahl * wahl : '= ?'] : [da ? '= ' + wahl * wahl : 'mal sich'], RAND); kiste(g, x(2), m, kb, kh, kh > 44 ? ['= 169?', da ? ja ? 'Ja' : 'Nein' : '?'] : [da ? ja ? '169: Ja' : '169: Nein' : '= 169?'], ja ? GUT : RAND);
+const komma = a => (a < 0 ? '\u2212' : '') + Math.abs(a).toFixed(2).replace('.', ',');
+export function quadrat(g, w, h, wahl, schritt, t, uhr) {                         // t: Sekunden seit dem letzten halben Schritt
+  const { b, x0, y0, hh, oben, c, z } = zellen(w, h), k = min(1, max(0, t / 1.1)), s = k * k * (3 - 2 * k), neu = lage(schritt), alt = schritt ? lage(schritt - 1) : neu;
+  for (let i = 0; i < 16; i++) {
+    const x = x0 + i % 8 * c, y = y0 + floor(i / 8) * z, a = alt[i] + (neu[i] - alt[i]) * s, p = neu[i] * neu[i], an = i === wahl, gut = passt(i) && schritt === 6, m = y + 20 + (z - 46) / 2, hub = (z - 50) / 2;
+    g.fillStyle = FELD; g.strokeStyle = an ? '#ffffff' : gut ? GUT : schritt % 2 && passt(i) ? VIOLETT : RAND; g.lineWidth = an ? 2.5 : 1.3; g.beginPath(); g.roundRect(x + 2, y + 2, c - 4, z - 4, 7); g.fill(); g.stroke();
+    g.beginPath(); for (let u = 6; u <= c - 6; u += 1.5) g.lineTo(x + u, m - a * hub * sin((u - 6) / (c - 12) * 3 * PI - uhr * 3)); g.strokeStyle = gut ? GUT : a < -.001 ? VIOLETT : BLAU; g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.stroke();
+    schrift(g, String(i), x + c / 2, y + z - 14, 20, an ? '#fff' : gut ? GUT : INK, 700); schrift(g, (p < .01 ? '<1' : round(p * 100)) + '%', x + c / 2, y + 14, min(16, c / 2.5), gut ? GUT : LEISE, 600);
+  }
+  const y2 = y0 + oben + 6, h2 = hh - oben - 6;
+  if (wahl < 0 && schritt && schritt % 2 === 0) return summe(g, x0, y2, b, h2, beitraege(alt), neu, t);
+  if (wahl < 0 && schritt) wahl = 13; const da = wahl >= 0, ja = da && passt(wahl), m = y2 + 24 + (h2 - 28) / 2, q = b / 4, kh = min(54, h2 - 36), x = i => x0 + q * (i + .5), kb = q - 18; karte(g, x0, y2, b, h2, da ? `Prüfung für die Welle ${wahl}` : 'So prüft er jede Welle');
+  kiste(g, x(0), m, kb, kh, ['Zahl', da ? String(wahl) : '?'], RAND); kiste(g, x(1), m, kb, kh, ['mal sich', da ? '= ' + wahl * wahl : '= ?'], RAND); kiste(g, x(2), m, kb, kh, ['= 169?', da ? ja ? 'Ja' : 'Nein' : '?'], ja ? GUT : RAND);
   for (const i of [0, 1, 2]) pfeil(g, x(i) + kb / 2 + 2, m, 13); g.save(); g.globalAlpha = da ? 1 : .35; lauf(g, x(3) - kb / 2 + 4, x(3) + kb / 2 + 2, 1e4, m, min(20, kh / 2 - 2), uhr, ja, ja ? VIOLETT : BLAU, x(3) - kb / 2 + 4); g.restore();
+}
+// Beiträge als Balken: nach rechts, was dafür schwingt, darunter zurück, was dagegen schwingt. Übrig bleibt die neue Stärke.
+function summe(g, x0, y, b, h, teile, neu, t) {
+  karte(g, x0, y, b, h, 'Alle Teile zusammengezählt'); const lx = x0 + 14, bx = x0 + 84, br = b - 84 - 66, zh = (h - 32) / 2, dick = min(15, zh * .27);
+  [['Die 13', teile.gut, neu[13], GUT], ['Andere', teile.schlecht, neu[0], INK]].forEach(([name, l, erg, f], r) => {
+    const m = y + 30 + zh * (r + .5), k = min(1, max(0, (t - .2 - r * .5) * 1.4)), plus = l.filter(v => v > 0), minus = l.filter(v => v < 0); schrift(g, name, lx, m, 18, r ? LEISE : GUT, 600, 'left'); let u = 0;
+    for (const v of plus) { g.fillStyle = BLAU; g.fillRect(bx + u * br, m - dick - 1, max(0, v * br * k - 2), dick); u += v; } const ganz = u; for (const v of minus) { g.fillStyle = VIOLETT; g.fillRect(bx + (ganz + (u + v - ganz) * 1) * br + (1 - k) * -v * br, m + 2, max(0, -v * br * k - 2), dick); u += v; }
+    g.strokeStyle = GRAU; g.lineWidth = 1.5; g.beginPath(); g.moveTo(bx - 1, m - dick - 5); g.lineTo(bx - 1, m + dick + 6); g.stroke(); g.globalAlpha = k; schrift(g, '= ' + komma(erg), x0 + b - 12, m, 22, f, 700, 'right'); g.globalAlpha = 1;
+  });
 }
