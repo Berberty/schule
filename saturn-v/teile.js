@@ -6,7 +6,7 @@ export const TEILE = [
   ['f1', 'Triebwerke F-1', 0, 0, `Fünf Triebwerke, jedes fast sechs Meter hoch. Zusammen verbrennen sie rund 13${NB}Tonnen in jeder Sekunde.`],
   ['schub', 'Schubgerüst', 0, 0, 'Hier drücken die fünf Triebwerke nach oben. Das Gerüst verteilt ihre Kraft auf die Außenwand.'],
   ['kerosin', 'Kerosin', FARBE.kerosin, 0, `Rund 650${NB}Tonnen Kerosin. Etwas Ähnliches tanken Düsenflugzeuge.`],
-  ['rohre', 'Sauerstoffrohre', 0, 0, 'Fünf Rohre führen den Sauerstoff mitten durch das Kerosin nach unten. Sie sind isoliert, sonst würde es daran festfrieren.'],
+  ['rohre', 'Leitungen', 0, 0, 'Fünf dicke Rohre führen den Sauerstoff mitten durch das Kerosin nach unten. Sie sind isoliert, sonst würde es daran festfrieren.'],
   ['sauer1', 'Sauerstoff', FARBE.sauer, 0, `1500${NB}Tonnen flüssiger Sauerstoff, minus 183${NB}Grad kalt. Ohne ihn brennt nichts, und Luft ansaugen kann die Rakete nicht.`],
   ['helium', 'Heliumflaschen', 0, 0, 'Vier Flaschen voll Helium unter hohem Druck. Das Gas füllt den Kerosintank nach, wenn er leer läuft. Sonst würde er eingedrückt.'],
   ['j2a', 'Triebwerke J-2', 0, 1, 'Zweite Stufe, fünf kleinere Triebwerke. Sie verbrennen Wasserstoff mit Sauerstoff, heraus kommt heißer Wasserdampf.'],
