@@ -1,4 +1,4 @@
-// Alles Flache über dem 3D-Bild: Messlupe, Balken der Myonpaare, Sieb, Higgs-Daten, Messzellen. x: 2D-Zeichenfläche, f: Rechteck {x, y, w, h}
+// Alles Flache über dem 3D-Bild: Messlupe, Balken der Myonpaare, Aussortieren, Higgs-Daten, Messzellen. x: 2D-Zeichenfläche, f: Rechteck {x, y, w, h}
 import * as P from './physik.js';
 const { min, max, abs, sin, cos, sqrt, round, floor, PI, exp } = Math, S = (n, g = 600) => `${g} ${n}px "Barlow Condensed",sans-serif`, NB = '\u00a0';
 export const zahl = n => round(n).toLocaleString('de-DE').replace(/\./g, NB);
@@ -21,17 +21,19 @@ export function balken(x, f, { n, dt }) {
   x.strokeStyle = '#7f95cf'; x.lineWidth = 1; x.beginPath(); x.moveTo(l, u); x.lineTo(r, u); x.stroke(); for (const a of [40, 60, 80, 100, 120, 140]) text(x, a, X(a), u + 19, { a: a === 40 ? 'left' : a === 140 ? 'right' : 'center' }); text(x, 'GeV', (l + r) / 2, u + 37, { a: 'center' });
   if (n > 300) text(x, `Z-Teilchen, 91${NB}GeV`, X(98), o + 14, { f: '#7ff0a8', s: 19, g: 600 }); else if (n === 1) text(x, `dein Ereignis: 91${NB}GeV`, X(91), u - (u - o) / hoch - 12, { f: '#ffc52e', s: 18, a: 'center', g: 600 });
 }
-// Sieb: Jeder Punkt ist ein Zusammenstoß, je größer, desto mehr Energie flog zur Seite
-const korn = []; let naechstes = 0, voll = 0, higgsZeit = 1.5; const wuerfel = P.zufall(77);
+// Aussortieren: Jeder Balken ist ein Zusammenstoß, die Höhe zeigt die Energie zur Seite. Die gelbe Linie trennt Behalten und Wegwerfen
+let lauf = 0; const HOEHEN = (w => Array.from({ length: 211 }, () => min(97, 3 + 2.6 / (w() ** .8 + .02))))(P.zufall(77));
 export function sieb(x, f, { g, dt }) {
-  feld(x, f); const l = f.x + 14, r = f.x + f.w - 14, m = f.y + f.h * .56, o = f.y + 56, u = f.y + f.h - 16, rate = P.bleibt(g), zuviel = rate > P.SPEICHER, th = u - 40;
-  text(x, `40${NB}Millionen Mal pro Sekunde`, f.x + 14, f.y + 24, { f: '#fff', s: 18, g: 600 }); text(x, 'treffen sich Protonenpakete', f.x + 14, f.y + 45);
-  naechstes -= dt; while (naechstes < 0) { naechstes += .028; korn.push({ x: l + 8 + wuerfel() * (r - l - 16), y: o - 6, e: min(95, 2.5 / (wuerfel() ** .62 + .012)), a: 1 }); } higgsZeit -= dt; if (higgsZeit < 0) { higgsZeit = 4.2; korn.push({ x: l + (r - l) * (.3 + .4 * wuerfel()), y: o - 6, e: P.HIGGS_PHOTON, a: 1, h: true }); }
-  x.strokeStyle = '#ffc52e'; x.lineWidth = 3; x.setLineDash([10, 6]); x.beginPath(); x.moveTo(l, m); x.lineTo(r, m); x.stroke(); x.setLineDash([]);
-  for (const k of korn) { k.y += dt * (k.weg ? 26 : 95); if (!k.durch && !k.weg && k.y >= m - 6) { if (k.e >= g) k.durch = true; else k.weg = true; } if (k.weg) k.a -= dt * 2.4; if (k.y > th - 6) k.a -= dt * 4; const R = 1.3 + sqrt(k.e) * .62; x.globalAlpha = max(0, k.a); if (k.h) { x.strokeStyle = k.weg ? '#ff8d7a' : '#c5a8ff'; x.lineWidth = 3; x.beginPath(); x.moveTo(k.x - 15, k.y - 7); x.lineTo(k.x + 15, k.y + 7); x.stroke(); punkt(x, k.x - 15, k.y - 7, 5, x.strokeStyle); punkt(x, k.x + 15, k.y + 7, 5, x.strokeStyle); if (k.y > o + 16) text(x, 'Higgs-Paar', k.x + (k.x > (l + r) / 2 ? -24 : 24), k.y + 5, { f: '#fff', s: 16, a: k.x > (l + r) / 2 ? 'right' : 'left', g: 600 }); } else punkt(x, k.x, k.y, R, k.weg ? '#ff8d7a' : k.durch ? '#7ff0a8' : '#dfe8ff'); x.globalAlpha = 1; }
-  const tw = `ab ${round(g)}${NB}GeV`; x.font = S(17, 700); const br = x.measureText(tw).width + 16; x.fillStyle = '#ffc52e'; x.beginPath(); x.roundRect(r - br, m - 12, br, 24, 7); x.fill(); text(x, tw, r - br / 2, m + 6, { f: '#1b1500', s: 17, a: 'center', g: 700 });
-  for (let i = korn.length - 1; i >= 0; i--) if (korn[i].a <= 0) korn.splice(i, 1);
-  const ziel = zuviel ? 1 : .15 + .8 * rate / P.SPEICHER; voll += (ziel - voll) * (1 - exp(-dt * 3)); x.fillStyle = '#24366f'; x.beginPath(); x.roundRect(l, th, r - l, 40, 9); x.fill(); x.fillStyle = zuviel ? '#ff8d7a' : '#7ff0a8'; x.beginPath(); x.roundRect(l, th, max(18, (r - l) * voll), 40, 9); x.fill(); text(x, zuviel ? 'Speicher läuft über!' : 'Speicher', l + 12, th + 26, { f: '#04142a', s: 19, g: 700 }); text(x, `höchstens 3000 pro Sekunde`, r - 10, th - 8, { a: 'right', s: 15 });
+  feld(x, f); const l = f.x + 44, r = f.x + f.w - 14, o = f.y + 78, u = f.y + f.h - 84, H = e => u - e / 100 * (u - o), n = max(16, floor((r - l) / 15)), b = (r - l) / n, rate = P.bleibt(g), platz = rate <= P.SPEICHER, da = g <= P.HIGGS_PHOTON;
+  text(x, `40${NB}Millionen Zusammenstöße pro Sekunde`, f.x + 14, f.y + 24, { f: '#fff', s: 18, g: 600 }); text(x, `Platz ist nur für 3000. Welche behältst du?`, f.x + 14, f.y + 45); text(x, 'Energie in GeV', f.x + 14, f.y + 66, { s: 15 });
+  x.lineWidth = 1; for (const e of [0, 50, 100]) { x.strokeStyle = e ? '#24366f' : '#7f95cf'; x.beginPath(); x.moveTo(l, H(e)); x.lineTo(r, H(e)); x.stroke(); text(x, e, l - 6, H(e) + 5, { a: 'right', s: 15 }); }
+  lauf += dt * .9; const erster = floor(lauf); let schild = null; x.save(); x.beginPath(); x.rect(l, o - 24, r - l, u - o + 24); x.clip();
+  for (let i = erster; i <= erster + n; i++) { const h = i % (n - 3) === floor(n * .55), e = h ? P.HIGGS_PHOTON : HOEHEN[i % HOEHEN.length], X = l + (i - lauf) * b, bleibt = e >= g; x.fillStyle = h ? (bleibt ? '#c5a8ff' : '#ff8d7a') : bleibt ? '#7ff0a8' : '#5a6a9c'; x.globalAlpha = bleibt || h ? 1 : .6; x.fillRect(X + 1.5, H(e), b - 3, u - H(e)); if (h && (!schild || abs(X - (l + r) / 2) < abs(schild - (l + r) / 2))) schild = X + b / 2; } x.globalAlpha = 1; x.restore();
+  x.strokeStyle = '#ffc52e'; x.lineWidth = 3; x.setLineDash([10, 6]); x.beginPath(); x.moveTo(l, H(g)); x.lineTo(r, H(g)); x.stroke(); x.setLineDash([]);
+  if (schild) { const t = 'Higgs-Teilchen'; x.font = S(17, 600); const w = x.measureText(t).width + 14, X = max(l + w / 2, min(r - w / 2, schild)), Y = H(P.HIGGS_PHOTON) - 30; x.fillStyle = '#091130'; x.beginPath(); x.roundRect(X - w / 2, Y, w, 24, 7); x.fill(); text(x, t, X, Y + 18, { f: da ? '#c5a8ff' : '#ff8d7a', s: 17, a: 'center', g: 600 }); }
+  const m = (f.x + 14 + r) / 2; [[f.x + 14, platz, 'Speicher', platz ? 'reicht' : 'läuft über'], [m + 5, da, 'Higgs-Teilchen', da ? 'behalten' : 'weggeworfen']].forEach(([X, gut, a, c]) => {
+    const w = m - 5 - f.x - 14, Y = u + 22, F = gut ? '#7ff0a8' : '#ff8d7a'; x.fillStyle = '#16224e'; x.strokeStyle = F; x.lineWidth = 2; x.beginPath(); x.roundRect(X, Y, w, 50, 9); x.fill(); x.stroke(); text(x, a, X + 12, Y + 20, { s: 16 }); text(x, c, X + 12, Y + 41, { f: F, s: 20, g: 700 });
+    x.lineWidth = 4; x.beginPath(); const Z = X + w - 24, V = Y + 25; if (gut) { x.moveTo(Z - 9, V); x.lineTo(Z - 2, V + 7); x.lineTo(Z + 10, V - 8); } else { x.moveTo(Z - 7, V - 7); x.lineTo(Z + 7, V + 7); x.moveTo(Z + 7, V - 7); x.lineTo(Z - 7, V + 7); } x.stroke(); });
 }
 // Higgs: oben alle Photonenpaare, unten dasselbe ohne den glatten Hang
 export function higgs(x, f, { los, k, fertig, wer }) {

@@ -46,11 +46,11 @@ const STUFEN = [
   { offen: true, sicht: 'ganz', z: VORN, knopf: 'Zum Schluss' },
   { satz: 'Der Detektor gehört jetzt dir. Such dir ein Experiment aus oder dreh ihn mit dem Finger.', sicht: 'auf', z: { auf: 1 }, menue: true, knopf: 'Von vorn' }];
 const zweiMyonen = ab => { const o = ab < 0 ? { fertig: true } : { ab }; los(new Ereignis(2).myon({ w: W(35), p: 45 }), o); los(new Ereignis(3).myon({ w: W(215), p: 46, q: 1 }), o); };
-const SOLL = [45, 46]; let impuls = 100, passt = [false, false], mengeZ = 1, zGesehen = false, grenze = 5, siebGut = false, siebWeg = false, daten = 0, hGesehen = false, los_ = null, quelle = 0, thema = 0, geschaut = 1;
+const SOLL = [45, 46]; let impuls = 100, passt = [false, false], mengeZ = 1, zGesehen = false, grenze = 0, siebGut = false, siebWeg = false, daten = 0, hGesehen = false, los_ = null, quelle = 0, thema = 0, geschaut = 1;
 const KOPF = {                                                                   // Regler je Schritt: Stellung (0 bis 1) und zurück, Anzeige, Hinweis
   'Wucht (Impuls)': { zu: v => { impuls = 12 / (.09 + .91 * (1 - v)); }, von: () => 1 - (12 / impuls - .09) / .91, zeig: () => `${Math.round(impuls)}${NB}GeV`, ruf: () => impuls > 95, wort: 'mehr Biegung', links: true },
   Ereignisse: { zu: v => { mengeZ = Math.round(10000 ** v); }, von: () => Math.log(mengeZ) / Math.log(10000), zeig: () => D.zahl(mengeZ), ruf: () => mengeZ < 4, wort: 'mehr sammeln' },
-  Mindestenergie: { zu: v => { grenze = 1 + 99 * v; }, von: () => (grenze - 1) / 99, zeig: () => `${D.zahl(Q.bleibt(grenze))}/s`, ruf: () => grenze < 7, wort: 'strenger' },
+  Mindestenergie: { zu: v => { grenze = 100 * v; }, von: () => grenze / 100, zeig: () => `${D.zahl(Q.bleibt(grenze))}/s`, ruf: () => grenze < 7, wort: 'höher' },
   Daten: { zu: v => { daten = v; }, von: () => daten, zeig: () => `${D.zahl(Q.H.alle * daten)} Paare`, ruf: () => daten < .04, wort: 'mehr sammeln' } };
 const OFFEN = [
   ['Dunkle Materie', () => { los(new Ereignis(52).jet({ w: W(100) }, 9), { ab: L }); }, 'Dunkle Materie hält Galaxien zusammen, doch niemand weiß, woraus sie besteht. Entstünde sie hier, fehlte unten etwas. Bisher genügen Neutrinos als Erklärung.'],
@@ -76,7 +76,7 @@ function messSatz() { const f = passt[nr()] ? 0 : impuls / SOLL[nr()]; satz(!f ?
 function reglerSatz() {
   const b = st().bild, d = daten;
   if (b === 'balken') { if (mengeZ > 3000) zGesehen = true; wer(zGesehen ? st().werSpaeter : ''); satz(mengeZ < 4 ? 'Ein einzelnes Paar beweist nichts. Sammle mehr davon!' : mengeZ < 60 ? 'Mal kommt 45 heraus, mal 110. Aber auffallend oft etwas um 91.' : mengeZ < 1500 ? 'Um 91 herum stapelt sich etwas. Weiter!' : 'Ein Berg bei 91! So oft trifft kein Zufall dieselbe Stelle. Das ist das Z-Teilchen, so schwer wie ein ganzes Molybdän-Atom.'); }
-  if (b === 'sieb') { const r = Q.bleibt(grenze); satz(grenze < 7 ? 'So viel kann niemand speichern. Behalte nur Zusammenstöße, bei denen viel Energie zur Seite fliegt!' : r > Q.SPEICHER ? 'Immer noch zu viel, der Speicher läuft über. Sieb strenger!' : grenze <= Q.HIGGS_PHOTON ? `Passt! Von ${D.zahl(Q.RATE / r / 1000) * 1000 >= 1000 ? D.zahl(Math.round(Q.RATE / r / 1000) * 1000) : '1000'} bleibt nur einer übrig, und das Higgs-Paar ist dabei.` : 'Zu streng: Jetzt wirfst du auch das Higgs-Paar weg, und zwar für immer.'); }
+  if (b === 'sieb') { const r = Q.bleibt(grenze); satz(grenze < 7 ? 'Jeder Balken ist ein Zusammenstoß. Schieb die gelbe Linie hoch: Was darunter bleibt, wird weggeworfen.' : r > Q.SPEICHER ? 'Das sind immer noch zu viele für den Speicher. Schieb die Linie höher!' : grenze <= Q.HIGGS_PHOTON ? `Geschafft! Von ${D.zahl(Math.round(Q.RATE / r / 1000) * 1000)} Zusammenstößen bleibt nur einer, und das Higgs-Teilchen ist noch da.` : 'Zu hoch: Jetzt ist auch das Higgs-Teilchen weg, und zwar für immer.'); }
   if (b === 'higgs') { if (d > .97) hGesehen = true; satz(d < .04 ? `Ein Paar mit 125${NB}GeV entsteht meist auch ohne Higgs. Sammle Daten!` : d < .5 ? 'Es zappelt überall. Das ist Zufall, grau hinterlegt.' : d < .97 ? 'Eine Stelle ragt immer deutlicher heraus. Weiter bis zum Ende!' : ['Ein Buckel bei 125! Oder doch Zufall? Frag den zweiten Detektor, CMS. Er zählt ganz unabhängig.', 'Bei CMS sitzen die kleinen Zacken woanders, der Buckel aber an derselben Stelle. Das ist das Higgs-Teilchen!', 'So sähe es aus, wenn es kein Higgs-Teilchen gäbe: überall kleine Zacken, nirgends ein Buckel.'][quelle]); }
 }
 const QUELLE = [['ATLAS', 5, true, 'Was sagt CMS?'], ['CMS', 8, true, 'Und ohne Higgs?'], ['ohne Higgs', 3, false, 'Wieder ATLAS']];
