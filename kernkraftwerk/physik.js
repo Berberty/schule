@@ -17,3 +17,6 @@ export const vermehrung = (P, h) => { const a = soll(h); return max(.2, min(1.4,
 // Was nach t Jahren noch übrig ist
 export const HALB = { Cs: 30.1, Pu: 24110 }, rest = (t, h) => 2 ** (-t / h);
 void cos; void PI; void exp;
+
+// Drehstromwicklung des Kraftwerksgenerators: je Pol drei Zonen zu vier Nuten. Oberlage in Nut i und Unterlage in Nut i + SCHRITT bilden eine Spule. sinn: hin oder zurück
+export const NUTEN = 48, POLE = 4, SCHRITT = 10, zone = i => Math.floor((((i % NUTEN) + NUTEN) % NUTEN) / (NUTEN / POLE / 3)), strang = i => [0, 2, 1][zone(i) % 3], sinn = i => zone(i) % 2 ? -1 : 1;
