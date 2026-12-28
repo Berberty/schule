@@ -64,9 +64,9 @@ export const ZIEL = 169, passt = x => x * x === ZIEL;
 export function lage(s) { let z = Array(16).fill(.25); for (let k = 0; k < s; k++) if (k % 2) { const m = z.reduce((a, b) => a + b) / 16; z = z.map(a => 2 * m - a); } else z = z.map((a, x) => passt(x) ? -a : a); return z; }
 // Was beim Überlagern zusammenkommt: Jede Zahl erhält von jeder anderen Welle ein Achtel, von der eigenen minus sieben Achtel. z: Stärken davor. Liefert Beiträge für die passende und für jede falsche.
 export function beitraege(z) { const j = z.findIndex((_, x) => passt(x)), A = z[j], B = z[j ? 0 : 1]; return { gut: [15 * B / 8, -7 * A / 8], schlecht: [14 * B / 8, A / 8, -7 * B / 8] }; }
-export const zellen = (w, h) => { const b = min(w - 20, 560), hh = min(h - 8, 420), oben = hh * .56; return { b, x0: (w - b) / 2, y0: (h - hh) / 2, hh, oben, c: b / 8, z: oben / 2 }; };
+export const zellen = (w, h) => { const b = min(w - 20, 560), hh = min(h - 8, 420), oben = hh * .52; return { b, x0: (w - b) / 2, y0: (h - hh) / 2, hh, oben, c: b / 8, z: oben / 2 }; };
 const komma = a => (a < 0 ? '\u2212' : '') + Math.abs(a).toFixed(2).replace('.', ',');
-export function quadrat(g, w, h, wahl, schritt, t, uhr) {                         // t: Sekunden seit dem letzten halben Schritt
+export function quadrat(g, w, h, wahl, schritt, t, tw, uhr) {                     // Sekunden: t seit dem letzten halben Schritt, tw seit dem Antippen einer Zahl
   const { b, x0, y0, hh, oben, c, z } = zellen(w, h), k = min(1, max(0, t / 1.1)), s = k * k * (3 - 2 * k), neu = lage(schritt), alt = schritt ? lage(schritt - 1) : neu;
   for (let i = 0; i < 16; i++) {
     const x = x0 + i % 8 * c, y = y0 + floor(i / 8) * z, a = alt[i] + (neu[i] - alt[i]) * s, p = neu[i] * neu[i], an = i === wahl, gut = passt(i) && schritt === 6, m = y + 20 + (z - 46) / 2, hub = (z - 50) / 2;
@@ -76,16 +76,26 @@ export function quadrat(g, w, h, wahl, schritt, t, uhr) {                       
   }
   const y2 = y0 + oben + 6, h2 = hh - oben - 6;
   if (wahl < 0 && schritt && schritt % 2 === 0) return summe(g, x0, y2, b, h2, beitraege(alt), neu, t);
-  if (wahl < 0 && schritt) wahl = 13; if (wahl >= 0) return ziffern(g, x0, y2, b, h2, wahl, uhr);
-  const m = y2 + 24 + (h2 - 28) / 2, q = b / 4, kh = min(54, h2 - 36), x = i => x0 + q * (i + .5), kb = q - 18; karte(g, x0, y2, b, h2, 'So prüft er jede Welle');
-  [['Zahl', '?'], ['mal sich', '= ?'], ['= 169?', '?']].forEach((l, i) => { kiste(g, x(i), m, kb, kh, l, RAND); pfeil(g, x(i) + kb / 2 + 2, m, 13); }); g.save(); g.globalAlpha = .35; lauf(g, x(3) - kb / 2 + 4, x(3) + kb / 2 + 2, 1e4, m, min(20, kh / 2 - 2), uhr, false, BLAU, x(3) - kb / 2 + 4); g.restore();
+  schalter(g, x0, y2, b, h2, wahl < 0 && schritt ? 13 : wahl, wahl < 0 ? t : tw, uhr);
 }
-// Vergleich in Nullen und Einsen: Das System kennt nur die 169. Die Welle bringt ihre Zahl mit, nur wenn alle acht Ziffern passen, wird sie umgedreht.
+// Prüfung als Reihenschaltung (Vergleich): Oben die Ziffern von Zahl mal Zahl, unten die der 169. Gleiche Ziffern schließen ihren Schalter. Nur wenn alle acht zu sind, kommt der Strom bis zur Welle und bremst sie um eine halbe Schwingung.
 export const dual = n => n.toString(2).padStart(8, '0');
-function ziffern(g, x0, y, b, h, n, uhr) {
-  const ja = passt(n), A = dual(n * n), Z = dual(ZIEL), lx = x0 + 14, zx = x0 + min(112, b * .31), c = min(26, (b - (zx - x0) - 72) / 8), zh = (h - 30) / 2, wx = zx + 8 * c + 8; karte(g, x0, y, b, h, ja ? `Welle ${n}: alle Ziffern passen` : `Welle ${n}: nicht alle Ziffern passen`, ja ? GUT : RAND);
-  [[`${n} · ${n} = ${n * n}`, A], [`Ziel: ${ZIEL}`, Z]].forEach(([t, l], r) => { const m = y + 28 + zh * (r + .5) - 2; schrift(g, t, lx, m, min(19, b / 17), r ? LEISE : INK, 600, 'left'); [...l].forEach((v, i) => { const gleich = A[i] === Z[i], f = gleich ? GUT : '#ff8d7a', q = min(c - 3, zh - 8); g.fillStyle = r ? '#1b2d5c' : gleich ? '#17473a' : '#5a2530'; g.strokeStyle = r ? RAND : f; g.lineWidth = 1.5; g.beginPath(); g.roundRect(zx + i * c, m - q / 2 - 1, c - 3, q + 2, 5); g.fill(); g.stroke(); schrift(g, v, zx + i * c + (c - 3) / 2, m + 1, min(18, c * .85), r ? LEISE : f, 700); }); });
-  const m = y + 28 + zh - 2, e = x0 + b - 12; lauf(g, wx, e, 1e4, m - 9, min(16, zh * .4), uhr, ja, ja ? VIOLETT : BLAU, wx); schrift(g, ja ? 'Ja' : 'Nein', (wx + e) / 2, m + min(16, zh * .4) + 8, 19, ja ? GUT : INK, 700);
+const ROT = '#ff8d7a', stufen = (t, a, d) => { const k = min(1, max(0, (t - a) / d)); return k * k * (3 - 2 * k); };
+function schalter(g, x0, y, b, h, n, t, uhr) {                                   // t: Sekunden seit dem Antippen
+  const da = n >= 0, A = da ? dual(n * n) : '????????', Z = dual(ZIEL), zu = [...Z].map((v, i) => A[i] === v), offen = zu.indexOf(false), ja = da && offen < 0, sx = x0 + 60, wb = max(66, b * .2), c = (x0 + b - 12 - wb - 10 - sx) / 8, q = min(c - 4, 24, (h - 72) / 2), y1 = y + 35 + q / 2, y3 = y + h - 9 - q / 2, m = (y1 + y3) / 2;
+  const fluss = stufen(t, 1.9, .5), brems = ja ? stufen(t, 2.4, 1.2) : 0, wx = x0 + b - 12 - wb;
+  karte(g, x0, y, b, h, 'Gleiche Ziffern schließen den Schalter', ja && fluss === 1 ? GUT : RAND); schrift(g, da ? String(n * n) : '?', x0 + 14, y1, 20, INK, 700, 'left'); schrift(g, String(ZIEL), x0 + 14, y3, 20, LEISE, 700, 'left');
+  const ziffer = (v, x, yy, f, grund) => { g.fillStyle = grund; g.strokeStyle = f; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x - q / 2, yy - q / 2, q, q, 5); g.fill(); g.stroke(); schrift(g, v, x, yy + 1, q * .78, f, 700); };
+  const ende = !da ? sx : offen < 0 ? wx : sx + offen * c + c * .24, draht = (a, e, f, w) => { if (e <= a) return; g.strokeStyle = f; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(a, m); g.lineTo(e, m); g.stroke(); };
+  draht(x0 + 26, sx + c * .24, GRAU, 2.5); g.fillStyle = FELD; g.strokeStyle = GRAU; g.lineWidth = 2.5; for (const [u, l] of [[x0 + 18, 9], [x0 + 25, 5]]) { g.beginPath(); g.moveTo(u, m - l); g.lineTo(u, m + l); g.stroke(); }      // Batterie
+  for (let i = 0; i < 8; i++) {
+    const x = sx + i * c, mi = x + c / 2, k = da ? stufen(t, .1 + i * .06, .2) : 1, hebel = da && zu[i] ? stufen(t, .8 + i * .1, .25) : 0, gesetzt = da && t > .8 + i * .1, f = !gesetzt ? LEISE : zu[i] ? GUT : ROT;
+    g.globalAlpha = k; ziffer(A[i], mi, y1, f, gesetzt ? zu[i] ? '#17473a' : '#5a2530' : '#1b2d5c'); g.globalAlpha = 1; ziffer(Z[i], mi, y3, LEISE, '#1b2d5c');
+    draht(x + c * .76, i < 7 ? x + c * 1.24 : wx, GRAU, 2.5); const w = -.75 * (1 - hebel), l = c * .52; g.strokeStyle = f; g.lineWidth = 3.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + c * .24, m); g.lineTo(x + c * .24 + l * cos(w), m + l * sin(w)); g.stroke(); g.fillStyle = f; for (const u of [.24, .76]) { g.beginPath(); g.arc(x + c * u, m, 2.6, 0, 7); g.fill(); }
+  }
+  if (da && fluss > 0) { const e = x0 + 28 + (ende - x0 - 28) * fluss; g.save(); g.globalAlpha = .4; draht(x0 + 28, e, GUT, 7); g.restore(); g.fillStyle = '#fff'; for (let u = x0 + 28 + uhr * (ja ? 60 : 0) % 20; u < e; u += 20) { g.beginPath(); g.arc(u, m, 2.4, 0, 7); g.fill(); } }
+  const we = x0 + b - 12, am = min(20, h * .13), kurve = (ph, f, breit) => { g.beginPath(); for (let u = wx + 4; u <= we; u += 1.5) g.lineTo(u, m - am * sin((u - wx - 4) / (we - wx - 4) * 3.4 * PI - uhr * 4 + ph)); g.strokeStyle = f; g.lineWidth = breit; g.lineCap = g.lineJoin = 'round'; g.stroke(); };
+  if (brems) { g.save(); g.globalAlpha = .45; g.setLineDash([4, 5]); kurve(0, BLAU, 1.8); g.restore(); } g.globalAlpha = da ? 1 : .4; kurve(PI * brems, brems > .5 ? VIOLETT : BLAU, 3.2); g.globalAlpha = da && t > 2.4 ? 1 : 0; schrift(g, ja ? 'umgedreht' : 'bleibt', (wx + we) / 2 + 2, m + am + 16, 17, ja ? VIOLETT : LEISE, 600); g.globalAlpha = 1;
 }
 // Beiträge als Balken: nach rechts, was dafür schwingt, darunter zurück, was dagegen schwingt. Übrig bleibt die neue Stärke.
 function summe(g, x0, y, b, h, teile, neu, t) {
