@@ -63,7 +63,7 @@ export class Rubin {
   // ---------- Versuch: Sieben Lichtteilchen laufen einmal hindurch. Ohne Würfeln, damit gleiche Einstellung gleiches Ergebnis gibt. ----------
   stelle(n) { n = max(0, min(ATOME, round(n))); FOLGE.forEach((i, k) => { const a = this.atome[i], an = k < n; if (a.an !== an) { a.an = an; if (an) this.melde('pumpe', a); } }); }
   schicke() { this.licht = []; this.lauf = { y: -1.2, reihe: 0, mehr: .5, weg: .5, p: [...Array(HINEIN)].map((_, c) => this.strahl(c, -1.2, 1)) }; for (const p of this.lauf.p) p.ox = p.oz = 0; }
-  laufe(dt, tempo = 2.6) {                                                      // gibt am Ende die Zahl der Lichtteilchen zurück, die oben herauskommen
+  laufe(dt, tempo = 1.8) {                                                      // gibt am Ende die Zahl der Lichtteilchen zurück, die oben herauskommen
     const L = this.lauf; if (!L) return null; L.y += dt * tempo; for (const p of L.p) { p.y = L.y; p.t += dt; }
     while (L.reihe < REIHEN && L.y >= reiheY(L.reihe)) this.treffe(L.reihe++);
     if (L.y > HOCH + 1.7 || !L.p.length) { const n = L.p.length; for (const p of L.p) p.ab = true; this.lauf = null; return n; } return null;
@@ -109,5 +109,5 @@ export class Rubin {
     this.licht = this.licht.filter(p => !p.tot);
   }
 }
-// ---------- Ballon: Das Strahllicht wärmt eine Stelle. Wird sie zu heiß, platzt er. ----------
-export class Ballon { constructor() { this.neu(); } neu() { this.warm = 0; this.ganz = true; } schritt(dt, aus) { if (!this.ganz) return false; this.warm = max(0, this.warm + dt * (aus * .1 - .75 * this.warm)); if (this.warm > 1) { this.ganz = false; return true; } return false; } }
+// ---------- Ziel: Hat der Strahl lange genug kräftig geleuchtet, geht der Lichtblitz zum Mond los. ----------
+export class Ziel { constructor() { this.neu(); } neu() { this.warm = this.hell = 0; this.ganz = true; } schritt(dt, aus) { if (!this.ganz) return false; this.warm = max(0, this.warm + dt * (aus * .1 - .75 * this.warm)); this.hell = this.warm > 1 ? this.hell + dt : 0; if (this.hell > 3.2) { this.ganz = false; return true; } return false; } }

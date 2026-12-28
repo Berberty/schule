@@ -1,4 +1,4 @@
-// Geräusche, alle im Gerät erzeugt: Lampe, Lichtteilchen, Spiegel, Strahl, Ballon.
+// Geräusche, alle im Gerät erzeugt: Lampe, Lichtteilchen, Spiegel, Strahl, Blitz.
 export class Ton {
   constructor() { this.an = true; this.zuletzt = 0; }
   start() {

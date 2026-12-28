@@ -1,4 +1,4 @@
-// Kleine Bilder im Bedienfeld (Canvas 2D): Energiestufen eines Atoms, Licht hinein und heraus, Licht am Ballon über der Lampe.
+// Kleine Bilder im Bedienfeld (Canvas 2D): Energiestufen eines Atoms, Licht hinein und heraus, Licht nach oben über der Lampe.
 import { ATOME, HINEIN } from './physik.js';
 const { min, max, abs, PI, round, exp } = Math, F = { linie: '#33478a', achse: '#7f95cf', zahl: '#c9d5f7', gold: '#ffb834', rot: '#ff4a4a', gruen: '#3fe07a', weiss: '#fff', ruht: '#8296c8' }, SCHRIFT = '"Barlow Condensed",sans-serif';
 export const HELL = 48;                                                          // obere Kante der Kurve: Lichtteilchen je Sekunde
@@ -26,9 +26,9 @@ export class Bild {
     const c = this.x, H = (l + r) / 2, x = l + (r - l) * this.n / ATOME; c.fillStyle = '#24366f'; c.beginPath(); c.roundRect(l, y, r - l, 17, 5); c.fill(); c.save(); c.clip(); c.fillStyle = F.gold; c.fillRect(l, y, x - l, 17); c.restore();
     const t = `${round(this.n)} von ${ATOME} angeregt`; if (x < H - .5) this.schrift(t, r - 7, y + 9, F.weiss, 14, 'right'); else this.schrift(t, l + 7, y + 9, '#2a1800', 14); if (strich) this.strich([[H, y - 3], [H, y + 20]], F.weiss, 2);
   }
-  // Licht am Ballon über der Lampe. Die laufende Kurve ist golden, frühere bleiben blass stehen.
+  // Licht nach oben über der Lampe. Die laufende Kurve ist golden, frühere bleiben blass stehen.
   kurve() {
-    const { w, h } = this, { X, Y } = this.masse(), r = w - 12; this.strich([[X(0), 10], [X(0), Y(0)], [r, Y(0)]], F.achse, 1.6); if (this.kurven.length < 2) this.schrift('Lampe', r, Y(0) - 9, F.zahl, 15, 'right'); this.balken(X(0), r, h - 24); this.schrift('Licht am Ballon', X(0) + 8, 14, F.zahl, 15);
+    const { w, h } = this, { X, Y } = this.masse(), r = w - 12; this.strich([[X(0), 10], [X(0), Y(0)], [r, Y(0)]], F.achse, 1.6); if (this.kurven.length < 2) this.schrift('Lampe', r, Y(0) - 9, F.zahl, 15, 'right'); this.balken(X(0), r, h - 24); this.schrift('Licht nach oben', X(0) + 8, 14, F.zahl, 15);
     const flach = []; this.kurven.forEach((k, i) => { const jetzt = i === this.kurven.length - 1; this.strich(k.p.map(([L, y]) => [X(L), Y(y)]), jetzt ? F.gold : '#8ea3dc88', jetzt ? 3 : 2); if (!jetzt && k.name && k.p.length > 6) { const e = k.p.at(-1), m = k.p.find(q => q[1] > e[1] * .62) || e; if (e[1] < 8) flach.push(k.name); else this.schrift(k.name, X(m[0]) - 14, Y(m[1]) - 5, '#a9bae8', 14, 'right'); } }); if (flach.length) this.schrift(flach.join(' · '), X(.03), Y(0) - 11, '#a9bae8', 14);
     const k = this.kurven.at(-1), e = k?.jetzt; if (e) { this.kreis(X(e[0]), Y(e[1]), 9, '#ffffff30'); this.kreis(X(e[0]), Y(e[1]), 4.5, F.weiss); }
   }
