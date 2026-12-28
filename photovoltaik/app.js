@@ -2,7 +2,7 @@
 import { SAEULEN, vielfach, loest, rest } from './rechnung.js';
 import { Ton } from './ton.js';
 import { Szene } from './szene.js';
-import { beschrifte } from './buehne.js';
+import { beschrifte, wer, namen } from './buehne.js';
 const $ = i => document.getElementById(i), { min, max, hypot, exp, log10, round } = Math, NB = '\u00a0', ton = new Ton();
 let S, stufe = 0, plan = [], uhr = 0, bereit = true, seit = 0, blende = null, fertig = {}, farben = {}, farbe = null, gesehen = false;
 const Z = { kreis: false, licht: false, regen: 0, regnet: false, zwei: 0, schicht: 0, tandem: false, fuegt: false, fuge: 0, schickt: false, schub: 0 };
@@ -26,13 +26,15 @@ function text() {
   if (stufe === 7) return Z.tandem ? l ? 'Die obere Schicht holt mehr Energie aus sichtbarem Licht, Infrarot geht weiter ans Silizium.' : `Weniger Wärme, mehr Strom: 45 statt 33 sind möglich. Im Labor sind rund 35${NB}% geschafft.` : 'Der Trick heißt Tandemzelle: eine zweite Schicht, die sichtbares Licht besser nutzt. Leg sie auf!';
   return 'Licht löst Elektronen, die Grenzschicht gibt ihnen eine Richtung. So entsteht Strom ganz ohne bewegte Teile.';
 }
+// Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
+const WER = { 0: 'Erste brauchbare Solarzelle: Chapin, Fuller und Pearson, 1954', 2: 'Licht kommt in Teilchen: Albert Einstein, 1905', 3: 'Grenzschicht im Silizium: Russell Ohl, 1940', 4: 'Strom aus Licht entdeckt: Edmond Becquerel, 1839', 6: 'Grenze berechnet: William Shockley und Hans Queisser, 1961' };
 function zeige() {
   const e = $('eins'), n = $('noch'), l = laeuft(), ok = fertig[stufe], alleDrei = farben.infrarot && farben.rot && farben.blau;
   const t = ['Hineinfliegen', 'Bis zu den Atomen', ok ? 'Zur Grenzschicht' : 'Lichtteilchen schicken', ok ? 'In die ganze Zelle' : Z.fuegt && (Z.schickt || !l) ? 'Lichtteilchen schicken' : 'Zusammenfügen', ok ? 'Welches Licht wirkt?' : 'Licht einschalten', 'Und im Sonnenlicht?', ok ? 'Wieder auftauchen' : 'Sonne einschalten', Z.tandem ? 'Wieder auftauchen' : 'Zweite Schicht auflegen', 'Noch einmal'][stufe], nt = (stufe === 2 || stufe === 3) && ok ? 'Noch eines' : stufe === 4 && ok ? Z.licht ? 'Licht aus' : 'Licht an' : stufe === 6 && ok ? 'Geht es besser?' : stufe === 7 && Z.tandem ? 'Schicht abnehmen' : stufe === 8 ? 'Was ist belegt?' : '';
   if (e.textContent !== t) seit = performance.now(); e.textContent = t; $('haupt').hidden = stufe === 5 && !alleDrei; n.textContent = nt; n.hidden = !nt; for (const x of [e, n]) x.setAttribute('aria-disabled', !bereit || l);
   $('farben').hidden = $('energie').hidden = stufe !== 5; $('mass').hidden = stufe !== 1 && stufe !== 2; let dran = !alleDrei; for (const b of $('farben').children) { const a = b.dataset.art, neu = !farben[a]; b.classList.toggle('da', !neu); b.classList.toggle('gold', neu && dran && !l); if (neu) dran = false; b.setAttribute('aria-disabled', !bereit || l); }
   const v = farbe && vielfach(farbe), r = v && loest(farbe); $('nutz').style.width = v ? min(1, v) * 38.5 + '%' : 0; $('nutz').style.background = !v || r ? '' : '#8a93ad'; $('ueber').style.left = '38.5%'; $('ueber').style.width = r ? (v - 1) * 38.5 + '%' : 0; $('el').textContent = !v ? '' : r ? `${round(rest(farbe) * 100)}${NB}% werden Wärme` : 'reicht nicht'; $('nl').textContent = 'nötig';
-  $('zahlen').hidden = WO[stufe] !== 'bilanz' || !$('karte').hidden; document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) satz(text()); platz();
+  $('zahlen').hidden = WO[stufe] !== 'bilanz' || !$('karte').hidden; document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(WER[stufe]); $('mehr').hidden = stufe !== 8; } platz();
 }
 function platz() {                                                              // freie Fläche für das Bild
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), k = $('karte').hidden ? null : $('karte').getBoundingClientRect(), quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), flach = quer && h <= 520, l = flach ? 60 : 0, o = stufe === 0 && !quer && ti.height ? ti.bottom + 2 : flach ? 12 : 58; let r = quer ? u.left : w, b = quer ? h - 10 : u.top - 6; if (WO[stufe] === 'bilanz') b -= flach ? 38 : 50;
@@ -71,10 +73,20 @@ function zurueck() { ton.start(); if (!$('karte').hidden) return zu(); if (!stuf
 
 // ---------- Tafel ----------
 function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); $('noch').focus({ preventScroll: true }); }
+const ERFINDER = [
+  ['1839', 'Edmond Becquerel', 'entdeckt, dass Licht Strom erzeugen kann, an Metallplatten in einer Flüssigkeit.'],
+  ['1883', 'Charles Fritts', 'baut die erste Solarzelle aus einem festen Stoff, aus Selen. Nicht einmal ein Hundertstel des Lichts wird Strom.'],
+  ['1905', 'Albert Einstein', 'erklärt, warum Licht Elektronen herausschlagen kann: Es kommt in einzelnen Teilchen. Dafür erhält er den Nobelpreis.'],
+  ['1940', 'Russell Ohl', 'stößt in einem gesprungenen Stück Silizium auf die Grenzschicht.'],
+  ['1954', 'Daryl Chapin, Calvin Fuller und Gerald Pearson', 'bauen die erste brauchbare Solarzelle aus Silizium.'],
+  ['1961', 'William Shockley und Hans Queisser', 'berechnen, wie viel Licht eine einfache Zelle höchstens in Strom verwandeln kann.'],
+];
 function belegt() {
   const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Was ist belegt?</h2><ul><li>Ein Lichtteilchen braucht in Silizium mindestens 1,12 Elektronenvolt, um ein Elektron zu lösen. In dieser winzigen Einheit misst man die Energie einzelner Teilchen. Rotes Licht bringt rund 1,9 mit, blaues 2,8. Unser Infrarot (1400${NB}Millionstel Millimeter Wellenlänge) hat nur 0,9. Infrarot knapp neben dem Rot reicht noch aus.</li><li>Die 100 Kugeln sind gerechnet, nicht gemessen: genormtes Sonnenlicht auf eine perfekte Zelle, nach dem Verfahren von William Shockley und Hans-Joachim Queisser (1961). „Restverlust“ heißt: Auch eine perfekte Zelle leuchtet selbst ein wenig und gibt die Energie der Elektronen nicht ganz weiter.</li><li>Echtes Silizium kommt nach heutiger Rechnung auf höchstens 29,4${NB}%. Rekorde im Labor, nach Meldungen der Hersteller aus dem Jahr 2026: 28,1${NB}% mit Silizium allein, rund 35${NB}% als Tandem. Gute Module zum Kaufen: rund 24${NB}%.</li><li>Die zweite Schicht besteht meist aus Perowskit, einem Kristall, der erst ab etwa 1,7 Elektronenvolt Licht aufnimmt. Sie hält bisher nicht so lange wie Silizium.</li><li>Die Grenzschicht: In Silizium steckt oben etwas Phosphor, unten etwas Bor. In echt kommt nur auf viele Tausend Siliziumatome ein solches Fremdatom, und die Schicht ist weniger als einen Tausendstel Millimeter dick. Fachleute sagen pn-Übergang.</li><li>Vereinfacht: Pyramiden, Grenzschicht und alle Teilchen sind stark vergrößert. Viele neue Zellen sammeln beide Seiten des Stromkreises auf der Rückseite, das Prinzip ist dasselbe.</li><li>Modul, Lampe und Farben sind frei gestaltet.</li></ul><div class="reihe"><button class="gold">Schließen</button></div>`;
-  k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', 'Was ist belegt?'); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz();
+  tafelAuf();
 }
+function erfinder() { $('karte').innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Wer hat es erfunden?</h2>${namen(ERFINDER)}<div class="reihe"><button class="gold">Schließen</button></div>`; tafelAuf(); }
+function tafelAuf() { const k = $('karte'); k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', k.querySelector('h2').textContent); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz(); }
 // Wer beim Warten weitertippt, soll nichts überspringen: Eine Tippfolge, die vor dem letzten Wechsel begann, löst danach nichts aus.
 let folge = 0, letzter = 0; addEventListener('pointerdown', e => { const j = e.timeStamp; if (j - letzter > 450) folge = j; letzter = j; }, true);
 addEventListener('click', e => { if (e.detail && folge < seit && e.target.closest?.('#eins') && performance.now() - seit < 2000) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -96,7 +108,7 @@ function male() {
   S.groesse(innerWidth, innerHeight, F); S.setze(); S.male(); const orte = bereit && $('karte').hidden && !S.fahrt ? S.orte(Z) : {}, feld = $('schilder'); beschrifte(feld, orte, { l: F.x, r: F.x + F.w, o: F.y + 6, u: F.y + F.h + 10 }); for (const e of feld.children) e.style.visibility = e.textContent in orte ? 'visible' : 'hidden';
   if (!$('zahlen').hidden) S.saeulen().forEach((p, i) => { felder[i].style.transform = `translate(${p.x}px,${p.y + 3}px) translate(-50%,0)`; const t = String(S.stand?.[i] ?? 0), b = felder[i].firstChild; if (b.textContent !== t) b.textContent = t; });
 }
-$('eins').onclick = los; $('noch').onclick = nochmal; $('zurueck').onclick = zurueck; for (const b of $('farben').children) b.onclick = () => { if (bereit && !laeuft()) { ton.start(); schiesse(b.dataset.art); } };
+$('eins').onclick = los; $('noch').onclick = nochmal; $('mehr').firstChild.onclick = () => { ton.start(); erfinder(); }; $('zurueck').onclick = zurueck; for (const b of $('farben').children) b.onclick = () => { if (bereit && !laeuft()) { ton.start(); schiesse(b.dataset.art); } };
 $('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden) zu(); }); for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
 { let q = null; const g = $('gl'); g.addEventListener('pointerdown', e => { if (!e.isPrimary) return; q = { x: e.clientX, y: e.clientY, a: S.dreh.a, b: S.dreh.b }; g.setPointerCapture(e.pointerId); });
   g.addEventListener('pointermove', e => { if (!q || !e.isPrimary || !bereit) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; if (hypot(dx, dy) > 8) q.zog = true; if (q.zog) { S.dreh.a = q.a - dx * .007; S.dreh.b = max(-.9, min(1.2, q.b + dy * .005)); } });

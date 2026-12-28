@@ -2,7 +2,7 @@
 import { Maschine, M, START, schieber, arbeit } from './physik.js';
 import { Szene } from './szene.js';
 import { zustand, PAUSE } from './turbine.js';
-import { beschrifte, auftritt } from './buehne.js';
+import { beschrifte, auftritt, wer, namen } from './buehne.js';
 import { Ton } from './ton.js';
 const $ = i => document.getElementById(i), cv = $('gl'), { min, max, round, hypot, PI, sin, cos } = Math, B = document.body.classList, ton = new Ton(), K = new Maschine(); let S = null;
 const MUSEUM = location.hash === '#museum' && parent !== window && parent; if (MUSEUM) B.add('museum');
@@ -24,6 +24,8 @@ const FADEN = [
   { turbine: true, satz: 'Eine Dampfturbine, wie im Kraftwerk: Der Dampf drückt nacheinander auf viele Schaufelräder.', los: ['Mit dem Dampf reisen', () => gehe(8)], namen: ['Schaufelräder', 'Dampf', 'Welle'], lage: () => { heiss(START, 0, 0); weg = 0; } },
   { turbine: true, reise: true, satz: () => weg < .02 ? `Heiß und eng gepresst kommt der ${H}Dampf</b> aus dem Kessel.` : weg < PAUSE[0] ? 'Jedes Rad nimmt ihm Druck und Wärme ab.' : weg < PAUSE[1] ? 'Zwischenhalt: Im Kessel wird er noch einmal erhitzt.' : weg < .97 ? 'Er braucht immer mehr Platz. Darum werden die Räder immer größer.' : `Rund 2000-mal so viel Platz wie am Anfang: Der ${A}Dampf</b> ist ausgenutzt.`, los: () => weitest >= .97 ? ['Was bleibt?', () => ergebnis()] : null, namen: () => weg > PAUSE[0] - .03 && weg < PAUSE[1] + .03 ? ['zum Kessel und zurück'] : [], lage: () => { heiss(START, 0, 0); weg = weitest = 0; $('weg').value = 0; $('weg').classList.add('ruft'); $('mit').hidden = false; } },
 ];
+// Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in erfinder()
+const WER = { 0: 'Erste brauchbare Dampfmaschine: Thomas Newcomen, 1712', 2: 'Kolben mit Dampf bewegt: Denis Papin, 1690', 3: 'Dampf von beiden Seiten: James Watt, 1782', 4: 'Schieber statt einzelner Ventile: William Murdoch, 1799', 6: 'Früher absperren: James Watt, 1782', 7: 'Turbine mit vielen Rädern: Charles Parsons, 1884' };
 const FREI = { satz: 'Wo lohnt es sich am meisten? Vergleiche Dampf und Arbeit!', los: ['Von vorn', () => { frei = false; gehe(0); }], regler: true, zeitlupe: true, stange: true };
 const kalt = () => { Object.assign(K, { w: START, om: 0, p: 0, po: 0, pu: 0, s: 0, auto: false, auf: false, heiz: false, hub: null, T: 20, f: 1 }); }, heiss = (w, po, pu) => { Object.assign(K, { w, om: 0, p: M.voll, po, pu, auto: false, heiz: true, hub: null, T: 100, f: 1 }); };
 const nun = () => frei ? FREI : FADEN[schritt];
@@ -32,6 +34,7 @@ function zurueck() { if (frei) { frei = false; return gehe(8); } if (schritt) ge
 
 let vonSelbst = false; function zeige(tipp) {
   if (kaputt) return; const F = nun(), t = wert(F.satz), l = wert(F.los); let neu = false; if (t !== tippSatz) { tippSatz = t; $('satz').innerHTML = `<p>${t}</p>`; neu = true; }
+  if (wer(!frei && WER[schritt] || '')) neu = true;
   const k = l ? l[0] : ''; if (k !== knopf) { const L = $('los'); knopf = k; if (l) L.textContent = k; L.classList.toggle('weg', !l); if (l && !tipp) auftritt(L); sperre = performance.now() + 300; neu = true; }
   const z = !frei && !schritt; if ($('zur').hidden !== z) { $('zur').hidden = z; neu = true; } if ($('wert').hidden === !!F.druck) { $('wert').hidden = !F.druck; neu = true; } if ($('regler').hidden === !!F.regler) { $('regler').hidden = !F.regler; neu = true; } if ($('zwei').hidden === !!F.zeitlupe) { $('zwei').hidden = !F.zeitlupe; if (!F.zeitlupe) lupen(false); neu = true; } if ($('reise').hidden === !!F.reise) { $('reise').hidden = !F.reise; neu = true; } S.rohrZiel = F.stange ? 1 : 0; if (neu) platz();
 }
@@ -46,7 +49,7 @@ let lebt = null, tafelZeit = 0; const ZUR = '<svg class="zpf" viewBox="0 0 24 24
 function tafel(html, bewegt = null) { const k = $('karte'); k.innerHTML = '<button class="zu" aria-label="Schließen">✕</button>' + html; k.hidden = false; k.scrollTop = 0; lebt = bewegt; tafelZeit = 0; karteAuf = true; um = null; B.add('tafelauf'); $('unten').inert = cv.inert = true; const h = k.querySelector('h2'); h.id = 'ueber'; h.tabIndex = -1; h.focus({ preventScroll: true }); sperre = performance.now() + 300; lebt?.(0); platz(); }
 function zu() { $('karte').hidden = true; lebt = null; karteAuf = false; B.remove('tafelauf'); $('unten').inert = cv.inert = false; sperre = performance.now() + 300; zeige(); platz(); $('los').focus({ preventScroll: true }); }
 function ergebnis() {                                                          // Dieselbe Idee zweimal nebeneinander
-  tafel(`<h2>Lass den Dampf sich ausdehnen</h2><div class="paar"><figure><h3>Deine Maschine</h3><b>5 bar</b>Druck<b>4-mal</b>so viel Platz am Ende</figure><figure><h3>Turbine im Kraftwerk</h3><b>272 bar</b>Druck<b>2000-mal</b>so viel Platz am Ende</figure></div><p>Je weiter sich Dampf ausdehnt, desto mehr Arbeit leistet er. Dabei wird er kälter: Aus seiner Wärme wird Bewegung.</p><p>Aber nie aus der ganzen: Auch in diesem Kraftwerk werden nur rund 43&nbsp;Prozent der Wärme zu Strom.</p><div class="reihe"><button class="gold" data-t="frei">Frei weiterprobieren</button><button data-t="belegt">Was ist belegt?</button><button data-t="zu">${ZUR}Zurück</button></div>`);
+  tafel(`<h2>Lass den Dampf sich ausdehnen</h2><div class="paar"><figure><h3>Deine Maschine</h3><b>5 bar</b>Druck<b>4-mal</b>so viel Platz am Ende</figure><figure><h3>Turbine im Kraftwerk</h3><b>272 bar</b>Druck<b>2000-mal</b>so viel Platz am Ende</figure></div><p>Je weiter sich Dampf ausdehnt, desto mehr Arbeit leistet er. Dabei wird er kälter: Aus seiner Wärme wird Bewegung.</p><p>Aber nie aus der ganzen: Auch in diesem Kraftwerk werden nur rund 43&nbsp;Prozent der Wärme zu Strom.</p><div class="reihe"><button class="gold" data-t="frei">Frei weiterprobieren</button><button data-t="erfinder">Wer hat es erfunden?</button><button data-t="belegt">Was ist belegt?</button><button data-t="zu">${ZUR}Zurück</button></div>`);
 }
 const BELEG = `<h2>Was ist belegt?</h2><ul>
 <li><b>Das Gerät ist modern nachgestellt.</b> Aufbau und Ablauf entsprechen einer doppelt wirkenden Dampfmaschine, bei der der Dampf von beiden Seiten drückt. James Watt ließ sie 1782 patentieren. Glas, Edelstahl, elektrische Heizung und Leuchtanzeige sind unsere Zutat.</li>
@@ -58,7 +61,15 @@ const BELEG = `<h2>Was ist belegt?</h2><ul>
 <li><b>Vereinfacht.</b> Dampf ist unsichtbar. Die leuchtenden Punkte zeigen, wo er ist: orange mit viel Druck, blau verbraucht. Das Heizen dauert in Wirklichkeit viel länger. Über den obersten und untersten Punkt hilft der Schwung des schweren Rades.</li>
 <li><b>Nicht nachbauen.</b> Ein Kessel unter Druck kann platzen.</li></ul>
 <small>Quellen: James Watt, Patent von 1782 über die doppelt wirkende Maschine. Dampftafeln: 1&nbsp;kg Dampf füllt bei 100&nbsp;Grad 1,67&nbsp;m³. W. J. Tennant, The slide valve, simply explained. Zum Kraftwerk: Modern Power Systems, Neurath F and G set new benchmarks. Dampftafeln IAPWS-IF97.</small><div class="reihe"><button data-t="ergebnis">${ZUR}Zurück</button></div>`;
-const TAT = { frei: () => { gehe(6); frei = true; knopf = null; zu(); }, zu, belegt: () => tafel(BELEG), ergebnis };
+const ERFINDER = [
+  ['1690', 'Denis Papin', 'bewegt zum ersten Mal einen Kolben in einem Zylinder mit Dampf. Es bleibt ein Versuch.'],
+  ['1712', 'Thomas Newcomen und John Calley', 'bauen die erste brauchbare Dampfmaschine. Sie pumpt Wasser aus einem Kohlebergwerk. Das Patent dafür hatte ein anderer: Thomas Savery, für seine Dampfpumpe ohne Kolben von 1698.'],
+  ['1769', 'James Watt', 'lässt den Dampf außerhalb des Zylinders abkühlen. Das spart viel Kohle. Erfunden hat er die Dampfmaschine also nicht, aber entscheidend verbessert.'],
+  ['1782', 'James Watt', 'lässt den Dampf von beiden Seiten drücken und sperrt ihn früher ab.'],
+  ['1799', 'William Murdoch', 'ersetzt die einzelnen Ventile durch einen Schieber, der den Dampf verteilt. Er arbeitete in Watts Firma.'],
+  ['1884', 'Charles Parsons', 'schickt den Dampf durch viele Schaufelräder nacheinander. Gustaf de Laval hatte 1883 schon eine einfachere Turbine gebaut.'],
+], erfinder = () => tafel(`<h2>Wer hat es erfunden?</h2>${namen(ERFINDER)}<div class="reihe"><button data-t="ergebnis">${ZUR}Zurück</button></div>`);
+const TAT = { frei: () => { gehe(6); frei = true; knopf = null; zu(); }, zu, belegt: () => tafel(BELEG), erfinder, ergebnis };
 $('karte').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || performance.now() < sperre) return; if (b.classList.contains('zu')) return zu(); TAT[b.dataset.t]?.(); });
 
 // ---------- Größe ----------

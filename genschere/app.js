@@ -2,7 +2,7 @@
 import * as G from './genetik.js';
 import { Szene } from './szene.js';
 import { Ton } from './ton.js';
-import { beschrifte, auftritt } from './buehne.js';
+import { beschrifte, auftritt, wer, namen } from './buehne.js';
 const $ = i => document.getElementById(i), { min, max, round, floor, random } = Math, NB = '\u00a0', C = document.body.classList;
 const ALLE = ['start', 'suche', 'treffer', 'schnitt', 'repariert', 'frei', 'frei-schnitt'];
 let jagd = false;      // im freien Teil: die Schere darf auch an die fast passende Stelle
@@ -11,7 +11,9 @@ const ton = new Ton(); let S, z = 'start', sperre = 0, tipp = '', offen = false,
 // ---------- Anzeige ----------
 function satz(t) { if (t === tipp) return; const e = $('satz'), h = e.offsetHeight; tipp = t; e.innerHTML = `<p>${t}</p>`; if (e.offsetHeight !== h) platz(); }
 function knopf(t, geht = true) { const k = $('los'); C.toggle('m-los', !!t); if (t) k.textContent = t; k.setAttribute('aria-disabled', !geht); platz(); }
-function zustand(n) { z = n; for (const s of ALLE) C.toggle('z-' + s, s === n); C.toggle('idle', n === 'start'); C.toggle('frei', n === 'frei' || n === 'frei-schnitt'); platz(); }
+// Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
+const WER = { start: 'Genschere: Emmanuelle Charpentier und Jennifer Doudna, 2012', suche: 'Wozu das PAM da ist: Francisco Mojica u. a., 2009', schnitt: 'Schnitt im Reagenzglas: Martin Jinek u. a., 2012', repariert: 'In menschlichen Zellen: Feng Zhang und George Church, 2013' };
+function zustand(n) { z = n; for (const s of ALLE) C.toggle('z-' + s, s === n); C.toggle('idle', n === 'start'); C.toggle('frei', n === 'frei' || n === 'frei-schnitt'); wer(jagd ? '' : WER[n]); platz(); }
 function werte(n) { const an = n !== null; $('werte').hidden = !an; if (an) { $('wn').textContent = n; $('wt').textContent = G.suchdauer(n).toFixed(2).replace('.', ',') + NB + 's'; } platz(); }
 const lupe = t => { $('lupe').textContent = t; };
 const sieh = t => $('gl').setAttribute('aria-label', t);
@@ -120,8 +122,15 @@ function erklaerung() {
 <li><b>Schneiden:</b> Passen alle 20, schneidet sie beide Stränge glatt durch, drei Buchstaben vor dem PAM.</li>
 <li><b>Ändern:</b> Geändert wird nicht durch die Schere, sondern durch die <b>Reparatur</b> der Zelle. Ohne Vorlage bleibt meist ein Buchstabe zu viel oder zu wenig zurück: Die Zelle liest in Dreiergruppen, alle folgenden Gruppen verrutschen${s >= 0 && art === 'dazu' ? `, und schon nach ${s} Gruppen steht ein Stopp` : ''} – das Gen ist aus. Mit Vorlage lässt sich die Stelle gezielt neu schreiben.</li>
 <li><b>Woher sie kommt:</b> Bakterien wehren damit Viren ab. Das PAM ist ihr Schutz vor sich selbst: In ihrem eigenen Gedächtnis steht kein PAM, darum schneiden sie sich nicht selbst.</li></ul>
-<div class="reihe"><button class="gold" data-t="frei">Selbst ausprobieren</button><button data-t="echt">Was ist belegt?</button></div>`);
+<div class="reihe"><button class="gold" data-t="frei">Selbst ausprobieren</button><button data-t="namen">Wer hat es entdeckt?</button><button data-t="echt">Was ist belegt?</button></div>`);
 }
+const ERFINDER = [
+  ['1987', 'Yoshizumi Ishino und Mitarbeiter', 'stoßen in Bakterien auf seltsam wiederholte Stücke im Erbgut. Wozu sie da sind, weiß noch niemand.'],
+  ['2005', 'Francisco Mojica', 'erkennt: Dazwischen stecken Stücke von Viren. Bakterien wehren sich damit.'],
+  ['2012', 'Emmanuelle Charpentier und Jennifer Doudna', 'zeigen mit Martin Jinek und anderen, dass man die Schere auf jede gewünschte Stelle lenken kann. 2020 erhalten beide den Nobelpreis.'],
+  ['2012', 'Virginijus Šikšnys', 'kommt in Litauen unabhängig zu ähnlichen Ergebnissen. Seine Arbeit erscheint etwas später.'],
+  ['2013', 'Feng Zhang und George Church', 'setzen die Schere mit ihren Gruppen in menschlichen Zellen ein. Um die Patente wird bis heute gestritten.'],
+];
 const BELEGT = `<h2>Was ist belegt?</h2><ul class="echt">
 <li><b>Der Bau</b> von Cas9 mit Leitstück und DNA ist aus Strukturaufnahmen bekannt (Nishimasu u. a. 2014, Anders u. a. 2014). Unser Modell gibt nur die grobe Form wieder: zwei Lappen mit einer Rinne. Größen stimmen: Die Schere ist rund 10 nm groß, die Doppelhelix 2 nm dick, ein Basenpaar 0,34 nm.</li>
 <li><b>PAM und Schnitt:</b> Cas9 braucht neben der Zielstelle das kurze Zeichen NGG und schneidet beide Stränge drei Basenpaare davor (Jinek u. a. 2012; Anders u. a. 2014).</li>
@@ -165,7 +174,7 @@ $('karte').addEventListener('click', e => {
   if (e.target.closest('.zu')) return zu(); const b = e.target.closest('[data-l],[data-f],[data-t]'); if (!b || performance.now() < sperre) return; sperre = performance.now() + 350; ton.tupf();
   if (b.dataset.l) { $('karte').hidden = true; tafel(); return suche(G.LEITSTUECKE.find(l => l.id === b.dataset.l)); }
   if (b.dataset.f) { $('karte').hidden = true; tafel(); return flicke(b.dataset.f); }
-  const t = b.dataset.t; if (t === 'frei') frei(); else if (t === 'echt') karte(BELEGT); else if (t === 'zurueck') erklaerung(); else if (t === 'zurueck2') zu();
+  const t = b.dataset.t; if (t === 'frei') frei(); else if (t === 'echt') karte(BELEGT); else if (t === 'namen') karte(`<h2>Wer hat es entdeckt?</h2>${namen(ERFINDER)}<div class="reihe"><button class="gold" data-t="zurueck">Zurück</button></div>`); else if (t === 'zurueck') erklaerung(); else if (t === 'zurueck2') zu();
 });
 
 // ---------- Bedienung ----------
