@@ -1,0 +1,107 @@
+// Ablauf: Auto von außen, gläsern machen, Teile antippen oder der Reihe nach ansehen, Benzin gegen Elektro tauschen, fahren und bremsen. Nichts wird gespeichert.
+import { Szene, NUR } from './szene.js';
+import { finger, leiste, schalter } from './glas.js';
+import { wer, namen } from './buehne.js';
+import { GAENGE } from './vorgang.js';
+const $ = i => document.getElementById(i), { min, max, exp, sin, PI } = Math, klemm = (x, a = 0, b = 1) => max(a, min(b, x));
+let S, art = 'benzin', glas = false, zerlegt = false, wahl = null, idle = true, fahrt = 'steht', seit = 0, markiere, stelleGlas, stelleZer, stelleArt;
+const F = { x: 0, y: 0, w: 1, h: 1 }; let frei = null;
+
+// Kennung: [Name in der Leiste, Name groß, Satz für Benzin, Satz für Elektro (fehlt: gleich), Blick von der Seite und von oben in Grad, Wer hatte die Idee?]
+const TEIL = {
+  tank: ['Tank', 'Tank', 'Hier schwappt das Benzin. Eine Pumpe schickt es durch die dünne Leitung nach vorn zum Motor.', , -30, 24],
+  motor: ['Motor', 'Motor', 'In vier Zylindern verbrennt Benzin. Das heiße Gas stößt die Kolben hinunter, und die Kurbelwelle macht daraus eine Drehung. <a href="verbrennungsmotor.html">Mehr zum Motor</a>', , 62, 12],
+  getriebe: ['Handschaltung', 'Kupplung und Handschaltung', '', , 58, 24],
+  wellenvorn: ['Antriebswellen', 'Antriebswellen', 'Sie bringen die Drehung zu den Vorderrädern. Gelenke lassen die Räder dabei federn und lenken.', , 25, 22],
+  kat: ['Katalysator', 'Katalysator', 'An seinen Wänden werden giftige Abgase zu Stickstoff, Wasser und CO₂. Das CO₂ bleibt also übrig.', , 55, 26, 'Katalysator fürs Auto: Eugene Houdry, 1950er-Jahre'],
+  auspuff: ['Auspuff', 'Auspuff', 'Er leitet das Abgas nach hinten. Die dicken Töpfe schlucken den Knall der Zündungen.', , -30, 20],
+  laden: ['Ladeanschluss', 'Ladeanschluss und Ladegerät', , 'Aus der Steckdose kommt Wechselstrom. Das Ladegerät macht daraus Gleichstrom für den Akku.', -28, 24],
+  akku: ['Akku', 'Akku', , 'Er liegt flach im Boden und speichert die Energie. Das schwerste Teil sitzt ganz unten, das hält das Auto stabil. <a href="akku.html">Mehr zum Akku</a>', 25, 30],
+  elektronik: ['Leistungselektronik', 'Leistungselektronik', , 'Sie macht aus dem Gleichstrom des Akkus Wechselstrom und regelt so, wie schnell der Motor dreht.', -35, 34],
+  emotor: ['Elektromotor', 'Elektromotor', , 'Magnetfelder laufen im Kreis und ziehen den Läufer mit. Er zieht aus dem Stand kräftig an, darum fallen Kupplung und Schalthebel weg.', 14, 12, 'Vierrädriges Elektroauto: Andreas Flocken, 1888'],
+  wellenhinten: ['Antriebswellen', 'Antriebswellen', , 'Sie bringen die Drehung zu den Hinterrädern. Gelenke lassen die Räder dabei federn.', -25, 22],
+  kuehler: ['Kühler', 'Kühler', 'Wasser holt die Wärme aus dem Motor. Hier gibt es sie an den Fahrtwind ab: rot heiß, blau abgekühlt.', 'Auch Akku und Elektromotor werden warm. Der Kühler gibt die Wärme an den Fahrtwind ab.', 55, 14],
+  bremsen: ['Bremsen', 'Bremsen', 'Beläge klemmen die Scheibe ein. Aus Bewegung wird Wärme, sie ist verloren.', 'Meist bremst schon der Elektromotor und lädt dabei den Akku. Bei starkem Bremsen helfen die Scheiben.', 30, 12],
+  lenkung: ['Lenkung', 'Lenkung', 'Das Lenkrad dreht ein kleines Zahnrad. Das schiebt eine Zahnstange, und die schwenkt die Räder.', , 40, 30],
+  federung: ['Federung', 'Federung', 'Der Balken hebt das Rad, die Feder wird kürzer, und das Auto bleibt ruhig. Der Dämpfer in der Feder verhindert, dass es nachwippt.', , 32, 14],
+  raeder: ['Räder', 'Räder', 'Nur vier Flächen, jede etwa so groß wie eine Postkarte, halten das ganze Auto auf der Straße.', , 28, 14],
+  bordnetz: ['12-Volt-Batterie', '12-Volt-Batterie', 'Sie startet den Motor und versorgt die Scheinwerfer, Computer und Türschlösser.', 'Auch ein Elektroauto hat sie. Sie weckt die Computer und versorgt Scheinwerfer und Türschlösser.', 50, 20],
+  knautsch: ['Knautschzone', 'Knautschzone', 'Diese Träger falten sich beim Aufprall zusammen. So bremst das Auto die Menschen weniger hart ab.', , 35, 20, 'Knautschzone: Béla Barényi, Patent von 1951'],
+  zelle: ['Sicherheitszelle', 'Sicherheitszelle', 'Dieser Käfig soll sich nicht verformen. Er hält den Raum für die Menschen frei.', , 32, 16, 'Feste Zelle, weiche Enden: Béla Barényi, 1951'],
+  gurte: ['Sitze und Gurte', 'Sitze und Gurte', 'Der Gurt hält dich am Sitz fest, damit du mit der Knautschzone gebremst wirst und nicht erst am Lenkrad.', , 48, 24, 'Dreipunktgurt: Nils Bohlin, 1958'],
+  airbags: ['Airbags', 'Airbags', 'Beim Aufprall füllt Gas die Kissen, schneller als du blinzeln kannst. Danach sinken sie zusammen.', , 48, 26, 'Aufblasbares Kissen: Walter Linderer, Patent von 1951'],
+};
+// Beim Aufprall in Zeitlupe
+const PRALL = {
+  knautsch: 'Mit 50 km/h gegen die Wand, 40‑mal verlangsamt. Der Bug wird einen halben Meter kürzer. So lang ist dein Bremsweg.',
+  zelle: 'Mit 50 km/h gegen die Wand, 40‑mal verlangsamt. Vorn faltet sich alles, der Käfig dahinter behält seine Form.',
+  gurte: 'Mit 50 km/h gegen die Wand, 40‑mal verlangsamt. Der Gurt hält den Oberkörper fest, so bremst er mit dem Auto.',
+  airbags: 'Mit 50 km/h gegen die Wand, 40‑mal verlangsamt. Das Kissen ist in etwa 30 Tausendstelsekunden prall und fängt den Kopf auf.',
+};
+const GEMEINSAM = ['kuehler', 'bordnetz', 'bremsen', 'lenkung', 'federung', 'raeder', 'knautsch', 'zelle', 'gurte', 'airbags'], liste = () => [...NUR[art], ...GEMEINSAM], PUNKT = { benzin: '#ffa24a', elektro: '#5fd0ff' };
+// Wechselt man den Antrieb, bleibt man beim passenden Gegenstück
+const GEGEN = { tank: 'akku', motor: 'emotor', getriebe: 'elektronik', wellenvorn: 'wellenhinten', kat: 'elektronik', auspuff: 'laden', akku: 'tank', emotor: 'motor', elektronik: 'getriebe', wellenhinten: 'wellenvorn', laden: 'tank' };
+
+let phase = -1, satzJetzt = ''; const satz = t => { if (t === satzJetzt) return; satzJetzt = t; $('satz').innerHTML = `<div>${t}</div>`; };
+function zeige() {                                                              // stellt die ganze Bedienung nach dem Zustand
+  document.body.classList.toggle('idle', idle); for (const i of ['leiste', 'zeile1', 'zeile2', 'zurueck']) $(i).hidden = idle; const t = TEIL[wahl];
+  satz(idle ? 'Außen mattes Schwarz und Chrom. Doch was steckt unter dem Blech?' : t ? `<b class="teil">${t[1]}</b>${S.crash != null ? PRALL[wahl] : wahl === 'getriebe' ? gangText() : art === 'elektro' && t[3] || t[2]}` : text()); if (t?.[6] ? wer(t[6]) : wer()) platz();
+  $('eins').textContent = idle ? 'Gläsern machen' : wahl === 'airbags' ? 'Vergleichen' : wahl ? 'Nächstes Teil' : 'Teile ansehen'; $('fahren').textContent = fahrt === 'faehrt' ? 'Bremsen' : wahl === 'getriebe' ? 'Schalten' : PRALL[wahl] ? S.crash == null ? 'Aufprall' : 'Nochmal' : 'Losfahren';
+  markiere(wahl); stelleGlas(glas); stelleZer(zerlegt); stelleArt(art === 'elektro'); platz();
+}
+const zahl = x => String(x).replace('.', ',');
+function gangText() {
+  const v = S.vor, n = v.gang; if (v.sch < .24) return 'Kupplung treten: Zwischen Motor und Getriebe entsteht ein Spalt. Der Motor dreht frei weiter.'; if (v.sch < .78) return `Hebel bewegen: Die kupferne Muffe rutscht aus dem ${v.von}. Gang und hält das Zahnrad vom ${n}. Gang fest.`; if (v.sch < 1) return `Kupplung loslassen: Die Scheibe wird wieder angepresst. Der Motor treibt die Räder im ${n}. Gang.`;
+  return `${n}. Gang: ${n === 4 ? 'Beide Wellen drehen gleich schnell.' : `Der Motor dreht ${zahl(GAENGE[n - 1])}-mal, die Welle zu den Rädern einmal.`} ${['Viel Kraft zum Anfahren, aber wenig Tempo.', 'Noch viel Kraft, schon mehr Tempo.', 'Gut für die Stadt.', 'Gut für die Landstraße.', 'Wenig Kraft, viel Tempo, der Motor läuft ruhig.'][n - 1]}`;
+}
+// ---------- Tafeln ----------
+const zu = () => { $('karte').hidden = true; document.body.classList.remove('tafelauf'); };
+function tafel(h, zurueck = zu) { const k = $('karte'); k.innerHTML = h + `<div class="reihe"><button class="gold">Zurück</button></div>`; k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.gold').onclick = zurueck; k.focus({ preventScroll: true }); return k; }
+const balken = (n, a, b, f) => `<div class="bal"><span>${n}</span><i><b style="width:${b}%;background:${f}66"></b><b style="width:${a}%;background:${f}"></b></i><em>${a} bis ${b}</em></div>`;
+function vergleich() {
+  const k = tafel(`<h2>Benzin oder Strom?</h2><p>Von 100 Teilen Energie aus Tank oder Akku kommen so viele an den Rädern an:</p>${balken('Benzin', 14, 30, '#ffa24a')}${balken('Elektro', 87, 91, '#5fd0ff')}<p>Beim Benziner geht das meiste als Wärme verloren. Beim Elektroauto ist mitgezählt, was beim Bremsen in den Akku zurückfließt. Verluste im Kraftwerk oder in der Raffinerie sind nicht dabei.</p><p>Dafür steckt im Benzin viel mehr Energie je Kilogramm. Darum ist der Akku so groß und schwer.</p><div class="reihe"><button data-t="e">Wer hat es erfunden?</button><button data-t="w">Was ist echt?</button></div>`);
+  k.querySelector('[data-t=e]').onclick = () => tafel(`<h2>Wer hat es erfunden?</h2>${namen(ERFINDER)}<p><small>An vielen Teilen haben mehrere Menschen gearbeitet. Hier steht, wer einen wichtigen Schritt gemacht oder ein Patent angemeldet hat.</small></p>`, vergleich); k.querySelector('[data-t=w]').onclick = () => tafel(ECHT, vergleich);
+}
+const ERFINDER = [['1876', 'Nicolaus Otto', 'baute den ersten brauchbaren Viertaktmotor.'], ['1886', 'Carl Benz', 'meldete ein dreirädriges Auto mit Benzinmotor zum Patent an.'], ['1888', 'Andreas Flocken', 'baute in Coburg ein vierrädriges Elektroauto.'], ['1902', 'Frederick Lanchester', 'ließ eine Scheibenbremse für Autos patentieren.'], ['1951', 'Béla Barényi', 'beschrieb im Patent eine feste Zelle mit weichen Enden.'], ['1951', 'Walter Linderer', 'erhielt ein Patent auf ein aufblasbares Kissen.'], ['1958', 'Nils Bohlin', 'meldete den Dreipunktgurt an, wie wir ihn heute tragen.'], ['1973', 'Carl Keith und John Mooney', 'entwickelten den Katalysator, der drei giftige Gase zugleich umwandelt.']];
+const ECHT = `<h2>Was ist echt?</h2><p>Dieses Auto gibt es nicht zu kaufen. Die Form ist selbst entworfen, im Stil der 1950er-Jahre. Darunter steckt heutige Technik, denn Autos von damals hatten weder Airbags noch Knautschzone und meist auch keine Gurte. Anders als manche Autos von damals hat es keine spitze Figur auf der Haube, dafür Blinker rundum, Rückstrahler, Kopfstützen und zwei Außenspiegel.</p><p>Der Motor ist derselbe wie auf der Seite „Feuer im Motor“, in echter Größe und vorn aufgeschnitten. Die Zellen im Akku sind so gebaut wie auf der Seite „Tief im Akku“.</p><p>Die Leuchtpunkte zeigen nur den Weg. Echter Strom und echtes Benzin leuchten nicht. Wenn du ein Teil ansiehst, dreht es sich viel langsamer als in Wirklichkeit.</p><p>Der Aufprall ist gerechnet, nicht gemessen: 50 km/h, ein halber Meter Knautschweg, 40‑fache Zeitlupe. Jedes echte Auto verhält sich etwas anders.</p>`;
+const text = () => fahrt === 'faehrt' ? (art === 'benzin' ? 'Benzin fließt zum Motor, die Drehung zu den Vorderrädern. Hinten strömt Abgas hinaus.' : 'Strom fließt vom Akku zum Elektromotor, die Drehung zu den Hinterrädern. Abgas gibt es keins.')
+  : fahrt === 'bremst' ? (art === 'benzin' ? 'Die Bremsscheiben werden heiß. Die Energie der Fahrt ist verloren.' : 'Der Motor wird zum Generator: Die Räder drehen ihn, und Strom fließt zurück in den Akku!')
+  : zerlegt ? 'Alles auseinandergezogen. Tippe ein Teil an!' : glas ? 'Tippe ein Teil an oder fahr los und verfolge den Weg der Energie!' : 'Von außen sieht man nicht, ob Benzin oder Strom das Auto antreibt.';
+function bauLeiste() { $('leiste').textContent = ''; markiere = leiste($('leiste'), liste().map(i => [i, TEIL[i][0], NUR[art].includes(i) ? PUNKT[art] : '#8fa0c8']).concat([['mehr', 'Vergleich', '#ffc52e']]), i => i === 'mehr' ? vergleich() : waehle(i === wahl ? null : i)); $('leiste').scrollLeft = 0; }
+function waehle(i) { idle = false; if (i) { glas = true; S.gl.glas(true); if (i !== wahl) { S.dreh.a = S.dreh.b = 0; S.dreh.z = 1; } } wahl = i; seit = 0; S.crash = null; S.gl.waehle(i); if (i === 'bremsen' && fahrt === 'steht') { S.tempo = 1.7; fahrt = 'bremst'; } zeige(); }
+function setzeGlas(an) { glas = an; S.gl.glas(an); if (!an) { wahl = S.crash = null; S.gl.waehle(null); zerlegt = S.zerlegt = false; } zeige(); }
+function setzeArt(a) { if (a === art) return; art = a; S.stelleArt(a); if (wahl && !liste().includes(wahl)) wahl = GEGEN[wahl]; bauLeiste(); S.gl.waehle(wahl); seit = 0; S.crash = null; zeige(); }
+
+function platz() {                                                              // freie Fläche für das Bild
+  const b = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), quer = u.left > b * .3, ti = $('titel').getBoundingClientRect(), flach = quer && h <= 520, l = flach ? 60 : 0, o = idle && !quer ? ti.bottom + 2 : flach ? 8 : quer ? 20 : 58; frei = { x: l, y: o, w: max(160, (quer ? u.left : b) - l), h: max(110, (quer ? h - 10 : u.top - 6) - o) };
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden) zu(); });
+addEventListener('resize', () => { platz(); Object.assign(F, frei); if (S) S.schatten = 2; });
+
+// ---------- Bild für Bild ----------
+function bewege(dt) {
+  seit += dt; const rollt = wahl === 'wellenvorn' || wahl === 'wellenhinten', ziel = fahrt === 'faehrt' ? 2.6 : rollt ? .35 : 0; S.tempo += (ziel - S.tempo) * (1 - exp(-dt * (fahrt === 'bremst' ? .55 : fahrt === 'faehrt' ? .45 : 2))); if (fahrt === 'bremst' && S.tempo < .12) { S.tempo = 0; fahrt = 'steht'; zeige(); }
+  const an = fahrt === 'faehrt' ? 1 : 0, rueck = fahrt === 'bremst' ? klemm(S.tempo / 1.2) : 0, B = art === 'benzin', v = S.vor, ist = (...n) => n.includes(wahl) ? 1 : 0, z = glas ? 1 : 0, f = x => x * z;
+  if (B && fahrt === 'faehrt' && v.sch >= 1 && (v.gang === 1 && S.tempo > .9 || v.gang === 2 && S.tempo > 1.9)) v.schalte(1.6); if (fahrt === 'steht' && !wahl && v.gang > 1 && v.sch >= 1) v.gang = v.von = 1;      // Beim Fahren schaltet der Fahrer
+  S.schritt(dt, { seit, wahl, fahrt, schutz: PRALL[wahl], kette: glas && fahrt !== 'steht' && !wahl ? [...NUR[art], 'raeder', ...(B && rueck ? ['bremsen'] : [])] : null, lenken: wahl === 'lenkung' ? sin(max(0, seit - .5) * 1.7) : 0,
+    fluss: B ? { benzin: f(max(an, ist('tank', 'motor'))), giftig: f(max(an, ist('kat', 'motor'))), abgas: f(max(an, ist('kat', 'auspuff'))), kraftB: f(max(an, ist('wellenvorn'))), heiss: ist('kuehler'), kalt: ist('kuehler'), licht: ist('bordnetz') }
+      : { strom: f(an - rueck || ist('elektronik')), wechsel: f(max(an, rueck, ist('elektronik', 'emotor'))), kraftE: f(an - rueck || ist('wellenhinten')), dose: ist('laden'), laden: ist('laden'), heiss: ist('kuehler'), kalt: ist('kuehler'), licht: ist('bordnetz') } });
+  if (wahl === 'getriebe') { const p = v.sch < .24 ? 0 : v.sch < .78 ? 1 : v.sch < 1 ? 2 : 3 + v.gang; if (p !== phase) { phase = p; zeige(); } }
+  S.glut = B && fahrt === 'bremst' ? klemm(S.tempo / 2) : 0; for (const n of S.gl.teile.get('bremsen').netze) { n.material.emissive.set('#ff3a08'); n.material.emissiveIntensity = S.glueht = (S.glueht || 0) + (S.glut * 1.3 - (S.glueht || 0)) * (1 - exp(-dt * 1.2)); }
+  const t = TEIL[wahl]; S.blick(wahl, S.crash != null ? { a: 16, b: 9 } : t ? { a: t[4], b: t[5] } : idle ? { a: 38, b: 10 } : { a: art === 'benzin' ? 24 : -24, b: zerlegt ? 16 : 20 }, dt); if (frei) { const k = 1 - exp(-dt * 7); for (const q in F) F[q] += (frei[q] - F[q]) * k; }
+}
+function male() { S.groesse(innerWidth, innerHeight, F); S.male(); }
+let alt = 0; function frame(t) { requestAnimationFrame(frame); const dt = min(.05, (t - alt) / 1000 || 0); if (dt <= 0) return; alt = t; bewege(dt); male(); }      // manche Bildschirme melden zweimal denselben Zeitpunkt
+
+// ---------- Bedienung ----------
+let letzter = 0; const einmal = f => e => { if (e.timeStamp - letzter < 280) return; letzter = e.timeStamp; f(); };      // Doppeltipp zählt einmal
+$('eins').onclick = einmal(() => { if (idle) { idle = false; glas = true; S.gl.glas(true); zeige(); return; } if (wahl === 'airbags') return vergleich(); const l = liste(); waehle(l[(l.indexOf(wahl) + 1) % l.length]); });
+$('zurueck').onclick = einmal(() => { const l = liste(), i = l.indexOf(wahl); if (i > 0) waehle(l[i - 1]); else if (i === 0) waehle(null); else { idle = true; fahrt = 'steht'; S.dreh.a = S.dreh.b = 0; S.dreh.z = 1; setzeGlas(false); } });
+$('fahren').onclick = einmal(() => { if (fahrt === 'steht' && wahl === 'getriebe') { S.vor.schalte(8); return; } if (fahrt === 'steht' && PRALL[wahl]) { S.crash = 0; S.dreh.a = S.dreh.b = 0; S.dreh.z = 1; zerlegt = S.zerlegt = false; zeige(); return; } if (fahrt === 'faehrt') fahrt = 'bremst'; else { fahrt = 'faehrt'; zerlegt = S.zerlegt = false; } if (wahl) waehle(null); glas = true; S.gl.glas(true); zeige(); });
+
+{ const f = document.querySelector('.npm-fuss'); if (f) $('unten').append(f); }
+try { await Promise.race([Promise.all(['600 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '500 19px Barlow'].map(f => document.fonts.load(f))), new Promise(q => setTimeout(q, 2500))]); } catch { /* ohne eigene Schrift */ }
+S = new Szene($('gl')); stelleGlas = schalter($('glas'), 'Hülle', 'Glas', setzeGlas); stelleZer = schalter($('zerlegt'), 'Zusammen', 'Zerlegt', an => { zerlegt = S.zerlegt = an; if (an) { fahrt = 'steht'; glas = true; S.gl.glas(true); } zeige(); }); stelleArt = schalter($('art'), 'Benzin', 'Elektro', an => setzeArt(an ? 'elektro' : 'benzin')); $('art').classList.add('antrieb');
+finger($('gl'), { dreh: (x, y) => { S.zieht = performance.now(); S.dreh.a -= x * .008; S.dreh.b = klemm(S.dreh.b + y * .006, -.6, 1.3); }, zoom: f => { S.dreh.z = klemm(S.dreh.z * f, .7, 4); }, tipp: (x, y) => { const i = S.gl.treffer(x, y, innerWidth, innerHeight, S.k); if (idle) return; waehle(TEIL[i] ? i : null); } });
+setInterval(() => { if (S.zieht && performance.now() - S.zieht > 300) S.zieht = 0; }, 100);
+$('eins').disabled = false; bauLeiste(); zeige(); Object.assign(F, frei); S.blick(null, { a: 38, b: 10 }, 0, true); requestAnimationFrame(frame);
