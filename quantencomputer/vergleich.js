@@ -76,9 +76,16 @@ export function quadrat(g, w, h, wahl, schritt, t, uhr) {                       
   }
   const y2 = y0 + oben + 6, h2 = hh - oben - 6;
   if (wahl < 0 && schritt && schritt % 2 === 0) return summe(g, x0, y2, b, h2, beitraege(alt), neu, t);
-  if (wahl < 0 && schritt) wahl = 13; const da = wahl >= 0, ja = da && passt(wahl), m = y2 + 24 + (h2 - 28) / 2, q = b / 4, kh = min(54, h2 - 36), x = i => x0 + q * (i + .5), kb = q - 18; karte(g, x0, y2, b, h2, da ? `Prüfung für die Welle ${wahl}` : 'So prüft er jede Welle');
-  kiste(g, x(0), m, kb, kh, ['Zahl', da ? String(wahl) : '?'], RAND); kiste(g, x(1), m, kb, kh, ['mal sich', da ? '= ' + wahl * wahl : '= ?'], RAND); kiste(g, x(2), m, kb, kh, ['= 169?', da ? ja ? 'Ja' : 'Nein' : '?'], ja ? GUT : RAND);
-  for (const i of [0, 1, 2]) pfeil(g, x(i) + kb / 2 + 2, m, 13); g.save(); g.globalAlpha = da ? 1 : .35; lauf(g, x(3) - kb / 2 + 4, x(3) + kb / 2 + 2, 1e4, m, min(20, kh / 2 - 2), uhr, ja, ja ? VIOLETT : BLAU, x(3) - kb / 2 + 4); g.restore();
+  if (wahl < 0 && schritt) wahl = 13; if (wahl >= 0) return ziffern(g, x0, y2, b, h2, wahl, uhr);
+  const m = y2 + 24 + (h2 - 28) / 2, q = b / 4, kh = min(54, h2 - 36), x = i => x0 + q * (i + .5), kb = q - 18; karte(g, x0, y2, b, h2, 'So prüft er jede Welle');
+  [['Zahl', '?'], ['mal sich', '= ?'], ['= 169?', '?']].forEach((l, i) => { kiste(g, x(i), m, kb, kh, l, RAND); pfeil(g, x(i) + kb / 2 + 2, m, 13); }); g.save(); g.globalAlpha = .35; lauf(g, x(3) - kb / 2 + 4, x(3) + kb / 2 + 2, 1e4, m, min(20, kh / 2 - 2), uhr, false, BLAU, x(3) - kb / 2 + 4); g.restore();
+}
+// Vergleich in Nullen und Einsen: Das System kennt nur die 169. Die Welle bringt ihre Zahl mit, nur wenn alle acht Ziffern passen, wird sie umgedreht.
+export const dual = n => n.toString(2).padStart(8, '0');
+function ziffern(g, x0, y, b, h, n, uhr) {
+  const ja = passt(n), A = dual(n * n), Z = dual(ZIEL), lx = x0 + 14, zx = x0 + min(112, b * .31), c = min(26, (b - (zx - x0) - 72) / 8), zh = (h - 30) / 2, wx = zx + 8 * c + 8; karte(g, x0, y, b, h, ja ? `Welle ${n}: alle Ziffern passen` : `Welle ${n}: nicht alle Ziffern passen`, ja ? GUT : RAND);
+  [[`${n} · ${n} = ${n * n}`, A], [`Ziel: ${ZIEL}`, Z]].forEach(([t, l], r) => { const m = y + 28 + zh * (r + .5) - 2; schrift(g, t, lx, m, min(19, b / 17), r ? LEISE : INK, 600, 'left'); [...l].forEach((v, i) => { const gleich = A[i] === Z[i], f = gleich ? GUT : '#ff8d7a', q = min(c - 3, zh - 8); g.fillStyle = r ? '#1b2d5c' : gleich ? '#17473a' : '#5a2530'; g.strokeStyle = r ? RAND : f; g.lineWidth = 1.5; g.beginPath(); g.roundRect(zx + i * c, m - q / 2 - 1, c - 3, q + 2, 5); g.fill(); g.stroke(); schrift(g, v, zx + i * c + (c - 3) / 2, m + 1, min(18, c * .85), r ? LEISE : f, 700); }); });
+  const m = y + 28 + zh - 2, e = x0 + b - 12; lauf(g, wx, e, 1e4, m - 9, min(16, zh * .4), uhr, ja, ja ? VIOLETT : BLAU, wx); schrift(g, ja ? 'Ja' : 'Nein', (wx + e) / 2, m + min(16, zh * .4) + 8, 19, ja ? GUT : INK, 700);
 }
 // Beiträge als Balken: nach rechts, was dafür schwingt, darunter zurück, was dagegen schwingt. Übrig bleibt die neue Stärke.
 function summe(g, x0, y, b, h, teile, neu, t) {
