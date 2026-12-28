@@ -3,7 +3,7 @@ import { Last, Verbund, Raum, Notstrom, wohnungen, KALT } from './modell.js';
 import { NAME, STUECK, schirm } from './handy.js';
 import { Ton } from './ton.js';
 import { Szene } from './szene.js';
-import { auftritt } from './buehne.js';
+import { auftritt, wer, namen } from './buehne.js';
 const $ = i => document.getElementById(i), { min, max, abs, hypot, exp, round, floor } = Math, NB = '\u00a0', ton = new Ton();
 let S, stufe = 0, ph = 0, plan = [], uhr = 0, bereit = true, seit = 0, blende = null, lang = 0;      // ph: Teilschritt innerhalb einer Stufe
 const Z = { raum: new Raum(), last: new Last(), verbund: new Verbund(), not: new Notstrom(), ki: { wasser: false }, stadt: { mw: 5, offen: false }, wolke: null }, war = new Set();
@@ -68,6 +68,8 @@ const ausfall = kaputt => { Z.not = Object.assign(new Notstrom(), { netz: false,
 
 // ---------- Bedienfeld ----------
 let stand = '';
+// Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
+const WER = { 0: 'Erster Webserver: Tim Berners-Lee, 1990', 1: 'Daten durch Glasfaser: Charles Kao, 1966', 4: 'Daten in Päckchen: Paul Baran und Donald Davies, 1960er-Jahre', 6: 'Drei Kopien: Sanjay Ghemawat, Howard Gobioff und Shun-Tak Leung, 2003' };
 function zeige() {                                                              // baut nur neu, was sich geändert hat, sonst verlöre die Tastatur ihren Platz
   const e = $('eins'), n = $('noch'), h = haupt(), x = bereit ? extra() : [], nt = !stufe ? 'Überspringen' : stufe === 8 ? 'Was ist belegt?' : ''; if (h && e.textContent !== h[0]) { seit = performance.now(); e.textContent = h[0]; } e.disabled = false; e.style.visibility = h ? '' : 'hidden'; e.setAttribute('aria-disabled', !bereit || !h); n.hidden = !nt; n.textContent = nt; $('zurueck').hidden = !stufe;
   const s = stufe + '|' + x.map(q => q[0]).join('|'); if (s !== stand) { stand = s; $('extra').hidden = !x.length; $('extra').replaceChildren(...x.map((q, i) => { const b = document.createElement('button'); b.textContent = q[0]; b.onclick = () => { if (!bereit) return; ton.start(); extra()[i]?.[1](); zeige(); }; return b; })); }
@@ -76,7 +78,7 @@ function zeige() {                                                              
   document.body.classList.toggle('idle', !stufe); $('mini').hidden = stufe < 5 || stufe > 7; live(); platz();
 }
 let werteJetzt = '';
-function live() { const w = bereit ? werte() : [], s = w.map(q => `<div>${q[0]} <b class="${q[2]}">${q[1]}</b></div>`).join('') + (stufe === 12 && ph && bereit ? `<div>Wärme für rund <b>${zahl(round(wohnungen(Z.stadt.mw) / 100) * 100)}</b> Wohnungen</div>` : ''); if (s !== werteJetzt) { const da = !!werteJetzt; werteJetzt = s; $('werte').innerHTML = s; $('werte').hidden = !s; if (da !== !!s) platz(); } if (bereit || stufe === 3) satz(text()); }
+function live() { const w = bereit ? werte() : [], s = w.map(q => `<div>${q[0]} <b class="${q[2]}">${q[1]}</b></div>`).join('') + (stufe === 12 && ph && bereit ? `<div>Wärme für rund <b>${zahl(round(wohnungen(Z.stadt.mw) / 100) * 100)}</b> Wohnungen</div>` : ''); if (s !== werteJetzt) { const da = !!werteJetzt; werteJetzt = s; $('werte').innerHTML = s; $('werte').hidden = !s; if (da !== !!s) platz(); } if (bereit || stufe === 3) { satz(text()); if (wer(WER[stufe])) platz(); } }
 function platz() {
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), k = $('karte').hidden ? null : $('karte').getBoundingClientRect(), quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), flach = quer && h <= 520, l = flach ? 66 : 0, o = !stufe && !quer && ti.height ? ti.bottom + 2 : flach ? 10 : stufe > 4 && stufe < 8 && !quer ? 108 : 44; let r = quer ? u.left : w, b = quer ? h - 10 : u.top - 6;
   if (k) { if (quer) r = min(r, k.left); else b = min(b, max(k.top - 6, o + 130)); } frei = { x: l, y: o, w: max(180, r - l), h: max(120, b - o) };
@@ -108,6 +110,14 @@ function noch() { if (!bereit) return; ton.start(); stufe ? belegt() : geh(8); }
 
 // ---------- Tafel ----------
 function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); $('noch').focus({ preventScroll: true }); }
+const ERFINDER = [
+  ['1964', 'Paul Baran', 'schlägt ein Netz vor, das Nachrichten in kleine Stücke teilt und auch dann läuft, wenn Teile ausfallen.'],
+  ['1965', 'Donald Davies', 'kommt in England unabhängig auf dieselbe Idee und nennt die Stücke Pakete.'],
+  ['1966', 'Charles Kao und George Hockham', 'sagen voraus, dass Licht in sehr reinem Glas weit genug kommt, um Daten zu tragen. Kao erhält 2009 den Nobelpreis.'],
+  ['1988', 'David Patterson, Garth Gibson und Randy Katz', 'beschreiben, wie viele billige Festplatten zusammen sicherer sind als eine teure.'],
+  ['1990', 'Tim Berners-Lee', 'startet am Forschungszentrum CERN den ersten Webserver.'],
+  ['2003', 'Sanjay Ghemawat, Howard Gobioff und Shun-Tak Leung', 'beschreiben den Speicher von Google: Jedes Stück liegt dreimal auf verschiedenen Servern.'],
+];
 function belegt() {
   const k = $('karte'), li = [
     `Licht läuft in Glasfasern rund 200.000${NB}Kilometer in der Sekunde. Für 500${NB}Kilometer hin und zurück braucht es fünf Tausendstelsekunden. Fast die ganze übrige Zeit vergeht in Geräten und im Funknetz.`,
@@ -121,8 +131,10 @@ function belegt() {
     `Abwärme: gerechnet mit Dauerbetrieb und Wohnungen von 70${NB}m², die 130${NB}Kilowattstunden je Quadratmeter und Jahr brauchen. Im Sommer bleibt viel übrig, der wirkliche Nutzen ist also kleiner.`,
     'Vereinfacht: Alle Bewegungen des Lichts sind stark verlangsamt, Kopien entstehen in Wirklichkeit langsamer. Räume, Geräte und Farben sind frei gestaltet. Große Rechenzentren haben Tausende solcher Schränke.'];
   k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Was ist belegt?</h2><ul>${li.map(t => `<li>${t}</li>`).join('')}</ul><small>Quellen: Bitkom und Borderstep (2025), Internationale Energieagentur (2025), ASHRAE TC 9.9, Backblaze (2025), AG Energiebilanzen und BDEW (2025), dazu Fachpresse.</small><div class="reihe"><button class="gold">Schließen</button></div>`;
-  k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', 'Was ist belegt?'); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz();
+  tafelAuf();
 }
+function erfinder() { $('karte').innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Wer hat es erfunden?</h2>${namen(ERFINDER)}<div class="reihe"><button class="gold">Schließen</button></div>`; tafelAuf(); }
+function tafelAuf() { const k = $('karte'); k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', k.querySelector('h2').textContent); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz(); }
 // Wer beim Warten weitertippt, soll nichts überspringen: Eine Tippfolge, die vor dem letzten Wechsel begann, löst danach nichts aus.
 let folge = 0, letzter = 0; addEventListener('pointerdown', e => { const j = e.timeStamp; if (j - letzter > 450) folge = j; letzter = j; }, true);
 addEventListener('click', e => { if (e.detail && folge < seit && e.target.closest?.('#eins') && performance.now() - seit < 2000) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -153,7 +165,7 @@ function tippe(t) {
   if (was === 'platte') { v.platte(a, b); v.s[a].platten[b].drin ? klick(1) : aus(); ph = max(ph, 2); } if (was === 'stecker') { v.stecker(a, b); v.s[a].kabel[b] ? klick(1) : aus(); ph = max(ph, 1); } if (was === 'schalter') { v.schalter(a); v.s[a].an ? klick(1) : aus(); ph = 3; }
   if (was === 'server' && ph > 1) { Z.last.schalte(a); Z.last.an[a] ? klick(1) : aus(); } if (was === 'haus' && Z.wolke.da[2]) { ph = max(ph, 1); haus(a); } zeige();
 }
-$('eins').onclick = los; $('noch').onclick = noch; $('zurueck').onclick = zurueck; for (const b of $('wahl').children) b.onclick = () => { if (bereit) { ton.start(); geh(+b.dataset.n); } };
+$('eins').onclick = los; $('noch').onclick = noch; $('zurueck').onclick = zurueck; for (const b of $('wahl').children) b.onclick = () => { if (bereit) { ton.start(); +b.dataset.n ? geh(+b.dataset.n) : erfinder(); } };
 $('r').addEventListener('input', e => { const x = +e.target.value; if (stufe === 5) Z.last.rate = x; else Z.stadt.mw = x; zeige(); });
 $('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden) zu(); }); for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
 { let q = null; const g = $('gl'); g.addEventListener('pointerdown', e => { if (!e.isPrimary) return; q = { x: e.clientX, y: e.clientY, a: S.dreh.a, b: S.dreh.b }; g.setPointerCapture(e.pointerId); });

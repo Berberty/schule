@@ -2,7 +2,7 @@
 import * as P from './physik.js';
 import { Ton } from './ton.js';
 import { Szene } from './szene.js';
-import { beschrifte, auftritt } from './buehne.js';
+import { beschrifte, auftritt, wer, namen } from './buehne.js';
 const $ = i => document.getElementById(i), { min, max, abs, exp, atan2, hypot, round, PI } = Math, NB = '\u00a0', ton = new Ton(), klemm = (x, a = 0, b = 1) => max(a, min(b, x));
 const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches, ZEITLUPE = 60;
 let S, stufe = 0, art = 'lauf', w = 0, tempo = 0, gas = 1, r = 10, n = P.LEER, ziel = null, warte = 0, gedreht = 0, hand = 0, vonAllein = false, stand = 0, fertig = false, zug = null, vollDa = false, warTief = false, warHoch = false, fertig2 = false, lade = 1, spaet = 0, wackel = 0, echtzeit = false, lupe = ZEITLUPE;
@@ -34,6 +34,8 @@ function wertZeigen() {
   const ruft = stufe === 9 && !vollDa && gas < .05 || stufe === 7 && !warTief && r > 9.9 && r < 10.1; const h = $('schieb'); h.hidden = !ruft; if (ruft && stufe !== +h.dataset.s) { h.dataset.s = stufe; h.innerHTML = stufe === 9 ? PFEIL_R : PFEIL_L; h.style.left = stufe === 9 ? '' : 'auto'; h.style.right = stufe === 9 ? '' : 'calc(40% + 22px)'; } $('rw').classList.toggle('ruft', ruft);
 }
 // Jede Stufe stellt sich ganz selbst her, darum geht „Zurück“ überall mit derselben Funktion
+// Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
+const WER = { 0: 'Motor mit vier Takten: Nicolaus Otto, 1876', 1: 'Vier Takte vorgeschlagen: Alphonse Beau de Rochas, 1862', 3: 'Erst verdichten, dann zünden: Nicolaus Otto, 1876', 4: 'Zündkerze mit Hochspannung: Gottlob Honold, 1902', turbo: 'Turbolader: Alfred Büchi, 1905' };
 function geheZu(s, rueck = false) {
   const vorher = S.nach; echtzeit = false; stufe = s; ziel = null; warte = 0; vonAllein = false; zug = null; r = 10; lade = 1; spaet = 0; document.body.classList.toggle('idle', s === 0); $('zurueck').hidden = s === 0; $('art').hidden = s !== 10; sperre(false);
   const einzeln = s >= 1 && s <= 7; if ((einzeln ? 'eins' : 'ganz') !== vorher) S.fahr(einzeln ? 'eins' : 'ganz', ruhig ? 2.4 : 2); S.dreh.a = S.dreh.b = 0; ton.motor(0);
@@ -43,7 +45,7 @@ function geheZu(s, rueck = false) {
   if (s === 6) freiHand(); if (s === 7) druck();
   if (s === 8) { art = 'lauf'; gas = 1; satz('Vier Zylinder, jeder in einem anderen Takt. So treibt immer genau einer an und schiebt die drei anderen mit.'); knopf('Gas geben'); }
   if (s === 9) vollgas(); if (s === 10) { $('art').hidden = false; freies('gas'); }
-  $('takte').hidden = !(einzeln && s > 1); if ((s === 1 || s === 8) && S.fahrt < 1) sperre(true); stelleRegler(); platz();      // erst ankommen, dann weitertippen
+  $('takte').hidden = !(einzeln && s > 1); if ((s === 1 || s === 8) && S.fahrt < 1) sperre(true); stelleRegler(); wer(WER[s]); platz();      // erst ankommen, dann weitertippen
 }
 function angekommen() { ziel = null; const t = TAKT[stufe]; satz(t[0]); knopf(t[1]); sperre(false); }
 function freiHand() { art = 'hand'; w = max(0, P.runde(w)) % 720; if (w > 719) w = 0; hand = w; gedreht = 0; fertig = false; satz('Zieh den gelben Griff im Kreis und dreh die Kurbel selbst!'); knopf(stufe === 6 ? '' : 'Von allein drehen', stufe === 6 ? 'Von allein drehen' : ''); }
@@ -57,7 +59,7 @@ function gasText() {
 function freies(a) {
   for (const b of $('art').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.s === a); ton.motor(0); const z = a === 'gas' ? 'ganz' : 'eins'; if (S.nach !== z) S.fahr(z, 2); gas = 1; r = 10; lade = 1; spaet = 0; vonAllein = false; zug = null; sperre(false); $('art').hidden = false;
   if (a === 'hand') { freiHand(); knopf(TIEF, 'Von allein drehen'); } if (a === 'druck') { druck(); satz('Gleich viel Benzin, verschiedene Verdichtung: Achte auf das Abgas!'); knopf(TIEF, ''); } if (a === 'gas') { vollgas(); knopf(TIEF, TEMPO()); }
-  $('takte').hidden = a === 'gas'; stelleRegler(); platz();
+  $('takte').hidden = a === 'gas'; stelleRegler(); wer(); platz();
 }
 const TIEF = 'Tiefer hinein', KAPITEL = () => ['turbo', 'klopf'].includes(art);
 // Vertiefung: freiwillig, von „Tiefer hinein“ aus, jedes Kapitel für sich
@@ -66,7 +68,7 @@ function kapitel(a) {
   zuTafel(); stufe = 10; echtzeit = false; art = a; w = 0; gas = 1; r = a === 'turbo' ? 9 : 10; lade = 1; spaet = 0; vonAllein = false; zug = null; fertig = false; $('art').hidden = true; $('takte').hidden = false; ton.motor(0); sperre(false); S.fahr(a, 2); S.dreh.a = S.dreh.b = 0;
   if (a === 'turbo') { satz('Abgas dreht ein Rad. Auf derselben Welle sitzt ein zweites, das Frischluft in den Zylinder presst. Schieb hoch!'); knopf('Fertig'); }
   if (a === 'klopf') { satz('Warum nicht noch viel stärker verdichten? Schieb nach rechts und hör genau hin!'); knopf('Fertig'); }
-  stelleRegler(); platz();
+  stelleRegler(); wer(WER[a]); platz();
 }
 const klang = t => { if (t === 0) ton.rausch(1.9, .16, 500, 900); if (t === 1) ton.rausch(1.9, .07, 300, 1500); if (t === 2) ton.schlag(.9); if (t === 3) ton.rausch(1.9, .16, 700, 260); };
 
@@ -81,7 +83,7 @@ let folge = 0, letzter = 0, seit = 0, tippOrt = [0, 0], nahe = false;           
 addEventListener('pointerdown', e => { const j = e.timeStamp; if (j - letzter > 450) folge = j; letzter = j; nahe = hypot(e.clientX - tippOrt[0], e.clientY - tippOrt[1]) < 60; tippOrt = [e.clientX, e.clientY]; }, true);
 addEventListener('click', e => { if (e.detail && nahe && folge < seit && e.target.closest?.('button')) { e.stopPropagation(); e.preventDefault(); } }, true);
 function tafel(html) { const k = $('karte'); k.innerHTML = '<button class="zu" aria-label="Schließen">✕</button>' + html; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', k.querySelector('h2').textContent); k.focus({ preventScroll: true }); seit = performance.now(); document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; platz(); return k; }
-function zu() { cancelAnimationFrame(tropfenLauf); $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); if (stufe === 9) { stufe = 10; $('art').hidden = false; for (const b of $('art').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.s === 'gas'); knopf(TIEF, TEMPO()); satz('Jetzt ist alles frei. Dreh, verstell, gib Gas!'); } platz(); $('rw').focus({ preventScroll: true }); }
+function zu() { cancelAnimationFrame(tropfenLauf); $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); if (stufe === 9) { stufe = 10; $('art').hidden = false; for (const b of $('art').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.s === 'gas'); knopf(TIEF, TEMPO()); satz('Jetzt ist alles frei. Dreh, verstell, gib Gas!'); wer(); } platz(); $('rw').focus({ preventScroll: true }); }
 function klopfText() { const k = KLOPFT(); satz(k ? 'Es klopft! Der Rest zündet von selbst, bevor die Flamme ankommt. Ein Sensor am Motorblock hört das.' : r > 12 ? 'Noch brennt es sauber: Die Flamme läuft vom Funken aus durch das Gemisch. Noch weiter!' : 'Die Flamme läuft ruhig vom Funken aus durch das Gemisch. Schieb nach rechts!'); knopf(k ? 'Später zünden' : 'Fertig'); }
 const SVG = b => `<svg viewBox="0 0 100 70" fill="none" stroke-width="4" stroke-linecap="round" aria-hidden="true">${b}</svg>`, zuTafel = () => { cancelAnimationFrame(tropfenLauf); $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); };
 function tiefer() {
@@ -102,9 +104,18 @@ function energie(a = 'best') {
 }
 function ergebnis() {
   if (KAPITEL()) freies('gas');
-  const k = tafel(`<h2>Aus Feuer wird Drehung</h2><ol class="kette"><li><b>Feuer</b> macht das Gas heiß. Es will sich ausdehnen.</li><li><b>Der Kolben</b> weicht aus. Dabei kühlt das Gas ab: Seine Wärme wird zu Bewegung.</li><li><b>Die Kurbelwelle</b> macht aus dem Auf und Ab eine Drehung.</li></ol><p>Der Rest der Wärme geht mit Abgas und Kühlwasser verloren. Die besten Automotoren machen gut <b>40${NB}%</b> der Energie im Benzin zu Bewegung, Rennmotoren auf dem Prüfstand gut <b>50${NB}%</b>.</p><div class="reihe"><button class="gold">Tiefer hinein</button><button class="b">Was ist echt?</button></div>`);
+  const k = tafel(`<h2>Aus Feuer wird Drehung</h2><ol class="kette"><li><b>Feuer</b> macht das Gas heiß. Es will sich ausdehnen.</li><li><b>Der Kolben</b> weicht aus. Dabei kühlt das Gas ab: Seine Wärme wird zu Bewegung.</li><li><b>Die Kurbelwelle</b> macht aus dem Auf und Ab eine Drehung.</li></ol><p>Der Rest der Wärme geht mit Abgas und Kühlwasser verloren. Die besten Automotoren machen gut <b>40${NB}%</b> der Energie im Benzin zu Bewegung, Rennmotoren auf dem Prüfstand gut <b>50${NB}%</b>.</p><div class="reihe"><button class="gold">Tiefer hinein</button><button class="e">Wer hat es erfunden?</button><button class="b">Was ist echt?</button></div>`); k.querySelector('.e').onclick = erfinder;
   k.querySelector('.gold').onclick = tiefer; k.querySelector('.b').onclick = echt;
 }
+const ERFINDER = [
+  ['1862', 'Alphonse Beau de Rochas', 'beschreibt die vier Takte auf Papier. Einen Motor baut er nicht.'],
+  ['1873', 'Christian Reithmann', 'lässt in München einen Motor mit vier Takten laufen. Das ergab später ein Streit um Ottos Patent.'],
+  ['1876', 'Nicolaus Otto', 'baut den Viertaktmotor, der sich durchsetzt. Sein Patent wird 1886 aufgehoben, weil Beau de Rochas früher war.'],
+  ['1886', 'Carl Benz', 'meldet sein Auto mit Benzinmotor zum Patent an.'],
+  ['1902', 'Gottlob Honold', 'entwickelt bei Bosch die Zündung mit Hochspannung und Zündkerze.'],
+  ['1905', 'Alfred Büchi', 'lässt sich den Turbolader patentieren.'],
+];
+function erfinder() { tafel(`<h2>Wer hat es erfunden?</h2>${namen(ERFINDER)}<div class="reihe"><button class="gold">Zurück</button></div>`).querySelector('.gold').onclick = ergebnis; }
 function echt() {
   const k = tafel(`<h2>Was ist echt?</h2><ul><li>Vorbild sind heutige Zweiliter-Turbomotoren: Bohrung 83${NB}mm, Hub 92${NB}mm, bis 7200 Umdrehungen je Minute. Der Motor hier ist selbst entworfen.</li><li>Auch in echt gibt es Automotoren mit verstellbarer Verdichtung, von 8${NB}:${NB}1 bis 14${NB}:${NB}1. Dort sitzt der Kolben wie hier mal höher, mal tiefer.</li><li>Die Werte zur Verdichtung sind mit einem einfachen Modell gerechnet: Wärme kommt auf einen Schlag dazu, nichts geht an die Wände verloren. Echte Motoren schaffen weniger. Im Bild sind Glut, Pfeil und Tempo übertrieben, damit man den Unterschied sieht.</li><li>Zu stark verdichten darf man nicht: Dann entzündet sich das Benzin von selbst, der Motor klopft.</li><li>Turbolader: Belegt sind bis 2,1${NB}bar Überdruck und 169${NB}000 Umdrehungen je Minute. Die Zwischenwerte am Regler sind geschätzt. Ab welcher Verdichtung es klopft, hängt von Benzin und Motor ab.</li><li>Bei „Echtes Tempo“ zeigt dein Bildschirm nur rund 60 Bilder je Sekunde. Der Schleier ist deshalb aus vielen Augenblicken gemischt, ähnlich wie im Auge.</li><li>Vereinfacht: Der Funke kommt in echt etwas früher, die Ventile öffnen etwas anders. Farben und Teilchen sind nur ein Bild für das Gas.</li><li>Blau in der Wand ist Kühlwasser, braun unten das Schmieröl.</li></ul><div class="reihe"><button class="gold">Zurück zum Ergebnis</button></div>`);
   k.querySelector('.gold').onclick = ergebnis;
@@ -146,7 +157,7 @@ $('eins').onclick = () => {
 };
 function allein() { vonAllein = !vonAllein; hand = w; const t = vonAllein ? 'Anhalten' : 'Von allein drehen'; $('noch').textContent = t; }
 $('noch').onclick = () => { ton.start(); if (art === 'gas') { echtzeit = !echtzeit; $('noch').textContent = TEMPO(); gasText(); } else if (art === 'hand') allein(); else if (art === 'klopf') { spaet = 0; klopfText(); } };
-$('zurueck').onclick = () => { ton.start(); if (!$('karte').hidden) return ({ 'Was ist echt?': ergebnis, 'Wohin geht die Energie?': tiefer, 'Tiefer hinein': ergebnis }[$('karte').querySelector('h2').textContent] || zu)(); if (KAPITEL()) return tiefer(); geheZu(stufe - 1, true); };
+$('zurueck').onclick = () => { ton.start(); if (!$('karte').hidden) return ({ 'Was ist echt?': ergebnis, 'Wer hat es erfunden?': ergebnis, 'Wohin geht die Energie?': tiefer, 'Tiefer hinein': ergebnis }[$('karte').querySelector('h2').textContent] || zu)(); if (KAPITEL()) return tiefer(); geheZu(stufe - 1, true); };
 for (const b of $('art').querySelectorAll('button')) b.onclick = () => freies(b.dataset.s);
 $('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); };
 $('rw').oninput = () => {

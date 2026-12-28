@@ -97,6 +97,7 @@ function kino(nr) {
 }
 function belegt() { karte(TEXT); }
 const TEXT = `<h2>Was ist belegt?</h2><ul>
+<li><b>Wie es dazu kam.</b> Luigi Galvani sah Froschschenkel zucken, wenn zwei Metalle sie berührten, und schrieb 1791 von Elektrizität der Tiere. Alessandro Volta widersprach: Auf die Metalle komme es an. Der Streit führte ihn zum Turm.</li>
 <li><b>Der Turm.</b> Volta beschreibt ihn am 20. März 1800 in einem Brief aus Como an die Royal Society in London: Scheiben von etwa einem Zoll, zum Beispiel Münzen, aus Silber und Zink, dazwischen Pappe, getränkt mit Salzwasser, gehalten von Stäben aus Glas oder Holz.</li>
 <li><b>Der Schlag.</b> Sein Messgerät war er selbst: eine Hand im Wasser, in der anderen ein Metallstreifen. Ab dem dritten oder vierten Paar spürte er etwas in einem Fingergelenk, bei 20 Paaren reichte es bis zum Ellbogen, bei 40 bis 50 bis zur Schulter.</li>
 <li><b>Umdrehen.</b> Das prüfte Volta mit 60 Gläsern statt mit Scheiben: 20 richtig, 20 verkehrt, 20 richtig herum. Der Schlag wuchs, verschwand beim vierzigsten Glas und wuchs dann wieder.</li>

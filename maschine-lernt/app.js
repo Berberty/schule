@@ -2,7 +2,7 @@
 import * as K from './netz.js';
 import { Ton } from './ton.js';
 import { Szene, M } from './szene.js';
-import { beschrifte, auftritt } from './buehne.js';
+import { beschrifte, auftritt, wer, namen } from './buehne.js';
 const $ = i => document.getElementById(i), { min, max, abs, exp, log, log10, hypot, floor, round } = Math, NB = '\u00a0', ton = new Ton(), E = K.N * K.N, LERNEN = 3000, DAUER = 12;
 const z = K.wuerfel(floor(Math.random() * 2 ** 31)), dez = n => String(n).replace(/\B(?=(\d{3})+$)/g, '\u202f'), pro = p => p > .995 ? `99,9${NB}%` : `${round(p * 100)}${NB}%`;
 let S, stufe = 0, uhr = 0, plan = [], lauf = 0;                                 // lauf: macht verspätete Schritte ungültig, wenn man inzwischen woanders ist
@@ -33,6 +33,8 @@ function text() {
   if (stufe === 10) return Z.teil ? `Eine der größten KIs von heute: 2,8${NB}Billionen Gewichte. Ein Würfel aus Sand, hoch wie ein Haus.` : `Ein Sandkorn für jedes Gewicht. Unser Sprachnetz: ${dez(sprache.zahl)} Körner, eine Prise.`;
   return 'Bauplan und Lernregel kennt man genau. Warum so ein Riese gerade diese Antwort gibt, versteht man erst in Bruchstücken.';
 }
+// Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
+const WER = { 0: 'Netz, das aus Beispielen lernt: Frank Rosenblatt, 1957', 1: 'Künstliche Nervenzelle: Warren McCulloch und Walter Pitts, 1943', 2: 'Fehler zurücklaufen lassen: Seppo Linnainmaa, 1970', 3: 'Bergab zum kleinsten Fehler: Augustin-Louis Cauchy, 1847', 4: 'So lernen viele Schichten: Rumelhart, Hinton und Williams, 1986', 8: 'Netz sagt das nächste Wort voraus: Yoshua Bengio u. a., 2003', 9: 'Wörter als Zahlenlisten: Yoshua Bengio u. a., 2003', 10: 'Bauplan der großen Sprach-KIs: Ashish Vaswani u. a., 2017' };
 function zeige() {
   const e = $('eins'), n = $('noch'); let t = '', nt = '';
   if (stufe === 0) t = Z.da ? 'In einen Knoten sehen' : 'Kreis vorzeichnen'; if (stufe === 1 && Z.teil) t = 'Ein Beispiel zeigen'; if (stufe === 3) t = ['Bergab', '', 'Tausende Beispiele', '', 'Tausende Beispiele'][Z.teil]; if (stufe === 9 && Z.teil) { t = 'Und die großen?'; nt = 'Noch mal'; }
@@ -42,7 +44,7 @@ function zeige() {
   if (stufe === 7) t = 'Weiter zur Sprach-KI'; if (stufe === 8 && vorSprache) { t = Z.ende ? 'Was weiß es über Wörter?' : 'Nächstes Wort'; if (Z.ende) nt = 'Neuer Satz'; }
   if (stufe === 10) t = Z.teil ? 'Versteht man das noch?' : 'Und die großen?'; if (stufe === 11) { t = 'Noch einmal'; nt = 'Was ist belegt?'; }
   e.textContent = t || '…'; e.style.visibility = t ? '' : 'hidden'; n.textContent = nt; n.hidden = !nt; e.hidden = !t && stufe === 4;
-  document.body.classList.toggle('idle', stufe === 0 && !Z.da); $('zurueck').hidden = stufe === 0 && !Z.da; $('kurve').hidden = stufe !== 4; $('summe').hidden = stufe !== 1; $('fehler').hidden = stufe !== 3; satz(text()); platz(); schmutz = true;
+  document.body.classList.toggle('idle', stufe === 0 && !Z.da); $('zurueck').hidden = stufe === 0 && !Z.da; $('kurve').hidden = stufe !== 4; $('summe').hidden = stufe !== 1; $('fehler').hidden = stufe !== 3; satz(text()); wer(WER[stufe]); $('mehr').hidden = stufe !== 11; platz(); schmutz = true;
 }
 function platz() {
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), k = $('karte').hidden ? null : $('karte').getBoundingClientRect(), quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), flach = quer && h <= 520, l = flach ? 60 : 0, o = stufe === 0 && !Z.da && !quer && ti.height ? ti.bottom + 2 : flach ? 8 : 60; let r = quer ? u.left : w, b = quer ? h - 8 : u.top - 4;
@@ -136,10 +138,21 @@ function zurueck() { ton.start(); Z.sperre = false; if (!$('karte').hidden) retu
 
 // ---------- Tafel ----------
 function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); zeige(); $('noch').focus({ preventScroll: true }); }
+const ERFINDER = [
+  ['1847', 'Augustin-Louis Cauchy', 'beschreibt das Rechenverfahren, das immer am steilsten bergab geht.'],
+  ['1943', 'Warren McCulloch und Walter Pitts', 'beschreiben die erste künstliche Nervenzelle.'],
+  ['1957', 'Frank Rosenblatt', 'entwirft ein Netz, das aus Beispielen lernt.'],
+  ['1970', 'Seppo Linnainmaa', 'findet den Rechenweg, der einen Fehler rückwärts verfolgt. Paul Werbos denkt 1974 an Netze.'],
+  ['1986', 'David Rumelhart, Geoffrey Hinton und Ronald Williams', 'machen dieses Lernen für Netze mit mehreren Schichten bekannt.'],
+  ['2003', 'Yoshua Bengio und Mitarbeiter', 'lassen ein Netz das nächste Wort voraussagen. Jedes Wort wird dabei zu einer Zahlenliste.'],
+  ['2017', 'Ashish Vaswani und sieben Mitarbeiter', 'stellen den Transformer vor. Nach diesem Bauplan arbeiten die großen Sprach-KIs, unser kleines Netz ist einfacher.'],
+];
 function belegt() {
   const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Was ist belegt?</h2><ul><li>Beide Netze rechnen wirklich, hier auf deinem Gerät. Nichts wird gespeichert oder verschickt. Alle Übungsbilder und Sätze sind selbst erzeugt.</li><li>Gelernt wird mit dem Verfahren, das auch große Netze nutzen: Der Fehler wird rückwärts durchs Netz verteilt (Backpropagation, bekannt gemacht 1986 von Rumelhart, Hinton und Williams).</li><li>Das Fehlergebirge ist mit 45 Zeichnungen wirklich ausgerechnet. Es zeigt nur zwei Richtungen: von den Zufallsgewichten zu zwei gleich guten Lösungen. Das Netz selbst verstellt alle Gewichte zugleich.</li><li>Die Landkarte zeigt 24 der 54 Wörter. Aus je 64 Zahlen sind die drei Richtungen gewählt, in denen sich die Wörter am stärksten unterscheiden. Nur die Farben sind von uns, die Lage kommt vom Netz.</li><li>Die Prozente sind Rechenwerte des Netzes, keine verlässliche Sicherheit. Das zeigt der Stern.</li><li>2,8${NB}Billionen Gewichte: Kimi${NB}K3, Juli 2026, frei zugänglich, 2${NB}779${NB}931${NB}837${NB}184 laut Dateiverzeichnis. Bei vielen anderen großen KIs ist die Zahl geheim.</li><li>Würfel: Jedes Korn bekommt einen halben Millimeter Platz in jede Richtung. Das ergibt rund 350${NB}Kubikmeter, also 7${NB}Meter Kante.</li><li>Vereinfacht: Große Sprach-KIs haben viel mehr Schichten, beachten sehr lange Texte auf einmal (Bauart Transformer, 2017) und werden nach dem Lesen noch mit Rückmeldungen weiter trainiert.</li><li>Offene Frage: 29 Fachleute beschrieben 2025, was beim Verstehen solcher Netze noch fehlt (Sharkey und andere, „Open Problems in Mechanistic Interpretability“). Einzelne Rechenwege kann man inzwischen verfolgen, das Ganze nicht.</li></ul><div class="reihe"><button class="gold">Schließen</button></div>`;
-  k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', 'Was ist belegt?'); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz();
+  tafelAuf();
 }
+function erfinder() { $('karte').innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Wer hat es erfunden?</h2>${namen(ERFINDER)}<div class="reihe"><button class="gold">Schließen</button></div>`; tafelAuf(); }
+function tafelAuf() { const k = $('karte'); k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', k.querySelector('h2').textContent); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz(); }
 let letzterTipp = 0; addEventListener('click', e => { if (!e.detail || !e.target.closest?.('#eins,#noch')) return; const j = performance.now(), wortweise = stufe === 8 && !Z.ende; if (j - letzterTipp < 380 && !wortweise) { e.stopPropagation(); e.preventDefault(); } letzterTipp = j; }, true);      // zweiter Tipp eines Doppeltipps
 
 // ---------- Kurve ----------
@@ -184,7 +197,7 @@ function woerterZeigen(an) {                                                   /
   for (const q of l) { const da = Z.wahlW < 0 || q.i === Z.wahlW || Z.nach.includes(q.i); q.e.style.opacity = da ? 1 : .28; q.e.className = q.i === Z.wahlW ? 'wahl' : ''; q.x = max(F.x + q.b / 2 + 4, min(F.x + F.w - q.b / 2 - 4, q.x)); q.e.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-50%)`; } W.lage = l;
 }
 let ORT;
-$('eins').onclick = los; $('noch').onclick = nochmal; $('zurueck').onclick = zurueck;
+$('eins').onclick = los; $('noch').onclick = nochmal; $('mehr').firstChild.onclick = () => { ton.start(); erfinder(); }; $('zurueck').onclick = zurueck;
 $('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden) zu(); }); for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
 { let q = null; const g = $('gl'); g.addEventListener('pointerdown', e => {
     if (!e.isPrimary || !S) return; ton.start(); g.setPointerCapture(e.pointerId); const f = malbar() && S.feldBei(e.clientX, e.clientY), drin = f && f.every(v => v > -.03 && v < 1.03); q = { x: e.clientX, y: e.clientY, a: S.dreh.a, b: S.dreh.b, malt: !!drin };

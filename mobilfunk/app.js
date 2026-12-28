@@ -2,7 +2,7 @@
 import { werDran, streit, grenzen, waben, muster, pegel, wechsel, balken, gesendet, empfange, SCHWINGUNGEN, RAUSCH, amplitude, zufallsPaar, lies, feld, leistung } from './netz.js';
 import { Ton } from './ton.js';
 import { Szene, N } from './szene.js';
-import { auftritt } from './buehne.js';
+import { auftritt, wer, namen } from './buehne.js';
 const $ = i => document.getElementById(i), { min, max, abs, hypot, exp } = Math, NB = '\u00a0', ton = new Ton();
 let S, stufe = 0, plan = [], uhr = 0, bereit = true, seit = 0, blende = null;
 // stufe: 0 Start, 1 Anruf, 2 Welle, 3 Zelle, 4 Zellen (erst zwei Masten am Rand, dann Muster), 5 Fahrt, 6 Überblick und Auswahl, 7 gerichteter Strahl, 8 schwacher Empfang, 9 Strahlung im Körper
@@ -32,13 +32,15 @@ function text() {
     () => Z.e.mal > 1 ? `Jede Ziffer kommt ${Z.e.mal}-mal, der Mast zählt alles zusammen. ${Z.e.mal === 6 ? 'Fast alles stimmt wieder, aber nur mit einem Sechstel des Tempos.' : 'Das hilft, kostet aber Tempo.'}` : Z.e.d < 1.25 ? 'Die Welle zittert ein wenig, das ist Rauschen. Es ist immer da. Geh jetzt vom Mast weg!' : Z.e.d < 2.1 ? 'Die Welle wird schwächer, das Rauschen bleibt gleich. Noch geht es gut.' : 'Jetzt ist die Welle kaum stärker als das Rauschen. Der Mast verliest sich, rot sind die Fehler.',
     () => Z.k.phase ? ['Lauter winzige Stupser: Die Atome wackeln etwas mehr, das ist Wärme. Eine Bindung bricht dabei nicht.', 'Rotes Licht ist je Lichtteilchen über hunderttausendmal so stark. Auch das wärmt nur.', Z.k.bruch ? 'Ein einziges Lichtteilchen aus UV-Licht reicht, und die Bindung bricht. Darum schadet Sonnenbrand den Zellen, Handyfunk so nicht.' : 'Und jetzt ein Lichtteilchen aus dem UV-Licht der Sonne …'][Z.k.art] : Z.k.emp < .35 ? 'Schlechter Empfang: Das Handy funkt mit voller Kraft. Ein Teil dringt wenige Zentimeter ein und wärmt, im Gehirn um höchstens etwa 0,1 Grad.' : Z.k.emp < .75 ? 'Je besser der Empfang, desto leiser funkt dein Handy und desto weniger wärmt es.' : 'Mast in der Nähe: Das Handy flüstert nur noch. Dein Kopf bekommt kaum noch etwas ab.'][stufe]();
 }
+// Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
+const WER = { 0: 'Erster Anruf mit einem Handy: Martin Cooper, 1973', 1: 'Daten durch Glasfaser: Charles Kao, 1966', '2.1': 'Stimme als Ziffern: Alec Reeves, 1937', '2.2': 'Funkwellen nachgewiesen: Heinrich Hertz, 1886 bis 1888', '2.3': 'Funkwellen nachgewiesen: Heinrich Hertz, 1886 bis 1888', 4: 'Viele kleine Zellen: Douglas Ring und W. Rae Young, 1947', 5: 'Von Mast zu Mast weiterreichen: Amos Joel, 1970', '7.1': 'Funk mit mehreren Antennen richten: Ferdinand Braun, 1905', '7.2': 'Funk mit mehreren Antennen richten: Ferdinand Braun, 1905', 8: 'Rauschen begrenzt das Tempo: Claude Shannon, 1948' };
 function zeige() {
   const e = $('eins'), w = Z.w, r = Z.ruf; let da = true, nt = ''; const t = [() => '„Hallo“ sagen', () => { da = r.da > 0; nt = da ? r.k < 0 ? 'Antwort anhören' : '' : ''; return 'Wie wird Stimme zu Funk?'; }, () => { da = w.phase < 3 || w.gelesen >= N; return ['In Ziffern verwandeln', 'Auf die Welle legen', 'Zum Mast funken', 'Viele Handys zugleich'][w.phase]; }, () => Z.handys === 1 ? 'Drei Handys dazu' : Z.handys === 4 ? 'Noch acht dazu' : 'Mehr Masten bauen', () => amRand() ? ['Nachbarn einschalten', 'Nachbarn umstellen', 'Sieben Masten ansehen'][Z.rand.phase] : Z.weit ? 'Losfahren' : stoerungen() ? 'Eine Zelle umstellen' : 'Muster fortsetzen', () => { da = !Z.faehrt; if (fahrtFertig) nt = 'Noch einmal fahren'; return fahrtFertig ? 'Das ganze Netz' : 'Gas geben'; }, () => 'Noch einmal von vorn', () => ['Sieben Antennen dazu', 'Strahl schwenken', Z.a.traf ? 'Zweites Handy dazu' : 'Schwenk für mich', 'Zur Auswahl'][Z.a.phase], () => { if (Z.e.mal === 6) return 'Zur Auswahl'; if (Z.e.mal === 1 && Z.e.d < 2.1) return 'Vom Mast weggehen'; return Z.e.mal === 1 ? 'Jede Ziffer 3-mal' : 'Jede Ziffer 6-mal'; }, () => { da = Z.k.art < 2 || Z.k.bruch || !Z.k.phase; return !Z.k.phase ? 'Kann Funk Zellen schaden?' : ['Rotes Licht nehmen', 'UV-Licht nehmen', 'Zur Auswahl'][Z.k.art]; }][stufe]();
   if (!stufe) nt = 'Überspringen';
   if (e.textContent !== t) seit = performance.now(); e.textContent = t; e.style.visibility = da ? '' : 'hidden'; e.setAttribute('aria-disabled', !bereit); $('noch').textContent = nt; $('neben').hidden = !nt; $('noch').setAttribute('aria-disabled', !bereit);
   $('wahl').hidden = stufe !== 6; for (const x of $('wahl').children) x.setAttribute('aria-disabled', !bereit); const re = stufe === 5 || stufe === 7 && Z.a.phase === 2 || stufe === 8 || stufe === 9 && !Z.k.phase; $('regler').hidden = !re; if (re) messwert();
   const s = stufe === 4 && !Z.weit && !amRand(); $('legende').hidden = !(stufe === 4 && !amRand()); $('wert').hidden = !(stufe === 1 || stufe === 3 || s || stufe === 8 || stufe === 9 && Z.k.phase); if (stufe === 8) fehler(); if (stufe === 9 && Z.k.phase) { $('wl').textContent = 'Energie je Teilchen'; $('wo').textContent = ['1', `120${NB}000`, `290${NB}000`][Z.k.art] + '-fach'; } if (stufe === 1) { $('wl').textContent = 'zurückgelegt'; strecke(); } if (stufe === 3) { $('wl').textContent = 'für dich'; $('wo').textContent = Z.handys === 1 ? 'alle Felder' : `1 von ${Z.handys} Feldern`; } if (s) { $('wl').textContent = 'gestörte Handys'; $('wo').textContent = `${stoerungen()} von ${NAHT.length}`; } $('wert').classList.toggle('gut', s && !stoerungen()); $('wert').classList.toggle('falsch', s && stoerungen() > 0 || stufe === 8 && quote() > .04);
-  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) satz(text()); platz();
+  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(WER[stufe === 2 ? `2.${Z.w.phase}` : stufe === 7 ? `7.${Z.a.phase}` : stufe]); } platz();
 }
 // Regler: bei jedem Schritt mit eigener Bedeutung
 function messwert() { const [l, w] = stufe === 5 ? ['Auto', `Mast ${Z.mast + 1}`] : stufe === 7 ? ['Signal am Handy', `${Z.a.wert[0].toFixed(1).replace('.', ',')}-fach`] : stufe === 8 ? ['zum Mast', `${Z.e.d.toFixed(1).replace('.', ',')}${NB}km`] : ['Empfang', `${leistung(Z.k.emp) >= 10 ? Math.round(leistung(Z.k.emp)) : leistung(Z.k.emp).toFixed(1).replace('.', ',')}${NB}mW Funk`]; $('rl').textContent = l; $('ro').textContent = w; }
@@ -102,6 +104,15 @@ function zurueck() {
 
 // ---------- Tafel ----------
 function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); ($('neben').hidden ? $('wahl').lastChild : $('noch')).focus({ preventScroll: true }); }
+const ERFINDER = [
+  ['1886', 'Heinrich Hertz', 'weist bis 1888 Funkwellen nach. James Clerk Maxwell hatte sie vorhergesagt.'],
+  ['1937', 'Alec Reeves', 'hat die Idee, Sprache als Ziffern zu übertragen.'],
+  ['1947', 'Douglas Ring und W. Rae Young', 'schlagen vor, das Land in viele kleine Funkzellen zu teilen.'],
+  ['1948', 'Claude Shannon', 'berechnet, wie viele Ziffern trotz Rauschen durch eine Leitung passen.'],
+  ['1966', 'Charles Kao und George Hockham', 'sagen voraus, dass Licht in sehr reinem Glas weit genug kommt. Kao erhält 2009 den Nobelpreis.'],
+  ['1970', 'Amos Joel', 'meldet das Weiterreichen von Zelle zu Zelle zum Patent an.'],
+  ['1973', 'Martin Cooper', 'führt in New York den ersten Anruf mit einem Handy. Er ruft einen Konkurrenten an.'],
+];
 function belegt() {
   const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Was ist belegt?</h2><ul>
 <li>Masten stehen in Städten einige Hundert Meter auseinander, auf dem Land einige Kilometer. In Deutschland waren Ende 2024 rund 222${NB}000 Funkstationen in Betrieb (Bundesnetzagentur). An einem Mast hängen oft mehrere.</li>
@@ -119,8 +130,10 @@ function belegt() {
 <li>Eine Auswertung von 63${NB}Studien im Auftrag der Weltgesundheitsorganisation (2024) fand für Handys am Kopf wahrscheinlich kein erhöhtes Risiko für Hirntumore. Zu Sendemasten gibt es weniger Studien, dort ist die Aussage unsicherer. Geforscht wird weiter.</li>
 <li>Verglichen sind Funk mit 3,5${NB}Gigahertz, rotes Licht mit 700${NB}Nanometern und UV-Licht mit 300${NB}Nanometern. Das Wackeln der Punkte und Atome ist stark übertrieben, die Atomkette ist frei erfunden. Auch viele Lichtteilchen auf einmal brechen beim Funk keine Bindung, sie wärmen nur stärker.</li>
 <li>Funkwellen und das Licht in der Glasfaser sind unsichtbar. Rötlich steht hier für wenig Energie, bläulich für mehr. Handys, Autos und Masten sind gegenüber der Landschaft stark vergrößert, die Stimmkurve ist gezeichnet.</li></ul><div class="reihe"><button class="gold">Schließen</button></div>`;
-  k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', 'Was ist belegt?'); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz();
+  tafelAuf();
 }
+function erfinder() { $('karte').innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Wer hat es erfunden?</h2>${namen(ERFINDER)}<div class="reihe"><button class="gold">Schließen</button></div>`; tafelAuf(); }
+function tafelAuf() { const k = $('karte'); k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', k.querySelector('h2').textContent); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz(); }
 // Wer beim Warten weitertippt, soll nichts überspringen: Eine Tippfolge, die vor dem letzten Wechsel begann, löst danach nichts aus.
 let folge = 0, letzter = 0; addEventListener('pointerdown', e => { const j = e.timeStamp; if (j - letzter > 450) folge = j; letzter = j; }, true);
 addEventListener('click', e => { if (e.detail && folge < seit && e.target.closest?.('#eins') && performance.now() - seit < 2000) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -154,7 +167,7 @@ function anzeigen(da) {
   achsen.forEach((e, i) => { const an = da && stufe === 3; e.style.visibility = an ? 'visible' : 'hidden'; if (!an) return; const p = S.gitter.localToWorld(S.gitter.position.clone().set(i ? -3.65 : 3.6, i ? 1.05 : -1.05, .1)), q = S.ort(p.x, p.y, p.z); e.style.transform = `translate(${q.x}px,${q.y}px) translate(${i ? '0,-110%' : '-100%,15%'})`; });
 }
 function male() { S.groesse(innerWidth, innerHeight, F); S.setze(); S.male(); const da = bereit && $('karte').hidden && !S.fahrt; schilder(da && (stufe !== 1 || Z.ruf.k < 0) ? S.orte(Z) : {}); anzeigen(da || stufe === 5 && bereit); }
-[['Strahlen, die folgen', 7], ['Schwacher Empfang', 8], ['Strahlung im Körper', 9], ['Was ist belegt?', 0]].forEach(([t, n]) => { const b = Object.assign(document.createElement('button'), { textContent: t }); b.onclick = () => { if (bereit) { ton.start(); n ? gehe(n) : belegt(); } }; $('wahl').append(b); });
+[['Strahlen, die folgen', 7], ['Schwacher Empfang', 8], ['Strahlung im Körper', 9], ['Wer hat es erfunden?', -1], ['Was ist belegt?', 0]].forEach(([t, n]) => { const b = Object.assign(document.createElement('button'), { textContent: t }); b.onclick = () => { if (bereit) { ton.start(); n > 0 ? gehe(n) : n ? erfinder() : belegt(); } }; $('wahl').append(b); });
 $('eins').onclick = los; $('noch').onclick = noch; $('zurueck').onclick = zurueck; $('reg').oninput = e => { ton.start(); Z.faehrt = 0; const zu_ = VON + (BIS - VON) * e.target.value / 1000, n = Math.ceil(abs(zu_ - Z.x) / .1), von = Z.x; if (stufe !== 5) return schiebe(e.target.value / 1000); for (let i = 1; i <= n; i++) fahre(von + (zu_ - von) * i / n); if (Z.wechsel >= 2) fahrtFertig = true; zeige(); };
 $('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden) zu(); }); for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
 { let q = null; const g = $('gl'); g.addEventListener('pointerdown', e => { if (!e.isPrimary) return; q = { x: e.clientX, y: e.clientY, a: S.dreh.a, b: S.dreh.b }; g.setPointerCapture(e.pointerId); });

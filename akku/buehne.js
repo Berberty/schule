@@ -61,3 +61,9 @@ export function beschrifte(feld, orte, { l = 0, r = innerWidth, o = 66, u = inne
 export function pfeil(x, X, Y, l, farbe, dick = 5, spitze = 11) {
   if (abs(l) < 3) return; const s = sign(l), k = min(spitze, abs(l) * .7); x.strokeStyle = x.fillStyle = farbe; x.lineWidth = dick; x.lineCap = 'butt'; x.beginPath(); x.moveTo(X, Y); x.lineTo(X, Y + l - s * k); x.stroke(); x.beginPath(); x.moveTo(X, Y + l); x.lineTo(X - k * .72, Y + l - s * k); x.lineTo(X + k * .72, Y + l - s * k); x.fill();
 }
+
+// ---------- Wer hatte die Idee? ----------
+// Kleine Zeile <p id="wer"> unter dem Satz: Beitrag, Name, Jahr. Leer heißt weg. Danach platz() aufrufen
+export function wer(t = '') { const e = document.getElementById('wer'); if (e.textContent === t && e.hidden === !t) return false; e.textContent = t; e.hidden = !t; return true; }
+// Übersicht für die Tafel „Wer hat es erfunden?“ aus [Jahr, Name, Satz]
+export const namen = l => `<dl class="namen">${l.map(([j, n, t]) => `<dt>${j}</dt><dd><b>${n}</b> ${t}</dd>`).join('')}</dl>`;
