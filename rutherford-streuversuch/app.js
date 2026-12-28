@@ -14,14 +14,15 @@ const ton = new Ton(), ok = new Okular(), at = new Atom(), bo = new Absturz(), g
 let kap = 0, offen = false, einmal = false, seit = 0, neuKnopf = 0, seitKap = 0, knopfart = '', tipp = '';                                     // Kapitel, alles frei, Sperre gegen Doppeltipps
 const su = {}, sc = {}, me = { werte: new Map() };                                                                // Suchen, Schießen, Messen
 function leeren() {
-  Object.assign(su, { stufe: 0, bewegt: false, vorn: false, hier: 0, treffer: 0, vermutet: '', gezeigt: false, daneben: 0 }); Object.assign(sc, { schritt: 'neu', winkel: null, eigen: null, um: false }); clearTimeout(me.uhr); Object.assign(me, { gleich: false, lauf: null, auto: null, letzt: null, neu: null, karte: '', z: 0 }); me.werte.clear(); at.neu(); bo.neu(); ok.b = []; ok.auge = 0; sb.w = 75; sb.durch = false; S?.stelle(75);
+  Object.assign(su, { stufe: 0, bewegt: false, vorn: false, hier: 0, treffer: 0, vermutet: '', gezeigt: false, daneben: 0 }); Object.assign(sc, { schritt: 'neu', winkel: null, eigen: null, um: false, merk: [], hat: null }); clearTimeout(me.uhr); Object.assign(me, { gleich: false, lauf: null, auto: null, letzt: null, neu: null, karte: '', z: 0 }); me.werte.clear(); at.neu(); bo.neu(); ok.b = []; ok.auge = 0; sb.w = 75; sb.durch = false; S?.stelle(75);
 }
 
 // ---------- Bedienfeld: Satz, Messwert, Drehscheibe, genau ein gelber Knopf ----------
 function satz(t) { if (t === tipp) return; const s = $('satz'), h = s.offsetHeight; tipp = t; s.innerHTML = `<p>${t}</p>`; if (s.offsetHeight !== h) platz(); }
-function knoepfe(...liste) {                                                    // [Text, Tat, 1 = gelb, 1 = gerade gesperrt]
-  const art = JSON.stringify(liste.map(k => [k[0], k[2], k[3]])); if (art === knopfart) return; knopfart = art; neuKnopf = jetzt(); const hatte = $('haupt').contains(document.activeElement);
-  $('haupt').replaceChildren(...liste.map(([t, f, gold, zu]) => { const b = document.createElement('button'); b.textContent = t; if (gold) b.className = 'gold'; if (zu) b.setAttribute('aria-disabled', true); b.onclick = () => { if (zu || jetzt() - max(seit, neuKnopf) < 300) return; ton.start(); f(); zeige(); }; return b; })); if (hatte) $('haupt').querySelector('button')?.focus(); platz();
+const PFEILZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5m6-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function knoepfe(...liste) {                                                    // [Text, Tat, 1 = gelb, 1 = gerade gesperrt], links davor ab dem zweiten Schritt „Zurück“
+  const mitZur = kap > 0 && !(offen && kap === 1), art = JSON.stringify([mitZur, ...liste.map(k => [k[0], k[2], k[3]])]); if (art === knopfart) return; knopfart = art; neuKnopf = jetzt(); const hatte = $('haupt').contains(document.activeElement);
+  $('haupt').replaceChildren(...liste.map(([t, f, gold, zu]) => { const b = document.createElement('button'); b.textContent = t; if (gold) b.className = 'gold'; if (zu) b.setAttribute('aria-disabled', true); b.onclick = () => { if (zu || jetzt() - max(seit, neuKnopf) < 300) return; ton.start(); f(); zeige(); }; return b; })); $('haupt').classList.toggle('allein', !liste.length); if (mitZur) { const b = document.createElement('button'); b.id = 'zur'; b.title = 'Zurück'; b.setAttribute('aria-label', 'Zurück'); b.innerHTML = PFEILZ + '<span>Zurück</span>'; b.onclick = () => { if (jetzt() - max(seit, neuKnopf) < 300) return; ton.start(); zurueck(); }; $('haupt').prepend(b); } if (hatte) $('haupt').querySelector('button:not(#zur)')?.focus(); platz();
 }
 function wert(name, zahl, teil, art = '') { const w = $('wert'); w.hidden = !name; if (!name) return; w.className = 'lauf ' + art + (teil === undefined ? ' ohne' : ''); const [s, o, d] = w.children; if (s.textContent !== name) s.textContent = name; if (o.innerHTML !== zahl) o.innerHTML = zahl; if (teil !== undefined) d.firstElementChild.style.width = teil * 100 + '%'; }
 function zeige() {
@@ -34,7 +35,7 @@ function zeige() {
 function lichtAus() { ton.schalter(); geh(1); }
 function suchen() {
   const w = sb.w, s = su.stufe; if (offen) { satz('Jeder Blitz ist ein Teilchen. Zieh das Mikroskop um die Folie!'); return knoepfe(); }
-  if (s === 0 && su.vorn) { satz(w > 26 ? 'Hier blitzt es seltener. Die meisten fliegen geradeaus durch das Gold.' : 'Hier blitzt es am meisten: Fast alle fliegen geradeaus durch das Gold.'); return sb.griff || knoepfe(['Kommt auch eines zurück?', vermuten, 1]); }
+  if (s === 0 && su.vorn) { satz(w > 26 ? 'Hier blitzt es seltener. Die meisten fliegen geradeaus durch das Gold.' : 'Hier blitzt es am meisten: Fast alle fliegen geradeaus durch das Gold.'); return sb.griff || knoepfe(['Kommt auch eines zurück?', () => su.vermutet ? suche() : vermuten(), 1]); }
   if (s === 0) satz(w <= 26 ? 'Viele Blitze! Schau genau hin …' : !su.bewegt || w > 71 && w < 79 ? 'Jeder Blitz ist ein Teilchen. Zieh das Mikroskop: Wo blitzt es am meisten?' : w > 75 ? 'Hier blitzt es seltener. Zieh das Mikroskop nach rechts!' : 'Schon mehr Blitze. Zieh weiter!');
   if (s > 0 && su.treffer > 4) { satz('Fünf Teilchen sind an der Folie umgekehrt!'); return knoepfe(...(su.gezeigt ? [['Wie kann das sein?', () => geh(2), 1]] : [])); }
   if (s > 0) satz(w < 115 ? s === 1 ? 'Such neben dem Strahler. Zieh das Mikroskop dorthin!' : 'Zu weit weg. Zieh zurück neben den Strahler!' : su.daneben > jetzt() ? 'Da war gerade kein Blitz. Warte auf den nächsten!' : su.treffer ? `Umgekehrt! Tippe noch ${5 - su.treffer} Blitz${su.treffer < 4 ? 'e' : ''} an.` : 'Hier blitzt es nur selten. Warte und tippe jeden Blitz an!'); knoepfe();
@@ -46,10 +47,12 @@ const sb = new Scheibe($('scheibe'), (w, los) => {
 wischfest($('scheibe'));                                                       // sonst verschluckt Chrome auf Android den Tipp gleich nach einem schnellen Zug
 const PFEIL = (x0, y0, x1, y1, f) => { const a = Math.atan2(y1 - y0, x1 - x0), p = d => `${(x1 + 9 * Math.cos(a + d)).toFixed(1)} ${(y1 + 9 * Math.sin(a + d)).toFixed(1)}`; return `<path d="M${x0} ${y0}L${x1} ${y1}M${p(2.6)}L${x1} ${y1}L${p(-2.6)}" fill="none" stroke="${f}" stroke-width="3" stroke-linejoin="round"/>`; };
 const FOLIE = '<path d="M60 6V64" stroke="#ffc33a" stroke-width="6"/>', DURCH = `<svg viewBox="0 0 120 70" aria-hidden="true">${FOLIE}${[18, 35, 52].map(y => PFEIL(8, y, 108, y, '#fff')).join('')}</svg>`, UM = `<svg viewBox="0 0 120 70" aria-hidden="true">${FOLIE}${[18, 52].map(y => PFEIL(8, y, 108, y, '#fff')).join('')}<path d="M8 31H48" stroke="#fff" stroke-width="3" fill="none"/>${PFEIL(48, 31, 12, 41, '#fff')}</svg>`;
-function vermuten() { karte(`<h2>Was glaubst du?</h2><p>Das Gold ist hauchdünn. Kehrt trotzdem manchmal ein Teilchen um?</p><div class="bilder"><button data-t="nie">${DURCH}<b>Nie</b>Alle fliegen hindurch.</button><button data-t="manchmal">${UM}<b>Manchmal</b>Einzelne kehren um.</button></div>`); }
+function vermuten() { karte(`<h2>Was glaubst du?</h2><p>Das Gold ist hauchdünn. Kehrt trotzdem manchmal ein Teilchen um?</p><div class="bilder"><button data-t="nie">${DURCH}<b>Nie</b>Alle fliegen hindurch.</button><button data-t="manchmal">${UM}<b>Manchmal</b>Einzelne kehren um.</button></div><div class="reihe"><button data-t="offen">Überspringen</button></div>`); }
+function suche() { if (su.treffer) stelle(140); su.stufe = sb.w >= 115 ? 2 : 1; }                       // wer schon Blitze gefunden hat, steht gleich wieder hinten
+function stelle(w) { sb.w = w; S?.stelle(w); }
 function gesehen(b) { ok.letzter = b; if (me.lauf) return; ton.blitz(min(1, 6 / max(1, ok.rate))); if (ok.rate < 30 || random() < 20 / ok.rate) sb.treffer(); }
 function tippeBlitz() {
-  if (kap !== 1) return; const dran = !offen && su.stufe === 2 && su.treffer < 5, b = ok.nimm(dran ? 115 : 0); if (!b) { if (dran) { su.daneben = jetzt() + 1900; suchen(); setTimeout(() => kap === 1 && suchen(), 1950); } return; } ton.strich(); if (!dran) return; su.treffer++; su.daneben = 0; if (su.treffer === 5) { ton.fertig(); setTimeout(() => { if (kap === 1 && !offen && !su.gezeigt) entdeckt(); }, 1200); } suchen();
+  if (kap !== 1) return; const dran = !offen && su.stufe === 2 && su.treffer < 5, b = ok.nimm(dran ? 115 : 0); if (!b) { if (dran) { su.daneben = jetzt() + 1900; suchen(); setTimeout(() => kap === 1 && suchen(), 1950); } return; } ton.strich(); if (!dran) return; su.treffer++; su.daneben = 0; if (su.treffer === 5) { ton.fertig(); setTimeout(() => { if (kap === 1 && su.stufe && !offen && !su.gezeigt) entdeckt(); }, 1200); } suchen();
 }
 function entdeckt() { su.gezeigt = true; karte(`<h2>Sie kommen zurück!</h2><p>${su.vermutet === 'manchmal' ? 'Du hast richtig vermutet. ' : ''}1909 sahen Hans Geiger und der Student Ernest Marsden das zum ersten Mal. Von etwa 8000 Teilchen kehrte eines um.</p><p>Ernest Rutherford staunte: Es war, als hätte man eine Granate auf Seidenpapier geschossen, und sie wäre zurückgeprallt.</p><div class="reihe"><button class="gold" data-t="2">Wie kann das sein?</button></div>`); zeige(); }
 
@@ -61,15 +64,15 @@ function schiessen() {
   if (sc.schritt === 'weich') { satz(w === null ? 'Von Nahem sieht die Kugel wieder groß aus. Kommt jetzt eines zurück?' : !s ? 'Fast ohne Ablenkung. So kommt nie eines zurück! Drück die Ladung enger zusammen.' : 'Etwas stärker abgelenkt, aber keines kommt zurück. Drück weiter!'); knoepfe(los(), viele()); }
   if (sc.schritt === 'druck') { satz(`Gleiche Ladung, Kugel ${s > 1 ? 'noch einmal ' : ''}<span class="nb">10-mal</span> kleiner. ${s > 3 ? '' : 'Jetzt gehen wir näher heran …'}`); knoepfe(los(1), viele(1)); }
   if (sc.schritt === 'kern') { satz(!sc.um ? 'Die Kugel ist winzig, die Ladung so groß wie vorher. Kommt eines zurück?' : sc.eigen === null ? 'Eines kehrt um! Schaffst du es auch? Ziele genau auf die Mitte!' : 'Knapp vorbei. Zieh dein Teilchen näher an die Mitte!'); knoepfe(viele()); }
-  if (sc.schritt === 'treffer') { satz('Umgekehrt! Nur so eng geballte Ladung stößt es zurück: der Atomkern. Und der Rest?'); knoepfe(['Ganzes Atom zeigen', fern, 1], viele()); }
+  if (sc.schritt === 'treffer') { satz('Umgekehrt! Nur so eng geballte Ladung stößt es zurück: der Atomkern. Und der Rest?'); knoepfe(['Ganzes Atom', fern, 1], viele()); }
   if (sc.schritt === 'fern') { satz('Wir gehen zurück, bis das ganze Atom zu sehen ist …'); knoepfe(['Nachmessen', () => 0, 1, 1], viele(1)); }
   if (sc.schritt === 'leer') { satz(`Der echte Kern ist sogar <span class="nb">20${SCH}000-mal</span> kleiner als das Atom. Fast alles ist leerer Raum!`); knoepfe(['Nachmessen', () => geh(3), 1], viele()); }
 }
-function drueck() { if (!at.drueck()) return; sc.schritt = 'druck'; sc.winkel = sc.eigen = null; ton.druck(); }
+function drueck() { if (!at.drueck()) return; sc.schritt = 'druck'; sc.winkel = sc.merk[at.s] ?? null; sc.eigen = null; ton.druck(); }
 function fern() { sc.schritt = 'fern'; at.fern(); }
 at.feuer = () => ton.schuss();
-at.bereit = art => { if (art === 'druck') { sc.schritt = at.s > 3 ? 'kern' : 'weich'; at.salve(at.s > 3 ? 15 : 12); } else { sc.schritt = 'leer'; at.salve(40); } zeige(); };
-at.ende = s => { if (s.w > 90) ton.zurueck(); if (sc.schritt === 'kern' && s.w > 90) sc.um = true; if (sc.schritt === 'neu') sc.schritt = 'weich'; if (sc.schritt === 'weich') sc.winkel = max(sc.winkel ?? 0, s.w); if (s.hand) sc.eigen = s.w; if (sc.schritt === 'kern' && s.hand && s.w > 90) { sc.schritt = 'treffer'; ton.fertig(); } zeige(); };
+at.bereit = art => { if (art === 'druck') { sc.schritt = at.s < 4 ? 'weich' : sc.hat === null ? 'kern' : 'treffer'; if (sc.schritt === 'treffer') sc.eigen = sc.hat; at.salve(at.s > 3 ? 15 : 12); } else { sc.schritt = 'leer'; at.salve(40); } zeige(); };
+at.ende = s => { if (s.w > 90) ton.zurueck(); if (sc.schritt === 'kern' && s.w > 90) sc.um = true; if (sc.schritt === 'neu') sc.schritt = 'weich'; if (sc.schritt === 'weich') sc.winkel = sc.merk[at.s] = max(sc.winkel ?? 0, s.w); if (s.hand) sc.eigen = s.w; if (sc.schritt === 'kern' && s.hand && s.w > 90) { sc.schritt = 'treffer'; sc.hat = s.w; ton.fertig(); } zeige(); };
 
 // ---------- 3 Messen ----------
 const SCHWACH = 'So viele Blitze kann keiner zählen. Darum ein schwächerer Strahler!';
@@ -104,7 +107,7 @@ function graph(w, h, art, { linie, steht, z = 0 } = {}) {
 }
 function einsetzen(art, opt) { const s = $('karte').querySelector('svg.g'), w = round(s.getBoundingClientRect().width) || 328; s.outerHTML = graph(w, round(min(w * .78, max(190, innerHeight * .41))), art, { linie: 1, ...opt }); }
 function kurve() { me.karte = 'kurve'; karte(`<h2>Passt die Rechnung?</h2><svg class="g" viewBox="0 0 328 250"></svg><p>Die Linie hat Rutherford berechnet, mit einem winzigen Kern im Atom. Die echten Werte von Geiger und Marsden (Rauten) liegen dicht daran!</p><div class="reihe"><button class="gold" data-t="gerade">Als Gerade</button><button data-t="4">Weiter zum Atom</button></div>`); einsetzen(0); me.karte = 'kurve'; }
-function gerade() { karte(`<h2>Eine Gerade durch null</h2><svg class="g" viewBox="0 0 328 250"></svg><p>Nach Rutherford ist N direkt proportional zu ${br('1', 'sin⁴(θ/2)')}. Dann wird aus der Kurve eine Gerade durch null.</p><p><small>θ ist der Winkel. Bei kleinen Winkeln lagen die Werte von 1912 bis zu ein Drittel darüber, wohl durch Messfehler.</small></p><div class="reihe"><button class="gold" data-t="4">Und das Atom?</button><button data-t="naeher">Näher heran</button></div>`); einsetzen(1, { z: me.z }); me.karte = 'gerade'; }
+function gerade() { karte(`<h2>Eine Gerade durch null</h2><svg class="g" viewBox="0 0 328 250"></svg><p>Nach Rutherford ist N direkt proportional zu ${br('1', 'sin⁴(θ/2)')}. Dann wird aus der Kurve eine Gerade durch null.</p><p><small>θ ist der Winkel. Bei kleinen Winkeln lagen die Werte von 1912 bis zu ein Drittel darüber, wohl durch Messfehler.</small></p><div class="reihe"><button class="gold" data-t="4">Und das Atom?</button><button data-t="naeher">Näher heran</button></div>`, kurve); einsetzen(1, { z: me.z }); me.karte = 'gerade'; }
 function br(a, b) { return `<span class="br"><i>${a}</i><i>${b}</i></span>`; }
 
 // ---------- 4 Absturz und Bohr ----------
@@ -124,21 +127,38 @@ bo.ende = () => { ton.sturz(); zeige(); }; bo.licht = n => { ton.licht(n); zeige
 function schluss() { einmal = true; karte(`<h2>Ein Blitz verändert das Weltbild</h2><p>Einige Teilchen kommen zurück. Also hat das Atom einen winzigen Kern, der Rest ist fast leerer Raum.</p><p>Mit Kern müsste jedes Atom sofort zusammenstürzen. Das tut es nicht. Also gelten im Atom andere Gesetze. Bohr machte 1913 den Anfang, mit einer kühnen Annahme.</p><p><small>Heute weiß man: Das Elektron läuft auf keiner Bahn. Man kann nur angeben, wo es sich wahrscheinlich aufhält. Bohrs Energiestufen für Wasserstoff stimmen trotzdem.</small></p><div class="reihe"><button class="gold" data-t="frei">Frei weiterprobieren</button><button data-t="belege">Was ist belegt?</button></div>`); }
 
 // ---------- Tafeln ----------
-const BELEG = `<h2>Was ist belegt?</h2><ul><li><b>Belegt:</b> das Gerät mit drehbarem Kasten, Mikroskop und Leuchtschirm, die Winkel von 5° bis 150° und die Messwerte. Hans Geiger und Ernest Marsden veröffentlichten sie 1912 in Wien und 1913 in London. Sie zählten über 100${SCH}000 Blitze.</li><li><b>1909</b> sahen sie die ersten umgekehrten Teilchen mit einem einfacheren Aufbau. „Eines von 8000“ maßen sie an Platin. Der Vergleich mit der Granate stammt aus einem Vortrag Rutherfords von 1936.</li><li><b>1911</b> schloss Ernest Rutherford daraus auf eine Ladung in einem winzigen Bereich in der Mitte des Atoms. Ob sie positiv ist und ob ein solches Atom stabil sein kann, ließ er noch offen. Den Absturz des Elektrons beschrieb Niels Bohr 1913. Dass es auf seinen Bahnen nicht strahlt, nahm er an, ohne es zu erklären.</li><li><b>Vereinfacht:</b> Das Zählen läuft im Zeitraffer, Schießen und Absturz laufen in extremer Zeitlupe. Kern und Elektron sind viel zu groß gezeichnet, die Lichtwelle beim Absturz viel zu eng. Beim Schießen rechnet der Computer mit einem einzigen Goldatom und nur mit der Plusladung, denn die leichten Elektronen lenken ein Teilchen kaum ab. Der Kasten war aus Metall, hier ist er aus Glas, damit man hineinsieht. Auch der Strahl ist sonst unsichtbar. Der Computer würfelt jeden Blitz neu, und zwar nach Rutherfords Formel. Die Höhe der Linie ist an die alten Werte bei großen Winkeln angepasst. Beweisen können die Formel nur die Messwerte von damals. Für kleine Winkel nimmt er wie damals einen schwächeren Strahler und rechnet um. Die Zeit bis zum Absturz gilt für Wasserstoff, das wären rund 200${SCH}000 Umläufe (eigene Rechnung).</li><li><b>Angenommen:</b> Farben und Einzelteile des Geräts. Gemessen wird hier am Computer, nicht an echtem Gold.</li></ul>`;
-function karte(h) { const K = $('karte'); K.innerHTML = '<button class="zu" aria-label="Schließen">✕</button>' + h; K.hidden = false; K.scrollTop = 0; document.body.classList.add('tafelauf'); seit = jetzt(); }
+const BELEG = `<h2>Was ist belegt?</h2><ul><li><b>Belegt:</b> das Gerät mit drehbarem Kasten, Mikroskop und Leuchtschirm, die Winkel von 5° bis 150° und die Messwerte. Hans Geiger und Ernest Marsden veröffentlichten sie 1912 in Wien und 1913 in London. Sie zählten über 100${SCH}000 Blitze.</li><li><b>1909</b> sahen sie die ersten umgekehrten Teilchen mit einem einfacheren Aufbau. „Eines von 8000“ maßen sie an Platin. Der Vergleich mit der Granate stammt aus einem Vortrag Rutherfords von 1936.</li><li><b>1911</b> schloss Ernest Rutherford daraus auf eine Ladung in einem winzigen Bereich in der Mitte des Atoms. Ob sie positiv ist und ob ein solches Atom stabil sein kann, ließ er noch offen. Den Absturz des Elektrons beschrieb Niels Bohr 1913. Dass es auf seinen Bahnen nicht strahlt, nahm er an, ohne es zu erklären.</li><li><b>Vereinfacht:</b> Das Zählen läuft im Zeitraffer, Schießen und Absturz laufen in extremer Zeitlupe. Kern und Elektron sind viel zu groß gezeichnet, die Lichtwelle beim Absturz viel zu eng. Beim Schießen rechnet der Computer mit einem einzigen Goldatom und nur mit der Plusladung, denn die leichten Elektronen lenken ein Teilchen kaum ab. Die Kammer war aus Metall, hier ist sie aus Glas, damit man hineinsieht. Auch der Strahl ist sonst unsichtbar. Der Computer würfelt jeden Blitz neu, und zwar nach Rutherfords Formel. Die Höhe der Linie ist an die alten Werte bei großen Winkeln angepasst. Beweisen können die Formel nur die Messwerte von damals. Für kleine Winkel nimmt er wie damals einen schwächeren Strahler und rechnet um. Die Zeit bis zum Absturz gilt für Wasserstoff, das wären rund 200${SCH}000 Umläufe (eigene Rechnung).</li><li><b>Angenommen:</b> Farben und Einzelteile des Geräts. <b>Das Gerät ist modern nachgestellt:</b> So würde man es heute bauen, mit Edelstahl statt Messing, Drehtisch mit Motor und Turbopumpe. Der Weg der Teilchen und die Winkel bleiben wie damals. Gemessen wird hier am Computer, nicht an echtem Gold.</li></ul><div class="reihe"></div>`;
+let davor = null;                                                             // Tafel, zu der „Zurück“ führt, sonst schließt es
+function karte(h, vor = null) { const K = $('karte'); davor = vor; K.innerHTML = '<button class="zu" aria-label="Schließen">✕</button>' + h.replace('<div class="reihe">', `<div class="reihe"><button class="zur" data-t="zur" title="Zurück" aria-label="Zurück">${PFEILZ}</button>`); K.hidden = false; K.scrollTop = 0; document.body.classList.add('tafelauf'); seit = jetzt(); }
 function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); me.karte = ''; seit = jetzt(); zeige(); }
 $('karte').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || jetzt() - seit < 300) return; ton.start(); const t = b.dataset.t; if (t === 'naeher') { me.z = (me.z + 1) % 4; b.textContent = me.z < 3 ? 'Näher heran' : 'Alles zeigen'; seit = jetzt(); return einsetzen(1, { z: me.z, steht: 1 }); } if (t === 'gerade') return gerade(); if (t === 'belege') return karte(BELEG);
-  zu(); if (t === 'nie' || t === 'manchmal') { su.vermutet = t; su.stufe = sb.w >= 115 ? 2 : 1; } if (t === 'frei') { offen = true; geh(1); } if (+t) geh(+t); zeige();
+  const b = e.target.closest('button'); if (!b || jetzt() - seit < 300) return; ton.start(); const t = b.dataset.t; if (t === 'naeher') { me.z = (me.z + 1) % 4; b.textContent = me.z < 3 ? 'Näher heran' : 'Alles zeigen'; seit = jetzt(); return einsetzen(1, { z: me.z, steht: 1 }); } if (t === 'gerade') return gerade(); if (t === 'belege') return karte(BELEG, schluss); if (t === 'zur' && davor) return davor();
+  zu(); if (['nie', 'manchmal', 'offen'].includes(t)) { su.vermutet = t; suche(); } if (t === 'frei') { offen = true; geh(1); } if (+t) geh(+t); zeige();
 });
 
 // ---------- Kapitel ----------
-function geh(k) {
+function geh(k, zurueck) {
   if (me.auto || me.lauf) halt(); const alt = kap; kap = k; seitKap = jetzt(); if (k === 1 || k === 3) { if (S) { S.hellZiel = 0; if (alt === 2 || alt === 4) { S.sofort('okular'); S.hell = 0; } else if (S.wo !== 'okular') S.zu('okular', 1.7); } if (alt !== k) { ok.b = []; ok.auge = 0; } }
-  if (k === 1 && offen) sb.durch = true; if (k === 3) { sb.durch = true; me.gedreht = true; } if (k === 2 && S && buehne < 1 && S.wo === 'okular') { S.hellZiel = 1; S.zu('folie', 1.5); } if (k === 4 && (bo.art === 'weg' || bo.gesehen.size > 2)) bo.neu(); if (k === 2 && ['fern', 'leer'].includes(sc.schritt)) neuSchiessen(); platzNeu = true; zeige();
+  if (k === 1 && offen) sb.durch = true; if (k === 3) { sb.durch = true; me.gedreht = true; } if (k === 2 && S && buehne < 1 && S.wo === 'okular') { S.hellZiel = .65; S.zu('folie', 1.5); } if (k === 4 && offen && (bo.art === 'weg' || bo.gesehen.size > 2)) bo.neu(); if (k === 2 && !zurueck && ['fern', 'leer'].includes(sc.schritt)) neuSchiessen(); platzNeu = true; zeige();
 }
-function neuSchiessen() { at.neu(); Object.assign(sc, { schritt: 'neu', winkel: null, eigen: null, um: false }); }
-function vonVorn() { offen = false; leeren(); kap = 0; if (S) { S.sofort('geraet'); S.hell = 0; S.hellZiel = 1; S.dreh = { a: 0, b: 0 }; } blende = 0; platzNeu = true; zeige(); }
+function neuSchiessen() { at.neu(); Object.assign(sc, { schritt: 'neu', winkel: null, eigen: null, um: false, merk: [], hat: null }); }
+// ---------- Zurück: ein Schritt in der Geschichte, Gefundenes und Gemessenes bleibt ----------
+function zurueck() {
+  seit = jetzt(); const s = at.s;
+  if (kap === 1) {
+    if (su.stufe) { if (su.treffer > 4) su.gezeigt = true; su.stufe = su.daneben = 0; su.vorn = true; stelle(20); }                 // vor die Vermutung
+    else if (su.vorn) { su.vorn = su.bewegt = sb.durch = false; su.hier = 0; stelle(75); }
+    else { su.bewegt = false; stelle(75); return zumGeraet(); }
+  } else if (kap === 2) {
+    if (sc.schritt === 'fern' || sc.schritt === 'leer') { at.stelle(4); sc.schritt = 'treffer'; sc.eigen = sc.hat; at.salve(15); }
+    else if (s > 0) { at.stelle(s - 1); sc.schritt = 'weich'; sc.eigen = null; sc.um = false; sc.winkel = sc.merk[s - 1] ?? null; at.salve(12); }
+    else { if (!offen) stelle(140); return geh(1); }
+  } else if (kap === 3) return geh(2, 1);
+  else if (bo.art === 'kreis') return geh(3); else bo.zurueck();
+  zeige();
+}
+function zumGeraet() { kap = 0; if (S) { S.sofort('geraet'); S.hell = 0; S.hellZiel = 1; S.dreh = { a: 0, b: 0 }; } blende = 0; platzNeu = true; zeige(); }
+function vonVorn() { offen = false; leeren(); zumGeraet(); }
 $('knopf').onclick = e => { const b = e.target.closest('button'); if (!b || jetzt() - seit < 300) return; seit = jetzt(); ton.start(); const k = +b.dataset.k; if (!k) return vonVorn(); if (k === kap) { if (k === 2) neuSchiessen(); if (k === 4) bo.neu(); } geh(k); };
 
 // ---------- Aufteilung: freie Fläche neben dem Bedienfeld, Ort des runden Bildes ----------
@@ -188,7 +208,7 @@ function bewege(dt) {
 }
 function zeichne(dt) {
   if (S?.wach && buehne < 1) { S.male(); if (!kap) schilder(); } const R = $('rohr'), a = S && S.f < 1 && S.wo !== 'geraet' ? S.auge() : { x: K.x + K.d / 2, y: K.y + K.d / 2, d: K.d }; R.style.visibility = blende > .01 ? 'visible' : 'hidden'; if (blende > .01) { R.style.opacity = blende; R.style.transform = `translate(${a.x - Kz.d / 2}px,${a.y - Kz.d / 2}px) scale(${a.d / Kz.d})`; const q = mi.width / Kz.d; M.setTransform(q, 0, 0, q, 0, 0); ok.male(M, Kz.d); }
-  bild.style.opacity = buehne; if (buehne > 0) { X.setTransform(D, 0, 0, D, 0, 0); const g = X.createRadialGradient(F.x + F.w / 2, F.y + F.h / 2, 0, F.x + F.w / 2, F.y + F.h / 2, max(F.w, F.h) * .8); g.addColorStop(0, '#2a1c10'); g.addColorStop(1, '#0b0806'); X.fillStyle = g; X.fillRect(0, 0, innerWidth, innerHeight); if (kap === 2) at.male(X, F, !at.lauf && $('karte').hidden && !['fern', 'leer'].includes(sc.schritt)); if (kap === 4) bo.male(X, F); }
+  bild.style.opacity = buehne; if (buehne > 0) { X.setTransform(D, 0, 0, D, 0, 0); const g = X.createRadialGradient(F.x + F.w / 2, F.y + F.h / 2, 0, F.x + F.w / 2, F.y + F.h / 2, max(F.w, F.h) * .8); g.addColorStop(0, '#1b2f57'); g.addColorStop(1, '#070c18'); X.fillStyle = g; X.fillRect(0, 0, innerWidth, innerHeight); if (kap === 2) at.male(X, F, !at.lauf && $('karte').hidden && !['fern', 'leer'].includes(sc.schritt)); if (kap === 4) bo.male(X, F); }
   if (kap === 1 && su.stufe === 2 && !offen) striche(); else $('striche')?.remove(); if (kap === 3) { zahlen(); $('graph').style.opacity = blende; } if (!$('scheibe').hidden) sb.male(dt); wink();
 }
 function striche() {                                                            // Strichliste oben links, wird grün, wenn alle fünf da sind

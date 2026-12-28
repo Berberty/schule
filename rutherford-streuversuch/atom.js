@@ -8,6 +8,7 @@ export class Atom {
   constructor() { this.neu(); let s = 7; const z = () => (s = (s * 16807) % 2147483647) / 2147483647; this.e = Array.from({ length: 79 }, () => { const a = z() * 2 * PI, r = Math.sqrt(z()) * .95; return [r * cos(a), r * sin(a)]; }); }
   neu() { this.s = 0; this.R = ATOM; this.H = FENSTER[0]; this.schuesse = []; this.plan = []; this.y = .3; this.weit = false; this.lauf = null; this.t = 0; this.fang = false; this.ruft = true; }
   drueck() { if (this.s > 3 || this.lauf) return false; this.schuesse.length = this.plan.length = 0; const s = ++this.s; this.lauf = { art: 'druck', t: 0, R0: this.R, R1: ATOM / 10 ** s, H0: this.H, H1: FENSTER[s] }; return true; }
+  stelle(s) { this.schuesse.length = this.plan.length = 0; this.lauf = null; this.weit = false; this.s = s; this.R = ATOM / 10 ** s; this.H = FENSTER[s]; }      // ohne Fahrt auf diese Stufe, für „Zurück“
   fern() { if (this.lauf) return; this.schuesse.length = this.plan.length = 0; this.weit = true; this.lauf = { art: 'fern', t: 0, H0: this.H, H1: FENSTER[0] }; }
   schuss(y, verz = 0) { this.plan.push({ y, verz }); }
   salve(n) { for (let i = 0; i < n; i++) this.schuss(-.92 + 1.84 * (i + .5) / n + (random() - .5) * .02, .05 * ((i * 7) % n) + .02 * random()); }
@@ -40,8 +41,8 @@ export class Atom {
   }
   // kleines Bild des ganzen Atoms, damit man beim Heranzoomen sieht, wie winzig die Ladung geworden ist
   ganzes(x, frei) {
-    const r = 27, X = frei.x + frei.w - r - 14, Y = frei.y + r + 6; x.fillStyle = '#0b0806'; x.beginPath(); x.arc(X, Y, r + 3, 0, 7); x.fill(); x.strokeStyle = 'rgba(160,190,255,.8)'; x.lineWidth = 1.4; x.setLineDash([3, 3]); x.beginPath(); x.arc(X, Y, r, 0, 7); x.stroke(); x.setLineDash([]); x.fillStyle = 'rgba(120,178,255,.75)'; for (let i = 0; i < 79; i += 3) { x.beginPath(); x.arc(X + this.e[i][0] * r, Y + this.e[i][1] * r, 1, 0, 7); x.fill(); } x.fillStyle = '#ff8070'; x.beginPath(); x.arc(X, Y, max(1.1, r * this.R / ATOM), 0, 7); x.fill();
-    x.font = '500 14px "Barlow",sans-serif'; x.textAlign = 'right'; x.fillStyle = '#0b0806b0'; x.fillRect(X + r - 84, Y + r + 5, 86, 18); x.fillStyle = '#c9d5f7'; x.fillText('ganzes Atom', X + r, Y + r + 14); x.textAlign = 'center';
+    const r = 27, X = frei.x + frei.w - r - 14, Y = frei.y + r + 6; x.fillStyle = '#070c18'; x.beginPath(); x.arc(X, Y, r + 3, 0, 7); x.fill(); x.strokeStyle = 'rgba(160,190,255,.8)'; x.lineWidth = 1.4; x.setLineDash([3, 3]); x.beginPath(); x.arc(X, Y, r, 0, 7); x.stroke(); x.setLineDash([]); x.fillStyle = 'rgba(120,178,255,.75)'; for (let i = 0; i < 79; i += 3) { x.beginPath(); x.arc(X + this.e[i][0] * r, Y + this.e[i][1] * r, 1, 0, 7); x.fill(); } x.fillStyle = '#ff8070'; x.beginPath(); x.arc(X, Y, max(1.1, r * this.R / ATOM), 0, 7); x.fill();
+    x.font = '500 14px "Barlow",sans-serif'; x.textAlign = 'right'; x.fillStyle = '#070c18b0'; x.fillRect(X + r - 84, Y + r + 5, 86, 18); x.fillStyle = '#c9d5f7'; x.fillText('ganzes Atom', X + r, Y + r + 14); x.textAlign = 'center';
   }
   pfeil(x, s, n, cx, cy, e, f) {                                   // Pfeilspitze auf dem Rückweg eines umgekehrten Teilchens
     let u = 0; for (let i = 1; i <= n; i++) if (s.p[2 * i] > s.p[2 * u]) u = i; let i = u; while (i < n && s.p[2 * i] > -.55) i++; if (s.p[2 * i] > -.55 || i <= u) return; const X = cx + s.p[2 * i] * e, Y = cy - s.p[2 * i + 1] * e, a = Math.atan2(-(s.p[2 * i + 1] - s.p[2 * i - 1]), s.p[2 * i] - s.p[2 * i - 2]); x.fillStyle = `rgba(${f},1)`; x.beginPath(); x.moveTo(X + 11 * cos(a), Y + 11 * sin(a)); for (const d of [2.5, -2.5]) x.lineTo(X + 10 * cos(a + d), Y + 10 * sin(a + d)); x.fill();

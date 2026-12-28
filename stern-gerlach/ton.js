@@ -10,6 +10,7 @@ export class Ton {
   }
   schalte(an) { this.an = an; if (this.m) this.m.gain.setTargetAtTime(an ? .9 : 0, this.c.currentTime, .04); }
   rausch(dauer) { if (!this.c) return; const t = this.c.currentTime, g = this.reib.gain; g.cancelScheduledValues(t); g.setTargetAtTime(.16, t, .5); g.setTargetAtTime(0, t + dauer, .4); }
+  stille() { if (!this.c) return; const t = this.c.currentTime, g = this.reib.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, .15); }
   ping(f, dauer, laut, form = 'sine', rauf = 1) { if (!this.c || !this.an) return; const c = this.c, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = form; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * rauf, t + dauer); g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(.0004, t + dauer); o.connect(g); g.connect(this.m); o.start(t); o.stop(t + dauer + .02); }
   wurf() { this.ping(260, .22, .10, 'triangle', 1.7); }
   tropf() { for (let i = 0; i < 3; i++) setTimeout(() => this.ping(900 - 160 * i, .16, .07, 'sine', 1.5), 260 * i); }
