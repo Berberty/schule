@@ -52,14 +52,28 @@ export class Glaeser {
   }
 }
 
-// Finger und Maus: ein Finger dreht, zwei Finger oder Mausrad zoomen, ein kurzer Tipp wählt. Wischen und Zoomen gelten nie als Tipp.
-export function finger(e, { dreh, zoom, tipp }) {
-  wischfest(e); const f = new Map(); let start = null, weg = 0, viele = false; const abstand = () => { const [a, b] = [...f.values()]; return hypot(a[0] - b[0], a[1] - b[1]); };
-  e.addEventListener('pointerdown', p => { e.setPointerCapture(p.pointerId); f.set(p.pointerId, [p.clientX, p.clientY]); if (f.size === 1) { start = performance.now(); weg = 0; viele = false; } else viele = true; });
-  e.addEventListener('pointermove', p => { const a = f.get(p.pointerId); if (!a) return; const n = [p.clientX, p.clientY]; if (f.size === 1) { weg += hypot(n[0] - a[0], n[1] - a[1]); if (weg > 8 && !viele) dreh(n[0] - a[0], n[1] - a[1]); f.set(p.pointerId, n); } else if (f.size === 2) { const v = abstand(); f.set(p.pointerId, n); if (v > 1) zoom(abstand() / v); } });
-  e.addEventListener('pointerup', p => { if (!f.delete(p.pointerId)) return; if (!f.size && !viele && weg <= 8 && performance.now() - start < 600) tipp(p.clientX, p.clientY); }); e.addEventListener('pointercancel', p => { f.delete(p.pointerId); viele = true; });
-  e.addEventListener('wheel', r => { r.preventDefault(); zoom(exp(-max(-120, min(120, r.deltaY)) * .0016)); }, { passive: false });
+// Berührung, Trackpad und Maus: ein Finger dreht, zwei Finger auseinander zoomen auf die Stelle dazwischen, zwei Finger gemeinsam verschieben, kurzer Tipp wählt.
+// Trackpad: zwei Finger schieben verschiebt, spreizen zoomt. Maus: Rad zoomt auf den Zeiger, rechte Taste verschiebt. Ohne `schieb` bleibt jedes Rollen Zoom.
+export function finger(e, { dreh, zoom, tipp, schieb }) {
+  wischfest(e); const f = new Map(); let start = null, weg = 0, viele = false, rechts = false; const paar = () => { const [a, b] = [...f.values()]; return [hypot(a[0] - b[0], a[1] - b[1]), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  e.addEventListener('pointerdown', p => { e.setPointerCapture(p.pointerId); f.set(p.pointerId, [p.clientX, p.clientY]); if (f.size === 1) { start = performance.now(); weg = 0; viele = false; rechts = p.button === 2; } else viele = true; });
+  e.addEventListener('pointermove', p => {
+    const a = f.get(p.pointerId); if (!a) return; const n = [p.clientX, p.clientY], x = n[0] - a[0], y = n[1] - a[1];
+    if (f.size === 1) { weg += hypot(x, y); f.set(p.pointerId, n); if (rechts) schieb?.(x, y); else if (weg > 8 && !viele) dreh(x, y); }
+    else if (f.size === 2) { const [v, vx, vy] = paar(); f.set(p.pointerId, n); const [w, wx, wy] = paar(); schieb?.(wx - vx, wy - vy); if (v > 1 && w > 1) zoom(w / v, wx, wy); }
+  });
+  e.addEventListener('pointerup', p => { if (!f.delete(p.pointerId)) return; if (!f.size && !viele && !rechts && weg <= 8 && performance.now() - start < 600) tipp(p.clientX, p.clientY); }); e.addEventListener('pointercancel', p => { f.delete(p.pointerId); viele = true; });
+  e.addEventListener('contextmenu', p => p.preventDefault());
+  let zuletzt = -1e9, rad = false; e.addEventListener('wheel', r => {
+    r.preventDefault(); const zeile = r.deltaMode ? 33 : 1, x = r.deltaX * zeile, y = r.deltaY * zeile; if (r.timeStamp - zuletzt > 250) rad = true; zuletzt = r.timeStamp; if (!istRad(r)) rad = false;      // eine Bewegung bleibt, was sie war
+    if (r.ctrlKey) zoom(exp(-max(-25, min(25, y)) * .012), r.clientX, r.clientY); else if (rad || !schieb) zoom(exp(-max(-120, min(120, y)) * .0016), r.clientX, r.clientY); else schieb(-x, -y);
+  }, { passive: false });
+  let g = 1; const safari = w => { w.preventDefault(); if (!f.size && w.type === 'gesturechange') zoom(w.scale / g, w.clientX, w.clientY); g = w.type === 'gesturechange' ? w.scale : 1; }; for (const n of ['gesturestart', 'gesturechange', 'gestureend']) e.addEventListener(n, safari, { passive: false });      // Trackpad in Safari
 }
+// Mausrad oder Trackpad? Der Browser sagt es nicht. Ein Rad springt in ganzen Rasten (120), das Trackpad meldet kleine Schritte und auch seitliche
+const istRad = r => { if (r.deltaX) return false; if (r.deltaMode) return true; const w = abs(r.wheelDeltaY ?? 0); return w ? w % 120 === 0 && w !== 3 * abs(r.deltaY) : abs(r.deltaY) >= 48; };
+// Weg in der 3D-Welt, um den man den Blickpunkt verschiebt, damit das Bild dem Finger folgt. abstand: Kamera bis Blickpunkt, h: Höhe des Bildes in Punkten
+export function versatz(kamera, abstand, dx, dy, h) { const p = 2 * abstand * Math.tan(kamera.fov * Math.PI / 360) / h, m = kamera.matrixWorld; return new T.Vector3().setFromMatrixColumn(m, 0).multiplyScalar(-dx * p).addScaledVector(new T.Vector3().setFromMatrixColumn(m, 1), dy * p); }
 
 // Namensleiste: liste = [[kennung, Name, Farbe?], …]. Ergebnis: Funktion, die das gewählte Teil markiert und in die Mitte rückt
 export function leiste(feld, liste, wahl) {
