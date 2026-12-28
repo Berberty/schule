@@ -124,3 +124,18 @@ export function vorbild(g, w, h, i, t, zeit, uhr) {
       for (let m = 0; m < 4; m++) { const ym = yy + (m - 1.5) * dr * .22, ziel = m === t; schrift(g, NAMEN[m], xa - 14, ym, 14, ziel ? GUT : LEISE, 700); if (n === 2 && !ziel) { g.strokeStyle = '#4a61a3'; g.lineWidth = 2; g.beginPath(); g.moveTo(xa, ym); g.lineTo(xe, ym); g.stroke(); } else wellchen(g, xa, xe, ym, dr * (n === 2 ? .1 : .065), n === 2 ? GUT : n && ziel ? VIOLETT : BLAU, n && ziel ? PI : 0, lam, uhr); } });
   }
 }
+
+// Warum zurückrechnen (16 Zahlen, nach der ersten Prüfung): Die Wellen von 7 und 13 treffen sich. n 1: Ihre Ergebnisse 49 und 169 hängen noch daran, beide laufen weiter. n 2: Ergebnisse gelöscht, sie löschen sich aus.
+export function rueckbild(g, w, h, n, zeit, uhr) {
+  const t = q => min(1, max(0, q)), weg_ = n === 2 ? t(zeit / 1.1) : 0, k = t((zeit - (n === 2 ? 1.1 : .2)) / 1.1), treff = t((zeit - (n === 2 ? 2.1 : 1.1)) / .5), aus = n === 2 ? t((zeit - 2.6) / .5) : 0;
+  const b = min(w - 20, 600), x0 = (w - b) / 2, hh = min(h - 8, 380), y0 = (h - hh) / 2, ya = [y0 + 34 + (hh - 34) * .24, y0 + 34 + (hh - 34) * .76], ym = (ya[0] + ya[1]) / 2, hub = min(hh * .075, 26), xa = x0 + 48, xb = x0 + b * .46, xc = x0 + b * .62, xe = x0 + b - 14, lam = max(24, b * .08); g.lineJoin = g.lineCap = 'round';
+  feld(g, x0, y0, b, hh); schrift(g, n === 1 ? 'Ergebnisse hängen noch daran' : 'Ergebnisse gelöscht', x0 + 14, y0 + 18, 18, n === 1 ? '#ffb27a' : LEISE, 700, 'left');
+  const welle = (x1, x2, y, f, dreh, an) => { if (x2 <= x1 || an < .01) return; g.save(); g.globalAlpha = an; g.strokeStyle = f; g.beginPath(); for (let x = x1; x <= x2; x += 1.5) g.lineTo(x, y - hub * sin((x - xa) / lam * 2 * PI - uhr * 3 + (dreh ? PI : 0))); g.lineWidth = 3; g.stroke(); g.globalAlpha = an * .18; g.lineWidth = 9; g.stroke(); g.restore(); };
+  const zettel = (x, y, zahl, an) => { if (an < .01) return; g.save(); g.globalAlpha = an; g.fillStyle = '#ff9d5c'; g.beginPath(); g.roundRect(x - 22, y - 12, 44, 24, 6); g.fill(); schrift(g, zahl, x, y + 1, 18, '#2a1405', 700); g.restore(); };
+  [['7', '49', BLAU, false], ['13', '169', VIOLETT, true]].forEach(([zahl, erg, f, dreh], i) => {
+    schrift(g, zahl, x0 + 26, ya[i], 28, INK, 700); welle(xa, xb, ya[i], f, dreh, 1); g.strokeStyle = '#2b4174'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(xb, ya[i]); g.lineTo(xc, ym); g.stroke();
+    if (k > 0) { g.strokeStyle = f; g.lineWidth = 3; g.beginPath(); g.moveTo(xb, ya[i]); g.lineTo(xb + (xc - xb) * k, ya[i] + (ym - ya[i]) * k); g.stroke(); }
+    const xm = (xa + xb) / 2, yz = ya[i] + (i ? 1 : -1) * (hub + 19); zettel(xm, yz, erg, 1 - weg_); if (dreh) schrift(g, 'umgedreht', xm, ya[i] - hub - 14, 15, VIOLETT, 600);
+    welle(xc, xc + (xe - xc) * treff, ym, f, dreh, 1 - .75 * aus); if (n === 1) zettel((xc + xe) / 2, ym + (i ? 1 : -1) * (hub + 19), erg, treff); });
+  if (n === 1) schrift(g, 'beide bleiben', (xc + xe) / 2, ym + hub + 48, 17, LEISE, 700); g.save(); g.globalAlpha = aus; schrift(g, 'löschen sich aus', (xc + xe) / 2, ym + hub + 24, 17, ROT, 700); g.restore();
+}
