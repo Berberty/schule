@@ -1,0 +1,17 @@
+// Töne: Klang der Kerne, Knacken des Zählers. Alles gerechnet, keine Tondateien.
+export class Ton {
+  constructor() { this.an = true; }
+  start() {
+    if (this.c) { this.c.resume(); return; }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = this.c = new C(), n = c.sampleRate * 2, b = this.b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let br = 0;
+    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; br = br * .97 + w * .1; d[i] = br * .9 + w * .2; } for (let i = 0; i < 3000; i++) { const k = i / 3000; d[i] = d[i] * k + d[n - 3000 + i] * (1 - k); }
+    this.m = c.createGain(); this.m.gain.value = this.an ? .9 : 0; const k = c.createDynamicsCompressor(); this.m.connect(k); k.connect(c.destination);
+  }
+  schalte(an) { this.an = an; if (this.m) this.m.gain.setTargetAtTime(an ? .9 : 0, this.c.currentTime, .04); }
+  ping(f, dauer, laut, form = 'sine', rauf = 1) { if (!this.c || !this.an) return; const c = this.c, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = form; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * rauf, t + dauer); g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(.0004, t + dauer); o.connect(g); g.connect(this.m); o.start(t); o.stop(t + dauer + .02); }
+  spaeter(t, f) { setTimeout(() => { f(); }, t * 1000); }
+  gut() { this.ping(660, .5, .12); this.spaeter(.13, () => this.ping(990, .8, .12)); }
+  knack() {                                                        // ein Zählerknacken
+    if (!this.c || !this.an) return; const c = this.c, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(), F = c.createBiquadFilter(); s.buffer = this.b; F.type = 'highpass'; F.frequency.value = 1800; g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.001, t + .025); s.connect(F); F.connect(g); g.connect(this.m); s.start(t, Math.random()); s.stop(t + .03);
+  }
+}
