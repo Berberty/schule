@@ -14,7 +14,7 @@ export function folge(t) {
   const n = NAMEN[t];
   return [
     { art: 'halb', w: PI / 2, dauer: 4.5, name: 'Anregungsimpuls', knopf: 'Anregungsimpuls', text: 'Er trifft beide Atome, hier nacheinander gezeichnet. Aus einer Welle werden vier. Alle vier Zustände bestehen gleichzeitig: Überlagerung.' },
-    { art: 'koppel', ziel: t, name: 'Verschränkungsimpuls', knopf: 'Verschränkungsimpuls', text: `Ein Magnetpuls lässt beide Atome einander spüren. ${t === 3 ? 'Er dreht nur die Welle 11 um' : `Er ist so eingestellt, dass er nur die Welle ${n} umdreht`}. Jetzt sind sie verschränkt.` },
+    { art: 'koppel', ziel: t, name: 'Verschränkungsimpuls', knopf: 'Verschränkungsimpuls', text: `Ein Magnetpuls lässt beide Atome einander spüren. Er ist auf die Aufgabe eingestellt und dreht nur die Welle ${n} um. Jetzt sind sie verschränkt.` },
     { art: 'halb', w: PI / 2, dauer: 7, name: 'Anregungsimpuls', knopf: 'Noch ein Anregungsimpuls', text: 'Wie beim einzelnen Atom: Jede Welle teilt sich, Hälften treffen sich, löschen sich aus oder verstärken sich. Am Ende sind alle vier wieder gleich stark.' },
     { art: 'koppel', ziel: 3, name: 'Verschränkungsimpuls', knopf: 'Verschränkungsimpuls', text: 'Diesmal dreht er die Welle 11 um. Ohne ihn würde der nächste Impuls den vorigen nur rückgängig machen.' },
     { art: 'halb', w: -PI / 2, dauer: 7, name: 'Anregungsimpuls', knopf: 'Letzter Anregungsimpuls', text: `Er läuft rückwärts, jetzt dreht der Weg von 0 nach 1 um. Die falschen Wellen löschen sich aus, übrig bleibt nur ${n}.` },
@@ -46,9 +46,14 @@ export const VOR = [
   { knopf: 'Anregungsimpuls', s: 0, text: 'Zuerst ein Atom allein. Es hat zwei Wellen, eine für 0 und eine für 1. Am Anfang gibt es nur die Welle 0.' },
   { knopf: 'Noch ein Anregungsimpuls', s: 1, dauer: 2.5, text: 'Der Anregungsimpuls wirkt wie der Strahlteiler im Interferometer: Eine Hälfte der Welle bleibt bei 0, die andere geht zu 1.' },
   { knopf: 'Und bei zwei Atomen?', s: 2, dauer: 2.5, text: 'Der zweite teilt beide Wellen. Der Weg von 1 nach 0 dreht um, wie bei der Spiegelung am dichteren Stoff. Oben löscht es sich aus, unten verstärkt es sich.' },
-  { knopf: 'Was bringt das Umdrehen?', bild: 'koppeln', dauer: 3.1, text: 'Der Verschränkungsimpuls ist ein Magnetpuls. Angeregte Atome stören dabei einander. Dazu braucht es zwei, also trifft es nur 11: Diese Welle wird umgedreht.' },
-  { knopf: 'Und der ganze Plan?', bild: 'vergleich', text: 'Allein merkt man das Umdrehen nicht, die Welle ist gleich hoch. Erst wenn Wellen zusammentreffen, zählt es.' },
+  { knopf: 'Wer sagt, welche Welle?', bild: 'koppeln', dauer: 3.1, text: 'Der Verschränkungsimpuls ist ein Magnetpuls. Angeregte Atome stören dabei einander. Dazu braucht es zwei, also trifft es nur 11: Diese Welle wird umgedreht.' },
+  { knopf: 'Rechnen lassen', bild: 'gegeben', text: 'Das hat man schon: Die Zahlen 0 bis 3 stecken durch die Überlagerung alle als Wellen im System. Dazu kommt eine Bedingung.' },
+  { knopf: 'Jetzt schon messen?', bild: 'aufgabe', dauer: 5, text: t => `Eingegeben wird nur die Aufgabe, nicht die Lösung. Dieselbe Rechnung läuft in allen vier Wellen. Wo ${t * t} herauskommt, dreht die Welle um.` },
+  { knopf: 'Was hilft das Umdrehen?', bild: 'messen', dauer: 7, text: 'Die Lösung steckt schon in den Wellen. Aber alle sind gleich hoch, darum kommt bei jedem Versuch eine zufällige Zahl heraus.' },
+  { knopf: 'Und bei allen vieren?', bild: 'vergleich', text: 'Allein merkt man das Umdrehen nicht, die Welle ist gleich hoch. Erst wenn Wellen zusammentreffen, zählt es.' },
+  { knopf: 'Und der ganze Plan?', bild: 'loesen', dauer: 4.5, text: t => `Interferenz macht die Lösung lesbar: Die drei falschen Wellen löschen sich aus, die ${t} wird groß. Erst jetzt lohnt sich das Messen.` },
   { knopf: 'Jetzt auf dem Chip', bild: 'plan', text: 'Das ist der ganze Plan: aufteilen, die richtige Welle umdrehen, wieder zusammenführen.' }];
+let LOS = []; export function lose() { LOS = Array.from({ length: 8 }, () => Math.floor(Math.random() * 4)); } lose();      // acht zu frühe Messungen: Alle vier Wellen sind gleich hoch, also entscheidet der Zufall
 const ZUSTAND = ['beide ruhen', 'nur Atom 2 angeregt', 'nur Atom 1 angeregt', 'beide angeregt'];
 const ROT = '#ff8d7a', W2 = Math.SQRT1_2;
 export function einbild(g, w, h, s, zeit, uhr) {
@@ -117,15 +122,49 @@ function leiste(g, x0, y, b, h, F, schritt, k) {
 
 // Zwei flache Folien vor der Impulsfolge: blau = normale Welle, violett = umgedreht, grün = Ergebnis
 function wellchen(g, x1, x2, y, a, f, ph, lam, uhr, strich) { g.beginPath(); for (let x = x1; x <= x2; x += 1.5) g.lineTo(x, y - a * sin((x - x1) / lam * 2 * PI - uhr * 3 + (typeof ph === 'function' ? ph(x) : ph))); g.save(); g.strokeStyle = f; if (strich) { g.setLineDash([4, 6]); g.globalAlpha = .55; g.lineWidth = 2; } else { g.save(); g.lineWidth = 8; g.globalAlpha = .18; g.stroke(); g.restore(); g.lineWidth = 3; } g.stroke(); g.restore(); }
+// Zustand als Binärzahl gleich Dezimalzahl, mit tiefgestellter Basis: 10₂ = 2₁₀
+function gleichung(g, n, x, y) { for (const [t, tief] of [[NAMEN[n]], ['2', 1], [' = '], ['' + n], ['10', 1]]) { schrift(g, t, x, y + (tief ? 7 : 0), tief ? 13 : 20, tief ? LEISE : INK, 700, 'left'); x += g.measureText(t).width + (tief ? 0 : 1); } }
 export function vorbild(g, w, h, i, t, zeit, uhr) {
   const V = VOR[i]; if (!V.bild) return einbild(g, w, h, V.s, zeit, uhr);
-  const b = min(w - 20, 560), x0 = (w - b) / 2, hh = min(h - 8, 430), y0 = (h - hh) / 2, kopf = 30, rh = (hh - kopf - 6) / 4, y = n => y0 + kopf + (n + .5) * rh; g.lineJoin = g.lineCap = 'round';
+  const b = min(w - 20, 560), x0 = (w - b) / 2, hh = min(h - 8, 430), y0 = (h - hh) / 2, kopf = 30, fuss = ['aufgabe', 'messen', 'loesen'].includes(V.bild) ? 22 : 0, rh = (hh - kopf - 6 - fuss) / 4, y = n => y0 + kopf + (n + .5) * rh; g.lineJoin = g.lineCap = 'round';
   feld(g, x0, y0, b, hh);
   const linie = n => { g.strokeStyle = '#2b4174'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, y(n) - rh / 2); g.lineTo(x0 + b - 10, y(n) - rh / 2); g.stroke(); }, lam = max(26, b * .085), hub = min(rh / 2 - 7, 30);
   if (V.bild === 'atome' || V.bild === 'wellen') {
     const wl = V.bild === 'wellen', r = min(rh * .28, 19), a1 = x0 + 78, a2 = a1 + max(54, 3 * r), xa = a2 + r + 18, xe = x0 + b - 62; schrift(g, 'Zustand', x0 + 32, y0 + 17, 15, LEISE); schrift(g, 'Atom 1', a1, y0 + 17, 15, LEISE); schrift(g, 'Atom 2', a2, y0 + 17, 15, LEISE); if (wl) schrift(g, 'Welle', (xa + xe) / 2, y0 + 17, 15, LEISE);
     for (let n = 0; n < 4; n++) { linie(n); const yy = y(n); schrift(g, NAMEN[n], x0 + 32, yy, 24, INK, 700); atom(g, a1, yy, r, n >> 1); atom(g, a2, yy, r, n & 1); if (!wl) { schrift(g, ZUSTAND[n], xa, yy, min(19, b * .05), INK, 600, 'left'); continue; }
       if (n) { g.strokeStyle = '#4a61a3'; g.lineWidth = 2; g.beginPath(); g.moveTo(xa, yy); g.lineTo(xe, yy); g.stroke(); } else wellchen(g, xa, xe, yy, hub, BLAU, 0, lam, uhr); schrift(g, (n ? 0 : 100) + NB + '%', x0 + b - 12, yy, 18, LEISE, 700, 'right'); }
+  } else if (V.bild === 'gegeben') {                                              // Voraussetzung vor der Rechnung: vier Zahlen als Wellen, eine Bedingung, eine Frage
+    const r = (hh - 30 - 50 - 46 - 26) / 4, xa = x0 + 82, xe = x0 + b - 14, ya = y0 + 30 + 4 * r, strich = yy => { g.strokeStyle = '#2b4174'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, yy); g.lineTo(x0 + b - 10, yy); g.stroke(); }, links = (t, yy, f) => schrift(g, t, x0 + 14, yy, 18, f, 700, 'left');
+    links('Gegeben: vier Zahlen, jede als Welle', y0 + 17, GUT); for (let n = 0; n < 4; n++) { const yy = y0 + 30 + (n + .5) * r; gleichung(g, n, x0 + 10, yy); wellchen(g, xa, xe, yy, min(r / 2 - 6, 20), BLAU, 0, lam, uhr); }
+    strich(ya); links('Bedingung:', ya + 25, GUT); g.fillStyle = '#1b2d5c'; g.strokeStyle = GUT; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x0 + b - 152, ya + 8, 138, 34, 8); g.fill(); g.stroke(); schrift(g, `Zahl · Zahl = ${t * t}`, x0 + b - 83, ya + 26, 20, INK, 700);
+    strich(ya + 50); links('Gesucht:', ya + 74, GELB); schrift(g, 'Welche der vier erfüllt sie?', x0 + b - 14, ya + 74, 19, INK, 700, 'right'); strich(y0 + hh - 25); schrift(g, 'kleine 2: Binärsystem,  kleine 10: Dezimalsystem', x0 + b / 2, y0 + hh - 12, 15, LEISE, 600);
+  } else if (V.bild === 'aufgabe' || V.bild === 'messen' || V.bild === 'loesen') {
+    // Die Codes stehen für die Zahlen 0 bis 3. aufgabe: Alle vier Wellen laufen durch dieselbe Rechnung, nur wo das Gesuchte herauskommt, dreht die Welle um. messen: acht zu frühe Messungen, jede ausgelost. loesen: Interferenz.
+    const q = V.bild, k = min(1, zeit / (V.dauer - .3)), auf = q === 'aufgabe', mb = 76, xa = x0 + 82, xe = x0 + b - (auf ? 50 : 60), xm = auf ? xa + (xe - xa) * .5 : xa + (xe - xa) * .42, um = auf ? [xm - mb / 2, xm + mb / 2] : [xm - 6, xm + 6], stufen = t => min(1, max(0, t));
+    schrift(g, auf ? `Welche Zahl mal sich selbst ergibt ${t * t}?` : q === 'messen' ? 'Achtmal zu früh gemessen' : 'Erst Interferenz, dann messen', x0 + 14, y0 + 17, min(18, b * .053), auf ? GELB : LEISE, 700, 'left');
+    if (q === 'messen') schrift(g, '● = gemessen', x0 + b - 12, y0 + 17, 15, GELB, 600, 'right');
+    const nr = q === 'messen' ? min(8, Math.floor(k * 8.4)) : 0, jetzt = nr && k < 1 ? LOS[nr - 1] : -1, frisch = q === 'messen' ? k * 8.4 - nr : 0;
+    for (let n = 0; n < 4; n++) {
+      linie(n); const yy = y(n), ziel = n === t, a = hub * .62; gleichung(g, n, x0 + 10, yy);
+      if (q === 'messen') {
+        const x2 = xa + (xe - xa) * .5, da = k >= 1 || frisch > .55 || !nr; if (jetzt === n) { g.fillStyle = 'rgba(255,197,46,.16)'; g.beginPath(); g.roundRect(x0 + 5, yy - rh / 2 + 3, b - 10, rh - 6, 9); g.fill(); }
+        if (da) wellchen(g, xa, x2, yy, a, ziel ? VIOLETT : BLAU, ziel ? PI : 0, lam, uhr); else { g.strokeStyle = '#2b4174'; g.lineWidth = 2; g.beginPath(); g.moveTo(xa, yy); g.lineTo(x2, yy); g.stroke(); }
+        const treffer = LOS.slice(0, nr).filter(l => l === n).length, sp = min(15, (x0 + b - 14 - x2 - 20) / 8); g.fillStyle = GELB; for (let i = 0; i < treffer; i++) { g.beginPath(); g.arc(x2 + 22 + i * sp, yy, sp * .36, 0, 7); g.fill(); }
+        continue;
+      }
+      const lauf = auf ? stufen(k / .3) : 1, rechne = auf ? stufen((k - .3) / .15) : 1, raus = auf ? stufen((k - .6) / .3) : stufen((k - .15) / .45); wellchen(g, xa, xa + (um[0] - xa) * lauf, yy, a, !auf && ziel ? VIOLETT : BLAU, !auf && ziel ? PI : 0, lam, uhr);
+      if (auf) {
+        const an = k > .55 && ziel; g.fillStyle = an ? '#3a2a58' : '#1b2d5c'; g.strokeStyle = an ? VIOLETT : '#4a61a3'; g.lineWidth = an ? 2.5 : 1.5; g.beginPath(); g.roundRect(um[0], yy - 16, mb, 32, 7); g.fill(); g.stroke(); schrift(g, `${n} · ${n}`, xm - 14, yy + 1, 19, INK, 700); g.save(); g.globalAlpha = rechne; schrift(g, `= ${n * n}`, xm + 17, yy + 1, 19, ziel ? GELB : INK, 700); g.restore();
+        if (raus) wellchen(g, um[1], um[1] + (xe - um[1]) * raus, yy, a, ziel ? VIOLETT : BLAU, ph(um[1]) + (ziel ? PI : 0), lam, uhr); if (an) { wende(g, um[1], yy); schrift(g, 'dreht um', (um[1] + xe) / 2, yy + a + 12, 15, GELB, 700); } else if (k > .55) schrift(g, 'bleibt', (um[1] + xe) / 2, yy + a + 12, 15, LEISE, 600);
+        g.save(); g.globalAlpha = stufen((k - .85) / .1); schrift(g, 25 + NB + '%', x0 + b - 10, yy, 18, LEISE, 700, 'right'); g.restore();
+      } else {
+        const x2 = um[1] + (xe - um[1]) * raus, fertig = stufen((k - .5) / .4); if (raus) { const st = ziel ? a + (hub - a) * fertig : a * (1 - fertig); if (st > .5) wellchen(g, um[1], x2, yy, st, ziel ? (fertig > .6 ? GUT : VIOLETT) : BLAU, ph(um[1]) + (ziel ? PI : 0), lam, uhr); else { g.strokeStyle = '#4a61a3'; g.lineWidth = 2; g.beginPath(); g.moveTo(um[1], yy); g.lineTo(x2, yy); g.stroke(); } }
+        g.save(); g.globalAlpha = fertig > .9 ? 1 : 0; schrift(g, (ziel ? 100 : 0) + NB + '%', x0 + b - 10, yy, 18, ziel ? GUT : LEISE, 700, 'right'); if (!ziel) schrift(g, 'löscht sich aus', (um[1] + xe) / 2, yy + 14, 14, LEISE, 600); g.restore();
+      }
+    }
+    g.strokeStyle = '#2b4174'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, y0 + hh - 25); g.lineTo(x0 + b - 10, y0 + hh - 25); g.stroke(); schrift(g, 'kleine 2: Binärsystem,  kleine 10: Dezimalsystem', x0 + b / 2, y0 + hh - 12, 15, LEISE, 600);
+    function ph(x) { return (x - xa) / lam * 2 * PI; }
+    if (q === 'loesen') { g.fillStyle = 'rgba(223,232,255,.2)'; g.strokeStyle = HELL; g.lineWidth = 1.5; g.beginPath(); g.roundRect(um[0], y(0) - rh / 2 + 4, 12, 4 * rh - 8, 5); g.fill(); g.stroke(); }
   } else if (V.bild === 'vergleich') {
     const xa = x0 + 14, L = b - 28, l = L * .24, Z = [[0, null, 'gleich hoch'], [1, null, 'gleich hoch'], [0, 0, 'verstärkt'], [0, 1, 'ausgelöscht']]; schrift(g, 'allein', xa, y0 + 16, 17, LEISE, 700, 'left');
     Z.forEach(([a, c, wort], n) => { const oben = n < 2 ? 0 : 10, yy = y(n) + oben, hu = min(rh * .16, 15), f = a => a ? VIOLETT : BLAU; if (n === 2) { linie(n); schrift(g, 'zusammen', xa, y(n) - rh / 2 + 13, 17, LEISE, 700, 'left'); }
