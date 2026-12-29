@@ -1,20 +1,21 @@
-// Drei Bilder auf einer Zeichenfläche: Wettlauf bei vielen Codes (Schritt 8), warum es so schnell geht (9), wofür das nützt (10).
+// Drei Bilder auf einer Zeichenfläche: Wettlauf bei vielen Zahlen (Schritt 8), warum es so schnell geht (9), wofür das nützt (10).
 const { PI, min, max, floor, round, sin, cos, sqrt } = Math, NB = '\u00a0';
 export const GROESSEN = [4, 100, 10000, 1000000];
 export const gewoehnlich = N => N === 4 ? 2.5 : N / 2;                            // Versuche im Mittel, der Reihe nach bis zum Erfolg
+export const AUFGABE = { 4: 2, 100: 47, 10000: 4713, 1000000: 512347 };          // gesuchte Zahl je Größe, gezeigt wird nur ihr Quadrat
 export const quanten = N => floor(PI / 4 * sqrt(N));                             // Prüfungen nach Grover, Erfolg über 99 Prozent (bei 4: sicher)
 export const zahl = x => x === 2.5 ? '2,5' : String(round(x)).replace(/\B(?=(\d{3})+$)/g, NB);
 const INK = '#f4f7ff', LEISE = '#c9d5f7', BLAU = '#5cc8ff', GRAU = '#8fa3da', GUT = '#7ff0a8', FELD = '#101d3c', RAND = '#3b5796';
 const schrift = (g, t, x, y, px, f = INK, dick = 600, wo = 'center') => { g.font = `${dick} ${px}px "Barlow Condensed",sans-serif`; g.textAlign = wo; g.textBaseline = 'middle'; g.fillStyle = f; g.fillText(t, x, y); };
-// Quadrat mit einem Kästchen je Code, die geprüften sind gefüllt
+// Quadrat mit einem Kästchen je Zahl, die geprüften sind gefüllt
 function feld(g, x, y, s, n, geprueft, farbe) {
   g.fillStyle = FELD; g.strokeStyle = RAND; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x - 5, y - 5, s + 10, s + 10, 8); g.fill(); g.stroke(); const c = s / n, l = n <= 10 ? max(1, c * .12) : 0;
   if (l) { for (let i = 0; i < n * n; i++) { g.fillStyle = i < geprueft ? farbe : '#1d2f5e'; g.fillRect(x + i % n * c + l / 2, y + floor(i / n) * c + l / 2, c - l, c - l); } return; }
   g.fillStyle = '#1a2a55'; g.fillRect(x, y, s, s); const r = floor(geprueft / n), h = max(1.6, c); g.fillStyle = farbe; if (r) g.fillRect(x, y, s, r * c); if (geprueft > r * n) g.fillRect(x, y + r * c, s * (geprueft / n - r), h);
 }
 export function wettlauf(g, w, h, N, t) {                                        // t in Sekunden: beide prüfen gleich schnell, der gewöhnliche braucht 4 Sekunden
-  const a = gewoehnlich(N), b = quanten(N), n = sqrt(N), da = min(a, a * t / 4), db = min(b, da), s = min((w - 62) / 2, h - 130, 340), y = (h - s - 118) / 2 + 66, fertig = db >= b;
-  schrift(g, `Jedes Feld: ${N === 1000000 ? 'eine Million' : zahl(N)} Codes. Hell: schon geprüft.`, w / 2, max(12, y - 54), 17, LEISE, 500);
+  const a = gewoehnlich(N), b = quanten(N), n = sqrt(N), da = min(a, a * t / 4), db = min(b, da), s = min((w - 62) / 2, h - 142, 340), y = (h - s - 130) / 2 + 78, fertig = db >= b;
+  schrift(g, `Gesucht: Zahl · Zahl = ${zahl(AUFGABE[N] ** 2)}`, w / 2, max(12, y - 64), 18, '#ffc52e', 700); schrift(g, `Jedes Feld: ${N === 1000000 ? 'eine Million' : zahl(N)} Zahlen. Hell: schon geprüft.`, w / 2, max(32, y - 44), 16, LEISE, 500);
   for (const [i, name, k, wert, farbe, ende] of [[-1, 'Gewöhnlicher Computer', da, a, GRAU, da >= a], [1, 'Quantencomputer', db, b, BLAU, fertig]]) {
     const m = w / 2 + i * (s / 2 + 15), x = m - s / 2; schrift(g, name, m, y - 22, min(21, s / 7.6)); feld(g, x, y, s, n, N === 4 && i < 0 ? floor(k + .5) : k, farbe); schrift(g, zahl(ende ? wert : floor(k)), m, y + s + 27, 32, ende ? GUT : INK, 700); schrift(g, wert === 1 ? 'Prüfung, gefunden' : ende ? 'Prüfungen, gefunden' : 'Prüfungen', m, y + s + 52, 16, LEISE, 500);
   }
@@ -31,7 +32,7 @@ export function wozu(g, w, h, t) {
     const tx = x0 + 98 * gr; schrift(g, titel, tx, m - (v ? 23 : 12) * gr, 23 * gr, f, 700, 'left'); schrift(g, u, tx, m + (v ? 3 : 14) * gr, 17 * gr, INK, 500, 'left'); if (v) schrift(g, v, tx, m + 24 * gr, 17 * gr, INK, 500, 'left'); g.globalAlpha = 1;
   });
 }
-// Nach k Runden (prüfen und überlagern) bei einer Million Codes: Stärke der richtigen Welle und jeder einzelnen falschen. Genaue Formel nach Grover.
+// Nach k Runden (prüfen und überlagern) bei einer Million Zahlen: Stärke der richtigen Welle und jeder einzelnen falschen. Genaue Formel nach Grover.
 export const MIO = 1000000, WINKEL = Math.asin(1 / 1000);
 export const richtig = k => sin((2 * k + 1) * WINKEL), falsch = k => cos((2 * k + 1) * WINKEL) / sqrt(MIO - 1);
 const prozent = p => (p >= .9995 ? '100' : (p * 100).toFixed(1).replace('.', ',')) + NB + '%';
@@ -39,22 +40,23 @@ export function wachsen(g, w, h, k, t) {
   const b = min(w - 20, 560), x0 = (w - b) / 2, hh = min(h - 8, 430), y0 = (h - hh) / 2, oben = hh * .56, a = richtig(k), p = a * a; g.lineJoin = 'round';
   const kasten = (y, hoch, titel, f) => { g.fillStyle = FELD; g.strokeStyle = f; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x0, y, b, hoch, 12); g.fill(); g.stroke(); schrift(g, titel, x0 + 14, y + 19, 19, f === RAND ? LEISE : f, 600, 'left'); };
   const welle = (m, amp, f) => { g.beginPath(); for (let x = 14; x <= b - 14; x += 2) g.lineTo(x0 + x, m - amp * sin(x / b * 7 * PI - t * 2)); g.save(); g.strokeStyle = f; g.lineWidth = 9; g.globalAlpha = .18; g.stroke(); g.globalAlpha = 1; g.lineWidth = 3.2; g.stroke(); g.restore(); };
-  kasten(y0, oben, 'Welle des richtigen Codes', GUT); schrift(g, prozent(p), x0 + b - 14, y0 + 21, 26, p > .99 ? GUT : INK, 700, 'right'); const m = y0 + 34 + (oben - 40) / 2; welle(m, a * ((oben - 40) / 2 - 7), p > .99 ? GUT : BLAU);
+  kasten(y0, oben, 'Welle der richtigen Zahl', GUT); schrift(g, prozent(p), x0 + b - 14, y0 + 21, 26, p > .99 ? GUT : INK, 700, 'right'); const m = y0 + 34 + (oben - 40) / 2; welle(m, a * ((oben - 40) / 2 - 7), p > .99 ? GUT : BLAU);
   const y1 = y0 + oben + 8, r = (hh - oben - 8 - 8) / 2; kasten(y1, r, `Jede der 999${NB}999 falschen`, RAND); welle(y1 + r - 14, falsch(k) * ((oben - 40) / 2 - 7), BLAU);
   const y2 = y1 + r + 8; kasten(y2, r, `Gewöhnlicher Computer, ${k}${NB}${k === 1 ? 'Prüfung' : 'Prüfungen'}`, RAND); g.fillStyle = '#1d2f5e'; g.fillRect(x0 + 14, y2 + r - 19, b - 110, 8); g.fillStyle = GRAU; g.fillRect(x0 + 14, y2 + r - 19, max(k ? 1.5 : 0, (b - 110) * k / MIO), 8); schrift(g, (k / MIO * 100).toFixed(2).replace('.', ',') + NB + '%', x0 + b - 14, y2 + r - 15, 22, INK, 700, 'right');
 }
-// Schritt „Ja oder Nein“: derselbe Code geht einmal in den gewöhnlichen Computer und einmal als Welle in den Quantencomputer. t: Sekunden seit dem Einsetzen
+// Schritt „Ja oder Nein“: dieselbe Zahl geht einmal in den gewöhnlichen Computer und einmal als Welle in den Quantencomputer. t: Sekunden seit dem Einsetzen
 const karte = (g, x, y, b, h, titel, f = RAND) => { g.fillStyle = FELD; g.strokeStyle = f; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y, b, h, 12); g.fill(); g.stroke(); schrift(g, titel, x + 14, y + 19, 19, LEISE, 600, 'left'); };
 const pfeil = (g, x, y, l) => { g.strokeStyle = GRAU; g.lineWidth = 2.5; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y); g.moveTo(x + l - 6, y - 5); g.lineTo(x + l, y); g.lineTo(x + l - 6, y + 5); g.stroke(); };
 const VIOLETT = '#e9b8ff';
 function kiste(g, x, y, b, h, zeilen, f) { g.fillStyle = '#1b2d5c'; g.strokeStyle = f; g.lineWidth = 2; g.beginPath(); g.roundRect(x - b / 2, y - h / 2, b, h, 10); g.fill(); g.stroke(); zeilen.forEach((z, i) => schrift(g, z, x, y + (i - (zeilen.length - 1) / 2) * 21, min(19, b / 3.7), INK, 600)); }
 // Welle von x0 bis x1, die nach rechts läuft und bei „bis“ endet; um: umgedreht
 function lauf(g, x0, x1, bis, m, a, t, um, f, anker) { if (bis <= x0) return; g.beginPath(); for (let x = x0; x <= min(x1, bis); x += 2) g.lineTo(x, m - (um ? -1 : 1) * a * sin((x - anker) / 46 * 2 * PI - t * 4)); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = f; g.save(); g.lineWidth = 9; g.globalAlpha *= .18; g.stroke(); g.restore(); g.lineWidth = 3.2; g.stroke(); }
-export function jaNein(g, w, h, code, ja, t, uhr) {
+export function jaNein(g, w, h, code, soll, t, uhr) {
+  const ja = code * code === soll, frage = [code === '?' ? 'Zahl · Zahl' : `${code} · ${code}`, `= ${soll} ?`], kurz = [code === '?' ? `Zahl² = ${soll} ?` : `${code} · ${code} = ${soll} ?`];
   const b = min(w - 20, 560), x0 = (w - b) / 2, hh = min(h - 8, 400), y0 = (h - hh) / 2, h1 = hh * .38, h2 = hh - h1 - 8, m = w / 2, ks = min(104, b * .3), da = min(1, max(0, (t - .9) * 3)), wort = ja ? 'Ja' : 'Nein', f = ja ? GUT : INK;
-  karte(g, x0, y0, b, h1, 'Gewöhnlicher Computer'); const y1 = y0 + 14 + h1 / 2 + 2, kh = min(58, h1 - 40); schrift(g, code, x0 + (b - ks) / 4 - 10, y1, 32, INK, 700); pfeil(g, m - ks / 2 - 34, y1, 24); kiste(g, m, y1, ks, kh, kh > 44 ? ['Passt', 'der Code?'] : ['Passt er?'], ja && da ? GUT : RAND); pfeil(g, m + ks / 2 + 10, y1, 24); g.globalAlpha = da; schrift(g, wort, x0 + b - (b - ks) / 4 + 10, y1, b < 320 ? 25 : 32, f, 700); g.globalAlpha = 1;
+  karte(g, x0, y0, b, h1, 'Gewöhnlicher Computer'); const y1 = y0 + 14 + h1 / 2 + 2, kh = min(58, h1 - 40); schrift(g, code, x0 + (b - ks) / 4 - 10, y1, 32, INK, 700); pfeil(g, m - ks / 2 - 34, y1, 24); kiste(g, m, y1, ks, kh, kh > 44 ? frage : kurz, ja && da ? GUT : RAND); pfeil(g, m + ks / 2 + 10, y1, 24); g.globalAlpha = da; schrift(g, wort, x0 + b - (b - ks) / 4 + 10, y1, b < 320 ? 25 : 32, f, 700); g.globalAlpha = 1;
   const y2 = y0 + h1 + 8; karte(g, x0, y2, b, h2, 'Quantencomputer'); const y3 = y2 + 20 + (h2 - 48) / 2 + 2, a = min(38, (h2 - 62) / 2), vorn = x0 + 14 + t * 260, l = m - ks / 2 - 5, r = m + ks / 2 + 5, e = x0 + b - 14;
   lauf(g, x0 + 14, l, vorn, y3, a, uhr, false, BLAU, l); if (ja) { g.globalAlpha = .35; g.setLineDash([5, 6]); g.strokeStyle = BLAU; g.lineWidth = 2; g.beginPath(); for (let x = r; x <= min(e, vorn); x += 2) g.lineTo(x, y3 - a * sin((x - l) / 46 * 2 * PI - uhr * 4)); if (vorn > r) g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
-  lauf(g, r, e, vorn, y3, a, uhr, ja, ja ? VIOLETT : BLAU, l); kiste(g, m, y3, ks, min(58, h2 - 60), min(58, h2 - 60) > 44 ? ['Passt', 'der Code?'] : ['Passt er?'], ja && vorn > m ? VIOLETT : RAND);
+  lauf(g, r, e, vorn, y3, a, uhr, ja, ja ? VIOLETT : BLAU, l); kiste(g, m, y3, ks, min(58, h2 - 60), min(58, h2 - 60) > 44 ? frage : kurz, ja && vorn > m ? VIOLETT : RAND);
   const k = min(1, max(0, (vorn - e) / 60)); g.globalAlpha = k; schrift(g, code, x0 + (b - ks) / 4 + 4, y2 + h2 - 15, 20, LEISE, 600); schrift(g, ja ? 'umgedreht: Ja' : 'unverändert: Nein', e - 2, y2 + h2 - 15, 20, ja ? VIOLETT : LEISE, 600, 'right'); g.globalAlpha = 1;
 }
