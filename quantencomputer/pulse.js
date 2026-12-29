@@ -122,6 +122,23 @@ function leiste(g, x0, y, b, h, F, schritt, k) {
 
 // Zwei flache Folien vor der Impulsfolge: blau = normale Welle, violett = umgedreht, grün = Ergebnis
 function wellchen(g, x1, x2, y, a, f, ph, lam, uhr, strich) { g.beginPath(); for (let x = x1; x <= x2; x += 1.5) g.lineTo(x, y - a * sin((x - x1) / lam * 2 * PI - uhr * 3 + (typeof ph === 'function' ? ph(x) : ph))); g.save(); g.strokeStyle = f; if (strich) { g.setLineDash([4, 6]); g.globalAlpha = .55; g.lineWidth = 2; } else { g.save(); g.lineWidth = 8; g.globalAlpha = .18; g.stroke(); g.restore(); g.lineWidth = 3; } g.stroke(); g.restore(); }
+// Zwischen erstem und zweitem Impuls: Wozu verschränken? Ein Impuls auf ein Atom allein fragt nur dieses Atom, er dreht immer zwei der vier Wellen um. Beide nacheinander drehen die gesuchte zweimal, übrig bleiben zwei falsche. Erst gekoppelt trifft es genau eine.
+const lage = (t, m) => t & m ? 'ist angeregt' : 'ruht';
+export const EINZELN = { knopf: 'Nur eine umdrehen', dauer: 7, text: t => `Ein Impuls auf ein Atom allein trifft immer zwei Wellen. Nur ${NAMEN[t]} heißt: Atom 1 ${lage(t, 2)} und Atom 2 ${lage(t, 1)}. Dafür müssen sie einander spüren.` };
+export const versuche = t => [[2], [1], [2, 1], null].map(m => [0, 1, 2, 3].map(i => m ? m.filter(b => (i & b) === (t & b)).length : +(i === t)));      // wie oft jede Welle umgedreht wird
+export function einzeln(g, w, h, t, zeit, uhr) {
+  const b = min(w - 20, 560), x0 = (w - b) / 2, hh = min(h - 8, 430), y0 = (h - hh) / 2, kopf = 84, rh = (hh - kopf - 4) / 4, lb = min(108, b * .3), rb = 42, sw = (b - lb - rb) / 4, X = i => x0 + lb + (i + .5) * sw, k = zeit / (EINZELN.dauer - .4) * 4.4; g.lineJoin = g.lineCap = 'round';
+  feld(g, x0, y0, b, hh); schrift(g, `Wie dreht man nur ${NAMEN[t]} um?`, x0 + 14, y0 + 17, 18, GELB, 700, 'left'); g.strokeStyle = GUT; g.fillStyle = 'rgba(127,240,168,.07)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(X(t) - sw / 2 + 1, y0 + 33, sw - 2, hh - 38, 8); g.fill(); g.stroke();
+  for (let i = 0; i < 4; i++) { schrift(g, NAMEN[i], X(i), y0 + 48, 21, i === t ? GUT : INK, 700); atom(g, X(i) - 9, y0 + 69, 6.5, i >> 1); atom(g, X(i) + 9, y0 + 69, 6.5, i & 1); }
+  const wort = m => t & m ? 'wo angeregt' : 'wo in Ruhe', L = [['Atom 1 allein', wort(2)], ['Atom 2 allein', wort(1)], ['erst 1, dann 2', 'beide einzeln'], ['verschränkt', 'beide zugleich']];
+  versuche(t).forEach((z, n) => {
+    const y = y0 + kopf + (n + .5) * rh, u = min(1, max(0, k - n)), da = min(1, max(0, (u - .3) / .25)), gut = n === 3, zahl = z.filter(q => q % 2).length; g.strokeStyle = '#2b4174'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, y - rh / 2); g.lineTo(x0 + b - 10, y - rh / 2); g.stroke(); if (!u) return;
+    g.save(); g.globalAlpha = min(1, u * 5); schrift(g, L[n][0], x0 + 12, y - 9, min(17, lb * .165), gut ? VIOLETT : INK, 700, 'left'); schrift(g, L[n][1], x0 + 12, y + 10, 14, LEISE, 600, 'left');
+    const a = min(rh * .26, 16), l = sw * .7, welle = (i, c) => wellchen(g, X(i) - l / 2, X(i) + l / 2, y, a * c, c < 0 ? VIOLETT : BLAU, 0, l / 2, uhr);
+    for (let i = 0; i < 4; i++) { welle(i, cos(PI * z[i] * da)); if (z[i] === 2 && da) { g.save(); g.globalAlpha = da; schrift(g, '2-mal', X(i), y + a + 9, 13, GELB, 600); g.restore(); } }
+    g.globalAlpha = min(1, max(0, (u - .6) / .2)); schrift(g, zahl + ' ' + (gut ? '✓' : '✗'), x0 + b - rb / 2 - 3, y, 20, gut ? GUT : ROT, 700); g.restore();
+  });
+}
 // Zustand als Binärzahl gleich Dezimalzahl, mit tiefgestellter Basis: 10₂ = 2₁₀
 function gleichung(g, n, x, y) { for (const [t, tief] of [[NAMEN[n]], ['2', 1], [' = '], ['' + n], ['10', 1]]) { schrift(g, t, x, y + (tief ? 7 : 0), tief ? 13 : 20, tief ? LEISE : INK, 700, 'left'); x += g.measureText(t).width + (tief ? 0 : 1); } }
 export function vorbild(g, w, h, i, t, zeit, uhr) {
