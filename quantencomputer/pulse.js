@@ -18,7 +18,7 @@ export function folge(t) {
     { art: 'halb', w: PI / 2, dauer: 7, name: 'Anregungsimpuls', knopf: 'Noch ein Anregungsimpuls', text: 'Wie beim einzelnen Atom: Jede Welle teilt sich, Hälften treffen sich, löschen sich aus oder verstärken sich. Am Ende sind alle vier wieder gleich stark.' },
     { art: 'koppel', ziel: 3, name: 'Verschränkungsimpuls', knopf: 'Verschränkungsimpuls', text: 'Diesmal dreht er die Welle 11 um. Ohne ihn würde der nächste Impuls den vorigen nur rückgängig machen.' },
     { art: 'halb', w: -PI / 2, dauer: 7, name: 'Anregungsimpuls', knopf: 'Letzter Anregungsimpuls', text: `Er läuft rückwärts, jetzt dreht der Weg von 0 nach 1 um. Die falschen Wellen löschen sich aus, übrig bleibt nur ${n}.` },
-    { art: 'mess', name: 'Messimpuls', knopf: 'Messen', text: `Gemessen: ${n}. Sechs Impulse, und der richtige Code steht da.` }];
+    { art: 'mess', name: 'Messimpuls', knopf: 'Messen', text: `Gemessen: ${n}<sub>2</sub>, das ist die ${t}. Sechs Impulse, und die Lösung steht da.` }];
 }
 export const dauer = s => s.dauer || { koppel: 3, mess: 1.6 }[s.art];            // Sekunden, die ein Puls im Bild läuft
 // Zustand nach n Schritten, der letzte davon erst zum Anteil k gelaufen
@@ -46,7 +46,7 @@ export const VOR = [
   { knopf: 'Anregungsimpuls', s: 0, text: 'Zuerst ein Atom allein. Es hat zwei Wellen, eine für 0 und eine für 1. Am Anfang gibt es nur die Welle 0.' },
   { knopf: 'Noch ein Anregungsimpuls', s: 1, dauer: 2.5, text: 'Der Anregungsimpuls wirkt wie der Strahlteiler im Interferometer: Eine Hälfte der Welle bleibt bei 0, die andere geht zu 1.' },
   { knopf: 'Und bei zwei Atomen?', s: 2, dauer: 2.5, text: 'Der zweite teilt beide Wellen. Der Weg von 1 nach 0 dreht um, wie bei der Spiegelung am dichteren Stoff. Oben löscht es sich aus, unten verstärkt es sich.' },
-  { knopf: 'Wer sagt, welche Welle?', bild: 'koppeln', dauer: 3.1, text: 'Der Verschränkungsimpuls ist ein Magnetpuls. Angeregte Atome stören dabei einander. Dazu braucht es zwei, also trifft es nur 11: Diese Welle wird umgedreht.' },
+  { knopf: 'Und unsere Aufgabe?', bild: 'koppeln', dauer: 3.1, text: 'Der Verschränkungsimpuls ist ein Magnetpuls. Angeregte Atome stören dabei einander. Dazu braucht es zwei, also trifft es nur 11: Diese Welle wird umgedreht.' },
   { knopf: 'Rechnen lassen', bild: 'gegeben', text: 'Das hat man schon: Die Zahlen 0 bis 3 stecken durch die Überlagerung alle als Wellen im System. Dazu kommt eine Bedingung.' },
   { knopf: 'Jetzt schon messen?', bild: 'aufgabe', dauer: 5, text: t => `Eingegeben wird nur die Aufgabe, nicht die Lösung. Dieselbe Rechnung läuft in allen vier Wellen. Wo ${t * t} herauskommt, dreht die Welle um.` },
   { knopf: 'Was hilft das Umdrehen?', bild: 'messen', dauer: 7, text: 'Die Lösung steckt schon in den Wellen. Aber alle sind gleich hoch, darum kommt bei jedem Versuch eine zufällige Zahl heraus.' },
@@ -156,7 +156,7 @@ export function vorbild(g, w, h, i, t, zeit, uhr) {
     strich(ya); links('Bedingung:', ya + 25, GUT); g.fillStyle = '#1b2d5c'; g.strokeStyle = GUT; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x0 + b - 152, ya + 8, 138, 34, 8); g.fill(); g.stroke(); schrift(g, `Zahl · Zahl = ${t * t}`, x0 + b - 83, ya + 26, 20, INK, 700);
     strich(ya + 50); links('Gesucht:', ya + 74, GELB); schrift(g, 'Welche der vier erfüllt sie?', x0 + b - 14, ya + 74, 19, INK, 700, 'right'); strich(y0 + hh - 25); schrift(g, 'kleine 2: Binärsystem,  kleine 10: Dezimalsystem', x0 + b / 2, y0 + hh - 12, 15, LEISE, 600);
   } else if (V.bild === 'aufgabe' || V.bild === 'messen' || V.bild === 'loesen') {
-    // Die Codes stehen für die Zahlen 0 bis 3. aufgabe: Alle vier Wellen laufen durch dieselbe Rechnung, nur wo das Gesuchte herauskommt, dreht die Welle um. messen: acht zu frühe Messungen, jede ausgelost. loesen: Interferenz.
+    // Die vier Zustände stehen für die Zahlen 0 bis 3. aufgabe: Alle vier Wellen laufen durch dieselbe Rechnung, nur wo das Gesuchte herauskommt, dreht die Welle um. messen: acht zu frühe Messungen, jede ausgelost. loesen: Interferenz.
     const q = V.bild, k = min(1, zeit / (V.dauer - .3)), auf = q === 'aufgabe', mb = 76, xa = x0 + 82, xe = x0 + b - (auf ? 50 : 60), xm = auf ? xa + (xe - xa) * .5 : xa + (xe - xa) * .42, um = auf ? [xm - mb / 2, xm + mb / 2] : [xm - 6, xm + 6], stufen = t => min(1, max(0, t));
     schrift(g, auf ? `Welche Zahl mal sich selbst ergibt ${t * t}?` : q === 'messen' ? 'Achtmal zu früh gemessen' : 'Erst Interferenz, dann messen', x0 + 14, y0 + 17, min(18, b * .053), auf ? GELB : LEISE, 700, 'left');
     if (q === 'messen') schrift(g, '● = gemessen', x0 + b - 12, y0 + 17, 15, GELB, 600, 'right');
