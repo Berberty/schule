@@ -104,8 +104,7 @@ NEIN = {
     'physik-13-atom-lernpfad.html': 'gehört zur „Reise ins Atom“, bewusst nicht mehr verlinkt (seit 16.12.2026)',
     'muschelschloss-2.html': 'Runde 2, wird über Runde 1 erreicht (sonst drei fast gleiche Treffer)',
     'muschelschloss-3.html': 'Runde 3, wird über Runde 1 erreicht (sonst drei fast gleiche Treffer)',
-    'kinder-rennbob/index.html': 'nirgends verlinkte Projektseite ohne Bezug zum Lehrplan',
-    'kinder-rennbob/plan/index.html': 'nirgends verlinkter Bauplan zur Projektseite',
+    'kinder-rennbob/plan/index.html': 'Bauplan, wird über die Projektseite erreicht',
     'lambda-viertel-plaettchen.html': 'nirgends verlinkt; aufnehmen, sobald die Seite einen Link bekommt',
 }
 # Ausserdem fallen von selbst weg: Lehrkraft-Fassungen, Weiterleitungen und Seiten, auf die keine andere Seite verlinkt.
