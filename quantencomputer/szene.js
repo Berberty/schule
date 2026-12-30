@@ -5,8 +5,8 @@ import { start, pruefe, teile, mische } from './logik.js';
 const { sin, cos, min, max, abs, PI, floor, log, sign } = Math, G = PI / 180, V = (x, y, z) => new T.Vector3(x, y, z), glatt = k => k * k * (3 - 2 * k), stueck = (k, a, b) => glatt(min(1, max(0, (k - a) / (b - a))));
 let saat = 7; const zufall = () => (saat = (saat * 16807) % 2147483647) / 2147483647;      // immer dasselbe Bild
 const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const PLUS = new T.Color('#5cc8ff'), MINUS = new T.Color('#c58bff'), GUT = new T.Color('#7ff0a8'), ROT = new T.Color('#ff8d7a'), WEISS = new T.Color('#fff');
-const HALT = V(0, -3.55, .36), KLEIN = .15;                                      // Ort und Größe des Chips im Turm
+const PLUS = new T.Color('#5cc8ff'), MINUS = new T.Color('#c58bff'), GUT = new T.Color('#7ff0a8'), ROT = new T.Color('#ff8d7a'), WEISS = new T.Color('#fff'), FEUER = new T.Color('#ffdcae');
+const HALT = V(0, -2.2, .5), KLEIN = .15;                                      // Ort und Größe des Chips im Turm
 const BY = [2.62, .87, -.88, -2.63], BH = 1.6, BB = 6, HUB = .66, WL = -1.92, WR = 1.84;      // vier Zeilen: Höhe, Größe; HUB: Ausschlag bei Stärke 1; WL, WR: Wellen zwischen Name links und Chance rechts
 
 const kabel = (p, r, n) => new T.TubeGeometry(new T.CatmullRomCurve3(p.map(q => V(...q))), n, r, 6);      // sparsam, weil es Hunderte sind
@@ -19,6 +19,11 @@ function spiegelung(r, szene) {                                                 
   const s = new T.Scene(), k = (f, h, x, y, z, a, b, c) => { const m = new T.Mesh(kasten(a, b, c), new T.MeshBasicMaterial({ color: new T.Color(f).multiplyScalar(h), side: T.DoubleSide })); m.position.set(x, y, z); s.add(m); };
   k('#2b3444', .45, 0, 0, 0, 40, 26, 40); for (const x of [-11, 11]) k('#ffffff', 9, x, 2, 15, 2.4, 17, .4); k('#eef5ff', 5, 0, 12.6, 4, 16, .4, 5); k('#ffe9c8', 2.6, -5, -12.5, 6, 9, .4, 9); k('#cfe2ff', 2.2, 8, -12.5, -4, 7, .4, 9); for (const x of [-19, 19]) k('#86b4ff', 5, x, 1, -6, .4, 18, 3); k('#ffffff', 1.1, 0, 4, 19.5, 9, 3, .3);      // zwei hohe Lichtwände, Decke, Aufheller von unten, kühle Kanten
   const p = new T.PMREMGenerator(r), t = p.fromScene(s, .015, .1, 60).texture; szene.environment = t; p.dispose();
+}
+function warmesStudio(r) {                                                       // nur für den goldenen Turm: schwarzer Raum mit schmalen, warmen Lichtwänden, daher der Glanz
+  const s = new T.Scene(), k = (f, h, x, y, z, a, b, c) => { const m = new T.Mesh(kasten(a, b, c), new T.MeshBasicMaterial({ color: new T.Color(f).multiplyScalar(h), side: T.DoubleSide })); m.position.set(x, y, z); s.add(m); };
+  k('#6b3f14', .42, 0, 0, 0, 40, 26, 40); k('#fff0d0', 13, -10, 2, 13, 1.7, 17, .4); k('#ffe0ae', 10, 11, 1, 11, 1.2, 17, .4); k('#fff2d8', 7, 1, 11.5, 9, 13, .4, 2.4); k('#ffc678', 1.5, 0, -12.5, 5, 22, .4, 14); k('#ffe2b0', 6, -3, -12.4, 11, 7, .4, 1.4); for (const x of [-15, 15]) k('#ffb968', 6, x, 2, -12, 2.4, 18, .4); k('#ffd596', .9, 1, 2, 19.5, 11, 9, .3); k('#120802', 1, -5.4, 0, 18, 3, 24, .3); k('#120802', 1, 7.6, 0, 17, 3, 24, .3);
+  const p = new T.PMREMGenerator(r), t = p.fromScene(s, .012, .1, 60).texture; p.dispose(); return t;
 }
 const rang = (r, y) => { const g = r.map((a, i) => i).filter(i => r[i] * r[y] > 0); return g.indexOf(y) - (g.length - 1) / 2; };      // gleich schwingende Teile liegen knapp nebeneinander, damit man sie zählen kann
 const std = o => new T.MeshStandardMaterial(o), leucht = f => new T.MeshBasicMaterial({ color: f, toneMapped: false });
@@ -67,14 +72,14 @@ export class Szene {
   constructor(cv) {
     const r = this.r = zeichner(cv); this.s = new T.Scene(); this.k = new T.PerspectiveCamera(30, 1, .05, 300); this.dreh = { a: 0, b: 0 }; this.zeit = this.bilder = 0; this.dichte = 2; this.st = stoffe(); this.m = bauer(this.s); r.shadowMap.autoUpdate = false;
     spiegelung(r, this.s); this.s.environmentIntensity = .95; this.s.background = tex(256, 256, (g, w) => { const v = g.createRadialGradient(w * .5, w * .42, 0, w * .5, w * .42, w * .72); v.addColorStop(0, '#22375c'); v.addColorStop(.5, '#101c35'); v.addColorStop(1, '#060a15'); g.fillStyle = v; g.fillRect(0, 0, w, w); });
-    const l = new T.SpotLight('#f3f8ff', 1300, 60, 26 * G, .7, 2); l.position.set(10, 14, 14); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.camera.near = 6; l.shadow.camera.far = 45; l.shadow.bias = -.0006; l.shadow.normalBias = .03; const b = new T.DirectionalLight('#7fb0ff', 1.1); b.position.set(-8, 7, -9); this.s.add(l, l.target, b, new T.HemisphereLight('#b9d0f5', '#1c2636', .5));
-    cv.addEventListener('webglcontextlost', () => { cv.style.visibility = 'hidden'; }); cv.addEventListener('webglcontextrestored', () => { spiegelung(r, this.s); cv.style.visibility = ''; });
+    const l = new T.SpotLight('#f3f8ff', 1300, 60, 26 * G, .7, 2); l.position.set(10, 14, 14); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.camera.near = 6; l.shadow.camera.far = 45; l.shadow.bias = -.0006; l.shadow.normalBias = .03; const b = new T.DirectionalLight('#7fb0ff', 1.1); b.position.set(-8, 7, -9); this.s.add(l, l.target, b, this.himmel = new T.HemisphereLight('#b9d0f5', '#1c2636', .5)); this.strahler = l; this.kante = b;
+    cv.addEventListener('webglcontextlost', () => { cv.style.visibility = 'hidden'; }); cv.addEventListener('webglcontextrestored', () => { spiegelung(r, this.s); const w = warmesStudio(r); for (const q of this.turmstoffe) q.envMap = w; cv.style.visibility = ''; });
     this.g = {}; for (const n of ['turm', 'chip', 'wellen']) { this.g[n] = new T.Group(); this.s.add(this.g[n]); this['baue_' + n](this.g[n]); }
     // Blicke: m Mitte, b und h Ausschnitt, a und n Blick von der Seite und von oben
-    this.B = { turm: { m: V(.2, .15, 0), b: 6.0, h: 9.9, a: -.36, n: -.13 }, turmNah: { m: HALT.clone(), b: 7 * KLEIN, h: 7 * KLEIN, a: 0, n: 0 }, chip: { m: V(0, .1, 0), b: 9.6, h: 9.2, a: -.34, n: -.42 }, chipNah: { m: V(QB[0][0], QB[0][1], .1), b: .7, h: .7, a: 0, n: 0 }, wellenWeit: { m: V(0, 0, 0), b: 26, h: 26, a: 0, n: 0 }, wellen: { m: V(0, 0, 0), b: 6.2, h: 7.2, a: -.1, n: .06 } };
+    this.B = { turm: { m: V(.1, .72, 0), b: 6.0, h: 8.2, a: -.12, n: -.07 }, turmNah: { m: HALT.clone(), b: 7 * KLEIN, h: 7 * KLEIN, a: 0, n: 0 }, chip: { m: V(0, .1, 0), b: 9.6, h: 9.2, a: -.34, n: -.42 }, chipNah: { m: V(QB[0][0], QB[0][1], .1), b: .7, h: .7, a: 0, n: 0 }, wellenWeit: { m: V(0, 0, 0), b: 26, h: 26, a: 0, n: 0 }, wellen: { m: V(0, 0, 0), b: 6.2, h: 7.2, a: -.1, n: .06 } };
     this.setzeStufe('turm'); this.blick = { ...this.B.turm }; this.fahrt = null;
   }
-  setzeStufe(n) { this.wo = n; for (const k in this.g) this.g[k].visible = k === n; }
+  setzeStufe(n) { this.wo = n; this.s.backgroundIntensity = n === 'turm' ? .07 : 1; for (const k in this.g) this.g[k].visible = k === n; }
   still(e) { e.castShadow = e.receiveShadow = false; return e; }
   viele(geo, mat, orte, o) { const e = new T.InstancedMesh(geo, mat, orte.length), M = new T.Matrix4(), q = new T.Quaternion(), hoch = V(0, 1, 0); orte.forEach(([x, y, z, d = 0, s = 1], i) => e.setMatrixAt(i, M.compose(V(x, y, z), q.setFromAxisAngle(hoch, d), V(1, s, 1)))); e.castShadow = e.receiveShadow = true; o.add(e); return e; }
   // ---------- Chip mit zwei Quantenbits in goldener Fassung. Steht im Turm klein und als eigene Stufe groß ----------
@@ -88,26 +93,53 @@ export class Szene {
   baue_chip(o) {
     this.chipteil(o, true); this.puls = QB.map(([x]) => this.still(this.m(new T.SphereGeometry(.045, 14, 10), leucht('#c9f0ff'), x, -3, .07, o)));      // Steuerpulse laufen zu den Quantenbits
   }
-  // ---------- Kühlturm: sechs Platten, nach unten immer kleiner und kälter, dazwischen Stäbe, Leitungen, Kühlung ----------
+  // ---------- Goldener Kühlturm: vier Scheiben, dazwischen Säulen und Kabel mit Schlaufen, darunter Kassetten mit Wendeln, ganz unten der Chip. Dieselbe Bauart wie im Bild der Startseite (bild/turm.py) ----------
   baue_turm(o) {
-    const { st, m } = this, P = this.P = [[4.15, 2.35], [2.8, 2.08], [1.45, 1.86], [.2, 1.66], [-.95, 1.5], [-2.05, 1.36]], ring = (n, r, y) => [...Array(n)].map((_, j) => [cos((j + .5) / n * 2 * PI) * r, y, sin((j + .5) / n * 2 * PI) * r]);      // Höhe, Radius
-    P.forEach(([y, r], i) => {
-      m(dreher([[0, 0], [r - .05, 0], [r - .015, .012], [r, .045], [r, .075], [r - .02, .082], [r - .02, .098], [r, .105], [r, .135], [r - .015, .168], [r - .05, .18], [0, .18]], 128), i ? st.gold : st.stahl, 0, y, 0, o);
-      for (const [n, q] of [[36, r - .12], [30, r * .72], [18, r * .45]]) { this.viele(new T.CylinderGeometry(.036, .036, .03, 6), st.stahl, ring(n, q, y + .19), o); this.viele(new T.CylinderGeometry(.03, .03, .01, 16), st.loch, ring(n, q, y - .002), o); }
+    const { m } = this, W = warmesStudio(this.r), S = 1.15, H0 = .35, warm = (c, r, x = {}) => std({ color: c, metalness: 1, roughness: r, envMap: W, envMapIntensity: 1, ...x }), D = 2 * PI;
+    const gold = warm('#ffcd74', .19), blank = warm('#ffd27c', .1), matt = warm('#edbb66', .34), rot = warm('#f7b468', .22), hell = warm('#ffe9c0', .16), kab = warm('#ffdc9c', .18), glut = warm('#e0a04a', .4, { emissive: '#8a4a08', emissiveIntensity: .5 }), loch = std({ color: '#1c0e04', roughness: .8 }); this.turmstoffe = [gold, blank, matt, rot, hell, kab, glut];
+    const pol = (r, a, y) => [cos(a) * r, y, -sin(a) * r], EB = [[3.27, 2.34], [2.13, 2.16], [1.05, 1.99], [0, 1.84]].map(([y, r]) => [H0 + y * S, r * S]), DI = .1;
+    // je Sorte alle Orte sammeln, dann als eine Gruppe zeichnen. Ort: x, y, z, Drehung um die Hochachse, Streckung in der Höhe
+    const sam = new Map(), setz = (geo, mat, ort) => { const k = geo.uuid + mat.uuid; if (!sam.has(k)) sam.set(k, [geo, mat, []]); sam.get(k)[2].push(ort); };
+    const stift = new T.CylinderGeometry(.026, .026, .028, 6), bohr = new T.CylinderGeometry(.032, .032, .006, 12), buchse = dreher([[0, 0], [.03, 0], [.03, .045], [.022, .05], [.022, .085], [0, .09]], 6), stab = new T.CylinderGeometry(1, 1, 1, 6, 1, true), ring = new T.TorusGeometry(.128, .0135, 6, 26).rotateY(PI / 2);
+    EB.forEach(([y, r], i) => {
+      m(dreher([[0, 0], [r - .03, 0], [r - .01, .01], [r, .026], [r, .038], [r - .018, .042], [r - .018, .058], [r, .062], [r, DI - .026], [r - .01, DI - .01], [r - .03, DI], [0, DI]], 160), gold, 0, y, 0, o);
+      for (const [q, n] of [[r - .085, 84], [r * .7, 54]]) for (let j = 0; j < n; j++) { const a = j / n * D, g = j % 3; for (const h of g ? [DI + .014, -.014] : [DI + .001, -.001]) setz(g ? stift : bohr, g ? blank : loch, pol(q, a, y + h)); }
     });
-    for (let i = 0; i < 5; i++) {
-      const [y0] = P[i], [y1, r1] = P[i + 1], h = y0 - y1 - .18, my = (y0 + y1 + .18) / 2, r = r1 - .26, st6 = [...Array(6)].map((_, j) => [cos(j * PI / 3 + .3) * r, my, sin(j * PI / 3 + .3) * r]);
-      this.viele(new T.CylinderGeometry(.04, .04, h, 20), st.stahl, st6, o); for (const s of [-1, 1]) this.viele(dreher([[0, -.05], [.085, -.05], [.095, -.04], [.095, .04], [.085, .05], [0, .05]], 6), st.goldmatt, st6.map(([x, , z]) => [x, my + s * (h / 2 - .05), z]), o);
-      // Leitungen zum Chip: dünne Kabel in geordneten Reihen, jedes mit einer Schleife, damit es beim Abkühlen nicht reißt. Auf jeder Platte sitzt ein Dämpfer.
-      const l = h / 2, zug = kabel([[0, l, 0], [0, l * .62, 0], [0, l * .42, .03], [0, l * .2, .12], [0, 0, .155], [0, -l * .2, .12], [0, -l * .42, .03], [0, -l * .62, 0], [0, -l, 0]], .0125, 26), orte = []; for (const [z, d] of [[.62, 0], [.46, 0], [-.46, PI], [-.62, PI]]) { const b = Math.sqrt(1 - z * z) * r1 * .8, n = 22; for (let j = 0; j < n; j++) { const x = (j / (n - 1) * 2 - 1) * b; if (st6.some(q => Math.hypot(q[0] - x, q[2] - z * r1) < .13)) continue; orte.push([x, my, z * r1, d]); } }
-      this.viele(zug, i < 3 ? st.stahl : st.kupfer, orte, o); const f = (y, g, s) => this.viele(g, s, orte.map(([x, , z]) => [x, y, z]), o); f(y1 + .27, new T.CylinderGeometry(.03, .03, .13, 12), st.stahl); f(y1 + .21, new T.CylinderGeometry(.038, .038, .045, 6), st.gold); f(y1 + .345, new T.CylinderGeometry(.036, .036, .04, 6), st.gold); f(y0 - .035, new T.CylinderGeometry(.034, .034, .07, 6), st.gold);
+    const F = 9, draht = { dick: new T.CylinderGeometry(.019, .019, 1, 6, 1, true), duenn: new T.CylinderGeometry(.0135, .0135, 1, 5, 1, true) };
+    for (let s = 0; s < 3; s++) {
+      const ob = EB[s][0], [yu, r] = EB[s + 1], un = yu + DI, h = ob - un, mi = (ob + un) / 2, saeule = dreher([[0, 0], [.11, 0], [.115, .01], [.115, .08], [.08, .1], [.062, .115], [.062, h - .115], [.08, h - .1], [.115, h - .08], [.115, h - .01], [.11, h], [0, h]], 28);
+      for (let i = 0; i < F; i++) {
+        setz(saeule, gold, pol(r - .17, (i + .5) / F * D + .12, un)); const a = i / F * D + .12, tx = -sin(a), tz = -cos(a);
+        for (let k = 0; k < 3; k++) {
+          const q = r - .23 - .22 * k, n = 7 - k, br = 2 * q * sin(PI / F) - .48 - .06 * k, [x0, , z0] = pol(q, a, 0); setz(this.leisten?.[k] || ((this.leisten ||= [])[k] = kasten(.055, .04, br + .1)), k % 2 ? rot : matt, [x0, un + h * (k ? .66 : .88), z0, a]);
+          for (let j = 0; j < n; j++) {
+            const e = br * (j / (n - 1) - .5), x = x0 + tx * e, z = z0 + tz * e; setz(buchse, blank, [x, un, z, a]); setz(buchse, blank, [x, ob - .09, z, a]); setz(k === 1 || j % 4 === 0 ? draht.duenn : draht.dick, k === 2 ? rot : k || j % 4 === 0 ? hell : kab, [x, mi, z, 0, h]);
+            if (k < 2 && (j + k + i) % 5 < 3) { const d = j < n / 2 ? .128 : -.128, y = un + h * (.44 + [-.17, .17, 0][j % 3]) + (zufall() - .5) * .07; setz(ring, k ? hell : kab, [x + tx * d + cos(a) * .02, y, z + tz * d - sin(a) * .02, a]); }      // Schlaufe, damit das Kabel beim Abkühlen nicht reißt
+          }
+        }
+      }
+      // Mitte: Behälter und Wärmetauscher, dahinter ein Schein von Glut
+      const p = [[0, 0]]; for (let i = 0; i < 12; i++) p.push([.4, i * .034], [.49, i * .034 + .005], [.49, i * .034 + .021], [.4, i * .034 + .026]); p.push([0, .42]);
+      m(dreher([[0, 0], [.5, 0], [.53, .03], [.53, h * .42 - .03], [.5, h * .42], [0, h * .42]], 56), blank, 0, un + h * .04, 0, o); m(dreher(p, 56), gold, 0, un + h * .5, 0, o); m(new T.CylinderGeometry(.23, .23, h * .2, 40), rot, 0, un + h * .9, 0, o);
+      for (let i = 0; i < 7; i++) m(new T.CylinderGeometry(.052, .052, h, 18), glut, ...pol(.78, i / 7 * D, mi), o);
     }
-    const dose = (r, h) => dreher([[0, 0], [r - .04, 0], [r, .04], [r, h - .04], [r - .04, h], [0, h]], 64); for (const [x, r] of [[-.62, .27], [.62, .22]]) { m(dose(r, 1.17), st.stahl, x, 2.98, 0, o); m(dose(r * .78, 1.17), st.stahl, x, 1.63, 0, o); for (const y of [2.98, 4.03, 1.63, 2.68]) m(dose(r * 1.25, .11), st.gold, x, y, 0, o); }      // Kaltkopf
-    m(dose(.56, .6), st.gold, 0, .45, 0, o); m(dose(.6, .07), st.stahl, 0, .72, 0, o); { const p = []; for (let i = 0; i <= 300; i++) { const w = i / 300 * 11 * 2 * PI; p.push([cos(w) * .44, .1 - i / 300 * .8, sin(w) * .44]); } m(leitung(p, .027, 900), st.kupfer, 0, 0, 0, o); }      // Verdampfer, Wärmetauscher
-    m(dose(.48, .5), st.gold, 0, -1.87, 0, o); m(dose(.52, .06), st.stahl, 0, -1.42, 0, o);
-    for (const x of [-.8, .8]) m(tafel(.14, 2.5, .14, .04), st.gold, x, -3.3, -.02, o); for (const y of [-2.18, -2.72]) m(tafel(1.74, .12, .1, .04), st.gold, 0, y, -.0, o); for (let i = 0; i < 12; i++) { const x = (i - 5.5) * .108; m(leitung([[x, -2.05, .5], [x, -2.3, .52], [x, -2.62, .42], [x, -2.9, .345]], .014, 30), st.kupfer, 0, 0, 0, o); m(new T.CylinderGeometry(.03, .03, .09, 6), st.gold, x, -2.9, .345, o); m(new T.CylinderGeometry(.032, .032, .1, 6), st.gold, x, -2.1, .5, o); }
-    const c = new T.Group(); c.position.copy(HALT); c.scale.setScalar(KLEIN); o.add(c); this.chipteil(c, false); m(tafel(1.62, 1.5, .1, .08, .02), st.gold, 0, -3.55, .14, o);
-    const oben = this.oben = new T.Group(); o.add(oben); m(new T.CylinderGeometry(.34, .34, 6, 48), st.stahl, 0, 7.3, 0, oben); m(new T.CylinderGeometry(.62, .62, .16, 64), st.schwarz, 0, 4.4, 0, o); for (const [x, z] of [[1.3, .5], [-1.3, .5]]) { m(leitung([[x, 4.3, z], [x, 5.4, z], [x * 1.1, 7, z - .4], [x * 1.5, 10, z - 1]], .13, 40), st.graphit, 0, 0, 0, oben); m(dose(.22, .16), st.gold, x, 4.33, z, o); }      // Aufhängung und Zuleitungen
+    // Kassetten: sieben im Kreis, vorn eine Lücke für den Zylinder mit dem Chip
+    const N7 = 7, HB = 1, yb = EB[3][0], fach = new T.BoxGeometry(.345, .121, .575), fuge = new T.BoxGeometry(.31, .024, .54), knopf = new T.CylinderGeometry(.025, .025, .03, 6).rotateZ(PI / 2), wend = (t, R, r) => { const p = []; for (let i = 0; i <= t * 12; i++) { const w = i / 12 * D; p.push([cos(w) * R, -i / (t * 12) * (HB - .16), sin(w) * R]); } return new T.TubeGeometry(new T.CatmullRomCurve3(p.map(q => V(...q))), t * 14, r, 5); }, w1 = wend(11, .071, .0135), w2 = wend(13, .071, .018);
+    for (let i = 0; i < N7; i++) {
+      const a = (i + .5) / N7 * D - PI / 2, c = cos(a), s = sin(a), r = 1.55, ort = (dr, dt, y) => [c * (r + dr) - s * dt, yb + y, -s * (r + dr) - c * dt, a];
+      for (let k = 0; k < 7; k++) { const y = -.15 - k * .129; setz(fach, gold, ort(0, 0, y)); setz(fuge, loch, ort(0, 0, y - .064)); for (let j = 0; j < 5; j++) if ((k + j) % 2 < 1) setz(knopf, blank, ort(.18, .115 * (j - 2), y)); }
+      setz(this.halter ||= kasten(.23, .1, .345), matt, ort(0, 0, -.045)); for (const sd of [-1, 1]) for (const v of [0, 1]) { setz(v ? w2 : w1, v ? kab : hell, ort(.08 - .19 * v, sd * .4, -.1)); setz(draht.duenn, hell, [...ort(.08 - .19 * v + .071, sd * .4, -.05), .1]); }
+      for (let j = 0; j < 6; j++) { const A = ort(.24, -.23 + .058 * j, 0), B = ort(.38, -.23 + .058 * j, (-.28 - .12 * j) * .9), C = ort(.33, .1 - .0115 * j, -.39 - .12 * j), E = ort(.18, .26 - .0115 * j, -.39 - .12 * j), g = new T.TubeGeometry(new T.CubicBezierCurve3(...[A, B, C, E].map(q => V(q[0], q[1], q[2]))), 18, .0125, 5); m(g, hell, 0, 0, 0, o); }
+    }
+    for (const [g, mat, orte] of sam.values()) this.viele(g, mat, orte, o); delete this.leisten;
+    // Zylinder in der Mitte, daran hängt der Chip in seinem Rahmen
+    const zy = 1.12; m(dreher([[0, 0], [.6, 0], [.64, .02], [.65, .06], [.65, .18], [.675, .19], [.675, .24], [.65, .25], [.65, zy - .06], [.65, zy], [0, zy]], 96), blank, 0, yb - zy, 0, o);
+    for (const x of [-.62, .62]) m(tafel(.1, 2.4, .1, .03), gold, x, HALT.y + .5, .1, o); m(tafel(1.5, .1, .09, .03), gold, 0, HALT.y + .84, .12, o);
+    for (let i = 0; i < 10; i++) { const x = (i - 4.5) * .115; m(leitung([[x * .8, yb - zy + .04, .3], [x * .85, yb - zy - .12, .42], [x, HALT.y + .85, .44], [x, HALT.y + .64, HALT.z - .01]], .014, 24), hell, 0, 0, 0, o); m(new T.CylinderGeometry(.028, .028, .09, 6), blank, x, HALT.y + .64, HALT.z - .01, o); }
+    const c = new T.Group(); c.position.copy(HALT); c.scale.setScalar(KLEIN); o.add(c); this.chipteil(c, false); m(tafel(1.5, 1.5, .1, .08, .02), gold, 0, HALT.y, HALT.z - .23, o);
+    // Aufhängung und Zuleitungen
+    const oben = this.oben = new T.Group(), yo = EB[0][0] + DI; o.add(oben); for (let i = 0; i < 6; i++) { const [x, , z] = pol(1.95, i / 6 * D + .3, 0); m(new T.CylinderGeometry(.086, .086, 9, 24), gold, x, yo + 4.5, z, oben); m(new T.CylinderGeometry(.17, .17, .1, 32), blank, x, yo + .05, z, oben); }
+    m(new T.CylinderGeometry(.58, .58, 9, 56), blank, 0, yo + 4.5, 0, oben); for (let i = 0; i < 10; i++) { const [x, , z] = pol(1.2, i / 10 * D, 0); m(new T.CylinderGeometry(.08, .08, 9, 20), i % 2 ? rot : blank, x, yo + 4.5, z, oben); }
   }
   // ---------- Wellen: vier Zeilen, eine je Antwort. 4 Wellen und die 16 Teile, in die sie sich beim Mischen aufspalten ----------
   baue_wellen(o) {
@@ -129,13 +161,14 @@ export class Szene {
   fahr(ziel, dauer) { const z = this.B[ziel]; if (!dauer) { this.blick = { ...z }; this.fahrt = null; } else this.fahrt = { von: { ...this.blick }, zu: z, t: 0, d: dauer }; }
   groesse(w, h, frei) { const d = min(this.dichte, devicePixelRatio || 1); if (w !== this.w || h !== this.h_ || d !== this.d) { this.d = d; this.r.setPixelRatio(d); this.r.setSize(w, h, false); } this.w = w; this.h_ = h; this.k.aspect = w / h; this.f = frei; }
   stell(Z, dt) {
+    { const t = this.wo === 'turm' ? 1 : 0, nah = t && this.fahrt && this.fahrt.zu === this.B.turmNah ? glatt(this.fahrt.t) : 0, w = t * (1 - nah); this.s.backgroundIntensity = 1 - .93 * w; this.strahler.color.set('#f3f8ff').lerp(FEUER, t); this.strahler.intensity = 1300 - 700 * w; this.kante.color.set('#7fb0ff').lerp(FEUER, t); this.himmel.intensity = .5 * (1 - w); }      // Turm: fast schwarzer Raum, warmes Licht. Zum Chip hin wird es wieder hell und blau
     this.zeit += dt; const z = this.zeit; if (this.fahrt) { const f = this.fahrt, k = glatt(f.t = min(1, f.t + dt / f.d)), l = (a, b) => a * (b / a) ** k, i = (a, b) => a + (b - a) * k, q = f.von.b / f.zu.b, km = abs(log(q)) < .3 ? k : (1 - q ** -k) / (1 - 1 / q); this.blick = { m: f.von.m.clone().lerp(f.zu.m, km), b: l(f.von.b, f.zu.b), h: l(f.von.h, f.zu.h), a: i(f.von.a, f.zu.a), n: i(f.von.n, f.zu.n) }; if (f.t >= 1) this.fahrt = null; }
     if (this.wo === 'wellen') return this.stellWellen(Z); this.qm.emissiveIntensity = .1 + .07 * sin(z * 2.2); if (this.wo === 'turm') { this.oben.visible = this.w > this.h_; } if (this.wo === 'chip') { const k = z * .4 % 1; this.puls.forEach(p => { p.position.y = -2.62 + min(1, k * 1.8) * 1.3; p.visible = k < .56; }); this.qm.emissiveIntensity = .1 + (k > .56 ? .5 * (1 - (k - .56) / .44) ** 2 : 0); }      // Steuerpulse treffen beide Quantenbits
   }
   setze() { const w = this.w, h = this.h_, b = this.blick, e = einpassen({ w, h, frei: this.f, mitte: b.m, breite: b.b, hoehe: b.h, a: this.dreh.a + b.a + (ruhig ? 0 : .03 * sin(this.zeit * .35)), b: min(1.5, max(-1.2, this.dreh.b + b.n)) }), k = this.k, d = e.ort.distanceTo(b.m); k.near = max(.004, d * .04); k.far = max(120, d * 4); k.position.copy(e.ort); k.lookAt(b.m); k.setViewOffset(w, h, -e.x, -e.y, w, h); k.updateProjectionMatrix(); k.updateMatrixWorld(); }
   ort(x, y, z) { return aufsBild(V(x, y, z), this.k, this.w, this.h_); }
   orte() {
-    const o = (x, y, z) => this.ort(x, y, z); if (this.wo === 'turm') return { Kühlschrank: o(2.35, 1.3, 1), Chip: o(-1.35, -3.55, .5) };
+    const o = (x, y, z) => this.ort(x, y, z); if (this.wo === 'turm') return { Kühlschrank: o(this.w > 900 ? 2.42 : 3.05, -.4, 1), Chip: o(-1.4, -2.2, .5) };
     if (this.wo === 'chip') return Object.fromEntries(QB.map(([x], i) => [`Quantenbit ${i + 1}`, o(x + sign(x) * .25, i ? -2.15 : -1.6, .1)])); return {};
   }
   zeilenOrt(i) { return [this.ort((WL - .12 - BB / 2) / 2, BY[i], -.45), this.ort((WR + .12 + BB / 2) / 2, BY[i], -.45), this.ort(0, BY[i], -.45)]; }
