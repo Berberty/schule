@@ -14,7 +14,7 @@ export function folge(t) {
   const n = NAMEN[t];
   return [
     { art: 'halb', w: PI / 2, dauer: 4.5, name: 'Anregungsimpuls', knopf: 'Anregungsimpuls', text: 'Er trifft beide Atome, hier nacheinander gezeichnet. Aus einer Welle werden vier. Alle vier Zustände bestehen gleichzeitig: Überlagerung.' },
-    { art: 'koppel', ziel: t, name: 'Verschränkungsimpuls', knopf: 'Verschränkungsimpuls', text: `Ein Magnetpuls lässt beide Atome einander spüren. Er ist auf die Aufgabe eingestellt und dreht nur die Welle ${n} um. Jetzt sind sie verschränkt.` },
+    { art: 'koppel', ziel: t, name: 'Verschränkungsimpuls', knopf: 'Verschränkungsimpuls', text: `Ein Magnetpuls lässt beide Atome einander spüren. Zum Nachrechnen hat dieser kleine Chip zu wenig Atome. Darum stellt ihn ein Mensch gleich auf ${n} ein.` },
     { art: 'halb', w: PI / 2, dauer: 7, name: 'Anregungsimpuls', knopf: 'Noch ein Anregungsimpuls', text: 'Wie beim einzelnen Atom: Jede Welle teilt sich, Hälften treffen sich, löschen sich aus oder verstärken sich. Am Ende sind alle vier wieder gleich stark.' },
     { art: 'koppel', ziel: 3, name: 'Verschränkungsimpuls', knopf: 'Verschränkungsimpuls', text: 'Diesmal dreht er die Welle 11 um. Ohne ihn würde der nächste Impuls den vorigen nur rückgängig machen.' },
     { art: 'halb', w: -PI / 2, dauer: 7, name: 'Anregungsimpuls', knopf: 'Letzter Anregungsimpuls', text: `Er läuft rückwärts, jetzt dreht der Weg von 0 nach 1 um. Die falschen Wellen löschen sich aus, übrig bleibt nur ${n}.` },
@@ -40,15 +40,24 @@ function weg(g, x1, y1, x2, y2, da, plus, um) {
 function wende(g, x, y) { g.fillStyle = GELB; g.beginPath(); g.arc(x, y, 7.5, 0, 7); g.fill(); g.fillStyle = '#101d3c'; for (const d of [-1, 1]) { g.beginPath(); g.moveTo(x - 3.4, y + d * 1.2); g.lineTo(x + 3.4, y + d * 1.2); g.lineTo(x, y + d * 5.6); g.fill(); } }
 // Davor: ein einziges Quantenbit als aufgeklapptes Interferometer. Zwei Wege (Welle 0 oben, Welle 1 unten), jeder Anregungsimpuls ist ein Strahlteiler: Er teilt jede Welle in zwei Hälften, nur der Weg von 1 nach 0 dreht um.
 // Schritt 0: nur Welle 0, 1: nach einem Impuls, 2: nach zweien.
+// Malnehmen einer Zahl aus zwei Bits (a vorn, b hinten) mit sich selbst: drei Regeln, jede kippt eine Stelle des Ergebnisses, wenn ihre Bedingung stimmt
+export const VIER = q => q.toString(2).padStart(4, '0');
+export const REGELN = [{ wort: 'hinten 1: Einer kippen', wenn: (a, b) => b, stelle: 0 }, { wort: 'vorn 1, hinten 0: Vierer kippen', wenn: (a, b) => a && !b, stelle: 2 }, { wort: 'vorn 1, hinten 1: Achter kippen', wenn: (a, b) => a && b, stelle: 3 }];
+export const quadrat = (n, bis = 3) => REGELN.slice(0, bis).reduce((q, r) => r.wenn(n >> 1, n & 1) ? q ^ 1 << r.stelle : q, 0);
 export const VOR = [
   { knopf: 'Und die Wellen?', bild: 'atome', text: 'Auf dem Chip sitzen zwei künstliche Atome. Jedes kann ruhen (0) oder angeregt sein (1). Das ergibt vier Zustände.' },
   { knopf: 'Wie entstehen vier Wellen?', bild: 'wellen', text: 'Jeder Zustand hat eine Welle. Je höher sie ist, desto eher misst man ihn. Am Anfang gibt es nur die Welle 00.' },
   { knopf: 'Anregungsimpuls', s: 0, text: 'Zuerst ein Atom allein. Es hat zwei Wellen, eine für 0 und eine für 1. Am Anfang gibt es nur die Welle 0.' },
   { knopf: 'Noch ein Anregungsimpuls', s: 1, dauer: 2.5, text: 'Der Anregungsimpuls wirkt wie der Strahlteiler im Interferometer: Eine Hälfte der Welle bleibt bei 0, die andere geht zu 1.' },
   { knopf: 'Und bei zwei Atomen?', s: 2, dauer: 2.5, text: 'Der zweite teilt beide Wellen. Der Weg von 1 nach 0 dreht um, wie bei der Spiegelung am dichteren Stoff. Oben löscht es sich aus, unten verstärkt es sich.' },
-  { knopf: 'Und unsere Aufgabe?', bild: 'koppeln', dauer: 3.1, text: 'Der Verschränkungsimpuls ist ein Magnetpuls. Angeregte Atome stören dabei einander. Dazu braucht es zwei, also trifft es nur 11: Diese Welle wird umgedreht.' },
+  { knopf: 'Wie geht das Umdrehen?', bild: 'koppeln', dauer: 3.1, text: 'Der Verschränkungsimpuls ist ein Magnetpuls. Angeregte Atome stören dabei einander. Dazu braucht es zwei, also trifft es nur 11: Diese Welle wird umgedreht.' },
+  { knopf: 'Und unsere Aufgabe?', bild: 'takt', dauer: 7, text: 'Solange der Magnetpuls an ist, schwingt die Welle 11 etwas langsamer. Man schaltet ihn ab, wenn sie genau eine halbe Schwingung nachhinkt. Aus ½ ist −½ geworden.' },
   { knopf: 'Rechnen lassen', bild: 'gegeben', text: 'Das hat man schon: Die Zahlen 0 bis 3 stecken durch die Überlagerung alle als Wellen im System. Dazu kommt eine Bedingung.' },
-  { knopf: 'Jetzt schon messen?', bild: 'aufgabe', dauer: 5, text: t => `Eingegeben wird nur die Aufgabe, nicht die Lösung. Dieselbe Rechnung läuft in allen vier Wellen. Wo ${t * t} herauskommt, dreht die Welle um.` },
+  { knopf: 'Woher weiß er, welche?', bild: 'aufgabe', dauer: 5, text: t => `Eingegeben wird nur die Aufgabe, nicht die Lösung. Dieselbe Rechnung läuft in allen vier Wellen. Wo ${t * t} herauskommt, dreht die Welle um.` },
+  { knopf: 'Damit malnehmen', bild: 'baustein', dauer: 7, text: 'Ein Atom kippt nur bei genau passender Frequenz. Ist der Nachbar A angeregt, verschiebt sie sich. So wirkt ein Impuls auf B nur, wenn A angeregt ist.' },
+  { knopf: 'Jetzt die Aufgabe', bild: 'malnehmen', dauer: 11, text: 'Vier weitere Atome nehmen das Ergebnis auf. Drei Regeln mit Bedingung genügen zum Malnehmen. Sie sind immer gleich, egal wie die Aufgabe lautet.' },
+  { knopf: 'Jetzt schon messen?', bild: 'marke', dauer: 5.5, text: t => `Erst jetzt kommt die Aufgabe dazu: Drehe um, wo ${VIER(t * t)} steht, das ist die ${t * t}. Welche Zahl dazu gehört, hat niemand eingegeben. Das ergibt sich beim Rechnen.` },
+  { knopf: 'Trotzdem messen', bild: 'hoehe', dauer: 5, text: 'Beim Messen zählt nur die Höhe mal sich selbst. Dabei verschwindet das Minus, −½ mal −½ ist auch ¼. Die Lösung ist markiert, aber nicht zu sehen.' },
   { knopf: 'Was hilft das Umdrehen?', bild: 'messen', dauer: 7, text: 'Die Lösung steckt schon in den Wellen. Aber alle sind gleich hoch, darum kommt bei jedem Versuch eine zufällige Zahl heraus.' },
   { knopf: 'Und bei allen vieren?', bild: 'vergleich', text: 'Allein merkt man das Umdrehen nicht, die Welle ist gleich hoch. Erst wenn Wellen zusammentreffen, zählt es.' },
   { knopf: 'Und der ganze Plan?', bild: 'loesen', dauer: 4.5, text: t => `Interferenz macht die Lösung lesbar: Die drei falschen Wellen löschen sich aus, die ${t} wird groß. Erst jetzt lohnt sich das Messen.` },
@@ -143,13 +152,46 @@ export function einzeln(g, w, h, t, zeit, uhr) {
 function gleichung(g, n, x, y) { for (const [t, tief] of [[NAMEN[n]], ['2', 1], [' = '], ['' + n], ['10', 1]]) { schrift(g, t, x, y + (tief ? 7 : 0), tief ? 13 : 20, tief ? LEISE : INK, 700, 'left'); x += g.measureText(t).width + (tief ? 0 : 1); } }
 export function vorbild(g, w, h, i, t, zeit, uhr) {
   const V = VOR[i]; if (!V.bild) return einbild(g, w, h, V.s, zeit, uhr);
-  const b = min(w - 20, 560), x0 = (w - b) / 2, hh = min(h - 8, 430), y0 = (h - hh) / 2, kopf = 30, fuss = ['aufgabe', 'messen', 'loesen'].includes(V.bild) ? 22 : 0, rh = (hh - kopf - 6 - fuss) / 4, y = n => y0 + kopf + (n + .5) * rh; g.lineJoin = g.lineCap = 'round';
+  const b = min(w - 20, 560), x0 = (w - b) / 2, hh = min(h - 8, 430), y0 = (h - hh) / 2, kopf = V.bild === 'malnehmen' ? 82 : 30, fuss = ['aufgabe', 'messen', 'loesen', 'malnehmen', 'marke', 'hoehe'].includes(V.bild) ? 22 : 0, rh = (hh - kopf - 6 - fuss) / 4, y = n => y0 + kopf + (n + .5) * rh; g.lineJoin = g.lineCap = 'round';
   feld(g, x0, y0, b, hh);
+  const hinweis = () => { g.strokeStyle = '#2b4174'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, y0 + hh - 25); g.lineTo(x0 + b - 10, y0 + hh - 25); g.stroke(); schrift(g, 'kleine 2: Binärsystem,  kleine 10: Dezimalsystem', x0 + b / 2, y0 + hh - 12, 15, LEISE, 600); };
   const linie = n => { g.strokeStyle = '#2b4174'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, y(n) - rh / 2); g.lineTo(x0 + b - 10, y(n) - rh / 2); g.stroke(); }, lam = max(26, b * .085), hub = min(rh / 2 - 7, 30);
   if (V.bild === 'atome' || V.bild === 'wellen') {
     const wl = V.bild === 'wellen', r = min(rh * .28, 19), a1 = x0 + 78, a2 = a1 + max(54, 3 * r), xa = a2 + r + 18, xe = x0 + b - 62; schrift(g, 'Zustand', x0 + 32, y0 + 17, 15, LEISE); schrift(g, 'Atom 1', a1, y0 + 17, 15, LEISE); schrift(g, 'Atom 2', a2, y0 + 17, 15, LEISE); if (wl) schrift(g, 'Welle', (xa + xe) / 2, y0 + 17, 15, LEISE);
     for (let n = 0; n < 4; n++) { linie(n); const yy = y(n); schrift(g, NAMEN[n], x0 + 32, yy, 24, INK, 700); atom(g, a1, yy, r, n >> 1); atom(g, a2, yy, r, n & 1); if (!wl) { schrift(g, ZUSTAND[n], xa, yy, min(19, b * .05), INK, 600, 'left'); continue; }
       if (n) { g.strokeStyle = '#4a61a3'; g.lineWidth = 2; g.beginPath(); g.moveTo(xa, yy); g.lineTo(xe, yy); g.stroke(); } else wellchen(g, xa, xe, yy, hub, BLAU, 0, lam, uhr); schrift(g, (n ? 0 : 100) + NB + '%', x0 + b - 12, yy, 18, LEISE, 700, 'right'); }
+  } else if (V.bild === 'takt') {                                                 // Zeitbild: Beide Wellen im Takt, während des Magnetpulses schwingt 11 langsamer (hier 3,5 statt 4 Schwingungen), danach gegenläufig
+    const k = min(1, zeit / (V.dauer - .3)), xa = x0 + 14, xe = x0 + b - 34, L = xe - xa, p1 = xa + L * .22, p2 = xa + L * .7, T = (p2 - p1) / 4, X = xa + L * k, ya = [y0 + hh * .33, y0 + hh * .7], a = min(hh * .12, 40), ph = (x, langsam) => 2 * PI * ((x - p1) / T - (langsam ? .125 * min(4, max(0, (x - p1) / T)) : 0));
+    schrift(g, 'Magnetpuls an', (p1 + p2) / 2, y0 + 17, 17, VIOLETT, 700); g.fillStyle = 'rgba(233,184,255,.13)'; g.strokeStyle = VIOLETT; g.lineWidth = 1.5; g.beginPath(); g.roundRect(p1, y0 + 30, p2 - p1, hh - 62, 6); g.fill(); g.stroke();
+    [['Welle 00, 01 und 10', 0], ['Welle 11', 1]].forEach(([wort, l], i) => { const y = ya[i]; g.strokeStyle = '#2b4174'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(xa, y); g.lineTo(xe, y); g.stroke(); schrift(g, wort, xa, y - a - 14, 17, INK, 700, 'left'); const lw = g.measureText(wort).width; g.fillStyle = '#12214a'; g.fillRect(xa - 3, y - a - 24, lw + 8, 19); schrift(g, wort, xa, y - a - 14, 17, INK, 700, 'left');
+      const teil = (von, bis, f) => { if (bis <= von) return; g.beginPath(); for (let x = von; x <= bis; x += 1.5) g.lineTo(x, y - a * sin(ph(x, l))); g.strokeStyle = f; g.lineWidth = 3; g.stroke(); g.save(); g.globalAlpha = .18; g.lineWidth = 9; g.stroke(); g.restore(); }; teil(xa, min(X, l ? p2 : xe), BLAU); if (l) teil(p2, X, VIOLETT); if (k < 1) { g.fillStyle = GELB; g.beginPath(); g.arc(X, y - a * sin(ph(X, l)), 5, 0, 7); g.fill(); }
+      if (k > .97) schrift(g, l ? '−½' : '½', x0 + b - 18, y, 22, l ? VIOLETT : BLAU, 700); });
+    if (X > p2 + T * .3) { const x = p2 + T * .25; g.save(); g.setLineDash([4, 5]); g.strokeStyle = GELB; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, ya[0] - a); g.lineTo(x, ya[1] + a); g.stroke(); g.restore(); schrift(g, 'Berg', x + 6, ya[0] - a - 11, 15, GELB, 700, 'left'); schrift(g, 'Tal', x + 6, ya[1] + a + 11, 15, GELB, 700, 'left'); }
+    schrift(g, 'Dauer im Versuch von 2009: 30 Milliardstel Sekunden', x0 + b / 2, y0 + hh - 14, min(15, b * .044), LEISE, 600);
+  } else if (V.bild === 'baustein') {                                             // Bedingter Impuls: Die passende Frequenz von B hängt davon ab, ob A angeregt ist
+    const k = min(1, zeit / (V.dauer - .3)), dr = (hh - 34) / 2, xs = x0 + min(150, b * .42), xe = x0 + b - 22, f1 = xs + (xe - xs) * .24, f2 = xs + (xe - xs) * .76; schrift(g, 'Ein Impuls mit Bedingung', x0 + 14, y0 + 17, 18, GELB, 700, 'left');
+    [0, 1].forEach(an => { const y1 = y0 + 34 + an * dr, m = y1 + dr * .56, u = min(1, max(0, (k - an * .5) / .5)), f = an ? f1 + (f2 - f1) * min(1, u / .3) : f1, trifft = min(1, max(0, (u - .4) / .25)), fertig = u > .72, r = min(17, dr * .12), xA = x0 + 34, xB = xs - 36;
+      g.strokeStyle = '#2b4174'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, y1); g.lineTo(x0 + b - 10, y1); g.stroke(); if (!u && an) return;
+      schrift(g, an ? 'A ist angeregt' : 'A ruht', x0 + 14, y1 + 18, 18, INK, 700, 'left'); g.strokeStyle = an ? VIOLETT : '#4a61a3'; g.lineWidth = an ? 4 : 1.5; g.beginPath(); g.moveTo(xA + r, m); g.lineTo(xB - r, m); g.stroke(); atom(g, xA, m, r, an); atom(g, xB, m, r, an && fertig); schrift(g, 'A', xA, m + r + 14, 17, LEISE, 700); schrift(g, 'B', xB, m + r + 14, 17, LEISE, 700);
+      g.strokeStyle = LEISE; g.lineWidth = 2; g.beginPath(); g.moveTo(xs, m); g.lineTo(xe, m); g.lineTo(xe - 6, m - 4); g.moveTo(xe, m); g.lineTo(xe - 6, m + 4); g.stroke(); schrift(g, 'Frequenz', (xs + xe) / 2, m + 48, 14, LEISE, 600);
+      g.strokeStyle = BLAU; g.lineWidth = 3; g.beginPath(); for (let x = -34; x <= 34; x++) g.lineTo(f + x, m - 30 * Math.exp(-x * x / 90)); g.stroke(); schrift(g, 'passt zu B', f, m - 42, 15, BLAU, 700);
+      if (trifft) { g.save(); g.globalAlpha = trifft; g.strokeStyle = g.fillStyle = AN; g.lineWidth = 3; const y2 = m + 34 - 26 * trifft; g.beginPath(); g.moveTo(f2, m + 34); g.lineTo(f2, y2); g.stroke(); g.beginPath(); g.moveTo(f2 - 6, y2 + 4); g.lineTo(f2 + 6, y2 + 4); g.lineTo(f2, y2 - 6); g.fill(); schrift(g, 'Impuls', f2 + 9, m + 20, 15, AN, 700, 'left'); g.restore(); }
+      if (fertig) schrift(g, an ? 'trifft: B kippt' : 'daneben: B bleibt', x0 + b - 14, y1 + 18, 18, an ? GUT : LEISE, 700, 'right'); });
+  } else if (V.bild === 'malnehmen') {                                            // Drei Regeln nacheinander, jede in allen vier Wellen zugleich
+    const k = min(1, zeit / (V.dauer - .3)), u = k * 3.3, nr = min(2, Math.floor(u)), teil = u - nr, R = REGELN[nr], xs = x0 + 104, sp = min(40, (b - 104 - 84) / 3.6), r = min(12, rh * .2), P = i => xs + (3 - i) * sp;
+    schrift(g, 'Zahl mal Zahl, in jeder Welle zugleich', x0 + 14, y0 + 17, min(18, b * .053), LEISE, 700, 'left'); g.fillStyle = '#1b2d5c'; g.strokeStyle = GELB; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x0 + 10, y0 + 31, b - 20, 28, 7); g.fill(); g.stroke(); schrift(g, `Regel ${nr + 1}: Wenn ${R.wort}`, x0 + b / 2, y0 + 46, min(17, b * .05), GELB, 700);
+    [1, 2, 4, 8].forEach((w, i) => schrift(g, '' + w, P(i), y0 + 71, 16, i === R.stelle ? GELB : LEISE, 700)); schrift(g, 'Ergebnis', x0 + b - 12, y0 + 71, 15, LEISE, 600, 'right');
+    for (let n = 0; n < 4; n++) { const yy = y(n), trifft = !!R.wenn(n >> 1, n & 1), q = quadrat(n, nr + (teil > .6)); if (trifft && k < 1) { g.fillStyle = 'rgba(255,197,46,.13)'; g.beginPath(); g.roundRect(x0 + 5, yy - rh / 2 + 2, b - 10, rh - 4, 8); g.fill(); } linie(n); gleichung(g, n, x0 + 10, yy);
+      for (let i = 0; i < 4; i++) { const an = q >> i & 1; atom(g, P(i), yy, r, an); if (r > 7) schrift(g, '' + an, P(i), yy + 1, r * 1.35, an ? '#1d0b03' : LEISE, 700); if (trifft && i === R.stelle && teil > .4 && k < 1) { g.strokeStyle = GELB; g.lineWidth = 2; g.beginPath(); g.arc(P(i), yy, r + 4, 0, 7); g.stroke(); } }
+      if (k > .95) schrift(g, `${n} · ${n} = ${q}`, x0 + b - 12, yy, 19, INK, 700, 'right'); }
+    hinweis();
+  } else if (V.bild === 'marke' || V.bild === 'hoehe') {                          // marke: Das Ergebnis entscheidet, welche Welle umdreht. hoehe: Beim Messen zählt die Höhe mal sich selbst, das Minus fällt weg
+    const k = min(1, zeit / (V.dauer - .3)), ma = V.bild === 'marke', xa = x0 + (ma ? 146 : 82), xe = x0 + b - (ma ? 14 : 170), xr = x0 + b - 12; schrift(g, ma ? `Drehe um, wenn das Ergebnis ${VIER(t * t)} ist` : 'Höhe mal Höhe = Chance beim Messen', x0 + 14, y0 + 17, min(18, b * .053), GELB, 700, 'left');
+    for (let n = 0; n < 4; n++) { const yy = y(n), ziel = n === t, u = min(1, max(0, (k - .45) / .25)), a = hub * .6; linie(n); gleichung(g, n, x0 + 10, yy);
+      if (ma) { const an = ziel && k > .3; g.fillStyle = an ? '#3a2a58' : '#1b2d5c'; g.strokeStyle = an ? VIOLETT : '#4a61a3'; g.lineWidth = an ? 2.5 : 1.5; g.beginPath(); g.roundRect(x0 + 84, yy - 15, 50, 30, 6); g.fill(); g.stroke(); schrift(g, VIER(quadrat(n)), x0 + 109, yy + 1, 19, an ? GELB : INK, 700);
+        const c = ziel ? cos(PI * u) : 1; wellchen(g, xa, xe, yy, a * c, c < 0 ? VIOLETT : BLAU, 0, lam, uhr); if (k > .72) schrift(g, ziel ? 'dreht um' : 'bleibt', (xa + xe) / 2, yy + a + 12, 15, ziel ? GELB : LEISE, ziel ? 700 : 600); }
+      else { const h = ziel ? '−½' : '½', f = ziel ? VIOLETT : BLAU, e1 = min(1, max(0, (k - .15) / .15)), e2 = min(1, max(0, (k - .45) / .15)); wellchen(g, xa, xe, yy, a, f, ziel ? PI : 0, lam, uhr); g.save(); g.globalAlpha = e1; schrift(g, `${h} · ${h}`, xe + 9, yy, 21, f, 700, 'left'); g.globalAlpha = e2; schrift(g, '= ¼', xr - 48, yy, 21, INK, 700, 'right'); schrift(g, 25 + NB + '%', xr, yy, 19, GUT, 700, 'right'); g.restore(); } }
+    hinweis();
   } else if (V.bild === 'gegeben') {                                              // Voraussetzung vor der Rechnung: vier Zahlen als Wellen, eine Bedingung, eine Frage
     const r = (hh - 30 - 50 - 46 - 26) / 4, xa = x0 + 82, xe = x0 + b - 14, ya = y0 + 30 + 4 * r, strich = yy => { g.strokeStyle = '#2b4174'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, yy); g.lineTo(x0 + b - 10, yy); g.stroke(); }, links = (t, yy, f) => schrift(g, t, x0 + 14, yy, 18, f, 700, 'left');
     links('Gegeben: vier Zahlen, jede als Welle', y0 + 17, GUT); for (let n = 0; n < 4; n++) { const yy = y0 + 30 + (n + .5) * r; gleichung(g, n, x0 + 10, yy); wellchen(g, xa, xe, yy, min(r / 2 - 6, 20), BLAU, 0, lam, uhr); }
@@ -179,7 +221,7 @@ export function vorbild(g, w, h, i, t, zeit, uhr) {
         g.save(); g.globalAlpha = fertig > .9 ? 1 : 0; schrift(g, (ziel ? 100 : 0) + NB + '%', x0 + b - 10, yy, 18, ziel ? GUT : LEISE, 700, 'right'); if (!ziel) schrift(g, 'löscht sich aus', (um[1] + xe) / 2, yy + 14, 14, LEISE, 600); g.restore();
       }
     }
-    g.strokeStyle = '#2b4174'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 10, y0 + hh - 25); g.lineTo(x0 + b - 10, y0 + hh - 25); g.stroke(); schrift(g, 'kleine 2: Binärsystem,  kleine 10: Dezimalsystem', x0 + b / 2, y0 + hh - 12, 15, LEISE, 600);
+    hinweis();
     function ph(x) { return (x - xa) / lam * 2 * PI; }
     if (q === 'loesen') { g.fillStyle = 'rgba(223,232,255,.2)'; g.strokeStyle = HELL; g.lineWidth = 1.5; g.beginPath(); g.roundRect(um[0], y(0) - rh / 2 + 4, 12, 4 * rh - 8, 5); g.fill(); g.stroke(); }
   } else if (V.bild === 'vergleich') {
