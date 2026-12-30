@@ -61,7 +61,7 @@ ART_DATEI = [(re.compile(p), a) for p, a in [
     (r'^audio-guide-', 'Audio-Guide'),
     (r'^(volta-saeule|michelson-morley|millikan|rutherford-streuversuch|stern-gerlach|laser|pound-rebka)$', 'Simulation'),
     (r'^(saturn-v|galilei-werkstatt|newton-prisma|gauss-observatorium|labor-kernspaltung|insel|lambda-.*)$', 'Simulation'),
-    (r'^(stratosphere|kinder-rennbob/.*)$', 'Projekt'),
+    (r'^(stratosphere|follow-me-roboter|kinder-rennbob/.*)$', 'Projekt'),
 ]]
 # CSS-Klasse des Links auf der Klassenseite -> erlaubte Arten (Gegenprobe zur Dateinamensregel)
 ART_LINK = {
