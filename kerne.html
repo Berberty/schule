@@ -1575,11 +1575,49 @@ const KC = { p: '#ff6b5e', n: '#9fb0d6', e: '#5cd2ff', g: '#ffc94a', k: '#0d1630
 const kl = (d, c, w = 2, x = '') => sv('path', { d, style: `stroke:${c};stroke-width:${w};fill:none;stroke-linecap:round;stroke-linejoin:round;${x}` });
 const big = (x, y, s, px, a = 'middle', c = '#e8ecf6') => { const t = tlab(x, y, s, 't2', a); t.setAttribute('style', `font-size:${px}px;fill:${c};font-weight:700`); return t; };
 
-/* Kern aus Z Protonen und N Neutronen: jeder Baustein ist eine Kugel, dicht gepackt */
-function nuc(Z, N, r) {
-  const g = sv('g'), A = Z + N, c = r * 1.12;
-  for (let k = A - 1; k >= 0; k--) { const isP = Math.floor((k + 1) * Z / A) > Math.floor(k * Z / A), R = A === 1 ? 0 : c * Math.sqrt(k + 0.35), a = k * 2.39996; g.append(sv('circle', { cx: (R * Math.cos(a)).toFixed(1), cy: (R * Math.sin(a)).toFixed(1), r, fill: isP ? KC.p : KC.n, stroke: KC.k, 'stroke-width': r > 5 ? 1.3 : 0.7 })); }
+/* Kern aus Z Protonen und N Neutronen: jeder Baustein ist eine Kugel, dicht gepackt, unregelmäßig gemischt.
+   Der Zufall hat einen festen Startwert, damit derselbe Kern immer gleich aussieht. */
+function kzufall(s) { return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }
+function kpack(b, r, n) { /* zur Mitte ziehen, Überlappungen auseinanderschieben, am Ende nur noch schieben */
+  const d = r * 1.96; let paare = [];
+  for (let t = 0; t < n; t++) {
+    if (t % 8 === 0) { paare = []; for (let i = 0; i < b.length; i++) for (let k = i + 1; k < b.length; k++) if (Math.hypot(b[k].x - b[i].x, b[k].y - b[i].y) < d * 1.6) paare.push([b[i], b[k]]); }
+    const zug = 0.02 * Math.max(0, 1 - t / (n * 0.6));
+    b.forEach(q => { q.x -= q.x * zug; q.y -= q.y * zug; });
+    paare.forEach(([u, v]) => {
+      const x = v.x - u.x, y = v.y - u.y, h = Math.hypot(x, y); if (h >= d || h === 0) return;
+      const f = (d - h) / h / 2; u.x -= x * f; u.y -= y * f; v.x += x * f; v.y += y * f;
+    });
+  }
+  return b;
+}
+function kbau(Z, N, r) { /* Liste der Bausteine: Ort und Sorte */
+  const A = Z + N, z = kzufall(A * 131 + Z), R = A === 1 ? 0 : r * 1.15 * Math.sqrt(A); let b, best = Infinity;
+  for (let v = 0; v < (A < 20 ? 40 : 1); v++) { /* kleine Kerne: von 40 Versuchen den rundesten nehmen */
+    const c = []; for (let k = 0; k < A; k++) { const a = z() * 2 * Math.PI, h = R * Math.sqrt(z()); c.push({ x: h * Math.cos(a), y: h * Math.sin(a), p: k < Z }); }
+    kpack(c, r, 160);
+    const mx = c.reduce((m, q) => m + q.x, 0) / A, my = c.reduce((m, q) => m + q.y, 0) / A; c.forEach(q => { q.x -= mx; q.y -= my; });
+    const w = Math.max(...c.map(q => Math.hypot(q.x, q.y))); if (w < best) { best = w; b = c; }
+  }
+  /* große einfarbige Flecken auflockern: zwei Bausteine tauschen die Sorte, wenn danach weniger gleiche nebeneinanderliegen */
+  const nb = b.map(q => b.filter(o => o !== q && Math.hypot(o.x - q.x, o.y - q.y) < r * 2.5)), gl = i => nb[i].filter(o => o.p === b[i].p).length;
+  for (let t = 0; t < A * 3; t++) {
+    const i = Math.floor(z() * A), k = Math.floor(z() * A); if (b[i].p === b[k].p) continue;
+    const v = gl(i) + gl(k), w = () => { const m = b[i].p; b[i].p = b[k].p; b[k].p = m; }; w(); if (gl(i) + gl(k) > v) w();
+  }
+  return b;
+}
+function kmal(b, r) {
+  const g = sv('g'); b.forEach(q => g.append(sv('circle', { cx: q.x.toFixed(1), cy: q.y.toFixed(1), r, fill: q.p ? KC.p : KC.n, stroke: KC.k, 'stroke-width': r > 5 ? 1.3 : 0.7 })));
   return g;
+}
+function nuc(Z, N, r) { return kmal(kbau(Z, N, r), r); }
+/* Zerfall: Die übrigen Bausteine behalten Platz und Sorte. Alpha: 2 Protonen und 2 Neutronen vom rechten Rand gehen weg. Beta: ein Neutron wird zum Proton. */
+function kzerfall(b, a, r) {
+  const rand = Math.max(...b.map(q => q.x)), nah = b.slice().sort((q, o) => Math.hypot(q.x - rand, q.y) - Math.hypot(o.x - rand, o.y));
+  const weg = a ? [...nah.filter(q => q.p).slice(0, 2), ...nah.filter(q => !q.p).slice(0, 2)] : [], neu = nah.find(q => !q.p);
+  const rest = b.filter(q => !weg.includes(q)).map(q => ({ x: q.x, y: q.y, p: q.p || (!a && q === neu) }));
+  return a ? kpack(rest, r, 60) : rest;
 }
 function nota(svg, x, y, sym, A, Z) { svg.append(big(x, y, sym, 40, 'start'), big(x - 4, y - 20, A, 17, 'end', KC.g), big(x - 4, y + 2, Z, 17, 'end', KC.p)); }
 function legend(svg, y) { svg.append(sv('circle', { cx: 24, cy: y - 4, r: 6, fill: KC.p, stroke: KC.k }), tlab(36, y, 'Proton, positiv geladen', 't1', 'start'), sv('circle', { cx: 196, cy: y - 4, r: 6, fill: KC.n, stroke: KC.k }), tlab(208, y, 'Neutron, ungeladen', 't1', 'start')); }
@@ -1643,7 +1681,7 @@ class Decay {
   constructor(host, o) {
     this.o = o; this.p = 0; this.run = false; this.seen = {}; this.rv = false; const a = o.kind === 'a', W = 420, H = 250, svg = this.svg = stage(host, W, H, a ? 'Radium-226 sendet ein Alphateilchen aus' : 'Kohlenstoff-14 sendet ein Elektron aus'); panel(svg, W, H);
     const [Z, N, r, s0, s1] = a ? [88, 138, 3.6, 'Ra', 'Rn'] : [6, 8, 11, 'C', 'N']; this.Z = Z; this.N = N;
-    this.g0 = nuc(Z, N, r); this.g1 = a ? nuc(Z - 2, N - 2, r) : nuc(Z + 1, N - 1, r); this.part = a ? nuc(2, 2, r) : sv('g', {}, sv('circle', { r: 5, fill: KC.e, stroke: KC.k }), big(0, -9, 'Elektron', 12, 'middle', KC.e));
+    const b0 = kbau(Z, N, r); this.g0 = kmal(b0, r); this.g1 = kmal(kzerfall(b0, a, r), r); this.part = a ? nuc(2, 2, r) : sv('g', {}, sv('circle', { r: 5, fill: KC.e, stroke: KC.k }), big(0, -9, 'Elektron', 12, 'middle', KC.e));
     [this.g0, this.g1].forEach(g => g.setAttribute('transform', 'translate(150 104)')); svg.append(this.g0, this.g1, this.part);
     nota(svg, 40, 52, s0, Z + N, Z); this.n1 = sv('g'); svg.append(this.n1, this.cap = tlab(150, 196, '', 't1')); this.s1 = s1; this.lab = tlab(312, 196, '', 't1'); svg.append(this.lab); legend(svg, 234);
     const row = el('div', { class: 'sc-row' }); benchBtn(row, 'Zerfall auslösen', () => { this.p = 0; this.run = true; this.seen.run = 1; }); host.append(row); this.tick(0);
