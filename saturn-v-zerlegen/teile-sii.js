@@ -18,7 +18,7 @@ export const zwischenstueck = () => gruppe('Zwischenstück S-IC/S-II', 'S-IC/S-I
   teil('Hautfeld mit Stringern', 'Skin panel', { z: 2, r: 'r', s: 2.4, w: '7075-Aluminium', q: 'FM NR', k: 'Dünnes Blech mit Hutprofilen.' }, () => lackfeld(R, R, 42.68, 47.58, -PI / 12 + .0005, PI / 12 - .0005, .008, { aussen: ['hut', 18, .055, .05, .004], n: 144 }, 'gruen'), um(12, PI / 12)),
   teil('Trennring mit Sprengschnur', 'Separation ring with linear shaped charge', { z: 3, r: 'u', w: 'Aluminium', q: 'FM', k: 'Eine Sprengschnur zerschneidet rundherum 199 Zugbänder. So löst sich die erste Stufe.', e: 'Trennebene bei Station 1564. Die Zugbänder liegen zwischen Zwischenstück und erster Stufe.' }, () => [['alu', ring(R - .012, R, 42.1, 42.66, 144), spant('I', R - .015, 42.18, .16, .1, .01, -1, 144), spant('I', R - .015, 42.58, .16, .1, .01, -1, 144)], ['rot', wulst(R + .012, .009, 42.62, 144, 6)]]),
   teil('Ringspant', 'Ring frame', { z: 4, r: 'o', w: '7075-Aluminium', q: 'FM NR', k: 'Hält das Zwischenstück rund.' }, () => [['gruen', spant('I', R - .015, 0, .2, .09, .006, -1, 144)]], bei([0, 43.7, 0], [0, 44.8, 0], [0, 45.9, 0], [0, 46.9, 0])),
-  teil('Oberer Ring', 'Forward ring', { r: 'f', w: '7075-Aluminium', q: 'FM', k: 'Anschluss an die zweite Stufe.' }, () => [['alu', spant('I', R - .015, 47.53, .18, .1, .01, -1, 144), koepfe(120, R - .07, 47.58, .011)]]),
+  teil('Oberer Ring', 'Forward ring', { r: 'f', w: '7075-Aluminium', q: 'FM', k: 'Anschluss an die zweite Stufe.' }, () => [['alu', spant('I', R - .015, 47.53, .1, .1, .01, -1, 144), koepfe(120, R - .07, 47.58, .011)]]),
 ]);
 
 // ---------- Stufe ----------
