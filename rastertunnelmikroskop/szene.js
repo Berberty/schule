@@ -5,7 +5,7 @@ import { A, LAGE, R_CU, R_FE, R_W, LUECKE, lage, mulde, auflage, wellen, ring, v
 const { sin, cos, PI, min, max, abs, exp, sqrt, hypot, floor, round } = Math, G = PI / 180, V = (x, y, z) => new T.Vector3(x, y, z), glatt = k => k * k * (3 - 2 * k), klemm = (x, a = 0, b = 1) => min(b, max(a, x));
 const std = o => new T.MeshStandardMaterial(o), phys = o => new T.MeshPhysicalMaterial(o);
 const KUPFER = '#d9814a', KUPFER2 = '#e59a62', WOLFRAM = '#a9b6c9', EISEN = '#7fb2ff';
-export const M = 3, FELD = 4.4, RINGFELD = 17.5, N1 = 200, N2 = 220;            // Einheiten je nm in den Atommodellen; Kantenlänge der Bilder in nm; Gitterpunkte
+export const M = 3, FELD = 4.4, RINGFELD = 17.5, N1 = 200, N2 = 220, ZEILEN = 24;            // Einheiten je nm in den Atommodellen; Kantenlänge der Bilder in nm; Gitterpunkte
 
 const kugelform = new T.SphereGeometry(1, 20, 14);
 function kugeln(o, liste, rauh = .34) {                                         // [x, y, z, Radius, Farbe] in nm
@@ -36,7 +36,7 @@ export class Szene {
     this.g = {}; for (const n of ['geraet', 'nah', 'piezo', 'tast', 'zieh', 'relief']) { this.g[n] = new T.Group(); this.s.add(this.g[n]); } for (const n of ['nah', 'tast', 'zieh']) this.g[n].scale.setScalar(M);
     this.baueGeraet(); this.baueNah(); this.bauePiezo(this.g.piezo, 1, this.pz = {}); this.baueTast(); this.baueZieh(); this.baueRelief(); this.zeig('geraet');
     // Ansichten: Mitte, Breite, Höhe, Blick von der Seite und von oben
-    this.B = { vorn: { m: V(0, .1, 0), w: 6.6, h: 8.6, a: 24, b: 12 }, nah: { m: V(0, 1.25 * M, 0), w: 2.9 * M, h: 3.5 * M, a: 8, b: 9 }, piezo: { m: V(0, .15, 0), w: 4.4, h: 7.2, a: 14, b: 7 }, zeile: { m: V(0, .85 * M, 0), w: 4.9 * M, h: 2.9 * M, a: 4, b: 14 }, tast: { m: V(0, .35 * M, 0), w: 5.1 * M, h: 3.5 * M, a: 20, b: 34 }, zieh: { m: V(0, .55 * M, 0), w: 4.1 * M, h: 2.9 * M, a: -12, b: 30 }, oben: { m: V(0, 0, 0), w: 7.1, h: 7.1, a: 0, b: 78 }, schraeg: { m: V(0, .1, 0), w: 7.8, h: 5.4, a: 24, b: 30 } };
+    this.B = { vorn: { m: V(0, .1, 0), w: 6.6, h: 8.6, a: 24, b: 12 }, nah: { m: V(0, 1.25 * M, 0), w: 2.9 * M, h: 3.5 * M, a: 8, b: 9 }, piezo: { m: V(0, .15, 0), w: 4.4, h: 7.2, a: 14, b: 7 }, zeile: { m: V(0, .85 * M, 0), w: 4.9 * M, h: 2.9 * M, a: 4, b: 14 }, tast: { m: V(0, .5 * M, 0), w: 5.7 * M, h: 4 * M, a: 20, b: 36 }, zieh: { m: V(0, .55 * M, 0), w: 4.1 * M, h: 2.9 * M, a: -12, b: 30 }, oben: { m: V(0, 0, 0), w: 7.1, h: 7.1, a: 0, b: 78 }, schraeg: { m: V(0, .1, 0), w: 7.8, h: 5.4, a: 24, b: 30 } };
     this.blick = { ...this.B.vorn, m: this.B.vorn.m.clone() }; this.fahrt = null;
   }
   zeig(n) { this.jetzt = n; for (const i in this.g) this.g[i].visible = i === n; }
@@ -71,14 +71,20 @@ export class Szene {
   baueTast() {
     const o = this.g.tast, f = FELD / 2 + .2, eis = [[-1.15, .12], [-.2, -1.2], [-1.5, -1.25], [.05, 1.6]].map(p => mulde(...p)), loch = lage(0, -.1, .4, .6, 1)[0], oben = lage(1, .75, f, -f, f), y = z => auflage(...z, lage(0, -2.5, 2.5, -2.5, 2.5), R_CU + R_FE), eo = mulde(1.6, .75, 1);
     const L = block(-f, f, -f, f).filter(q => hypot(q[0] - loch[0], q[1], q[2] - loch[2]) > .01); L.push(...lage(-1, loch[0] - .3, loch[0] + .3, loch[2] - .3, loch[2] + .3).map(q => [...q, R_CU, KUPFER2]), ...oben.map(q => [...q, R_CU, '#eeb07c'])); this.zeileZ = eis[0][1];
-    const auf = [...eis.map(p => [p[0], y(p), p[1], R_FE, EISEN]), [eo[0], auflage(...eo, oben, R_CU + R_FE), eo[1], R_FE, EISEN]]; L.push(...auf); kugeln(o, L); this.tsp = spitze(o, 8); this.atomX = eis[0][0];
+    const auf = [...eis.map(p => [p[0], y(p), p[1], R_FE, EISEN]), [eo[0], auflage(...eo, oben, R_CU + R_FE), eo[1], R_FE, EISEN]]; L.push(...auf); this.tk = kugeln(o, L); this.tkL = L; this.tsp = spitze(o, 8); this.atomX = eis[0][0];
     this.top = L.filter(q => q[1] > -.3).map(q => [q[0], q[1], q[2], q[3]]); this.te = new Schwarm(o, 14, .17 * M);
     // Höhe, die die Spitze hält (Mittelpunkt des letzten Atoms), und das Bild daraus
     const R = R_W + LUECKE, n = 90, roh = new Float32Array(n * n); this.hoehe = (x, z) => { let h = -9; for (const q of this.top) { const d = (q[0] - x) ** 2 + (q[2] - z) ** 2, k = (R + q[3]) ** 2; if (d < k) h = max(h, q[1] + sqrt(k - d)); } return h; };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i / (n - 1) - .5) * FELD, z = (j / (n - 1) - .5) * FELD; let h = -9; for (const q of this.top) { const d = (q[0] - x) ** 2 + (q[2] - z) ** 2, k = .0484 + q[3] * .44; if (d < k) h = max(h, q[1] + sqrt(k - d)); } roh[j * n + i] = h; }
     const u = groesser(roh, n, N1, new Float32Array(N1 * N1)); let lo = 9, hi = -9; for (const q of u) { lo = min(lo, q); hi = max(hi, q); } this.feld1 = u.map(q => klemm((q - lo) / (hi - lo))); this.feld1 = weich(this.feld1, N1); for (let n = 0; n < 3; n++) { const w = weich(this.feld1, N1), q = [0, 2].map(i => (loch[i] / FELD + .5) * (N1 - 1)); this.feld1.forEach((v, i) => { const d = hypot(i % N1 - q[0], floor(i / N1) - q[1]) / 11; if (d < 1.6) this.feld1[i] += (w[i] - v) * max(0, 1 - d * d) - .034 * exp(-d * d * 5); }); }
     this.spurP = new Float32Array(600 * 3); this.spur = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: '#ffd84a' })); this.spur.frustumCulled = false; o.add(this.spur); this.spurBis = -9;
+    // Zeilen beim Abtasten: die aktuelle leuchtet, die Strecke davor ist blass vorgezeichnet, fertige bleiben dünn stehen
+    const hell = this.spur.material, blass = new T.MeshBasicMaterial({ color: '#fff3c0', transparent: true, opacity: .45, depthWrite: false }), alt = new T.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: .3, depthWrite: false });
+    this.zeilen = Array.from({ length: ZEILEN }, (_, k) => { const z = ((k + .5) / ZEILEN - .5) * FELD, P = []; for (let i = 0; i <= 44; i++) { const x = (i / 44 - .5) * FELD * (k % 2 ? -1 : 1); P.push(V(x, this.hoehe(x, z), z)); } const q = new T.CatmullRomCurve3(P), g = new T.Group(); for (const [d, m] of [[.034, hell], [.014, blass], [.009, alt]]) { const e = new T.Mesh(new T.TubeGeometry(q, 88, d, 6), m); g.add(e); } g.visible = false; o.add(g); return g; });
   }
+  // Atome unter der aktuellen Zeile leuchten auf
+  beleuchte(z) { if (z === this.zhell) return; this.zhell = z; const c = new T.Color(), h = new T.Color('#fff0a0'); this.tkL.forEach((q, i) => { c.set(q[4]); if (z !== null && q[4] !== EISEN && abs(q[2] - z) < .115 && q[1] > -.05) c.lerp(h, .8); this.tk.setColorAt(i, c); }); this.tk.instanceColor.needsUpdate = true; }
+  zeigeZeilen(Z) { const lauf = Z.spur === 1 && !Z.zeile; this.beleuchte(lauf ? ((Z.reihe + .5) / ZEILEN - .5) * FELD : null); this.zeilen.forEach((g, k) => { const an = Z.spur === 1 && !Z.zeile && k === Z.reihe, fertig = Z.spur === 1 && !Z.zeile && k < Z.reihe; g.visible = an || fertig; g.children[0].visible = g.children[1].visible = an; g.children[2].visible = fertig; if (an) g.children[0].geometry.setDrawRange(0, Math.ceil(Z.anteil * 88) * 36); }); }
   zeichneSpur(x) { if (abs(x - this.spurBis) < .012) return; this.spurBis = x; const P = []; for (let q = XA; q <= x; q += .04) P.push(V(q, this.hoehe(q, this.zeileZ), this.zeileZ)); P.push(V(x, this.hoehe(x, this.zeileZ), this.zeileZ)); this.spur.visible = P.length > 2; if (P.length < 3) return; this.spur.geometry.dispose(); this.spur.geometry = new T.TubeGeometry(new T.CatmullRomCurve3(P), P.length * 2, .022, 8); }
   // ---------- ein Atom schieben ----------
   baueZieh() {
@@ -109,7 +115,7 @@ export class Szene {
     const o = this.jetzt; if (o === 'geraet') this.haengt.position.y = .012 * sin(this.t * 1.7);
     if (o === 'nah') { const d = this.dz = (this.dz ?? Z.d) + (Z.d - (this.dz ?? Z.d)) * (1 - exp(-dt * 14)), y = R_CU + d + R_W, k = klemm((1.5 - d) / .9); this.nsp.position.y = y; this.strahl(this.el, 1 + k * k * 44, V(0, y - R_W, 0), V(0, R_CU, 0), .05 + .1 * k, 1.05); this.glut.position.set(0, R_CU + d / 2, .12); this.glut.scale.set(.55 * M / 3, d * 1.5, 1); this.glut.material.opacity = k * k * .75; }
     if (o === 'piezo') { this.pv = (this.pv ?? 0) + (Z.volt - (this.pv ?? 0)) * (1 - exp(-dt * 12)); this.pz.laenger(this.pv); this.pz.marke.visible = Z.volt > .02; }
-    if (o === 'tast') { const x = Z.x, z = Z.zeile ? this.zeileZ : Z.z, y = this.hoehe(x, z); this.tsp.position.set(x, y, z); this.spur.visible = Z.zeile; if (Z.zeile) this.zeichneSpur(x); const q = this.naechste(x, y, z); this.strahl(this.te, 14, V(x, y - R_W, z), q, .07, 1.3); }
+    if (o === 'tast') { const x = Z.x, z = Z.zeile ? this.zeileZ : Z.z, y = this.hoehe(x, z); this.tsp.position.set(x, y, z); this.spur.visible = Z.zeile; if (Z.zeile) this.zeichneSpur(x); this.zeigeZeilen(Z); const q = this.naechste(x, y, z); this.strahl(this.te, 14, V(x, y - R_W, z), q, .07, 1.3); }
     if (o === 'zieh') { const ax = this.ax = (this.ax ?? Z.ax) + (Z.ax - (this.ax ?? Z.ax)) * (1 - exp(-dt * 16)), x = rast(ax, this.zx0), y = this.zh(x); this.zatom.position.set(x, y, this.zz); this.ag = (this.ag ?? Z.gap) + (Z.gap - (this.ag ?? Z.gap)) * (1 - exp(-dt * 5)); const sx = klemm(ax, this.zx0, this.zx1), sy = this.zh(this.zx0) + .04 + R_FE + R_W + this.ag; this.zsp.position.set(sx, sy, this.zz); this.zring.visible = abs(x - this.zx1) > .02; this.strahl(this.ze, 20, V(sx, sy - R_W, this.zz), V(x, y + R_FE, this.zz), .05, 1.4); }
     if (o === 'relief') { this.fl.eins.visible = Z.feld === 1; this.fl.zwei.visible = Z.feld === 2; this.g.relief.rotation.y = Z.rund; const b = this.B.oben, c = this.B.schraeg, k = this.rk = (this.rk ?? Z.kipp) + (Z.kipp - (this.rk ?? Z.kipp)) * (1 - exp(-dt * 9)); for (const i of ['w', 'h', 'a', 'b']) this.blick[i] = b[i] + (c[i] - b[i]) * k; this.blick.m.lerpVectors(b.m, c.m, k); }
   }
