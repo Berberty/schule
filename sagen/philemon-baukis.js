@@ -1,24 +1,7 @@
-/* Philemon und Baukis: acht Bilder im Scherenschnitt. Bühne: W, H und GR (Boden) werden von buehne() an den Bildschirm angepasst, M ist die Mitte.
-   Jede Szene: boden() ruhend, wird einmal gemalt; lebt(t) Figuren und Feuer, t läuft einmal bis e und bleibt dann stehen. */
-let M=240;
-const PB={},ruhA=f=>Object.assign(f.p,{hx:4,hy:66.5,ix:-1,iy:66});
-const mann=(x,o)=>{const f=neuF(x,o);ruhA(f);if(o.lean!=null)f.p.lean=o.lean;if(o.nod!=null)f.p.nod=o.nod;return f};
+/* Philemon und Baukis: acht Bilder im Scherenschnitt. Bühne und gemeinsame Dinge: siehe ../werkzeug.js */
 const JU=(x,o={})=>mann(x,{k:.87,...o,t:{lang:1,sl:78,welle:1,bart:13,gurt:'#d9a552',...o.t}}),ME=(x,o={})=>mann(x,{k:.84,...o,t:{lang:1,sl:66,locken:1,gurt:'#7a4c38',...o.t}}),
  PH=(x,o={})=>mann(x,{k:.79,lean:.1,nod:.06,...o,t:{lang:1,sl:62,haar:'kurz',bart:9,gurt:'#5a3a30',...o.t}}),BA=(x,o={})=>mann(x,{k:.75,lean:.11,nod:.06,...o,t:{lang:1,frau:1,sl:78,dutt:1,...o.t}});
 const FB={ju:'#5f76a8',me:'#8a9a5e',ph:'#b07a4c',ba:'#8a6a94'};
-/* Figur ankleiden und malen: v Richtung zum Licht im Bild (1 rechts), s wie viel Licht */
-const da=(f,farbe,v,s,o={})=>{if(!o.ohne)boden(f.x,(o.w||26)*f.k,.3,-v);kleide(f,farbe,v,s,{warm:'#ffe0a0',...o});mensch(f)};
-/* ---------- Dinge ---------- */
-const flamme=(x,y,k,t)=>{schein(x,y-5*k,46*k,'#ffd68a',.75+.05*Math.sin(t*8));const w=.9*Math.sin(t*7)+.5*Math.sin(t*11);for(const[h,b,f]of[[17,4.2,'#f08a3c'],[12,3,'#ffc65a'],[7,1.8,'#fff6cf']]){c.fillStyle=f;c.beginPath();c.moveTo(x-b*k,y);c.bezierCurveTo(x-b*1.2*k,y-h*.45*k,x+(w*.4-1)*k,y-h*.6*k,x+w*k,y-h*k);c.bezierCurveTo(x+(w*.4+1.6)*k,y-h*.55*k,x+b*1.2*k,y-h*.4*k,x+b*k,y);c.fill()}};
-/* Öllampe aus Ton, Docht vorn im Schnabel */
-const oellampe=(x,y,k,t,an=1)=>mitte(x,y,0,()=>{if(an)flamme(21,-12,1,t);lage(P2(p=>{p.moveTo(-15,-9);p.bezierCurveTo(-27,-16,-27,-1,-14,-3);p.lineTo(-14,-5);p.bezierCurveTo(-22,-4,-22,-12,-14,-7.5);p.closePath()}),'#a8643c',.3);lage(P2(p=>{p.moveTo(-16,-9);p.quadraticCurveTo(-5,-13.5,7,-11);p.quadraticCurveTo(15,-10,24,-13);p.quadraticCurveTo(25,-8,17,-5);p.quadraticCurveTo(10,0,2,0);p.lineTo(-7,0);p.quadraticCurveTo(-16,-1,-16,-9);p.closePath()}),lin(-16,0,24,0,[0,'#8a4c34'],[.6,'#c9794a'],[1,'#f4bf80']),.4);c.strokeStyle='rgba(255,226,170,.55)';c.lineWidth=1;c.beginPath();c.moveTo(-10,-6);c.quadraticCurveTo(0,-3.4,10,-6.4);c.stroke()},k);
-const krugP=()=>P2(p=>{p.moveTo(-4.5,-31);p.lineTo(6.5,-32);p.quadraticCurveTo(4,-26,6,-22);p.bezierCurveTo(15,-16,14,-3,6,0);p.lineTo(-6,0);p.bezierCurveTo(-14,-3,-15,-16,-5,-22);p.quadraticCurveTo(-3.6,-26,-4.5,-31);p.closePath()});
-/* Weinkrug, Ursprung am Henkel (dort greift die Hand), Ausguss rechts */
-const weinkrug=(f='#b8663e')=>{c.save();c.translate(15,14);c.strokeStyle=mc(f,'#4a2238',.3);c.lineWidth=3.2;c.beginPath();c.moveTo(-4,-29);c.bezierCurveTo(-17,-30,-18,-12,-9.5,-11);c.stroke();lage(krugP(),lin(-13,0,13,0,[0,mc(f,'#4a2238',.38)],[.55,f],[1,mc(f,'#ffe2a8',.42)]),.4);c.strokeStyle='rgba(255,232,190,.6)';c.lineWidth=1;c.beginPath();for(let i=-3;i<4;i++){c.moveTo(i*3-1.5,-10);c.lineTo(i*3,-12.4);c.lineTo(i*3+1.5,-10)}c.stroke();c.restore()};
-const becher=(x,y,k=1,f='#c9925c')=>mitte(x,y,0,()=>{lage(P2(p=>{p.moveTo(-5.4,-12);p.lineTo(5.4,-12);p.quadraticCurveTo(5,-3,3,0);p.lineTo(-3,0);p.quadraticCurveTo(-5,-3,-5.4,-12);p.closePath()}),lin(-6,0,6,0,[0,mc(f,'#4a2238',.35)],[1,mc(f,'#ffe2a8',.4)]),.3)},k);
-const apfel=(x,y,r,f='#c9503a')=>{kug(x,y-r,r,f,.25);li([[x,y-2*r+1],[x+1.6,y-2*r-3]],'#5a3a30',1.2)};
-const kaese=(x,y,k=1)=>mitte(x,y,0,()=>{lage(P2(p=>{p.moveTo(-13,0);p.lineTo(-13,-8);p.quadraticCurveTo(0,-12,13,-8);p.lineTo(13,0);p.closePath()}),lin(0,-11,0,0,[0,'#fff1c4'],[1,'#dcb56c']),.3);c.fillStyle='rgba(150,100,50,.35)';for(const[a,b]of[[-7,-4],[1,-5.4],[7,-3]]){c.beginPath();c.ellipse(a,b,1.6,1.2,0,0,7);c.fill()}},k);
-const eier=(x,y,k=1)=>mitte(x,y,0,()=>{for(const[a,b]of[[-6,-9],[0,-10.4],[6,-9]])lage(P2(p=>p.ellipse(a,b,4.2,5.2,0,0,7)),lin(0,-15,0,-4,[0,'#fffaf0'],[1,'#d9c3a0']),.2);schale(0,0,'#a8744c',1)},k);
 /* Gans: x Fußpunkt unter dem Körper, weg = gelaufener Weg, lauf 0..1, duck = Hals tief */
 function gans(x,y,k,dir,weg=0,lauf=0,nick=0){const w=Math.sin(weg*.34)*lauf,wa=Math.sin(x*.34)*lauf;c.save();c.translate(x,y);c.scale(dir*k,k);c.fillStyle='rgba(40,18,44,.28)';c.beginPath();c.ellipse(0,1,20,3,0,0,7);c.fill();
  for(const[s,q]of[[-1,-w],[1,w]]){const fx=s*2.5+q*9,hub=Math.max(0,-Math.cos(weg*.34+(s>0?0:3.1416)))*3.4*lauf;li([[s*2.5,-15],[fx*.7+1,-7-hub*.4],[fx,-1-hub]],s<0?'#b8683a':'#e08a48',2.2);c.fillStyle=s<0?'#b8683a':'#e08a48';c.beginPath();c.moveTo(fx-2,-.6-hub);c.lineTo(fx+7,.4-hub);c.lineTo(fx+6,-1.2-hub);c.lineTo(fx,-3.4-hub);c.fill()}
@@ -26,12 +9,6 @@ function gans(x,y,k,dir,weg=0,lauf=0,nick=0){const w=Math.sin(weg*.34)*lauf,wa=M
  const hals=P2(p=>{p.moveTo(9,-20);p.bezierCurveTo(22,-25,13,-40,15+H1,-50+H1);p.bezierCurveTo(16+H1,-58+H1,26+H1,-59+H1,27+H1,-52+H1);p.bezierCurveTo(27+H1,-47+H1,22+H1,-47+H1,21+H1,-44+H1);p.bezierCurveTo(21,-37,28,-27,15,-18);p.closePath()});
  const g=lin(0,-60,0,-12,[0,'#fffaf0'],[.55,'#f3e8d2'],[1,'#b8a49a']);c.fillStyle=g;c.lineWidth=2;c.strokeStyle='rgba(60,30,50,.25)';c.stroke(koerper);c.stroke(hals);c.fillStyle='#e8893f';c.beginPath();c.moveTo(25.6+H1,-55+H1);c.lineTo(35+H1,-50+H1);c.lineTo(26+H1,-48.6+H1);c.closePath();c.fill();c.fillStyle=g;c.fill(koerper);c.fill(hals);
  lage(rund([[-24,-29],[-10,-31],[7,-28],[10,-23],[0,-19],[-14,-21]]),lin(0,-32,0,-18,[0,'#e6d6bd'],[1,'#a08c8c']),.25);c.fillStyle=D;c.beginPath();c.arc(21.6+H1,-53+H1,1.15,0,7);c.fill();c.restore()}
-/* ---------- Strohhütte von außen ---------- */
-function strohdach(x0,x1,y,h,hell){const m=(x0+x1)/2,p=P2(p=>{p.moveTo(x0-22,y+14);p.quadraticCurveTo(x0+14,y-h*.52,m-26,y-h);p.quadraticCurveTo(m,y-h-9,m+26,y-h);p.quadraticCurveTo(x1-14,y-h*.52,x1+22,y+14);p.quadraticCurveTo(m,y+4,x0-22,y+14);p.closePath()});lage(p,lin(0,y-h,0,y+14,[0,mc('#c9a25e','#2b2f62',1-hell)],[1,mc('#8a6238','#1f2352',1-hell)]),1);c.save();c.clip(p);const r=rnd(21);c.lineWidth=1.3;c.lineCap='round';for(let i=0;i<330;i++){const u=r(),v=r(),X=mix(x0-18,x1+18,u),Y=y+12-v*h*1.02,d=(X-m)/(x1-x0)*12,l=12+r()*12;c.strokeStyle=r()<.5?ra(mc('#f0d08a','#6a70a8',1-hell),.5):'rgba(60,30,40,.24)';c.beginPath();c.moveTo(X,Y);c.quadraticCurveTo(X+d*.5,Y+l*.5,X+d,Y+l);c.stroke()}c.restore();c.fillStyle=ra(mc('#e0ba74','#565c98',1-hell),.9);for(let i=0;i<46;i++){const u=i/45,X=mix(x0-20,x1+20,u),Y=y+13-9*Math.sin(Math.PI*u);c.beginPath();c.moveTo(X-2.4,Y-5);c.lineTo(X+2.4,Y-5);c.lineTo(X+r()*3-1.5,Y+2+r()*5);c.fill()}}
-const lehm=(x0,x1,y0,y1,f1,f2,sd=6)=>{const p=P2(p=>p.rect(x0,y0,x1-x0,y1-y0));lage(p,lin(x0,0,x1,0,[0,f1],[1,f2]),.8);c.save();c.clip(p);const r=rnd(sd);for(let i=0;i<70;i++){const x=mix(x0,x1,r()),y=mix(y0,y1,r()),w=7+r()*16;c.strokeStyle=i%2?'rgba(255,244,214,.16)':'rgba(70,30,50,.1)';c.lineWidth=1.5;c.beginPath();c.moveTo(x-w,y);c.quadraticCurveTo(x,y-3*r(),x+w,y+2);c.stroke()}c.restore()};
-/* ---------- Himmel und Land am Abend ---------- */
-function abend(A,B2,C2,st){c.fillStyle=lin(0,GR-330,0,GR-50,[0,A],[.55,B2],[1,C2]);c.fillRect(-20,-20,W+40,H+40);const r=rnd(5),n=Math.round(W/6);for(let i=0;i<n;i++){const x=r()*W,y=GR-130-r()*Math.max(210,GR-130),q=.5+r();c.fillStyle=`rgba(255,246,220,${st*(.35+.6*r())})`;c.beginPath();c.moveTo(x,y-q*2);c.lineTo(x+q*.6,y);c.lineTo(x,y+q*2);c.lineTo(x-q*.6,y);c.fill()}}
-function wiese(f1,f2,w1,w2,y=18){lage(P2(p=>{p.moveTo(-20,GR-y);for(let x=-20;x<=W+20;x+=10)p.lineTo(x,GR-y-3*Math.sin(x*.03));p.lineTo(W+20,H+30);p.lineTo(-20,H+30);p.closePath()}),lin(0,GR-y-4,0,GR+12,[0,f1],[1,f2]),.6);lage(P2(p=>{p.moveTo(-20,GR-7);for(let x=-20;x<=W+20;x+=10)p.lineTo(x,GR-7+1.4*Math.sin(x*.05));p.lineTo(W+20,H+30);p.lineTo(-20,H+30);p.closePath()}),lin(0,GR-8,0,H,[0,w1],[1,w2]),.5);const s=rnd(12);for(let i=0;i<W/9;i++){const x=s()*W,Y=GR-2+s()*(H-GR-4),w=1.5+s()*3.4;c.fillStyle='rgba(240,214,196,.34)';c.beginPath();c.ellipse(x,Y,w,w*.55,0,0,7);c.fill()}for(let i=0;i<W/4;i++){const x=s()*W,Y=GR-y+4+s()*7,h=5+s()*8;c.strokeStyle=s()<.5?mc(f1,'#fff0c0',.18):mc(f2,'#1a1538',.2);c.lineWidth=1.2;c.beginPath();c.moveTo(x,Y);c.quadraticCurveTo(x+1,Y-h*.6,x+(s()-.4)*6,Y-h);c.stroke()}}
 
 /* ================= 0 Die Lampe: eine Großmutter erzählt ================= */
 PB.lampe={e:3,boden(){putz('#a58a74','#8a7062',4);lage(P2(p=>p.rect(-20,GR-12,W+40,120)),lin(0,GR-12,0,H,[0,'#a87a54'],[1,'#5d3d38']),.6);
@@ -44,8 +21,6 @@ PB.lampe={e:3,boden(){putz('#a58a74','#8a7062',4);lage(P2(p=>p.rect(-20,GR-12,W+
  const a=mann(M+74,{k:.6,dir:-1,t:{lang:1,kind:1,sl:50,kopf:'k12'}}),b=mann(M+112,{k:.64,dir:-1,t:{lang:1,kind:1,sl:50,kopf:'k1'}});for(const[f,x]of[[a,M+74],[b,M+112]]){hocker(x+1,26,'#7a5040');sitzt(f,26,{ax:38,bx:33});f.p.nod=-.1;langt2(f,x-22,GR-35,0,1);langt2(f,x-26,GR-35,1,1)}
  da(b,'#6f8f8a',-1,.62,{w:18});da(a,'#c9a04e',-1,.86,{w:18});
  /* niedriger Tisch mit Lampe */boden(X,34,.3);for(const q of[-22,22])kst(X+q-3,y+5,6,GR-y-5,'#7a4c38',1,.4);lage(P2(p=>p.roundRect(X-33,y,66,7,2.5)),lin(0,y,0,y+7,[0,'#ffd896'],[1,'#9a6644']),.7);oellampe(X-2,y,1.05,t)}};
-/* wie langt, aber aus der Haltung, die gerade gilt */
-function langt2(f,x,y,hint,u){const a=hint?'ix':'hx',b=hint?'iy':'hy',X=f.p[a],Y=f.p[b];fasse(f,x,y,hint);f.p[a]=mix(X,f.p[a],u);f.p[b]=mix(Y,f.p[b],u)}
 
 /* ================= 1 Tausend Türen: Abend im Tal ================= */
 const HAEUSER=[[-150,96,20,0],[-128,90,17,1],[-96,101,22,2],[-66,93,18,3],[-34,100,20,4],[-8,90,16,5]];
@@ -134,7 +109,6 @@ PB.mahl={e:6.2,boden(){stube()},
  /* Baukis stellt die Schale mit Äpfeln dazu */mitte(M+25,GR-98,0,()=>{for(const q of[-5,4])apfel(q,-6,4.4,q<0?'#c9503a':'#b9a03e');schale(0,0,'#c9925c',1.1)});nurArm(ba);
  if(kip>.9){c.strokeStyle='#8a2a44';c.lineWidth=1.8;c.lineCap='round';c.beginPath();c.moveTo(ax,ay);c.quadraticCurveTo(M-60,ay+1,M-60,y-9);c.stroke()}
  c.save();c.translate(kx,ky);c.scale(-1,1);c.rotate(a);if(sch>0)schein(18,-20,34,'#ffe08a',.75*sch);weinkrug();c.restore();nurArm(ph);nurArm(ju);nurArm(me)}};
-function nurArm(f){NURARM=1;mensch(f);NURARM=0}
 
 /* ================= 5 Die Gans ================= */
 PB.gans={e:6,boden(){stube(.9)},
@@ -159,11 +133,9 @@ PB.berg={e:4.4,h:330,boden(){c.fillStyle=lin(0,GR-340,0,GR-90,[0,'#6f9ccb'],[.5,
  const o={warm:'#fff0c8'};da(ju,mc(FB.ju,'#fff2c0',.2),1,1,o);da(me,mc(FB.me,'#fff2c0',.2),1,1,o);da(ph,FB.ph,1,1,o);da(ba,FB.ba,1,1,o)}};
 
 /* ================= 7 und 8 Eiche und Linde ================= */
-const KR={};function krone(sd,rx,ry,f){const q=KR[sd]||(KR[sd]=(()=>{const r=rnd(sd*31+5),L=[0,1,2].map(()=>new Path2D());for(let n=0;n<3;n++)for(let i=0;i<[330,300,170][n];i++){const a=r()*6.283,d=Math.sqrt(r())*(1-.1*n),X=Math.cos(a)*d*rx*(1+.12*Math.sin(a*5+sd))+n*4,Y=Math.sin(a)*d*ry*(1+.1*Math.sin(a*7+sd))-n*6,w=r()*3.1,b=n?5.2:6.2;L[n].moveTo(X+b*Math.cos(w),Y+b*Math.sin(w));L[n].ellipse(X,Y,b,b*.62,w,0,7)}return L})());for(let n=0;n<3;n++){c.fillStyle=f[n];c.fill(q[n])}}
 /* Plätze der Bänder in den Kronen, von innen nach außen gemischt */
 const BANDORT=(()=>{const r=rnd(77),L=[];for(let n=0;L.length<60&&n<4000;n++){const a=r()*6.283,d=Math.sqrt(r())*.9,X=Math.cos(a)*d*104,Y=-150+Math.sin(a)*d*50;if(L.every(q=>Math.hypot(q[0]-X,(q[1]-Y)*1.2)>16))L.push([X,Y,r()])}return L})();
 const BANDF=['#d8452f','#f6c04a','#5f8fc4','#fff3d8','#c96a9a','#7fb8a0'];
-let BAENDER=0,BNEU=-9;
 function baeume(t){const s1=(x0,x1,b,f1,f2,d)=>lage(P2(p=>{p.moveTo(x0-b*1.5,GR+4);p.bezierCurveTo(x0-b*.7,GR-14,x0-b*.8,GR-50,x1-b*.62,GR-92);p.lineTo(x1-b*.5-26*d*.3-16,GR-136);p.lineTo(x1-b*.1-12,GR-138);p.lineTo(x1,GR-112);p.lineTo(x1+16,GR-140);p.lineTo(x1+28,GR-136);p.lineTo(x1+b*.62,GR-90);p.bezierCurveTo(x0+b*.8,GR-50,x0+b*.7,GR-14,x0+b*1.6,GR+4);p.closePath()}),lin(x0-b,0,x0+b,0,[0,f1],[1,f2]),.6);
  s1(M-19,M-26,13,'#5f4638','#a8805c',1);s1(M+17,M+24,11,'#6a5444','#c09a70',-1);}
 PB.baum={e:5,h:344,boden(){c.fillStyle=lin(0,GR-340,0,GR-60,[0,'#7fb0d4'],[.6,'#d4dcd0'],[1,'#fff0c8']);c.fillRect(-20,-20,W+40,H+40);schein(M+150,GR-230,220,'#fff6d4',.9);wolke(M-130,GR-286,120,30,3,'#fffaf0','#d4dce0','rgba(255,250,230,.8)');kette(0,92,12,1.1,'#a9bcb4','#cfd4b4');kette(0,62,9,4,'#93aa86','#b9c08c');
@@ -180,12 +152,6 @@ PB.baum={e:5,h:344,boden(){c.fillStyle=lin(0,GR-340,0,GR-60,[0,'#7fb0d4'],[.6,'#
  for(let i=0;i<Math.min(BAENDER,BANDORT.length);i++){const[X,Y,r]=BANDORT[i],jung=i===BAENDER-1?cl((T-BNEU)/.5):1,w2=2.4*Math.sin(T*1.3+r*9),L=19*jung;c.strokeStyle=BANDF[i%6];c.lineWidth=3;c.lineCap='round';c.beginPath();c.moveTo(M+X,GR+Y);c.bezierCurveTo(M+X-3,GR+Y+L*.4,M+X+4+w2*.5,GR+Y+L*.6,M+X+w2,GR+Y+L);c.stroke();c.beginPath();c.moveTo(M+X,GR+Y);c.bezierCurveTo(M+X+4,GR+Y+L*.3,M+X+6+w2*.4,GR+Y+L*.5,M+X+6+w2,GR+Y+L*.76);c.stroke();pkt(M+X,GR+Y,2.2,mc(BANDF[i%6],'#2a1c48',.2))}}};
 function ruheS(f,x,y,u=1){langt2(f,x,y,0,u);langt2(f,x+f.dir*-4,y,1,u)}
 
-/* ---------- Bühne: passt Breite, Höhe und Boden an die freie Bildfläche an ---------- */
-const HG={};let KOPFH=0;   // Höhe der Kopfzeile, online darf sie nichts Wichtiges verdecken
-function buehne(cv,id,t,cw,ch){const z=PB[id],d=cv.width/cw,s=Math.min(cw/(z.b||318),ch/((z.h||282)+KOPFH));W=cw/s;H=ch/s;GR=H-50;M=W/2;T=t;const K=[id,cv.width,cv.height].join();
- if(HG.K!==K){HG.K=K;const b=HG.b=HG.b||document.createElement('canvas');b.width=cv.width;b.height=cv.height;c=b.getContext('2d');c.setTransform(d*s,0,0,d*s,0,0);RAND='rgba(255,240,205,.17)';Z.zeit=0;licht0(M);z.boden()}
- c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.drawImage(HG.b,0,0);c.setTransform(d*s,0,0,d*s,0,0);c.save();z.lebt(t);c.restore();
- const p=c.createPattern(korn,'repeat');c.setTransform(1,0,0,1,0,0);c.fillStyle=p;c.fillRect(0,0,cv.width,cv.height);return{s,x:M,y:GR}}
 
 /* ---------- Handgriffe für die Seite: neue Ansicht, Versuch, freie Wahl, Antippen im Bild ---------- */
 function anfang(x){TI.alt=TI.neu=0;TI.t0=null;TI.n=-1;PB.baum.kommt=x.worte?0:null}
