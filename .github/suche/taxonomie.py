@@ -121,6 +121,7 @@ OHNE_LINK = {
     'schluesselloch.html', 'tablette.html', 'durchblick.html',
     'koerper.html',
     'stuhl.html',
+    'proportionen.html',
     'mondlandung.html',
     'mondauto.html',
     'saturn-v-zerlegen.html',
