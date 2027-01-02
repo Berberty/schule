@@ -63,7 +63,7 @@ const st = document.createElement('style'); st.textContent = `
 .gs-hier{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;pointer-events:none}
 .gs-zahl{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;min-width:1.9rem;color:#f5d27a;text-decoration:none;font:700 1.0625rem/1 "Barlow Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums;position:relative}.gs-zahl .gs-m{font-size:1.3rem;vertical-align:0}.gs-zahl::after{content:"";position:absolute;inset:-9px -4px}
 @media(min-width:700px){.gs-zahl{flex-direction:row;gap:.35rem;font-size:1.3rem}.gs-zahl .gs-m{font-size:1.6rem}}
-@media(max-width:400px){.top .gs-zahl~.readout small{letter-spacing:.02em}.top:has(.gs-zahl) .ws-logo{font-size:1.12rem;letter-spacing:.02em}}
+.top:has(.gs-zahl) .ws-logo{white-space:nowrap}@media(max-width:480px){.top .gs-zahl~.readout small,.top:has(.gs-zahl) .ws-logo{letter-spacing:.02em}}
 .gs-runde{display:flex;align-items:center;gap:.45rem;color:#f5d27a;font-weight:600}.gs-runde .gs-m{font-size:1.5rem}
 .gs-frage{border:1.5px solid #f5d27aa6;border-radius:.8rem;background:#140b55;color:#f5f7ff;padding:.8rem .9rem;display:flex;flex-wrap:wrap;align-items:center;gap:.6rem .8rem;font-size:1rem;line-height:1.35}
 .gs-frage p{margin:0;flex:1 1 13rem}.gs-frage small{display:block;color:#c3c8ee;font-size:.88rem;margin-top:.15rem}
@@ -180,9 +180,16 @@ function vokabeln() {
   if (alt && alt.lv) { thema = alt.th || null; if (!hat() && Object.keys(alt.lv).length) { LV = alt.lv; save(); geholt = true; } }
   const merken = () => { if (!hat()) return vergiss(); const o = IDX.filter(w => stufe(w) < 3).length; schreib('s.' + SEITE, { lv: LV, th: thema }); const i = lies('i', {}); i[SEITE] = Object.assign({ z: Date.now(), o, g: IDX.length, w: 0, a: 'w', p: Math.round(100 * IDX.reduce((s, w) => s + Math.min(3, stufe(w)), 0) / (3 * IDX.length)) }, wer); schreib('i', i); };
 
+  /* Die Kopfzeile passt immer in den Schirm, auch mit großer Schrift: erst wird der Titel kleiner, dann auch der Rest */
+  let breite = 0; function passt(neu) {
+    const T = document.querySelector('.top'), E = T ? [...T.querySelectorAll('.ws-logo,.readout span,.readout small,.gs-zahl b')] : []; if (!E.length || (neu === 1 && breite === innerWidth)) return; breite = innerWidth; E.forEach(e => { e.style.fontSize = e.style.display = ''; });
+    const G = E.map(e => parseFloat(getComputedStyle(e).fontSize)), frei = () => { const l = [...T.children].filter(e => e.offsetWidth).pop(); return !l || l.getBoundingClientRect().right <= T.getBoundingClientRect().right - parseFloat(getComputedStyle(T).paddingRight) + .5; };
+    for (let k = 1; !frei() && k > .55; ) { k -= .03; E.forEach((e, i) => { e.style.fontSize = G[i] * (i ? Math.min(1, k + .2) : k) + 'px'; }); }
+    if (!frei()) E.forEach(e => { if (e.tagName === 'SMALL') e.style.display = 'none'; });   // nur auf sehr schmalen Schirmen mit sehr großer Schrift
+  }
   /* Anzeige oben: der ganze Schatz, antippen führt hin */
-  const anz = document.createElement('a'), zahlE = document.createElement('b'); anz.className = 'gs-zahl gs-ziel'; anz.href = 'schatz.html'; anz.innerHTML = '<i class="gs-m gs-k"></i>'; anz.append(zahlE); const zeigZahl = n => { zahlE.textContent = n; anz.setAttribute('aria-label', 'Mein Goldschatz: ' + n + (n === 1 ? ' Münze' : ' Münzen')); };
-  const r = document.querySelector('.top .readout'); if (r && !aus()) r.before(anz); zeigZahl(zahl());
+  const anz = document.createElement('a'), zahlE = document.createElement('b'); anz.className = 'gs-zahl gs-ziel'; anz.href = 'schatz.html'; anz.innerHTML = '<i class="gs-m gs-k"></i>'; anz.append(zahlE); const zeigZahl = n => { const breiter = String(n).length !== zahlE.textContent.length; zahlE.textContent = n; if (breiter) passt(); anz.setAttribute('aria-label', 'Mein Goldschatz: ' + n + (n === 1 ? ' Münze' : ' Münzen')); };
+  const r = document.querySelector('.top .readout'); if (r && !aus()) r.before(anz); zeigZahl(zahl()); passt(); addEventListener('resize', () => passt(1)); addEventListener('load', passt); if (document.fonts) document.fonts.ready.then(passt);
   const gold = (von) => { const n = zahl(); runde++; fliege(1, von, anz.isConnected ? anz.firstChild : null, () => zeigZahl(n)); melde(); };
 
   const show0 = show, head0 = head, home0 = home, round0 = typeof round === 'function' ? round : null, finish0 = typeof finish === 'function' ? finish : null;
