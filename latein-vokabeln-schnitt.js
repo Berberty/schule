@@ -154,6 +154,7 @@ const SCHNITT = (() => {
      x, y = Stelle am Boden; g = Größe (Kopfhöhe: Kind 15, Erwachsene 18); blick 1 rechts, −1 links.
      Winkel in Grad, 0 = nach unten, + = nach vorn: bv/bh = [Ober-, Unterschenkel] vorn/hinten, av/ah = [Ober-, Unterarm]; rumpf, kopf = Neigung nach vorn.
      kleid: hose | rock | kleid | tunika; haar: kurz zopf lang knoten locken; huefte = feste Höhe (Sitzen, Fliegen); im = Farbe der Figur.
+     aermel = Dicke der Ärmel (1 bloßer Arm, 1.45 Winterjacke).
      zwischen = svg zwischen hinterem und vorderem Bein (Fahrrad, Pferd: Das hintere Bein liegt dahinter, das vordere davor).
      Rückgabe: { svg, hand:[x,y], hand2:[x,y], ruecken:[x,y], kopf:[x,y], huefte:[x,y] } */
   /* Gelenke beugen nur in eine Richtung: Ellbogen nach vorn (Unterarm >= Oberarm), Knie nach hinten (Unterschenkel <= Oberschenkel).
@@ -205,7 +206,13 @@ const SCHNITT = (() => {
   const GEL = { erw: [.34, .228, .172], frau: [.335, .215, .165], kind: [.335, .23, .172] };
   /* runde Kappe am Anfang (v) und Ende (n) eines Glieds der Länge l (in g): Punkte auf dem Kreis um das Gelenk */
   const rund = (pr, l, v, n) => { const a = pr[0], z = pr[pr.length - 1], k = (p, t, s) => [p[0] + s * Math.max(p[1], p[2]) * Math.sin(t) / l, p[1] * Math.cos(t), p[2] * Math.cos(t)]; return [...(v ? [k(a, 1.2, -1), k(a, .6, -1)] : []), ...pr, ...(n ? [k(z, .6, 1), k(z, 1.2, 1)] : [])]; };
+  /* Kleidung und Schuhe für alle Figuren einer Szene, neben dauer: kluft: 'winter' (Stiefel, Jacke mit dicken Ärmeln, Pudelmütze, Schal) oder 'regen' (Gummistiefel, Jacke), schuhe: 'turnschuh' …; eigene Angaben der Figur gehen vor, kluft: 0 nimmt sie aus. Braucht schuh.js. Mütze und Schal: KOPFTEIL, gefüllt in kopf5.js. */
+  const KLUFT = { winter: { schuhe: 'schnuerstiefel', kleid: 'tunika', aermel: 1.45 }, regen: { schuhe: 'gummistiefel', kleid: 'tunika', aermel: 1.4 } }, KOPFTEIL = {}; let KL = null;
   function mensch(o) {
+    if (KL && o.kluft !== 0 && !o.schuhe) { const n = KL.kluft, v = { ...(KLUFT[n] || {}), ...(KL.schuhe ? { schuhe: KL.schuhe } : {}), ...o }; if (n === 'winter') v.muetze = undefined; const m = figur(v); if (KOPFTEIL[n]) m.svg += m.amKopf(KOPFTEIL[n](o.f || I)); return m; }
+    return figur(o);
+  }
+  function figur(o) {
     const g = o.g || 15, f = o.blick || 1, bv = o.bv || [6, 0], bh = o.bh || [-6, -4], av = o.av || [8, 18], ah = o.ah || [-8, 6], rumpf = o.rumpf || 0, q = o.f || I, E = o.teil || {};
     const dir = a => [Math.sin(rad(a)), Math.cos(rad(a))], erw = o.kind === false, frau = o.frau != null ? !!o.frau : erw && (['zopf', 'lang', 'knoten'].includes(o.haar) || o.kleid === 'rock'), typ = !erw ? 'kind' : frau ? 'frau' : 'erw', M = MASS[typ], bein = M.bein, SC = o.schuhe && typeof SCHUH !== 'undefined' ? o.schuhe : null, FU = !!SC || typeof FUSS !== 'undefined' && (o.barfuss ?? BAR ?? ALLE) && !E.fuss, tiefe = n => SC ? schuhtief(n, SC) : fusstief(n);
     /* Fester Hüftpunkt (o.huefte): Die Szenen rechnen mit den früheren, kürzeren Beinen (M.alt). Damit Stühle, Bänke, Podeste weiter passen:
@@ -231,7 +238,7 @@ const SCHNITT = (() => {
     S.push(pd(R(-.03, 2.62), [kc[0] - .07 * g, kc[1] + .2 * g], [[-.1, M.hals[0], M.hals[0]], [.25, M.hals[0], M.hals[0]], [.65, M.hals[1], M.hals[1]], [1.1, M.hals[1], M.hals[1]]])); add(KOPF.map(K), E.kopf); (HAAR[o.haar || 'kurz'] || []).forEach(h => add(h.map(K), E.haar || E.kopf));
     if (o.muetze) S.push(form([[-.5, -.2], [-.44, -.62], [0, -.86], [.36, -.6], [.46, -.26], [0, -.34]].map(K).map(T), o.muetze));
     const arm = (w0, v, vor) => { const w = gelenk(w0, 1.42, 1.65, 1), a = dir(w[0]), b = dir(w[1]), sh = R(v, 2.35), el = [sh[0] + a[0] * 1.42 * g, sh[1] + a[1] * 1.42 * g], wr = [el[0] + b[0] * 1.25 * g, el[1] + b[1] * 1.25 * g], W0 = T(wr), h = { x: W0[0], y: W0[1], a: Math.atan2(b[1], f * b[0]) * 180 / Math.PI, l: HANDL * g, f, vor, zu: false, offen: handform(w) };
-      const eb = GEL[typ][2], s = kreis(...T(el), eb * g, E.jacke) + pd(sh, el, rund([[-.12, .2, .22], [.3, .23, .23], [.8, .185, .185], [1, eb, eb]], 1.42, 0, 1), E.jacke) + pd(el, wr, rund([[0, eb, eb], [.3, .165, .17], [1.02, .11, .11]], 1.25, 1, 0), E.jacke), m = E.hand ? [`<g fill="${E.hand}">`, '</g>'] : ['', ''];
+      const ae = o.aermel || 1, eb = GEL[typ][2] * ae, dk = pr => pr.map(([u, v, w]) => [u, v * ae, w * ae]), s = kreis(...T(el), eb * g, E.jacke) + pd(sh, el, rund([...dk([[-.12, .2, .22], [.3, .23, .23], [.8, .185, .185]]), [1, eb, eb]], 1.42, 0, 1), E.jacke) + pd(el, wr, rund([[0, eb, eb], ...dk([[.3, .165, .17]]), ...(ae > 1 ? [[.9, .15 * ae, .15 * ae], [1, .14 * ae, .14 * ae]] : [[1.02, .11, .11]])], 1.25, 1, 0), E.jacke), m = E.hand ? [`<g fill="${E.hand}">`, '</g>'] : ['', ''];
       return { h, wr, b, hd: T([wr[0] + b[0] * .4 * g, wr[1] + b[1] * .4 * g]), svg: s + m[0] + handmarke(h) + m[1] }; };
     const A2 = arm(ah, -.05, o.hh), A1 = arm(av, .06, o.hv);
     /* Fingerspitzen der hinteren Hand nie in der Lücke zwischen den Beinen: Hand dort kürzer, nur ohne Rock, ohne eigene Handfarbe, ohne hh; wer hand2 abfragt, bekommt die volle Hand */
@@ -256,13 +263,27 @@ const SCHNITT = (() => {
   const mond = (x, y, r, f = I) => pf(`M${x} ${y - r}A${r} ${r} 0 1 0 ${x + r} ${y + r * .2}A${r * .82} ${r * .82} 0 0 1 ${x} ${y - r}Z`, f);
   const stern = (x, y, r, f = I) => vieleck([...Array(10)].map((_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, e = i % 2 ? r * .42 : r; return [x + e * Math.cos(a), y - e * Math.sin(a)]; }), f);
   const wolke = (x, y, s = 1, f = I) => setz(x, y, kreis(-15, 0, 10) + kreis(0, -7, 14) + kreis(16, -1, 10) + kasten(-25, 0, 51, 10, null, 5), { k: s, f });
-  const vogel = (x, y, s, fl, f = I) => pf(`M${x - s} ${y - s * fl}Q${x - s * .4} ${y - s * .7 * fl} ${x} ${y}Q${x + s * .4} ${y - s * .7 * fl} ${x + s} ${y - s * fl}Q${x + s * .5} ${y - s * .2 * fl} ${x} ${y + s * .3}Q${x - s * .5} ${y - s * .2 * fl} ${x - s} ${y - s * fl}Z`, f);
+  /* Fliegender Vogel (Norbert, 01.01.2027: „Dieser Vogel hat keinen Schwanz und sieht sehr unnatürlich aus.“): Körper im Profil mit Kopf, Schnabel, Schwanz und zwei Flügeln.
+     vogel(x, y, s, fl, farbe, o): x, y = Körpermitte; s = halbe Größe (Schnabel bis Schwanz rund 2,4 s); fl = fluegel(t) oder eine Zahl von -1 (unten) bis 1 (oben).
+     o.blick 1 rechts, -1 links (immer in Flugrichtung!); o.dreh = Steigen (+) oder Sinken (-) in Grad; o.zweig = Ölzweig im Schnabel; o.auge = false ohne Auge.
+     fluegel(t, o): Flügelschlag als Ablauf. Abschlag mit gestrecktem Flügel, beim Aufschlag knickt die Hand ein; nach o.n Schlägen (4) gleitet der Vogel o.g Schlaglängen (3) mit ruhigen Flügeln.
+     o.f = Schläge in der Sekunde (2,6; kleine Vögel mehr), o.g = 0: ohne Gleiten, o.gleit 0…1 = Gleiten von Hand.
+     Die Flügel sind räumlich gerechnet: Arm bis zum Handgelenk, dann Hand; q = quer zum Körper, der nahe Flügel zum Betrachter hin, der ferne davon weg. */
+  const fluegel = (t, o = {}) => { const f = o.f || 2.6, n = o.n || 4, g = o.g == null ? 3 : o.g, p = ((t * f) % (n + g) + n + g) % (n + g), z = o.gleit != null ? o.gleit : g ? p < n ? ease(1 - p / .6) + ease((p - n + .5) / .5) : 1 : 0, a = p * 2 * Math.PI, c = Math.cos(a), m = (u, v) => u + (v - u) * Math.min(1, z); return { arm: m(10 + 42 * c, 9), hand: m(8 + 56 * Math.cos(a - .75), 3), falt: m(Math.max(0, -Math.sin(a)), .12), hub: m(-c, 0) }; };
+  const VFL = [[0, 8], [8, 11], [19, 12.5], [29, 10], [40, 3], [49, -6], [52, -11], [46, -10.5], [44, -14], [39, -12.5], [36, -16], [31, -13.5], [27, -16], [20, -13.5], [14, -15], [7, -12.5], [0, -12]];
+  const vogel = (x, y, s, fl, f = I, o = {}) => { const F = typeof fl === 'number' ? { arm: 10 + 42 * fl, hand: 8 + 54 * fl, falt: 0, hub: 0 } : fl, e = s / 27, b = o.blick || 1;
+    const fluegelform = nah => { const a1 = rad(F.arm), a2 = rad(F.hand), w = rad(8 + 52 * F.falt), kurz = 1 - .2 * F.falt; return VFL.map(([q, c]) => { let h = q, u = c; if (q > 19) { const d = q - 19; h = 19 + d * Math.cos(w) + (c - 5) * Math.sin(w) * .35; u = 5 - d * Math.sin(w) + (c - 5) * Math.cos(w); } const i = Math.min(h, 19) * kurz, j = Math.max(0, h - 19), quer = i * Math.cos(a1) + j * Math.cos(a2), hoch = i * Math.sin(a1) + j * Math.sin(a2); return [5 + u * .86 + quer * (nah ? -.5 : .22), -4 - hoch + quer * (nah ? .62 : -.5)]; }); };
+    const rumpf = form([[25, -5.5], [21.5, -9.6], [16, -10], [9, -8], [-3, -6.6], [-15, -3.2], [-27, -3.8], [-41, -7.6], [-43.5, -3.4], [-42, -.6], [-44, 2.2], [-40, 5], [-27, 2.6], [-15, 3.4], [-3, 7.2], [8, 8], [17, 4.6], [22.5, -.8]], f, .15) + vieleck([[23.5, -7.4], [32, -3.8], [23.6, -2.4]], f);
+    const nah = form(fluegelform(true), f, .12);
+    return setz(x, y + s * .09 * F.hub, form(fluegelform(false), f, .12) + rumpf + `<g stroke="${P}" stroke-width="1.5" stroke-linejoin="round">${nah}</g>` + form([[14, -7], [5, -6], [-7, -5], [-7, 1], [3, 4], [12, 2]], f) + nah + (o.auge === false ? '' : kreis(20.5, -5.6, 1.4, P)) + (o.zweig ? linie('M29 -3.6Q36 0 39 9M33.5 -1.4l6 -2.4M36.4 2l6.6 -.6M33.8 -.6l-2.4 6M37 4l-3.6 5', 2, f) : ''), { k: e * b, ky: e, dreh: -(o.dreh || 0) * b }); };
   const baum = (x, y, h) => { let o = pf(`M${x - 6} ${y}Q${x - 1} ${y - h * .3} ${x - 3} ${y - h * .6}L${x + 3} ${y - h * .6}Q${x + 2} ${y - h * .3} ${x + 7} ${y}Z`); for (let i = 0; i < 15; i++) { const a = i * 2.4, r = Math.sqrt(i / 15) * h * .28; o += kreis(x + Math.cos(a) * r * 1.1, y - h * .72 + Math.sin(a) * r * .85, h * .115); } return o; };
   /* ---------- Rahmen und Spieler ---------- */
   const rahmen = (() => { let c = null; return () => { if (c) return c; const m = 9, nx = 28, ny = 17, x1 = W - m, y1 = H - m; let d = `M${m} ${m}`; const kante = (ax, ay, bx, by, n) => { const r = Math.hypot(bx - ax, by - ay) / n / 2; for (let i = 1; i <= n; i++) d += `A${r1(r)} ${r1(r)} 0 0 1 ${r1(ax + (bx - ax) * i / n)} ${r1(ay + (by - ay) * i / n)}`; }; kante(m, m, x1, m, nx); kante(x1, m, x1, y1, ny); kante(x1, y1, m, y1, nx); kante(m, y1, m, m, ny); c = pf(`M0 0H${W}V${H}H0Z` + d + 'Z', I, ' fill-rule="evenodd"'); let l = ''; for (let i = 0; i < nx; i++) { const x = m + (i + .5) * (W - 2 * m) / nx; l += kreis(x, 3.8, 1.1, P) + kreis(x, H - 3.8, 1.1, P); } return c += l; }; })();
   /* Ausschnitt-Kennungen (clipPath) je Bild eindeutig machen */
   let nr = 0; const eigen = s => { if (!s.includes('clipPath')) return s; const n = ++nr; return s.replace(/(id="|url\(#)([a-z]+)/g, `$1$2${n}`); };
-  const zeichne = (sz, t) => { BAR = sz.barfuss ?? null; try { return sz.zeichne(t); } finally { BAR = null; } };
+  /* zoom: .95 neben dauer: ganze Szene etwas kleiner, auf dem Boden stehend (nichts stößt oben an den Rahmen); zoom: [.95, 0] ohne Bodenstreifen. Ab .95 bleibt am Rand keine Lücke. */
+  const zoom = (z, s) => { const [q, b = 1] = [].concat(z); return (b ? kasten(0, B, W, H - B) : '') + `<g transform="translate(${(W / 2 * (1 - q)).toFixed(2)} ${(B * (1 - q)).toFixed(2)}) scale(${q})">${s}</g>`; };
+  const zeichne = (sz, t) => { BAR = sz.barfuss ?? null; KL = sz.kluft || sz.schuhe ? sz : null; try { const s = sz.zeichne(t); return sz.zoom ? zoom(sz.zoom, s) : s; } finally { BAR = KL = null; } };
   const bild = (sz, t) => `<rect width="${W}" height="${H}" fill="${P}"/><g fill="${I}">${haende(eigen(zeichne(sz, t)))}</g>${rahmen()}`;
   let lauf = null;
 /* Szene darf Haltepunkte tragen (aus dem Latein-Chat übernommen): halt: [{ t, x, y, r, alt }] – sie wartet dort, der Tipp auf das Rote löst die Handlung aus. CSS .schnitt-ziel nötig. */
@@ -290,7 +311,7 @@ const SCHNITT = (() => {
     s.addEventListener('click', () => { if (wart >= 0 && !an && t < sz.dauer) return; an ? api.halt() : api.start(); });
     mal(); knopf(); lauf = api; return api;
   }
-  return { W, H, B, P, I, WEISS, GRUEN, ROT, BLAU, GOLD, k, ease, rad, form, vieleck, pf, kreis, kasten, linie, setz, mensch, gang, umrandet, barfuss: v => { ALLE = !!v; }, boden, sonne, mond, stern, wolke, vogel, baum, bild, spieler };
+  return { W, H, B, P, I, WEISS, GRUEN, ROT, BLAU, GOLD, k, ease, rad, form, vieleck, pf, kreis, kasten, linie, setz, mensch, KOPFTEIL, gang, umrandet, barfuss: v => { ALLE = !!v; }, boden, sonne, mond, stern, wolke, vogel, fluegel, baum, bild, spieler };
 })();
 SCHNITT.barfuss(true);
 /* Kein schräg nach vorn oben gestreckter Arm (claude/vokabel-konzept.md, Abschnitt 6: Verwechslung mit einem Gruß, in römischen Szenen besonders heikel).
