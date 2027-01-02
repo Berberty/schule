@@ -31,11 +31,12 @@ export function baueMotor(um, st0, buendeln) {
   // Steuerkette: treibt beide Nockenwellen mit halber Drehzahl
   const kz = SITZ[0] + NOCKE * sin(N), ky = SITZ[1] + NOCKE * cos(N), bahn = B.kettenbahn([[0, 0, .64], [kz, ky, 1.22], [-kz, ky, 1.22]], 0), n = round(bahn.L / .19), kette = new T.InstancedMesh(new T.BoxGeometry(.17, .085, .15), st.dunkel, n); kette.userData.lose = true; kette.frustumCulled = false; g.add(kette);
   const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), O = new T.Vector3(), I = new T.Vector3(1, 1, 1), farbe = new T.Color(), FARBEN = ['#5fb4ff', '#7fc4ff', '#ff7a1c', '#8d8f96'].map(c => new T.Color(c));
+  const glieder = w => { for (let i = 0; i < n; i++) { const [z, y, c] = bahn.ort(i * bahn.L / n + w * G * .64); kette.setMatrixAt(i, M.compose(O.set(4.8, y, z), Q.setFromEuler(E.set(-c, 0, 0)), I)); } kette.instanceMatrix.needsUpdate = true; }; glieder(0);      // schon beim Bauen auf der Bahn, sonst kennt die Stückliste nur ein Glied
   return function stelle(w, feuer = 1) {                                          // w: Winkel der Kurbelwelle in Grad. Im Auto dreht sie oben nach vorn wie die Räder
     kurbel.rotation.x = w * G; for (const z of zyl) {
       const v = P.spiel(w, z.i), y = P.bolzen(v), t = P.takt(v), u = P.boden(v), k = (v % 180) / 180; z.kolben.position.y = z.pleuel.position.y = y; z.pleuel.rotation.x = -asin(P.KURBEL * sin(v * G) / P.PLEUEL);
       for (const q of z.ventile) { const l = P.hub(v, q.aus); q.v.position.y = -l; q.f.scale.y = 1 - l / .78; } z.gas.scale.y = Math.max(.02, P.DACH - .1 - u); z.gas.position.y = (P.DACH - .1 + u) / 2; const s = z.gas.material; farbe.copy(FARBEN[t]); s.color.copy(farbe); s.emissive.copy(farbe); s.emissiveIntensity = t === 2 ? 3.2 * (1 - k * .75) * feuer : .25; s.opacity = (t === 2 ? .92 - .45 * k : t === 1 ? .18 + .4 * k : t === 0 ? .22 : .5 - .3 * k) * feuer;
     }
-    for (const q of wellen) q.d.rotation.x = (w - (q.aus ? 530 : 0) - P.DAUER / 2) / 2 * G + PI; for (let i = 0; i < n; i++) { const [z, y, c] = bahn.ort(i * bahn.L / n + w * G * .64); kette.setMatrixAt(i, M.compose(O.set(4.8, y, z), Q.setFromEuler(E.set(-c, 0, 0)), I)); } kette.instanceMatrix.needsUpdate = true;
+    for (const q of wellen) q.d.rotation.x = (w - (q.aus ? 530 : 0) - P.DAUER / 2) / 2 * G + PI; glieder(w);
   };
 }
