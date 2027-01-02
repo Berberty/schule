@@ -31,7 +31,7 @@ export function starte({ schritte, S, ton, ende, tafeln, orte, bild }) {
   }
   const sicht = () => { const q = s(); return typeof q.sicht === 'function' ? q.sicht() : q.sicht; };
   function geh(n, zurueck) {
-    if (!bereit) return; bereit = false; seit = performance.now(); ton.ping(zurueck ? 480 : 260, .9, .05, 'sine', zurueck ? .5 : 2); const fertig = () => { bereit = true; zeige(); if ($('karte').hidden && document.activeElement === document.body) $('eins').focus({ preventScroll: true }); };
+    if (!bereit) return; bereit = false; seit = performance.now(); ton.tock(); const fertig = () => { bereit = true; zeige(); if ($('karte').hidden && document.activeElement === document.body) $('eins').focus({ preventScroll: true }); };
     if (schritte[n].bau === s().bau && !zurueck) { richte(n); zeige(); spaeter(.35, fertig); return; }      // gleicher Aufbau: nur die Kamera fährt
     blendeZu = 1; spaeter(.34, () => { richte(n, zurueck); zeige(); Object.assign(F, frei); S.fahr(sicht(), true); blendeZu = 0; }); spaeter(.7, fertig);
   }
