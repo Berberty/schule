@@ -130,6 +130,7 @@ OHNE_LINK = {
     'mond-entstehung.html',
     'saturn-v-zerlegen.html',
     'stromkreis-fehler.html',
+    'hoehenenergie.html',
     'sage-androklus-loewe.html',
     'sage-persephone.html',
     'sage-arion-delfin.html',
