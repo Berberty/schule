@@ -1,16 +1,16 @@
-// Ablauf: Spitze annähern, Tunneln verstehen, Keramik dehnen, eine Zeile abtasten, ein ganzes Bild, ein Atom schieben, einen Ring bauen. Nichts schaltet von selbst weiter, nichts wird gespeichert.
+// Ablauf: Spitze annähern, Tunneln verstehen, Piezokristall dehnen, eine Zeile abtasten, ein ganzes Bild, ein Atom schieben, einen Ring bauen. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import * as T from '../saturn-v/lib/three.module.min.js';
 import { auftritt, wer, namen as liste } from './buehne.js';
 import { oeffne, weit, heim } from './schluss.js';
 import * as R from './rechnung.js';
 import { Ton } from './ton.js';
-import { Szene, M, FELD, N1, XA, XE, RINGFELD, farbe, ring, vieleck } from './szene.js';
+import { Szene, M, FELD, N1, ZEILEN, XA, XE, RINGFELD, farbe, ring, vieleck } from './szene.js';
 const $ = i => document.getElementById(i), { min, max, abs, hypot, exp, round, floor, sqrt, pow, sin, PI } = Math, NB = '\u00a0', ton = new Ton(), klemm = (x, a = 0, b = 1) => min(b, max(a, x)), komma = (x, n) => x.toFixed(n).replace('.', ','), V = (x, y, z) => new T.Vector3(x, y, z);
 const nm = (x, n = 1) => komma(x, n) + NB + 'nm';
 // Was die Szene zeigt. v: Regler 0 bis 1, p: Abschnitt innerhalb eines Schritts, t: Zeit darin. Längen in nm
 const Z = { v: 0, p: 0, t: 0, d: 1.5, volt: 0, x: 0, z: 0, zeile: false, ax: 0, gap: .6, feld: 1, kipp: 0, rund: 0 };
 const KA = {}, F = { x: 0, y: 0, w: 1, h: 1 }; let frei = null, S, st = 0, uhr = 0, plan = [], bereit = true, seit = 0, geschafft = false, satzJetzt = '', modus = 0, blende = 0, blendeZu = 0, teil = 0, ringP = [], bauAn = -1;
-const SCAN = 20, BAU = 24, EIN = '<span style="color:#9fc6ff">', VOLT = .2;
+const SCAN = 24, BAU = 24, EIN = '<span style="color:#9fc6ff">', VOLT = .2;
 const viele = n => n < 1000 ? round(n) + '' : n < 1e6 ? (n < 1e5 ? komma(n / 1e3, 1) : round(n / 1e3)) + NB + 'Tausend' : n < 1e9 ? (n < 1e8 ? komma(n / 1e6, 1) : round(n / 1e6)) + NB + 'Millionen' : komma(n / 1e9, 1) + NB + 'Milliarden';
 const dAn = v => 1.5 - .9 * v, dWelle = v => .9 - .3 * v;
 
@@ -25,13 +25,13 @@ const SCHRITTE = [
     werte: () => [['Strom', round(pow(10, Z.v * 3)) + '-fach']],
     text: () => geschafft ? 'Das ist der Tunneleffekt: Schon 0,1 Nanometer näher, und der Strom wird zehnmal so stark.' : Z.v < .04 ? 'Ein Elektron ist auch eine Welle. Am Ende der Spitze hört sie nicht schlagartig auf, sie klingt in der Lücke aus.' : 'Je kleiner die Lücke, desto mehr Welle kommt drüben an. So groß ist die Chance, dass ein Elektron dort landet.', knopf: () => geschafft && 'Wie hält man sie so genau?', wer: 'Teilchen sind Wellen: Louis de Broglie, 1924' },
   { bau: 'piezo', sicht: 'piezo', regler: ['Spannung', () => komma(VOLT * Z.v, 2) + NB + 'Volt', 'mehr'], ein() { }, ziel: v => v > .985,
-    werte: () => [['Die Keramik wird länger um', nm(VOLT * Z.v * R.PIEZO, 2)]],
-    text: () => geschafft ? 'Ein Nanometer, das sind nur vier Atome nebeneinander. So fein lässt sich die Spitze steuern.' : Z.v < .04 ? 'Die Spitze hängt an einer Röhre aus besonderer Keramik. Gib Spannung auf die goldenen Flächen!' : 'Die Keramik dehnt sich und senkt die Spitze. Hier siehst du es stark vergrößert.', knopf: () => geschafft && 'Jetzt abtasten' },
+    werte: () => [['Der Kristall wird länger um', nm(VOLT * Z.v * R.PIEZO, 2)]],
+    text: () => geschafft ? 'Ein Nanometer, das sind nur vier Atome nebeneinander. So fein lässt sich die Spitze steuern.' : Z.v < .04 ? 'Die Spitze hängt an einem Piezokristall, geformt wie ein Rohr. Gib Spannung auf die goldenen Flächen!' : 'Der Kristall dehnt sich und senkt die Spitze. Hier siehst du es stark vergrößert.', knopf: () => geschafft && 'Jetzt abtasten' },
   { bau: 'tast', sicht: 'zeile', regler: ['Spitze', () => geschafft ? 'am Ziel' : 'unterwegs', 'nach rechts'], ein() { Z.zeile = true; }, ziel: v => v > .975,
     werte: () => [['Strom', 'bleibt gleich'], ['Höhe der Spitze', nm(max(0, S.hoehe(Z.x, S.zeileZ) - S.hoehe(XA, S.zeileZ)), 2)]],
     text: () => geschafft ? `Die gelbe Linie zeigt den Weg der Spitze: ein Buckel über dem ${EIN}Eisenatom</span>, dann die Stufe im Kupfer.` : Z.v < .04 ? `Fahr über das ${EIN}Eisenatom</span>! Die Elektronik hält den Strom gleich, also auch die Lücke.` : 'Kommt etwas Hohes, wächst der Strom. Sofort zieht die Elektronik die Spitze hoch.', knopf: () => geschafft && 'Zeile für Zeile', wer: 'Tastbild mit Spitze: Russell Young und Kollegen, USA, 1972' },
-  { bau: 'tast', sicht: 'tast', flach: 2, halb: true, ab: 1, dauer: SCAN, lauf: 'Zeile für Zeile', ein() { Z.zeile = false; rasterOrt(); },
-    text: () => !Z.p ? 'Eine Zeile ist noch kein Bild. Darum tastet die Spitze viele Zeilen nebeneinander ab.' : Z.t < 10 ? 'Die Spitze fährt hin und her. Ihre Höhe wird gespeichert, Punkt für Punkt.' : Z.t < SCAN ? 'Ein Computer malt daraus das Bild: hohe Stellen hell, tiefe dunkel.' : 'Fertig! Die Farben sind erfunden, die Höhen hat die Spitze ertastet.', knopf: () => !Z.p ? 'Abtasten' : Z.t >= SCAN && 'Das Bild groß ansehen' },
+  { bau: 'tast', sicht: 'tast', flach: 2, halb: true, ab: 1, dauer: SCAN, lauf: 'Spitze in Zeile', ein() { Z.zeile = false; rasterOrt(); },
+    text: () => !Z.p ? 'Eine Zeile ist noch kein Bild. Darum tastet die Spitze viele Zeilen nebeneinander ab.' : Z.t < 12 ? 'Die gelbe Linie zeigt die Zeile, in der die Spitze gerade fährt. Ihre Höhe wird gespeichert, Punkt für Punkt.' : Z.t < SCAN ? 'Ein Computer malt daraus das Bild: hohe Stellen hell, tiefe dunkel.' : 'Fertig! Die Farben sind erfunden, die Höhen hat die Spitze ertastet.', knopf: () => !Z.p ? 'Abtasten' : Z.t >= SCAN && 'Das Bild groß ansehen' },
   { bau: 'relief', sicht: 'oben', regler: ['Blick', () => Z.v < .1 ? 'von oben' : Z.v > .9 ? 'schräg' : 'kippt', 'kippen'], ein() { Z.feld = 1; }, ziel: v => v > .95,
     text: () => geschafft ? 'Jeder kleine Hügel ist ein Kupferatom. Rechts liegt eine Stufe, und an einer Stelle fehlt ein Atom.' : Z.v < .04 ? 'Das sind einzelne Atome! Kippe das Bild und sieh es als Landschaft.' : 'Die großen Buckel sind Eisenatome auf dem Kupfer.', knopf: () => geschafft && 'Kann man ein Atom verschieben?', wer: 'Atome in der obersten Lage von Silizium: Binnig, Rohrer, Gerber und Weibel, 1983' },
   { bau: 'zieh', sicht: 'zieh', ab: 1, regler: ['Spitze', () => 'zieht', 'nach rechts ziehen'], ein() { }, ziel: v => v > .985,
@@ -56,7 +56,7 @@ function zeige() {
 function werte() {
   const q = s(); if (q.regler) { setze('rl', q.regler[0]); setze('wert', q.regler[1]()); }
   if (q.werte) { const w = q.werte(); $('werte').classList.toggle('eins', w.length < 2); $('n2').parentNode.hidden = w.length < 2; w.forEach(([n, w], i) => { setze('n' + (i + 1), n); setze('w' + (i + 1), w); }); }
-  if (q.lauf) { const a = klemm(Z.t / q.dauer); setze2($('lauf').children[0], q.lauf); setze2($('lauf').children[1], st === 8 ? S.P.length + ' von 48' : round(a * 100) + NB + '%'); $('lauf').querySelector('i').style.width = a * 100 + '%'; }
+  if (q.lauf) { const a = klemm(Z.t / q.dauer); setze2($('lauf').children[0], q.lauf); setze2($('lauf').children[1], st === 8 ? S.P.length + ' von 48' : min(ZEILEN, Z.reihe + 1) + ' von ' + ZEILEN); $('lauf').querySelector('i').style.width = a * 100 + '%'; }
 }
 function platz() {                                                              // freie Fläche für das Bild
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), k = $('karte').hidden ? null : $('karte').getBoundingClientRect(), quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), flach = quer && h <= 520, l = flach ? (s().flach === 1 ? 104 : 66) : 0, o = st === 0 && !quer && ti.height ? ti.bottom + 2 : flach ? 10 : 60; let r = quer ? u.left : w, b = quer ? h - 10 : u.top - 8;
@@ -85,7 +85,9 @@ function schiebe() {
   if (!geschafft && bereit && q.ziel(Z.v)) { geschafft = true; reglerWirkt(); ton.gut(); zeige(); auftritt($('eins')); } else { satz(q.text()); werte(); }
 }
 function stelleRing(n) { if (n === bauAn) return; bauAn = n; ringP.length || (ringP = ring()); S.stelle(ringP.slice(0, n)); }
-function rasterOrt() { const a = Z.p ? klemm(Z.t / SCAN) : 0, q = Z.p && Z.t < SCAN ? (Z.t * 1.15) % 2 : 0; Z.a = a; Z.q = q < 1 ? q : 2 - q; Z.x = (Z.q - .5) * FELD; Z.z = (a - .5) * FELD; }
+function rasterOrt() {                                                          // eine Zeile nach rechts, die nächste zurück
+  const e = Z.p && Z.t >= SCAN, u = Z.p ? min(ZEILEN - .0001, Z.t / SCAN * ZEILEN) : 0, k = floor(u), f = klemm((u - k) / .88), vor = k % 2 ? 1 - f : f; Z.reihe = k; Z.anteil = e ? 1 : f; Z.q = vor; Z.x = (vor - .5) * FELD; const w = klemm((u - k - .88) / .12); Z.z = ((k + .5 + (k < ZEILEN - 1 ? w : 0)) / ZEILEN - .5) * FELD; Z.spur = !Z.p ? 0 : e ? 2 : 1;
+}
 
 // ---------- Tafeln ----------
 let dann = null, amEnde = false;
@@ -94,7 +96,7 @@ function abschluss() { amEnde = true; ton.gut(); const raus = f => { amEnde = fa
 function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann || (amEnde ? abschluss : null); dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
 function tafel(titel, html) { const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">Zum Abschluss</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = k.querySelector('.gold').onclick = zu; platz(); }
 function namen() { tafel('Wer hat es erfunden?', liste([['1924', 'Louis de Broglie', 'vermutet, dass auch Teilchen wie Elektronen Wellen sind.'], ['1972', 'Russell Young, John Ward und Fredric Scire', 'tasten in den USA Oberflächen mit einer Metallspitze ab. Einzelne Atome zeigt ihr Gerät noch nicht.'], ['1981', 'Gerd Binnig und Heinrich Rohrer', 'weisen bei IBM in Rüschlikon bei Zürich nach, dass der Strom durch die leere Lücke so stark vom Abstand abhängt. Christoph Gerber und Edmund Weibel bauen mit.'], ['1983', 'dieselben vier', 'zeigen das Muster der Atome auf Silizium. Damit wird das Gerät weithin bekannt.'], ['1986', 'Nobelpreis', 'für Binnig und Rohrer, zusammen mit Ernst Ruska, dem Erfinder des Elektronenmikroskops.'], ['1990', 'Don Eigler und Erhard Schweizer', 'schreiben bei IBM in Kalifornien mit 35 Xenonatomen den Namen ihrer Firma.'], ['1993', 'Michael Crommie, Christopher Lutz und Don Eigler', 'ziehen 48 Eisenatome auf Kupfer zu einem Ring und machen Elektronenwellen sichtbar.']])); }
-function belegt() { tafel('Was ist belegt?', `<ul><li><b>Alle Bilder sind selbst gezeichnet und gerechnet</b>, keine echten Aufnahmen. 1 Nanometer ist ein Millionstel Millimeter. Kupferatome liegen 0,256 Nanometer auseinander.</li><li>Atome sind keine festen Kugeln. Die Kugeln zeigen nur, wo sie sitzen. Farben haben einzelne Atome nicht.</li><li>Strom: Je 0,1 Nanometer ändert er sich rund zehnfach. Mit 1 Nanoampere bei 0,6 Nanometern gerechnet, das sind gut 6 Milliarden Elektronen in der Sekunde. Übliche Abstände sind 0,4 bis 1 Nanometer.</li><li>Auf dem Weg durch die Lücke ist ein Elektron kein fliegendes Kügelchen. Die Punkte zeigen nur, wie viele hinüberkommen. Im Wellenbild klingt die Welle in Wirklichkeit noch viel schneller ab.</li><li>Keramik: rund 5 Nanometer je Volt, ein üblicher Wert. Die Dehnung ist hier stark übertrieben.</li><li>Federn und Kupferplatten halten Erschütterungen fern. Das Gerät ist ein eigener Entwurf nach üblicher Bauart. Das erste Gerät sah anders aus.</li><li>Echte Aufnahmen dauern meist länger und haben mehr Zeilen. Auf Kupfer sind die Atomhügel viel flacher als hier im Bild, wir haben sie überhöht.</li><li>Genau genommen misst die Spitze nicht die Höhe der Atome, sondern wo Elektronen sind. Darum sieht man im Ring auch die Wellen.</li><li>Ring: 48 Eisenatome, Radius 7,13 Nanometer, 4 Grad über dem absoluten Nullpunkt (Science 262, 1993, Seite 218). Die Wellen sind für genau diese Atome gerechnet, mit 2,95 Nanometern Wellenlänge. Ihre Höhe ist übertrieben.</li></ul>`); }
+function belegt() { tafel('Was ist belegt?', `<ul><li><b>Alle Bilder sind selbst gezeichnet und gerechnet</b>, keine echten Aufnahmen. 1 Nanometer ist ein Millionstel Millimeter. Kupferatome liegen 0,256 Nanometer auseinander.</li><li>Atome sind keine festen Kugeln. Die Kugeln zeigen nur, wo sie sitzen. Farben haben einzelne Atome nicht.</li><li>Strom: Je 0,1 Nanometer ändert er sich rund zehnfach. Mit 1 Nanoampere bei 0,6 Nanometern gerechnet, das sind gut 6 Milliarden Elektronen in der Sekunde. Übliche Abstände sind 0,4 bis 1 Nanometer.</li><li>Auf dem Weg durch die Lücke ist ein Elektron kein fliegendes Kügelchen. Die Punkte zeigen nur, wie viele hinüberkommen. Im Wellenbild klingt die Welle in Wirklichkeit noch viel schneller ab.</li><li>Piezokristall: Genau genommen ist das Rohr eine Keramik aus vielen winzigen Kristallen. Rund 5 Nanometer je Volt sind ein üblicher Wert. Die Dehnung ist hier stark übertrieben.</li><li>Federn und Kupferplatten halten Erschütterungen fern. Das Gerät ist ein eigener Entwurf nach üblicher Bauart. Das erste Gerät sah anders aus.</li><li>Echte Aufnahmen dauern meist länger und haben mehr Zeilen. Auf Kupfer sind die Atomhügel viel flacher als hier im Bild, wir haben sie überhöht.</li><li>Genau genommen misst die Spitze nicht die Höhe der Atome, sondern wo Elektronen sind. Darum sieht man im Ring auch die Wellen.</li><li>Ring: 48 Eisenatome, Radius 7,13 Nanometer, 4 Grad über dem absoluten Nullpunkt (Science 262, 1993, Seite 218). Die Wellen sind für genau diese Atome gerechnet, mit 2,95 Nanometern Wellenlänge. Ihre Höhe ist übertrieben.</li></ul>`); }
 
 // ---------- Takt ----------
 let alt = 0, takt = 0, traege = 0;
@@ -102,7 +104,7 @@ function frame(jetzt) { requestAnimationFrame(frame); const ganz = min(.25, max(
 function bewege(dt) {
   uhr += dt; while (plan.length && plan[0][0] <= uhr) plan.shift()[1](); const k = 1 - exp(-dt * 7); for (const i of ['x', 'y', 'w', 'h']) F[i] += (frei[i] - F[i]) * k; blende += Math.sign(blendeZu - blende) * min(abs(blendeZu - blende), dt * 3.4); $('schwarz').style.opacity = blende;
   const q = s(); if (q.lauf && Z.p && bereit) { const vor = Z.t < q.dauer; Z.t += dt; if (vor && Z.t >= q.dauer) { ton.gut(); zeige(); auftritt($('eins')); } satz(q.text()); werte(); }
-  if (st === 5) { rasterOrt(); const n = floor(Z.t * 1.15); if (Z.p && Z.t < SCAN && n !== teil) { teil = n; ton.ping(900, .04, .016, 'sine', 1.2); } }
+  if (st === 5) { rasterOrt(); const n = Z.reihe; if (Z.p && Z.t < SCAN && n !== teil) { teil = n; ton.ping(900, .04, .016, 'sine', 1.2); } }
   if (st === 8 && Z.p) { const n = min(48, floor(klemm(Z.t / (BAU - 3)) * 48)); if (n !== bauAn) { stelleRing(n); ton.ping(520 + n * 8, .06, .04, 'sine', 1.3); } }
   if (Z.neu) { Z.neu = false; S.stelle(S.P); }
   S.groesse(innerWidth, innerHeight); S.stell(Z, dt);
@@ -114,10 +116,10 @@ function schilder(orte) {                                                       
 }
 function orte() {
   const o = {}, w = F.w * .22, g = KA.r, d3 = (n, x, y, z, dx, dy, ohne) => { const p = S.auf3D(V(x, y, z)); o[n] = { ...p, tx: p.x + dx, ty: p.y + dy, ohne }; }, a3 = (n, x, y, z, ...r) => d3(n, x * M, y * M, z * M, ...r), fest = (n, x, y) => { o[n] = { x, y, tx: x, ty: y, ohne: 1 }; };
-  if (st === 0) { d3('Federn', -1.52, 2.2, -.88, -w * .9, -10); d3('Keramik', .2, -.35, .28, w * 1.7, -26); d3('Spitze', 0, -1.66, 0, -w * 1.5, 0); d3('Probe', .45, -2.03, .4, w * 1.6, 8); }
+  if (st === 0) { d3('Federn', -1.52, 2.2, -.88, -w * .9, -10); d3('Piezokristall', .2, -.35, .28, w * 1.7, -26); d3('Spitze', 0, -1.66, 0, -w * 1.5, 0); d3('Probe', .45, -2.03, .4, w * 1.6, 8); }
   else if (st === 1) { const y = S.nsp.position.y; a3('Spitze aus Wolfram', -.5, y + 1.1, .3, -w * .9, -10); a3('letztes Atom', -.1, y, .1, -w * 1.1, 8); a3('Kupfer', .9, .05, 1.1, 20, 40); if (geschafft) a3('Elektronen', .08, .4, .1, w * 1.1, -6); }
   else if (st === 2 && g) { fest('Spitze#2', KA.sp / 2 + g.x, g.y + 20); fest('Lücke', g.x + (KA.sp + KA.cu) / 2, g.y + 44); fest('Kupfer#2', g.x + (KA.cu + g.w) / 2, g.y + 20); }
-  else if (st === 3) { d3('Keramik#2', .3, 1.1, .55, w * 1.3, -30); d3('Spitze#3', 0, S.pz.unten.position.y - 1.3, .05, -w * 1.2, -10); d3('Kupfer#3', .9, -2.65, 1, w * .6, 30); if (Z.volt > .3) d3('hier war sie vorher', .6, -1.83, 0, w, -22); }
+  else if (st === 3) { d3('Piezokristall#2', .3, 1.1, .55, w * 1.3, -30); d3('Spitze#3', 0, S.pz.unten.position.y - 1.3, .05, -w * 1.2, -10); d3('Kupfer#3', .9, -2.65, 1, w * .6, 30); if (Z.volt > .3) d3('hier war sie vorher', .6, -1.83, 0, w, -22); }
   else if (st === 4) { const p = S.tsp.position; a3('Spitze#4', p.x + .2, p.y + .8, .2, w * (p.x > 0 ? -1.3 : 1.1), -14); a3('Eisenatom', S.atomX, .22, S.zeileZ + .12, -16, 62); a3('Stufe', .78, .15, 2.3, 10, 34); }
   else if (st === 5) { if (g) fest('Bild', g.x + g.w / 2, g.y - 12); const p = S.tsp.position; a3('Spitze#5', p.x, p.y + .9, p.z, p.x > 0 ? -w : w, -10); }
   else if (st === 6) { const q = (x, z, h) => [x / FELD * 6, h, z / FELD * 6]; if (geschafft) { d3('Eisenatom#2', ...q(S.atomX, S.zeileZ, .55), -20, -50); d3('Stufe#2', ...q(.85, 1.7, .2), 10, 44); d3('hier fehlt ein Atom', ...q(.13, .82, .05), -w * .8, 70); } }
@@ -144,7 +146,9 @@ function welle(w, h) {
 }
 function aufnahme(w, h) {
   if (!fertig1) { fertig1 = document.createElement('canvas'); fertig1.width = fertig1.height = N1; const c = fertig1.getContext('2d'), d = c.createImageData(N1, N1), f = S.feld1; for (let j = 0; j < N1; j++) for (let i = 0; i < N1; i++) { const k = j * N1 + i, l = i && i < N1 - 1 ? (f[k + 1] - f[k - 1]) * 9 : 0, c = farbe(f[k]); for (let b = 0; b < 3; b++) d.data[k * 4 + b] = c[b] * (1 + l); d.data[k * 4 + 3] = 255; } c.putImageData(d, 0, 0); }
-  cx.fillStyle = '#070b1c'; cx.fillRect(0, 0, w, h); const a = Z.p ? (Z.t >= SCAN ? 1 : Z.a) : 0; if (a > 0) { const r = max(1, round(a * N1)); cx.imageSmoothingQuality = 'high'; cx.drawImage(fertig1, 0, 0, N1, r, 0, 0, w, h * r / N1); } if (Z.p && a < 1) { cx.fillStyle = '#ffd84a'; cx.fillRect(0, a * h, w, 2); cx.beginPath(); cx.arc(Z.q * w, a * h + 1, 5, 0, 7); cx.fill(); }
+  cx.fillStyle = '#070b1c'; cx.fillRect(0, 0, w, h); if (!Z.p) return; cx.imageSmoothingQuality = 'high'; const b = N1 / ZEILEN, H = h / ZEILEN, k = Z.reihe, y = k * H; if (Z.t >= SCAN) { cx.drawImage(fertig1, 0, 0, w, h); return; }
+  if (k) cx.drawImage(fertig1, 0, 0, N1, k * b, 0, 0, w, y); const l = k % 2 ? 1 - Z.anteil : 0, br = max(.005, Z.anteil); cx.fillStyle = '#2a3460'; cx.fillRect(0, y, w, H); cx.drawImage(fertig1, l * N1, k * b, br * N1, b, l * w, y, br * w, H);
+  cx.strokeStyle = '#ffd84a'; cx.lineWidth = 2; cx.strokeRect(1, y - 1, w - 2, H + 2); cx.fillStyle = '#ffd84a'; cx.beginPath(); cx.arc(Z.q * (w - 14) + 7, y + H / 2, 6.5, 0, 7); cx.fill(); cx.strokeStyle = '#3a2a00'; cx.stroke();
 }
 function balken() {                                                             // Maßstab
   const e = $('balken'), q = s(), an = bereit && blende < .1 && $('karte').hidden && (st === 6 && Z.v < .1 || st === 5 && Z.p && Z.t >= SCAN), g = KA.r; e.hidden = !an; if (!an) return; let b, x, y; if (g) { b = g.w / FELD; x = g.x + b + 26; y = g.y + g.h - 8; } else { b = (S.auf3D(V(3, .2, 2)).x - S.auf3D(V(-3, .2, 2)).x) / FELD; x = F.x + F.w - 10; y = F.y + F.h - 6; } e.firstChild.style.width = b + 'px'; setze2(e.lastChild, '1' + NB + 'nm'); e.style.transform = `translate(${x}px,${y}px) translate(-100%,-100%)`;
