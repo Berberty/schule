@@ -3,6 +3,7 @@ import * as P from './physik.js';
 import { Szene } from './szene.js';
 import { Ton } from './ton.js';
 import { auftritt, wer, namen } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 const $ = i => document.getElementById(i), { min, max, abs, exp } = Math, NB = '\u00a0', ton = new Ton(), wort = t => `${P.zahl(t)}${NB}Grad`, kurz = t => `${P.zahl(t)}${NB}°C`;
 let S, stufe = 0, uhr = 0, seit = 0, bereit = true, offen = false, blick = null, frei = null, geschafft = {}, letzt = null, runde = 0;
 const E = { probe: 20, ofen: P.HEISS, tiefe: 0, crack: false, brueche: 0 }, F = { x: 0, y: 0, w: 1, h: 1 };
@@ -20,21 +21,22 @@ const STUFEN = [
   { id: 'ernte', an: LAUF, satz: `Das steckt in 100${NB}Litern Nordseeöl. Ein Drittel ist schwer und zäh. Damit fährt kein Auto.`, knopf: 'Braucht das jemand?', sicht: 'tanks', warte: 5 },
   { id: 'viel', an: { ...LAUF, ring: 1 }, satz: `Kaum. Vom Ölverkauf in Deutschland sind nur rund 3${NB}Prozent schweres Heizöl (weißer Ring).`, knopf: 'Was tun mit dem Rest?', sicht: 'tanks' },
   { id: 'crack', an: { ...LAUF, l3: 1, crack: 1 }, satz: `Lange Ketten kann man zerbrechen! Bei gut ${wort(500)} zappeln sie wild, und heiße Körnchen zerren an ihnen.`, knopf: 'Kette zerbrechen', sicht: 'l3', brechen: 1 },
-  { id: 'mehr', an: { ...LAUF, crack: 1, mehr: 1 }, satz: `Das Schwere schrumpft, dafür gibt es mehr Benzin und Diesel: 75 statt 56${NB}Liter. Das nennt man Cracken.`, knopf: 'Selbst ausprobieren', sicht: 'tanks', warte: 5 },
+  { id: 'mehr', an: { ...LAUF, crack: 1, mehr: 1 }, satz: `Das Schwere schrumpft, dafür gibt es mehr Benzin und Diesel: 75 statt 56${NB}Liter. Das nennt man Cracken.`, knopf: 'Zum Schluss', sicht: 'tanks', warte: 5 },
+  { id: 'schluss', an: LAUF, satz: ' ', sicht: 'alles' },
   { id: 'frei', an: LAUF, satz: '', sicht: 'alles', regler: 'ofen', frei: 1 },
   // Vertiefung, freiwillig. tiefer: was die vierte Lupe zeigt, erde: Schnitt durch den Meeresboden, anfang: Zurück führt zur Auswahl
   { id: 'schwefel', an: { ...LAUF, l4: 1 }, tiefer: 1, anfang: 1, satz: 'Im Öl steckt auch Schwefel (gelb), fest in den Ketten. Verbrennt er mit, entsteht ein giftiges Gas. Das macht sauren Regen.', knopf: 'Wasserstoff dazugeben', sicht: 'l4' },
   { id: 'rein', an: { ...LAUF, l4: 1, sH: 1 }, tiefer: 1, satz: 'Der Wasserstoff löst den Schwefel heraus. Übrig bleiben saubere Ketten.', knopf: 'Und der Schwefel?', sicht: 'l4', warte: 9 },
-  { id: 'gelb', an: { ...LAUF, l4: 1, sH: 1 }, tiefer: 1, satz: 'Er sammelt sich zu Ringen aus acht Atomen, einem gelben Pulver. Daraus macht man Schwefelsäure, zum Beispiel für Dünger.', knopf: 'Fertig', sicht: 'l4', ende: 1 },
+  { id: 'gelb', an: { ...LAUF, l4: 1, sH: 1 }, tiefer: 1, satz: 'Er sammelt sich zu Ringen aus acht Atomen, einem gelben Pulver. Daraus macht man Schwefelsäure, zum Beispiel für Dünger.', knopf: 'Zum Abschluss', sicht: 'l4', ende: 1 },
   { id: 'ethen', an: { ...LAUF, l4: 1 }, tiefer: 2, anfang: 1, satz: 'Benzin kann man noch weiter zerlegen, bis auf 2 Kohlenstoff-Atome. Dieses Gas heißt Ethen. Was baut man daraus?', knopf: 'Aneinanderhängen', sicht: 'l4' },
-  { id: 'plastik', an: { ...LAUF, l4: 1 }, tiefer: 2, satz: 'Stück für Stück wächst eine neue Kette. Mit Tausenden Gliedern wird sie fest: Kunststoff, zum Beispiel für Flaschen.', knopf: 'Fertig', sicht: 'l4', warte: 13, ende: 1 },
+  { id: 'plastik', an: { ...LAUF, l4: 1 }, tiefer: 2, satz: 'Stück für Stück wächst eine neue Kette. Mit Tausenden Gliedern wird sie fest: Kunststoff, zum Beispiel für Flaschen.', knopf: 'Zum Abschluss', sicht: 'l4', warte: 13, ende: 1 },
   { id: 'motor', an: { ...LAUF, l4: 1 }, tiefer: 3, anfang: 1, satz: 'Im Motor trifft eine Kette aus dem Benzin auf Sauerstoff (rot) aus der Luft.', knopf: 'Zünden', sicht: 'l4' },
   { id: 'brennt', an: { ...LAUF, l4: 1, v: 1 }, tiefer: 3, satz: `Jedes Kohlenstoff-Atom nimmt zwei Sauerstoff-Atome mit: CO₂. So werden aus 1${NB}Liter Benzin rund 2,3${NB}Kilogramm CO₂.`, knopf: 'Geht das auch rückwärts?', sicht: 'l4', warte: 5.5 },
-  { id: 'zurueck', an: { ...LAUF, l4: 1 }, tiefer: 3, satz: 'Ja: Aus CO₂, Wasser und viel Strom entsteht neuer Kraftstoff. Das kostet aber mehr Energie, als er im Motor wieder abgibt.', knopf: 'Fertig', sicht: 'l4', warte: 5.5, ende: 1 },
+  { id: 'zurueck', an: { ...LAUF, l4: 1 }, tiefer: 3, satz: 'Ja: Aus CO₂, Wasser und viel Strom entsteht neuer Kraftstoff. Das kostet aber mehr Energie, als er im Motor wieder abgibt.', knopf: 'Zum Abschluss', sicht: 'l4', warte: 5.5, ende: 1 },
   { id: 'meer', an: {}, erde: 1, anfang: 1, satz: 'Vor rund 150 Millionen Jahren in der Nordsee: Winzige Lebewesen sterben und sinken auf den Meeresgrund.', knopf: 'Was wird aus ihnen?', sicht: 'erde', warte: 3 },
   { id: 'tiefe', an: {}, erde: 1, satz: 'Schlamm und Sand decken sie zu. Schieb die dunkle Schicht in die Tiefe!', knopf: 'Wohin mit dem Öl?', sicht: 'erde', regler: 'tiefe' },
   { id: 'falle', an: { steig: 1, fund: 1 }, erde: 1, satz: 'Öl ist leichter als Wasser. Es steigt durch die Poren im Sandstein, bis dichter Ton es aufhält. Dort sammelt es sich.', knopf: 'Hier bohren', sicht: 'erde', warte: 9 },
-  { id: 'bohrt', an: { steig: 1, fund: 1, bohr: 1 }, erde: 1, satz: 'Jetzt lässt es sich heraufholen. Entstanden ist es in Millionen Jahren, verbraucht wird es viel schneller.', knopf: 'Fertig', sicht: 'bohr', warte: 6.5, ende: 1 }];
+  { id: 'bohrt', an: { steig: 1, fund: 1, bohr: 1 }, erde: 1, satz: 'Jetzt lässt es sich heraufholen. Entstanden ist es in Millionen Jahren, verbraucht wird es viel schneller.', knopf: 'Zum Abschluss', sicht: 'bohr', warte: 6.5, ende: 1 }];
 const REGLER = { probe: ['Temperatur', 20, P.HEISS, 'heizen'], ofen: ['Ofen', 20, P.HEISS, 'heizen'], tiefe: ['Tiefe', 0, 3000, 'tiefer'] }, NULL = { probe: 20, ofen: 20, tiefe: 0 }, ERDWAERME = m => 10 + 30 * m / 1000;
 const N = Object.fromEntries(STUFEN.map((s, i) => [s.id, i])), st = () => STUFEN[stufe], ist = id => st().id === id;
 let satzJetzt = null; function satz(t) { if (t === satzJetzt) return; satzJetzt = t; $('satz').innerHTML = `<p>${t}</p>`; platz(); }
@@ -47,19 +49,19 @@ function gehe(n, zurueck) {
   const war = welt(); stufe = n; uhr = 0; seit = performance.now(); if (S?.gw && war !== welt()) { blick = null; wechsel = 1; } else if (S?.gw) blick = { ...letzt, k: 0 }; if (S) S.dreh.a = S.dreh.b = 0; const s = st();
   if (!n) { geschafft = {}; E.probe = 20; } if (n < N.haften) E.probe = 20; if (n > N.haften) E.probe = P.HEISS; if (n < N.ofen) E.ofen = n ? 20 : P.HEISS; if (n > N.ofen) E.ofen = P.HEISS;
   if (n === N.crack) { E.brueche = 0; Object.assign(z, { b1: 0, b2: 0, weg: 0, neu: 0 }); runde = 0; } if (n === N.mehr || n === N.crack) E.crack = n === N.mehr; else if (n < N.crack) E.crack = false; if (s.tiefer) z.tiefer = s.tiefer; if (s.id === 'schwefel') Object.assign(z, { s: .13, sn: 0, sH: 0 }); if (s.id === 'ethen' || s.id === 'plastik') Object.assign(z, { k: 0, kf: 0 }); if (s.id === 'motor') z.v = 0; if (n === N.meer || n === N.tiefe) { E.tiefe = n === N.tiefe && geschafft.tiefe ? 3000 : 0; Object.assign(z, { fund: 0, steig: 0, bohr: 0 }); } if (zurueck) { for (const i in DAUER) if (!s.an[i] && !/^l\d/.test(i)) z[i] = 0; if (n && n < N.ernte) z.tanks.fill(0); }
-  if (s.regler) { const R = REGLER[s.regler]; $('ofen').min = R[1]; $('ofen').max = s.frei ? 420 : R[2]; $('ofen').step = s.regler === 'tiefe' ? 50 : 1; document.querySelector('#r1 label').textContent = R[0]; $('s1').firstChild.data = R[3]; } bereit = !!fertig(n); satz(s.satz || deutung()); werte(); zeige(); if (s.regler && !s.frei && geschafft[s.regler]) heizSatz();
+  if (s.regler) { const R = REGLER[s.regler]; $('ofen').min = R[1]; $('ofen').max = s.frei ? 420 : R[2]; $('ofen').step = s.regler === 'tiefe' ? 50 : 1; document.querySelector('#r1 label').textContent = R[0]; $('s1').firstChild.data = R[3]; } bereit = !!fertig(n); satz(s.satz || deutung()); werte(); zeige(); if (s.regler && !s.frei && geschafft[s.regler]) heizSatz(); if (n === N.schluss) abschluss();
 }
 function zeige() {
   const s = st(), c = document.body.classList; c.toggle('idle', !stufe); c.toggle('frei', !!s.frei); c.toggle('m-ofen', !!s.regler); c.toggle('m-los', bereit); $('los').textContent = s.brechen && E.brueche ? E.brueche < 2 ? 'Noch einmal zerbrechen' : 'Wie sieht es in den Tanks aus?' : s.knopf || ''; $('los').setAttribute('aria-disabled', !bereit);
-  const a = !!s.regler && !s.frei && E[s.regler] < NULL[s.regler] + 10; $('s1').hidden = !a; $('ofen').classList.toggle('ruft', a); werZeigen(); platz();
+  const a = !!s.regler && !s.frei && E[s.regler] < NULL[s.regler] + 10; $('s1').hidden = !a; $('ofen').classList.toggle('ruft', a); werZeigen(); weit($('unten'), stufe <= N.schluss ? stufe / N.schluss : null); platz();
 }
 function da() { if (bereit) return; bereit = true; zeige(); auftritt($('los')); }
 function weiter() {
   if (!bereit || performance.now() - seit < 400 || st().frei) return; ton.start();
   if (ist('crack') && E.brueche < 2) { if (z.neu < 1) return; E.brueche++; seit = performance.now(); bereit = false; zeige(); satz(E.brueche < 2 ? 'Das Körnchen zieht an einer Bindung, bis sie reißt …' : 'Und noch einmal …'); return; }
-  gehe(st().ende ? N.frei : stufe + 1);
+  gehe(st().ende ? N.schluss : stufe + 1);
 }
-function zurueck() { if (performance.now() - seit < 250) return; ton.start(); if (st().anfang) { gehe(N.frei); tafel(WAHL); } else if (stufe) gehe(stufe - 1, true); }
+function zurueck() { if (performance.now() - seit < 250) return; ton.start(); if (st().anfang) gehe(N.schluss, true); else if (stufe) gehe(stufe - 1, true); }
 const setz = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; };
 function liter() { if (!st().frei) return; P.SORTEN.forEach((s, i) => setz('w' + i, P.zahl(z.tanks[i]) + NB + 'L')); }
 function werte() { const t = E[st().regler || 'ofen']; const m = st().regler === 'tiefe', a = m ? `${t >= 1000 ? Math.floor(t / 1000) + '\u202f' + String(t % 1000).padStart(3, '0') : t}${NB}m` : kurz(t); setz('uo', a); $('ofen').value = t; $('ofen').setAttribute('aria-valuetext', m ? `${t} Meter` : wort(t)); $('crack').setAttribute('aria-pressed', E.crack); setz('crack', `Cracken: ${E.crack ? 'an' : 'aus'}`); }
@@ -78,10 +80,14 @@ const ERFINDER = [['1853', 'Jan Zeh und Ignacy Łukasiewicz', 'gewannen in Lembe
 const LEUTE = `<h2 id="karte-titel">Wer hat es erfunden?</h2>${namen(ERFINDER)}<p class="leise">An jedem Verfahren haben viele Menschen gearbeitet, hier stehen nur einige. Nachgelesen in Wikipedia und in Auszügen des Science History Institute.</p>`;
 const WAHL = `<h2 id="karte-titel">Mehr dazu</h2><div id="wahl"><button data-n="${N.meer}"><b>Woher kommt das Öl?</b><span>150 Millionen Jahre im Zeitraffer</span></button><button data-n="${N.schwefel}"><b>Schwefel herausholen</b><span>Warum Kraftstoff gereinigt wird</span></button><button data-n="${N.ethen}"><b>Kunststoff aus Öl</b><span>Kurze Stücke werden zu langen Ketten</span></button><button data-n="${N.motor}"><b>Was beim Verbrennen geschieht</b><span>CO₂, und ob es auch rückwärts geht</span></button><button data-n="w"><b>Wer hat es erfunden?</b><span>Namen und Jahre von 1853 bis 1937</span></button><button data-n="b"><b>Was ist belegt?</b><span>Quellen, Annahmen, Vereinfachungen</span></button><button data-n="0"><b>Von vorn</b></button></div>`;
 function tafel(inhalt) {
-  offen = true; const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>` + inhalt; k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; seit = performance.now();
-  for (const b of k.querySelectorAll('[data-n]')) b.onclick = () => { if (performance.now() - seit < 350) return; if (b.dataset.n === 'b') return tafel(BELEGT); if (b.dataset.n === 'w') return tafel(LEUTE); zu(); gehe(+b.dataset.n, b.dataset.n === '0'); }; k.focus({ preventScroll: true }); platz();
+  offen = true; const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>` + inhalt; k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; seit = performance.now();
+  for (const b of k.querySelectorAll('[data-n]')) b.onclick = () => { if (performance.now() - seit < 350) return; if (b.dataset.n === 'b') return tafel(BELEGT); if (b.dataset.n === 'w') return tafel(LEUTE); weg(); gehe(+b.dataset.n, b.dataset.n === '0'); }; k.focus({ preventScroll: true }); platz();
 }
-function zu() { offen = false; $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); $('tief').focus({ preventScroll: true }); platz(); }
+function weg() { offen = false; $('karte').hidden = true; $('karte').classList.remove('ende'); document.body.classList.remove('tafelauf'); seit = performance.now(); platz(); }
+function zu() { weg(); if (ist('schluss')) return abschluss(); $('tief').focus({ preventScroll: true }); }
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie wird aus schwarzem Öl Benzin?', antwort: 'Man sortiert kurze und lange Ketten.', punkte: [['thermometer', 'Im Ofen verdampft das meiste und steigt in den Turm.'], ['schichten', 'Jede Kette wird auf ihrem Boden flüssig, kurze weit oben.'], ['brechen', 'Zu lange Ketten zerbricht man. So gibt es mehr Benzin.']], mehr: [['frei', 'Selbst ausprobieren'], ['mehr', 'Mehr dazu']] };
+function abschluss() { offen = true; const geh = (n, r) => { weg(); gehe(n, r); }; oeffne($('karte'), SCHLUSS, { zurueck: () => geh(N.schluss - 1, true), fertig: heim, frei: () => geh(N.frei), mehr: () => tafel(WAHL) }); platz(); }
 function platz() {
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), k = offen ? $('karte').getBoundingClientRect() : null, quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), o = !stufe && !quer && ti.height ? ti.bottom + 4 : quer && h <= 520 ? 10 : 52; let r = quer ? u.left : w, b = quer ? h - 10 : u.top - 4; if (k) { if (quer) r = min(r, k.left); else b = max(k.top, o + 140); } const l = quer && h <= 520 ? 62 : 0; frei = { x: l, y: o, w: max(160, r - l), h: max(120, b - o) }; if (F.w === 1) Object.assign(F, frei);
 }
@@ -133,9 +139,9 @@ function frame(j) { requestAnimationFrame(frame); const ganz = min(.25, max(.001
 
 // ---------- Bedienung ----------
 { let p = null; const g = $('gl'); g.addEventListener('pointerdown', e => { p = [e.clientX, e.clientY]; g.setPointerCapture(e.pointerId); }); g.addEventListener('pointermove', e => { if (!p || !S) return; const nah = /^l/.test(st().sicht) ? .6 : 7; S.dreh.a = max(-nah, min(nah, S.dreh.a - (e.clientX - p[0]) * .008)); S.dreh.b = max(-.25, min(1, S.dreh.b + (e.clientY - p[1]) * .006)); p = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => { p = null; }); }
-$('los').onclick = weiter; $('back').onclick = $('back2').onclick = zurueck; $('tief').onclick = () => { if (performance.now() - seit > 300) tafel(WAHL); };
+$('los').onclick = weiter; $('back').onclick = $('back2').onclick = zurueck; $('tief').onclick = () => { if (performance.now() - seit > 300) gehe(N.schluss, true); };
 $('ton').onclick = () => { const an = $('ton').getAttribute('aria-pressed') !== 'true'; $('ton').setAttribute('aria-pressed', an); ton.start(); ton.schalte(an); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && offen) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
+addEventListener('keydown', e => { if (e.key === 'Escape' && offen && !$('karte').classList.contains('ende')) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
 const fuss = document.querySelector('.npm-fuss'); if (fuss) $('unten').append(fuss);
 try { S = new Szene($('gl')); $('los').disabled = false; satz(STUFEN[0].satz); werte(); zeige(); platz(); Object.assign(F, frei); S.groesse(innerWidth, innerHeight); Object.assign(z, LAUF); for (let i = 0; i < 90; i++) bewege(.1); uhr = 0; requestAnimationFrame(frame); document.fonts?.ready.then(platz); }
 catch (e) { console.error(e); $('ohne3d').hidden = false; $('los').textContent = 'Ohne 3D geht es hier nicht'; }

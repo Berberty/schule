@@ -3,6 +3,7 @@ import { Pack, FEST, N, MITTE } from './physik.js';
 import { Ton } from './ton.js';
 import { Szene } from './szene.js';
 import { wer, namen } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 const $ = i => document.getElementById(i), { min, max, abs, hypot, exp, round } = Math, NB = '\u00a0', ton = new Ton();
 let S, stufe = 0, plan = [], uhr = 0, bereit = true, seit = 0, geschafft = false, blende = null, warm = false, stoppte = false;
 const Z = { q: 0, ziel: 0, dauer: 10, lauf: false, kalt: false, lampe: false, pack: new Pack(), decke: false };
@@ -21,11 +22,11 @@ function textTiefer() {
   return Z.riss ? 'Aber Lithium kann als Nadel durch Risse wachsen, und fester Kontakt reißt leicht ab. Ende 2026 gibt es damit nur Testautos.' : Z.fest ? 'Nun leitet ein fester Stoff die Ionen. Statt Kohlenstoff genügt reines Lithium: mehr Energie auf weniger Platz.' : 'Die Flüssigkeit kann brennen. Ersetze sie durch einen festen Stoff!';
 }
 function knopfTiefer() {                                                        // [gelb, blau]
-  const n = THEMEN.find(q => !gesehen.has(q[0])), w = n ? 'Nächstes Thema' : 'Zur Auswahl';
+  const w = 'Zur Auswahl';
   if (stufe === 7) return Z.wiegen ? [w, 'Wiederholen'] : ['Auf die Waage']; if (stufe === 8) return Z.sorte ? [w, 'Wiederholen'] : [Z.heiss ? 'Eisenphosphat einsetzen' : 'Erhitzen']; if (stufe === 9) return Z.alter >= .85 ? [w] : ['']; return Z.riss ? [w, 'Wiederholen'] : [Z.fest ? 'Wo hakt es noch?' : 'Fest statt flüssig'];
 }
 function losTiefer() {
-  if (stufe === 7 && !Z.wiegen) Z.wiegen = 1; else if (stufe === 8 && !Z.heiss) Z.heiss = 1; else if (stufe === 8 && !Z.sorte) Z.sorte = 1; else if (stufe === 10 && !Z.fest) Z.fest = 1; else if (stufe === 10 && !Z.riss) Z.riss = 1; else { const n = THEMEN.find(q => !gesehen.has(q[0])); return n ? fliege(n[0]) : auswahl(); }
+  if (stufe === 7 && !Z.wiegen) Z.wiegen = 1; else if (stufe === 8 && !Z.heiss) Z.heiss = 1; else if (stufe === 8 && !Z.sorte) Z.sorte = 1; else if (stufe === 10 && !Z.fest) Z.fest = 1; else if (stufe === 10 && !Z.riss) Z.riss = 1; else return auswahl();
   ton.ping(420, .3, .1, 'triangle', 1.5); zeige();
 }
 function text() {
@@ -48,11 +49,11 @@ function text() {
 // Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
 const WER = { 0: 'Erste Zelle nach diesem Bauplan: Akira Yoshino, 1985', 1: 'Speicher aus Schichten: Stanley Whittingham, 1970er-Jahre', 2: 'Lithium im Kohlenstoff: Rachid Yazami, um 1980', 3: 'Metalloxid als Speicher: John Goodenough, 1980', '8s': 'Eisenphosphat: Akshaya Padhi und John Goodenough, 1997' };
 function zeige() {
-  const e = $('eins'), n = $('noch'), p = Z.pack; let t = ['Hineinfliegen', 'Bis zu den Atomen', geschafft ? 'Lampe einschalten' : 'Laden', 'Bei Frost schnell laden', warm ? 'Und wenn ein Akku brennt?' : 'Dasselbe bei 20 °C', '', 'Tiefer gehen'][stufe], nt = '', da = !Z.lauf || stufe > 6; if (stufe > 6) [t, nt = ''] = knopfTiefer();
-  if (stufe === 2 && geschafft || stufe === 3 && geschafft || stufe === 4 && geschafft && warm) nt = 'Wiederholen'; if (stufe === 6) nt = 'Von vorn'; if (stufe === 0) nt = 'Themen';
+  const e = $('eins'), n = $('noch'), p = Z.pack; let t = ['Hineinfliegen', 'Bis zu den Atomen', geschafft ? 'Lampe einschalten' : 'Laden', 'Bei Frost schnell laden', warm ? 'Und wenn ein Akku brennt?' : 'Dasselbe bei 20 °C', '', 'Zum Schluss'][stufe], nt = '', da = !Z.lauf || stufe > 6; if (stufe > 6) [t, nt = ''] = knopfTiefer();
+  if (stufe === 2 && geschafft || stufe === 3 && geschafft || stufe === 4 && geschafft && warm) nt = 'Wiederholen'; if (stufe === 0) nt = 'Themen';
   if (stufe === 5) { da = true; if (!p.defekt) t = 'Beobachten'; else if (geschafft) { t = 'Was tun, wenn es brennt?'; nt = 'Wiederholen'; } else if (p.durch === 19) t = 'Noch einmal versuchen'; else if (p.wasser) { t = ''; nt = 'Wasser stoppen'; } else if (p.durch >= 2 || stoppte || Z.decke) { t = 'Mit viel Wasser kühlen'; if (!Z.decke) nt = 'Flammen ersticken'; } else t = ''; }
   if (!bereit) { nt = ''; } if (e.textContent !== t) seit = performance.now(); e.textContent = t || '\u00a0'; e.hidden = !t && !!nt; e.style.visibility = da && t ? '' : 'hidden'; n.textContent = nt; n.hidden = !nt; for (const x of [e, n]) x.setAttribute('aria-disabled', !bereit);
-  $('ladung').hidden = stufe < 2 || stufe > 4 || !bereit; $('feuer').hidden = stufe !== 5 || !bereit; $('altern').hidden = stufe !== 9 || !bereit; $('sorte').hidden = stufe !== 8 || !bereit; if (stufe === 8) { $('sv').textContent = Z.sorte ? '3,2\u00a0V' : '3,7\u00a0V'; $('se').textContent = `bis ${Z.sorte ? 200 : 300}${NB}Wh`; } document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(WER[stufe === 8 && Z.sorte ? '8s' : stufe]); } werte(); platz();
+  $('ladung').hidden = stufe < 2 || stufe > 4 || !bereit; $('feuer').hidden = stufe !== 5 || !bereit; $('altern').hidden = stufe !== 9 || !bereit; $('sorte').hidden = stufe !== 8 || !bereit; if (stufe === 8) { $('sv').textContent = Z.sorte ? '3,2\u00a0V' : '3,7\u00a0V'; $('se').textContent = `bis ${Z.sorte ? 200 : 300}${NB}Wh`; } document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(WER[stufe === 8 && Z.sorte ? '8s' : stufe]); } werte(); weit($('unten'), stufe < 7 ? stufe / 6 : null); platz();
 }
 function werte() {
   if (stufe > 1 && stufe < 5) { const kalt = Z.kalt && stufe === 4, v = kalt ? min(Z.q, 1 - FEST.length / N) : Z.q; $('lw').textContent = `${round(v * 100)}${NB}%`; $('balken').style.width = v * 100 + '%'; $('grad').textContent = stufe === 4 ? (Z.kalt ? `−10${NB}°C, stark übertrieben` : `20${NB}°C`) : Z.lampe ? 'Ladung sinkt' : 'Ladung'; }
@@ -74,7 +75,7 @@ function richte(n) {                                                            
 }
 function starte(ziel, dauer) { Object.assign(Z, { ziel, dauer, lauf: true }); geschafft = false; zeige(); }
 function fliege(n) {
-  plan = []; bereit = false; const vor = n > stufe, alt = stufe; stufe = n; for (const i of ['a', 'b']) S.dreh[i] %= 6.283; const a = WO[alt], b = WO[n], ruhe = b, an = () => { bereit = true; zeige(); if (vor && n === 3) starte(0, 11); if (vor && n === 4) starte(1, 13); };
+  plan = []; bereit = false; if (n < 7) amEnde = false; const vor = n > stufe, alt = stufe; stufe = n; for (const i of ['a', 'b']) S.dreh[i] %= 6.283; const a = WO[alt], b = WO[n], ruhe = b, an = () => { bereit = true; zeige(); if (vor && n === 3) starte(0, 11); if (vor && n === 4) starte(1, 13); };
   if (a === b) { if (n > 6 || alt > 6) schnitt(b, ruhe, null); richte(n); if (!vor && n === 3) Object.assign(Z, { q: 0 }), geschafft = true; if (!vor && n === 2) Object.assign(Z, { q: 1 }), geschafft = true; S.fahr(ruhe, .7); spaeter(.7, an); return zeige(); }
   ton.ping(vor ? 220 : 520, 1.6, .06, 'sine', vor ? 2.4 : .42); const h = HIN[a + b] || (HIN[b + a] && [HIN[b + a][1], HIN[b + a][0], HIN[b + a][2]]) || [a, b, .3], weg = a === 'gitter' && b === 'pack' || a === 'pack' && b === 'zelle';
   S.fahr(h[0], h[2]); spaeter(h[2], () => { schnitt(b, h[1], h[2] < .5 ? null : weg ? false : vor); richte(n); if (!vor && n === 4) { Z.kalt = false; Z.q = 1; warm = geschafft = true; } S.fahr(ruhe, 1.6); spaeter(1.6, an); });
@@ -82,21 +83,24 @@ function fliege(n) {
 }
 function fertig() { Z.lauf = false; geschafft = true; ton.gut(); zeige(); }
 function los() {
-  if (!bereit || Z.lauf && stufe < 7) return; ton.start(); const p = Z.pack; if (stufe > 6) return losTiefer(); if (stufe === 6) { herkunft = 6; return auswahl(); }
+  if (!bereit || Z.lauf && stufe < 7) return; ton.start(); const p = Z.pack; if (stufe > 6) return losTiefer(); if (stufe === 6) return abschluss();
   if (stufe === 2 && !geschafft) return starte(1, 11); if (stufe === 4 && !warm) { warm = true; bereit = false; geschafft = false; Z.ruecklauf = true; return zeige(); }
   if (stufe === 5) { if (!p.defekt) { p.defekt = true; return zeige(); } if (geschafft) return verhalten(); if (p.durch === 19) { richte(5); return zeige(); } p.wasser = true; stoppte = Z.decke = false; return zeige(); }
   fliege(stufe + 1);
 }
 function noch() {
-  if (!bereit) return; ton.start(); const p = Z.pack; if (stufe === 6) return fliege(0); if (stufe === 0) { herkunft = 0; return auswahl(); } if (stufe > 6) { richte(stufe); return zeige(); } if (stufe === 2) { Z.q = 0; return starte(1, 11); } if (stufe === 3) { Z.q = 1; return starte(0, 11); } if (stufe === 4) { richte(4); return starte(1, 13); }
+  if (!bereit) return; ton.start(); const p = Z.pack; if (stufe === 0) { herkunft = 0; amEnde = false; return auswahl(); } if (stufe > 6) { richte(stufe); return zeige(); } if (stufe === 2) { Z.q = 0; return starte(1, 11); } if (stufe === 3) { Z.q = 1; return starte(0, 11); } if (stufe === 4) { richte(4); return starte(1, 13); }
   if (stufe === 5) { if (geschafft) { richte(5); return zeige(); } if (p.wasser) { p.wasser = false; stoppte = true; return zeige(); } if (p.durch < 1) return; Z.decke = true; zeige(); }
 }
-function zurueck() { ton.start(); if (!$('karte').hidden) return zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(WO[stufe]); Z.ruecklauf = false; S.fahr(WO[stufe], 0); } fliege(stufe > 6 ? herkunft : stufe - 1); }
+function zurueck() { ton.start(); if (!$('karte').hidden) return ($('karte').querySelector('[data-s=zurueck]') || { click: zu }).click(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(WO[stufe]); Z.ruecklauf = false; S.fahr(WO[stufe], 0); } fliege(stufe > 6 ? herkunft : stufe - 1); }
 
 // ---------- Tafeln ----------
-let dann = null;
-function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann; dann = null; if (f) f(); else ($('noch').hidden ? $('eins') : $('noch')).focus({ preventScroll: true }); }
-function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
+let dann = null, amEnde = false;
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie speichert ein Akku Strom?', antwort: 'Lithium wandert hin und her.', punkte: [['schichten', 'Beim Laden schlüpft es zwischen die Kohlenstoffschichten.'], ['blitz', 'Beim Entladen wandert es zurück. Die Elektronen müssen außen herum: Strom!'], ['flamme', 'Brennt ein Akku: raus, Tür zu, 112.']], mehr: [['mehr', 'Tiefer gehen'], ['vorn', 'Von vorn']] };
+function abschluss() { amEnde = true; herkunft = 6; ton.gut(); const raus = f => { amEnde = false; dann = f; zu(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(stufe > 6 ? () => fliege(6) : null), fertig: heim, mehr: auswahl, vorn: () => raus(() => fliege(0)) }); platz(); }
+function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann || (amEnde ? abschluss : null); dann = null; if (f) f(); else ($('noch').hidden ? $('eins') : $('noch')).focus({ preventScroll: true }); }
+function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.classList.remove('ende'); k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
 const BILD = {                                                                  // eigene Zeichen, 48 Einheiten breit
   dick: '<rect x="13" y="6" width="22" height="36" rx="4"/><path d="M13 14Q4 24 13 34M35 14q9 10 0 20"/>', raus: '<path d="M8 42V7h17v35M8 42h30"/><path d="M20 24h.1M28 24h13M36 18l6 6-6 6"/>', tuer: '<path d="M11 42V7h22v35M6 42h34M28 25h.1"/>', ruf: '<path d="M12 8l6-2 4 9-5 4q3 8 11 11l4-5 9 4-2 6q-3 5-9 4Q12 33 9 16q0-6 3-8z"/>', weit: '<path d="M5 34v-7l4-9h13l5 9v7zM5 34h22"/><circle cx="10" cy="35" r="3"/><circle cx="22" cy="35" r="3"/><path d="M31 14h12M38 9l5 5-5 5"/>', nass: '<path d="M24 6q13 17 13 25a13 13 0 01-26 0Q11 23 24 6z"/>',
 }; const z4 = (b, t) => `<li><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></li>`;
@@ -105,7 +109,7 @@ function verhalten() {
 }
 const TB = { 7: '<path d="M10 30h28l4 10H6zM18 16h12v14H18z"/>', 8: '<path d="M24 5l15 9v19l-15 10L9 33V14zM9 14l15 9 15-9M24 23v20"/>', 9: '<circle cx="24" cy="24" r="18"/><path d="M24 13v11l8 6"/>', 10: '<path d="M24 5c8 10 12 16 12 23a12 12 0 0 1-24 0c0-7 4-13 12-23zM7 7l34 36"/>' };
 function auswahl() {                                                            // freiwillige Vertiefung, überall einsteigen
-  tafel('Tiefer gehen', `<div class="bilder themen">${THEMEN.map(([n, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${TB[n]}</svg><span>${t}</span>${gesehen.has(n) ? '<i>✓ gesehen</i>' : ''}</button>`).join('')}</div>`, 'Schließen');
+  tafel('Tiefer gehen', `<div class="bilder themen">${THEMEN.map(([n, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${TB[n]}</svg><span>${t}</span>${gesehen.has(n) ? '<i>✓ gesehen</i>' : ''}</button>`).join('')}</div>`, amEnde ? 'Zum Abschluss' : 'Schließen');
   const k = $('karte'), b = Object.assign(document.createElement('button'), { textContent: 'Was ist belegt?' }); const e = Object.assign(document.createElement('button'), { textContent: 'Wer hat es erfunden?' }); k.querySelector('.reihe').prepend(e, b); b.onclick = belegt; e.onclick = erfinder; for (const x of k.querySelectorAll('.themen button')) x.onclick = () => { if (stufe < 7) herkunft = stufe; dann = () => fliege(+x.dataset.n); zu(); };
 }
 const ERFINDER = [
