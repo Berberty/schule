@@ -1,6 +1,6 @@
 (() => {
 /* Kurzformen für die Szenendateien */
-const { k, B, P, I, WEISS, GRUEN, ROT, BLAU, GOLD, mensch, gang, setz, form, vieleck, kreis, kasten, linie, pf, boden, sonne, mond, stern, wolke, vogel, baum } = SCHNITT, D = DING, sin = Math.sin, cos = Math.cos, PI = Math.PI;
+const { k, B, P, I, WEISS, GRUEN, ROT, BLAU, GOLD, mensch, gang, setz, form, vieleck, kreis, kasten, linie, pf, boden, sonne, mond, stern, wolke, vogel, fluegel, baum } = SCHNITT, D = DING, sin = Math.sin, cos = Math.cos, PI = Math.PI;
 const E = { g: 19, kind: false }, flur = () => kasten(0, B, 360, 28), teil = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 /* wer(t, Weg, Haltung): Weg = Zahl oder [zeit, x, zeit, x …]; geht und schaut von selbst in Laufrichtung */
 const wer = (t, w, o = {}) => { w = typeof w === 'number' ? [0, w] : w; const x = k(t, ...w), d = k(t + .05, ...w) - k(t - .05, ...w), g = o.g || 16, geh = Math.abs(d) > .25; return mensch({ y: B, g, ...(geh ? gang(x / (g * 1.55), o.renn ? 1.5 : 1) : {}), ...(geh && o.renn ? { rumpf: 12, av: [40, 120], ah: [-40, 50] } : {}), ...o, blick: geh && !o.starr ? Math.sign(d) : o.blick || 1, x }); };
@@ -15,6 +15,9 @@ const pult = x => D.tisch(x, 52, 44);
    grund = Papier darunter, damit nichts durchscheint; grund '' lässt durchscheinen (vor nachtgrauem Himmel mit o um .45; oder wenn die Figur dahinter steht und trotzdem zu sehen sein soll).
    blende(svg, u): Figur blendet ein oder aus (u von 0 bis 1), z. B. an einer Haustür. */
 const fern = (s, o = .32, grund = P) => (grund ? `<g fill="${grund}">${s.split(I).join(grund)}</g>` : '') + `<g opacity="${o}">${s}</g>`;
+/* fliegt(t, weg, s, farbe, o): Vogel auf einer Bahn weg(t) = [x, y]; schaut von selbst in Flugrichtung, steigt und sinkt mit der Bahn, schlägt ein paar Mal und gleitet dann.
+   o wie bei fluegel() und vogel(); o.ph = Versatz, damit zwei Vögel nicht im Gleichtakt schlagen. Die Bahn immer vorwärts führen, nie auf der Stelle pendeln lassen. */
+const fliegt = (t, weg, s, f, o = {}) => { const a = weg(t - .05), b = weg(t + .05), dx = b[0] - a[0], dy = b[1] - a[1]; return vogel(...weg(t), s, fluegel(t + (o.ph || 0), o), f, { blick: dx < 0 ? -1 : 1, dreh: Math.max(-32, Math.min(32, Math.atan2(-dy, Math.abs(dx) + .2) * 34)), ...o }); };
 const blende = (s, u) => u <= 0 ? '' : u >= 1 ? s : `<g opacity="${u.toFixed(2)}">${s}</g>`;
 
 /* Dinge, die rot gefüllt falsch oder erschreckend wirken (Wasser, Milch, Schnee, Zähne): weiß mit rotem Rand */
@@ -38,7 +41,14 @@ const AUF = {
   kopfhoerer: f => linie('M-1 0C-2.6 -5 -2.6 -9 -1.6 -13.4', 2.2, f) + `<ellipse cx="-.8" cy="1" rx="3.1" ry="4.3" fill="${f || I}"/>`,
   kranz: (f, n = 7) => linie('M8 -5C5 -8.6 -4 -8 -9.2 -3.4', 1.6, f) + [...Array(n)].map((_, i) => { const u = i / (n - 1), v = 1 - u, x = 8 * v * v * v + 15 * v * v * u - 12 * v * u * u - 9.2 * u * u * u, y = -5 * v * v * v - 25.8 * v * v * u - 24 * v * u * u - 3.4 * u * u * u; return setz(x, y, pf('M0 1.4Q-3 -2 0 -5.6Q3 -2 0 1.4Z', f), { dreh: 68 - 100 * u }); }).join(''),
   bart: (f, l = 1) => form([[-1.6, .4], [.4, 4.2], [4.2, 5.6], [7.2, 5.1], [9, 6.3], [8.7, 9.4], [6, 9 + 5.6 * l], [3, 8 + 3.4 * l], [.2, 8.4], [-2, 4.8]], f),
+  pudel: f => form([[-10.6, -2.4], [-11.4, -9], [-7, -15.6], [0, -17.6], [6.6, -13.8], [9.4, -6.2], [9, -4.2], [0, -4.4]], f) + kreis(-3, -19.4, 3.7, f),
+  schal: f => form([[-8.4, 7.4], [0, 8.6], [5.6, 8.2], [7.4, 11.6], [5, 15.6], [-4, 16], [-9.6, 13.4]], f) + form([[-7, 9.6], [-14, 11], [-20.5, 17.4], [-23.6, 27], [-18.2, 27.4], [-14.6, 20.6], [-7, 15.4]], f, .12),
   krone: f => vieleck([[-8.6, -8.4], [-9.8, -17], [-4.6, -13.2], [-.6, -19], [3.4, -14], [8.6, -18.4], [8, -9.4]], f) };
+/* winterkleid(F, o): Figur F(o) (z. B. mensch oder o => wer(t, Weg, o)) in Winterkleidung: Stiefel, Jacke mit dicken Ärmeln, Pudelmütze, Schal. Für Schnee, Eis und Kälte (Norbert, 01.01.2027: „Sie läuft barfuß über das Eis.“).
+   o.schal und o.pudel = Farbe; o.pudel: 0 ohne Mütze (Helm, Kapuze), o.schal: 0 ohne Schal. regenkleid(F, o): Gummistiefel und Regenjacke. Beides braucht schuh.js vor schnitt.js. */
+SCHNITT.KOPFTEIL.winter = f => AUF.schal(f) + AUF.pudel(f);
+const winterkleid = (F, o = {}) => { const { pudel, schal, ...r } = o, m = F({ schuhe: 'schnuerstiefel', kleid: 'tunika', aermel: 1.45, ...(r.kind === false && /zopf|lang|knoten/.test(r.haar) ? { frau: true } : {}), ...r, muetze: undefined }); m.svg += m.amKopf((schal === 0 ? '' : AUF.schal(schal || r.f || I)) + (pudel === 0 ? '' : AUF.pudel(pudel || r.f || I))); return m; };
+const regenkleid = (F, o = {}) => F({ schuhe: 'gummistiefel', kleid: 'tunika', aermel: 1.4, ...o });
 /* Sitzhaltung für fuehrt() */
 const SITZT = { huefte: B - 40, boden: B, bv: [86, 0], bh: [80, -5] };
 /* schlag(t, takt): Ausholen und Zuschlagen, 0 = oben, 1 = aufgetroffen. schwingt(x, p, o): Figur schwingt ein Werkzeug (o.werk 'hacke' | 'spitzhacke' | 'hammer'), das bei p = 1 im Ziel o.ziel auftrifft; o.zwei = beide Hände am Stiel */
@@ -155,7 +165,7 @@ Object.assign(SZENEN, {
   'b1-1': { dauer: 7.5, schluss: 2.6, alt: 'Eine Mutter steht vor dem Haus und ruft: Rote Schallbögen gehen von ihrem Mund aus. Zwei spielende Kinder horchen auf und kommen angelaufen.', zeichne(t) {
     const ruf = an(t, 1.4, 4.6), m = fem(t, 100, { av: ruf ? [120, 150] : [10, 20], ah: ruf ? [110, 146] : [-8, 6] }), K = (x0, d, o) => pu(t, [0, x0, 3 + d, x0, 5.6 + d, 160 + d * 70], { renn: 1, blick: -1, ...o, ...(t < 3 + d ? { y: hupf(t + d, 5, 6) } : {}) });
     const bog = ruf ? [0, 1, 2].map(i => { const u = ((t - 1.4) * .9 + i / 3) % 1, r = 14 + 64 * u, cx = m.kopf[0] + 12, cy = m.kopf[1]; return `<path d="M${N(cx + r * .7)} ${N(cy - r * .7)}A${N(r)} ${N(r)} 0 0 1 ${N(cx + r * .7)} ${N(cy + r * .7)}" fill="none" stroke="${ROT}" stroke-width="3.4" stroke-linecap="round" opacity="${N(1 - u * .8)}"/>`; }).join('') : '';
-    return flur() + D.haus(40, B, 90, 150, I, { schorn: 0 }) + m.svg + K(290, 0, {}).svg + K(330, .4, { haar: 'zopf', g: 14 }).svg + bog; } },
+    return flur() + fern(D.haus(40, B, 90, 150, I, { schorn: 0 })) + m.svg + K(290, 0, {}).svg + K(330, .4, { haar: 'zopf', g: 14 }).svg + bog; } },
   /* negare – Hoc negat. Wer hat den Krug zerbrochen? Der Junge schüttelt den Kopf: rotes Kreuz. */
   'b1-3': { dauer: 7.5, schluss: 4.6, alt: 'Auf dem Boden liegt ein zerbrochener Krug. Eine Frau zeigt erst auf die Scherben, dann auf den Jungen. Der Junge schüttelt den Kopf und hebt abwehrend die Hände; in seiner Sprechblase steht ein rotes Kreuz: Er bestreitet es.', zeichne(t) {
     const x = k(t, 3.4, 0, 4.4, 1), f = fem(t, 70, { av: t < 1 ? [10, 20] : t < 2.4 ? [50, 60] : [84, 92] }), c = pu(t, 270, { blick: -1, g: 16, kopf: t > 3 ? 10 * sin(t * 7) : 0, ...(t > 3 ? { av: [70, 130], ah: [60, 124], hv: 1.2, hh: 1.2 } : {}) });
@@ -163,7 +173,7 @@ Object.assign(SZENEN, {
   /* orare – Te oro: Veni! Die Frau (rot) kniet nieder und streckt bittend die Arme aus; der Mann kehrt um. */
   'b1-4': { dauer: 8, schluss: 3.6, alt: 'Ein Mann will fortgehen. Eine rote Frau läuft ihm nach, kniet nieder und streckt bittend beide Arme nach ihm aus. Er dreht sich um und kommt zurück.', zeichne(t) {
     const kn = k(t, 2, 0, 2.8, 1), f = fem(t, [0, 40, 2, 120], { f: ROT, starr: 1, ...(t > 2 ? { bv: [6 + 2 * kn, -86 * kn], bh: [-6 + 6 * kn, -4 - 84 * kn], av: k(t, 2, [8, 18], 2.5, [100, 120 + 6 * sin(t * 5)]), ah: k(t, 2, [-8, 6], 2.5, [92, 112 + 6 * sin(t * 5)]), hv: 1, hh: 1, kopf: -10 * kn } : {}) }), m = vir(t, [0, 180, 2.4, 240, 4.4, 240, 6.4, 198], { haar: 'locken', ...(an(t, 2.4, 4.4) ? { blick: t > 3.6 ? -1 : 1, starr: 1 } : { blick: t > 4.4 ? -1 : 1 }) });
-    return D.haus(306, B, 78, 174, I, { schorn: 0 }) + m.svg + f.svg + flur(); } },
+    return fern(D.haus(306, B, 78, 174, I, { schorn: 0 })) + m.svg + f.svg + flur(); } },
   /* respondere – Magistro respondet. Der Lehrer fragt (?), der Schüler antwortet: rote Zeilen in seiner Sprechblase. */
   'b1-5': { dauer: 8, schluss: 5, alt: 'Ein Lehrer fragt: In seiner Sprechblase steht ein Fragezeichen. Der Schüler überlegt kurz, dann antwortet er: Seine Sprechblase füllt sich mit roten Zeilen, und der Lehrer nickt.', zeichne(t) {
     const fr = teil(t, .8, 1.4) * (1 - teil(t, 3.4, 3.8)), aw = teil(t, 3.8, 4.6), l = sed(80, { haar: 'locken', av: t < 3 ? [60, 110] : [36, 70], kopf: t > 5 ? 8 + 6 * sin(t * 6) : 0 }), c = pu(t, 250, { blick: -1, g: 16, kopf: an(t, 1.6, 3.6) ? -12 : 0, ...(t > 3.8 ? { av: [50, 110] } : {}) });
@@ -175,7 +185,7 @@ Object.assign(SZENEN, {
   /* ostendere – Viam tibi ostendo. Die Frau streckt den Arm aus: Ein roter Pfeil zeigt dem Wanderer den Weg. */
   'b1-8': { dauer: 8, schluss: 3.6, alt: 'Ein Wanderer bleibt ratlos stehen. Eine Frau streckt den Arm aus und zeigt ihm den Weg: Ein roter Pfeil läuft von ihrer Hand zur Stadt in der Ferne. Der Wanderer geht dorthin.', zeichne(t) {
     const p = teil(t, 2.2, 3.4), w = vir(t, [0, -20, 1.6, 84, 4.6, 84, 8, 270], { haar: 'locken', ...(an(t, 1.6, 2.4) ? { kopf: 10 * sin(t * 5), av: [60, 170] } : {}) }), f = fem(t, 144, { av: t > 2 ? [84, 90] : [10, 20], hv: 'frei' });
-    return flur() + setz(322, B, mauer(-36, 36, 0, 24) + D.haus(-14, -24, 24, 30, I, { schorn: 0 }) + D.haus(14, -24, 26, 36, I, { schorn: 0 })) + w.svg + f.svg + (p > .02 ? pfeil(f.hand[0] + 18, f.hand[1], f.hand[0] + 18 + 90 * p, f.hand[1] + 8 * p, 6) : ''); } },
+    return flur() + fern(setz(322, B, mauer(-36, 36, 0, 24) + D.haus(-14, -24, 24, 30, I, { schorn: 0 }) + D.haus(14, -24, 26, 36, I, { schorn: 0 }))) + w.svg + f.svg + (p > .02 ? pfeil(f.hand[0] + 18, f.hand[1], f.hand[0] + 18 + 90 * p, f.hand[1] + 8 * p, 6) : ''); } },
 });
 /* ===== Stufe 2 · b2 Fühlen, fürchten, lieben ===== */
 Object.assign(SZENEN, {
@@ -190,7 +200,7 @@ Object.assign(SZENEN, {
   /* timere – Hostem timent. Ein Krieger taucht auf; die beiden (rot) zittern, weichen zurück und verstecken sich. */
   'b2-5': { dauer: 8, schluss: 3.4, alt: 'Zwei Leute stehen beisammen. Da taucht ein bewaffneter Krieger auf. Die beiden werden rot, zittern am ganzen Leib, weichen zurück und verstecken sich hinter dem Haus: Sie fürchten ihn.', zeichne(t) {
     const a = t > 2, z = a ? 2.5 * sin(t * 30) : 0, F = (x0, o) => wer(t, [0, x0, 3.6, x0, 5.6, x0 - 110], { g: 18, kind: false, kleid: 'tunika', haar: 'kurz', starr: 1, blick: 1, f: a ? ROT : I, ...o, ...(a ? { av: [60 + z * 3, 140], ah: [50 - z * 3, 130], rumpf: -8, hv: 1.5, hh: 1.5 } : {}) }), e = leg(t, [1.2, 400, 3.4, 300, 8, 280], { blick: -1, sch: I, sp: I });
-    return flur() + F(150 + z, {}).svg + F(196 - z, { kleid: 'kleid', haar: 'knoten' }).svg + D.haus(40, B, 90, 150, I, { schorn: 0 }) + e.svg; } },
+    return flur() + F(150 + z, {}).svg + F(196 - z, { kleid: 'kleid', haar: 'knoten' }).svg + fern(D.haus(40, B, 90, 150, I, { schorn: 0 })) + e.svg; } },
   /* amare – Te amo. Die beiden reichen sich die Hände; ein rotes Herz steigt zwischen ihnen auf. */
   'b2-7': { dauer: 7, schluss: 4.2, alt: 'Ein Mann und eine Frau gehen aufeinander zu und reichen sich die Hände. Zwischen ihnen steigt ein rotes Herz auf und wird größer; kleine Herzen folgen.', zeichne(t) {
     const da = t > 2.4, h = teil(t, 2.6, 4), m = vir(t, [0, 20, 2.2, 150], { haar: 'locken', ...(da ? { av: [56, 80], hv: 'zu' } : {}) }), f = fem(t, [0, 340, 2.2, 208], { blick: -1, ...(da ? { av: [56, 80], hv: 'zu' } : {}) });
@@ -217,11 +227,11 @@ Object.assign(SZENEN, {
   /* iacere – Puer sub arbore iacet. Der Junge legt sich in den Schatten: rot liegt er unter dem Baum. */
   'b3-8': { dauer: 7.5, schluss: 4.6, alt: 'Ein Junge kommt müde zu einem Baum, streckt sich und legt sich in den Schatten. Rot liegt er auf dem Rücken unter dem Baum, ein Knie angewinkelt; ein Vogel fliegt vorbei.', zeichne(t) {
     const li = t > 3.2, c = li ? setz(206, B - 8, mensch({ x: 0, y: 0, huefte: 0, g: 16, haar: 'kurz', kleid: 'tunika', f: ROT, bv: [58, -24], bh: [6, 0], av: [150, 200], ah: [10, 30] }).svg, { dreh: -90 }) : pu(t, [0, -20, 2, 200], { g: 16, ...(t > 2 ? { av: [160, 176], ah: [150, 168], rumpf: -6 } : {}) }).svg;
-    return flur() + fern(baum(128, B, 180)) + c + vogel(k(t, 4.4, -20, 7.5, 380), 40 + 8 * sin(t * 2), 9, sin(t * 10)); } },
+    return flur() + fern(baum(128, B, 180)) + c + fliegt(t, t => [-20 + 129 * (t - 4.4), 30 + 6 * sin(t * 2)], 12, I); } },
   /* sedere – Senex ante domum sedet. Der Alte geht am Stock zur Bank, lässt sich nieder und sitzt (rot). */
   'b3-9': { dauer: 8, schluss: 5, alt: 'Ein alter Mann mit Bart geht gebückt am Stock zur Bank vor dem Haus, lässt sich nieder und sitzt nun rot auf der Bank; eine Katze kommt und setzt sich zu ihm.', zeichne(t) {
     const u = k(t, 3, 0, 4.2, 1), q = u > .6 ? ROT : I, m = t < 3 ? vir(t, [0, -20, 3, 190], { rumpf: 16, av: [50, 70], hv: 'zu' }) : mensch({ x: 190 + 8 * u, y: B, g: 18, kind: false, haar: 'kurz', kleid: 'tunika', f: q, boden: B, huefte: B - 72 + 32 * u, bv: [86 * u, 0], bh: [80 * u, -5 * u], av: [50, 70 + 20 * u], ah: [10 + 24 * u, 30 + 44 * u], rumpf: 16 * (1 - u), hv: 'zu' });
-    return flur() + D.haus(326, B, 90, 150, I, { schorn: 0 }) + kasten(160, B - 36, 110, 6) + kasten(168, B - 36, 6, 36) + kasten(258, B - 36, 6, 36) + m.svg + bart(m.kopf, 18, 1, q) + linie(`M${N(m.hand[0])} ${N(m.hand[1] - 8)}L${N(m.hand[0] + 6)} ${B}`, 3.4, q) + (t > 5.4 ? D.katze(k(t, 5.4, -20, 6.8, 122), B, { blick: 1, ph: t < 6.8 ? t * 3 : undefined }) : ''); } },
+    return flur() + fern(D.haus(326, B, 90, 150, I, { schorn: 0 })) + kasten(160, B - 36, 110, 6) + kasten(168, B - 36, 6, 36) + kasten(258, B - 36, 6, 36) + m.svg + bart(m.kopf, 18, 1, q) + linie(`M${N(m.hand[0])} ${N(m.hand[1] - 8)}L${N(m.hand[0] + 6)} ${B}`, 3.4, q) + (t > 5.4 ? D.katze(k(t, 5.4, -20, 6.8, 122), B, { blick: 1, ph: t < 6.8 ? t * 3 : undefined }) : ''); } },
 });
 /* fuga (b12-1) teilt die Szene mit fugere: „Fuga hostium“ – „Hostes fugiunt.“ */
 gleich('b12-1', 'b3-0', 'Zwei Legionäre rücken mit Schild und Speer vor. Drei rote Krieger lassen ihre Schilde fallen und rennen davon: die Flucht der Feinde.');
@@ -244,7 +254,7 @@ Object.assign(SZENEN, {
   /* valere – Vale! Der Freund geht fort; der rote Mann winkt ihm lange nach. */
   'b5-0': { dauer: 7.5, schluss: 4, alt: 'Zwei Freunde geben sich die Hand. Dann geht der eine mit seinem Bündel fort und dreht sich noch einmal um; der rote Mann vor dem Haus winkt ihm nach: Leb wohl!', zeichne(t) {
     const m = vir(t, 120, { f: ROT, av: t < 1.6 ? [62, 84] : [84, 172 + 22 * sin(t * 8)], hv: t < 1.6 ? 'zu' : 1 }), g = vir(t, [0, 184, 2, 184, 6.8, 370], { haar: 'locken', ...(t < 2 ? { blick: -1, av: t < 1.6 ? [62, 84] : [10, 20] } : {}) });
-    return flur() + D.haus(50, B, 90, 150, I, { schorn: 0 }) + g.svg + (t > 2 ? kreis(g.ruecken[0] - 9, g.ruecken[1], 11) : '') + m.svg; } },
+    return flur() + fern(D.haus(50, B, 90, 150, I, { schorn: 0 })) + g.svg + (t > 2 ? kreis(g.ruecken[0] - 9, g.ruecken[1], 11) : '') + m.svg; } },
   /* nasci – Romae natus est. Die Mutter hält das Neugeborene (rot) im Arm; der Vater beugt sich herab, ein Stern strahlt. */
   'b5-1': { dauer: 7.5, schluss: 4.6, alt: 'Eine Mutter sitzt und wiegt ein rotes, in Tücher gewickeltes Neugeborenes im Arm. Der Vater kommt gelaufen und beugt sich darüber; über dem Dach strahlt ein Stern.', zeichne(t) {
     const w = 4 * sin(t * 2.4), f = sed(150, { g: 17, haar: 'knoten', kleid: 'kleid', av: [38, 92], ah: [34, 88], kopf: 14, hv: 'zu', hh: 'zu' }), e = k(t, 2.6, 0, 3.3, 1), G = { blick: -1, haar: 'locken', g: 17 }, V1 = [0, 392, 2.6, 232], ziel = greif(vir(9, 232, { ...G, rumpf: 20 }).schulter, [212, B - 80], 17, -1), v = vir(t, V1, { ...G, renn: t < 2.4 ? 1 : 0, ...(t > 2.6 ? { rumpf: 20 * e, kopf: 12 * e, av: [0, 1].map(i => [8, 18][i] + (ziel[i] - [8, 18][i]) * e), hv: 1 } : {}) });
@@ -268,7 +278,7 @@ Object.assign(SZENEN, {
   /* rapere – Hostes omnia rapiunt. Räuber (rot) reißen Truhe und Krug an sich und rennen davon. */
   'b5-8': { dauer: 7.5, schluss: 4.6, alt: 'Zwei rote Räuber stürmen ins Bild, reißen einen Krug und einen Sack an sich und rennen damit davon. Die Frau läuft ihnen mit erhobenen Händen hinterher.', zeichne(t) {
     const R = (x1, d, o) => wer(t, [d, 400, 2 + d, x1, 2.8 + d, x1, 6 + d, 420], { g: 18, kind: false, kleid: 'hose', haar: 'lang', f: ROT, renn: 1, blick: -1, ...o }), a = R(160, 0, {}), b = R(214, .3, { haar: 'locken' }), f = fem(t, [0, 60, 4, 60, 7, 200], { av: t > 1.6 ? [74, 150] : [10, 20], ah: t > 1.6 ? [64, 142] : [-8, 6], hv: 1.4, hh: 1.4 }), sack = form([[-12, 0], [-14, -16], [-5, -26], [5, -26], [14, -16], [12, 0]], I, .14);
-    return flur() + D.haus(34, B, 80, 150, I, { schorn: 0 }) + f.svg + (t < 2.4 ? amphora(130, B, I, .9) : '') + (t < 2.7 ? setz(184, B, sack) : '') + a.svg + b.svg + (t >= 2.4 ? amphora(a.hand[0] + 4, a.hand[1] + 16, I, .9) : '') + (t >= 2.7 ? setz(b.hand[0] + 4, b.hand[1] + 14, sack) : ''); } },
+    return flur() + fern(D.haus(34, B, 80, 150, I, { schorn: 0 })) + f.svg + (t < 2.4 ? amphora(130, B, I, .9) : '') + (t < 2.7 ? setz(184, B, sack) : '') + a.svg + b.svg + (t >= 2.4 ? amphora(a.hand[0] + 4, a.hand[1] + 16, I, .9) : '') + (t >= 2.7 ? setz(b.hand[0] + 4, b.hand[1] + 14, sack) : ''); } },
 });
 /* ===== Stufe 2 · b8, b9, b10 ===== */
 /* Wettlauf: drei Läufer kommen nacheinander an der Säule an; der n-te ist rot */
@@ -328,7 +338,6 @@ Object.assign(SZENEN, {
 });
 /* ===== Stufe 2 · b11, b12 ===== */
 const horch = (x, o = {}, t = 0) => vir(t, x, { g: 15, ...o }).svg;
-const taube = (x, y, fl, f = ROT, bl = 1) => setz(x, y, form([[-26, 2], [-12, -4], [2, -8], [14, -10], [22, -6], [15, 0], [2, 7], [-10, 5]], f, .15) + vieleck([[21, -7], [28, -4], [20, -3]], f) + setz(-1, -5, form([[-9, 0], [-14, -26], [-4, -20], [9, -2]], f, .12), { k: 1, ky: fl }) + linie('M27 -4q7 4 10 10', 1.8, f) + [0, 1, 2].map(i => setz(30 + i * 3, 0 + i * 3, pf('M0 0q5 -5 9 -2q-4 5 -9 2Z', f))).join(''), { k: bl });
 Object.assign(SZENEN, {
   /* oratio – Orationem habet. Der Redner auf dem Podest: viele rote Zeilen; die Menge hört zu. */
   'b11-1': { dauer: 7.5, schluss: 4.4, alt: 'Ein Redner steht auf einem Podest vor vielen Zuhörern. Aus seinem Mund kommt eine große Sprechblase, die sich Zeile um Zeile mit roter Schrift füllt; am Ende klatschen die Leute.', zeichne(t) {
@@ -341,7 +350,7 @@ Object.assign(SZENEN, {
   /* littera – Litteras tuas lego. Der Bote bringt einen Brief (rot); sie öffnet ihn und liest. */
   'b11-6': { dauer: 7.5, schluss: 5.4, alt: 'Ein Bote überreicht einer Frau einen roten, versiegelten Brief. Sie setzt sich nicht einmal hin, faltet ihn auf und liest Zeile für Zeile; dann drückt sie ihn ans Herz.', zeichne(t) {
     const off = teil(t, 3, 3.8), ge = t > 2.2, b = pu(t, [0, -20, 1.8, 130, 3, 130, 5, -50], { g: 16, ...(t < 2.2 ? { av: [66, 88], hv: 'zu' } : {}) }), f = fem(t, 210, { blick: -1, av: t < 1.4 ? [10, 20] : t > 6.2 ? [30, 130] : [50, 96], hv: ge ? 'zu' : .8, kopf: ge ? 10 : 0 }), h = ge ? f.hand : b.hand;
-    return flur() + D.haus(310, B, 100, 150, I, { schorn: 0 }) + b.svg + f.svg + (off < .1 ? brief(h[0], h[1] - 7, ROT, 1.1) : setz(h[0] - 6, h[1] - 28, kasten(-24, -30, 48, 60 * off, ROT, 2) + kasten(-20, -26, 40, Math.max(0, 60 * off - 8), P) + [0, 1, 2, 3].map(i => off > .9 ? kasten(-15, -18 + i * 12, t > 4 + i * .5 ? [30, 26, 30, 16][i] : 0, 3, I) : '').join(''))); } },
+    return flur() + fern(D.haus(310, B, 100, 150, I, { schorn: 0 })) + b.svg + f.svg + (off < .1 ? brief(h[0], h[1] - 7, ROT, 1.1) : setz(h[0] - 6, h[1] - 28, kasten(-24, -30, 48, 60 * off, ROT, 2) + kasten(-20, -26, 40, Math.max(0, 60 * off - 8), P) + [0, 1, 2, 3].map(i => off > .9 ? kasten(-15, -18 + i * 12, t > 4 + i * .5 ? [30, 26, 30, 16][i] : 0, 3, I) : '').join(''))); } },
   /* carmen – Poeta carmen scribit. Der Dichter schreibt; aus der Rolle steigen rote Noten auf. */
   'b11-7': { dauer: 7.5, schluss: 4.6, alt: 'Ein Dichter mit Lorbeerkranz sitzt am Tisch und schreibt mit der Feder. Aus seinem Blatt steigen rote Noten auf und schweben durch den Raum; eine Frau wiegt sich dazu im Takt.', zeichne(t) {
     const v = (t * .55) % 1, sp = [138 + 18 * (v < .85 ? v / .85 : (1 - v) / .15), B - 61 - (v < .85 ? 1.6 * Math.abs(sin(t * 16)) : 4)], w = fuehrt(sp, 96, { ...SITZT, g: 18, kind: false, kleid: 'tunika', kopf: 14, stift: 'feder', griff: [-8, -10], ah: [40, 78] }), m = w.m;
@@ -359,9 +368,9 @@ Object.assign(SZENEN, {
     const h = k(t, 2.6, 0, 3, 1), g = t > 2.9, m = vir(t, 70, { g: 16, av: [130 - 80 * h, 178 - 96 * h], hv: 'zu', starr: 1 }), L = (x, d, o) => pu(t, [2.9 + d, x, 5.4 + d, x + 260], g ? { renn: 1, g: 16, ...o } : { g: 16, rumpf: 44, bv: [50, -20], bh: [-14, -60], av: [20, 24], ah: [14, 20], ...o });
     return flur() + kasten(176, B, 4, 14, P) + m.svg + setz(m.hand[0], m.hand[1], kasten(-1.8, -32, 3.6, 50, ROT) + pf(`M1 -32q13 ${N(-5 + 3 * sin(t * 7))} 26 0t26 0v32q-13 ${N(5 + 3 * sin(t * 7))} -26 0t-26 0Z`, ROT), { dreh: 10 + 96 * h }) + L(196, .1, { haar: 'locken' }).svg + L(236, 0, {}).svg; } },
   /* pax – Pacem amamus. Die Krieger legen die Waffen hin und geben sich die Hand; eine rote Taube mit Ölzweig fliegt herbei. */
-  'b12-2': { dauer: 8.5, schluss: 6, alt: 'Zwei Krieger stehen sich gegenüber. Sie legen Schwert und Schild auf den Boden, gehen aufeinander zu und reichen sich die Hände. Eine rote Taube mit einem Zweig im Schnabel fliegt über ihnen.', zeichne(t) {
+  'b12-2': { dauer: 8.5, zoom: .9, schluss: 6, alt: 'Zwei Krieger stehen sich gegenüber. Sie legen Schwert und Schild auf den Boden, gehen aufeinander zu und reichen sich die Hände. Eine rote Taube mit einem Zweig im Schnabel fliegt über ihnen.', zeichne(t) {
     const ab = k(t, .6, 0, 1.6, 1, 2.2, 1, 3, 0), nieder = t > 1.7, da = t > 4.4, K = (bl, x0, x1, h) => leg(t, [3, x0, 4.4, x1], { g: 16, starr: 1, blick: bl, haar: h, rumpf: 44 * ab, bv: [30 * ab + 6, -20 * ab], av: da ? [60, 86] : ab > .05 ? [16, 22] : [40, 80], hv: nieder ? (da ? 'zu' : 'frei') : 'zu' }), a = K(1, 90, 152, 'kurz'), b = K(-1, 270, 208, 'locken');
-    return flur() + a.svg + b.svg + (nieder ? schwert(112, B - 4, 84, I, .9) + schwert(248, B - 4, -84, I, .9) + schild(58, B - 5, 86, I, .8) + schild(302, B - 5, 94, I, .8) : schwert(a.hand[0], a.hand[1], 30 + 70 * ab, I, .9) + schwert(b.hand[0], b.hand[1], -30 - 70 * ab, I, .9)) + (t > 3 ? taube(k(t, 3, -30, 5.6, 172), k(t, 3, 16, 5.6, 30) + 2 * sin(t * 4), t < 5.6 ? sin(t * 14) : .7 + .3 * sin(t * 5)) : ''); } },
+    return flur() + a.svg + b.svg + (nieder ? schwert(112, B - 4, 84, I, .9) + schwert(248, B - 4, -84, I, .9) + schild(58, B - 5, 86, I, .8) + schild(302, B - 5, 94, I, .8) : schwert(a.hand[0], a.hand[1], 30 + 70 * ab, I, .9) + schwert(b.hand[0], b.hand[1], -30 - 70 * ab, I, .9)) + (t > 3 ? vogel(k(t, 3, -30, 5.6, 172), k(t, 3, 34, 5.6, 26) + 2 * sin(t * 4), 22, fluegel(t, { f: 2.2, g: 0 }), ROT, { zweig: 1, dreh: 10 * k(t, 5, 0, 5.8, 1) }) : ''); } },
   /* auxilium – Auxilium petunt. Einer steckt in der Grube und ruft; zwei Helfer (rot) ziehen ihn heraus. */
   'b12-3': { dauer: 8, schluss: 4.6, alt: 'Ein Mann ist in eine Grube gefallen, reckt die Arme heraus und ruft um Hilfe. Zwei rote Helfer kommen gerannt, werfen ihm ein Seil zu und ziehen ihn heraus.', zeichne(t) {
     const z = k(t, 4.4, 0, 6, 1), o = vir(t, 268 - 30 * k(t, 6, 0, 6.8, 1), { blick: -1, starr: 1, y: B + 74 - 74 * z, av: z < .9 ? [110 - 30 * z, 176 - 80 * z] : [10, 20], ah: z < .9 ? [100 - 30 * z, 168 - 76 * z] : [-8, 6], hv: t > 3.2 && z < .9 ? 'zu' : 'frei', hh: t > 3.2 && z < .9 ? 'zu' : 'frei' }), H = (x, d, h) => vir(t, [d, -40, 2.4 + d, x], { f: ROT, haar: h, renn: 1, ...(t > 2.4 + d ? { rumpf: z > 0 && z < 1 ? -22 : 0, bv: [26, 14], bh: [6, -10], av: z < 1 ? [58, 80] : [10, 20], ah: z < 1 ? [50, 76] : [-8, 6], hv: z < 1 ? 'zu' : 'frei', hh: z < 1 ? 'zu' : 'frei' } : {}) }), a = H(140, 0, 'kurz'), b = H(96, .3, 'locken');
@@ -370,11 +379,11 @@ Object.assign(SZENEN, {
   'b12-5': { dauer: 7.5, schluss: 4, alt: 'Zwei Soldaten ziehen und schieben einen Karren aus einem Stadttor. Er ist hoch beladen mit roten Krügen, Truhen, Münzen und einer Krone: ihre Beute.', zeichne(t) {
     const x = k(t, .4, 60, 7, 250), last = kasten(-30, -52, 26, 22, ROT, 2) + kasten(-2, -48, 30, 18, ROT, 2) + setz(-17, -52, amphora(0, 0, ROT, .8)) + setz(12, -48, form([[-14, 0], [-12, -14], [0, -20], [12, -14], [14, 0]], ROT, .14)) + D.krone(12, -68, .7, ROT) + kreis(-32, -34, 5, ROT) + kreis(33, -34, 5, ROT) + kreis(28, -38, 5, ROT);
     const schub = leg(t, [.4, x - 74, .41, x - 73.99], { ...gang(x / 28), rumpf: 20, av: [16, 40], ah: [12, 36], hv: 'zu', hh: 'zu' });
-    return flur() + tor(44, B, 50, 76, 1) + setz(x, B, karren(0, 0, t * 150, I, last)) + linie(`M${N(schub.hand[0] - 3)} ${N(schub.hand[1] - 2)}L${N(x - 36)} ${B - 24}`, 4) + schub.svg + leg(t, [.4, x + 78, .41, x + 78.01], { ...gang(x / 28 + .5), rumpf: 14, ah: [-34, -20], hh: 'zu', av: [10, 30] }).svg; } },
+    return flur() + fern(tor(44, B, 50, 76, 1)) + setz(x, B, karren(0, 0, t * 150, I, last)) + linie(`M${N(schub.hand[0] - 3)} ${N(schub.hand[1] - 2)}L${N(x - 36)} ${B - 24}`, 4) + schub.svg + leg(t, [.4, x + 78, .41, x + 78.01], { ...gang(x / 28 + .5), rumpf: 14, ah: [-34, -20], hh: 'zu', av: [10, 30] }).svg; } },
   /* navis – Navis mare transit. Das Schiff (rot) fährt mit Rudern und Segel übers Meer. */
   'b12-8': { dauer: 7.5, schluss: 4, alt: 'Ein rotes römisches Schiff mit großem Segel fährt schaukelnd über das Meer von einem Ufer zum anderen; Fische springen, Möwen fliegen mit.', zeichne(t) {
     const x = k(t, 0, 70, 7.5, 290), y = 150 + 3 * sin(t * 2.4);
-    return sonne(310, 40, 11, I, t * .3) + vogel(x - 60, 50, 9, sin(t * 9)) + vogel(x - 36, 66, 7, sin(t * 9 + 1)) + setz(x, y, form([[-62, -26], [-52, -14], [-44, -8], [50, -8], [66, -28], [72, -26], [60, 8], [44, 18], [-40, 18], [-56, 2]], ROT, .1) + kasten(-2, -100, 4, 94, ROT) + pf(`M-34 -92H36Q${N(50 + 4 * sin(t * 3))} -62 34 -32H-32Q-20 -62 -34 -92Z`, ROT) + linie('M-34 -72H42M-30 -52H42', 2, P) + [0, 1, 2, 3].map(i => linie(`M${-28 + i * 20} 6l${N(-12 + 8 * sin(t * 4))} 22`, 3, ROT)).join(''), { dreh: 2.5 * sin(t * 2.4) }) + meer(166, t, I) + (an(t % 3, 1, 2) ? setz(120, 160 - 30 * sin(PI * (t % 3 - 1)), fisch(0, 0, .8, I), { dreh: -40 + 80 * (t % 3 - 1) }) : ''); } },
+    return sonne(310, 40, 11, I, t * .3) + fliegt(t, t => [x - 66 + 6 * t, 50 + 3 * sin(t)], 10, I, { blick: 1 }) + fliegt(t, t => [x - 100 + 6 * t, 68 + 3 * sin(t + 1)], 9, I, { blick: 1, ph: 1.1 }) + setz(x, y, form([[-62, -26], [-52, -14], [-44, -8], [50, -8], [66, -28], [72, -26], [60, 8], [44, 18], [-40, 18], [-56, 2]], ROT, .1) + kasten(-2, -100, 4, 94, ROT) + pf(`M-34 -92H36Q${N(50 + 4 * sin(t * 3))} -62 34 -32H-32Q-20 -62 -34 -92Z`, ROT) + linie('M-34 -72H42M-30 -52H42', 2, P) + [0, 1, 2, 3].map(i => linie(`M${-28 + i * 20} 6l${N(-12 + 8 * sin(t * 4))} 22`, 3, ROT)).join(''), { dreh: 2.5 * sin(t * 2.4) }) + meer(166, t, I) + (an(t % 3, 1, 2) ? setz(120, 160 - 30 * sin(PI * (t % 3 - 1)), fisch(0, 0, .8, I), { dreh: -40 + 80 * (t % 3 - 1) }) : ''); } },
   /* telum – Tela mittunt. Hinter der Mauer hervor fliegen rote Speere; die anderen ducken sich hinter die Schilde. */
   'b12-9': { dauer: 7, schluss: 3.4, alt: 'Zwei Soldaten holen aus und werfen rote Speere. In hohem Bogen fliegen sie durch die Luft und bleiben in den großen Schilden stecken, hinter denen sich die anderen ducken.', zeichne(t) {
     const S2 = (x, d) => { const w = teil(t, 1.6 + d, 2.1 + d); return leg(t, x, { starr: 1, rumpf: -10 + 26 * w, av: w < .5 ? [40, 150] : [70, 96], hv: w < .5 ? 'zu' : 'frei', bv: [24, 8], bh: [-16, -20] }); }, A = [S2(84, 0), S2(44, .9)], fl = (m, d, z) => { const u = teil(t, 1.8 + d, 3.4 + d), x0 = m.hand[0], y0 = m.hand[1], x = x0 + (z[0] - x0) * u, y = y0 + (z[1] - y0) * u - 130 * u * (1 - u), a = u <= 0 ? 72 : u >= 1 ? 104 : 90 + Math.atan2((z[1] - y0) - 130 * (1 - 2 * u), z[0] - x0) * 57.3; return setz(x, y, speer(0, 50, 0, ROT, 74), { dreh: a }); };
@@ -465,7 +474,7 @@ Object.assign(SZENEN, {
   /* mons – In monte templum est. Ein roter Berg, oben ein Tempel; ein Pilger steigt hinauf. */
   'b16-3': { dauer: 7.5, schluss: 4, alt: 'Ein hoher roter Berg ragt auf. Ganz oben steht ein kleiner Tempel. Unten kommt ein Wanderer an, legt den Kopf in den Nacken und steigt hinauf.', zeichne(t) {
     const u = teil(t, 2.6, 7.4), x = u > 0 ? 66 + 90 * u : k(t, 0, -10, 1.8, 66), y = B - 98 * u;
-    return pf(`M50 ${B}L120 116L160 84H220L262 124L330 ${B}Z`, ROT) + linie('M120 116l14 18l-8 20M262 124l-16 16l6 22', 2.4, P) + tempel(190, 85, 48, 56, I, 4) + vogel(300, 50, 9, sin(t * 6)) + flur() + pu(t, x, { g: 11, y, ...(u > 0 && u < 1 || t < 1.8 ? gang(t * 1.3) : { kopf: -24 }), starr: 1, blick: 1 }).svg; } },
+    return pf(`M50 ${B}L120 116L160 84H220L262 124L330 ${B}Z`, ROT) + linie('M120 116l14 18l-8 20M262 124l-16 16l6 22', 2.4, P) + fern(tempel(190, 85, 48, 56, I, 4)) + fliegt(t, t => [344 - 16 * t, 40 + 4 * sin(t)], 11, I, { g: 6 }) + flur() + pu(t, x, { g: 11, y, ...(u > 0 && u < 1 || t < 1.8 ? gang(t * 1.3) : { kopf: -24 }), starr: 1, blick: 1 }).svg; } },
   /* lux – Prima luce veniunt. Nacht; dann bricht das erste Licht (rot) hervor, und sie kommen. */
   'b16-4': { dauer: 8, schluss: 5.4, alt: 'Es ist dunkle Nacht mit Mond und Sternen. Hinter dem Hügel bricht rotes Licht hervor: Strahlen fächern über den Himmel, es wird hell, und Wanderer kommen über den Hügel.', zeichne(t) {
     const u = k(t, 1.6, 0, 4.4, 1);
