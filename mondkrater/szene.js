@@ -1,0 +1,34 @@
+// Das Bild: Mondboden, fliegendes Gestein, Sterne. Darüber eine zweite Fläche für alles Gezeichnete.
+import * as T from '../saturn-v/lib/three.module.min.js';
+import { zeichner } from './buehne.js';
+import { Boden } from './boden.js';
+import { Auswurf } from './auswurf.js';
+import { zufall } from './relief.js';
+const { min, max, exp, PI, tan, sqrt, cos, sin, atan } = Math, V = (x, y, z) => new T.Vector3(x, y, z), GR = PI / 180;
+// Sterne, frei erfunden
+function sterne(s) { const z = zufall(12), pos = [], far = [], gr = [], c = new T.Color(); for (let i = 0; i < 2600; i++) { const u = z() * 2 - 1, w = z() * 2 * PI, q = sqrt(1 - u * u), m = (1 - z() * .999) ** -.42, h = min(1, .26 * m); pos.push(q * cos(w) * 900, u * 900, q * sin(w) * 900); c.setHSL(z() < .3 ? .07 : .6, .4 * z(), .8); far.push(c.r * h, c.g * h, c.b * h); gr.push(min(4.2, 1 + .5 * m)); } const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); q.setAttribute('color', new T.Float32BufferAttribute(far, 3)); q.setAttribute('gr', new T.Float32BufferAttribute(gr, 1)); const u = { dicht: { value: 1 } }, p = new T.Points(q, new T.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, vertexShader: 'attribute vec3 color; attribute float gr; uniform float dicht; varying vec3 c; void main(){ c = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_PointSize = gr * dicht; }', fragmentShader: 'varying vec3 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c * smoothstep(1., .25, d) * 1.4, 1.); }' })); p.frustumCulled = false; p.renderOrder = -1; s.add(p); u.p = p; return u; }
+function brocken() { const g = new T.IcosahedronGeometry(1, 3), p = g.attributes.position, z = zufall(8), W = Array.from({ length: 14 }, () => [z() * 2 - 1, z() * 2 - 1, z() * 2 - 1, .1 + z() * .2]); for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)); let r = 1; for (const [a, b, c, h] of W) { const q = v.x * a + v.y * b + v.z * c; r -= h * max(0, q - .55); } v.multiplyScalar(r); p.setXYZ(i, v.x, v.y * .86, v.z); } g.computeVertexNormals(); return new T.Mesh(g, new T.MeshStandardMaterial({ color: '#8d8378', roughness: 1, flatShading: true })); }
+export class Szene {
+  constructor(gl, ueber) {
+    const r = this.r = zeichner(gl); this.ue = ueber; this.o = ueber.getContext('2d'); this.k = new T.PerspectiveCamera(36, 1, .5, 6000); this.cam = null; this.dreh = this.neig = 0; this.dicht = min(2, devicePixelRatio || 1); this.still = false;
+    const s = this.s = new T.Scene(); s.background = new T.Color('#010103'); this.h = sterne(s); this.b = new Boden(r); s.add(this.b.netz); this.b.netz.renderOrder = 1; this.a = new Auswurf(); s.add(this.a.gruppe); this.stein = brocken(); this.stein.visible = false; s.add(this.stein); this.l = new T.DirectionalLight('#fff3e2', 3.4); s.add(this.l, this.l.target); s.add(new T.AmbientLight('#8894b0', .25));
+    this.blitz = new T.Sprite(new T.SpriteMaterial({ map: glanz(), blending: T.AdditiveBlending, transparent: true, depthTest: false, depthWrite: false })); this.blitz.visible = false; this.blitz.renderOrder = 5; s.add(this.blitz); this.matt = true;
+    r.domElement.addEventListener('webglcontextrestored', () => setTimeout(() => dispatchEvent(new Event('resize'))));
+  }
+  groesse(w, h) { this.r.setPixelRatio(this.dicht); this.r.setSize(w, h, false); const q = min(2, devicePixelRatio || 1); this.ue.width = w * q; this.ue.height = h * q; this.q = q; this.w = w; this.hh = h; this.h.dicht.value = this.dicht; this.matt = true; }
+  blick(dx, dy) { this.dreh = max(-.7, min(.7, this.dreh - dx * .005)); this.neig = min(.35, max(-.45, this.neig + dy * .004)); this.matt = true; }
+  // auf: Blickpunkt [x, y, z] in km, breit und hoch: so viel muss ins Feld F passen, b: Höhe des Blicks über dem Boden (Bogenmaß), a: Richtung
+  kamera(e, dt) {
+    const c = e.kam, W = this.w, H = this.hh, F = e.F, k = this.k, fov = c.fov || 36, d = max(c.hoch / 2 / tan(fov * GR / 2), c.breit / 2 / tan(fov * GR / 2) * F.h / F.w), b = max(.16, min(1.55, c.b + this.neig)), a = c.a + this.dreh, Z = c.auf, K = [Z[0], Z[1], Z[2], Math.log(d), a, b, F.x + F.w / 2, F.y + F.h / 2, 2 * atan(tan(fov * GR / 2) * H / F.h) / GR]; if (!this.cam) { this.cam = [...K]; this.matt = true; }
+    const C = this.cam, g = 1 - exp(-dt * (c.zaeh || 2.4)); let weg = 0; K.forEach((v, i) => { const q = (v - C[i]) * g; C[i] += q; weg += Math.abs(v - C[i]) * (i < 3 ? 1 / d : i > 5 ? .004 : 1); }); if (weg > 2e-4) this.matt = true;
+    const D = exp(C[3]), y = C[1] + D * sin(C[5]); k.fov = C[8]; k.aspect = W / H; k.near = D * .02; k.far = D * 14 + 2000; k.up.set(0, 1, 0); if (C[5] > 1.45) k.up.set(-sin(C[4]), 0, -cos(C[4])); k.position.set(C[0] + D * cos(C[5]) * sin(C[4]), y, C[2] + D * cos(C[5]) * cos(C[4])); k.lookAt(C[0], C[1], C[2]); k.setViewOffset(W, H, W / 2 - C[6], H / 2 - C[7], W, H); k.updateMatrixWorld();
+    this.b.u.auge.value.copy(k.position); this.b.u.fest.value.set(C[0], C[2]); this.a.u.pix.value = H * this.dicht / 2 / tan(C[8] * GR / 2); const so = this.b.u.sonne.value; this.a.u.sonne.value.copy(so); this.l.position.copy(so).multiplyScalar(100); this.h.p?.position?.copy(k.position);
+  }
+  // Der Boden krümmt sich um den Blickpunkt, deshalb liegt dort alles auf Höhe null
+  male(e, dt) { if (this.still) return; this.kamera(e, dt); if (this.matt || e.lebt) { this.r.setRenderTarget(null); this.r.render(this.s, this.k); this.matt = false; } const c = this.o; c.setTransform(this.q, 0, 0, this.q, 0, 0); c.clearRect(0, 0, this.w, this.hh); if (e.drueber) e.drueber(c); }
+  punkt(x, y, z) { const v = V(x, y, z).project(this.k); return [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.hh, v.z]; }
+  ebene(x, y, h = 0) { const a = V(x / this.w * 2 - 1, 1 - y / this.hh * 2, .5).unproject(this.k).sub(this.k.position).normalize(); if (a.y > -.02) return null; const t = (h - this.k.position.y) / a.y; return [this.k.position.x + a.x * t, this.k.position.z + a.z * t]; }
+  steinAn(x, y, z, r, dreh) { const s = this.stein; s.visible = true; s.position.set(x, y, z); s.scale.setScalar(r); s.rotation.set(dreh, dreh * .7, .3); }
+  blitzAn(x, y, z, g, h) { const b = this.blitz; b.visible = h > .004; if (!b.visible) return; b.position.set(x, y, z); b.scale.setScalar(g); b.material.opacity = min(1, h); }
+}
+function glanz() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [s, f] of [[0, '#fff'], [.12, '#fff6dd'], [.3, '#ffb45a88'], [.6, '#ff6a2022'], [1, '#0000']]) g.addColorStop(s, f); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
