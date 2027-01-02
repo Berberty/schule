@@ -130,6 +130,7 @@ OHNE_LINK = {
     'sage-arion-delfin.html',
     'sage-ariadne-faden.html',
     'sage-schiffbruechiger-schlange.html',
+    'sage-alexander-bukephalos.html',
     'falsche-erinnerungen.html', 'zahlenraetsel.html', 'testeffekt.html',
     'gemischtes-ueben.html', 'illusion-des-verstehens.html', 'wahlblindheit.html',
     'sage-philemon-baukis.html',
