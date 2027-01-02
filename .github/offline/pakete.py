@@ -6,7 +6,7 @@ aus git, ohne die Dateien selbst zu lesen. Museum, Mathe-Stadt, Audio-Guide und 
 Aufbau: {"d": [[pfad, bytes, hash], ...], "basis": [nr, ...], "k": {"8": [[fachname, kuerzel, farbe, [nr, ...]], ...]}}"""
 import json, multiprocessing, os, re, subprocess, sys
 
-DRAUSSEN = {'museum.html', 'mathe-stadt.html', 'audio-guide-ising.html', 'app.html', 'suche.html'}
+DRAUSSEN = {'museum.html', 'museum-eingang.html', 'museumsstadt.html', 'mathe-stadt.html', 'audio-guide-ising.html', 'app.html', 'suche.html'}
 BASIS = ['index.html', 'app.html', 'impressum.html', 'datenschutz.html', 'schulaufgabentrainer.html', 'suche.html',
          'suche-orte.json', 'suche-woerter.json', 'lernen-app.webmanifest', 'lernen_app_180.png', 'lernen_app_192.png', 'lernen_app_512.png', 'museum_app2_512.png',
          'gemeinsam/barlow.css', 'gemeinsam/np-logo.svg', 'gemeinsam/museum.webp',   # von allen Seiten benutzt (schlank.py)

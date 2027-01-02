@@ -96,6 +96,7 @@ FEST = {
 }
 NEIN = {
     'index.html': 'Startseite, dort sitzt die Suche selbst',
+    'museum-eingang.html': 'Eingang des Museums mit eigener Suche, gefunden wird museum.html',
     'suche.html': 'die Suchseite selbst',
     'impressum.html': 'Rechtliches, steht auf jeder Seite',
     'datenschutz.html': 'Rechtliches, steht auf jeder Seite',
@@ -121,6 +122,7 @@ OHNE_LINK = {
     'schluesselloch.html', 'tablette.html', 'durchblick.html',
     'koerper.html',
     'stuhl.html',
+    'museumsstadt.html',
     'proportionen.html',
     'tasse.html',
     'sofa.html',
