@@ -133,9 +133,6 @@ PB.berg={e:4.4,h:330,boden(){c.fillStyle=lin(0,GR-340,0,GR-90,[0,'#6f9ccb'],[.5,
  const o={warm:'#fff0c8'};da(ju,mc(FB.ju,'#fff2c0',.2),1,1,o);da(me,mc(FB.me,'#fff2c0',.2),1,1,o);da(ph,FB.ph,1,1,o);da(ba,FB.ba,1,1,o)}};
 
 /* ================= 7 und 8 Eiche und Linde ================= */
-/* Plätze der Bänder in den Kronen, von innen nach außen gemischt */
-const BANDORT=(()=>{const r=rnd(77),L=[];for(let n=0;L.length<60&&n<4000;n++){const a=r()*6.283,d=Math.sqrt(r())*.9,X=Math.cos(a)*d*104,Y=-150+Math.sin(a)*d*50;if(L.every(q=>Math.hypot(q[0]-X,(q[1]-Y)*1.2)>16))L.push([X,Y,r()])}return L})();
-const BANDF=['#d8452f','#f6c04a','#5f8fc4','#fff3d8','#c96a9a','#7fb8a0'];
 function baeume(t){const s1=(x0,x1,b,f1,f2,d)=>lage(P2(p=>{p.moveTo(x0-b*1.5,GR+4);p.bezierCurveTo(x0-b*.7,GR-14,x0-b*.8,GR-50,x1-b*.62,GR-92);p.lineTo(x1-b*.5-26*d*.3-16,GR-136);p.lineTo(x1-b*.1-12,GR-138);p.lineTo(x1,GR-112);p.lineTo(x1+16,GR-140);p.lineTo(x1+28,GR-136);p.lineTo(x1+b*.62,GR-90);p.bezierCurveTo(x0+b*.8,GR-50,x0+b*.7,GR-14,x0+b*1.6,GR+4);p.closePath()}),lin(x0-b,0,x0+b,0,[0,f1],[1,f2]),.6);
  s1(M-19,M-26,13,'#5f4638','#a8805c',1);s1(M+17,M+24,11,'#6a5444','#c09a70',-1);}
 PB.baum={e:5,h:344,boden(){c.fillStyle=lin(0,GR-340,0,GR-60,[0,'#7fb0d4'],[.6,'#d4dcd0'],[1,'#fff0c8']);c.fillRect(-20,-20,W+40,H+40);schein(M+150,GR-230,220,'#fff6d4',.9);wolke(M-130,GR-286,120,30,3,'#fffaf0','#d4dce0','rgba(255,250,230,.8)');kette(0,92,12,1.1,'#a9bcb4','#cfd4b4');kette(0,62,9,4,'#93aa86','#b9c08c');
@@ -148,13 +145,12 @@ PB.baum={e:5,h:344,boden(){c.fillStyle=lin(0,GR-340,0,GR-60,[0,'#7fb0d4'],[.6,'#
  const[u,w]=an>0?weg(an,0,2.6):[0,0],si=an>0?k(an,2.8,0,3.7,1):0,x=mix(M-230,M-36,u);a.p.nod=mix(.24,-.02,k(an,1.6,0,2.8,1));
  da(a,'#d9a24e',1,1,{warm:'#fff4cc',hose:'#54607a',ohne:1});
  if(an>0){const b=mann(x,{k:.68,t:{kind:1,lang:1,sl:34,kopf:'k17',schuhe:1,schuh:'#2a2238'}});geht(b,x,w);if(si>0){sitzt(b,h,{ax:40,bx:35,u:si});if(si>.5)ruheS(b,x+22,GR-46,(si-.5)*2)}da(b,'#5f8fa8',1,1,{warm:'#fff4cc',hose:'#4f4a68',ohne:si>.4})}
- c.restore();
- for(let i=0;i<Math.min(BAENDER,BANDORT.length);i++){const[X,Y,r]=BANDORT[i],jung=i===BAENDER-1?cl((T-BNEU)/.5):1,w2=2.4*Math.sin(T*1.3+r*9),L=19*jung;c.strokeStyle=BANDF[i%6];c.lineWidth=3;c.lineCap='round';c.beginPath();c.moveTo(M+X,GR+Y);c.bezierCurveTo(M+X-3,GR+Y+L*.4,M+X+4+w2*.5,GR+Y+L*.6,M+X+w2,GR+Y+L);c.stroke();c.beginPath();c.moveTo(M+X,GR+Y);c.bezierCurveTo(M+X+4,GR+Y+L*.3,M+X+6+w2*.4,GR+Y+L*.5,M+X+6+w2,GR+Y+L*.76);c.stroke();pkt(M+X,GR+Y,2.2,mc(BANDF[i%6],'#2a1c48',.2))}}};
+ c.restore();}};
 function ruheS(f,x,y,u=1){langt2(f,x,y,0,u);langt2(f,x+f.dir*-4,y,1,u)}
 
 
 /* ---------- Handgriffe für die Seite: neue Ansicht, Versuch, freie Wahl, Antippen im Bild ---------- */
-function anfang(x){TI.alt=TI.neu=0;TI.t0=null;TI.n=-1;PB.baum.kommt=x.worte?0:null}
+function anfang(x){TI.alt=TI.neu=0;TI.t0=null;TI.n=-1;PB.baum.kommt=x.ende?0:null}
 function probe(n,t){TI.alt=TI.t0===null?0:TI.neu;TI.neu=DICK[n];TI.n=n;TI.t0=t;return 1900}
 function gewaehlt(t){PB.baum.kommt=t}
 function treffer(x,y){return y<-12?undefined:[0,1,2].find(n=>n!==TI.n&&Math.abs(x-SORT(n))<22)}

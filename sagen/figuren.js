@@ -556,8 +556,6 @@ function langt2(f,x,y,hint,u){const a=hint?'ix':'hx',b=hint?'iy':'hy',X=f.p[a],Y
 function nurArm(f){NURARM=1;mensch(f);NURARM=0}
 /* Laubkrone aus vielen Blättern in drei Farben, Mitte im Ursprung */
 const KR={};function krone(sd,rx,ry,f){const q=KR[sd]||(KR[sd]=(()=>{const r=rnd(sd*31+5),L=[0,1,2].map(()=>new Path2D());for(let n=0;n<3;n++)for(let i=0;i<[330,300,170][n];i++){const a=r()*6.283,d=Math.sqrt(r())*(1-.1*n),X=Math.cos(a)*d*rx*(1+.12*Math.sin(a*5+sd))+n*4,Y=Math.sin(a)*d*ry*(1+.1*Math.sin(a*7+sd))-n*6,w=r()*3.1,b=n?5.2:6.2;L[n].moveTo(X+b*Math.cos(w),Y+b*Math.sin(w));L[n].ellipse(X,Y,b,b*.62,w,0,7)}return L})());for(let n=0;n<3;n++){c.fillStyle=f[n];c.fill(q[n])}}
-/* gesammelte Wörter am Ende: Anzahl und Zeitpunkt des letzten */
-let BAENDER=0,BNEU=-9;
 
 /* ---------- Bühne: passt Breite, Höhe und Boden an die freie Bildfläche an ---------- */
 const HG={};let KOPFH=0;   // Höhe der Kopfzeile, online darf sie nichts Wichtiges verdecken

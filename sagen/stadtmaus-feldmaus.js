@@ -195,7 +195,7 @@ PB.abschied={e:6.2,h:300,boden(){c.fillStyle=lin(0,GR-300,0,GR-70,[0,'#8fa6d0'],
 /* ================= 7 und 8 Daheim unter den Sternen ================= */
 /* Plätze der 42 Körner in der Kammer, von unten nach oben */
 const KORN=(()=>{const r=rnd(19),L=[];[11,10,9,7,5].forEach((n,j)=>{const Z=[];for(let i=0;i<n;i++)Z.push([(i-(n-1)/2)*9.4+(r()-.5)*1.6,-j*7.2,(r()-.5)*.9,r()]);Z.sort((a,b)=>a[3]-b[3]);L.push(...Z)});return L.map((q,i)=>[q[0],q[1],q[2],['#d9a94e','#b0643c','#f0dca8','#9ab060','#c8392b','#e8c060'][i*5%6]])})();
-const DH={komm:null,wahl:null,worte:0};
+const DH={wahl:null,ende:0};
 const OBEN=104,MUND=-66,AUS=[-22,-58];   // Höhe der Wiese über GR, Loch oben, Ende des Gangs in der Kammer
 PB.daheim={e:6,h:344,boden(){abend('#0f1540','#2b3674','#6a6596',0);const r=rnd(3);for(let i=0;i<W/3;i++){const x=r()*W,y=r()*(GR-OBEN-34),q=.6+r()*1.5;c.fillStyle=`rgba(255,246,216,${.35+.6*r()})`;c.beginPath();c.moveTo(x,y-q*2);c.lineTo(x+q*.5,y-q*.5);c.lineTo(x+q*2,y);c.lineTo(x+q*.5,y+q*.5);c.lineTo(x,y+q*2);c.lineTo(x-q*.5,y+q*.5);c.lineTo(x-q*2,y);c.lineTo(x-q*.5,y-q*.5);c.fill()}
  const g=GR;GR=g-OBEN;kette(0,46,9,2.2,'#3a4078','#565a8c');fernstadt(M+104,GR-30,.62,'#3f4374','#5d5f90',1);kette(0,26,6,.7,'#333c68','#4c5a78');for(let j=0;j<3;j++)halme(M+6,W+10,GR-16+j*6,70,20,'#4a5f6a','#8a9468',20+j);GR=g;
@@ -212,17 +212,13 @@ PB.daheim={e:6,h:344,boden(){abend('#0f1540','#2b3674','#6a6596',0);const r=rnd(
  /* ein paar Sterne funkeln */for(const[x,Y,p]of[[-88,-60,0],[-30,-92,2],[24,-70,4],[70,-104,1],[122,-76,3]]){const a=.55+.45*Math.sin(T*1.1+p*1.7),X=M+x,Z1=y+Y;schein(X,Z1,13,'#fff2c8',.5*a);c.fillStyle='#fffbe8';c.beginPath();const q=2.2+.7*a;c.moveTo(X,Z1-q*2);c.lineTo(X+q*.5,Z1-q*.5);c.lineTo(X+q*2,Z1);c.lineTo(X+q*.5,Z1+q*.5);c.lineTo(X,Z1+q*2);c.lineTo(X-q*.5,Z1+q*.5);c.lineTo(X-q*2,Z1);c.lineTo(X-q*.5,Z1-q*.5);c.fill()}
  const nah=DH.wahl==null?0:k(t-DH.wahl,0,0,.9,1);
  if(DH.wahl!=null){/* eine Sternschnuppe, einmal */const u=(t-DH.wahl-.7)/.8;if(u>0&&u<1.3){const a=Math.max(0,1-Math.max(0,u-.7)/.6),X=mix(M+96,M-34,Math.min(u,1)),Y=mix(y-150,y-92,Math.min(u,1));const g=c.createLinearGradient(X,Y,X+44,Y-20);g.addColorStop(0,`rgba(255,252,230,${a})`);g.addColorStop(1,'rgba(255,252,230,0)');c.strokeStyle=g;c.lineWidth=2.4;c.lineCap='round';c.beginPath();c.moveTo(X,Y);c.lineTo(X+44,Y-20);c.stroke()}}
- const korn1=(x,Y,a,f)=>bohne(x,Y,4.9,f,a);
- if(DH.worte){/* Vorrat neben dem Loch, die Feldmaus schiebt Korn für Korn hinein */const n=Math.min(BAENDER,42),s=T-BNEU,rest=42-n,sch=s<.5?Math.sin(cl(s/.5)*3.14):0,hx=M+10;
-  const blatt=()=>lage(P2(p=>{p.moveTo(hx-28,y+1);p.quadraticCurveTo(hx,y-6,hx+27,y);p.quadraticCurveTo(hx,y+8,hx-28,y+1);p.closePath()}),'#6f8f56',.25);maus(M-34-5*sch,y+1,K*.96,-1,{auf:mix(.72,.5,sch),nick:mix(.1,.22,sch),pf:[mix(13,20,sch),mix(-18,-10,sch)],pg:[mix(12,18,sch),mix(-18,-11,sch)],hell:.72,warm:'#cfd8ff'});blatt();const V=[[-16,0],[-6,0],[4,0],[14,0],[-11,-6.6],[-1,-6.6],[9,-6.6],[-6,-13],[4,-13],[-1,-19]];for(let i=0;i<Math.min(rest,10);i++)korn1(hx+V[i][0],y-4+V[i][1],((i*37)%10-5)*.07,KORN[41-i][3]);
-  for(let i=0;i<n;i++){const[a,b,w,f]=KORN[i],zx=M+22+a,zy=GR+4+b,u=i===n-1?cl((s-.18)/.85):1;if(u>=1)korn1(zx,zy,w,f);else if(u<.4){const v=u/.4,A=[M+MUND-5,y-5],B=[M+MUND+6,y+26],C=[M+AUS[0]+6,GR+AUS[1]+6],p=i2=>(1-v)*(1-v)*A[i2]+2*v*(1-v)*B[i2]+v*v*C[i2];korn1(p(0),p(1),v*5,f)}else{const v=(u-.4)/.6;korn1(mix(M+AUS[0]+6,zx,v),mix(GR+AUS[1]+6,zy,v*v),5+v*5*(1-v)+w*v,f)}}
-  maus(M+68,y+1,K,-1,{st:1,nick:.1,hell:.7,warm:'#cfd8ff'})}
- else{const[u,w]=weg(t,.8,3.4),x=mix(M+190,M+60,u);for(let i=0;i<14;i++){const[a,b,q,f]=KORN[i];if(b>-1||Math.abs(a)<22)korn1(M+22+a*.8,GR+4+b,q,f)}
-  maus(M-4+2*nah,y+1,K,1,{nick:mix(-.28,-.16,nah),hell:.72,warm:'#cfd8ff',pf:[12,-19],pg:[11,-19]});
-  maus(x-3*nah,y+1,K,-1,{st:1,auf:k(t,3.4,0,3.9,1),weg:M+190-x,lauf:w,nick:k(t,3.9,0,4.6,-.22),hell:.7,warm:'#cfd8ff',pf:[12,-19],pg:[11,-19]})}}};
+ /* Vorrat in der Kammer */for(let i=0;i<14;i++){const[a,b,q,f]=KORN[i];if(b>-1||Math.abs(a)<22)bohne(M+22+a*.8,GR+4+b,4.9,f,q)}
+ const[u,w]=DH.ende?[1,0]:weg(t,.8,3.4),x=mix(M+190,M+60,u);
+ maus(M-4+2*nah,y+1,K,1,{nick:mix(-.28,-.16,nah),hell:.72,warm:'#cfd8ff',pf:[12,-19],pg:[11,-19]});
+ maus(x-3*nah,y+1,K,-1,{st:1,auf:DH.ende?1:k(t,3.4,0,3.9,1),weg:M+190-x,lauf:w,nick:DH.ende?-.22:k(t,3.9,0,4.6,-.22),hell:.7,warm:'#cfd8ff',pf:[12,-19],pg:[11,-19]})}};
 
 /* ---------- Handgriffe für die Seite: neue Ansicht, Versuch, freie Wahl, Antippen im Bild ---------- */
-function anfang(x){HB.n=-1;HB.vx=-44;HB.vy=23;HB.t0=null;DH.wahl=null;DH.worte=x.worte?1:0}
+function anfang(x){HB.n=-1;HB.vx=-44;HB.vy=23;HB.t0=null;DH.wahl=null;DH.ende=x.ende?1:0}
 function probe(n,t){if(HB.n>=0){HB.vx=SPITZE-STELLE[HB.n];HB.vy=2}HB.n=n;HB.t0=t;return Math.round(1000*(hebelZeit().zug+2.15))}
 function gewaehlt(t){DH.wahl=t}
 function treffer(x,y){return y<-26?undefined:[0,1,2].find(n=>n!==HB.n&&Math.abs(x-(SPITZE-STELLE[n]))<17)}
