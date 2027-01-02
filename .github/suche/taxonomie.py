@@ -132,6 +132,7 @@ OHNE_LINK = {
     'sage-schiffbruechiger-schlange.html',
     'sage-alexander-bukephalos.html',
     'sage-agnodike.html',
+    'sage-damon-phintias.html',
     'falsche-erinnerungen.html', 'zahlenraetsel.html', 'testeffekt.html',
     'gemischtes-ueben.html', 'illusion-des-verstehens.html', 'wahlblindheit.html',
     'sage-philemon-baukis.html',
