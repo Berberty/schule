@@ -90,13 +90,36 @@ def lies_datei(wurzel, fehlend, name):
     return re.sub(r'base64,[A-Za-z0-9+/=]{40,}', '', t)
 
 
+TEILE = re.compile(rb'<!--teile-->\n(.*?)<!--/teile-->', re.S)
+STUECK = re.compile(rb'<script(?: src="gemeinsam/(teil-\w+\.js)")?>(.*?)</script>\n', re.S)
+
+
+def teile_rein(roh, wurzel, fehlend):
+    """Programmteile, die schlank.py --teilen nach gemeinsam/ ausgelagert hat, für das Lesen wieder in die Seite setzen (ein Skript wie vorher)"""
+    def block(m):
+        aus = []
+        for i, s in enumerate(STUECK.finditer(re.sub(rb'<script type="text/plain"[^>]*>[^<]*</script>\n', b'', m.group(1), count=1))):
+            x = s.group(2)
+            if s.group(1):
+                n = 'gemeinsam/' + s.group(1).decode()
+                try:
+                    with open(os.path.join(wurzel, n), 'rb') as fh:
+                        x = fh.read()
+                except OSError:
+                    fehlend.append(n)
+                    continue
+            aus.append(x.split(b'/*teil*/', 1)[-1] if s.group(1) or i else x)
+        return b'<script>' + b''.join(aus) + b'</script>'
+    return TEILE.sub(block, roh) if b'<!--teile-->' in roh else roh
+
+
 def lies_seite(wurzel, grund, auftrag):
     """eine Seite: (Name, Einordnungsdaten, Inhalt, Museumsraeume, Fehler)"""
     name, pfad = auftrag
     fehler, fehlend = [], []
     try:
         with open(pfad, 'rb') as fh:
-            roh = fh.read()
+            roh = teile_rein(fh.read(), wurzel, fehlend)
     except OSError as e:
         return name, taxonomie.leer(), None, None, [f'{name}: nicht lesbar ({e.strerror})']
     try:

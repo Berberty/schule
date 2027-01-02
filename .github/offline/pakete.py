@@ -18,6 +18,9 @@ TON = ('deutsch-ton', 'englisch-ton', 'franzoesisch-ton')
 
 def lesen(pfad):
     s = open(pfad, encoding='utf8', errors='replace').read()
+    if '<!--teile-->' in s:   # Programmteile, die schlank.py nach gemeinsam/ ausgelagert hat, gehoeren zum Text der Seite: Tonkennungen und Ordner stehen sonst in verschiedenen Dateien
+        for d in re.findall(r'src="(gemeinsam/teil-\w+\.js)"', s):
+            s += '\n' + open(os.path.join(os.path.dirname(pfad), d), encoding='utf8', errors='replace').read()
     s = re.sub(r'base64,[A-Za-z0-9+/=]{60,}', 'D', s)   # eingebettete Bilder und Schriften weg
     worte = {w for w in re.findall(r'[A-Za-z0-9_][A-Za-z0-9_./-]*', s) if w.endswith(ENDUNGEN)}
     toene = [t for t in TON if t + '/' in s]
