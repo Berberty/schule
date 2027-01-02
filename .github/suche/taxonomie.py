@@ -111,6 +111,25 @@ NEIN = {
 # Nur mit Titel und Beschreibung aufnehmen, nicht mit ihrem Text:
 NUR_TITEL = {'stratosphere.html': 'Projektseite: Ihr Skript enthält viele Einzelwörter, die nicht zum Thema führen'}
 
+# Fertige Seiten, die in die Suche sollen, auch solange noch keine andere Seite auf sie verlinkt (Entdeckungen und Medizin, seit 02.01.2027).
+# Gibt es die Datei noch nicht, geschieht nichts: Sie kommt von selbst dazu, sobald sie online ist.
+OHNE_LINK = {
+    'kontinente.html', 'erde-sonne.html', 'erdkern.html', 'sternenlicht.html', 'leuchttuerme.html',
+    'co2-waerme.html', 'luftdruck.html', 'verbrennung.html', 'periodensystem.html', 'atome-zaehlen.html',
+    'zeitpfeil.html', 'auslese.html', 'doppelhelix.html', 'verschluckt.html', 'ursuppe.html',
+    'doppelspalt.html', 'lichtgeschwindigkeit.html', 'funkwellen.html', 'radioaktivitaet.html', 'neutrino.html',
+    'schluesselloch.html', 'tablette.html', 'durchblick.html',
+    'koerper.html',
+    'stuhl.html',
+    'mondlandung.html',
+    'sage-androklus-loewe.html',
+    'sage-persephone.html',
+    'falsche-erinnerungen.html', 'zahlenraetsel.html', 'testeffekt.html',
+    'gemischtes-ueben.html', 'illusion-des-verstehens.html', 'wahlblindheit.html',
+    'sage-philemon-baukis.html',
+    'sage-stadtmaus-feldmaus.html',
+}
+
 
 def text(h):
     """HTML-Schnipsel -> reiner Text ohne Trennstriche."""
@@ -462,7 +481,7 @@ def ordne(grund, S):
         weil = 'leitet nur weiter' if art == 'Weiterleitung' else NEIN.get(f, '')
         if not weil and re.search(r'(?:^|[·–|(-]\s*)Lehrkraft\b', d['title']):
             weil = 'Lehrkraft-Fassung'
-        if not weil and not any(not ist_lehrkraft(x) for x in rueck[f]):
+        if not weil and f not in OHNE_LINK and not any(not ist_lehrkraft(x) for x in rueck[f]):
             weil = 'von keiner anderen Seite verlinkt'
             warn.append((f, 'von keiner anderen Seite verlinkt, bleibt deshalb aus der Suche'))
         astro = basis.startswith('astro')

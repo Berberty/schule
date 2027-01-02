@@ -228,6 +228,15 @@ class Verzeichnis(MitSeiten):
         self.assertIn('bio5-entwurf.html: von keiner anderen Seite verlinkt', m)
         self.assertEqual(self.treffer('Rohfassung'), {})
 
+    def test_freigegebene_seite_ohne_link(self):
+        taxonomie.OHNE_LINK.add('bio5-entwurf.html')
+        self.addCleanup(taxonomie.OHNE_LINK.discard, 'bio5-entwurf.html')
+        self.lege({'bio5-entwurf.html': kurs('Entwurf Biologie 5', [('Rohfassung', 'Jetzt fertig.')])})
+        code, m = self.lauf()
+        self.assertEqual(code, 0, m)
+        self.assertNotIn('von keiner anderen Seite verlinkt', m)
+        self.assertNotEqual(self.treffer('Rohfassung'), {})
+
     def test_nur_titel(self):
         taxonomie.NUR_TITEL['bio5-koerper.html'] = 'Probe'
         self.addCleanup(taxonomie.NUR_TITEL.pop, 'bio5-koerper.html')
