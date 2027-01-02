@@ -1,6 +1,7 @@
 // Ablauf: Gläser in der Sonne, Wärme durchs Rohr, Erde mit und ohne Treibhausgase, Messreihe vom Mauna Loa, Erwärmung nachrechnen. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
 import { oeffne, weit, heim as fort } from './schluss.js';
+import { Weiter } from './weiter.js';
 import { Ton } from './ton.js';
 import { Szene, ort } from './szene.js';
 import * as C from './klima.js';
@@ -17,13 +18,16 @@ const STUFEN = [
   { id: 'passt', text: () => fertig.passt ? 'Passt! Mit dem CO₂ steigt die Temperatur, seit 1850 schon um gut 1,3 Grad.' : Z.je > C.WARMJE + .15 ? 'Zu stark: So heiß ist es nicht geworden. Etwas weniger!' : Z.je > .3 ? 'Noch zu schwach. Mehr!' : 'Weiß ist gemessen. Wie stark wärmt das CO₂? Stell es ein, bis deine Kurve dazu passt!', wer: 'Zuerst berechnet: Svante Arrhenius, 1896', regler: ['Je Verdopplung', 0, 5, .02, '', 'wärmer'], knopf: 'Zum Schluss' },
 ], HOECHSTE = STUFEN.length - 1, st = () => STUFEN[stufe];
 
+// Was „Weiter“ tut, solange der Schritt offen ist (weiter.js)
+const HW = new Weiter({ fertig: () => fertig[st().id], neu: () => zeige(), hilf(dt) { const z = { glas: C.ENDE, rohr: 1, erde: 1, messen: C.JETZT, passt: C.WARMJE }[st().id]; HW.fahr(dt, [z], stelle, st().id === 'glas' ? 8 : 6); } });
+
 // ---------- Anzeige ----------
 let satzJetzt = $('satz').firstElementChild.textContent, stand = '';
 function satz(t) { if (t === satzJetzt) return; satzJetzt = t; $('satz').innerHTML = `<p>${t}</p>`; platz(); }
 const ev = x => typeof x === 'function' ? x() : x || '', idle = () => document.body.classList.contains('idle');
 const gelb = () => fertig[st().id] ? st().knopf : stufe === 0 && idle() ? 'Ausprobieren' : '';
 function zeige() {
-  const s = st(), e = $('eins'), t = gelb(), id = s.id; if (e.textContent !== (t || NB)) { seit = performance.now(); e.textContent = t || NB; } e.style.visibility = t ? '' : 'hidden'; $('noch').hidden = true; $('zurueck').hidden = stufe === 0;
+  const s = st(), e = $('eins'), t0 = gelb(), t = t0 || HW.wort(), id = s.id; if (e.textContent !== t) { seit = performance.now(); e.textContent = t; } e.className = 'gold' + (t0 ? '' : ' ' + HW.art()); $('noch').hidden = true; $('zurueck').hidden = stufe === 0;
   satz(ev(s.text)); wer(idle() ? '' : ev(s.wer)); weit($('unten'), idle() ? 0 : (stufe + (fertig[id] ? 1 : .3)) / STUFEN.length); $('rs').hidden = idle() || id === 'passt' && !!fertig[id]; $('tafelbild').hidden = idle() || id === 'erde'; $('wert').hidden = idle() || !['rohr', 'erde', 'messen'].includes(id) && !(id === 'passt' && fertig[id]); werte(); platz();
 }
 const setze = (e, t) => { if (e.textContent !== t) e.textContent = t; };
@@ -35,15 +39,17 @@ function regler() {
   const r = st().regler, e = $('reg'); if (!r) return; document.querySelector('#rs label').textContent = r[0]; e.min = r[1]; e.max = r[2]; e.step = r[3]; const f = !!fertig[st().id]; e.className = ('') + (f || !r[5] ? '' : 'ruft'); e.setAttribute('aria-label', r[0]); document.querySelector('.schieb b').textContent = r[5]; document.querySelector('.schieb').hidden = !r[5] || f; stellRegler();
 }
 function stellRegler() { const e = $('reg'); if (zieht) return; e.value = { glas: Z.zeit, rohr: Z.gas, erde: Z.decke, messen: Z.jahr, passt: Z.je }[st().id]; }
-let zieht = false; $('reg').addEventListener('pointerdown', () => { zieht = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { zieht = false; stellRegler(); });
+let zieht = false; $('reg').addEventListener('pointerdown', () => { HW.halt(); zieht = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { const war = zieht || greif && greif !== 'dreh'; zieht = false; stellRegler(); if (war) losgelassen(); }, true);
 $('reg').oninput = () => { if (performance.now() - gewechselt < 350) return stellRegler(); ton.start(); stelle(+$('reg').value); };
 function stelle(v) {                                                             // neuer Wert vom Regler
   const i = st().id; $('reg').classList.remove('ruft'); document.querySelector('.schieb').hidden = true;
   if (i === 'glas') Z.zeit = v; if (i === 'rohr') Z.gas = v; if (i === 'erde') Z.decke = v; if (i === 'messen') { Z.jahr = v; weiteste = max(weiteste, v); } if (i === 'passt' && !fertig.passt) Z.je = v; stellRegler(); pruefe(); zeige();
 }
+// Finger weg: Wer nah dran loslässt, hat es geschafft. Sonst zählt der Versuch für „Zeig es mir“
+function losgelassen() { if (idle() || fertig[st().id]) return; pruefe(3); if (!fertig[st().id]) HW.verfehlt(); }
 function geschafft(i) { if (fertig[i]) return; fertig[i] = true; ton.gut(); regler(); zeige(); }
-function pruefe() {
-  const i = st().id; if (fertig[i]) return; if (i === 'glas' && Z.zeit > C.ENDE - 1 || i === 'rohr' && Z.gas > .97 || i === 'erde' && Z.decke > .985 || i === 'messen' && Z.jahr > C.JETZT - .4) geschafft(i); if (i === 'passt' && abs(Z.je - C.WARMJE) < .11) { Z.je = C.WARMJE; zieht = false; geschafft(i); }
+function pruefe(w = 1) {
+  const i = st().id; if (fertig[i]) return; if (i === 'glas' && Z.zeit > C.ENDE - 1 || i === 'rohr' && Z.gas > .97 || i === 'erde' && Z.decke > .985 || i === 'messen' && Z.jahr > C.JETZT - .4) geschafft(i); if (i === 'passt' && abs(Z.je - C.WARMJE) < .11 * w) { Z.je = C.WARMJE; zieht = false; geschafft(i); }
 }
 
 // ---------- freie Fläche und Kamera ----------
@@ -58,10 +64,11 @@ const SICHT = { glas: [0, 0, 0, 1.95, 12, -12], rohr: [.05, -.12, 0, 3.55, 16, -
 // ---------- Schritte ----------
 let gewechselt = 0, greif = null; const welt = () => stufe === 0 ? 'glas' : stufe === 1 ? 'rohr' : 'erde';
 function gehe(n) {
+  HW.neu();
   const von = welt(); stufe = n; gewechselt = performance.now(); greif = null; const i = st().id, f = fertig[i]; dreh.la = dreh.lo = 0; ton.ping(260, .5, .05, 'sine', 1.5); Z.zeit = f && !n ? C.ENDE : 0; Z.gas = f ? 1 : 0; Z.decke = f || n > 2 ? 1 : 0; Z.jahr = f ? C.JETZT : C.MONAT0; if (i === 'messen') weiteste = Z.jahr; Z.je = f ? C.WARMJE : 0;
   if (von !== welt()) { const z = ziel(); Object.assign(K, z, { w: z.w * 1.25 }); } regler(); zeige(); $('eins').focus({ preventScroll: true });
 }
-function los() { ton.start(); const i = st().id; if (fertig[i]) return stufe >= HOECHSTE ? abschluss() : gehe(stufe + 1); if (idle()) { document.body.classList.remove('idle'); gewechselt = performance.now(); regler(); zeige(); } }
+function los() { ton.start(); const i = st().id; if (fertig[i]) return stufe >= HOECHSTE ? abschluss() : gehe(stufe + 1); if (!gelb()) return HW.tipp(); if (idle()) { document.body.classList.remove('idle'); gewechselt = performance.now(); regler(); zeige(); } }
 
 // ---------- Tafeln ----------
 let dann = null, amEnde = false;
@@ -79,7 +86,7 @@ let alt = 0, takt = 0, traege = 0;
 function frame(j) { requestAnimationFrame(frame); const g = min(.25, max(.001, (j - alt) / 1000)); alt = j; if (!S || document.hidden) return; for (let r = g; r > 1e-4;) { const d = min(.05, r); bewege(d); r -= d; } male(); takt += (g - takt) * .04; traege = takt > .045 ? traege + g : 0; if (traege > 2 && S.dichte > 1) { S.dichte = S.dichte > 1.5 ? 1.5 : 1; traege = 0; } }
 let sonne = 1;
 function bewege(dt) {
-  uhr += dt; const k = 1 - exp(-dt * 6), kk = 1 - exp(-dt * 3.4); for (const n of ['x', 'y', 'w', 'h']) F[n] += (frei[n] - F[n]) * k; const z = ziel(); for (const n in z) K[n] += (z[n] - K[n]) * (greif === 'dreh' ? 1 : kk); sonne += ((Z.zeit > C.SONNE ? 0 : 1) - sonne) * k; const s = gelb() + ev(st().text); if (s !== stand) { stand = s; zeige(); } else werte();
+  uhr += dt; HW.takt(dt); const k = 1 - exp(-dt * 6), kk = 1 - exp(-dt * 3.4); for (const n of ['x', 'y', 'w', 'h']) F[n] += (frei[n] - F[n]) * k; const z = ziel(); for (const n in z) K[n] += (z[n] - K[n]) * (greif === 'dreh' ? 1 : kk); sonne += ((Z.zeit > C.SONNE ? 0 : 1) - sonne) * k; const s = gelb() + HW.wort() + ev(st().text); if (s !== stand) { stand = s; zeige(); } else werte();
 }
 const auf = $('auf').getContext('2d'), tb = $('tafelbild').getContext('2d'), BLAU = '#6fb7ff', GUT = '#7ff0a8', ROT = '#ff8d6a', GELB = '#ffc52e';
 function gross(c) { const d = min(2, devicePixelRatio || 1), e = c.canvas, w = e === $('auf') ? innerWidth : e.clientWidth, h = e === $('auf') ? innerHeight : e.clientHeight; if (e.width !== round(w * d) || e.height !== round(h * d)) { e.width = round(w * d); e.height = round(h * d); } c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); return [w, h]; }
@@ -105,7 +112,7 @@ function schilder(orte) { const feld = $('schilder'); for (const n in orte) alle
 
 // ---------- Finger ---------- Ziehen dreht das Bild
 { const g = $('gl'); let q = null;
-  g.addEventListener('pointerdown', e => { if (!e.isPrimary || !S) return; ton.start(); greif = 'dreh'; q = { x: e.clientX, y: e.clientY, la: dreh.la, lo: dreh.lo }; g.setPointerCapture(e.pointerId); });
+  g.addEventListener('pointerdown', e => { HW.halt(); if (!e.isPrimary || !S) return; ton.start(); greif = 'dreh'; q = { x: e.clientX, y: e.clientY, la: dreh.la, lo: dreh.lo }; g.setPointerCapture(e.pointerId); });
   g.addEventListener('pointermove', e => { if (!q || !e.isPrimary) return; dreh.lo = q.lo - (e.clientX - q.x) * .5; dreh.la = max(stufe < 2 ? -14 : -80, min(60, q.la + (e.clientY - q.y) * .4)); });
   for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => { q = null; greif = null; }); }
 $('eins').onclick = los; $('zurueck').onclick = () => { ton.start(); if (stufe) gehe(stufe - 1); };

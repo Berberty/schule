@@ -1,6 +1,7 @@
 // Ablauf: Marsschleife am Himmel, von oben, Erde festhalten, Venus nach Ptolemäus und Kopernikus, Mars orten, Kreis, Ellipse, Stern. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
 import { oeffne, weit, heim } from './schluss.js';
+import { Weiter } from './weiter.js';
 import { Ton } from './ton.js';
 import { Szene } from './szene.js';
 import * as B from './bahn.js';
@@ -25,18 +26,28 @@ const STUFEN = [
   { id: 'koper', text: () => fertig.koper ? 'Beides passt! Die Venus kreist also um die Sonne und nicht um uns.' : Z.treff ? 'Passt! Sie steht weit hinter der Sonne. Monate später sieht Galilei eine große Sichel. Wo steht sie jetzt?' : 'Jetzt kreist die Venus um die Sonne. Schieb sie wieder, bis dein Bild passt!', wer: 'Galileo Galilei, 1610', regler: ['Venus', -180, 180, 1, 'mitte', ''], knopf: 'Und welche Bahn genau?' },
   { id: 'ort', text: () => fertig.ort ? 'Gefunden! So misst man einen Ort im All, ohne hinzufliegen.' : Z.ort >= 686 ? 'Der Mars ist zurück, aber wir schauen von woanders hin. Wo muss er stehen? Tippe darauf!' : 'Tycho Brahe maß, in welcher Richtung der Mars steht. Aber wie weit weg? Nach 687 Tagen ist er wieder am selben Ort. Warte so lange!', wer: () => Z.ort >= 686 ? 'Idee: Johannes Kepler' : '', regler: ['Zeit', 0, 687, 1, '', 'warten'], knopf: 'Neun weitere Orte' },
   { id: 'kreis', text: () => fertig.kreis ? 'Fast! Aber die Sonne steht nicht in der Mitte, und an zwei Seiten liegt der Kreis ein wenig zu weit außen.' : Z.n < 10 ? 'Genauso findet Kepler Punkt für Punkt die Bahn des Mars.' : 'Alle dachten: Planeten laufen auf perfekten Kreisen. Schieb den Kreis, bis er auf den Punkten liegt!', wer: 'Johannes Kepler', regler: null, knopf: 'Genauer hinsehen' },
-  { id: 'ellipse', text: () => fertig.ellipse ? 'Jetzt stimmt es überall. Die Bahn ist eine Ellipse, und die Sonne steht in einem ihrer Brennpunkte.' : Z.druck > SOLL + .05 ? 'Zu viel! Wieder etwas zurück.' : 'Unter der Lupe sieht man den Fehler. Drück den Kreis ganz leicht zusammen, bis die Linie durch die Punkte geht!', wer: () => fertig.ellipse ? 'Keplers erstes Gesetz, 1609' : 'Kepler verwarf den Kreis wegen dieses winzigen Fehlers.', regler: ['Zusammendrücken', 0, .9, .01, '', 'drücken'], knopf: 'Bewegt sich die Erde wirklich?' },
+  { id: 'ellipse', text: () => fertig.ellipse ? 'Jetzt stimmt es überall. Die Bahn ist eine Ellipse, und die Sonne steht in einem ihrer Brennpunkte.' : Z.druck > SOLL + .05 ? 'Zu viel! Wieder etwas zurück.' : Z.druck > SOLL - .15 ? 'Fast! Nur noch ein winziges Stück.' : 'Unter der Lupe sieht man den Fehler. Drück den Kreis ganz leicht zusammen, bis die Linie durch die Punkte geht!', wer: () => fertig.ellipse ? 'Keplers erstes Gesetz, 1609' : 'Kepler verwarf den Kreis wegen dieses winzigen Fehlers.', regler: ['Zusammendrücken', 0, .9, .01, '', 'drücken'], knopf: 'Bewegt sich die Erde wirklich?' },
   { id: 'stern', text: () => fertig.stern ? 'Er wandert jedes Jahr im Kreis, weil wir im Kreis fliegen. So winzig wie eine Euro-Münze aus 17 km Entfernung!' : Z.bis > 2 ? 'Der nahe Stern rückt zur Seite, die fernen nicht. Weiter, bis das Jahr voll ist!' : 'Fliegt die Erde wirklich, müssen nahe Sterne scheinbar hin und her wandern. Schick sie ein Jahr lang herum!', wer: 'Friedrich Wilhelm Bessel misst es 1838 als Erster sicher.', regler: ['Zeit', 0, 12, .05, '', 'weiter'], knopf: 'Zum Schluss' },
 ], HOECHSTE = STUFEN.length - 1, st = () => STUFEN[stufe], RUND = ['ptol', 'koper', 'ellipse', 'stern'];
+
+// Was „Weiter“ tut, solange der Schritt offen ist (weiter.js)
+const HW = new Weiter({ fertig: () => fertig[st().id], neu: () => zeige(), laeuft: () => spiel || st().id === 'kreis' && Z.n < 10, spule() { if (st().id === 'kreis') Z.n = 10; else { spiel = false; Z.jahre = 15; stellRegler(); pruefe(); } },
+  hier() { const i = st().id, v = i === 'kreis' ? Z.c : i === 'ort' && Z.ort >= 686 ? PAAR[0].m : null; if (v) { const p = S.bild(v); return [p.x, p.y]; } },
+  hilf(dt) {
+    const i = st().id, f = (...z) => HW.fahr(dt, z, stelle); if (i === 'schleife' || i === 'oben') f(TAGE); if (i === 'ruht') f(15); if (i === 'ptol') f(-180, 180); if (i === 'stern') f(12); if (i === 'ellipse') f(SOLL);
+    if (i === 'koper' && Z.kop > .99) { if (HW.treff !== Z.treff) { HW.treff = Z.treff; HW.pos = null; HW.phase = 0; HW.zeit = 0; } if (HW.zeit > .8) f(KOPIE[Z.treff]); }
+    if (i === 'ort') { if (Z.ort < 686) { f(687); HW.zeit = 0; } else if (HW.zeit - dt <= 0) HW.leuchte(); else if (HW.zeit > 2.2) geschafft(i); }
+    if (i === 'kreis') { const d = B.minus(MITTE, Z.c), l = B.lang(d); Z.c = B.plus(Z.c, B.mal(d, min(1, dt * .05 / max(l, .001)))); pruefe(); }
+  } });
 
 // ---------- Anzeige ----------
 let satzJetzt = $('satz').firstElementChild.textContent, stand = '';
 function satz(t) { if (t === satzJetzt) return; satzJetzt = t; $('satz').innerHTML = `<p>${t}</p>`; platz(); }
 const ev = x => typeof x === 'function' ? x() : x || '', idle = () => document.body.classList.contains('idle');
 function blau() { const i = st().id; return i === 'ruht' && fertig.ruht ? Z.festZiel ? 'Sonne festhalten' : 'Erde festhalten' : ''; }
-function gelb() { const i = st().id; if (fertig[i]) return st().knopf; if (i === 'schleife' && idle()) return 'Nächte vergehen lassen'; if (i === 'ruht' && !spiel) return Z.festZiel ? 'Weiter' : 'Erde festhalten'; return ''; }
+function gelb() { const i = st().id; if (fertig[i]) return st().knopf; if (i === 'schleife' && idle()) return 'Nächte vergehen lassen'; if (i === 'ruht' && !spiel) return Z.festZiel ? 'Zeit laufen lassen' : 'Erde festhalten'; return ''; }
 function zeige() {
-  const s = st(), e = $('eins'), n = $('noch'), t = gelb(), b = blau(), id = s.id; if (e.textContent !== (t || NB)) { seit = performance.now(); e.textContent = t || NB; } e.style.visibility = t ? '' : 'hidden'; n.textContent = b; n.hidden = !b; $('zurueck').hidden = stufe === 0;
+  const s = st(), e = $('eins'), n = $('noch'), t0 = gelb(), t = t0 || HW.wort(), b = blau(), id = s.id; if (e.textContent !== t) { seit = performance.now(); e.textContent = t; } e.className = 'gold' + (t0 ? '' : ' ' + HW.art()); n.textContent = b; n.hidden = !b; $('zurueck').hidden = stufe === 0;
   satz(ev(s.text)); wer(idle() ? '' : ev(s.wer)); weit($('unten'), idle() ? 0 : (stufe + (fertig[id] ? 1 : .3)) / STUFEN.length);
   $('rs').hidden = idle() || !s.regler || id === 'ruht' && !Z.festZiel || ['ort', 'ellipse', 'koper'].includes(id) && !!fertig[id]; $('tafelbild').hidden = !(id === 'oben' || RUND.includes(id)); $('tafelbild').className = RUND.includes(id) ? 'rund' : ''; $('wert').hidden = !(id === 'kreis' && Z.n >= 10); werte(); platz();
 }
@@ -50,19 +61,21 @@ function regler() {
   const r = st().regler, e = $('reg'); if (!r) return; document.querySelector('#rs label').textContent = r[0]; e.min = r[1]; e.max = r[2]; e.step = r[3]; const f = !!fertig[st().id]; e.className = (r[4] ? r[4] + ' ' : '') + (f || !r[5] ? '' : 'ruft'); e.setAttribute('aria-label', r[0]); document.querySelector('.schieb b').textContent = r[5]; document.querySelector('.schieb').hidden = !r[5] || f; stellRegler();
 }
 function stellRegler() { const e = $('reg'); if (zieht) return; const w = { schleife: Z.tag, oben: Z.tag, ruht: Z.jahre, ptol: Z.v, koper: Z.v, ort: Z.ort, ellipse: Z.druck, stern: Z.monat }[st().id]; if (w !== undefined) e.value = w; }
-let zieht = false; $('reg').addEventListener('pointerdown', () => { zieht = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { zieht = false; stellRegler(); });
+let zieht = false; $('reg').addEventListener('pointerdown', () => { HW.halt(); zieht = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { const war = zieht || greif && greif !== 'dreh'; zieht = false; stellRegler(); if (war) losgelassen(); }, true);
 $('reg').oninput = () => { if (performance.now() - gewechselt < 350) return stellRegler(); ton.start(); stelle(+$('reg').value); };
 function stelle(v) {                                                             // neuer Wert vom Regler oder vom Finger im Bild
   const i = st().id; $('reg').classList.remove('ruft'); document.querySelector('.schieb').hidden = true;
   if (i === 'schleife' || i === 'oben') Z.tag = max(0, min(TAGE, v)); if (i === 'ruht') { Z.jahre = v; spiel = false; } if ((i === 'ptol' || i === 'koper') && !(i === 'koper' && fertig.koper)) { const d = v - Z.v; if (abs(d) < 90) for (let k = 0; k <= 1; k += .1) gesehen.add(round((Z.v + d * k + 180) / 15) % 24); Z.v = v; } if (i === 'ort' && !fertig.ort) Z.ort = v; if (i === 'ellipse' && !fertig.ellipse) Z.druck = v; if (i === 'stern') { Z.monat = v; if (v < Z.bis + 2.5) Z.bis = max(Z.bis, v); else Z.monat = Z.bis += .6; }
   stellRegler(); pruefe(); zeige();
 }
+// Finger weg: Wer nah dran loslässt, hat es geschafft. Sonst zählt der Versuch für „Zeig es mir“
+function losgelassen() { if (idle() || fertig[st().id]) return; pruefe(3); if (!fertig[st().id]) HW.verfehlt(); }
 function geschafft(i) { if (fertig[i]) return; fertig[i] = true; ton.gut(); regler(); zeige(); }
-function pruefe() {
+function pruefe(w = 1) {
   const i = st().id; if (fertig[i]) return; if (i === 'schleife' && Z.tag > 232 || i === 'oben' && Z.tag > 205 || i === 'ruht' && Z.jahre > 14.95 || i === 'ptol' && gesehen.size >= 22 || i === 'stern' && Z.bis > 11.9) geschafft(i);
-  if (i === 'koper' && Z.kop > .99) { const z = KOPIE[Z.treff]; if (abs(Z.v - z) < 6) { Z.v = z; zieht = false; greif = null; if (Z.treff) geschafft(i); else { Z.treff = 1; ton.ping(520, .5, .12); } } }
-  if (i === 'ellipse' && abs(Z.druck - SOLL) < .03) { Z.druck = SOLL; zieht = false; geschafft(i); }
-  if (i === 'kreis' && hypot(Z.c[0] - MITTE[0], Z.c[1] - MITTE[1]) < .022) { Z.c = [...MITTE]; greif = null; ton.ping(180, .3, .15, 'triangle', .6); geschafft(i); }
+  if (i === 'koper' && Z.kop > .99) { const z = KOPIE[Z.treff]; if (abs(Z.v - z) < 6 * w) { Z.v = z; zieht = false; greif = null; if (Z.treff) geschafft(i); else { Z.treff = 1; ton.ping(520, .5, .12); } } }
+  if (i === 'ellipse' && abs(Z.druck - SOLL) < .03 * w) { Z.druck = SOLL; zieht = false; geschafft(i); }
+  if (i === 'kreis' && hypot(Z.c[0] - MITTE[0], Z.c[1] - MITTE[1]) < .022 * w) { Z.c = [...MITTE]; greif = null; ton.ping(180, .3, .15, 'triangle', .6); geschafft(i); }
 }
 
 // ---------- freie Fläche und Kamera ----------
@@ -84,12 +97,13 @@ const fliege = d => { flug = { von: { ort: [...KAM.ort], dir: [...KAM.dir], oben
 // ---------- Schritte ----------
 let gewechselt = 0, greif = null, kopZiel = 0;
 function gehe(n) {
+  HW.neu();
   const alt = st().id; stufe = n; gewechselt = performance.now(); spiel = false; greif = null; const i = st().id, f = fertig[i]; if (S) fliege(alt === 'schleife' || i === 'schleife' ? 3.2 : 2); dreh.la = dreh.lo = 0; ton.ping(260, .5, .05, 'sine', 1.5);
   if (i === 'schleife') Z.tag = TAGE; if (i === 'oben') Z.tag = f ? TAGE : 0; if (i === 'ruht') { Z.festZiel = f ? 1 : 0; Z.jahre = f ? 15 : 0; } if (i === 'ptol') { kopZiel = 0; Z.v = f ? Z.v : -35; } if (i === 'koper') { kopZiel = 1; if (!f) { Z.treff = 0; if (abs(Z.v - KOPIE[0]) < 40) Z.v = 60; } else Z.v = KOPIE[1]; } if (i === 'ort' && !f) Z.ort = 0; if (i === 'kreis') { if (!f) { Z.n = 1; Z.c = [0, 0, 0]; } else Z.c = [...MITTE]; fehlt = .9; } if (i === 'ellipse') Z.c = [...MITTE]; if (i === 'ellipse') Z.druck = f ? SOLL : 0; if (i === 'stern') Z.monat = f ? 12 : 0;
   regler(); zeige(); $('eins').focus({ preventScroll: true });
 }
 function anfassen() { if (!idle()) return; document.body.classList.remove('idle'); regler(); zeige(); }
-function los() { ton.start(); const i = st().id; if (fertig[i]) return stufe >= HOECHSTE ? abschluss() : gehe(stufe + 1); if (i === 'schleife') anfassen(); if (i === 'ruht') { Z.festZiel = 1; spiel = true; zeige(); } }
+function los() { ton.start(); const i = st().id; if (fertig[i]) return stufe >= HOECHSTE ? abschluss() : gehe(stufe + 1); if (!gelb()) return HW.tipp(); if (i === 'schleife') anfassen(); if (i === 'ruht') { Z.festZiel = 1; spiel = true; zeige(); } }
 function noch() { ton.start(); if (st().id === 'ruht') { Z.festZiel = 1 - Z.festZiel; zeige(); } }
 
 // ---------- Tafeln ----------
@@ -107,10 +121,10 @@ addEventListener('click', e => { if (e.detail && folge < seit && e.target.closes
 let alt = 0, takt = 0, traege = 0;
 function frame(j) { requestAnimationFrame(frame); const g = min(.25, max(.001, (j - alt) / 1000)); alt = j; if (!S || document.hidden) return; for (let r = g; r > 1e-4;) { const d = min(.05, r); bewege(d); r -= d; } male(); takt += (g - takt) * .04; traege = takt > .045 ? traege + g : 0; if (traege > 2 && S.dichte > 1) { S.dichte = S.dichte > 1.5 ? 1.5 : 1; traege = 0; } }
 function bewege(dt) {
-  uhr += dt; const i = st().id, k = 1 - exp(-dt * 6); for (const n of ['x', 'y', 'w', 'h']) F[n] += (frei[n] - F[n]) * k; if (flug) { flug.t = min(flug.d, flug.t + dt); if (flug.t >= flug.d) flug = null; }
+  uhr += dt; HW.takt(dt); const i = st().id, k = 1 - exp(-dt * 6); for (const n of ['x', 'y', 'w', 'h']) F[n] += (frei[n] - F[n]) * k; if (flug) { flug.t = min(flug.d, flug.t + dt); if (flug.t >= flug.d) flug = null; }
   const geh = (a, b, v) => a < b ? min(b, a + dt * v) : max(b, a - dt * v); if (i === 'ruht') Z.fest = geh(Z.fest, Z.festZiel, .7); else if (!flug) Z.fest = 0; if (i === 'ptol' || i === 'koper') { const v = Z.kop; Z.kop = geh(Z.kop, kopZiel, .6); if (v !== Z.kop && Z.kop === 1) pruefe(); }
   if (spiel && i === 'ruht' && Z.fest > .6) { Z.jahre = min(15, Z.jahre + dt * 1.5); if (Z.jahre >= 15) spiel = false; stellRegler(); pruefe(); } if (i === 'kreis' && Z.n < 10 && !flug) { fehlt -= dt; if (fehlt < 0) { Z.n++; fehlt = .55; ton.ping(420 + 30 * Z.n, .18, .05); } }
-  const s = gelb() + blau() + ev(st().text) + Z.n; if (s !== stand) { stand = s; zeige(); } else werte();
+  const s = gelb() + HW.wort() + blau() + ev(st().text) + Z.n; if (s !== stand) { stand = s; zeige(); } else werte();
 }
 const auf = $('auf').getContext('2d'), tb = $('tafelbild').getContext('2d');
 const fein = s => s * s * (3 - 2 * s), heute = i => i === 'ruht' ? T0 + 110 + Z.jahre * B.JAHR : i === 'ort' ? T1 + Z.ort : T0 + Z.tag;
@@ -169,7 +183,7 @@ function schilder(orte) { const feld = $('schilder'); for (const n in orte) alle
 
 // ---------- Finger ---------- Erde, Venus und Ring lassen sich anfassen, überall sonst dreht der Finger die Ansicht
 { const g = $('gl'); let q = null; const nah = (e, v, r) => { const p = S.bild(v); return hypot(e.clientX - p.x, e.clientY - p.y) < r; };
-  g.addEventListener('pointerdown', e => { if (!e.isPrimary || !S || flug) return; ton.start(); const i = st().id; q = { x: e.clientX, y: e.clientY, la: dreh.la, lo: dreh.lo, p: S.strahl(e.clientX, e.clientY), weit: 0 }; g.setPointerCapture(e.pointerId); if (i === 'oben' && nah(e, B.ort('erde', T0 + Z.tag), 48)) greif = 'erde'; if ((i === 'ptol' || i === 'koper' && !fertig.koper) && nah(e, venus(), 52)) greif = 'venus'; if (i === 'kreis' && !fertig.kreis && Z.n >= 10) { const p = q.p; if (hypot(p[0] - Z.c[0], p[1] - Z.c[1]) < A * 1.12) greif = 'ring'; } });
+  g.addEventListener('pointerdown', e => { HW.halt(); if (!e.isPrimary || !S || flug) return; ton.start(); const i = st().id; q = { x: e.clientX, y: e.clientY, la: dreh.la, lo: dreh.lo, p: S.strahl(e.clientX, e.clientY), weit: 0 }; g.setPointerCapture(e.pointerId); if (i === 'oben' && nah(e, B.ort('erde', T0 + Z.tag), 48)) greif = 'erde'; if ((i === 'ptol' || i === 'koper' && !fertig.koper) && nah(e, venus(), 52)) greif = 'venus'; if (i === 'kreis' && !fertig.kreis && Z.n >= 10) { const p = q.p; if (hypot(p[0] - Z.c[0], p[1] - Z.c[1]) < A * 1.12) greif = 'ring'; } });
   g.addEventListener('pointermove', e => { if (!q || !e.isPrimary) return; q.weit = max(q.weit, hypot(e.clientX - q.x, e.clientY - q.y)); const p = S.strahl(e.clientX, e.clientY); if (greif === 'erde') { const E = B.ort('erde', T0 + Z.tag), d = ((atan2(p[1], p[0]) - atan2(E[1], E[0])) / G + 540) % 360 - 180; if (abs(d) < 60) stelle(Z.tag + d / .9856); return; } if (greif === 'venus') { const c = .55 + .45 * Z.kop; stelle(atan2(p[0], p[1] - c) / G); return; } if (greif === 'ring') { Z.c = [Z.c[0] + p[0] - q.p[0], Z.c[1] + p[1] - q.p[1], 0]; const l = hypot(...Z.c); if (l > .6) Z.c = B.mal(Z.c, .6 / l); q.p = p; pruefe(); return; }
     if (q.weit > 6) { const i = st().id, k = i === 'schleife' ? 40 / min(F.w, F.h) : .4, s = i === 'schleife' ? 1 : -1; dreh.lo = q.lo + (e.clientX - q.x) * k * s; dreh.la = max(-160, min(60, q.la + (e.clientY - q.y) * k)); } });
   for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, e => { if (q && n === 'pointerup' && q.weit < 10 && st().id === 'ort' && Z.ort >= 686 && !fertig.ort) { if (nah(e, PAAR[0].m, 44)) { ton.ping(300, .4, .15, 'sine', 1.6); geschafft('ort'); } else ton.ping(160, .2, .08); } q = null; greif = null; }); }

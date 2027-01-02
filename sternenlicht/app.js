@@ -1,6 +1,7 @@
 // Ablauf: Prisma, Spalt, Flammen, heiße Sterne, Wasserstoff zählen, tausend Atome. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
 import { oeffne, weit, heim } from './schluss.js';
+import { Weiter } from './weiter.js';
 import { Ton } from './ton.js';
 import { Szene } from './szene.js';
 import * as Q from './linien.js';
@@ -20,13 +21,16 @@ const STUFEN = [
 ], HOECHSTE = STUFEN.length - 1, st = () => STUFEN[stufe];
 const grad = v => 3000 * pow(10, v), wert = T => log10(T / 3000), breit = v => .5 * pow(.036, v);      // Regler: Oberfläche 3000 bis 30 000 Kelvin, Spalt von breit nach schmal
 
+// Was „Weiter“ tut, solange der Schritt offen ist (weiter.js)
+const HW = new Weiter({ fertig: () => fertig[st().id], neu: () => zeige(), hilf(dt) { const z = { prisma: [1], spalt: [1], stern: [.76, wert(STARK)], menge: [GENUG], atome: [1000] }[st().id]; HW.fahr(dt, z, stelle); } });
+
 // ---------- Anzeige ----------
 let satzJetzt = $('satz').firstElementChild.textContent, stand = '';
 function satz(t) { if (t === satzJetzt) return; satzJetzt = t; $('satz').innerHTML = `<p>${t}</p>`; platz(); }
 const ev = x => typeof x === 'function' ? x() : x || '', idle = () => document.body.classList.contains('idle');
-const gelb = () => fertig[st().id] ? st().knopf : stufe === 0 && idle() ? 'Los geht’s' : '', blau = () => '', BILD = ['spalt', 'flamme', 'stern', 'menge'];
+const gelb = () => fertig[st().id] ? st().knopf : stufe === 0 && idle() ? 'Los geht’s' : st().id === 'flamme' ? 'Nächster Stoff' : '', blau = () => '', BILD = ['spalt', 'flamme', 'stern', 'menge'];
 function zeige() {
-  const s = st(), e = $('eins'), n = $('noch'), t = gelb(), id = s.id; if (e.textContent !== (t || NB)) { seit = performance.now(); e.textContent = t || NB; } e.style.visibility = t ? '' : 'hidden'; n.hidden = true; $('zurueck').hidden = stufe === 0;
+  const s = st(), e = $('eins'), n = $('noch'), t0 = gelb(), t = t0 || HW.wort(), id = s.id; if (e.textContent !== t) { seit = performance.now(); e.textContent = t; } e.className = 'gold' + (t0 ? '' : ' ' + HW.art()); n.hidden = true; $('zurueck').hidden = stufe === 0;
   satz(ev(s.text)); wer(idle() ? '' : ev(s.wer)); weit($('unten'), idle() ? 0 : (stufe + (fertig[id] ? 1 : .3)) / STUFEN.length); $('rs').hidden = idle() || ['prisma', 'menge', 'stern'].includes(id) && !!fertig[id]; $('tafelbild').hidden = !BILD.includes(id); $('tafelbild').className = ['stern', 'flamme'].includes(id) ? 'hoch' : ''; $('zeichen').hidden = id !== 'atome'; $('wert').hidden = !(fertig[id] && (id === 'menge' || id === 'stern')); werte(); platz();
 }
 const setze = (e, t) => { if (e.textContent !== t) e.textContent = t; };
@@ -38,7 +42,7 @@ function regler() {
   const r = st().regler, e = $('reg'); if (!r) return; document.querySelector('#rs label').textContent = r[0]; e.min = r[1]; e.max = r[2]; e.step = r[3]; const f = !!fertig[st().id]; e.className = (r[4] ? r[4] + ' ' : '') + (f || !r[5] ? '' : 'ruft'); e.setAttribute('aria-label', r[0]); document.querySelector('.schieb b').textContent = r[5]; document.querySelector('.schieb').hidden = !r[5] || f; stellRegler();
 }
 function stellRegler() { const e = $('reg'); if (zieht) return; e.value = { prisma: Z.prisma, spalt: log10(Z.spalt / .5) / log10(.036), flamme: Z.probe, stern: wert(Z.T), menge: Z.menge, atome: Z.atome }[st().id]; }
-let zieht = false; $('reg').addEventListener('pointerdown', () => { zieht = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { zieht = false; stellRegler(); });
+let zieht = false; $('reg').addEventListener('pointerdown', () => { HW.halt(); zieht = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { const war = zieht || greif && greif !== 'dreh'; zieht = false; stellRegler(); if (war) losgelassen(); }, true);
 $('reg').oninput = () => { if (performance.now() - gewechselt < 350) return stellRegler(); ton.start(); stelle(+$('reg').value); };
 function stelle(v) {                                                             // neuer Wert vom Regler oder vom Finger im Bild
   const i = st().id; $('reg').classList.remove('ruft'); document.querySelector('.schieb').hidden = true;
@@ -46,10 +50,12 @@ function stelle(v) {                                                            
   stellRegler(); pruefe(); zeige();
 }
 function merke() { spur[round(wert(Z.T) * 100)] = true; for (let k = 0, a = round(wert(Z.T) * 100); k < 100; k++) { if (k < a && !spur[k]) spur[k] = true; } }
+// Finger weg: Wer nah dran loslässt, hat es geschafft. Sonst zählt der Versuch für „Zeig es mir“
+function losgelassen() { if (idle() || fertig[st().id]) return; pruefe(3); if (!fertig[st().id]) HW.verfehlt(); }
 function geschafft(i) { if (fertig[i]) return; fertig[i] = true; ton.gut(); regler(); zeige(); }
-function pruefe() {
+function pruefe(w = 1) {
   const i = st().id; if (fertig[i]) return; if (i === 'prisma' && Z.prisma > .93) { Z.prisma = 1; zieht = false; geschafft(i); } if (i === 'spalt' && Z.spalt < .03 || i === 'flamme' && gesehen.size >= 5 || i === 'atome' && Z.atome >= 1000) geschafft(i);
-  if (i === 'stern' && hoch > 12500 && abs(Z.T / STARK - 1) < .05) { Z.T = STARK; zieht = false; geschafft(i); } if (i === 'menge' && abs(Z.menge - GENUG) < .1) { Z.menge = GENUG; zieht = false; geschafft(i); }
+  if (i === 'stern' && hoch > 12500 && abs(Z.T / STARK - 1) < .05 * w) { Z.T = STARK; zieht = false; geschafft(i); } if (i === 'menge' && abs(Z.menge - GENUG) < .1 * w) { Z.menge = GENUG; zieht = false; geschafft(i); }
 }
 
 // ---------- freie Fläche und Kamera ----------
@@ -64,11 +70,12 @@ const SICHT = { prisma: [.1, -.25, -.8, 3.75, 30, -24], spalt: [.1, -.25, -.8, 3
 // ---------- Schritte ----------
 let gewechselt = 0, greif = null;
 function gehe(n) {
+  HW.neu();
   const raum = ['stern', 'menge', 'atome'], von = st().id; stufe = n; gewechselt = performance.now(); greif = null; const i = st().id, f = fertig[i]; dreh.la = dreh.lo = 0; ton.ping(260, .5, .05, 'sine', 1.5);
   Z.prisma = n || f ? 1 : 0; Z.spalt = n > 1 || f ? .018 : .5; if (i === 'flamme') Z.probe = f ? 5 : 0; if (i === 'stern' && !f) { Z.T = 3000; hoch = 0; spur.length = 0; } if (i === 'menge') Z.menge = f ? GENUG : 0; if (i === 'atome') Z.atome = f ? 1000 : 0;
   if (von !== i && (raum.includes(von) || raum.includes(i))) Object.assign(K, ziel(), { w: ziel().w * 1.25 }); regler(); zeige(); $('eins').focus({ preventScroll: true });
 }
-function los() { ton.start(); const i = st().id; if (fertig[i]) return stufe >= HOECHSTE ? abschluss() : gehe(stufe + 1); if (idle()) { document.body.classList.remove('idle'); gewechselt = performance.now(); regler(); zeige(); } }
+function los() { ton.start(); const i = st().id; if (fertig[i]) return stufe >= HOECHSTE ? abschluss() : gehe(stufe + 1); if (!gelb()) return HW.tipp(); if (i === 'flamme') return stelle([1, 2, 3, 4, 5].find(n => !gesehen.has(n))); if (idle()) { document.body.classList.remove('idle'); gewechselt = performance.now(); regler(); zeige(); } }
 
 // ---------- Tafeln ----------
 let dann = null, amEnde = false;
@@ -89,7 +96,7 @@ function frame(j) { requestAnimationFrame(frame); const g = min(.25, max(.001, (
 const LICHT = [[1, .93, .8], [1, .55, .06], [1, .09, .05], [1, .36, .2], [1, .22, .42], [.75, .85, 1]], ART = ['flamme', 'flamme', 'flamme', 'funke', 'rohr', 'funke'], DAMPF = Q.PROBEN.map((_, n) => Object.assign(Q.dampf(n), { nr: 'd' + n }));
 let spek = { T: 0, s: null }, unscharf = { b: -1, s: null };
 function bewege(dt) {
-  uhr += dt; const k = 1 - exp(-dt * 6), kk = 1 - exp(-dt * 3.4); for (const n of ['x', 'y', 'w', 'h']) F[n] += (frei[n] - F[n]) * k; const z = film ? { x: 0, y: 0, z: 0, w: 1.3, la: 8 + dreh.la, lo: dreh.lo } : ziel(); for (const n in z) K[n] += (z[n] - K[n]) * (greif === 'dreh' ? 1 : kk); const s = gelb() + ev(st().text); if (s !== stand) { stand = s; zeige(); } else werte();
+  uhr += dt; HW.takt(dt); const k = 1 - exp(-dt * 6), kk = 1 - exp(-dt * 3.4); for (const n of ['x', 'y', 'w', 'h']) F[n] += (frei[n] - F[n]) * k; const z = film ? { x: 0, y: 0, z: 0, w: 1.3, la: 8 + dreh.la, lo: dreh.lo } : ziel(); for (const n in z) K[n] += (z[n] - K[n]) * (greif === 'dreh' ? 1 : kk); const s = gelb() + HW.wort() + ev(st().text); if (s !== stand) { stand = s; zeige(); } else werte();
 }
 const auf = $('auf').getContext('2d'), tb = $('tafelbild').getContext('2d'), GELB = '#ffd24a', BLAU = '#6fb7ff', GUT = '#7ff0a8';
 function gross(c) { const d = min(2, devicePixelRatio || 1), e = c.canvas, w = e === $('auf') ? innerWidth : e.clientWidth, h = e === $('auf') ? innerHeight : e.clientHeight; if (e.width !== round(w * d) || e.height !== round(h * d)) { e.width = round(w * d); e.height = round(h * d); } c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); return [w, h]; }
@@ -121,7 +128,7 @@ function schilder(orte) { const feld = $('schilder'); for (const n in orte) alle
 
 // ---------- Finger ---------- Das Prisma lässt sich anfassen, überall sonst dreht der Finger das Bild
 { const g = $('gl'); let q = null; const nah = (e, p, r) => p.da && hypot(e.clientX - p.x, e.clientY - p.y) < r;
-  g.addEventListener('pointerdown', e => { if (!e.isPrimary || !S) return; ton.start(); q = { x: e.clientX, y: e.clientY, la: dreh.la, lo: dreh.lo }; g.setPointerCapture(e.pointerId); greif = stufe === 0 && !idle() && !fertig.prisma && nah(e, S.punkt(0, -.05, S.prisma.position.z), 54) ? 'prisma' : 'dreh'; if (greif === 'prisma') { const b = S.boden(e.clientX, e.clientY, -.05); q.z = b ? S.prisma.position.z - b[1] : 0; } });
+  g.addEventListener('pointerdown', e => { HW.halt(); if (!e.isPrimary || !S) return; ton.start(); q = { x: e.clientX, y: e.clientY, la: dreh.la, lo: dreh.lo }; g.setPointerCapture(e.pointerId); greif = stufe === 0 && !idle() && !fertig.prisma && nah(e, S.punkt(0, -.05, S.prisma.position.z), 54) ? 'prisma' : 'dreh'; if (greif === 'prisma') { const b = S.boden(e.clientX, e.clientY, -.05); q.z = b ? S.prisma.position.z - b[1] : 0; } });
   g.addEventListener('pointermove', e => { if (!q || !e.isPrimary) return; if (greif === 'prisma') { const b = S.boden(e.clientX, e.clientY, -.05); if (b) stelle(1 - (b[1] + q.z + .12) / 1.5); return; } if (greif !== 'dreh') return; dreh.lo = q.lo - (e.clientX - q.x) * .5; dreh.la = max(-80, min(70, q.la + (e.clientY - q.y) * .4)); if (stufe < 3) dreh.la = max(-22, dreh.la); });
   for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => { q = null; greif = null; }); }
 $('eins').onclick = los; $('zurueck').onclick = () => { ton.start(); if (stufe) gehe(stufe - 1); };

@@ -1,6 +1,7 @@
 // Ablauf: Puzzle, Saurier, Eis, leerer Ozean, Messfahrt, Entstehen der Streifen, Tempo, Zeitreise. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
 import { oeffne, weit, heim } from './schluss.js';
+import { Weiter } from './weiter.js';
 import { Ton } from './ton.js';
 import { Szene } from './szene.js';
 import * as E from './erde.js';
@@ -29,14 +30,19 @@ const STUFEN = [
   { id: 'reise', blick: [12, 0, .5], text: () => fertig.reise ? 'Angekommen in der Gegenwart. Und die Reise geht weiter, jedes Jahr ein paar Zentimeter.' : Z.reise > 195 ? 'Vor 250 Millionen Jahren: ein einziges Land, Pangäa. Spiel ab, was dann geschah!' : Z.reise > 130 ? 'Pangäa zerreißt. Der Nordatlantik geht auf.' : Z.reise > 55 ? 'Südamerika löst sich von Afrika. Indien ist allein unterwegs nach Norden.' : 'Indien stößt gegen Asien und faltet den Himalaja auf.', regler: ['Zeit', 0, 250, .5, '', ''], knopf: 'Zum Schluss' },
 ], HOECHSTE = STUFEN.length - 1, st = () => STUFEN[stufe], STREIFEN = ['schiff', 'wachsen', 'tempo'], ZU = ['gestein', 'saurier'];
 
+// Was „Weiter“ tut, solange der Schritt offen ist (weiter.js)
+const HW = new Weiter({ fertig: () => fertig[st().id], neu: () => zeige(), laeuft: () => spiel, spule() { spiel = false; if (st().id === 'wachsen') Z.tau = 0; else Z.reise = 0; stellRegler(); pruefe(); },
+  hier() { if (st().id === 'puzzle') { const p = S.bild(E.dreh(S.q, E.vek(-12, -54))); return [p.x, p.y]; } },
+  hilf(dt) { if (st().id === 'puzzle') { if (!weich) { kamFrei = false; einrasten(3.2); } return; } const z = { gestein: [1], saurier: [1], eis: [300], leer: [5], schiff: [-245, 245], tempo: [MASS] }[st().id]; HW.fahr(dt, z, stelle, 6); } });
+
 // ---------- Anzeige ----------
 let satzJetzt = $('satz').firstElementChild.textContent, stand = '';
 function satz(t) { if (t === satzJetzt) return; satzJetzt = t; $('satz').innerHTML = `<p>${t}</p>`; platz(); }
 const ev = x => typeof x === 'function' ? x() : x || '';
-function blau() { const i = st().id; return i === 'puzzle' ? fertig.puzzle ? '' : document.body.classList.contains('idle') ? '' : 'Hilf mir' : i === 'reise' ? spiel ? 'Anhalten' : fertig.reise ? 'Nochmal' : '' : i === 'wachsen' && !fertig.wachsen ? '' : ''; }
+function blau() { const i = st().id; return i === 'reise' ? spiel ? 'Anhalten' : fertig.reise ? 'Nochmal' : '' : i === 'wachsen' && !fertig.wachsen ? '' : ''; }
 function gelb() { const i = st().id; if (fertig[i]) return st().knopf; if (i === 'puzzle' && document.body.classList.contains('idle')) return 'Südamerika anfassen'; if (i === 'reise') return spiel ? '' : Z.reise < 250 ? 'Weiter abspielen' : 'Abspielen'; if (i === 'wachsen') return spiel ? '' : 'Zeit laufen lassen'; return ''; }
 function zeige() {
-  const s = st(), e = $('eins'), n = $('noch'), t = gelb(), b = blau(), idle = document.body.classList.contains('idle'); if (e.textContent !== (t || NB)) { seit = performance.now(); e.textContent = t || NB; } e.style.visibility = t ? '' : 'hidden'; n.textContent = b; n.hidden = !b; $('zurueck').hidden = stufe === 0; e.hidden = !t && !!b;
+  const s = st(), e = $('eins'), n = $('noch'), t0 = gelb(), t = t0 || HW.wort(), b = blau(), idle = document.body.classList.contains('idle'); if (e.textContent !== t) { seit = performance.now(); e.textContent = t; } e.className = 'gold' + (t0 ? '' : ' ' + HW.art()); n.textContent = b; n.hidden = !b; $('zurueck').hidden = stufe === 0; 
   satz(ev(s.text)); wer(idle ? '' : ev(s.wer)); weit($('unten'), idle ? 0 : (stufe + (fertig[s.id] ? 1 : .3)) / STUFEN.length);
   const pu = s.id === 'puzzle'; $('rs').hidden = idle || pu && !!fertig.puzzle; $('zeichen').hidden = !ZU.includes(s.id); $('zeichen').className = s.id; $('wert').hidden = !(pu && !idle); $('kurve').hidden = !STREIFEN.includes(s.id); $('rechnung').hidden = !(s.id === 'tempo' && fertig.tempo); if (s.id === 'tempo' && fertig.tempo) $('rs').hidden = true; werte(); platz();
 }
@@ -51,16 +57,21 @@ function regler() {
 }
 // Zeitregler laufen von links (damals) nach rechts (heute), nur beim Eis geht es rückwärts
 function stellRegler() { const i = st().id, e = $('reg'); if (e === document.activeElement && zieht) return; e.value = { puzzle: Z.dreh || 0, gestein: Z.oz, saurier: Z.oz, eis: Z.zeit, leer: Z.pegel, schiff: Z.km, wachsen: 12 - Z.tau, tempo: Z.mass, reise: 250 - Z.reise }[i]; }
-let zieht = false; $('reg').addEventListener('pointerdown', () => { zieht = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { zieht = false; });
+let zieht = false; $('reg').addEventListener('pointerdown', () => { HW.halt(); zieht = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { const war = zieht || greif && greif !== 'dreh'; zieht = false; if (war) losgelassen(); }, true);
 $('reg').oninput = () => {
-  if (performance.now() - gewechselt < 350) return stellRegler(); ton.start(); if (weich && !weich.b) weich = null; const v = +$('reg').value, i = st().id; $('reg').classList.remove('ruft'); document.querySelector('.schieb').hidden = true;
-  if (i === 'puzzle') { S.wende((v - (Z.dreh || 0)) * PI / 180); Z.dreh = v; messe(); } if (ZU.includes(i)) Z.oz = v; if (i === 'eis') { Z.zeit = v; kamFrei = false; } if (i === 'leer') Z.pegel = v; if (i === 'schiff') fahre(v); if (i === 'wachsen') { Z.tau = 12 - v; spiel = false; } if (i === 'tempo') Z.mass = v; if (i === 'reise') { Z.reise = 250 - v; spiel = false; } pruefe(); zeige();
+  if (performance.now() - gewechselt < 350) return stellRegler(); ton.start(); stelle(+$('reg').value);
 };
+function stelle(v) {                                                             // neuer Wert vom Regler
+  if (weich && !weich.b) weich = null; const i = st().id; $('reg').classList.remove('ruft'); document.querySelector('.schieb').hidden = true;
+  if (i === 'puzzle') { S.wende((v - (Z.dreh || 0)) * PI / 180); Z.dreh = v; messe(); } if (ZU.includes(i)) Z.oz = v; if (i === 'eis') { Z.zeit = v; kamFrei = false; } if (i === 'leer') Z.pegel = v; if (i === 'schiff') fahre(v); if (i === 'wachsen') { Z.tau = 12 - v; spiel = false; } if (i === 'tempo') Z.mass = v; if (i === 'reise') { Z.reise = 250 - v; spiel = false; } stellRegler(); pruefe(); zeige();
+}
+// Finger weg: Wer nah dran loslässt, hat es geschafft. Sonst zählt der Versuch für „Zeig es mir“
+function losgelassen() { const i = st().id; if (document.body.classList.contains('idle') || fertig[i] || weich) return; if (i === 'puzzle') { if (Z.luecke < 420) einrasten(); else HW.verfehlt(); return; } pruefe(3); if (!fertig[i]) HW.verfehlt(); }
 function fahre(km) { Z.km = max(-250, min(250, km)); Z.von = min(Z.von, Z.km); Z.bis = max(Z.bis, Z.km); stellRegler(); }
 function geschafft(i) { if (fertig[i]) return; fertig[i] = true; ton.gut(); zeige(); }
-function pruefe() {                                                             // hat man gesehen, worum es geht?
+function pruefe(w = 1) {                                                             // hat man gesehen, worum es geht?
   const i = st().id; if (fertig[i]) return; if (ZU.includes(i) && Z.oz > .985) { Z.oz = 1; geschafft(i); } if (i === 'eis' && Z.zeit >= 292) geschafft(i); if (i === 'leer' && Z.pegel >= 4.4) geschafft(i); if (i === 'schiff' && Z.von < -226 && Z.bis > 226) geschafft(i); if (i === 'wachsen' && Z.tau < .03) { Z.tau = 0; spiel = false; geschafft(i); } if (i === 'reise' && Z.reise < .3) { Z.reise = 0; spiel = false; geschafft(i); }
-  if (i === 'tempo' && abs(Z.mass - MASS) < 16) { Z.mass = MASS; zieht = false; geschafft(i); $('rechnung').innerHTML = `<span class="br"><i>${zahl(MASS)} km</i><i>10,4 Mio. Jahre</i></span> = <b>${(MASS / E.BREIT / 10).toFixed(1).replace('.', ',')} cm im Jahr</b>`; }
+  if (i === 'tempo' && abs(Z.mass - MASS) < 16 * w) { Z.mass = MASS; zieht = false; geschafft(i); $('rechnung').innerHTML = `<span class="br"><i>${zahl(MASS)} km</i><i>10,4 Mio. Jahre</i></span> = <b>${(MASS / E.BREIT / 10).toFixed(1).replace('.', ',')} cm im Jahr</b>`; }
 }
 let MASS = 396, LINKS = -218;
 function messe() { Z.luecke = S.luecke(); if (!weich && Z.luecke < 190) einrasten(); }
@@ -81,15 +92,16 @@ function ziel() {                                                               
 // ---------- Schritte ----------
 let gewechselt = 0, greif = null;
 function gehe(n) {
+  HW.neu();
   stufe = n; gewechselt = performance.now(); kamFrei = false; spiel = false; weich = null; greif = null; const i = st().id; ton.ping(260, .5, .05, 'sine', 1.5);
   const f = fertig[i]; if (i === 'puzzle') { S.q = S.BEST; Z.luecke = S.luecke(); } if (ZU.includes(i) && !f) weich = { oz: 1, t: 0, d: 2.2 }; if (ZU.includes(i)) Z.oz = 1; if (i === 'eis') Z.zeit = f ? 300 : 0; if (i === 'leer') Z.pegel = f ? 5 : 0; if (i === 'schiff') { if (!f) Z.von = Z.bis = 0; Z.km = f ? 250 : 0; } if (i === 'wachsen') Z.tau = f ? 0 : 12; if (i === 'tempo') Z.mass = f ? MASS : 0; if (i === 'reise') Z.reise = f ? 0 : 250;
   regler(); zeige(); $('eins').focus({ preventScroll: true });
 }
 function anfassen() { if (!document.body.classList.contains('idle')) return; document.body.classList.remove('idle'); regler(); zeige(); }
 function los() {
-  ton.start(); const i = st().id; if (fertig[i]) return stufe >= HOECHSTE ? abschluss() : gehe(stufe + 1); if (i === 'puzzle') { anfassen(); wink = uhr + 2.6; } if (i === 'reise' || i === 'wachsen') { spiel = true; zeige(); }
+  ton.start(); const i = st().id; if (fertig[i]) return stufe >= HOECHSTE ? abschluss() : gehe(stufe + 1); if (!gelb()) return HW.tipp(); if (i === 'puzzle') { anfassen(); wink = uhr + 2.6; } if (i === 'reise' || i === 'wachsen') { spiel = true; zeige(); }
 }
-function noch() { ton.start(); const i = st().id; if (i === 'puzzle') { kamFrei = false; einrasten(3.2); } if (i === 'reise') { if (spiel) spiel = false; else { Z.reise = 250; spiel = true; } zeige(); } }
+function noch() { ton.start(); const i = st().id; if (i === 'reise') { if (spiel) spiel = false; else { Z.reise = 250; spiel = true; } zeige(); } }
 let wink = 0;
 
 // ---------- Tafeln ----------
@@ -108,13 +120,13 @@ addEventListener('click', e => { if (e.detail && folge < seit && e.target.closes
 let alt = 0, takt = 0, traege = 0;
 function frame(j) { requestAnimationFrame(frame); const g = min(.25, max(.001, (j - alt) / 1000)); alt = j; if (!S || document.hidden) return; for (let r = g; r > 1e-4;) { const d = min(.05, r); bewege(d); r -= d; } male(); takt += (g - takt) * .04; traege = takt > .045 ? traege + g : 0; if (traege > 2 && S.dichte > 1) { S.dichte = S.dichte > 1.5 ? 1.5 : 1; traege = 0; } }
 function bewege(dt) {
-  uhr += dt; const i = st().id, k = 1 - exp(-dt * 6), kk = 1 - exp(-dt * 3.2); for (const n of ['x', 'y', 'w', 'h']) F[n] += (frei[n] - F[n]) * k; const z = ziel(); if (!kamFrei) { kam.la += (z.la - kam.la) * kk; let d = ((z.lo - kam.lo + 540) % 360 + 360) % 360 - 180; kam.lo += d * kk; } kam.r *= exp(Math.log(z.r / kam.r) * kk);
+  uhr += dt; HW.takt(dt); const i = st().id, k = 1 - exp(-dt * 6), kk = 1 - exp(-dt * 3.2); for (const n of ['x', 'y', 'w', 'h']) F[n] += (frei[n] - F[n]) * k; const z = ziel(); if (!kamFrei) { kam.la += (z.la - kam.la) * kk; let d = ((z.lo - kam.lo + 540) % 360 + 360) % 360 - 180; kam.lo += d * kk; } kam.r *= exp(Math.log(z.r / kam.r) * kk);
   if (weich) { weich.t = min(weich.d, weich.t + dt); const u = weich.t / weich.d, s = u * u * (3 - 2 * u); if (weich.b) { S.q = E.zwischen(weich.a, weich.b, s); Z.luecke = S.luecke(); } else Z.oz = 1 - s; if (u >= 1) { const f = weich.dann; weich = null; f?.(); } stellRegler(); }
   if (spiel) { if (i === 'wachsen') Z.tau = max(0, Z.tau - dt * .8); if (i === 'reise') Z.reise = max(0, Z.reise - dt * 9); stellRegler(); pruefe(); }
   if (ZU.includes(i)) { S.q = E.zwischen([0, 0, 0, 1], S.BEST, Z.oz); Z.breite = E.weit(E.dreh(S.q, E.vek(-30, -50.2)), E.vek(-30, 17.2)) * (Z.oz > .99 ? 0 : 1); }
   const a = i === 'eis' ? ['zeit', Z.zeit] : i === 'reise' ? ['zeit', Z.reise] : i === 'puzzle' || ZU.includes(i) ? ['puzzle'] : ['']; S.stelle(...a); const U = S.U, tr = STREIFEN.includes(i), P = Z.bunt ? -7000 : i === 'leer' ? -Z.pegel * 1000 : 0;
   pegel += (P - pegel) * (1 - exp(-dt * (i === 'leer' ? 9 : 4))); U.pegel.value = abs(pegel) < 3 ? 0 : pegel; U.buntAlter.value += (Z.bunt - U.buntAlter.value) * k; if (U.buntAlter.value < .004) U.buntAlter.value = 0; U.band.value = tr ? 190 : 0; U.tau.value = i === 'wachsen' ? Z.tau : 0; U.glut.value += ((i === 'wachsen') - U.glut.value) * k; if (i === 'schiff') U.spanne.value.set(Z.von, Z.bis); else if (tr) U.spanne.value.set(-300, 300);
-  const s = gelb() + blau() + ev(st().text); if (s !== stand) { stand = s; zeige(); } else werte();
+  const s = gelb() + HW.wort() + blau() + ev(st().text); if (s !== stand) { stand = s; zeige(); } else werte();
 }
 let pegel = 0;
 const auf = $('auf').getContext('2d'), ku = $('kurve').getContext('2d'); let Ktau = null, K = [];
@@ -151,7 +163,7 @@ function schilder(orte) { const feld = $('schilder'); for (const n in orte) alle
 // ---------- Finger ----------
 // Wer Südamerika oder das Schiff anfasst, schiebt es. Überall sonst dreht der Finger die Erde (Norbert, 02.01.2027).
 { const g = $('gl'), aufSued = v => E.weit(E.dreh(S.q, S.suedmitte), v) < 1900 || S.rand.some((r, n) => n % 3 === 0 && E.weit(E.dreh(S.q, r), v) < 380) && E.weit(E.dreh(S.q, S.suedmitte), v) < E.weit(v, E.vek(5, 22)); let q = null;
-  g.addEventListener('pointerdown', e => { if (!e.isPrimary || !S) return; ton.start(); const t = S.treffer(e.clientX, e.clientY), i = st().id; q = { x: e.clientX, y: e.clientY, la: kam.la, lo: kam.lo, v: t.v }; g.setPointerCapture(e.pointerId); if (i === 'puzzle' && !fertig.puzzle && !weich && t.auf) { if (aufSued(t.v)) { greif = t.v; anfassen(); } } if (i === 'schiff') { const s = S.bild(S.fahrt.punkt(Z.km), 1); if (hypot(e.clientX - s.x, e.clientY - s.y) < 70) greif = 'schiff'; } });
+  g.addEventListener('pointerdown', e => { HW.halt(); if (!e.isPrimary || !S) return; ton.start(); const t = S.treffer(e.clientX, e.clientY), i = st().id; q = { x: e.clientX, y: e.clientY, la: kam.la, lo: kam.lo, v: t.v }; g.setPointerCapture(e.pointerId); if (i === 'puzzle' && !fertig.puzzle && !weich && t.auf) { if (aufSued(t.v)) { greif = t.v; anfassen(); } } if (i === 'schiff') { const s = S.bild(S.fahrt.punkt(Z.km), 1); if (hypot(e.clientX - s.x, e.clientY - s.y) < 70) greif = 'schiff'; } });
   g.addEventListener('pointermove', e => { if (!q || !e.isPrimary) return; const i = st().id; if (greif === 'schiff') { const a = S.bild(S.fahrt.punkt(Z.km), 1), b = S.bild(S.fahrt.punkt(Z.km + 10), 1), dx = e.clientX - (q.px ?? q.x); q.px = e.clientX; if (dx) richtung = dx > 0 ? 1 : -1; fahre(Z.km + dx / max(.05, b.x - a.x) * 10); pruefe(); return; }
     if (greif) { const t = S.treffer(e.clientX, e.clientY); S.schieb(greif, t.v); greif = t.v; messe(); return; }  const k = 57.3 / kam.r; if (hypot(e.clientX - q.x, e.clientY - q.y) > 6) kamFrei = true; if (kamFrei) { kam.lo = q.lo - (e.clientX - q.x) * k / max(.35, cos(kam.la * PI / 180)); kam.la = max(-88, min(88, q.la + (e.clientY - q.y) * k)); } });
   for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => { q = null; greif = null; }); }
