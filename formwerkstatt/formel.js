@@ -1,0 +1,35 @@
+// ERZEUGT von werkzeug/formel.py aus formel.glsl, nicht von Hand ändern
+const { abs, sign, max, min, sqrt } = Math, step = (a, x) => +(x >= a), k01 = (a, b, x) => { const k = max(0, min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); }, mix = (a, b, t) => a + (b - a) * t;
+export const NAMEN = ['breite', 'dach', 'flossen', 'front', 'haube', 'heck', 'hinten', 'kabine', 'keil', 'kombi', 'rad', 'scheibe', 'schmal', 'strom', 'taille', 'tief', 'vorn', 'wind'];
+export function rechne(x, y, z, w, rad) { const wBreite = w.breite || 0, wDach = w.dach || 0, wFlossen = w.flossen || 0, wFront = w.front || 0, wHaube = w.haube || 0, wHeck = w.heck || 0, wHinten = w.hinten || 0, wKabine = w.kabine || 0, wKeil = w.keil || 0, wKombi = w.kombi || 0, wRad = w.rad || 0, wScheibe = w.scheibe || 0, wSchmal = w.schmal || 0, wStrom = w.strom || 0, wTaille = w.taille || 0, wTief = w.tief || 0, wVorn = w.vorn || 0, wWind = w.wind || 0;
+let q=abs(z),X=x,Y=y,g=sign(z),a=1.-min(1.,q*q/.9025),s=wStrom,v=wWind;
+let hoch=k01(.98,1.5,Y),ob=k01(.66,.95,Y),lampe=k01(.50,.58,Y)*k01(.44,.52,q);
+x+=wHaube*mix(k01(.82,1.,X),k01(.97,1.32,X),k01(.80,.92,Y))-wKabine*(1.-k01(-.52,-.28,X))-wHeck*(1.-k01(-2.,-1.74,X))+wFront*k01(1.85,2.3,X)*a;
+x+=wVorn*k01(.55,1.,X)*(1.-k01(1.8,2.25,X))+wHinten*k01(-2.25,-1.76,X)*(1.-k01(-.96,-.45,X));
+x+=wScheibe*k01(.95,1.5,Y)*k01(-.35,.45,X)+wKombi*k01(.95,1.38,Y)*(1.-k01(-1.45,-.45,X));
+let r1=sqrt((X-1.4)*(X-1.4)+(Y-.345)*(Y-.345))+.0001,r2=sqrt((X+1.36)*(X+1.36)+(Y-.345)*(Y-.345))+.0001,fest=(1.-k01(.42,.68,min(r1,r2)))*k01(.40,.60,q);      
+y+=wDach*hoch+wFlossen*(1.-k01(-2.45,-1.,X))*k01(.70,.88,Y)*k01(.42,.68,q)+(1.-rad)*wTief-(1.-rad)*(1.-fest)*wKeil*X/2.4*k01(.45,.85,Y);
+z*=1.+wBreite/1.85;z-=rad*(1.-step(0.,X))*.015*g;z*=(1.-wSchmal*hoch)*(1.-(1.-rad)*wTaille*k01(-1.0,-.35,X)*(1.-k01(.15,.95,X))*k01(.16,.42,Y)*(1.-k01(.95,1.15,Y)));
+let f1=(1.-rad)*wRad*(1.-k01(.42,.78,r1))*k01(.40,.60,q),f2=(1.-rad)*wRad*(1.-k01(.42,.78,r2))*k01(.40,.60,q);
+x+=f1*(X-1.4)/r1+f2*(X+1.36)/r2;y+=f1*((Y-.345)/r1+1.)+f2*((Y-.345)/r2+1.)+rad*wRad;
+x+=s*(-.75*max(0.,X-2.13)*lampe-.20*k01(.95,1.5,Y)*k01(-.35,.45,X)-.30*(1.-k01(-2.05,-1.74+.62*ob,X))-.11*k01(.48,.86,Y)*k01(1.7,2.3,X)+.12*k01(1.8,2.3,X)*a);
+y-=s*(.12*k01(1.02,1.4,Y)*(1.-k01(-1.45,-.35,X))+.06*k01(1.05,2.25,X)*k01(.70,.95,Y));z*=1.-s*(.07*k01(1.75,2.35,X)+.12*(1.-k01(-2.5,-1.75,X)));
+let sp=k01(.90,.955,Y)*k01(.80,.86,q)*k01(.48,.54,X)*(1.-k01(.76,.82,X));
+x-=v*.55*max(0.,X-2.16)*lampe*(1.-.75*s)+v*.5*max(0.,X-2.30)*(1.-k01(.44,.52,Y));x+=v*.45*max(0.,-2.44-X)*(1.-k01(.46,.54,Y));
+y-=v*sp*.42*max(0.,Y-.96);z-=v*sp*.48*max(0.,q-.85)*g;y-=v*.085*k01(1.02,1.4,Y)*(1.-k01(-1.45,-.10,X));y+=v*.12*(1.-k01(-2.25,-1.45,X))*k01(.66,.84,Y)*(1.-k01(.50,.74,q));y-=v*.04*k01(1.45,2.3,X)*k01(.62,.90,Y);z*=1.-v*(.17*(1.-k01(-2.70,-1.74,X))+.05*k01(1.78,2.4,X));
+return [x, y, z]; }
+export const QUELLE = `float q=abs(z),X=x,Y=y,g=sign(z),a=1.-min(1.,q*q/.9025),s=wStrom,v=wWind;
+float hoch=smoothstep(.98,1.5,Y),ob=smoothstep(.66,.95,Y),lampe=smoothstep(.50,.58,Y)*smoothstep(.44,.52,q);
+x+=wHaube*mix(smoothstep(.82,1.,X),smoothstep(.97,1.32,X),smoothstep(.80,.92,Y))-wKabine*(1.-smoothstep(-.52,-.28,X))-wHeck*(1.-smoothstep(-2.,-1.74,X))+wFront*smoothstep(1.85,2.3,X)*a;
+x+=wVorn*smoothstep(.55,1.,X)*(1.-smoothstep(1.8,2.25,X))+wHinten*smoothstep(-2.25,-1.76,X)*(1.-smoothstep(-.96,-.45,X));
+x+=wScheibe*smoothstep(.95,1.5,Y)*smoothstep(-.35,.45,X)+wKombi*smoothstep(.95,1.38,Y)*(1.-smoothstep(-1.45,-.45,X));
+float r1=sqrt((X-1.4)*(X-1.4)+(Y-.345)*(Y-.345))+.0001,r2=sqrt((X+1.36)*(X+1.36)+(Y-.345)*(Y-.345))+.0001,fest=(1.-smoothstep(.42,.68,min(r1,r2)))*smoothstep(.40,.60,q);      
+y+=wDach*hoch+wFlossen*(1.-smoothstep(-2.45,-1.,X))*smoothstep(.70,.88,Y)*smoothstep(.42,.68,q)+(1.-rad)*wTief-(1.-rad)*(1.-fest)*wKeil*X/2.4*smoothstep(.45,.85,Y);
+z*=1.+wBreite/1.85;z-=rad*(1.-step(0.,X))*.015*g;z*=(1.-wSchmal*hoch)*(1.-(1.-rad)*wTaille*smoothstep(-1.0,-.35,X)*(1.-smoothstep(.15,.95,X))*smoothstep(.16,.42,Y)*(1.-smoothstep(.95,1.15,Y)));
+float f1=(1.-rad)*wRad*(1.-smoothstep(.42,.78,r1))*smoothstep(.40,.60,q),f2=(1.-rad)*wRad*(1.-smoothstep(.42,.78,r2))*smoothstep(.40,.60,q);
+x+=f1*(X-1.4)/r1+f2*(X+1.36)/r2;y+=f1*((Y-.345)/r1+1.)+f2*((Y-.345)/r2+1.)+rad*wRad;
+x+=s*(-.75*max(0.,X-2.13)*lampe-.20*smoothstep(.95,1.5,Y)*smoothstep(-.35,.45,X)-.30*(1.-smoothstep(-2.05,-1.74+.62*ob,X))-.11*smoothstep(.48,.86,Y)*smoothstep(1.7,2.3,X)+.12*smoothstep(1.8,2.3,X)*a);
+y-=s*(.12*smoothstep(1.02,1.4,Y)*(1.-smoothstep(-1.45,-.35,X))+.06*smoothstep(1.05,2.25,X)*smoothstep(.70,.95,Y));z*=1.-s*(.07*smoothstep(1.75,2.35,X)+.12*(1.-smoothstep(-2.5,-1.75,X)));
+float sp=smoothstep(.90,.955,Y)*smoothstep(.80,.86,q)*smoothstep(.48,.54,X)*(1.-smoothstep(.76,.82,X));
+x-=v*.55*max(0.,X-2.16)*lampe*(1.-.75*s)+v*.5*max(0.,X-2.30)*(1.-smoothstep(.44,.52,Y));x+=v*.45*max(0.,-2.44-X)*(1.-smoothstep(.46,.54,Y));
+y-=v*sp*.42*max(0.,Y-.96);z-=v*sp*.48*max(0.,q-.85)*g;y-=v*.085*smoothstep(1.02,1.4,Y)*(1.-smoothstep(-1.45,-.10,X));y+=v*.12*(1.-smoothstep(-2.25,-1.45,X))*smoothstep(.66,.84,Y)*(1.-smoothstep(.50,.74,q));y-=v*.04*smoothstep(1.45,2.3,X)*smoothstep(.62,.90,Y);z*=1.-v*(.17*(1.-smoothstep(-2.70,-1.74,X))+.05*smoothstep(1.78,2.4,X));`;
