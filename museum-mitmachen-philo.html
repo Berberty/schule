@@ -177,28 +177,68 @@ EXP({ id: 'asch', titel: 'Sagst du, was du siehst – oder was alle sagen?', fac
     const lauf = schleife('asch', mal);
     return () => { if (!runde) neu(); lauf(); }; } });
 
-/* ---------- Platons Akademie: das Höhlengleichnis ---------- */
+/* ---------- Platons Akademie: das Höhlengleichnis ----------
+   Norbert, 02.01.2027: Vogel naturalistisch, Schatten und wirkliches Ding deutlich verschieden.
+   Die vier Figuren sind selbst modelliert (hoehlenwand/figuren.py); Schattenriss und Ansicht stammen vom selben Körper.
+   Umgedreht sieht man ihn von der anderen Seite, deshalb läuft er dort nach links. */
+const HOEHLE_BILD = n => (window.HOEHLE_BILDER || {})[n] || 'museum-bilder/hoehle-' + n + '.webp';
 EXP({ id: 'hoehle', titel: 'Schatten an der Höhlenwand', fach: 'Philosophie',
   frage: 'Platon erzählte von Menschen, die in einer Höhle gefesselt sind und nur Schatten an der Wand sehen. Sie halten die Schatten für die Wirklichkeit. Rate, was hinter dir am Feuer vorbeigetragen wird!',
-  buehne: `<canvas height="240"></canvas>
+  buehne: `<div style="position:relative"><canvas height="440" style="background:#1c1009"></canvas><span class="ort" style="position:absolute;left:.7rem;bottom:.45rem;font:700 .85rem var(--fd);letter-spacing:.06em;text-transform:uppercase;color:#f3dcc0;text-shadow:0 1px 4px #000,0 0 2px #000;pointer-events:none">Die Höhlenwand</span></div>
   <div class="knoepfe raten"><button type="button" data-r="0">Ein Vogel</button><button type="button" data-r="1">Eine Hand</button><button type="button" data-r="2">Eine Kanne</button><button type="button" data-r="3">Ein Pferd</button></div>
-  <div class="knoepfe"><button type="button" class="dreh voll">Umdrehen und hinschauen</button><button type="button" class="neu">Nächster Schatten</button></div><p class="rm meld"></p>`,
+  <div class="knoepfe"><button type="button" class="dreh voll">Umdrehen und hinschauen</button><button type="button" class="neu">Nächster Schatten</button></div><p class="rm meld" aria-live="polite"></p>`,
   quiz: ['Wofür steht im Höhlengleichnis der Weg aus der Höhle ans Licht?', ['Für den Weg vom Meinen zur Erkenntnis', 'Für die Flucht aus einem Gefängnis', 'Für den Wechsel von der Nacht zum Tag'], 0],
-  erkl: `Ein Schatten zeigt nur den Umriss eines Dings – manche Dinge werfen fast gleiche Schatten, und Farben, Stoff und Tiefe fehlen ganz. Platon meinte: Was wir mit den Sinnen wahrnehmen, ist wie diese Schatten. Wer die Dinge wirklich verstehen will, muss sich „umdrehen“ und nachdenken – das ist anstrengend und blendet zuerst, wie das Licht beim Verlassen der Höhle. Wer zurückkehrt und erzählt, wird von den anderen oft nicht verstanden.`,
-  init: q => { const c = q('canvas'); let ding = 0, dreh = false, t0 = performance.now();
-    const form = (g, k, x, y, s, echt) => { g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = echt ? ['#3a6ad0', '#f0c8a8', '#c0703a', '#8a5a3a'][k] : '#1a1208'; g.beginPath();
-      if (k === 0) { g.ellipse(0, 0, 20, 8, 0, 0, 7); g.moveTo(-5, 0); g.lineTo(-25, -22); g.lineTo(5, -4); g.moveTo(-5, 0); g.lineTo(-25, 20); g.lineTo(5, 4); g.moveTo(18, -2); g.lineTo(30, 0); g.lineTo(18, 3); }
-      if (k === 1) { g.ellipse(0, 10, 16, 18, 0, 0, 7); for (let f = 0; f < 4; f++) g.rect(-14 + f * 8, -24, 6, 22); g.rect(14, 0, 14, 6); }
-      if (k === 2) { g.ellipse(0, 6, 18, 20, 0, 0, 7); g.rect(-6, -26, 12, 14); g.moveTo(18, -4); g.quadraticCurveTo(34, 2, 18, 14); g.moveTo(-6, -24); g.lineTo(-20, -30); g.lineTo(-6, -18); }
-      if (k === 3) { g.ellipse(0, 0, 26, 12, 0, 0, 7); g.ellipse(26, -16, 9, 7, -.6, 0, 7); g.rect(20, -14, 6, 14); for (let f = 0; f < 4; f++) g.rect(-20 + f * 12, 8, 4, 22); g.moveTo(-26, -2); g.lineTo(-36, 14); g.lineTo(-24, 4); }
-      g.fill(); g.restore(); };
+  erkl: `Ein Schatten zeigt nur den Umriss eines Dings – manche Dinge werfen fast gleiche Schatten, und Farben, Stoff und Tiefe fehlen ganz. Platon meinte: Was wir mit den Sinnen wahrnehmen, ist wie diese Schatten. Wer die Dinge wirklich verstehen will, muss sich „umdrehen“ und nachdenken – das ist anstrengend und blendet zuerst, wie das Licht beim Verlassen der Höhle. Auch die Figuren am Feuer sind erst Nachbildungen. Den lebendigen Vogel sieht nur, wer ganz hinaus ins Tageslicht geht. Wer zurückkehrt und erzählt, wird von den anderen oft nicht verstanden.`,
+  ehrlich: 'Bei Platon tragen Menschen hinter einer niedrigen Mauer allerlei Geräte und Figuren aus Stein und Holz vorbei. Welche das sind, haben wir uns ausgesucht. So nah am Feuer wären die Figuren von dir aus dunkler; wir haben sie aufgehellt, damit du Farbe und Form gut siehst.',
+  init: q => { const c = q('canvas'); let ding = 0, dreh = false, u = 0, s = .24, vor = 0, zeichne = null, gestartet = false;
+    const WAS = ['Ein <b>Vogel aus bemaltem Holz</b>, auf einer Stange getragen. Im Schatten fehlten das Blau, die Federn und die Rundung.', 'Eine <b>Hand aus hellem Stein</b>, auf einer Stange getragen. Im Schatten war nicht zu sehen, ob sie lebendig ist.', 'Eine <b>Kanne aus gebranntem Ton</b>, schwarz bemalt. Im Schatten fehlten das Muster und die Wölbung.', 'Ein <b>Pferd aus Holz</b>, auf einer Stange getragen. Im Schatten war nicht zu sehen, woraus es ist.'];
+    const ruf = () => { q('.dreh').textContent = dreh ? 'Wieder zur Wand schauen' : 'Umdrehen und hinschauen'; q('.ort').textContent = dreh ? 'Hinter dir: Feuer und Figuren' : 'Die Höhlenwand'; };
     q('.raten').onclick = e => { const b = e.target.closest('button'); if (!b || dreh) return; q('.meld').innerHTML = +b.dataset.r === ding ? '<b>Richtig erkannt!</b> Dreh dich um und vergleiche.' : '<b>Vielleicht.</b> Der Schatten allein verrät es nicht sicher – dreh dich um.'; };
-    q('.dreh').onclick = () => { dreh = !dreh; q('.dreh').textContent = dreh ? 'Wieder zur Wand schauen' : 'Umdrehen und hinschauen'; }; q('.neu').onclick = () => { ding = Math.floor(Math.random() * 4); dreh = false; q('.dreh').textContent = 'Umdrehen und hinschauen'; q('.meld').textContent = ''; t0 = performance.now(); };
-    const mal = t => { const [g, w, h] = leinwand(c), x = ((t - t0) / 30) % (w + 200) - 100;
-      if (!dreh) { g.fillStyle = '#6a4a28'; g.fillRect(0, 0, w, h); const grd = g.createRadialGradient(w / 2, h, 10, w / 2, h, w); grd.addColorStop(0, 'rgba(255,170,80,.6)'); grd.addColorStop(1, 'rgba(255,170,80,.1)'); g.fillStyle = grd; g.fillRect(0, 0, w, h); form(g, ding, x, h * .4, 2.2, false); txt(g, 'DIE HÖHLENWAND', 8, h - 8, 11, '#e8c8a0', 'left', 700); }
-      else { g.fillStyle = '#1a1208'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff9a2a'; g.beginPath(); g.moveTo(w / 2 - 30, h); g.quadraticCurveTo(w / 2, h * .55 + Math.sin(t / 90) * 8, w / 2 + 30, h); g.fill(); g.fillStyle = '#5a4a3a'; g.fillRect(0, h * .55, w, 8); form(g, ding, x, h * .4, 1.4, true); txt(g, 'HINTER DIR: FEUER UND DIE ECHTEN DINGE', 8, 16, 11, '#e8c8a0', 'left', 700); } };
+    q('.dreh').onclick = () => { dreh = !dreh; if (s < .2 || s > .7) s = .24; ruf(); q('.meld').innerHTML = dreh ? WAS[ding] : ''; };
+    q('.neu').onclick = () => { ding = (ding + 1 + Math.floor(Math.random() * 3)) % 4; if (dreh) u = 0; dreh = false; s = .2; ruf(); q('.meld').textContent = ''; };
+    const NAMEN = ['fels', 'hoehe', 'schatten', 'hoehle', 'mauer', 'figuren'], B = {};
+    const laden = () => Promise.all(NAMEN.map(n => new Promise((ja, nein) => { const i = new Image(); i.onload = () => { B[n] = i; ja(); }; i.onerror = nein; i.src = HOEHLE_BILD(n); })));
+    const VS = 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+    const FS = `precision highp float;varying vec2 v;uniform sampler2D fels,hoehe,schatten,hoehle,mauer,figuren;uniform float asp,t,glut,ding,dreh,xs,xf,wipp;uniform vec2 zug;
+float h2(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){return ns(p)*.5+ns(p*2.03+7.)*.27+ns(p*4.1+3.)*.15+ns(p*8.3)*.08;}
+/* Schattenriss der Figur, der Stange und der Mauer */
+float riss(vec2 f){vec2 l=vec2((f.x-xs)/.488+.5,(f.y-.13-wipp)/.781);float a=0.;if(l.x>.004&&l.x<.996&&l.y<.996)a=texture2D(schatten,vec2((l.x+ding)/4.,max(l.y,.004))).r;
+  float m=.15+.012*ns(vec2(f.x*9.,2.))+.006*ns(vec2(f.x*31.,5.));return max(a,1.-smoothstep(m-.006,m+.006,f.y));}
+vec3 wand(vec2 f){vec3 w=texture2D(fels,f).rgb;w*=w;float h=texture2D(hoehe,f).r-.5;vec2 g=f+vec2(.032,-.022)*h;float a=0.;
+  /* weicher Rand: viele Punkte der flackernden Flamme werfen je einen eigenen Schatten */
+  for(int i=0;i<28;i++){float k=float(i),r=sqrt((k+.5)/28.)*.0125,w2=k*2.39996;a+=riss(g+vec2(cos(w2)*.625,sin(w2)*1.5)*r+zug);}a/=28.;
+  float schein=1.15-.75*smoothstep(.1,.85,length((f-vec2(.5,.56))*vec2(1.,.8)));
+  vec3 rest=w*vec3(.17,.12,.12)*schein,licht=w*vec3(1.75,1.5,1.25)*schein*glut;return sqrt(rest+licht*(1.-a*.97));}
+vec3 feuer(vec2 f){vec2 p=(f-vec2(.302,.452))/vec2(.066,.245);if(abs(p.x)>3.||p.y<-.5||p.y>1.5)return vec3(0.);
+  float x=p.x+(fb(vec2(p.x*1.7,p.y*2.4-t*1.6))-.5)*2.1*max(p.y,0.);float b=(1.-p.y)*smoothstep(-.12,.14,p.y);float n=fb(vec2(p.x*2.,p.y*2.1-t*2.2));
+  float fl=max(0.,b*1.55-abs(x)*1.15-(n*1.9-.6)*(.45+p.y*.9));fl=clamp(fl*1.9,0.,1.);
+  vec3 k=vec3(1.,.42,.07)*smoothstep(0.,.35,fl)+vec3(.1,.42,.10)*smoothstep(.2,.7,fl)+vec3(0.,.14,.5)*smoothstep(.55,1.,fl);return k;}
+vec3 hinten(vec2 f){vec3 b=texture2D(hoehle,f).rgb;float m=texture2D(mauer,f).r;float d=length((f-vec2(.302,.53))*vec2(1.6,1.));
+  b*=mix(.80+.24*glut,1.,m*.6);vec3 fe=feuer(f);b=mix(b+vec3(1.,.42,.12)*.42*glut*exp(-d*d*16.)*(1.-m),fe,clamp(max(fe.r,fe.g)*1.15,0.,1.)*(1.-m));
+  vec2 l=vec2((f.x-xf)/.4+.5,(f.y-.30-wipp*.8)/.64);if(l.x>.004&&l.x<.996&&l.y>.0&&l.y<.996){vec4 s=texture2D(figuren,vec2((l.x+ding)/4.,l.y));s*=(1.-m);b=b*(1.-s.a)+s.rgb*(.90+.10*glut);}
+  return b;}
+void main(){float x=v.x+dreh;bool a=x<1.;vec2 f=vec2(a?x:x-1.,v.y);if(asp>1.6)f.y=(f.y-.5)*1.6/asp+.5+min(.045,(1.-1.6/asp)*.5);else f.x=(f.x-.5)*asp/1.6+.5;
+  vec3 k=a?wand(f):hinten(f);float saum=min(abs(x-1.),1.);if(dreh>.001&&dreh<.999)k*=smoothstep(0.,.25,saum);
+  k*=1.-.35*smoothstep(.45,.95,length((v-.5)*vec2(1.1,1.)));gl_FragColor=vec4(k,1.);}`;
+    const mitGL = () => { const g = c.getContext('webgl', { alpha: false, antialias: false }); if (!g) return null;
+      const P = g.createProgram(); for (const [a, x] of [[g.VERTEX_SHADER, VS], [g.FRAGMENT_SHADER, FS]]) { const o = g.createShader(a); g.shaderSource(o, x); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS) && !g.isContextLost()) console.error(g.getShaderInfoLog(o)); g.attachShader(P, o); }
+      g.linkProgram(P); g.useProgram(P); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(P, 0, 'p'); g.linkProgram(P); g.useProgram(P); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+      const U = {}, ort = n => U[n] || (U[n] = g.getUniformLocation(P, n)); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      NAMEN.forEach((n, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, B[n]); for (const [a, b] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, a, b); g.uniform1i(ort(n), i); });
+      return z => { if (g.isContextLost()) return; g.viewport(0, 0, c.width, c.height); for (const n in z) { if (n === 'zug') g.uniform2f(ort(n), ...z[n]); else g.uniform1f(ort(n), z[n]); } g.drawArrays(g.TRIANGLES, 0, 3); }; };
+    /* Ersatz ohne WebGL: dieselben Bilder, einfacher gemischt */
+    const ohneGL = () => { const g = c.getContext('2d'); return z => { const W = c.width, H = c.height, hb = W / 1.6, y0 = (H - hb) / 2, hin = z.dreh > .5; g.drawImage(hin ? B.hoehle : B.fels, 0, y0, W, hb); const a = B.figuren, k = a.width / 4, m = hin ? 1 : 1.22, bw = .4 * W * m, bh = .64 * hb * m;
+      g.save(); if (hin) { g.beginPath(); g.rect(0, 0, W, y0 + hb * .665); g.clip(); } else { g.filter = 'brightness(0) blur(' + W / 170 + 'px)'; g.globalAlpha = .8; g.translate(2 * z.xs * W, 0); g.scale(-1, 1); }
+      g.drawImage(a, k * ding, 0, k, a.height, (hin ? z.xf : z.xs) * W - bw / 2, y0 + hb * (1 - (hin ? .3 : .13)) - bh, bw, bh); g.restore(); }; };
+    const mal = t => { const dt = Math.min(.05, (t - vor) / 1000 || 0); vor = t; const w = c.clientWidth || 600, h = Math.min(440, Math.round(Math.max(170, w * .62))), r = Math.min(2, devicePixelRatio || 1);
+      if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); c.style.height = h + 'px'; }
+      if (!zeichne) return; s += dt / 17; if (s > 1) s = 0; u += Math.max(-dt / .9, Math.min(dt / .9, (dreh ? 1 : 0) - u));
+      const weg = -.3 + 1.6 * (s + .11 * Math.sin(2 * Math.PI * s)), z = t / 1000, fl = .9 + .055 * Math.sin(z * 7.3) * Math.sin(z * 2.1) + .05 * Math.sin(z * 11.7 + 1) * Math.sin(z * 3.4) + .035 * Math.sin(z * 4.1);
+      zeichne({ asp: w / h, t: z % 600, glut: fl, ding, dreh: u * u * (3 - 2 * u), xs: weg, xf: 1 - weg, wipp: .006 * Math.sin(z * 4.2), zug: [.0016 * Math.sin(z * 8.1) + .001 * Math.sin(z * 13), .002 * Math.sin(z * 6.3)] }); };
     const lauf = schleife('hoehle', mal);
-    return () => lauf(); } });
+    return () => { if (!gestartet) { gestartet = true; laden().then(() => { zeichne = mitGL() || ohneGL(); }).catch(() => { gestartet = false; q('.meld').textContent = 'Die Bilder konnten nicht geladen werden. Bitte lade die Seite neu.'; }); } lauf(); }; } });
 
 /* ---------- Lykeion: Ist der Schluss gültig? ---------- */
 EXP({ id: 'syllogismus', titel: 'Logisch oder nicht?', fach: 'Philosophie',
