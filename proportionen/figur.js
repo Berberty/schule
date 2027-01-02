@@ -27,7 +27,7 @@ export function* koerperG(k, h, g, K, { grob = 0, block = null, beulen = [], hae
   const box = huelle(alle); box[1] = max(box[1], -H * 2.2); const aussen = K2.map(([, c, r]) => [c.x, c.y, c.z, r - H * 1.8, r - .01]); aussen.push([kw.x, kw.y, kw.z, kr - H * 1.8, kr - .01]); const haupt = haut(alle, D, box, H, { ...opt, aussen, messen: true }); teile.push(haupt);
   for (const [n, c, r] of K2) { yield; const q = n[0] === 'f' ? fh * 1.15 : fh, a = [c.x, c.y, c.z], w = wuerfel(a, r, q); w[1] = max(w[1], -q * 2.2); teile.push(haut(alle.filter(p => nahe(p, a, r)), D.filter(d => nahD(d, a, r)), w, q, { ...opt, innen: [...a, r] })); }
   const boden = [], an = (x, y, z) => { if (y < .06 || block && abs(y - block.y) < .05 && abs(x - block.x) <= block.a + .05 && abs(z - block.z) <= block.c + .05) boden.push([x, z]); }; for (const t of teile) for (let i = 0; i < t.P.length; i += 3) an(t.P[i], t.P[i + 1], t.P[i + 2]);
-  yield; for (let i = 0; i < teile.length; i++) if (!i || K2[i - 1][0][0] === 'h') bekleide(k, J, P, teile[i], kw, kr);
+  yield; for (let i = 0; i < teile.length; i++) if (!i || K2[i - 1][0][0] === 'h') bekleide(k, J, P, teile[i]);
   const F = umhuelle(boden), M = haupt.mitte || [0, 0, 0], kv = .46 * g.kb * g.kt * g.kh / 1000, km = V(0, g.kh * .055, 0).applyQuaternion(J.kq).add(J.kinn).toArray(), sp = M.map((x, i) => (x * haupt.vol + km[i] * kv) / (haupt.vol + kv)); return { J, P, e, teile, vol: haupt.vol + kv, sp, flaeche: F, rand: abstandInnen(F, [sp[0], sp[2]]), hals: bewege(P.filter(p => nahe(p, [kw.x, kw.y, kw.z], kr)), J.kq, J.kinn, true) };
 }
 // Achsenkreuz jedes Glieds, damit aufgetragener Ton mitwandert
