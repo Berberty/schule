@@ -1,0 +1,11 @@
+// Gewölbte Erdschichten und Steinmuster, zuerst für „Öl aus dem Stein“ gebaut (physik/erdoel)
+import * as T from '../saturn-v/lib/three.module.min.js';
+import { tex, zufall, std, V } from './formen.js';
+const { sin, max, PI } = Math;
+export const gestein = (f, art, n = 1200) => { const t = tex(512, 512, (g, w, h) => { g.fillStyle = f; g.fillRect(0, 0, w, h); if (art) for (let i = 0; i < 44; i++) { g.strokeStyle = `rgba(${i % 2 ? '12,16,24' : '240,240,250'},${.05 + zufall() * .12})`; g.lineWidth = 1 + zufall() * 4; const y = zufall() * h; g.beginPath(); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + sin(x / w * 2 * PI + i) * 3); g.stroke(); } for (let i = 0; i < n; i++) { g.fillStyle = zufall() < .5 ? `rgba(20,14,8,${zufall() * .3})` : `rgba(255,240,215,${zufall() * .25})`; g.beginPath(); g.arc(zufall() * w, zufall() * h, .6 + zufall() * (art ? 1.6 : 2.6), 0, 7); g.fill(); } }, [1, 1]); return std({ map: t, bumpMap: t, bumpScale: 1, roughness: .92 }); };
+export class Band {                                                             // Schicht mit gewölbter Ober- und Unterseite
+  constructor(S, o, mat, b, t) { const g = this.g = new T.BoxGeometry(b, 1, t, 90, 1, 1), p = g.attributes.position; this.x = []; this.z = []; this.oben = []; for (let i = 0; i < p.count; i++) { this.x.push(p.getX(i)); this.z.push(p.getZ(i)); this.oben.push(p.getY(i) > 0); } this.e = S.m(g, mat, 0, 0, 0, o); this.e.frustumCulled = false; }
+  setze(fo, fu) { const p = this.g.attributes.position, u = this.g.attributes.uv; let d = 0; for (let i = 0; i < p.count; i++) { const x = this.x[i], a = fu(x), b = max(a, fo(x)), y = this.oben[i] ? b : a; d = max(d, b - a); p.setY(i, y); p.setZ(i, b - a < .004 ? this.z[i] * .9 : this.z[i]); u.setXY(i, x * .25, y * .4); } this.e.visible = d > .01; p.needsUpdate = u.needsUpdate = true; this.g.computeVertexNormals(); return this; }
+}
+const RV = V(0, 0, 0), HO = V(0, 1, 0); export const richte = (e, a, b) => { RV.copy(b).sub(a); e.scale.y = RV.length(); e.position.copy(a).addScaledVector(RV, .5); e.quaternion.setFromUnitVectors(HO, RV.normalize()); };
+export const stange = (S, o, a, b, r, mat) => { const e = S.m(new T.CylinderGeometry(r, r, 1, 10), mat, 0, 0, 0, o); richte(e, a, b); return e; };
