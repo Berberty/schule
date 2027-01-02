@@ -3,6 +3,7 @@ import * as P from './physik.js';
 import { Szene } from './szene.js';
 import { Ton } from './ton.js';
 import { auftritt, wer, namen } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 const $ = i => document.getElementById(i), { min, max, abs, exp } = Math, NB = '\u00a0', ton = new Ton(), grad = t => `${P.zahl(t)}${NB}°C`, wort = t => `${P.zahl(t)}${NB}Grad`;
 let S, stufe = 0, uhr = 0, seit = 0, bereit = true, offen = false, blick = null, frei = null, zeit = 0, geschafft = {}, letzt = null;
 const E = { druck: 0, luft: -7, wasser: 35 }, F = { x: 0, y: 0, w: 1, h: 1 };
@@ -32,32 +33,33 @@ const STUFEN = [
   { id: 'stab', an: bis(9, { vgl: 1, stab: 1 }), satz: `Ein Heizstab macht aus 10${NB}Kilowattstunden (kWh) Strom genau 10${NB}kWh Wärme. Mehr geht nicht.`, knopf: 'Und die Wärmepumpe?', sicht: 'vgl', warte: 3.6 },
   { id: 'lohnt', an: bis(9, { vgl: 1, stab: 1, ausluft: 1, dazu: 1 }), satz: 'Das Losreißen bezahlt die Luft, nur das Zusammenschieben der Strom. Gleich warm, mit einem Drittel des Stroms!', knopf: 'Alles zusammen', sicht: 'vgl', warte: 4.4 },
   { id: 'kreis', an: bis(9), satz: 'So läuft es im Kreis: Der Strom pumpt, das meiste an Wärme kommt aus der Luft. Die wird draußen dafür etwas kälter.', knopf: 'Heißeres Wasser?', sicht: 'kreis', anteil: 1 },
-  { id: 'heisser', an: bis(9), satz: `Mancher Heizkörper braucht heißeres Wasser. Stell es auf ${wort(55)}!`, knopf: 'Selbst ausprobieren', sicht: 'kreis', anteil: 1, wasser: 1 },
+  { id: 'heisser', an: bis(9), satz: `Mancher Heizkörper braucht heißeres Wasser. Stell es auf ${wort(55)}!`, knopf: 'Zum Schluss', sicht: 'kreis', anteil: 1, wasser: 1 },
+  { id: 'schluss', an: bis(9), satz: ' ', sicht: 'kreis', anteil: 1 },
   { id: 'frei', an: bis(9), satz: '', sicht: 'kreis', anteil: 1, wasser: 1, luft: 1, frei: 1 },
   // Vertiefung, freiwillig: Kühlschrank und Grenze der Physik
   { id: 'kuehl', an: bis(9), satz: 'Hier läuft derselbe Kreis: Innen nimmt das kalte Rohr Wärme auf, hinten am Gitter gibt das heiße sie ab.', knopf: 'Tür offen lassen?', sicht: 'kuehl', kuehl: 1 },
   { id: 'tuer', an: bis(9, { tuer: 1 }), satz: 'Jetzt strömt Wärme aus der Küche hinein, und der Verdichter läuft. Wird die Küche kälter?', knopf: 'Nachrechnen', sicht: 'offen', kuehl: 1 },
-  { id: 'kueche', an: bis(9, { tuer: 1 }), satz: 'Nein, sogar wärmer! Hinten kommt alles wieder heraus, und der Strom noch dazu.', knopf: 'Zur Wärmepumpe', sicht: 'offen', kuehl: 1, kueche: 1, ende: 1 },
+  { id: 'kueche', an: bis(9, { tuer: 1 }), satz: 'Nein, sogar wärmer! Hinten kommt alles wieder heraus, und der Strom noch dazu.', knopf: 'Zum Abschluss', sicht: 'offen', kuehl: 1, kueche: 1, ende: 1 },
   { id: 'grenze', an: bis(9), satz: 'Ganz ohne Strom geht es nie. Die Physik setzt eine Grenze, und keine Maschine der Welt kommt darunter.', knopf: 'Warum?', sicht: 'kreis', grenze: 1 },
-  { id: 'formel', an: bis(9), satz: 'Je größer der Abstand, desto mehr Arbeit, wie beim Pumpen von Wasser auf einen Berg. Probier es aus!', knopf: 'Fertig', sicht: 'kreis', grenze: 1, formel: 1, wasser: 1, luft: 1, ende: 1 }];
-const N = Object.fromEntries(STUFEN.map((s, i) => [s.id, i])), ist = id => stufe === N[id];
+  { id: 'formel', an: bis(9), satz: 'Je größer der Abstand, desto mehr Arbeit, wie beim Pumpen von Wasser auf einen Berg. Probier es aus!', knopf: 'Zum Abschluss', sicht: 'kreis', grenze: 1, formel: 1, wasser: 1, luft: 1, ende: 1 }];
+const N = Object.fromEntries(STUFEN.map((s, i) => [s.id, i])), ist = (...ids) => ids.some(i => stufe === N[i]);
 const st = () => STUFEN[stufe], welt = () => !!st().kuehl; let wechsel = 0;
 let satzJetzt = null; function satz(t) { if (t === satzJetzt) return; satzJetzt = t; $('satz').innerHTML = `<p>${t}</p>`; platz(); }
 function gehe(n, zurueck) {
   const warK = welt(); stufe = n; uhr = 0; seit = performance.now(); if (S?.gw && warK !== welt()) { blick = null; wechsel = 1; } else if (S?.gw) blick = { ...letzt, k: 0 }; if (S) S.dreh.a = S.dreh.b = 0; const s = st();
   if (n < N.druck) E.druck = 0; if (n === N.druck) E.druck = geschafft.druck ? 1 : 0; if (n > N.druck) E.druck = 1; if (n < N.heisser) { E.wasser = 35; E.luft = -7; } if (n === N.heisser) { E.luft = -7; E.wasser = geschafft.wasser ? 55 : 35; } if (n === N.grenze) { E.luft = -7; E.wasser = 35; } if (n === 0) geschafft = {};
   if (zurueck) for (const i in z) if (!s.an[i]) z[i] = 0;
-  bereit = !(s.warte && !geschafft[n]) && !(n === N.druck && !geschafft.druck) && !(n === N.heisser && !geschafft.wasser); satz(s.satz || deutung()); werte(); zeige(); if (n === N.druck && geschafft.druck) druckSatz(); if (n === N.heisser && geschafft.wasser) wasserSatz();
+  bereit = !(s.warte && !geschafft[n]) && !(n === N.druck && !geschafft.druck) && !(n === N.heisser && !geschafft.wasser); satz(s.satz || deutung()); werte(); zeige(); if (n === N.druck && geschafft.druck) druckSatz(); if (n === N.heisser && geschafft.wasser) wasserSatz(); if (n === N.schluss) abschluss();
 }
 // Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
 const WER = { start: 'Wärmepumpe erdacht: William Thomson, 1852', mittel: 'Kreis mit Kältemittel: Jacob Perkins, 1834', kreis: 'Kreis mit Kältemittel: Jacob Perkins, 1834', kuehl: 'Kühlen mit diesem Kreis: Jacob Perkins, 1834', grenze: 'Grenze gefunden: Sadi Carnot, 1824' };
 function zeige() {
-  const s = st(), c = document.body.classList; c.toggle('idle', !stufe); c.toggle('frei', !!s.frei); c.toggle('m-druck', !!s.druck); c.toggle('m-wasser', !!s.wasser); c.toggle('m-anteil', !!s.anteil); c.toggle('m-luft', !!s.luft); for (const i of ['grenze', 'formel', 'kueche']) c.toggle('m-' + i, !!s[i]); c.toggle('m-los', bereit); $('los').textContent = s.knopf || ''; $('los').setAttribute('aria-disabled', !bereit); rufe(); wer(WER[st().id]); platz();
+  const s = st(), c = document.body.classList; c.toggle('idle', !stufe); c.toggle('frei', !!s.frei); c.toggle('m-druck', !!s.druck); c.toggle('m-wasser', !!s.wasser); c.toggle('m-anteil', !!s.anteil); c.toggle('m-luft', !!s.luft); for (const i of ['grenze', 'formel', 'kueche']) c.toggle('m-' + i, !!s[i]); c.toggle('m-los', bereit); $('los').textContent = s.knopf || ''; $('los').setAttribute('aria-disabled', !bereit); rufe(); wer(WER[st().id]); weit($('unten'), stufe <= N.schluss ? stufe / N.schluss : null); platz();
 }
 function rufe() { const a = ist('druck') && E.druck < .03, b = ist('heisser') && E.wasser < 37; $('s1').hidden = !a; $('druck').classList.toggle('ruft', a); $('s2').hidden = !b; $('wasser').classList.toggle('ruft', b); }
 function da() { if (bereit) return; bereit = true; zeige(); auftritt($('los')); }
-function weiter() { if (!bereit || performance.now() - seit < 400 || st().frei) return; ton.start(); gehe(st().ende ? N.frei : stufe + 1); }
-function zurueck() { if (performance.now() - seit < 250) return; ton.start(); if (stufe) gehe(ist('grenze') ? N.frei : stufe - 1, true); }
+function weiter() { if (!bereit || performance.now() - seit < 400 || st().frei) return; ton.start(); gehe(st().ende ? N.schluss : stufe + 1); }
+function zurueck() { if (performance.now() - seit < 250) return; ton.start(); if (stufe) gehe(ist('grenze', 'kuehl') ? N.schluss : stufe - 1, true); }
 const setz = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; };
 function werte() {
   const d = P.druecken(E.druck), s = P.strom(E.luft, E.wasser); setz('wp', `${P.zahl(d.p, 1)}${NB}bar`); setz('wt', grad(d.t)); setz('uw', grad(E.wasser)); setz('ul', grad(E.luft)); $('bs').style.width = s * 10 + '%'; setz('zs', `${P.zahl(s, 1)}${NB}kWh`); setz('zl', `${P.zahl(10 - +(s.toFixed(1)), 1)}${NB}kWh`);
@@ -81,10 +83,14 @@ const ERFINDER = [
 ];
 const WAHL = `<h2 id="karte-titel">Tiefer gehen</h2><div id="wahl"><button data-n="${N.kuehl}"><b>Der Kühlschrank</b><span>Derselbe Kreis. Kühlt eine offene Tür die Küche?</span></button><button data-n="${N.grenze}"><b>Die Grenze der Physik</b><span>Wie wenig Strom wäre überhaupt möglich?</span></button><button data-n="e"><b>Wer hat es erfunden?</b><span>Die Namen hinter der Wärmepumpe</span></button><button data-n="b"><b>Was ist belegt?</b><span>Quellen, Annahmen, Vereinfachungen</span></button><button data-n="0"><b>Von vorn</b></button></div>`;
 function tafel(inhalt) {
-  offen = true; const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>` + inhalt; k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; seit = performance.now();
-  for (const b of k.querySelectorAll('[data-n]')) b.onclick = () => { if (performance.now() - seit < 350) return; if (b.dataset.n === 'b') return tafel(BELEGT); if (b.dataset.n === 'e') return tafel(`<h2 id="karte-titel">Wer hat es erfunden?</h2>${namen(ERFINDER)}`); zu(); gehe(+b.dataset.n, b.dataset.n === '0'); }; k.focus({ preventScroll: true }); platz();
+  offen = true; const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>` + inhalt; k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; seit = performance.now();
+  for (const b of k.querySelectorAll('[data-n]')) b.onclick = () => { if (performance.now() - seit < 350) return; if (b.dataset.n === 'b') return tafel(BELEGT); if (b.dataset.n === 'e') return tafel(`<h2 id="karte-titel">Wer hat es erfunden?</h2>${namen(ERFINDER)}`); weg(); gehe(+b.dataset.n, b.dataset.n === '0'); }; k.focus({ preventScroll: true }); platz();
 }
-function zu() { offen = false; $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); $('tief').focus({ preventScroll: true }); platz(); }
+function weg() { offen = false; $('karte').hidden = true; $('karte').classList.remove('ende'); document.body.classList.remove('tafelauf'); seit = performance.now(); platz(); }
+function zu() { weg(); if (ist('schluss')) return abschluss(); $('tief').focus({ preventScroll: true }); }
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie heizt man mit eiskalter Luft?', antwort: 'Mit einem Stoff, der bei Frost kocht.', punkte: [['luft', 'Beim Kochen holt das Kältemittel Wärme aus der Luft.'], ['druck', 'Zusammengepresst wird es heiß und wärmt das Haus.'], ['anteil', 'Von 10 Teilen Wärme kommen 7 aus der Luft und nur 3 aus Strom.']], mehr: [['frei', 'Selbst ausprobieren'], ['mehr', 'Mehr dazu']] };
+function abschluss() { offen = true; const geh = (n, r) => { weg(); gehe(n, r); }; oeffne($('karte'), SCHLUSS, { zurueck: () => geh(N.schluss - 1, true), fertig: heim, frei: () => geh(N.frei), mehr: () => tafel(WAHL) }); platz(); }
 function platz() {
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), k = offen ? $('karte').getBoundingClientRect() : null, quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), o = !stufe && !quer && ti.height ? ti.bottom + 4 : quer && h <= 520 ? 10 : 52; let r = quer ? u.left : w, b = quer ? h - 10 : u.top - 4; if (k) { if (quer) r = min(r, k.left); else b = max(k.top, o + 140); } const l = quer && h <= 520 ? 62 : 0; frei = { x: l, y: o, w: max(160, r - l), h: max(120, b - o) }; if (F.w === 1) Object.assign(F, frei);
 }
@@ -130,9 +136,9 @@ function frame(j) { requestAnimationFrame(frame); const ganz = min(.25, max(.001
 
 // ---------- Bedienung ----------
 { let p = null; const g = $('gl'); g.addEventListener('pointerdown', e => { p = [e.clientX, e.clientY]; g.setPointerCapture(e.pointerId); }); g.addEventListener('pointermove', e => { if (!p || !S) return; S.dreh.a -= (e.clientX - p[0]) * .008; S.dreh.b = max(-.25, min(1, S.dreh.b + (e.clientY - p[1]) * .006)); p = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => { p = null; }); }
-$('los').onclick = weiter; $('back').onclick = $('back2').onclick = zurueck; $('tief').onclick = () => { if (performance.now() - seit > 300) tafel(WAHL); };
+$('los').onclick = weiter; $('back').onclick = $('back2').onclick = zurueck; $('tief').onclick = () => { if (performance.now() - seit > 300) gehe(N.schluss, true); };
 $('ton').onclick = () => { const an = $('ton').getAttribute('aria-pressed') !== 'true'; $('ton').setAttribute('aria-pressed', an); ton.start(); ton.schalte(an); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && offen) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
+addEventListener('keydown', e => { if (e.key === 'Escape' && offen && !$('karte').classList.contains('ende')) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
 const fuss = document.querySelector('.npm-fuss'); if (fuss) $('unten').append(fuss);
 try { S = new Szene($('gl')); $('los').disabled = false; satz(STUFEN[0].satz); werte(); zeige(); platz(); Object.assign(F, frei); S.groesse(innerWidth, innerHeight); requestAnimationFrame(frame); document.fonts?.ready.then(platz); }
 catch (e) { console.error(e); $('ohne3d').hidden = false; $('los').textContent = 'Ohne 3D geht es hier nicht'; }
