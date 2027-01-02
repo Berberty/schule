@@ -22,11 +22,12 @@ const SK = 3.2, karte = (L, n, aniso, norm) => { let s = 0; for (const v of L) s
 // Steine im Nahmuster: kleine Buckel, ihr Schatten entsteht von selbst
 function stein(H, n, mass, cx, cz, r, hoch) { const R = Math.ceil(r / mass) + 1, ix = floor(cx / mass), iz = floor(cz / mass); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const q = hypot(i, j) * mass / r; if (q < 1) { const p = ((iz + j + n) % n) * n + (ix + i + n) % n; H[p] = max(H[p], H[((iz + n) % n) * n + (ix + n) % n] * .3 + H[p] * .7 + hoch * sqrt(1 - q * q)); } } }
 
-export function gelaende() {
+// plan (nur fürs Mondauto): ohne(x, z, r) lässt Krater weg, krater fügt welche hinzu, felsen ersetzt die Felsen, schatten verschiebt ihre Schattenkarte, fein ist ein Stück mit engem Netz [x, z, Breite, Teile]
+export function gelaende(plan = {}) {
   const zz = wuerfel(1969), H = new Float32Array(N * N), m = B / N; wellen(H, N, zz, 1, 9, 1.5, 1.25);
   const frei = (x, z, r) => { const d = hypot(x - FREI.x, (z - FREI.z) * 1.2); return d < FREI.r + r * 1.6; };
-  for (let i = 0; i < 1500; i++) { const r = 4 * (1 - zz() * .985) ** -.55, x = X0 + zz() * B, z = Z0 + zz() * B, alt = zz() ** .45; if (r > 48 || frei(x, z, r) && r > 5.5) continue; stempel(H, N, m, x - X0, z - Z0, r, .32 * (1 - .82 * alt) * (frei(x, z, r) ? .5 : 1), alt); }
-  stempel(H, N, m, KRATER.x - X0, KRATER.z - Z0, KRATER.r, .34, .25); stempel(H, N, m, 318 - X0, -58 - Z0, 15, .3, .25);
+  for (let i = 0; i < 1500; i++) { const r = 4 * (1 - zz() * .985) ** -.55, x = X0 + zz() * B, z = Z0 + zz() * B, alt = zz() ** .45; if (r > 48 || frei(x, z, r) && r > 5.5 || plan.ohne && plan.ohne(x, z, r)) continue; stempel(H, N, m, x - X0, z - Z0, r, .32 * (1 - .82 * alt) * (frei(x, z, r) ? .5 : 1), alt); }
+  stempel(H, N, m, KRATER.x - X0, KRATER.z - Z0, KRATER.r, .34, .25); stempel(H, N, m, 318 - X0, -58 - Z0, 15, .3, .25); for (const [x, z, r, tief, alt] of plan.krater || []) stempel(H, N, m, x - X0, z - Z0, r, tief, alt);
   const zs = wuerfel(7), A = new Float32Array(1024 * 1024), ma = 52 / 1024; wellen(A, 1024, zs, 2, 22, .026, 1.35);
   for (let i = 0; i < 1000; i++) { const r = .16 * (1 - zs() * .999) ** -.5, alt = zs() ** .3; if (r < 3.6) stempel(A, 1024, ma, zs() * 52, zs() * 52, r, .26 * (1 - .84 * alt), alt); }
   for (let i = 0; i < 130; i++) { const r = min(.3, .05 * (1 - zs() * .99) ** -.42); stein(A, 1024, ma, zs() * 52, zs() * 52, r, r * (.4 + .6 * zs())); }
@@ -47,10 +48,10 @@ function felsform(art, fein) {
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); let r = 1; for (const [a, b, c, d] of E) { const k = v.x * a + v.y * b + v.z * c; if (k > .01) r = min(r, d / k); } r += .018 * sin(v.x * 9 + art) * sin(v.y * 11) + .012 * sin(v.z * 23 + v.x * 17) + .008 * sin(v.y * 41 + v.z * 37); p.setXYZ(i, v.x * r, v.y * r, v.z * r); } g.computeVertexNormals(); return g;
 }
 export class Boden {
-  constructor(szene, aniso) {
-    const D = gelaende(), H = this.H = D.H; this.hoehe = (x, z) => holen(H, x, z); this.hell = (x, z) => holen(D.L, x, z); const fl = this.felsen = felsen(this.hoehe);
+  constructor(szene, aniso, plan = {}) {
+    const D = gelaende(plan), H = this.H = D.H; this.hoehe = (x, z) => holen(H, x, z); this.hell = (x, z) => holen(D.L, x, z); const fl = this.felsen = plan.felsen ? plan.felsen.map(([x, z, r], i) => ({ x, z, r, h: r * (.75 + .5 * (i * .37 % 1)), dreh: i, art: i % 3, y: this.hoehe(x, z) })) : felsen(this.hoehe);
     // Schatten der Felsen: lange halbe Ellipsen nach rechts, in eine eigene Karte gemalt
-    const FX = -60, FZ = -230, FB = 460, st = new T.CanvasTexture(leinwand(2048, 2048, (x, n) => { const k = n / FB; x.fillStyle = '#000'; x.fillRect(0, 0, n, n); x.fillStyle = '#fff'; for (const f of fl) { const X = (f.x - FX) * k, Y = (f.z - FZ) * k, lang = f.h * .82 / TS * k, b = f.r * .84 * k; x.beginPath(); x.ellipse(X, Y, lang, b, 0, -PI / 2, PI / 2); x.ellipse(X, Y, b * .9, b, 0, PI / 2, PI * 1.5); x.fill(); } })); st.flipY = false; st.anisotropy = aniso;
+    const [FX, FZ, FB] = plan.schatten || [-60, -230, 460], st = new T.CanvasTexture(leinwand(2048, 2048, (x, n) => { const k = n / FB; x.fillStyle = '#000'; x.fillRect(0, 0, n, n); x.fillStyle = '#fff'; for (const f of fl) { const X = (f.x - FX) * k, Y = (f.z - FZ) * k, lang = f.h * .82 / TS * k, b = f.r * .84 * k; x.beginPath(); x.ellipse(X, Y, lang, b, 0, -PI / 2, PI / 2); x.ellipse(X, Y, b * .9, b, 0, PI / 2, PI * 1.5); x.fill(); } })); st.flipY = false; st.anisotropy = aniso;
     this.u = { M: { value: karte(D.L, N, aniso, true) }, A: { value: karte(D.A, 1024, aniso, true) }, C: { value: karte(D.C, 1024, aniso, true) }, F: { value: st }, so: { value: SONNE }, sm: { value: null }, smM: { value: new T.Matrix4() }, smW: { value: new T.Vector3(1, 1, 0) }, sg: { value: 9 } };
     const mat = this.mat = new T.ShaderMaterial({ uniforms: this.u, vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: `#include <packing>
 uniform sampler2D M, A, C, F, sm; uniform mat4 smM; uniform vec3 so, smW; uniform float sg; varying vec3 w;
@@ -69,8 +70,8 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }` });
-    const nah = (n, b, x, z) => { const g = new T.PlaneGeometry(b, b, n, n); g.rotateX(-PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i) + x, Z = p.getZ(i) + z; p.setXYZ(i, X, this.hoehe(X, Z) - ((X - 300) ** 2 + Z * Z) / 3474800, Z); } return g; };
-    this.netz = new T.Mesh(nah(290, B, X0 + B / 2, 0), mat); this.netz.frustumCulled = false; szene.add(this.netz);
+    this.grund = (x, z) => this.hoehe(x, z) - ((x - 300) ** 2 + z * z) / 3474800; const nah = (n, b, x, z, tiefer) => { const g = new T.PlaneGeometry(b, b, n, n); g.rotateX(-PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i) + x, Z = p.getZ(i) + z; p.setXYZ(i, X, this.grund(X, Z) - (tiefer && tiefer(X, Z) ? 1.5 : 0), Z); } return g; }, pf = plan.fein;
+    if (pf) { const e = new T.Mesh(nah(pf[3], pf[2], pf[0], pf[1]), mat); e.frustumCulled = false; szene.add(e); } this.netz = new T.Mesh(nah(290, B, X0 + B / 2, 0, pf && ((x, z) => max(abs(x - pf[0]), abs(z - pf[1])) < pf[2] / 2 - 4.9)), mat); this.netz.frustumCulled = false; szene.add(this.netz);
     // bis zum Horizont: Ringe, die der Krümmung des Mondes folgen
     const rn = 90, wn = 180, pos = [], ix = []; for (let j = 0; j <= rn; j++) { const r = 640 * (26 ** (j / rn)); for (let i = 0; i <= wn; i++) { const w = i / wn * 2 * PI, x = 400 + cos(w) * r, z = sin(w) * r, k = min(1, (r - 640) / 500); pos.push(x, this.hoehe(x, z) * (1 - .0 * k) - (r * r) / 3474800 - (r < 760 ? 3 : 0), z); } } for (let j = 0; j < rn; j++) for (let i = 0; i < wn; i++) { const a = j * (wn + 1) + i; ix.push(a, a + 1, a + wn + 1, a + 1, a + wn + 2, a + wn + 1); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(ix); const fern = new T.Mesh(g, mat); fern.frustumCulled = false; mat.side = T.DoubleSide; szene.add(fern);
     // Felsen: gleiches Streugesetz wie der Boden, feine Körnung aus Rauschen
