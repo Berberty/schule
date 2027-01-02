@@ -1,0 +1,3 @@
+// Warmer Lichtpunkt für alle Stationen, einmal gerechnet
+let korn = null; export function licht() { if (korn) return korn; korn = document.createElement('canvas'); korn.width = korn.height = 64; const c = korn.getContext('2d'), v = c.createRadialGradient(32, 32, 0, 32, 32, 32); v.addColorStop(0, 'rgba(255,255,255,1)'); v.addColorStop(.16, 'rgba(255,244,224,.85)'); v.addColorStop(.4, 'rgba(255,214,150,.22)'); v.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = v; c.fillRect(0, 0, 64, 64); return korn; }
+export function punkt(c, x, y, q, a) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, a); c.drawImage(licht(), x - q, y - q, q * 2, q * 2); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
