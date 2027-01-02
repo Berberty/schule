@@ -1,0 +1,17 @@
+// Hintergrundbilder füllen den Schirm, der Gegenstand sitzt mitten in der freien Fläche. Alle Bilder sind selbst in Blender gebaut (bilder/szenen.py der Station), Hintergründe 1440 × 960 groß. Genutzt von Ankereffekt und Besitztumseffekt.
+import { BILD } from './pfade.js';
+const { min, max, round } = Math, W = 1440, H = 960, roh = new Map();
+export const bild = n => { let q = roh.get(n); if (!q) { q = { i: new Image(), da: false }; roh.set(n, q); q.i.onload = () => { q.da = true; q.i.decode?.().catch(() => { }); }; q.i.onerror = () => setTimeout(() => roh.delete(n), 1500); q.i.src = BILD[n]; } return q.da ? q.i : null; };
+// Mitte und Größe des Gegenstands im Bild (Punkte), jede Station trägt ihre Bilder ein. sonst: für alle nicht genannten
+export const ORT = { sonst: [720, 480, 1440, 960] };
+export function lage(n, F) { const [x, y, b, h] = ORT[n] || ORT.sonst, k = min(F.w * .98 / b, F.h * .97 / h); return { k, x: F.x + F.w / 2 - x * k, y: F.y + F.h / 2 - y * k }; }
+// Zeichnet das Bild. Reicht es nicht bis zum Rand, wird die letzte Spalte oder Zeile weitergezogen: Theke und Regal laufen waagrecht, darum fällt das nicht auf
+export function hinter(c, n, F, w, h, { gespiegelt = false, a = 1, von = 0, bis = 1, dx = 0 } = {}) {
+  const i = bild(n); if (!i) return false; const { k, x: x0, y } = lage(n, F), x = x0 + dx, b = W * k, z = H * k; c.save(); c.globalAlpha = a; if (von > 0 || bis < 1) { c.beginPath(); c.rect(von * w, 0, (bis - von) * w, h); c.clip(); } c.imageSmoothingQuality = 'medium';
+  if (gespiegelt) { const m = x0 + ((ORT[n] || ORT.sonst)[0]) * k + dx; c.translate(2 * m, 0); c.scale(-1, 1); } const links = gespiegelt ? 2 * (x0 + (ORT[n] || ORT.sonst)[0] * k + dx) - w : 0, rechts = links + w;
+  if (x > links) c.drawImage(i, 0, 0, 2, H, links - 1, y, x - links + 2, z); if (x + b < rechts) c.drawImage(i, W - 3, 0, 2, H, x + b - 1, y, rechts - x - b + 2, z); c.drawImage(i, x, y, b, z); for (const [o, u, z0, z1] of [[0, 3, 0, y + 1], [H - 4, 3, y + z - 1, h]]) { if (z1 - z0 <= 1) continue; c.drawImage(i, 0, o, W, u, x, z0, b, z1 - z0); if (x > links) c.drawImage(i, 0, o, 2, u, links - 1, z0, x - links + 2, z1 - z0); if (x + b < rechts) c.drawImage(i, W - 3, o, 2, u, x + b - 1, z0, rechts - x - b + 2, z1 - z0); } c.restore(); return true;
+}
+export const rund = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+export function schrift(c, t, x, y, q, f = '#fff', ausrichtung = 'center', gewicht = 700) { c.font = `${gewicht} ${q}px "Barlow Condensed",sans-serif`; c.textAlign = ausrichtung; c.textBaseline = 'middle'; c.fillStyle = f; c.fillText(t, x, y); }
+// Karte aus Pappe mit zwei Zeilen: Zahl vom Rad, eigene Schätzung
+export function karte(c, x, y, b, zeilen, a = 1) { const z = b * .25, h = z * zeilen.length + b * .12; c.save(); c.globalAlpha = a; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 14; c.shadowOffsetY = 6; const g = c.createLinearGradient(x, y, x + b * .3, y + h); g.addColorStop(0, '#fbf3df'); g.addColorStop(1, '#dccfae'); c.fillStyle = g; rund(c, x, y, b, h, 5); c.fill(); c.shadowColor = 'transparent'; c.strokeStyle = 'rgba(96,66,30,.35)'; c.lineWidth = 1; rund(c, x + 4, y + 4, b - 8, h - 8, 3); c.stroke(); zeilen.forEach(([n, v, f], i) => { const q = y + b * .06 + z * (i + .5); schrift(c, n, x + b * .09, q + z * .03, z * .58, '#6a5534', 'left', 600); schrift(c, v, x + b * .92, q, z * .86, f || '#1c1710', 'right'); }); c.restore(); return h; }

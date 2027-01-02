@@ -1,0 +1,1 @@
+export const BILD = {"muenze": "ultimatumspiel/muenze.webp?63395a", "raum": "ultimatumspiel/raum.webp?fc8985", "tablett": "ultimatumspiel/tablett.webp?5bb908", "wuerfel1": "ultimatumspiel/wuerfel1.webp?746007", "wuerfel2": "ultimatumspiel/wuerfel2.webp?f972d2", "wuerfel3": "ultimatumspiel/wuerfel3.webp?0791a6"};
