@@ -1,0 +1,76 @@
+'use strict';/*teil*/
+document.head.append(Object.assign(document.createElement('style'), { textContent: '.pfig [fill^="rgba"]:not(.prop *),.pfig [fill="#2e211a"],.pfig [fill="#f08a7a"],.pfig [fill="#c9756a"],.pfig [fill="#f6f1ea"],.pfig [fill="#17100c"],.pfig [fill="#4a3222"],.pfig circle[fill="#fff"]:not(.prop *),.pfig g:not(.prop) > path[style*="fill:none"]:not(.prop *){display:none}.papier .hit2>path{stroke:none}' }));
+
+/* Verläufe werden zu einer Papierfarbe; nur Lichthöfe (mit Durchsicht) bleiben */
+{ const lin = EA.lin, rad = EA.rad, flach = (stops, alt) => { if (stops.some(q => q[2] != null && q[2] < 1)) return alt(); const a = PAP.hex(stops[0][1]), b = PAP.hex(stops[stops.length - 1][1]); return a && b ? EA.mix(a, b, .45) : alt(); };
+  EA.lin = (s, st, ...r) => flach(st, () => lin.call(EA, s, st, ...r)); EA.rad = (s, st, ...r) => flach(st, () => rad.call(EA, s, st, ...r)); }
+EA.shadow = (x, y, rx, ry = rx * .18, a = .28) => sv('ellipse', { class: 'bod', cx: x, cy: y, rx, ry, fill: '#1a1020', 'fill-opacity': a * .55 });
+
+/* ---------- Bühne ---------- */
+EA.wolke = (x, y, k, c = '#fbf6ea') => { const g = sv('g', { transform: `translate(${x} ${y}) scale(${k})` }), d = 'M-32 12q-10 -2 -7 -11q4 -9 14 -6q3 -14 17 -13q13 1 15 12q10 -5 17 3q12 0 11 9q-1 6 -9 6z'; PAP.lage(g, d, c); g.dataset.t = .3; return g; };
+EA.treeBig = (s, x, y, k = 1) => { const g = sv('g', { transform: `translate(${x} ${y}) scale(${k})` }); g.append(EA.shadow(4, 0, 22, 4), sv('path', { d: 'M-5 0q3 -20 0 -44h10q-3 24 0 44z', fill: '#6a4228' }));
+  [[-15, -52, 20, '#2f7a44'], [16, -50, 19, '#2f7a44'], [0, -72, 23, '#3f9a56']].forEach(([a, b, r, c]) => g.append(sv('circle', { cx: a, cy: b + 1.6, r: r + 1.4, fill: '#1a1020', 'fill-opacity': .16 }), sv('circle', { cx: a, cy: b, r, fill: c }))); g.append(sv('path', { d: 'M0 -40V-78M0 -56l-9 -9M0 -62l8 -8', stroke: '#6a4228', 'stroke-width': 1.8, fill: 'none', 'stroke-linecap': 'round' })); return g; };
+EA.alpen = (s, g, W, y, k = .42, seed = 8) => { const G = sv('g', { class: 'ea-alpen' }); G.dataset.bg = 1; let sd = seed; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; rnd(); rnd();
+  const kette = (y0, n, h0, h1, c, t, schnee) => { const P = []; for (let i = 0; i <= n; i++) P.push([-24 + (i + (rnd() - .5) * .4) * (W + 48) / n, (h0 + rnd() * (h1 - h0)) * k]); let d = `M-40 ${y0 + 90}V${y0}`, sn = ''; P.forEach(([x, h], i) => { const q = P[i + 1]; d += `L${x.toFixed(1)} ${(y0 - h).toFixed(1)}`; if (q) d += `L${((x + q[0]) / 2).toFixed(1)} ${(y0 - Math.min(h, q[1]) * .34).toFixed(1)}`;
+      if (schnee && h > h1 * k * .55) { const a = h * .3; sn += `M${x.toFixed(1)} ${(y0 - h).toFixed(1)}l${(-a * .62).toFixed(1)} ${a.toFixed(1)}l${(a * .34).toFixed(1)} ${(-a * .2).toFixed(1)}l${(a * .26).toFixed(1)} ${(a * .32).toFixed(1)}l${(a * .3).toFixed(1)} ${(-a * .3).toFixed(1)}l${(a * .34).toFixed(1)} ${(a * .16).toFixed(1)}z`; } });
+    const L = PAP.lage(G, d + `L${W + 40} ${y0}V${y0 + 90}Z`, c, { t }); if (sn) L.append(sv('path', { d: sn, fill: '#fbf8f0' })); };
+  kette(y - 16 * k, 6, 60, 122, '#b9c6dc', .15, 1); kette(y, 5, 46, 98, '#8ea2c0', .3, 1); PAP.lage(G, PAP.welle(y - 6 * k, 9 * k + 2, seed, y + 90, W, .03), '#7fae8a', { t: .45 }); g.append(G); return G; };
+{ const alt = EA.stage; EA.stage = (ctx, H, label, bg = 'room', o = {}) => {
+  const W = 420, s = board(ctx, W, H, label), g = EA.frame(s, W, H); let fy = H * .8; s.classList.add('papier'); const M = EA.mix, L = (d, c, t) => { const l = PAP.lage(g, d, c, { t }); return l; };
+  const himmel = (top, bot, n = 4, bis = H) => { const G = sv('g', { class: 'himmel' }); G.dataset.bg = 1; G.append(sv('rect', { width: W, height: H, fill: PAP.map(top) })); for (let i = 1; i < n; i++) PAP.lage(G, PAP.welle(bis * i / n * .92, 3.4, i * 1.9 + label.length, H, W), PAP.map(M(top, bot, i / (n - 1))), { t: .08 * i, a: .7 }); g.append(G); return G; };
+  const hx = (c, d) => PAP.hex(c) || d;
+  if (bg === 'room' || bg === 'kitchen' || bg === 'class') { fy = o.floor || H - 34;
+    const w1 = PAP.map(hx(o.wall1, bg === 'kitchen' ? '#d7ecdf' : bg === 'class' ? '#e4eaf4' : '#f3d9b5')), w2 = PAP.map(hx(o.wall2, bg === 'kitchen' ? '#a9cfb8' : bg === 'class' ? '#b9c8e2' : '#dfb685')); s._nacht = PAP.dunkel(w1);
+    const w = sv('rect', { width: W, height: H, fill: w1 }); w.dataset.bg = 1; g.append(w);
+    /* Tapete aus schmalen Streifen, darunter eine Lage mit gebogter Kante */
+    const T = sv('g', { opacity: .35 }); T.dataset.bg = 1; for (let x = 8; x < W; x += 28) T.append(sv('rect', { x, y: 0, width: 10, height: fy, fill: M(w1, w2, .35) })); if (bg !== 'class') g.append(T);
+    if (bg === 'kitchen') { const K = sv('g'); K.dataset.bg = 1; for (let x = 0; x < W; x += 28) K.append(sv('rect', { x: x + 1, y: fy - 92, width: 25, height: 25, rx: 1.5, fill: M(w1, '#ffffff', .5) })); g.append(K); }
+    let d = `M-20 ${fy + 8}V${fy - 26}`; for (let x = -20; x < W + 20; x += 20) d += `q10 -7 20 0`; if (bg === 'room') L(d + `V${fy + 8}Z`, w2, .1); else L(`M-20 ${fy + 8}V${fy - 24}H${W + 20}V${fy + 8}Z`, w2, .1);
+    L(`M-20 ${H + 10}V${fy - 5}H${W + 20}V${H + 10}Z`, '#f4ead6', 0); L(`M-20 ${H + 10}V${fy}H${W + 20}V${H + 10}Z`, bg === 'class' ? '#a98a66' : '#a5714a', 0);
+    const B = sv('g'); B.dataset.bg = 1; for (let x = -40; x < W + 40; x += 46) B.append(sv('path', { d: `M${x} ${fy}L${x - 30} ${H}`, stroke: '#7c5233', 'stroke-opacity': .5, 'stroke-width': 1.2, fill: 'none' })); g.append(B);
+    if (bg === 'class') { const T2 = sv('g'); T2.append(sv('rect', { x: 120, y: 18, width: 180, height: 84, rx: 3, fill: '#8a552f' }), sv('rect', { x: 126, y: 24, width: 168, height: 72, fill: '#2c5443' })); g.append(T2); }
+  }
+  if (bg === 'park' || bg === 'street' || bg === 'sea') {
+    const top = hx(o.top, '#5f9fdc'), bot = hx(o.bot, '#e6f0ee'); fy = o.floor || (bg === 'park' ? H - 40 : bg === 'street' ? H - 44 : H * .62); s._nacht = PAP.dunkel(bot) && PAP.dunkel(top); s._sky = himmel(top, bot, 4, fy);
+    const C = sv('g'); C.dataset.bg = 1; C.append(EA.wolke(76, 32, .8, s._nacht ? '#5a6488' : '#fbf6ea'), EA.wolke(330, 24, .62, s._nacht ? '#5a6488' : '#fbf6ea')); g.append(C); s._wolken = C;
+    if (bg === 'park') { if (o.berge !== false) EA.alpen(s, g, W, fy - 14, o.bk || .42, o.seed || (H * 7 + label.length)); L(PAP.welle(fy - 17, 3.4, label.length, H, W), '#8dc07c', .5); if (o.trees !== false) g.append(EA.treeBig(s, 40, fy - 6, .9), EA.treeBig(s, 384, fy - 4, 1.05)); L(PAP.welle(fy - 7, 2.6, label.length + 2, H, W, .026), '#6aa75c', .75);
+      const G = sv('g'); G.dataset.bg = 1; for (let i = 0; i < 20; i++) { const x = (i * 97 + 13) % W, y = fy + 6 + (i * 53) % Math.max(6, H - fy - 8); G.append(sv('path', { d: `M${x} ${y}q-1 -5 -3.4 -7q2.6 1 3.6 4q.6 -5 3 -7q-1 4 -.6 10z`, fill: '#4c8a48' })); } g.append(G); if (H - fy > 30) L(PAP.welle(H - 7, 2, 1, H, W, .03), '#4f8f4a', 1); }
+    if (bg === 'street') { let d = `M-20 ${H}V${fy - 70}`; [[30, 96], [70, 80], [118, 122], [160, 104], [214, 88], [262, 116], [318, 98], [364, 126], [410, 92], [450, 92]].forEach(([x, h]) => { d += `V${fy - h}H${x}`; }); L(d + `V${H}Z`, PAP.map(M(bot, '#8a7a8e', .42)), .2);
+      const Z = sv('g'); Z.dataset.bg = 1; [[0, 70, '#c9a98c'], [66, 50, '#dcc09a'], [130, 80, '#b98e78'], [198, 58, '#d3b48e'], [264, 88, '#a8a08c'], [330, 62, '#cf9f7c'], [390, 84, '#c9b090']].forEach(([x, h, c], i) => { const y = fy - h - 22, w = 68; const dach = i % 3 === 0 ? `L${x + w / 2} ${y - 18}` : i % 3 === 1 ? `V${y - 8}h8v8h${w - 24}v-8h8V${y}` : ''; PAP.lage(Z, `M${x} ${fy + 4}V${y}${dach}${i % 3 === 1 ? 'H' + (x + w) : 'L' + (x + w) + ' ' + y}V${fy + 4}Z`, c, { t: 0 });
+        for (let r = 0; r * 24 + 20 < h + 6; r++) for (let q = 0; q < 3; q++) Z.append(sv('path', { d: `M${x + 9 + q * 19} ${y + 24 + r * 24}v-10a5 5 0 0 1 10 0v10z`, fill: (i + r + q) % 4 ? '#5a5f7c' : '#f2cf82' })); }); g.append(Z);
+      L(`M-20 ${H + 10}V${fy - 2}H${W + 20}V${H + 10}Z`, '#d6cbbb', 0); L(`M-20 ${H + 10}V${fy + 7}H${W + 20}V${H + 10}Z`, '#6f6a78', 0); }
+    if (bg === 'sea') { const c = ['#6fa9c6', '#4f8cb2', '#376f99', '#275a80'], n = Math.max(2, Math.min(4, Math.round((H - fy) / 16))); for (let i = 0; i < n; i++) L(PAP.welle(fy + 2 + (H - fy) * i / n, 2.2 + i * .4, i * 2 + 1, H, W, .05 - i * .006), s._nacht ? M(c[i], '#16204a', .5) : c[i], .4 + .25 * i); }
+  }
+  if (bg === 'map') { const r = sv('rect', { width: W, height: H, fill: '#6ba6c6' }); r.dataset.bg = 1; g.append(r); [[.18, '#5c99bb'], [.45, '#4e8cb0'], [.74, '#427fa4']].forEach(([u, c], i) => L(PAP.welle(H * u, 5, i * 2, H, W, .028), c, .1 * i)); }
+  if (bg === 'night') { s._nacht = 1; s._sky = himmel('#141c42', '#3d4a86', 4); const S = sv('g'); S.dataset.bg = 1; for (let i = 0; i < 26; i++) { const r = i % 4 ? 1 : 2.3, x = (i * 137 + 11) % W, y = (i * 59 + 9) % (H * .6); S.append(i % 4 ? sv('circle', { cx: x, cy: y, r, fill: '#f6ead0' }) : sv('path', { d: `M${x} ${y - 3.4}l1 2.4l2.4 1l-2.4 1l-1 2.4l-1 -2.4l-2.4 -1l2.4 -1z`, fill: '#ffe6a4' })); } g.append(S); }
+  if (bg === 'paper') { const r = sv('rect', { width: W, height: H, fill: '#e7d9bd' }); r.dataset.bg = 1; g.append(r); L(`M10 ${H + 20}V10H${W - 10}V${H + 20}Z`, '#f8f1e0', 0); }
+  if (bg === 'none') { const r = sv('g'); r.dataset.bg = 1; g.append(r); }
+  /* langsames Verschieben der Lagen */
+  const T = [...g.querySelectorAll('[data-t]')].filter(e => +e.dataset.t); T.forEach(e => e._b = e.getAttribute('transform') || ''); if (T.length && !REDUCED) { const ph = label.length; EA.anim(ctx, t => { const u = Math.sin(t * .22 + ph); for (const e of T) e.setAttribute('transform', `translate(${(-9 * e.dataset.t * u).toFixed(1)} 0) ${e._b}`); }, 0); }
+  Promise.resolve().then(() => PAP.fertig(s, g, W, H));
+  return { s, g, W, H, fy };
+}; }
+/* Abendrot: die Himmelslagen bekommen Abendfarben */
+{ const alt = EA.season; EA.season = (ctx, st, kind) => { if (kind !== 'sunset' || !st.s._sky) return alt.call(EA, ctx, st, kind); const C = ['#59518c', '#a5648a', '#dd8078', '#f3ae76']; st.s._sky.querySelector('rect').setAttribute('fill', C[0]); [...st.s._sky.children].slice(1).forEach((l, i) => l.lastChild.setAttribute('fill', C[i + 1] || C[3])); st.s._wolken && st.s._wolken.querySelectorAll('path:last-child').forEach(p => p.setAttribute('fill', '#f7cfae')); }; }
+
+/* ---------- Menschen als geschnittene Papierfiguren: Silhouette ohne Gesicht, eine Farbe je Figur in vier Tönen (Haar, Kleid, Hose, Haut) ---------- */
+PAP.ton = (s, who) => { const p = PAP.wer(s, who), n = s && s._nacht, K = KIDS[who] || {}, d = n ? '#1a2350' : '#120a18'; return { c: p, skin: PAP.map(K.skin || '#f2c9a0'), hair: EA.mix(PAP.map(K.hair || '#5a3a22'), p, .18), pants: EA.mix(p, d, .3), shoe: EA.mix(p, d, .6), c2: EA.mix(p, '#f8e8d2', .4) }; };
+{ const setze = (c, o, side) => { const P = PAP.cur || {}, T = PAP.ton(P.s, P.who), K = KIDS[P.who] || {}, eigen = c && K.shirt && c !== K.shirt; const q = Object.assign({}, o, { skin: T.skin, hairC: T.hair }); if (o.pants) q.pants = o.pants === (K.skin || '#f2c9a0') ? T.skin : (eigen ? PAP.map(o.pants) : T.pants); if (o.shoe) q.shoe = o.shoe === (K.skin || '#f2c9a0') ? T.skin : T.shoe; if (o.sole) q.sole = T.c2; if (o.c2) q.c2 = T.c2;
+      return [eigen ? PAP.map(c) : T.c, q]; };
+  for (const n of ['person', 'personSide', 'antik', 'antikSide', 'artBust']) { const alt = BIO[n]; if (!alt) continue; BIO[n] = (c, o = {}) => { const [c2, q] = setze(c, o); return alt(c2, q); }; }
+  const mit = (s, who, fn) => { const a = PAP.cur; PAP.cur = { s, who }; try { return fn(); } finally { PAP.cur = a; } }, fig = (g, prop) => { g.classList.add('pfig'); (prop || []).forEach(e => e && e.classList.add('prop')); return g; };
+  const kid = EA.kid; EA.kid = function (s, x, y, o = {}) { const who = o.who || FIG.who(o), g = mit(s, who, () => kid.call(EA, s, x, y, o)); fig(g, [g.head, g.arm, g.armL]); for (const n of ['rewear', 'antik']) { const f = g[n]; g[n] = q => mit(s, who, () => f(q)); } return g; };
+  const side = EA.side; EA.side = (s, x, y, o = {}) => fig(mit(s, o.who, () => side.call(EA, s, x, y, o)));
+  const bust = FIG.bust; FIG.bust = (who, ...r) => fig(mit(null, who, () => bust(who, ...r)));
+  const bf = FIG.barefoot; FIG.barefoot = (p, sk) => { const w = Object.keys(KIDS).find(k => (KIDS[k].skin || '#f2c9a0') === sk); const h = p.gHead && p.gHead.querySelector('path'); return bf(p, h ? h.getAttribute('fill') : sk); };
+  const sf = FIG.sitFront; FIG.sitFront = (ctx, s, g, who, ...r) => { const n = g.children.length, f = sf(ctx, s, g, who, ...r), T = PAP.ton(s, who), b = (FIG.wear[who] || {}).bottom, col = b === 'rock' || b === 'kurz' ? T.skin : T.pants; [...g.children[n].children].forEach((e, i) => { e.dataset.p = 1; if (e.getAttribute('fill') === 'none' || e.getAttribute('opacity') === '.5' || !e.hasAttribute('fill')) e.setAttribute('opacity', 0); else e.setAttribute('fill', i % 8 === 6 ? T.shoe : EA.mix(col, '#120a18', i >= 7 ? .14 : 0)); });
+      /* Rock beim Sitzen: Er liegt über beiden Oberschenkeln und fällt über die Knie; der Rock der stehenden Figur verschwindet (sonst bleiben Zipfel neben den Knien stehen) */
+      { const bk = f.querySelector('[data-teil="becken"]'); for (let e = bk && bk.previousSibling; e; e = e.previousSibling) if (e.tagName === 'g') e.style.display = 'none'; }
+      if (b === 'rock') { f.querySelectorAll('[data-teil="rock"]').forEach(e => e.style.display = 'none'); g.children[n].append(sv('path', { d: 'M-9.4 -53H9.4C10.6 -49 13 -45 14.3 -40.6Q14.7 -37.6 14.2 -35.2Q11.4 -34 8.4 -34.4Q4.4 -35.4 0 -35.6Q-4.4 -35.4 -8.4 -34.4Q-11.4 -34 -14.2 -35.2Q-14.7 -37.6 -14.3 -40.6C-13 -45 -10.6 -49 -9.4 -53Z', fill: T.pants })); }
+      fig(g.children[n]); return f; };
+  const rf = FIG.readFront; FIG.readFront = (ctx, s, g, who, x, h, k, col, o) => { const f = rf(ctx, s, g, who, x, h, k, col, o), sk = (KIDS[who] || {}).skin || '#f2c9a0', T = PAP.ton(s, who); f.book.querySelectorAll('path').forEach(p => { if (p.getAttribute('fill') === sk) p.setAttribute('fill', T.skin); }); f.querySelectorAll('circle[r="1.6"]').forEach(e => { if (e.nextSibling && e.nextSibling.tagName === 'g') e.nextSibling.style.visibility = 'hidden'; }); /* die hängenden Hände ruhen jetzt am Buch */ return f; }; }
+
+/* ---------- Schaubilder ohne Bühne (Zeitstrahl, Satzbausteine, Karten): dunkles Tonpapier mit Faser ---------- */
+{ const altB = board; board = function (ctx, w, h, label) { const s = altB(ctx, w, h, label); Promise.resolve().then(() => { if (s.classList.contains('papier') || s._ton) return; s._ton = 1;
+    const id = EA.uid('tk'), pid = EA.uid('pf'), F = PAP.faser(); EA.defs(s, sv('clipPath', { id }, sv('rect', { width: w, height: h, rx: 14 }))); const G = sv('g', { 'clip-path': `url(#${id})`, class: 'tonp' }); G.append(sv('rect', { width: w, height: h, fill: '#1c2750' })); PAP.lage(G, PAP.welle(h * .72, 4, w + h, h, w), '#202d5c', { a: .8 }); s.prepend(G);
+    if (F) { EA.defs(s, sv('pattern', { id: pid, width: 110, height: 110, patternUnits: 'userSpaceOnUse' }, sv('image', { href: F, width: 110, height: 110 }))); s.append(sv('rect', { class: 'faser', width: w, height: h, rx: 14, fill: `url(#${pid})`, style: 'pointer-events:none' })); } }); return s; }; }
