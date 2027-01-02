@@ -55,7 +55,7 @@ function bewege(dt) {
 // Schilder im Überblick: [x, y, Baugruppe, Versatz in Bildpunkten]
 const SCHILD = { 'erste Stufe': [4.9, 22, 0, 74], 'zweite Stufe': [4.9, 56, 1, 74], 'dritte Stufe': [3.2, 78, 2, 74], Raumschiff: [2, 96, 3, 74] };
 function zeichne() {
-  S.groesse(innerWidth, innerHeight); S.setze(lage, innerWidth, innerHeight); S.male(); const an = !offen && !teil() && !haut && !zerlegt && zk === 0 && zoom === 1 && !WEG.lengthSq(), o = {}; let l = '';
+  S.groesse(innerWidth, innerHeight); S.setze(lage, innerWidth, innerHeight); S.male(); const an = !offen && frei.h > 150 && !teil() && !haut && !zerlegt && zk === 0 && zoom === 1 && !WEG.lengthSq(), o = {}; let l = '';
   if (an) for (const n in SCHILD) { const [x, y, g, dx] = SCHILD[n], a = S.ort(x * Math.cos(DREH.a), y, -x * Math.sin(DREH.a), g), X = a.x + dx; o[n] = { x: X, y: a.y }; l += `<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}H${X.toFixed(1)}"/><circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="3"/>`; }
   $('linien').innerHTML = l; beschrifte($('schilder'), o, { l: 0, r: frei.x + frei.w, o: frei.y + 8, u: frei.y + frei.h }); for (const e of $('schilder').children) e.style.visibility = e.textContent in o ? 'visible' : 'hidden';
 }
