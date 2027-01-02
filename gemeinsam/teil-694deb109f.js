@@ -1,0 +1,52 @@
+'use strict';/*teil*/
+/* Probenschrank für Nachweise funktioneller Gruppen: Klasse 0 Alkohol, 1 Aldehyd, 2 Keton, 3 Carbonsäure, 4 Ester */
+const PRB = [['Ethanol', 0], ['Propanal', 1], ['Propanon', 2], ['Essigsäure', 3], ['Essigsäure-|ethylester', 4]];
+/* [Knopf, erwärmen, Ergebnis(Klasse, Phase) → [Farbe, Deckkraft, Niederschlag, Silberspiegel], Text, Text nach dem Zutropfen] */
+const TST = {
+  dnph: ['2,4-DNPH', 0, (c, p) => p && (c === 1 || c === 2) ? ['#f2c14e', 0.75, '#f08a24'] : ['#f2c14e', 0.75], 'Gelborange Niederschläge bei Propanal und Propanon: Hinweis auf die C=O-Gruppe.'],
+  fehling: ['Fehling', 1, (c, p) => p === 2 && c === 1 ? ['#8a4a3a', 0.85, '#b8401c'] : ['#2a6fd8', 0.85], 'Nur Propanal: ziegelroter Niederschlag von Kupfer(I)-oxid.', 'Die Gläser kommen ins heiße Wasserbad.'],
+  tollens: ['Tollens', 1, (c, p) => p === 2 && c === 1 ? ['#9aa0aa', 0.5, null, 1] : ['#e8eef8', 0.3], 'Nur Propanal: Silber scheidet sich als Spiegel an der Glaswand ab.', 'Die Gläser kommen ins heiße Wasserbad.'],
+  schiff: ['Schiff', 0, (c, p) => p && c === 1 ? ['#c2185b', 0.8] : ['#f4e8f0', 0.3], 'Nur Propanal: Das farblose Reagenz wird violett.'],
+  can: ['Cer(IV)-ammoniumnitrat', 0, (c, p) => p && c === 0 ? ['#d83a1c', 0.85] : ['#f5c518', 0.8], 'Nur Ethanol: Die gelbe Lösung wird rot. Hinweis auf eine Hydroxygruppe.'],
+  btb: ['Bromthymolblau', 0, (c, p) => p && c === 3 ? ['#e8d23a', 0.8] : ['#3caa5a', 0.8], 'Nur Essigsäure: Der Indikator wird gelb, die Lösung ist sauer.'],
+  rojahn: ['Rojahn', 1, (c, p) => (p >= 1 && c === 3) || (p === 2 && c === 4) ? ['#f4e8f0', 0.25] : ['#e84a9a', 0.8], 'Essigsäure ist sofort farblos, der Ester wird es erst beim Erwärmen.', 'Essigsäure entfärbt sofort. Jetzt ins Wasserbad.']
+};
+/* X: eigene Bildtexte je Test, wenn andere Proben im Schrank stehen */
+function schrank(ctx, keys, P = PRB, X = {}) {
+  const n = P.length, d = n > 1 ? 95 : 0, x0 = n > 1 ? 70 : 260, s = XBILD(ctx, 'Reagenzgläser mit ' + P.map(p => p[0].replace('|', '')).join(', '), 150, 290), bad = xg(s, ''), G = xg(s, ''); let key = null, ph = 0, gen = 0;
+  const rk = xg(s, XRGST(x0, n, d));
+  /* heißes Wasserbad: Becherglas auf der Heizplatte, Gläser im Drahthalter */
+  const draw = () => { const T = key && TST[key], heiss = T && T[1] && ph === 2; rk.style.display = heiss ? 'none' : '';
+    bad.innerHTML = heiss ? `<rect x="${x0 - 62}" y="380" width="${(n - 1) * d + 124}" height="14" rx="3" fill="#4a5060" stroke="#8a93a6"/><path d="M${x0 - 52} 387H${x0 + (n - 1) * d + 52}" stroke="#ff6a2a" stroke-width="3" stroke-dasharray="8 4"/>` + XBECHER(x0 - 50, 288, (n - 1) * d + 100, 92, 0.7, '#7fb0ff', 0.18)
+      + `<path d="M${x0 - 44} 300H${x0 + (n - 1) * d + 44}" stroke="#c8ccd6" stroke-width="3"/>` + P.map((_, i) => `<path d="M${x0 + i * d - 24} 300v-16M${x0 + i * d + 24} 300v-16" stroke="#c8ccd6" stroke-width="2"/>`).join('') + `<text x="${x0 + (n - 1) * d + 70}" y="376" font-size="11" fill="#aeb8d0">Heizplatte</text>` : '';
+    G.innerHTML = P.map(([nm, c], i) => { const x = x0 + i * d, [col, op, bc, sp] = T ? T[2](c, ph) : ['#e8eef8', 0.3];
+      return XRG(x, 220, 172, 40, T ? 0.5 : 0.3, col, op, bc ? 0.12 : 0, bc) + (sp ? `<path d="M${x - 18} 300V372a18 18 0 0 0 36 0V300" fill="none" stroke="#e3e8f2" stroke-width="5" opacity=".9"/>` : '')
+        + nm.split('|').map((t, k) => `<text x="${x}" y="${416 + k * 14}" font-size="12.5" fill="#dfe6f5" text-anchor="middle">${t}</text>`).join(''); }).join('')
+      + (T ? `<text x="260" y="186" font-size="14" fill="#ffc52e" text-anchor="middle">${T[0]}${T[1] && ph === 2 ? ', erwärmt' : ''}</text>` : ''); };
+  keys.forEach(k => sbtn(ctx, TST[k][0], () => { const g = ++gen, T = TST[k]; key = k; ph = 0; draw(); ctx.cap('');
+    ctx.later(() => { if (g !== gen) return; ph = 1; draw(); ctx.cap(T[1] ? (n > 1 ? T[4] : 'Das Glas kommt ins heiße Wasserbad.') : X[k] || T[3]); }, REDUCED ? 0 : 700);
+    if (T[1]) ctx.later(() => { if (g !== gen) return; ph = 2; draw(); ctx.cap(X[k] || T[3]); }, REDUCED ? 0 : 2200); }));
+  draw(); return s; }
+/* Reagenzglasreihe: N = [[Name, Zeile 2]], T = [[Knopf, i => [Farbe, Deckkraft, Niederschlagsfarbe, Blasen 0…1], Text]]
+   o.flamme: Statt des ersten Glases steht ein Gasbrenner; beim ersten Versuch kommt die Probe hinein und die Flamme nimmt diese Farbe an */
+function reihe(ctx, label, N, T, o = {}) {
+  const n = N.length, d = n > 3 ? 105 : 150, x0 = 260 - (n - 1) * d / 2, s = XBILD(ctx, label, 150, 290), G = xg(s, ''), B = []; let st = null;
+  xg(s, o.flamme ? XRGST(x0 + d, n - 1, d) : XRGST(x0, n, d));
+  const brenner = x => { const an = st === T[0][1]; return XBRENNER(x, '') + `<path d="${flamePath(x, 297, 18, 80)}" fill="${an ? o.flamme : '#7fb0ff'}" opacity=".8"/>` + (an ? `<path d="M${x - 80} 192L${x - 10} 236" stroke="#eef2fb" stroke-width="3" stroke-linecap="round"/><circle cx="${x - 8}" cy="238" r="4" fill="#f4f6fb"/>` + XL(x + 20, 176, 'Magnesiastäbchen', x - 40, 216) : ''); };
+  const draw = () => { G.innerHTML = N.map(([nm, z], i) => { const x = x0 + i * d, [c, op, bc, , oben] = st ? st(i) : ['#cfe3ff', 0.3]; return (o.flamme && !i ? brenner(x) : XRG(x, 220, 172, 40, 0.45, c, op, bc ? 0.1 : 0, bc || '#fff')) + (oben ? `<rect x="${x - 18}" y="314.6" width="36" height="24" fill="${oben}" opacity=".65"/>` : '') + `<text x="${x}" y="418" font-size="13" fill="#dfe6f5" text-anchor="middle">${nm}</text>` + (z ? `<text x="${x}" y="434" font-size="12" fill="#aeb8d0" text-anchor="middle">${z}</text>` : ''); }).join(''); };
+  ctx.add({ tick(dt) { if (st) N.forEach((_, i) => { const r = st(i)[3]; if (r && Math.random() < dt * 14 * r) { const b = sv('circle', { cx: x0 + i * d - 12 + Math.random() * 24, cy: 384, r: 1.8, fill: 'none', stroke: '#eef2fb' }); s.append(b); B.push(b); } });
+    B.forEach(b => b.setAttribute('cy', +b.getAttribute('cy') - dt * 50)); while (B.length && +B[0].getAttribute('cy') < 318) B.shift().remove(); } });
+  T.forEach(([k, f, t]) => sbtn(ctx, k, () => { st = f; draw(); ctx.cap(t || ''); }));
+  if (o.leer !== false) sbtn(ctx, 'Neue Gläser', () => { st = null; draw(); ctx.cap(''); });
+  draw(); return s; }
+/* Startbild je Lernbereich */
+function HERO(host) {
+  const s = board(host, 600, 300, 'Startbild'), cap = t => host.append(el('div', { class: 'sc-cap', text: t }));
+  if (LB === 2) { const X = l => 40 + (l - 380) / 320 * 520; s.append(sv('rect', { x: 40, y: 110, width: 520, height: 80, fill: '#05070f', stroke: '#5058b0' })); [656, 486, 434, 410].forEach(l => s.append(sv('rect', { x: X(l) - 2.5, y: 110, width: 5, height: 80, fill: WLC(l) }))); tx(s, 300, 230, 'Wasserstoff', 'sm'); return cap('Jedes Element sendet sein eigenes Linienspektrum aus.'); }
+  if (LB === 3) { [['#d83a1c', 0], ['#f2c14e', '#f08a24'], ['#8a4a3a', '#b8401c'], ['#c2185b', 0], ['#e8d23a', 0]].forEach(([c, b], i) => { const x = 120 + i * 90; s.append(sv('path', { d: `M${x - 18} 60V220a18 18 0 0 0 36 0V60`, fill: 'none', stroke: '#d6e6ff', 'stroke-width': 2 }), sv('path', { d: `M${x - 16} 140V220a16 16 0 0 0 32 0V140Z`, fill: c, opacity: 0.8 })); if (b) s.append(sv('path', { d: `M${x - 16} 222a16 16 0 0 0 32 0Z`, fill: b })); }); return cap('Farbumschläge und Niederschläge verraten Ionen und funktionelle Gruppen.'); }
+  if (LB === 4) { const cx = 300, cy = 150; [[0, '#7fb0ff'], [-Math.PI / 2, '#5fd17a'], [Math.atan2(80, -110), '#c39bff']].forEach(([w, c]) => [0, Math.PI].forEach(d => { const a = w + d; s.append(sv('ellipse', { cx: cx + 52 * Math.cos(a), cy: cy + 52 * Math.sin(a), rx: 50, ry: 22, transform: `rotate(${a * 180 / Math.PI} ${cx + 52 * Math.cos(a)} ${cy + 52 * Math.sin(a)})`, fill: c, opacity: 0.4, stroke: '#eef2fb', 'stroke-width': 0.8 })); })); return cap('Orbitale: Räume, in denen sich Elektronen mit hoher Wahrscheinlichkeit aufhalten.'); }
+  if (LB === 5) { s.append(sv('path', { d: ecurve(80, 440, 110, 240, 50), fill: 'none', stroke: '#ffc52e', 'stroke-width': 3 })); tx(s, 140, 98, 'CH₄ + 2 O₂', 'sm'); tx(s, 470, 228, 'CO₂ + 2 H₂O', 'sm'); s.append(sv('path', { d: 'M560 110V232M554 224L560 236L566 224', stroke: '#ff8a80', 'stroke-width': 2.4, fill: 'none' })); tx(s, 572, 176, 'ΔH', 'r sm', 'start'); return cap('Bei der Verbrennung wird Energie frei: Die Produkte sind energieärmer.'); }
+  if (LB === 6) { s.append(sv('path', { d: 'M80 40V250H540', stroke: '#9fb0d8', fill: 'none' })); [[1, '#7fb0ff'], [2, '#ffc52e']].forEach(([c, col]) => { const P = []; for (let t = 0; t <= 60; t++) P.push(`${80 + t * 7.6},${250 - 190 * (1 - Math.exp(-c * t / 14.4))}`); s.append(sv('polyline', { points: P.join(' '), fill: 'none', stroke: col, 'stroke-width': 3 })); }); tx(s, 540, 272, 'Zeit', 'dim sm', 'end'); return cap('Wie schnell entsteht das Produkt? Konzentration, Temperatur und Katalysator entscheiden.'); }
+  if (LB === 7) { s.append(sv('path', { d: 'M80 40V250H540', stroke: '#9fb0d8', fill: 'none' })); const P = [], Q = []; let a = 1, c = 0; for (let t = 0; t <= 5; t += 0.02) { P.push(`${80 + t * 92},${250 - a * a * 190}`); Q.push(`${80 + t * 92},${250 - c * c / 64 * 190}`); const v1 = a * a, v2 = c * c / 64; a += (v2 - v1) * 0.06; c += 2 * (v1 - v2) * 0.06; } s.append(sv('polyline', { points: P.join(' '), fill: 'none', stroke: '#ff8a80', 'stroke-width': 3 }), sv('polyline', { points: Q.join(' '), fill: 'none', stroke: '#7fb0ff', 'stroke-width': 3 })); return cap('Hin- und Rückreaktion werden gleich schnell: das dynamische Gleichgewicht.'); }
+  s.append(sv('rect', { x: 120, y: 140, width: 140, height: 120, rx: 6, fill: '#dfe6f2', opacity: 0.25, stroke: '#d6e6ff' }), sv('rect', { x: 340, y: 140, width: 140, height: 120, rx: 6, fill: '#2a6fd8', opacity: 0.45, stroke: '#d6e6ff' }), sv('rect', { x: 182, y: 100, width: 16, height: 140, fill: '#9aa6b8' }), sv('rect', { x: 402, y: 100, width: 16, height: 140, fill: '#c8743a' }), sv('path', { d: 'M230 240V170H370V240', fill: 'none', stroke: '#e8eef8', 'stroke-opacity': 0.35, 'stroke-width': 18 }), sv('path', { d: 'M190 100V50H410V100', fill: 'none', stroke: '#d4dcf0', 'stroke-width': 2.4 }), sv('circle', { cx: 300, cy: 50, r: 18, fill: '#ffe680' }));
+  tx(s, 190, 285, 'Zn', 'sm'); tx(s, 410, 285, 'Cu', 'sm'); return cap('Getrennte Halbzellen: Die Elektronen fließen durch den Draht und verrichten Arbeit.'); }
