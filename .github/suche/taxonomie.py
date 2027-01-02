@@ -122,6 +122,7 @@ OHNE_LINK = {
     'koerper.html',
     'stuhl.html',
     'proportionen.html',
+    'tasse.html',
     'mondlandung.html',
     'mondauto.html',
     'mondbeben.html',
