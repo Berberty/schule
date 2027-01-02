@@ -59,7 +59,8 @@ const linie = (x1, y1, x2, y2) => { const l = hypot(x2 - x1, y2 - y1); return (x
 export const linieOben = kurve([[-2.46, .845], [-1.8, .825], [-1.0, .775], [.2, .735], [1.30, .715]]), linieUnten = kurve([[-2.46, .60], [-1.8, .615], [-1.0, .655], [.2, .695], [1.30, .713]]);
 const saeuleV = y => .735 - .62 * max(0, y - 1.0), saeuleH = y => -1.36 + .30 * max(0, y - 1.0) - .5 * max(0, y - 1.25) ** 2;      // Frontscheibe und Heckscheibe laufen um die Ecke
 export const OBEN = 1.415;
-export function karosserie() {
+// teilen: jedes Blech einzeln (Kotflügel, Bugmaske, Seitenteile, Schweller …), ohne hellen Pfeil; Frontscheibe reicht ins Dach. Ohne Angabe bleibt alles wie beim gläsernen Auto
+export function karosserie({ teilen = false } = {}) {
   const T_ = {}, dazu = (n, D) => (T_[n] ||= []).push(...D), FUGE = .0032;
   const fuge = (D, f) => { const [a, r] = schneide(D, (x, y, z) => f(x, y, z) - FUGE), [m, b] = schneide(r, (x, y, z) => f(x, y, z) + FUGE); dazu('fuge', m); return [a, b]; };
   let U = netz(flanke, enden(200), reihe(0, 1, 120)), H = netz(haus, reihe(HI, VO, 150), reihe(0, 1, 72));
@@ -69,19 +70,23 @@ export function karosserie() {
   const mem = new Map(), haelt = (f, q) => (x, z) => { const k = q + ((x * 1e5) | 0) + '_' + ((z * 1e5) | 0); let v = mem.get(k); if (v === undefined) mem.set(k, v = f(x, z)); return v; }, dH = haelt(dachHoehe, 'h'), kH = haelt(deckHoehe, 'd');
   U = schneide(U, (x, y, z) => y < .8 || x < HI || x > VO || z > wUnten(x) - .004 ? 1 : y - dH(x, z))[0]; H = schneide(H, (x, y, z) => y - kH(x, min(z, breite(x) * .98)))[0];
   // Oberteil: Scheiben, dazwischen schmale verchromte Rahmen
-  const CHROM = .011; const teilH = (n, f) => { let k; [k, H] = schneide(H, (x, y, z) => f(x, y, z) - CHROM); dazu(n, k); [k, H] = schneide(H, f); dazu('chrom', k); };
-  teilH('scheibe', (x, y, z) => min(x - saeuleV(y) - .030, OBEN - y + .02 * (z / .6) ** 2));
-  teilH('scheibe', (x, y, z) => min(saeuleH(y) - .055 - x, OBEN - .035 - y, y - 1.0));
-  const seite = (x, y, z) => min(saeuleV(y) - .012 - x, x - saeuleH(y) - .055, OBEN - y, z - .40, y - 1.0), pfosten = x => abs(x + .40) - .012; teilH('fenster', (x, y, z) => min(seite(x, y, z), x + .39)); teilH('fenster', (x, y, z) => min(seite(x, y, z), -.41 - x)); { let k; [k, H] = schneide(H, seite); dazu('chrom', k); } dazu('dach', H);
+  const CHROM = .011; const teilH = (n, f, rahmen) => { let k; [k, H] = schneide(H, (x, y, z) => f(x, y, z) - CHROM); dazu(n, k); [k, H] = schneide(H, f); dazu(teilen ? rahmen : 'chrom', k); };
+  const vornUnten = (x, y, z) => min(x - saeuleV(y) - .030, OBEN - y + .02 * (z / .6) ** 2), imDach = eck([[.40, -.43], [.40, .43], [.78, .43], [.78, -.43]], .09);      // imDach: Glasfläche über der alten Oberkante, von oben gesehen mit runden Ecken
+  teilH(teilen ? 'frontscheibe' : 'scheibe', teilen ? (x, y, z) => max(vornUnten(x, y, z), y > 1.15 ? imDach(x, z) : -1) : vornUnten, 'rahmenV');
+  teilH(teilen ? 'heckscheibe' : 'scheibe', (x, y, z) => min(saeuleH(y) - .055 - x, OBEN - .035 - y, y - 1.0), 'rahmenH');
+  const seite = (x, y, z) => min(saeuleV(y) - .012 - x, x - saeuleH(y) - .055, OBEN - y, z - .40, y - 1.0), pfosten = x => abs(x + .40) - .012; teilH(teilen ? 'fensterV' : 'fenster', (x, y, z) => min(seite(x, y, z), x + .39), 'rahmenS'); teilH(teilen ? 'fensterH' : 'fenster', (x, y, z) => min(seite(x, y, z), -.41 - x), 'rahmenS'); { let k; [k, H] = schneide(H, seite); dazu(teilen ? 'rahmenS' : 'chrom', k); } dazu('dach', H);
+  // Restliches Blech in Einzelteile: erst vorn, Mitte, hinten, dann innen und außen. Nähte 3 mm breit
+  const bleche = D => { const naht = (D, f) => { const [a, r] = schneide(D, (x, y, z) => f(x, y, z) - .0015), [m, b] = schneide(r, (x, y, z) => f(x, y, z) + .0015); dazu('fuge', m); return [a, b]; };
+    const [vorn, r1] = naht(D, x => x - .60), [seiteV, innenV] = naht(vorn, (x, y, z) => z - .60), [maske, windlauf] = naht(innenV, x => x - 1.5), [schweller, r2] = naht(r1, (x, y, z) => min(.268 - y, x + .46, z - .5)), [seiteH, innenH] = naht(r2, (x, y, z) => z - .525), [heck, ablage] = naht(innenH, (x, y) => min(.51 - y, -1.9 - x)); dazu('kotfl', seiteV); dazu('maske', maske); dazu('windlauf', windlauf); dazu('schweller', schweller); dazu('seite', seiteH); dazu('heck', heck); dazu('ablage', ablage); };
   // Unterteil: Grill, Kennzeichen, heller Pfeil
   let R = U, k; const teil = (n, f) => { [k, R] = schneide(R, f); dazu(n, k); };
   teil('gitter', (x, y, z) => x > 1.9 ? .105 * (1 - (z / .56) ** 4) - abs(y - .53) : -1); teil('schwarz', (x, y, z) => min(.215 - y, z - .6));
   const pfeil = (x, y, z) => min(linieOben(x) - y, y - linieUnten(x), z - .55, x + 2.40);
   // Klappen und Türen mit Fugen
   const haube = (x, y, z) => min(.60 - z, x - 1.0, 2.13 - x, y - .70), [ha, r1] = fuge(R, haube); dazu('haube', ha);
-  const tuerF = eck([[.80, .27], [.86, .60], [.78, 1.05], [-.42, 1.05], [-.47, .60], [-.42, .27]]); let [tv, r2] = fuge(r1, (x, y, z) => min(tuerF(x, y), z - .55)); { const [hell, rest] = schneide(tv, pfeil); dazu('tuer', rest); dazu('tuerhell', hell); }
-  const klappe = (x, y, z) => min(.52 - z, -1.90 - x, y - .50), [kl, r4] = fuge(r2, klappe); dazu('klappe', kl); { const [hell, rest] = schneide(r4, pfeil); dazu('blech', rest); dazu('hell', hell); }
-  const aus = {}, zwei = ['tuer', 'tuerhell', 'fenster']; for (const n in T_) if (!zwei.includes(n)) aus[n] = form(T_[n]); for (const n of zwei) { aus[n + 'R'] = form(T_[n], [1]); aus[n + 'L'] = form(T_[n], [-1]); }
+  const tuerF = eck([[.80, .27], [.86, .60], [.78, 1.05], [-.42, 1.05], [-.47, .60], [-.42, .27]]); let [tv, r2] = fuge(r1, (x, y, z) => min(tuerF(x, y), z - .55)); if (teilen) dazu('tuer', tv); else { const [hell, rest] = schneide(tv, pfeil); dazu('tuer', rest); dazu('tuerhell', hell); }
+  const klappe = (x, y, z) => min(.52 - z, -1.90 - x, y - .50), [kl, r4] = fuge(r2, klappe); dazu('klappe', kl); if (teilen) bleche(r4); else { const [hell, rest] = schneide(r4, pfeil); dazu('blech', rest); dazu('hell', hell); }
+  const aus = {}, zwei = teilen ? ['tuer', 'fensterV', 'fensterH', 'rahmenS', 'kotfl', 'schweller', 'seite'] : ['tuer', 'tuerhell', 'fenster']; for (const n in T_) if (!zwei.includes(n)) aus[n] = form(T_[n]); for (const n of zwei) { aus[n + 'R'] = form(T_[n], [1]); aus[n + 'L'] = form(T_[n], [-1]); }
   aus.radhaus = radhaus(); return aus;
 }
 function radhaus() {                                                             // dunkle Schalen über den Rädern

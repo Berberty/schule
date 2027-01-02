@@ -1,8 +1,8 @@
 // Aufprall als Rechnung: Das Auto ist ein Gitter aus Massen und Federn, die erst nachgeben, dann bleibend stauchen. Die Puppe darin besteht aus Becken, Brust und Kopf.
 // Meter, Kilogramm, Sekunden. x nach vorn, y oben, z rechts, Ruhelage wie in glas-auto/koerper.js. Steifigkeiten und Abstände sind gewählt (README).
 const { min, max, abs, hypot, sqrt, sin } = Math, klemm = (x, a = 0, b = 1) => max(a, min(b, x));
-export const G = 9.81, DT = 1e-4, GRENZE = { kopf: 80, brust: 60 }, WAND = 2.47, NX = 15, NY = 4, NZ = 5;
-export const XS = Array.from({ length: NX }, (_, i) => 2.45 - i * .36), YS = [.15, .55, .97, 1.55], ZS = [-.95, -.48, 0, .48, .95];
+export const G = 9.81, DT = 1e-4, GRENZE = { kopf: 80, brust: 60 }, WAND = 2.68, NX = 15, NY = 4, NZ = 5;
+export const DX = .382, XS = Array.from({ length: NX }, (_, i) => 2.66 - i * DX), YS = [.15, .55, .97, 1.55], ZS = [-.95, -.48, 0, .48, .95], FZ = -.383, TIEF = .04;      // Mitte des Fahrersitzes; die Puppe ist im alten Auto vermessen, im schwarzen sitzt sie 4 cm tiefer
 const nr = (i, j, k) => (i * NY + j) * NZ + k, MASSE = 1300;
 export const HINDERNIS = { wand: 'Mauer', halb: 'Halbe Mauer', pfahl: 'Pfahl' };
 export class Crash {
@@ -11,7 +11,7 @@ export class Crash {
     Object.assign(this, { o, t: 0, seite: o.seite || 1, F: 0, Fmax: 0, a: 0, stauch: 0, seit: 0, vMax: o.v }); const z = o.zufall || Math.random, n = this.n = NX * NY * NZ, P = this.p = new Float64Array(n * 3), V = this.v = new Float64Array(n * 3), M = this.m = new Float64Array(n); this.f = new Float64Array(n * 3);
     let sum = 0; for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++) { const q = nr(i, j, k); P[q * 3] = XS[i]; P[q * 3 + 1] = YS[j]; P[q * 3 + 2] = ZS[k]; V[q * 3] = o.v; const dach = j === 3; M[q] = dach ? (XS[i] < 1.1 && XS[i] > -1.9 ? .5 : .12) : j === 2 ? .7 : 1.2; if (i >= 2 && i <= 3 && j < 2 && abs(ZS[k]) < .6) M[q] *= 2.4; sum += M[q]; } for (let q = 0; q < n; q++) M[q] *= MASSE / sum;
     this.ruhe = P.slice(); const A = [], B = [], L = [], K = [], Y = []; this.ab = [];
-    const fest = x => x > 1.0 ? (o.weich ? .08 + .80 * klemm((2.2 - x) / 1.2) : 1.05) : x < -1.6 ? .45 : 1.5;      // wie stark sich ein Abschnitt wehrt
+    const fest = x => x > 1.0 ? (o.weich ? .08 + .74 * klemm((2.25 - x) / 1.25) : 1.05) : x < -1.6 ? .45 : 1.5;      // wie stark sich ein Abschnitt wehrt
     const feder = (a, b, g) => { const d = hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]), x = (P[a * 3] + P[b * 3]) / 2, y = (P[a * 3 + 1] + P[b * 3 + 1]) / 2, luft = y > 1.0 && (x > 1.0 || x < -1.8) ? .08 : 1, s = fest(x) * luft * g; A.push(a); B.push(b); L.push(d); K.push(1.6e6 * min(1, .35 + s) * (luft < 1 ? .1 : 1)); Y.push(46e3 * s * (.8 + .4 * z())); };
     for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++) for (const [a, b, c, g] of [[1, 0, 0, 1], [0, 1, 0, .8], [0, 0, 1, .8], [1, 1, 0, .35], [1, -1, 0, .35], [1, 0, 1, .35], [1, 0, -1, .35], [0, 1, 1, .4], [0, 1, -1, .4]]) { const I = i + a, J = j + b, Q = k + c; if (I < NX && J >= 0 && J < NY && Q >= 0 && Q < NZ) feder(nr(i, j, k), nr(I, J, Q), g); }
     this.A = Int32Array.from(A); this.B = Int32Array.from(B); this.L = Float64Array.from(L); this.L0 = this.L.slice(); this.K = Float64Array.from(K); this.Y = Float64Array.from(Y);
@@ -37,23 +37,23 @@ export class Crash {
   lauf(d) { for (let u = 0; u < d - 1e-9; u += DT) this.halb(); }
   // Ort eines Punktes der Ruhelage im verformten Auto
   ort(x, y, z, aus = [0, 0, 0]) {
-    const fx = klemm((XS[0] - x) / .36, 0, NX - 1.001), i = fx | 0, u = (XS[0] - x) / .36 - i, such = (l, w) => { let j = 0; while (j < l.length - 2 && w > l[j + 1]) j++; return [j, (w - l[j]) / (l[j + 1] - l[j])]; }, [j, h] = such(YS, y), [k, w] = such(ZS, z), P = this.p; aus[0] = aus[1] = aus[2] = 0;
+    const fx = klemm((XS[0] - x) / DX, 0, NX - 1.001), i = fx | 0, u = (XS[0] - x) / DX - i, such = (l, w) => { let j = 0; while (j < l.length - 2 && w > l[j + 1]) j++; return [j, (w - l[j]) / (l[j + 1] - l[j])]; }, [j, h] = such(YS, y), [k, w] = such(ZS, z), P = this.p; aus[0] = aus[1] = aus[2] = 0;
     for (let c = 0; c < 8; c++) { const g = (c & 1 ? u : 1 - u) * (c & 2 ? h : 1 - h) * (c & 4 ? w : 1 - w), q = nr(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2)) * 3; aus[0] += g * P[q]; aus[1] += g * P[q + 1]; aus[2] += g * P[q + 2]; } return aus;
   }
-  get kurz() { const h = this.ort(-1, .5, 0)[0], v = this.ort(2.3, .5, this.o.ziel === 'halb' ? this.seite * .5 : this.o.ziel === 'pfahl' ? this.pfz : 0)[0]; return max(0, 3.3 - (v - h)); }
+  get kurz() { const h = this.ort(-1, .5, 0)[0], v = this.ort(2.5, .5, this.o.ziel === 'halb' ? this.seite * .5 : this.o.ziel === 'pfahl' ? this.pfz : 0)[0]; return max(0, 3.5 - (v - h)); }
 }
 // ---------- Puppe, von der Seite gesehen, im Auto gemessen. Gurt, Airbag, Lenkrad, Scheibe und Armaturenbrett drücken sie zurück ----------
 const PB = [-.02, .60], PC = [-.11, .92], PH = [-.10, 1.255], BK = .335, BH = .335;
 // Harte Teile vor und über der Puppe, an den Netzen des Autos abgemessen (Ruhelage, Mitte des Fahrersitzes): Da kommt niemand hindurch. Nur das Lenkrad (Säule schiebt sich zusammen) und die Scheibe (beult aus) geben ein Stück nach, und das wird auch gezeichnet.
-export const HART = [{ n: 'rad', a: [.393, .745], e: [.547, 1.115], d: .012, weit: .12 }, { n: 'glas', a: [.915, .917], e: [.37, 1.355], d: .004, weit: .03 }, { n: 'dach', a: [.37, 1.355], e: [.12, 1.392], d: .004, weit: 0 }, { n: 'dach', a: [.12, 1.392], e: [-.62, 1.400], d: .004, weit: 0 }, { n: 'brett', a: [.56, .78], e: [.56, .96], d: .02, weit: 0 }, { n: 'brett', a: [.57, .96], e: [.92, .97], d: .01, weit: 0 }];
+export const HART = [{ n: 'rad', a: [.393, .745], e: [.534, 1.115], d: .012, weit: .12 }, { n: 'glas', a: [.945, .985], e: [.66, 1.219], d: .004, weit: .03 }, { n: 'glas', a: [.66, 1.219], e: [.30, 1.434], d: .004, weit: .03 }, { n: 'dach', a: [.30, 1.434], e: [.20, 1.420], d: .004, weit: 0 }, { n: 'dach', a: [.20, 1.420], e: [-.72, 1.420], d: .004, weit: 0 }, { n: 'brett', a: [.56, .78], e: [.56, .955], d: .02, weit: 0 }, { n: 'brett', a: [.57, .955], e: [.92, .965], d: .01, weit: 0 }];
 // Körper als Kreise: Anteil s auf der Linie Becken zur Brust (oder Hals, Kopf), Halbmesser, Kraft, ab der Rad und Scheibe nachgeben
 export const KREISE = [['k', 1, .122, 9e3], ['n', .5, .05, 12e3], ['r', 1.36, .138, 2.9e4], ['r', 1, .138, 2.9e4], ['r', .7, .136, 2.9e4], ['r', .35, .10, 2.9e4], ['r', 0, .112, 2.9e4]];
 class Puppe {
   constructor(c) { this.c = c; this.k = { b: { x: PB[0], y: PB[1], vx: 0, vy: 0, m: 38 }, c: { x: PC[0], y: PC[1], vx: 0, vy: 0, m: 28 }, h: { x: PH[0], y: PH[1], vx: 0, vy: 0, m: 5 } }; this.g = { kopf: 0, brust: 0 }; this.mess = { kopf: 0, brust: 0 }; this.ring = { kopf: [], brust: [] }; this.sack = 0; this.rein = 0; this.glas = 0; this.treffer = {}; this.zaehl = 0; this.kraft = {}; this.hart = HART.map(q => ({ ...q, ab: [0, 0], A: [...q.a], E: [...q.e] })); this.glasY = 1.2; this.hand = { x: .40, y: .96, vx: 0, vy: 0 }; }
   // Harte Teile im verformten Auto, gesehen vom Sitz aus
   stelle() {
-    const c = this.c, z = -.36, O = c.ort(-.5, .5, z), R = c.ort(-1, .5, z), X = [O[0] - R[0], O[1] - R[1], O[2] - R[2]], l = hypot(...X); for (let i = 0; i < 3; i++) X[i] /= l; const h = hypot(X[0], X[2]), Y = [-X[1] * X[0] / h, h, -X[1] * X[2] / h], ein = p => { const d = [p[0] - O[0], p[1] - O[1], p[2] - O[2]]; return [d[0] * X[0] + d[1] * X[1] + d[2] * X[2] - .5, d[0] * Y[0] + d[1] * Y[1] + d[2] * Y[2] + .5]; };
-    const M = ein(c.ort(.5, .85, z)), N = ein(c.ort(.25, .85, z)), w = Math.atan2(M[1] - N[1], M[0] - N[0]), starr = p => { const x = p[0] - .5, y = p[1] - .85; return [M[0] + x * Math.cos(w) - y * sin(w), M[1] + x * sin(w) + y * Math.cos(w)]; }; for (const q of this.hart) { q.A = q.n === 'rad' ? starr(q.a) : ein(c.ort(q.a[0], q.a[1], z)); q.E = q.n === 'rad' ? starr(q.e) : ein(c.ort(q.e[0], q.e[1], z)); }
+    const c = this.c, z = FZ, hol = (x, y) => c.ort(x, y - TIEF, z), O = hol(-.5, .5), R = hol(-1, .5), X = [O[0] - R[0], O[1] - R[1], O[2] - R[2]], l = hypot(...X); for (let i = 0; i < 3; i++) X[i] /= l; const h = hypot(X[0], X[2]), Y = [-X[1] * X[0] / h, h, -X[1] * X[2] / h], ein = p => { const d = [p[0] - O[0], p[1] - O[1], p[2] - O[2]]; return [d[0] * X[0] + d[1] * X[1] + d[2] * X[2] - .5, d[0] * Y[0] + d[1] * Y[1] + d[2] * Y[2] + .5]; };
+    const M = ein(hol(.5, .85)), N = ein(hol(.25, .85)), w = Math.atan2(M[1] - N[1], M[0] - N[0]), starr = p => { const x = p[0] - .5, y = p[1] - .85; return [M[0] + x * Math.cos(w) - y * sin(w), M[1] + x * sin(w) + y * Math.cos(w)]; }; for (const q of this.hart) { q.A = q.n === 'rad' ? starr(q.a) : ein(hol(...q.a)); q.E = q.n === 'rad' ? starr(q.e) : ein(hol(...q.e)); }
   }
   kreise() { const { b, c: r, h } = this.k; return KREISE.map(([n, s, R, g]) => { const [p, q] = n === 'r' ? [b, r] : [r, h]; return { n, s, R, g, p, q, x: p.x + (q.x - p.x) * s, y: p.y + (q.y - p.y) * s, vx: p.vx + (q.vx - p.vx) * s, vy: p.vy + (q.vy - p.vy) * s }; }); }
   // Abstand eines Kreises zu einem harten Teil: Tiefe (größer 0: berührt) und Richtung weg davon
@@ -61,7 +61,7 @@ class Puppe {
   get tiefe() { let m = 0, wo = ''; for (const k of this.kreise()) for (const q of this.hart) { const t = this.nah(q, k.x, k.y, k.R)[0]; if (t > m) { m = t; wo = k.n + k.s + ' ' + q.n; } } return [m, wo]; }
   halb(a, dt) {
     const c = this.c, o = c.o, { b, c: r, h } = this.k, ms = c.t * 1000, K = { b: [0, 0], c: [0, 0], h: [0, 0] }; if (c.F0) { this.tF ??= ms; }
-    const t = this.tF === undefined ? 0 : ms - this.tF; this.sack = o.sack && this.tF !== undefined ? klemm((t - 14) / 22) * (1 - .55 * klemm((t - 75) / 90)) : 0; if (this.zaehl % 5 === 0) this.stelle(); if (this.zaehl % 20 === 0) { const q = c.ort(.5, .9, -.36), w = c.ort(-.5, .5, -.36); this.rein = max(0, 1.0 - (q[0] - w[0])); } const re = this.rein, ru = this.ruck = {};
+    const t = this.tF === undefined ? 0 : ms - this.tF; this.sack = o.sack && this.tF !== undefined ? klemm((t - 14) / 22) * (1 - .55 * klemm((t - 75) / 90)) : 0; if (this.zaehl % 5 === 0) this.stelle(); if (this.zaehl % 20 === 0) { const q = c.ort(.5, .9 - TIEF, FZ), w = c.ort(-.5, .5 - TIEF, FZ); this.rein = max(0, 1.0 - (q[0] - w[0])); } const re = this.rein, ru = this.ruck = {};
     // Rumpf und Hals halten die Abstände, der Rumpf ist steif, der Hals weich
     const stab = (p, q, l, k, d, n, m) => { const x = q.x - p.x, y = q.y - p.y, e = hypot(x, y), f = (k * (e - l) + d * ((q.vx - p.vx) * x + (q.vy - p.vy) * y) / e) / e; K[n][0] += f * x; K[n][1] += f * y; K[m][0] -= f * x; K[m][1] -= f * y; }; stab(b, r, BK, 4e5, 1500, 'b', 'c'); stab(r, h, BH, 1.6e5, 420, 'c', 'h');
     const w1 = Math.atan2(r.x - b.x, r.y - b.y), w2 = Math.atan2(h.x - r.x, h.y - r.y), neig = (p, q, l, M, n, m) => { const x = (q.x - p.x) / l, y = (q.y - p.y) / l; K[m][0] += M * y / l; K[m][1] -= M * x / l; K[n][0] -= M * y / l; K[n][1] += M * x / l; }, om2 = ((h.vx - r.vx) * (h.y - r.y) - (h.vy - r.vy) * (h.x - r.x)) / BH / BH, om1 = ((r.vx - b.vx) * (r.y - b.y) - (r.vy - b.vy) * (r.x - b.x)) / BK / BK;
