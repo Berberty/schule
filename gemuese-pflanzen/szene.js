@@ -1,7 +1,7 @@
 // Kamera, Zeichner und alle Pflanzensätze. Die Kamera passt ein Feld (Mitte x, y, z, Breite, Höhe) in die freie Fläche des Bildes ein.
 import * as T from '../saturn-v/lib/three.module.min.js';
-import { Beet } from './beet.js';
-import * as P from './pflanzen.js';
+import { Beet } from './beet.js?v=a9b1be3a';
+import * as P from './pflanzen.js?v=a9b1be3a';
 const { sin, cos, tan, min, max, exp, PI } = Math, G = PI / 180, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export class Szene {
   constructor(canvas) {
@@ -10,7 +10,7 @@ export class Szene {
     this.saetze = {}; this.zoom = 1; this.dx = this.dy = 0; this.da = this.db = 0; this.soll = { x: 0, y: 6, z: -2, breit: 14, hoch: 20, a: 0, b: 12 }; this.ist = { ...this.soll };
   }
   spiegel() { const s = new T.Scene(), m = (f, y) => { const e = new T.Mesh(new T.SphereGeometry(20, 24, 12, 0, 7, y ? PI / 2 : 0, PI / 2), new T.MeshBasicMaterial({ color: f, side: T.BackSide })); s.add(e); }; m('#a9c6e6'); m('#3c3322', 1); const l = new T.Mesh(new T.SphereGeometry(3.2, 16, 12), new T.MeshBasicMaterial({ color: new T.Color('#fff3da').multiplyScalar(14) })); l.position.set(-9, 13, 9); s.add(l); const p = new T.PMREMGenerator(this.r); this.s.environment = p.fromScene(s, .03).texture; this.s.environmentIntensity = .42; p.dispose(); }
-  satz(art, n) { const k = art + n; return this.saetze[k] ||= (P[art] || P.radies)(this.s, n); }
+  satz(art, n, fern) { const k = art + n + (fern ? 'fern' : ''); return this.saetze[k] ||= (P[art] || P.radies)(this.s, n, fern); }
   nur(...an) { for (const k in this.saetze) this.saetze[k].g.visible = an.includes(this.saetze[k]); }
   groesse(w, h, F) { this.F = F; const d = this.dichte; if (this.w0 !== w || this.h0 !== h || this.d !== d) { this.w0 = w; this.h0 = h; this.d = d; this.r.setPixelRatio(d); this.r.setSize(w, h, false); } }
   sicht(o, sofort) { Object.assign(this.soll, { a: 0, b: 12 }, o); this.zoom = 1; this.dx = this.dy = this.da = this.db = 0; if (sofort) Object.assign(this.ist, this.soll); this.b.schattenfeld(this.soll.x, this.soll.hoch, max(3, this.soll.breit * .62, this.soll.hoch * .72)); }
