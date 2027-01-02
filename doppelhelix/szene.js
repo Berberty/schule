@@ -9,7 +9,7 @@ const oben = ([e, x, y, z = 0], strang) => [e, x / 10, (strang ? -y : y) / 10, (
 const nukleotid = (b, strang) => [...ATOME.kette, ...ATOME.basen[b]].map(a => oben(a, strang));
 export class Szene {
   constructor(canvas) {
-    this.r = zeichner(canvas); this.s = new T.Scene(); licht(this.r, this.s); this.k = new T.PerspectiveCamera(30, 1, .1, 300); this.dreh = 0; this.kipp = 0; this.lauf = 0; this.w = this.h = 1; this.teil = {}; for (const n of ['labor', 'draht', 'paar', 'atome']) this.s.add(this.teil[n] = new T.Group()); this.B = { labor: { m: V(.4, .1, 0), b: 9.4, h: 6.6, a: -38, o: 13 }, draht: { m: V(0, 0, 0), b: 3.5, h: 8.2, a: 0, o: 4 }, paar: { m: V(0, 0, 0), b: 2.9, h: 2.9, a: 0, o: 0 }, atome: { m: V(0, 0, 0), b: 3.4, h: 9, a: 0, o: 4 }, teilen: { m: V(0, -.2, 0), b: 6.6, h: 11.4, a: 0, o: 3 } };
+    this.r = zeichner(canvas); this.s = new T.Scene(); licht(this.r, this.s); this.k = new T.PerspectiveCamera(30, 1, .1, 300); this.dreh = 0; this.kipp = 0; this.lauf = 0; this.w = this.h = 1; this.teil = {}; for (const n of ['labor', 'draht', 'paar', 'atome']) this.s.add(this.teil[n] = new T.Group()); this.B = { labor: { m: V(.4, .1, 0), b: 10.8, h: 6.6, a: -38, o: 13 }, draht: { m: V(0, 0, 0), b: 3.5, h: 8.2, a: 0, o: 4 }, paar: { m: V(0, 0, 0), b: 2.9, h: 2.9, a: 0, o: 0 }, atome: { m: V(0, 0, 0), b: 3.4, h: 9, a: 0, o: 4 }, teilen: { m: V(0, -.2, 0), b: 6.6, h: 11.4, a: 0, o: 3 } };
     this.baueLabor(); this.ball = new T.SphereGeometry(1, 20, 14); this.zeige('labor'); this.blick = { ...this.B.labor, m: this.B.labor.m.clone() };
   }
   zeige(n) { this.art = n; for (const t in this.teil) this.teil[t].visible = t === (n === 'teilen' ? 'atome' : n); }
