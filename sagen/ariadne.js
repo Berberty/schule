@@ -32,7 +32,7 @@ const reif=f=>{f.amKopf=()=>{c.strokeStyle='#e8c05a';c.lineWidth=3;c.lineCap='ro
  AD=(x,o={})=>reif(mann(x,{k:.78,...o,t:{lang:1,frau:1,sl:90,kopf:'f3',gurt:'#f0cf7a',stufen:1,...o.t}})),ADF='#b8524a',
  /* Theseus: kurzes Gewand, Umhang */
  TH=(x,o={})=>mann(x,{k:.82,...o,t:{sl:46,kopf:'m1',gurt:'#e8c26a',um:'#a83f38',umL:44,...o.t}}),THF='#e2d2b0',
- MI=(x,o={})=>kroneP(mann(x,{k:.84,...o,t:{lang:1,sl:78,kopf:'m7',gurt:'#e8c26a',um:'#4a4a86',umL:50,...o.t}}),'#e0b04e'),MIF='#6a4a8a',
+ MI=(x,o={})=>kroneP(mann(x,{k:.84,...o,t:{lang:1,sl:78,kopf:'m18',gurt:'#e8c26a',um:'#4a4a86',umL:50,...o.t}}),'#e0b04e'),MIF='#6a4a8a',
  DA=(x,o={})=>mann(x,{k:.84,...o,t:{lang:1,sl:70,kopf:'m3',gurt:'#5a3a30',...o.t}}),DAF='#5f7f78',
  /* die anderen aus Athen */
  JU=(x,i,o={})=>mann(x,{k:[.78,.74,.8,.75][i],...o,t:i%2?{lang:1,frau:1,sl:88,kopf:['','f10','','f9'][i],gurt:'#f4dfae',...o.t}:{sl:46,kopf:['m12','','m17',''][i],gurt:'#7a4a38',...o.t}}),JF=['#6f93a8','#d99a5a','#8a9a62','#c97f8a'];
