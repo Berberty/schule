@@ -140,7 +140,7 @@ OHNE_LINK = {
     'sage-amor-psyche.html',
     'sage-damon-phintias.html',
     'falsche-erinnerungen.html', 'zahlenraetsel.html', 'testeffekt.html',
-    'gemischtes-ueben.html', 'illusion-des-verstehens.html', 'wahlblindheit.html', 'veraenderungsblindheit.html', 'ankereffekt.html', 'besitztumseffekt.html', 'ultimatumspiel.html', 'gummihand.html',
+    'gemischtes-ueben.html', 'illusion-des-verstehens.html', 'wahlblindheit.html', 'veraenderungsblindheit.html', 'ankereffekt.html', 'besitztumseffekt.html', 'ultimatumspiel.html', 'gummihand.html', 'replikationskrise.html',
     'sage-gilgamesch.html',
     'sage-philemon-baukis.html',
     'sage-stadtmaus-feldmaus.html',
