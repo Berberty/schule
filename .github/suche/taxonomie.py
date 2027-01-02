@@ -138,6 +138,7 @@ OHNE_LINK = {
     'sage-damon-phintias.html',
     'falsche-erinnerungen.html', 'zahlenraetsel.html', 'testeffekt.html',
     'gemischtes-ueben.html', 'illusion-des-verstehens.html', 'wahlblindheit.html', 'veraenderungsblindheit.html',
+    'sage-gilgamesch.html',
     'sage-philemon-baukis.html',
     'sage-stadtmaus-feldmaus.html',
 }
