@@ -56,6 +56,7 @@ export class Bruecke {
     }
     for (let i = 1; i < 6; i++) if (this.biege[i - 1]) { const p = this.k['u' + (i - 1)], q = this.k['u' + i], r = this.k['u' + (i + 1)], f = this.kb * (p.y - 2 * q.y + r.y); p.fy -= f; q.fy += 2 * f; r.fy -= f; if (!this.still && abs(f) > this.fb) { this.biege[i - 1] = 0; if (!this.starrJetzt()) this.melde('biege', null, q.x, q.y); } }      // Fahrbahn als steifes Band. Auf einem Gerüst liegt sie in Stücken auf Querträgern und ist weicher
     if (this.wagen) this.fahre(dt);
+    this.auf ||= [0, 0]; this.auf[0] += (max(0, -this.k.u0.fy) - this.auf[0]) * .004; this.auf[1] += ((this.k.u6.rolle ? max(0, -this.k.u6.fy) : 0) - this.auf[1]) * .004;      // was die Pfeiler tragen
     for (const k of K) {
       if (k.fest) { k.vx = k.vy = 0; continue; } k.vx += k.fx / k.m * dt; k.vy += k.fy / k.m * dt; if (k.rolle) { k.vy = max(0, k.vy); if (k.x < HALB - 1 || k.y > .5) k.rolle = false; } const nass = k.y < WASSER, d = 1 - dt * (ruhig || (nass ? 3.2 : .05)); k.vx *= d; k.vy *= d; k.x += k.vx * dt; k.y += k.vy * dt; if (k.rolle) k.y = max(k.y, 0);
       if (nass && !k.nass) { k.nass = true; if (k.vy < -3) this.stoesse.push({ art: 'platsch', x: k.x, y: WASSER, kraft: min(1, k.m / 4) }); }
