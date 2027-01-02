@@ -536,6 +536,7 @@ body.vg-an>.npm-zeile{position:absolute;top:0;left:0;right:0;z-index:5;backgroun
 .vg-aus h2{font-size:1.6rem;text-transform:none;letter-spacing:0}
 .vg-aus .mt{width:100%}
 .vg-aus .frage[hidden]{display:none}
+.vg-aus .fb .m{white-space:normal}
 .vg-aus .leer{margin:0 0 .8rem;color:var(--ink2)}
 .vg-dia{display:block;width:100%;max-width:34rem;margin:.6rem auto .2rem;color:#dfe7ff}
 .vg-fertig{border:2px solid #4fd494;border-radius:1rem;padding:1rem;margin:1rem 0;background:#0e2a22}
@@ -1390,6 +1391,11 @@ ZG.dia = (g, x, y, b, h, xm, ym, sx, sy, nx, ny) => { const x0 = x + 34, y0 = y 
 ZG.punkt = (g, x, y, r, f) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 /* Dasselbe als SVG für das Auswerten: reihen = [[Farbe, Name, [[x, y]…], Linie als [[x, y]…]]…] */
 const DREIECK = (m, a, b, tx, ty) => (X, Y) => `<path d="M${X(a)} ${Y(m * a)}H${X(b)}V${Y(m * b)}" fill="none" stroke="#7ff0a8" stroke-width="2"/>` + TX((X(a) + X(b)) / 2, Y(m * a) + 13, tx, 'middle', '#7ff0a8', 11) + TX(X(b) + 5, Y(m * (a + b) / 2) + 4, ty, 'start', '#7ff0a8', 11);
+/* Zeichenfläche unter dem Titel (Handy hoch), rechts neben dem Titel (Handy quer, tief) oder unter dem Titel links (Computer) */
+const FLAECHE = (f, lt = 200, unten = 8, ot = 8) => { const tief = f.neben && f.H < 521, l = f.neben && !tief ? f.tr - 330 : tief ? lt : 8, r = f.rechts - (f.neben && !tief ? 50 : 8), oben = f.neben ? (tief ? ot : Math.max(200, f.titel + 14)) : f.titel + 8, yb = f.unten - unten; return { ...f, tief, l, r, oben, yb, b: r - l, h: yb - oben, cx: (l + r) / 2, s: tief ? 20 : f.neben ? 32 : 25, rl: l + 24, rb: r - l - 48, ry: f.unten - 40 }; };
+const LUFTLINIE = (g, p, c, w = 1.5) => { g.setLineDash([4, 4]); ZG.linie(g, p, c, w); g.setLineDash([]); };
+/* Zwei waagrechte Platten, oben +, unten −, n Ladungen je Platte */
+const PLATTEN = (g, cx, cy, b, d, n, dick = 13) => { for (const [y, z] of [[cy - d / 2 - dick, 1], [cy + d / 2, -1]]) { g.fillStyle = ZG.metall(g, 0, y, 1, dick, 1, 1); ZG.rund(g, cx - b / 2, y, b, dick, 4); g.fill(); for (let i = 0; i < n; i++) { const x = cx - b / 2 + b * (i + .5) / n, yy = y + dick / 2; ZG.punkt(g, x, yy, Math.min(6.5, b / n * .46), z > 0 ? '#ff6b5a' : '#4f8dff'); if (b / n > 9) { g.fillStyle = '#fff'; g.fillRect(x - 3, yy - .8, 6, 1.6); if (z > 0) g.fillRect(x - .8, yy - 3, 1.6, 6); } } } };
 /* Wellenfeld: fest gerechnete Amplituden je Bildpunkt (f liefert [Realteil, Imaginärteil]), je Bild nur noch die Phase */
 const WELLENFELD = (nx, ny, f) => { const c = document.createElement('canvas'); c.width = nx; c.height = ny; const g = c.getContext('2d'), B = g.createImageData(nx, ny), A = new Float32Array(nx * ny * 2); for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k += 2) { const q = f((i + .5) / nx, (j + .5) / ny); A[k] = q[0]; A[k + 1] = q[1]; }
   return (z, x, y, b, h, p) => { const u = Math.cos(p), v = Math.sin(p), d = B.data; for (let k = 0, m = 0; k < A.length; k += 2, m += 4) { const w = Math.max(-1, Math.min(1, A[k] * u + A[k + 1] * v)); if (w > 0) { d[m] = 24 + 190 * w; d[m + 1] = 62 + 172 * w; d[m + 2] = 128 + 127 * w; } else { d[m] = 24 + 18 * w; d[m + 1] = 62 + 46 * w; d[m + 2] = 128 + 78 * w; } d[m + 3] = 255; } g.putImageData(B, 0, 0); z.imageSmoothingEnabled = true; z.drawImage(c, x, y, b, h); }; };
