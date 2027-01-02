@@ -1,0 +1,17 @@
+// Erde und Mond im richtigen Größenverhältnis, aufgeklappt wie eine Nuss. Innen die Schichten mit dem Eisenkern.
+import * as T from '../saturn-v/lib/three.module.min.js';
+import { leinwand } from './buehne.js';
+import { wuerfel, KERN } from './physik.js';
+const { PI, tan, max, sin, cos, sqrt } = Math, GR = PI / 180;
+export const R2 = .2727, ORT = { erde: [0, .34], mond: [0, -1.28] };
+const innen = schichten => leinwand(1024, 1024, (c, n) => { const k = n / 2, z = wuerfel(8); c.fillStyle = '#000'; c.fillRect(0, 0, n, n); for (const [r, a, b] of schichten) { const g = c.createRadialGradient(k, k, 0, k, k, r * k); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.beginPath(); c.arc(k, k, r * k, 0, 7); c.fill(); } for (let i = 0; i < 5200; i++) { const w = z() * 7, q = sqrt(z()) * k, s = 1 + z() * 6; c.fillStyle = z() < .5 ? '#ffffff0a' : '#00000010'; c.beginPath(); c.ellipse(k + cos(w) * q, k + sin(w) * q, s * 2.4, s, w + PI / 2, 0, 7); c.fill(); } });
+export class Kugeln {
+  constructor(r, erde, mond) {
+    const s = this.s = new T.Scene(); s.background = new T.Color('#03050d'); const so = new T.DirectionalLight('#fff3e2', 3.1); so.position.set(-2.4, 2.2, 5); s.add(so, new T.HemisphereLight('#9db4e6', '#3a3020', .7)); this.k = new T.PerspectiveCamera(20, 1, .5, 60); const aniso = r.capabilities.getMaxAnisotropy(), karte = u => { const t = new T.TextureLoader().load(u); t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; return t; };
+    const teil = (R, url, schichten, [x, y], dreh, bump) => { const t = karte(url), haut = new T.MeshStandardMaterial({ map: t, roughness: .95, ...(bump ? { bumpMap: t, bumpScale: 1 } : {}) }), it = new T.CanvasTexture(innen(schichten)); it.colorSpace = T.SRGBColorSpace; it.anisotropy = aniso; const im = new T.MeshStandardMaterial({ map: it, emissiveMap: it, emissive: '#fff', emissiveIntensity: .62, roughness: .9 }), g = new T.Group(); g.position.set(x, y, 0); s.add(g); return [-1, 1].map(v => { const a = new T.Group(); a.position.z = -R; g.add(a); const h = new T.Group(); h.position.z = R; a.add(h); const q = new T.SphereGeometry(R, 96, 96, v < 0 ? -PI / 2 : PI / 2, PI), uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (v < 0 ? -.25 : .25) + (i % 97) / 96 * .5 + dreh); t.wrapS = T.RepeatWrapping; h.add(new T.Mesh(q, haut)); const f = new T.Mesh(new T.CircleGeometry(R * .9995, 128), im); f.rotation.y = v < 0 ? PI / 2 : -PI / 2; h.add(f); return a; }); };
+    const E = KERN.erde.r, M = KERN.mond.r; this.erde = teil(1, erde, [[1, '#8a5a35', '#6b4a30'], [.995, '#c4622a', '#7d3a1e'], [.90, '#d8742c', '#a84c22'], [E, '#ffd25e', '#ff9a2e'], [1220 / 6371, '#fff6d2', '#ffe48e']], ORT.erde, .27, false); this.mond = teil(R2, mond, [[1, '#a9a49b', '#a9a49b'], [.975, '#77695a', '#7d7768'], [.5, '#8a5a3a', '#77695a'], [M, '#ffd25e', '#ff9a2e']], ORT.mond, .25, true);
+  }
+  auf(phi) { for (const q of [this.erde, this.mond]) { q[0].rotation.y = -phi; q[1].rotation.y = phi; } }
+  kamera(W, H, F) { const k = this.k, h = 3.05, b = 4.25, f = 20, d = max(h / 2 / tan(f * GR / 2), b / 2 / tan(f * GR / 2) * F.h / F.w); k.fov = 2 * Math.atan(tan(f * GR / 2) * H / F.h) / GR; k.aspect = W / H; k.position.set(0, -.14, d); k.lookAt(0, -.14, 0); k.setViewOffset(W, H, W / 2 - F.x - F.w / 2, H / 2 - F.y - F.h / 2, W, H); k.updateMatrixWorld(); this.W = W; this.H = H; }
+  punkt(x, y, z = 0) { const v = new T.Vector3(x, y, z).project(this.k); return [(v.x + 1) / 2 * this.W, (1 - v.y) / 2 * this.H]; }
+}
