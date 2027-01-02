@@ -138,6 +138,7 @@ OHNE_LINK = {
     'saturn-v-zerlegen.html',
     'stromkreis-fehler.html',
     'hoehenenergie.html',
+    'obstbaumschnitt.html',
     'sage-androklus-loewe.html',
     'sage-persephone.html',
     'sage-arion-delfin.html',
