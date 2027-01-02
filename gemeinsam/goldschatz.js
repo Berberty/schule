@@ -1,0 +1,151 @@
+/* Goldschatz: Goldmünzen für richtige Antworten und Lernstand, nur auf diesem Gerät (Norbert, 02.01.2027).
+   Eine Datei für alle Seiten, am Ende der Seite: <script src="gemeinsam/goldschatz.js"></script>
+   Lernpfade (COURSE, S, save) laufen von selbst mit: Jeder Punkt ist eine Goldmünze. Andere Seiten rufen Goldschatz.gib('aufgabe-3', 1, element) auf.
+   Dieselbe Aufgabe gibt erst nach RUHE Tagen wieder Münzen (Wiederholen lohnt sich, Durchklicken nicht). Verloren geht nie etwas.
+   Gespeichert wird in sessionStorage (weg beim Schließen), nach „Behalten“ in localStorage. Nichts wird verschickt.
+     gold.an   1 = behalten             gold.m   Münzen {Seite: {Aufgabe: [Anzahl, Tag, bestes Ergebnis seit diesem Tag]}}
+     gold.i    Verzeichnis der Lernpfade {Seite: {n Name, f Fach, z Zeit, o offen, g gesamt, w zu wiederholen}}
+     gold.s.<Seite>  Lernstand (S der Seite)      gold.e   Einstellungen {aus, ton}      gold.g   so viele Münzen lagen zuletzt im Glas */
+(() => {
+'use strict';
+const hier = document.currentScript, BILD = new URL('goldmuenze.webp', hier.src).href, KLEIN = new URL('goldmuenze-klein.webp', hier.src).href, BILDER = 24, RUHE = 7;
+const SEITE = decodeURIComponent(location.pathname.split('/').pop() || 'index.html');
+const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const heute = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+
+/* ---------- Speicher ---------- */
+const notfall = new Map(), ohne = { getItem: k => notfall.has(k) ? notfall.get(k) : null, setItem: (k, v) => notfall.set(k, String(v)), removeItem: k => notfall.delete(k), key: i => [...notfall.keys()][i], get length() { return notfall.size; } };
+const probe = n => { try { const s = window[n]; s.setItem('gold.?', 1); s.removeItem('gold.?'); return s; } catch (e) { return null; } };
+const KURZ = probe('sessionStorage') || ohne, LANG = probe('localStorage');
+const behalten = () => !!LANG && LANG.getItem('gold.an') === '1', lager = () => behalten() ? LANG : KURZ;
+const lies = (k, sonst) => { try { const v = JSON.parse(lager().getItem('gold.' + k)); return v == null ? sonst : v; } catch (e) { return sonst; } };
+const schreib = (k, v) => { try { lager().setItem('gold.' + k, JSON.stringify(v)); } catch (e) { /* voll oder gesperrt: dann eben ohne */ } };
+const alle = s => Array.from({ length: s.length }, (_, i) => s.key(i)).filter(k => k && k.startsWith('gold.'));
+function verbinde(neu) {   // zwei Stände zusammenführen: je Aufgabe die größere Zahl, je Lernpfad der jüngere Stand
+  const m = lies('m', {}); for (const [s, A] of Object.entries(neu.m || {})) { m[s] = m[s] || {}; for (const [a, v] of Object.entries(A)) if (Array.isArray(v) && (!m[s][a] || v[0] > m[s][a][0])) m[s][a] = v; } schreib('m', m);
+  const v = lies('i', {}); for (const [s, e] of Object.entries(neu.i || {})) if (neu.s && neu.s[s] && (!v[s] || e.z > v[s].z)) { v[s] = e; schreib('s.' + s, neu.s[s]); } schreib('i', v);
+}
+const packen = () => { const i = lies('i', {}), s = {}; Object.keys(i).forEach(k => { s[k] = lies('s.' + k, null); }); return { goldrichtig: 1, m: lies('m', {}), i, s }; };
+function setzeBehalten(an) {
+  if (an === behalten() || !LANG) return; const p = packen(), e = lies('e', {}), g = lies('g', 0);
+  if (an) LANG.setItem('gold.an', '1'); else alle(LANG).forEach(k => LANG.removeItem(k));
+  verbinde(p); schreib('e', e); schreib('g', g); melde();
+}
+function loeschen() { [LANG, KURZ].forEach(s => s && alle(s).forEach(k => s.removeItem(k))); try { sessionStorage.clear(); } catch (e) { /* gesperrt */ } melde(); }
+const melde = () => dispatchEvent(new Event('goldschatz'));
+const zahl = () => Object.values(lies('m', {})).reduce((n, A) => n + Object.values(A).reduce((k, v) => k + (v[0] || 0), 0), 0);
+
+/* ---------- Münzen gutschreiben ---------- */
+function gutschreiben(id, p) {   // gibt zurück, wie viele neue Münzen es waren
+  if (!(p > 0) || lies('e', {}).aus) return 0;
+  const m = lies('m', {}), A = m[SEITE] = m[SEITE] || {}, v = A[id], t = heute(); let neu;
+  if (!v) { neu = p; A[id] = [p, t, p]; }
+  else if (t - v[1] >= RUHE) { neu = p; A[id] = [v[0] + p, t, p]; }
+  else { neu = Math.max(0, p - v[2]); A[id] = [v[0] + neu, v[1], Math.max(p, v[2])]; }
+  if (neu) schreib('m', m); return neu;
+}
+
+/* ---------- Aussehen ---------- */
+const st = document.createElement('style'); st.textContent = `
+.gs-m{display:inline-block;width:1em;height:1em;background:url("${BILD}") 0 0/${BILDER * 100}% 100% no-repeat;vertical-align:-.14em;flex:none}
+.gs-k{background:url("${KLEIN}") 50%/100% 100% no-repeat}
+.gs-flug{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:9000;pointer-events:none;will-change:transform;filter:drop-shadow(0 3px 5px #0007)}
+.readout .gs-m{font-size:1.15em;margin-left:.12em}
+.gs-frage{border:1.5px solid #f5d27aa6;border-radius:.8rem;background:#140b55;color:#f5f7ff;padding:.8rem .9rem;display:flex;flex-wrap:wrap;align-items:center;gap:.6rem .8rem;font-size:1rem;line-height:1.35}
+.gs-frage p{margin:0;flex:1 1 13rem}.gs-frage small{display:block;color:#c3c8ee;font-size:.88rem;margin-top:.15rem}
+.gs-frage button{font:700 1.05rem/1 "Barlow Condensed",system-ui,sans-serif;letter-spacing:.03em;border-radius:10px;padding:.7rem 1rem;min-height:44px;cursor:pointer;border:1.5px solid #f5d27a;background:#f5d27a;color:#170b6b}
+.gs-frage button+button{background:none;color:#fff;border-color:#f5d27aa6}`;
+document.head.append(st);
+new Image().src = BILD;
+const stell = (e, k) => { e.style.backgroundPosition = `${((k % BILDER + BILDER) % BILDER) / (BILDER - 1) * 100}% 0`; };
+
+/* ---------- Ton (nur wenn eingeschaltet) ---------- */
+let ak = null;
+function kling(i = 0) {
+  if (!lies('e', {}).ton) return;
+  try { ak = ak || new (window.AudioContext || window.webkitAudioContext)(); if (ak.state === 'suspended') ak.resume(); const t = ak.currentTime + .005, h = 1 + .035 * (i % 4);
+    [[2450, .05, .34], [3980, .034, .24], [5630, .02, .15], [7900, .012, .08]].forEach(([f, g, d]) => { const o = ak.createOscillator(), v = ak.createGain(); o.frequency.value = f * h; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + .003); v.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(v).connect(ak.destination); o.start(t); o.stop(t + d + .02); });
+  } catch (e) { /* ohne Ton */ }
+}
+
+/* ---------- Flug: aus der richtigen Antwort in die Anzeige ---------- */
+const mitte = e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, b: r.width }; };
+const imBild = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 50 && r.top < innerHeight - 70; };
+function quellen(wo) {
+  if (wo) return [wo];
+  const T = document.querySelector('.task') || document, ok = [...T.querySelectorAll('.opt.is-ok .opt-k')].filter(imBild); if (ok.length) return ok;
+  const rest = [...T.querySelectorAll('.is-ok')].filter(e => imBild(e) && !e.querySelector('.is-ok')); if (rest.length) return rest;
+  return [...T.querySelectorAll('.fb-i')].filter(imBild);
+}
+function fliege(n, von, ziel, an) {   // an(k): wird gerufen, wenn die k-te Münze ankommt
+  const Q = quellen(von), z = ziel && imBildOben(ziel) ? ziel : null;
+  if (!Q.length || !z) { for (let k = 1; k <= n; k++) an(k); return; }
+  if (ruhig()) {   // ohne Flug: In der Antwort erscheint ruhig die Münze und bleibt liegen, die Zahl steigt
+    Q.slice(0, n).forEach(q => { q = q.closest('.row.is-ok') || q; const p = mitte(q), e = document.createElement('i'), g = Math.min(34, Math.max(26, p.b > 60 ? 30 : p.b)); e.className = 'gs-m'; e.style.cssText = `position:absolute;left:50%;top:50%;width:${g}px;height:${g}px;margin:${-g / 2}px 0 0 ${-g / 2}px`;
+      if (getComputedStyle(q).position === 'static') q.style.position = 'relative'; if (!q.matches('.opt-k,.fb-i')) { e.style.left = 'auto'; e.style.top = e.style.right = '-11px'; e.style.margin = 0; e.style.width = e.style.height = '26px'; }   // wie ein Siegel auf der Ecke, nie über dem Text
+      if (!/^(svg|g|path|rect|circle|text|input|select)$/i.test(q.tagName)) { q.append(e); e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' }); } });
+    an(n); z.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.6)' }, { filter: 'brightness(1)' }], { duration: 1100, easing: 'ease-in-out' }); kling(); return;
+  }
+  const m = Math.min(n, 8); let da = 0;
+  for (let k = 0; k < m; k++) {
+    const q = Q[k % Q.length], a = mitte(q), e = document.createElement('i'), start = performance.now() + k * 130, D = 900, dreh = 1.5 + (k % 3) * .5, seit = (k % 2 ? 1 : -1) * (10 + k * 4);
+    e.className = 'gs-m gs-flug'; e.style.opacity = 0; document.body.append(e);
+    const schritt = t => {
+      const u = (t - start) / D; if (u < 0) return requestAnimationFrame(schritt);
+      const b = mitte(z), s = u < 1 ? u * u * (3 - 2 * u) : 1;   // die Anzeige darf sich inzwischen bewegen
+      if (u >= 1) { e.remove(); da++; an(da === m ? n : Math.round(da * n / m)); kling(k); z.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); return; }
+      const hoch = Math.sin(Math.PI * Math.min(1, u * 1.15)) * Math.min(70, 24 + Math.abs(a.x - b.x) * .2), x = a.x + (b.x - a.x) * s + Math.sin(Math.PI * u) * seit, y = a.y + (b.y - a.y) * s - hoch * (1 - u);
+      const g = (Math.min(44, Math.max(26, a.b > 60 ? 30 : a.b)) * (1 - s) + b.b * s) / 44 * (1 + .35 * Math.sin(Math.PI * u));
+      e.style.opacity = Math.min(1, u * 9); e.style.transform = `translate(${x}px,${y}px) scale(${g})`; stell(e, Math.round(s * dreh * BILDER)); requestAnimationFrame(schritt);
+    };
+    requestAnimationFrame(schritt);
+  }
+}
+const imBildOben = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
+
+/* ---------- Lernpfade: laufen ohne Änderung an der Seite mit ---------- */
+function lernpfad() {
+  if (typeof S === 'undefined' || typeof COURSE === 'undefined' || typeof save !== 'function' || !S || !S.res) return;
+  if ((typeof TEACHER !== 'undefined' && TEACHER) || (typeof OPEN !== 'undefined' && OPEN)) return;
+  const wer = (() => { try { if (typeof CH !== 'undefined' && CH.name && CH.back) return { n: CH.name, f: String(CH.back).replace(/^←\s*/, '').split(' · ')[0] }; } catch (e) { /* anderes Gerüst */ } const t = document.title.split(' · '); return { n: t[0], f: t[1] || '' }; })();
+  const hat = () => Object.keys(S.res).length > 0;
+  /* gespeicherten Stand zurückholen, wenn diese Seite gerade leer ist */
+  const alt = lies('s.' + SEITE, null);
+  if (!hat() && alt && alt.res && Object.keys(alt.res).length) { const b = alt.view; S = Object.assign(fresh(), alt); S.wdh = null; S.viewWas = b === 'start' ? alt.viewWas || 'step' : b; if (S.viewWas === 'start') S.viewWas = 'step'; if (!/^#st=/.test(location.hash)) { try { showStart(); } catch (e) { /* Seite zeigt sich selbst */ } } }
+  if (location.hash === '#weiter') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* egal */ } if (hat() || S.st || S.sp) { if (S.viewWas === 'sum') showSum(); else { const q = []; COURSE.forEach((c, i) => c.steps.forEach((s, k) => q.push([i, k, s.id]))); const ab = Math.max(0, q.findIndex(x => x[0] === S.st && x[1] === S.sp)), z = [...q.slice(ab), ...q.slice(0, ab)].find(x => !S.res[x[2]]); if (z) showStep(z[0], z[1]); else showSum(); } } }   // zur nächsten offenen Aufgabe
+  const punkte = () => Object.fromEntries(Object.entries(S.res).map(([k, r]) => [k, r && !r.skip ? r.p || 0 : 0]));
+  let vorher = punkte(), zeit = 0;
+  const merken = () => {
+    if (!hat()) { if (lies('s.' + SEITE, null)) { lager().removeItem('gold.s.' + SEITE); const i = lies('i', {}); delete i[SEITE]; schreib('i', i); } return; }   // „Von vorne“ leert auch den gespeicherten Stand, die Münzen bleiben
+    let g = 0, o = 0, w = 0; COURSE.forEach(c => c.steps.forEach(s => { g++; const r = S.res[s.id]; if (!r) o++; else if (s.pts > 0 && r.p < s.pts && !(s.ein && r.skip)) w++; }));
+    schreib('s.' + SEITE, Object.assign({}, S, { names: undefined, name: undefined })); const i = lies('i', {}); i[SEITE] = Object.assign({ z: Date.now(), o, g, w, t: COURSE[S.st] ? COURSE[S.st].title : '' }, wer); schreib('i', i);
+  };
+  const ursprung = save;
+  window.save = function () {
+    ursprung.apply(this, arguments);
+    const nun = punkte(); let neu = 0, schon = false;
+    for (const k in nun) if (nun[k] > (vorher[k] || 0)) { const n = gutschreiben(k, nun[k]); neu += n; if (!n) schon = true; }
+    vorher = nun; if (neu || schon || Date.now() - zeit > 3000 || !hat()) { zeit = Date.now(); merken(); } else clearTimeout(merken.t), merken.t = setTimeout(merken, 400);
+    if (neu) setTimeout(() => zeigen(neu), 30); else if (schon && !lies('e', {}).aus) setTimeout(() => { const l = document.querySelector('.task .fb-p'); if (l) l.append(' · schon im Schatz'); }, 30);
+  };
+  addEventListener('pagehide', () => { if (hat()) merken(); });
+  /* Anzeige oben: statt „P“ eine Münze */
+  const pts = document.getElementById('pts'); let muenze = null;
+  if (pts && !lies('e', {}).aus) { const h = pts.parentNode; [...h.childNodes].forEach(c => { if (c.nodeType === 3) c.remove(); }); muenze = document.createElement('i'); muenze.className = 'gs-m gs-k'; muenze.setAttribute('role', 'img'); muenze.setAttribute('aria-label', 'Goldmünzen'); h.append(muenze); }
+  function zeigen(neu) {
+    const ende = pts ? +pts.textContent || 0 : 0; if (pts && muenze) pts.textContent = Math.max(0, ende - neu);
+    fliege(neu, null, muenze, k => { if (pts) pts.textContent = Math.max(0, ende - neu + k); }); frage(); melde();
+  }
+  function frage() {   // einmal fragen, im Fluss der Seite, verschwindet nie von selbst
+    if (behalten() || !LANG || KURZ.getItem('gold.nein')) return; const fb = document.querySelector('.task .fb:not([hidden])[role=status]') || document.querySelector('.task .fb:not([hidden])'); if (!fb) return;
+    const d = document.createElement('div'); d.className = 'gs-frage'; d.innerHTML = '<p>Münzen und Lernstand behalten?<small>Nur auf deinem eigenen Gerät. Löschen geht jederzeit.</small></p><button type="button">Behalten</button><button type="button">Nein</button>'; fb.after(d);
+    const [ja, nein] = d.querySelectorAll('button'), fertig = t => { d.innerHTML = `<p>${t}</p>`; if (typeof refit === 'function') refit(); };
+    ja.onclick = () => { setzeBehalten(true); merken(); fertig('Alles bleibt jetzt auf diesem Gerät.'); }; nein.onclick = () => { KURZ.setItem('gold.nein', '1'); d.remove(); if (typeof refit === 'function') refit(); }; if (typeof refit === 'function') refit();
+  }
+  const pop = document.querySelector('.npm-pop'); if (pop && !pop.querySelector('[href="schatz.html"]')) { const a = document.createElement('a'); a.href = 'schatz.html'; a.textContent = 'Mein Goldschatz'; pop.prepend(a); }
+}
+
+window.Goldschatz = { KLEIN, zahl, lies, schreib, packen, verbinde, behalten, setzeBehalten, loeschen, kling, stell, BILD, BILDER, RUHE, heute, kannBehalten: !!LANG,
+  gib(id, p = 1, wo, ziel) { const n = gutschreiben(id, p); if (n) fliege(n, wo, ziel || document.querySelector('.gs-ziel'), () => melde()); return n; } };
+lernpfad();
+})();
