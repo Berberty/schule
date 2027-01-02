@@ -653,6 +653,8 @@ html.fit .scene > .sc-panels{flex:0 1 auto;min-height:0}
 .letters .gp.on{background:var(--el-soft)}.letters .gp.is-ok{background:var(--ok-bg)}.letters .gp.is-no{background:var(--no-bg)}
 .ord-pre{font-weight:600;margin-right:.25rem}
 .ordline.col{flex-direction:column;align-items:stretch}
+.ord-sol{width:100%;font-weight:600;color:#f5d27a}
+.ord-mark{display:block;font:600 .8125rem/1.3 var(--f-display);letter-spacing:.06em;color:#f5d27a}
 .ordline.col .chip,.chips.colpool .chip{text-align:left;line-height:1.3}
 .sc-txt{background:#140b55;border:1px solid #3f44a0;border-radius:.625rem;padding:.625rem .875rem;font-size:1rem;line-height:1.5;color:var(--bench-ink)}
 .sc-txt h4{margin:0 0 .25rem;font:700 1.125rem/1.2 var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:#ffc52e}
@@ -1618,14 +1620,17 @@ function hear(ctx, words) { words.forEach(w => sbtn(ctx, '🔊 ' + w, () => say(
 Task.order = o => ctx => {
   const line = el('div', { class: 'ordline' + (o.col ? ' col' : ''), 'aria-label': 'Dein Satz' }), pool = el('div', { class: 'chips' + (o.col ? ' colpool' : '') });
   const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
-  let mix = shuffle(o.words); for (let k = 0; k < 5 && norm(mix.join(' ')) === norm(o.accept[0]); k++) mix = shuffle(o.words);
-  let tries = 0, over = false; const placed = [];
+  /* accept darf auch Nummernfolgen enthalten; ohne accept gilt die Folge in words */
+  const acc = (o.accept || [o.words.map((w, i) => i)]).map(a => Array.isArray(a) ? a.map(i => o.words[i]).join(' ') : a);
+  let mix = shuffle(o.words); for (let k = 0; k < 5 && norm(mix.join(' ')) === norm(acc[0]); k++) mix = shuffle(o.words);
+  let tries = 0, over = false; let sol = false; const placed = [];
   const cap = (w, i) => i === 0 && !o.nocap ? w.charAt(0).toUpperCase() + w.slice(1) : w;
   const check = el('button', { class: 'btn small ghost', type: 'button', text: 'Prüfen', disabled: true });
   const draw = () => {
     line.innerHTML = ''; if (o.pre) line.append(el('span', { class: 'ord-pre', html: o.pre }));
-    if (!placed.length) line.append(el('span', { class: 'ord-ph', text: 'Tippe die Wörter in der richtigen Reihenfolge an.' }));
-    placed.forEach((b, i) => { const c = el('button', { class: 'chip', type: 'button', text: cap(b.dataset.w, i) }); c.addEventListener('click', () => { if (over) return; placed.splice(i, 1); b.hidden = false; draw(); }); line.append(c); });
+    if (sol) line.append(el('span', { class: 'ord-sol', text: acc.length > 1 ? 'Eine mögliche Lösung:' : 'So ist es richtig:' }));
+    if (!placed.length) line.append(el('span', { class: 'ord-ph', text: o.col ? 'Tippe zuerst an, was am Anfang steht.' : 'Tippe die Wörter in der richtigen Reihenfolge an.' }));
+    placed.forEach((b, i) => { const c = el('button', { class: 'chip', type: 'button', text: cap(b.dataset.w, i) }); if (over && o.marks) c.prepend(el('span', { class: 'ord-mark', text: o.marks[o.words.indexOf(b.dataset.w)] })); c.addEventListener('click', () => { if (over) return; placed.splice(i, 1); b.hidden = false; draw(); }); line.append(c); });
     if (placed.length && o.end !== '') line.append(el('span', { class: 'ord-end', text: o.end || '.' }));
     check.disabled = over || placed.length < o.words.length;
   };
@@ -1634,12 +1639,12 @@ Task.order = o => ctx => {
   const setTo = s => { placed.length = 0; const left = [...pool.children]; left.forEach(b => { b.hidden = false; }); let rest = norm(s); while (rest) { const b = left.find(x => !placed.includes(x) && (rest === norm(x.dataset.w) || rest.startsWith(norm(x.dataset.w) + ' '))); if (!b) break; placed.push(b); b.hidden = true; rest = rest.slice(norm(b.dataset.w).length).trim(); } draw(); };
   check.addEventListener('click', () => {
     if (over) return; tries++;
-    const got = norm(placed.map(b => b.dataset.w).join(' ')), hit = o.accept.some(a => norm(a) === got);
+    const got = norm(placed.map(b => b.dataset.w).join(' ')), hit = acc.some(a => norm(a) === got);
     if (hit) { over = true; draw(); lock(); line.classList.add('is-ok'); ctx.finish(scoreTries(ctx.max, tries), T(o.ok), 'ok'); }
-    else if (tries >= 2) { over = true; setTo(o.accept[0]); lock(); ctx.finish(0, T(o.no ? o.no + ' ' : '') + T(o.ok), 'no'); }
-    else { ctx.note('no', T(o.no || 'Die Reihenfolge stimmt noch nicht.') + ' ' + SECOND); ctx.tried(); }
+    else if (tries >= 2) { over = true; sol = true; setTo(acc[0]); lock(); ctx.finish(0, T(o.no ? o.no + ' ' : '') + T(o.ok), 'no'); }
+    else { ctx.note('no', T(o.tip ? o.tip(placed.map(b => o.words.indexOf(b.dataset.w))) : o.no || 'Die Reihenfolge stimmt noch nicht.') + (o.col ? ' Antippen nimmt eine Karte zurück.' : '') + ' ' + SECOND); ctx.tried(); }
   });
-  ctx.onSolve(() => { if (over) return; over = true; setTo(o.accept[0]); lock(); ctx.finish(0, T(o.ok), 'info', SHOWN); });
+  ctx.onSolve(() => { if (over) return; over = true; sol = true; setTo(acc[0]); lock(); ctx.finish(0, T(o.ok), 'info', SHOWN); });
   draw();
   ctx.ui.append(line, pool, check);
 };
@@ -3392,11 +3397,11 @@ function mensch(kleid, haar, o = {}) { return figur(Object.assign({ kleid, haar 
 
 /* ===================== Deutsch 9 · Lernbereich 3: Schreiben ===================== */
 BLOCKS = ['Erörtern', 'Gliedern', 'Kommentieren', 'Deuten', 'Zitieren'];
-const HERO9S = [['Sollte … ? Pro und Contra', 'Erörterung', 'abwägen, dann urteilen', 'b'], ['1 · 1.1 · 1.2 · 2', 'Gliederung', 'der Plan vor dem Text', 'g'], ['Die Geschichte zeigt vermutlich …', 'Deutungshypothese', 'vorläufig und prüfbar', 'y']];
+const HERO9S = [['Sollte … ? Pro und Contra', 'Erörterung', 'abwägen, dann urteilen', 'b'], ['A · B.1 · B.2 · C', 'Gliederung', 'der Plan vor dem Text', 'g'], ['Die Geschichte zeigt vermutlich …', 'Deutungshypothese', 'vorläufig und prüfbar', 'y']];
 function HERO(host) { cycleHero(host, HERO9S, 'Abwägen, ordnen, deuten, belegen.', 'Erörterung, Gliederung und Deutungshypothese'); }
 const ROAD = [
   ['I', 'Erörtern', s => { s.append(sv('line', { class: 'bk w', x1: 50, y1: 70, x2: 150, y2: 50 }), sv('path', { class: 'fill-w', d: 'M100 60l-8 40h16z' })); }],
-  ['II', 'Gliedern', s => { ['1', '1.1', '1.2', '2'].forEach((t, i) => tx(s, 70 + (t.length > 1 ? 20 : 0), 30 + i * 22, t, 'g sm', 'start')); }],
+  ['II', 'Gliedern', s => { ['A', 'B.1', 'B.2', 'C'].forEach((t, i) => tx(s, 70 + (t.length > 1 ? 20 : 0), 30 + i * 22, t, 'g sm', 'start')); }],
   ['III', 'Kommentieren', s => { tx(s, 100, 66, 'Meinung!', 'y big'); }],
   ['IV', 'Deuten', s => { tx(s, 100, 66, 'vermutlich …', 'y'); }],
   ['V', 'Zitieren', s => { tx(s, 100, 66, '„…“ (Z. 5)', 'y'); }]
@@ -3429,11 +3434,13 @@ const COURSE = [
     steps: [
       {
         id: 'b1', pts: 2,
-        q: 'Erörterung „Schuljahr im Ausland?“ – du bist am Ende dafür. Ordne die Gliederung.',
+        q: 'Du bist für ein Schuljahr im Ausland. Ordne deine Erörterung so, dass deine Meinung am Ende am stärksten wirkt.',
         scene: null,
-        ui: Task.order({ col: 1, nocap: 1, end: '', words: ['A Einleitung: immer mehr gehen ins Ausland', 'B.1 Gegenargumente', 'B.2 Argumente dafür', 'C Schluss: eigenes Urteil'],
-          accept: ['A Einleitung: immer mehr gehen ins Ausland B.1 Gegenargumente B.2 Argumente dafür C Schluss: eigenes Urteil'],
-          ok: 'Wer am Ende dafür ist, beginnt mit der Gegenseite und lässt die eigene Seite folgen.' })
+        ui: Task.order({ col: 1, nocap: 1, end: '',
+          words: ['Immer mehr gehen ins Ausland.', 'Dagegen: Man vermisst die Freunde.', 'Dafür: Man lernt die Sprache im Alltag.', 'Mein Urteil: Es lohnt sich trotzdem.'],
+          marks: ['A Einleitung', 'B.1 Gegenseite', 'B.2 eigene Seite', 'C Schluss'],
+          tip: g => g[0] !== 0 ? 'Womit führst du jemanden ins Thema ein, der noch nichts davon weiß?' : g[3] !== 3 ? 'Urteilen kannst du erst, wenn beide Seiten genannt sind.' : 'Möglich, aber dann steht die Gegenseite direkt vor deinem Urteil. Was soll zuletzt im Kopf bleiben?',
+          ok: 'Jeder Teil hat jetzt seinen Platz und seinen Namen: Das ist eine Gliederung.' })
       },
       {
         id: 'b2', pts: 2,
@@ -3450,11 +3457,12 @@ const COURSE = [
     steps: [
       {
         id: 'p1', pts: 2,
-        q: 'Bringe die Teile eines Kommentars in eine sinnvolle Reihenfolge.',
+        q: 'Bringe die Teile eines Kommentars in eine sinnvolle Reihenfolge. Es gibt mehrere.',
         scene: null,
         ui: Task.order({ col: 1, nocap: 1, end: '', words: ['Anlass nennen', 'Position beziehen', 'Argumente entfalten', 'Fazit mit Forderung'],
-          accept: ['Anlass nennen Position beziehen Argumente entfalten Fazit mit Forderung'],
-          ok: 'Der Kommentar bezieht sich auf ein aktuelles Ereignis und endet oft mit einer klaren Forderung.' })
+          accept: [[0, 1, 2, 3], [1, 0, 2, 3], [0, 2, 1, 3]],
+          tip: g => g[3] !== 3 ? 'Fordern kann man erst, wenn alles gesagt ist. Was gehört also ans Ende?' : 'Worum geht es überhaupt? Das muss man wissen, bevor die Argumente kommen.',
+          ok: 'Der Anlass steht vor den Argumenten, die Forderung am Ende. Die eigene Position darf früh kommen oder erst nach den Argumenten.' })
       },
       {
         id: 'p2', pts: 2,
@@ -3492,11 +3500,11 @@ const COURSE = [
     steps: [
       {
         id: 'd1', pts: 2,
-        q: 'Ordne die Angaben einer Buchquelle in die übliche Reihenfolge.',
+        q: 'Findet man das Buch mit dieser Angabe sicher wieder?',
         scene: null,
-        ui: Task.order({ col: 1, nocap: 1, end: '', words: ['Nachname, Vorname:', 'Titel.', 'Ort:', 'Verlag', 'Jahr.'],
-          accept: ['Nachname, Vorname: Titel. Ort: Verlag Jahr.'],
-          ok: 'Zum Beispiel: Muster, Eva: Lesen lernen. Ingolstadt: Beispielverlag 2025. (ausgedacht)' })
+        ui: Task.classify({ cats: ['vollständig', 'da fehlt etwas'],
+          items: [{ t: 'Muster, Eva: Lesen lernen. Ingolstadt: Beispielverlag 2025.', a: 0 }, { t: 'Muster, Eva (2025): Lesen lernen. Beispielverlag.', a: 0 }, { t: 'Muster, Eva: Lesen lernen.', a: 1 }, { t: 'Lesen lernen. Ingolstadt 2025.', a: 1 }],
+          ok: 'Name, Titel, Verlag und Jahr gehören dazu, oft auch der Ort. Die Reihenfolge ist je nach Regel verschieden. Wichtig: Bleib in einer Arbeit bei einer Form. (Buch ausgedacht)' })
       },
       {
         id: 'd2', pts: 2,
