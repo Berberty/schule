@@ -121,6 +121,7 @@ OHNE_LINK = {
     'schluesselloch.html', 'tablette.html', 'durchblick.html',
     'stuhl.html',
     'sage-philemon-baukis.html',
+    'sage-stadtmaus-feldmaus.html',
 }
 
 
