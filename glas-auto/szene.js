@@ -73,7 +73,9 @@ export class Szene {
   vermesse() {
     this.vorn = -9; this.hinten = 9; for (const t of this.TEILE) { const a = [9, 9, 9], b = [-9, -9, -9]; for (const p of t.orte) { const q = biegen(p, t.starr); for (let i = 0; i < 3; i++) { a[i] = min(a[i], q[i]); b[i] = max(b[i], q[i]); } } t.kasten = [a, b]; t.mitte = a.map((v, i) => (v + b[i]) / 2); t.elektro = NUR.elektro.includes(t.g); t.benziner = NUR.benzin.includes(t.g); if (/^an[sh]/.test(t.key)) { this.vorn = max(this.vorn, b[0]); this.hinten = min(this.hinten, a[0]); } if (t.key === 'frontscheibe0') t.punkte = t.orte; t.orte = { length: a[0] < 9 ? 1 : 0 }; }
   }
-  da(t) { return t.orte.length > 0 && !!t.name && !t.fuge && !(this.art === 'benzin' ? t.elektro : t.benziner); }
+  // Nur diese Teile zeigen, null: alle
+  zeigeNur(nrs) { this.nur = nrs && new Set(nrs); for (const t of this.TEILE) this.haut.sichtbar(t.nr, !this.nur || this.nur.has(t.nr)); this.haut.neu(); this.zielK = null; this.schatten = 2; }
+  da(t) { return !(this.nur && !this.nur.has(t.nr)) && t.orte.length > 0 && !!t.name && !t.fuge && !(this.art === 'benzin' ? t.elektro : t.benziner); }
   // Weg eines Teils bei der Öffnung u, e: 0 Laie, 1 Experte. Dieselbe Rechnung wie weg() in form.js
   wegVon(t, u, e = this.ebene) { const q = t.stufe < .5 ? k01(0, .26, u) : t.stufe < 1.5 ? k01(.14, .50, u) : k01(.38, .78, u), z = e * k01(.68, 1, u); return [0, 1, 2].map(i => (e ? t.weg : t.roh)[i] * q + t.einzel[i] * z); }
   umriss(teile, u) { const b = new T.Box3(), v = V(); for (const t of teile) { const w = this.wegVon(t, u); for (const k of t.kasten) b.expandByPoint(v.set(k[0] + w[0], k[1] + w[1] + this.hochVon(u), k[2] + w[2])); } b.min.multiplyScalar(GR); b.max.multiplyScalar(GR); return b.translate(V(0, BODEN, 0)); }
@@ -88,7 +90,7 @@ export class Szene {
     const k = u + '' + this.ebene + this.art + (wahl || ''); if (this.zielK !== k) { this.zielK = k; this.zielB = this.umriss(wahl && !u && this.TEILE.some(t => t.g === wahl) ? this.TEILE.filter(t => t.g === wahl && this.da(t) && !/pedal/.test(t.name)) : alle(), u); if (wahl === 'akku' && !u) this.zielB.max.y = max(this.zielB.max.y, BODEN + .98 * GR); } return this.zielB.clone();
   }
   blick(wahl, seite, dt, sofort) {
-    const box = this.ziel(wahl), m = box.getCenter(V()).add(this.dreh.weg), h = box.getSize(V()).multiplyScalar(.5), a = seite.a * G + this.dreh.a, b = klemm(seite.b * G + this.dreh.b, -.02, 1.45), re = V(cos(a), 0, -sin(a)), ob = V(-sin(a) * sin(b), cos(b), -cos(a) * sin(b)), breit = q => 2 * (abs(q.x) * h.x + abs(q.y) * h.y + abs(q.z) * h.z), tief = abs(sin(a) * h.x) + abs(cos(a) * h.z), rand = this.bild && !this.soll ? 1.04 : this.schau ? 1.28 : wahl ? 1.28 : this.soll > .5 ? .86 : 1.02 + .012 * tief;
+    const box = this.ziel(wahl), m = box.getCenter(V()).add(this.dreh.weg), h = box.getSize(V()).multiplyScalar(.5), a = seite.a * G + this.dreh.a, b = klemm(seite.b * G + this.dreh.b, -.02, 1.45), re = V(cos(a), 0, -sin(a)), ob = V(-sin(a) * sin(b), cos(b), -cos(a) * sin(b)), breit = q => 2 * (abs(q.x) * h.x + abs(q.y) * h.y + abs(q.z) * h.z), tief = abs(sin(a) * h.x) + abs(cos(a) * h.z), rand = this.bild && !this.soll ? 1.04 : this.schau ? 1.28 : wahl ? 1.28 : this.soll > .5 ? this.nur ? 1.12 : .86 : 1.02 + .012 * tief;
     const z = { m, a, b, w: max(wahl ? 1.7 : 0, breit(re)) * rand / this.dreh.z, h: max(wahl ? 1.15 : 0, breit(ob)) * rand / this.dreh.z }, j = this.jetzt; if (!j || sofort) { this.jetzt = z; return; }
     const k = 1 - exp(-dt * 3.2), f = 1 - exp(-dt * 14), dreht = this.zieht; j.m.lerp(z.m, k); j.w += (z.w - j.w) * (dreht ? f : k); j.h += (z.h - j.h) * (dreht ? f : k); j.a += (z.a - j.a) * (dreht ? f : k); j.b += (z.b - j.b) * (dreht ? f : k);
   }
@@ -135,5 +137,7 @@ export class Szene {
   }
   // Teile hervorholen: nrs undurchsichtig, gold davon mit goldenem Rand
   hebe(nrs, gold = nrs) { for (const n of this.gehoben || []) this.haut.kennung(n, 0); this.gehoben = nrs; for (const n of nrs) this.haut.kennung(n, gold.includes(n) ? 2 : 1); this.haut.neu(); { const k = nrs.length === 1 && this.TEILE[nrs[0]].kasten, d = k ? k[0].map((v, i) => k[1][i] - v).sort((a, b) => b - a)[1] : 1; this.haut.u.uStark.value = .1 + .5 * (1 - k01(.06, .5, d)); } this.haut.kern(nrs); this.r.shadowMap.needsUpdate = true; }
+  // Wie viele Bildpunkte ein Meter am Auto in der Bildmitte misst
+  proMeter() { const k = this.k, m = this.jetzt.m, q = V(1, 0, 0).applyQuaternion(k.quaternion).multiplyScalar(GR * .1), a = aufsBild(m.clone(), k, this.w, this.h), b = aufsBild(m.clone().add(q), k, this.w, this.h); return Math.hypot(b.x - a.x, b.y - a.y) * 10; }
   male() { this.r.render(this.s, this.k); }
 }
