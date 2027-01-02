@@ -1089,7 +1089,7 @@ const SCHNITT=(()=>{let lauf=null;
     host.innerHTML='<canvas role="img"></canvas><div class="sb-name" role="status"></div><button type="button" class="schnitt-play" hidden></button>';
     const [cv,nm,b]=host.children;cv.setAttribute('aria-label',o.such?'Suchbild: '+frage:o.alt||'');
     let da=!o.such,f=da?3:0,t=A,an=false,falsch=0,hilfe=0,L=[],vor=0,ring=null,rf=0;
-    const mass=()=>{const w=Math.round((cv.clientWidth||330)*Math.min(2,window.devicePixelRatio||1));if(cv.width===w)return;cv.width=w;cv.height=Math.round(w*220/360);mal()};
+    const mass=()=>{const w=Math.round((cv.clientWidth||330)*Math.min(2,window.devicePixelRatio||1));const h=Math.round(w*220/360);if(cv.width===w&&cv.height===h)return;cv.width=w;cv.height=h;mal()};
     function mal(){FUND=da?k(f,0,0,.9,1):0;const a=da?k(f,0,0,.5,.6,1.5,.6,2.6,0):hilfe?k(hilfe,1,0,2,.5):0;L=malen(cv,id,t,a>.01?kegel(a):0)}
     const knopf=()=>{b.hidden=!da;const ende=t>=E;b.textContent=an?'❚❚':ende?'↻':'▶';b.setAttribute('aria-label',an?'Anhalten':ende?'Noch einmal abspielen':'Abspielen');b.classList.toggle('laeuft',an)};
     const weg=()=>{nm.innerHTML='';if(ring){ring.remove();ring=null}};
