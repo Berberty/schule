@@ -120,6 +120,7 @@ OHNE_LINK = {
     'doppelspalt.html', 'lichtgeschwindigkeit.html', 'funkwellen.html', 'radioaktivitaet.html', 'neutrino.html',
     'schluesselloch.html', 'tablette.html', 'durchblick.html',
     'stuhl.html',
+    'mondlandung.html',
     'sage-androklus-loewe.html',
     'sage-persephone.html',
     'falsche-erinnerungen.html', 'zahlenraetsel.html', 'testeffekt.html',
