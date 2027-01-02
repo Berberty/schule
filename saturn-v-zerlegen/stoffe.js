@@ -11,13 +11,14 @@ const LISTE = {
 };
 const GOLD = new T.Color('#ffc52e');
 export function stoffe(lackbild) {
-  const S = {}; let wabe;
-  for (const [n, [farbe, metalness, roughness, kf, kr, kg, x = {}]] of Object.entries(LISTE)) {
-    const m = new T.MeshStandardMaterial({ color: farbe, metalness, roughness }); if (n === 'haut') m.map = lackbild; if (x.glas) { m.transparent = true; m.opacity = .42; m.envMapIntensity = 1.8; }
+  const S = {}, rollen = new Map(), puls = { value: 0 }; let wabe; const ebenen = [new T.Plane(new T.Vector3(0, 0, -1), 0)], ueber = [new T.Plane(new T.Vector3(0, 1, 0), 0)], unter = [new T.Plane(new T.Vector3(0, -1, 0), 0)];
+  // Jeder Werkstoff in drei Rollen: ganz, als Schnittmodell (Schnittflächen rot wie im Museum) oder als Glas, durch das man die Strömung sieht
+  const mache = (n, rolle = '') => { const [farbe, metalness, roughness, kf, kr, kg, x = {}] = LISTE[n], schnitt = rolle[0] === 's', klar = rolle[0] === 'g';
+    const m = new T.MeshStandardMaterial({ color: farbe, metalness, roughness }); if (n === 'haut') m.map = lackbild; if (x.glas) { m.transparent = true; m.opacity = .42; m.envMapIntensity = 1.8; } if (rolle.endsWith('|')) m.clippingPlanes = ebenen; if (rolle === '^' || rolle === '_') m.clippingPlanes = rolle === '^' ? ueber : unter; if (schnitt) m.side = T.DoubleSide; if (klar) { m.transparent = true; m.depthWrite = false; m.envMapIntensity = 1.5; }
     if (x.wabe) { wabe ||= wabenbild(); m.bumpMap = wabe; m.bumpScale = 3; m.map = wabe; }
-    m.onBeforeCompile = s => {
+    m.onBeforeCompile = s => { s.uniforms.uPuls = puls;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aZeig; varying vec2 vZeig; varying vec3 vRoh;${n === 'haut' ? ' attribute vec2 aHaut;' : ''}`).replace('#include <uv_vertex>', `#include <uv_vertex>\nvZeig = aZeig; vRoh = position;${n === 'haut' ? ' vMapUv = vec2(atan(-position.z, position.x) * .15915494 + aHaut.x, position.y / 110.65 + aHaut.y);' : ''}`);
-      let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vZeig; varying vec3 vRoh;
+      let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vZeig; varying vec3 vRoh; uniform float uPuls;
         float wuerfel(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float korn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(wuerfel(i), wuerfel(i + vec3(1,0,0)), f.x), mix(wuerfel(i + vec3(0,1,0)), wuerfel(i + vec3(1,1,0)), f.x), f.y), mix(mix(wuerfel(i + vec3(0,0,1)), wuerfel(i + vec3(1,0,1)), f.x), mix(wuerfel(i + vec3(0,1,1)), wuerfel(i + vec3(1,1,1)), f.x), f.y), f.z); }`);
       // Die Naht der Lackierung liegt hinter dem Sprung des Winkels: dort die kleinere der beiden Ableitungen nehmen
@@ -29,10 +30,11 @@ export function stoffe(lackbild) {
       if (x.knitter) f = f.replace('#include <common>', `#include <common>
         vec3 streu(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
         vec3 facette(vec3 x){ vec3 i = floor(x), f = fract(x), n = vec3(0.); float d = 9.; for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) for (int c = -1; c < 2; c++) { vec3 g = vec3(a, b, c), h = streu(i + g + 200.), q = g + h - f; float e = dot(q, q); if (e < d) { d = e; n = h; } } return n - .5; }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + .62 * facette(vRoh * 11.) + .3 * facette(vRoh * 27.));');
-      f = f.replace('#include <opaque_fragment>', `float rand = pow(max(0., 1. - abs(dot(normalize(normal), normalize(vViewPosition)))), 2.5); outgoingLight = mix(outgoingLight, outgoingLight * .16 + vec3(.05, .075, .13) * (.35 + rand), vZeig.y); outgoingLight += vec3(${GOLD.r.toFixed(3)}, ${GOLD.g.toFixed(3)}, ${GOLD.b.toFixed(3)}) * (rand * .9 + .07) * vZeig.x;\n#include <opaque_fragment>`);
+      f = f.replace('#include <opaque_fragment>', `float rand = pow(max(0., 1. - abs(dot(normalize(normal), normalize(vViewPosition)))), 2.5); outgoingLight = mix(outgoingLight, outgoingLight * .16 + vec3(.05, .075, .13) * (.35 + rand), vZeig.y); outgoingLight += vec3(${GOLD.r.toFixed(3)}, ${GOLD.g.toFixed(3)}, ${GOLD.b.toFixed(3)}) * (rand * .9 + .07) * min(1., vZeig.x); outgoingLight = mix(outgoingLight, vec3(1., .56, .05) * (.1 + 1.5 * dot(outgoingLight, vec3(.3, .5, .2)) + .5 * rand), clamp(vZeig.x - 1., 0., 1.) * uPuls);${schnitt ? ' if (!gl_FrontFacing) outgoingLight = mix(vec3(.5, .085, .06), vec3(1., .5, .04), clamp(vZeig.x - 1., 0., 1.) * (.45 + .55 * uPuls)) * (1. - .75 * vZeig.y) * (.85 + .15 * kn);' : ''}${klar ? ' diffuseColor.a = clamp(.1 + .75 * rand + .25 * vZeig.x * rand + .6 * dot(totalSpecular, vec3(.33)), 0., .92) * (1. - .5 * vZeig.y);' : ''}\n#include <opaque_fragment>`);
       s.fragmentShader = f;
-    }; m.customProgramCacheKey = () => n === 'haut' ? 'haut' : [kf, kr, kg, x.knitter, x.wabe].join(); S[n] = m;
-  } return S;
+    }; m.customProgramCacheKey = () => (n === 'haut' ? 'haut' : [kf, kr, kg, x.knitter, x.wabe].join()) + rolle; return m;
+  }; for (const n in LISTE) S[n] = mache(n);
+  Object.defineProperty(S, 'rolle', { value: (n, r) => { if (!r) return S[n]; const k = n + r; if (!rollen.has(k)) rollen.set(k, mache(n, r)); return rollen.get(k); } }); Object.defineProperty(S, 'ebenen', { value: ebenen }); Object.defineProperty(S, 'puls', { value: puls }); Object.defineProperty(S, 'hoehe', { value: y => { ueber[0].constant = -y; unter[0].constant = y; } }); return S;
 }
 // Sechseckige Zellen, kachelbar. Eine Kachel ist 40 mal 69 Millimeter groß
 function wabenbild() {

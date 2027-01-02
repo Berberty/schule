@@ -5,6 +5,9 @@ const { sin, cos, tan, min, max, abs, sqrt, PI, hypot, atan2, ceil, round, sign 
 export const TAU = 2 * PI, Z = .0254, FUSS = .3048, LB = .45359;                                  // Zoll, Fuß, Pfund
 export const v = (x, y, z) => new T.Vector3(x, y, z), mix = (a, b, k) => a + (b - a) * k;
 
+// Rohre merken sich ihre Mittellinie (userData.achse), auch nach dem Verschieben und Vereinen. So kann später etwas hindurchfließen (aktion.js)
+const SCHIEB = T.BufferGeometry.prototype.applyMatrix4; T.BufferGeometry.prototype.applyMatrix4 = function (m) { const a = this.userData.achse; if (a) { const s = m.getMaxScaleOnAxis(); this.userData = { achse: a.map(w => ({ ...w, P: w.P.map(p => p.clone().applyMatrix4(m)), r: w.r.map(r => r * s) })) }; } return SCHIEB.call(this, m); };
+
 class Netz {
   constructor() { this.p = []; this.n = []; this.u = []; this.i = []; }
   punkt(x, y, z, a, b, c, s = 0, t = 0) { this.p.push(x, y, z); this.n.push(a, b, c); this.u.push(s, t); return this.p.length / 3 - 1; }
@@ -60,7 +63,7 @@ export function rohr(punkte, r, o = {}) {
   const P = punkte.map(q => q.isVector3 ? q : v(...q)), kurve = o.gerade ? P.reduce((c, p, i) => { if (i) c.add(new T.LineCurve3(P[i - 1], p)); return c; }, new T.CurvePath()) : new T.CatmullRomCurve3(P, !!o.zu, 'centripetal'), n = o.n || 12, m = o.m || max(2, (P.length - 1) * (P.length > 2 ? 7 : 1)), R = typeof r === 'function' ? r : () => r, e = new Netz(), F = kurve.computeFrenetFrames(m, !!o.zu), sp = []; let L = 0;
   for (let i = 0; i <= m; i++) { const t = i / m, p = kurve.getPointAt(t), a = F.normals[i], b = F.binormals[i], q = R(t), dr = (R(min(1, t + .5 / m)) - R(max(0, t - .5 / m))) / (kurve.getLength() / m || 1), c = F.tangents[i]; if (i) L += p.distanceTo(sp[i - 1].p); const z = []; for (let j = 0; j <= n; j++) { const w = j / n * TAU, x = cos(w), y = sin(w), d = v(a.x * x + b.x * y, a.y * x + b.y * y, a.z * x + b.z * y), l = d.clone().addScaledVector(c, -dr).normalize(); z.push(e.punkt(p.x + d.x * q, p.y + d.y * q, p.z + d.z * q, l.x, l.y, l.z, w * q, L)); } sp.push({ p, c, z, q }); if (i) for (let j = 0; j < n; j++) e.vier(sp[i - 1].z[j], sp[i - 1].z[j + 1], z[j + 1], z[j]); }
   if (!o.zu) for (const [k, s] of [[sp[0], -1], [sp[m], 1]]) { const c = e.punkt(k.p.x, k.p.y, k.p.z, k.c.x * s, k.c.y * s, k.c.z * s), q = k.z.map(j => e.punkt(e.p[j * 3], e.p[j * 3 + 1], e.p[j * 3 + 2], k.c.x * s, k.c.y * s, k.c.z * s)); for (let j = 0; j < n; j++) s > 0 ? e.drei(c, q[j], q[j + 1]) : e.drei(c, q[j + 1], q[j]); }
-  const g = e.fertig(), teile = [g]; if (o.flansch) for (const k of [sp[0], sp[m]]) teile.push(quer(ring(0, o.flansch[0], -o.flansch[1] / 2, o.flansch[1] / 2, max(16, n), o.flansch[1] * .15), k.p, k.c)); for (const t of o.bund || []) { const i = round(t * m); teile.push(quer(ring(0, (o.flansch || [R(t) * 1.3])[0], -(o.flansch || [0, R(t) * .3])[1] / 2, (o.flansch || [0, R(t) * .3])[1] / 2, max(16, n)), sp[i].p, sp[i].c)); } return teile.length > 1 ? eins(...teile) : g;
+  const g = e.fertig(), teile = [g]; if (m > 1) g.userData.achse = [{ P: sp.map(k => k.p.clone()), r: sp.map(k => k.q), zu: !!o.zu }]; if (o.flansch) for (const k of [sp[0], sp[m]]) teile.push(quer(ring(0, o.flansch[0], -o.flansch[1] / 2, o.flansch[1] / 2, max(16, n), o.flansch[1] * .15), k.p, k.c)); for (const t of o.bund || []) { const i = round(t * m); teile.push(quer(ring(0, (o.flansch || [R(t) * 1.3])[0], -(o.flansch || [0, R(t) * .3])[1] / 2, (o.flansch || [0, R(t) * .3])[1] / 2, max(16, n)), sp[i].p, sp[i].c)); } return teile.length > 1 ? eins(...teile) : g;
 }
 // Form, die längs y gebaut ist, an einen Punkt setzen und in eine Richtung drehen
 export const quer = (g, p, d) => g.applyMatrix4(new T.Matrix4().compose(p.isVector3 ? p : v(...p), new T.Quaternion().setFromUnitVectors(v(0, 1, 0), (d.isVector3 ? d.clone() : v(...d)).normalize()), v(1, 1, 1)));
@@ -72,7 +75,7 @@ export const wdh = (g, lagen) => eins(...lagen.map(l => g.clone().applyMatrix4(l
 export function eins(...G) {
   G = G.flat(9).filter(Boolean); if (G.length === 1) return G[0]; let n = 0, k = 0; for (const g of G) { n += g.attributes.position.count; k += g.index.count; } const p = new Float32Array(n * 3), q = new Float32Array(n * 3), u = new Float32Array(n * 2), i = n > 65535 ? new Uint32Array(k) : new Uint16Array(k); let a = 0, b = 0;
   for (const g of G) { p.set(g.attributes.position.array, a * 3); q.set(g.attributes.normal.array, a * 3); u.set(g.attributes.uv.array, a * 2); const x = g.index.array; for (let j = 0; j < x.length; j++) i[b + j] = x[j] + a; a += g.attributes.position.count; b += x.length; }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(q, 3)); g.setAttribute('uv', new T.BufferAttribute(u, 2)); g.setIndex(new T.BufferAttribute(i, 1)); return g;
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(q, 3)); g.setAttribute('uv', new T.BufferAttribute(u, 2)); g.setIndex(new T.BufferAttribute(i, 1)); const w = G.flatMap(g => g.userData.achse || []); if (w.length) g.userData.achse = w; return g;
 }
 // Lagen: n-mal um die Hochachse, oder einzelne Orte [x, y, z, Drehung um y, um x, um z]
 export const um = (n, a0 = 0, r = 0, y = 0, nur) => (nur || Array.from({ length: n }, (_, i) => i)).map(i => new T.Matrix4().makeRotationY(a0 + i / n * TAU).multiply(new T.Matrix4().makeTranslation(r, y, 0)));
