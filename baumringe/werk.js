@@ -1,9 +1,9 @@
 // Baumringe und andere Uhren: Baumscheibe, Balken vergleichen, Kette durch die Jahrtausende, C14, Überblick. Zeichner und Formen kommen unverändert aus dem Kernkraftwerk. Eigener Entwurf.
 import * as T from '../saturn-v/lib/three.module.min.js';
-import { V, klemm, tex, saee, zufall, kasten, platte, std, leucht, Kugeln, farbe } from './formen.js';
+import { V, klemm, glas, tex, saee, zufall, kasten, platte, std, leucht, Kugeln, farbe } from './formen.js';
 import { weich } from './kerne.js';
 import { Szene } from './szene.js';
-import { EICHE, BALKEN, VON, BIS, WAHR, LAENGE, rest, UHREN, taugt } from './rechnung.js';
+import { EICHE, BALKEN, VON, BIS, WAHR, LAENGE, rest, UHREN, taugt, DOSIS, hell } from './rechnung.js';
 const { sin, cos, min, max, abs, PI, floor, log10, hypot, atan2 } = Math, D2 = T.DoubleSide;
 const TROCKEN = 24, NASS = 31, N = 42;                                          // besondere Ringe der Scheibe
 saee(77); const DICK = Array.from({ length: N }, (_, i) => i >= TROCKEN && i < TROCKEN + 3 ? .28 : i >= NASS && i < NASS + 3 ? 1.5 : .55 + zufall() * .75), SUM = DICK.reduce((a, b) => a + b, 0), RAND = []; { let r = .05; for (const d of DICK) RAND.push(r += d / SUM * .87); }
@@ -17,7 +17,7 @@ function brett(br, hell) {                                                      
 
 export class Werk extends Szene {
   constructor(cv) {
-    super(cv); Object.assign(this.B, { stamm: { m: V(0, .05, 0), b: 5.6, h: 5.6, a: -.25, n: .12, u: .25 }, ring: { m: V(1.28, .42, .3), b: 1.9, h: 1.7, a: 0, n: .02, u: .1 }, passen: { m: V(0, .05, 0), b: 7.5, h: 4.4, a: 0, n: .12, u: .1 }, kette: { m: V(.1, -.1, 0), b: 8.4, h: 6.2, a: -.1, n: .2, u: .25 }, zerfall: { m: V(0, .1, 0), b: 7.6, h: 5, a: -.1, n: .14, u: .2 }, uhren: { m: V(0, .25, 0), b: 7.9, h: 5.6, a: 0, n: .05, u: .1 } }); this.setzeStufe('stamm'); this.blick = { ...this.B.stamm };
+    super(cv); Object.assign(this.B, { stamm: { m: V(0, .05, 0), b: 5.6, h: 5.6, a: -.25, n: .12, u: .25 }, ring: { m: V(1.28, .42, .3), b: 1.9, h: 1.7, a: 0, n: .02, u: .1 }, passen: { m: V(0, .05, 0), b: 7.5, h: 4.4, a: 0, n: .12, u: .1 }, kette: { m: V(.1, -.1, 0), b: 8.4, h: 6.2, a: -.1, n: .2, u: .25 }, zerfall: { m: V(0, .1, 0), b: 7.6, h: 5, a: -.1, n: .14, u: .2 }, sand: { m: V(0, .1, 0), b: 6.6, h: 5.4, a: -.12, n: .14, u: .2 }, leucht: { m: V(0, .05, 0), b: 7, h: 5, a: 0, n: .1, u: .12 }, uhren: { m: V(0, .25, 0), b: 7.9, h: 5.6, a: 0, n: .05, u: .1 } }); this.setzeStufe('stamm'); this.blick = { ...this.B.stamm };
   }
   baue_werk() {}
   nah(n) { const z = { stamm: V(1.3, .4, .3), passen: V(0, 0, 0), kette: V(-2.6, -1.9, 0) }[n], b = this.B[n]; return { ...b, m: z || b.m, b: b.b * .24, h: b.h * .24 }; }
@@ -51,6 +51,35 @@ export class Werk extends Szene {
     this.zB = [['#35d6bd', 10, 0], ['#e0a35a', 11.5, .5]].map(([f, l, z]) => { const e = m(new T.BoxGeometry(1, .26, .3).translate(-.5, 0, 0), std({ color: f, roughness: .4, emissive: f, emissiveIntensity: .3 }), 3.3, -1.35 - z, .9, o); e.l = l * .55; return e; }); this.boden(o, -2.3); }
   zerfallStellen() { const u = this.uk, t = this.zeit, K = this.zK, C = farbe('#35d6bd'), W = this.wf ||= new T.Color(1.6, 2.2, 2); K.start(); this.zp.forEach((a, i) => { const alter = i * 5730 * weich(.03, .95, u), R = rest(alter); for (const [j, p] of a.entries()) { const nah = R - p.q; if (nah > 0) K.k(this.zX[i] + p.x, .125 + p.y, .69, .042 * (1 + .12 * sin(t * 2 + j)), C); else if (nah > -.02 && u < .95) K.k(this.zX[i] + p.x, .125 + p.y, .72, .075, W); } }); K.ende(); this.zB.forEach((e, i) => { const k = weich(1.05 + i * .35, 1.5 + i * .35, u); e.visible = k > .01; e.scale.x = max(.01, e.l * k); }); }
   orte_zerfall(q) { const u = this.uk, k = ['frisch', '5730 Jahre', '11 460', '17 190']; if (u < .02) return { 'C14 in frischem Holz': q([2.7, .6, .7], [-60, -70]) }; const r = {}; if (u > .97 && u < 1.03) k.forEach((n, i) => { r[n] = q([this.zX[i], -.5, .7], [0, 50]); }); if (u > 1.97) { r['C14 sagt: 10 000 Jahre'] = q([1.2, -1.24, 1.05], [-20, -36]); r['gezählte Ringe: rund 11 500'] = q([.8, -1.95, 1.05], [0, 40]); } return r; }
+
+  // ---------- Leuchtuhr: ein Sandkorn mit Fallen, erst in der Sonne, dann im Boden ----------
+  korn(o, r, n) {                                                               // kantiges, durchsichtiges Quarzkorn
+    const g = new T.IcosahedronGeometry(r, 2), p = g.attributes.position, v = V(0, 0, 0), E = Array.from({ length: n }, () => V(zufall() - .5, zufall() - .5, zufall() - .5).normalize().multiplyScalar(r * (.8 + .12 * zufall())));
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const e of E) { const l = e.length(), d = v.dot(e) / l - l; if (d > 0) v.addScaledVector(e, -d / l); } p.setXYZ(i, v.x, v.y * .92, v.z); } g.computeVertexNormals(); const e = this.still(this.m(g, Object.assign(glas(.13, '#dcebff'), { flatShading: true, side: T.FrontSide }), 0, 0, 0, o)); e.renderOrder = 5; return e;
+  }
+  baue_sand(o) {
+    const { m } = this; saee(83); this.korn(o, 1.6, 26); this.aF = []; for (let i = 0; i < 900 && this.aF.length < 24; i++) { const p = V(zufall() - .5, zufall() - .5, zufall() - .5).multiplyScalar(2.5); if (p.length() < 1.14 && this.aF.every(q => hypot(q.p.x - p.x, q.p.y - p.y) > .35)) this.aF.push({ p, q: 0 }); } this.aF.forEach((f, i) => { f.q = .1 + .84 * ((i * 13) % this.aF.length) / this.aF.length; });
+    const napf = new T.SphereGeometry(.15, 20, 10, 0, 2 * PI, PI / 2, PI / 2), nm = std({ color: '#8fa9cc', roughness: .35, metalness: .3, side: D2, emissive: '#35507c', emissiveIntensity: .5 }); for (const f of this.aF) this.still(m(napf, nm, f.p.x, f.p.y, f.p.z, o));
+    this.aK = new Kugeln(o, 160, { hell: true, fein: 12 }); const P = this.aP = []; for (let i = 0; i < 6000 && P.length < 210; i++) { const x = (zufall() - .5) * 7.4, y = (zufall() - .5) * 4.5, z = -1.9 + zufall() * 2, r = .2 + zufall() * .2; if (hypot(x, y / .95, z) < 1.68 + r || P.some(q => hypot(q.x - x, q.y - y, q.z - z) < (q.r + r) * .86)) continue; P.push({ x, y, z, r, a: zufall() * 6, b: zufall() * 6 }); } P.sort((a, b) => a.y - b.y);
+    this.aS = this.viele(new T.IcosahedronGeometry(1, 1), std({ roughness: .75, flatShading: true }), P.length, o); P.forEach((_, i) => this.aS.setColorAt(i, farbe(['#a98a5e', '#8c6d48', '#c2a272', '#6f5840', '#94805f'][i % 5]))); this.aL = this.schein(o, new T.Color(5, 3.9, 1.9), 1.9, 2.3, -.6, 3.4, 1); this.aO = P.reduce((a, b) => (b.y - abs(b.x - .9) * 2 + b.z > a.y - abs(a.x - .9) * 2 + a.z ? b : a)); this.aN = P.filter(q => hypot(q.x, q.y) < 2.7 && q.z > -.9); this.boden(o, -2.6);
+  }
+  sandStellen() {
+    const u = this.uk, t = this.zeit, zu = weich(0, .22, u), M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), A = V(0, 0, 0), B = V(1, 1, 1); this.aP.forEach((p, i) => { const k = weich(i / this.aP.length * .14, i / this.aP.length * .14 + .07, u); this.aS.setMatrixAt(i, M.compose(A.set(p.x, p.y + 6 * (1 - k), p.z), Q.setFromEuler(E.set(p.a, p.b, 0)), B.setScalar(k > .001 ? p.r : 0))); }); this.aS.instanceMatrix.needsUpdate = true; this.aL.material.opacity = 1 - zu;
+    const K = this.aK, G = farbe('#ffd23a'), W = this.wr ||= new T.Color(2.4, .7, .45), v = klemm((u - .24) / .74); K.start(); for (const f of this.aF) { const d = v - f.q; if (d > 0) K.k(f.p.x, f.p.y + .03, f.p.z + .03, .105 * (1 + .9 * max(0, 1 - d * 22)), G); }
+    if (u > .24) for (let i = 0; i < 9; i++) { const w = t * .55 + i * .37, n = floor(w), s = w - n, a = this.aN[(n * 7 + i * 11) % this.aN.length], b = this.aF[(n * 5 + i * 3) % this.aF.length].p; for (let j = 0; j < 7; j++) { const h = s * 1.5 - j * .035; if (h > 0 && h < 1) K.k(a.x + (b.x - a.x) * h, a.y + (b.y - a.y) * h, a.z + .3 + (b.z - a.z - .3) * h, .034 * (1 - j / 8), W); } } K.ende();
+  }
+  orte_sand(q) { const u = this.uk, f = this.aF.reduce((a, b) => (b.p.x - b.p.y > a.p.x - a.p.y ? b : a)).p, l = this.aF.reduce((a, b) => (b.p.x + b.p.y < a.p.x + a.p.y ? b : a)).p; return u < .02 ? { Sonnenlicht: q([1.9, 2.1, -.6], [-90, 0]), 'ein Sandkorn, riesig vergrößert': q([-1.1, 1, .4], [-20, -60]), 'leere Falle': q([f.x, f.y, f.z], [50, 80]) } : u > .97 ? { 'gefangenes Elektron': q([l.x, l.y, l.z], [-30, 90]), 'Strahlung aus dem Boden': q([this.aO.x, this.aO.y, this.aO.z + this.aO.r], [10, -90]) } : {}; }
+
+  // ---------- im Labor: Fund und Vergleichskorn gleich hell machen ----------
+  baue_leucht(o) {
+    const { m, st } = this; saee(97); this.lK = [-1, 1].map(s => {
+      const g = new T.Group(); g.position.x = s * 1.25; o.add(g); m(platte(1.7, 1.5, .22, .1, .03), st.graphit, 0, -1.75, 0, g); m(new T.CylinderGeometry(.5, .56, .2, 40), st.stahl, 0, -1.43, 0, g); const kg = new T.Group(); kg.position.y = -.72; g.add(kg); const e = this.korn(kg, .68, 22); e.rotation.y = s; const kern = this.schein(kg, new T.Color(1, 1, 1), 0, 0, .1, 1.7, 1), hof = this.schein(kg, new T.Color(.7, .9, 2), 0, 0, .3, 3, 0);
+      m(new T.CylinderGeometry(.2, .26, .5, 32), st.schwarz, 0, 1.75, 0, g); this.still(m(new T.CylinderGeometry(.13, .13, .04, 24), leucht('#4dff88', 2.5), 0, 1.49, 0, g)); const st_ = this.still(m(new T.CylinderGeometry(.1, .42, 1.6, 32, 1, true), new T.MeshBasicMaterial({ color: '#1fae58', transparent: true, opacity: .2, blending: T.AdditiveBlending, depthWrite: false, side: D2 }), 0, .68, 0, g)); st_.renderOrder = 6;
+      const x = s * 1.5, r = this.still(m(new T.CylinderGeometry(.19, .19, 3, 32, 1, true), glas(.16), x, .03, 0, g)); r.renderOrder = 7; for (const y of [-1.5, 1.56]) m(new T.CylinderGeometry(.24, .24, .1, 32), st.stahl, x, y, 0, g); const f = this.still(m(new T.CylinderGeometry(.14, .14, 1, 28).translate(0, .5, 0), leucht('#86a8ff', 1.5), x, -1.45, 0, g)); return { kern, hof, f }; });
+    this.lR = this.still(m(kasten(5.9, .014, .014), leucht('#6ee7a8', 1.8), 0, 0, .25, o)); this.boden(o, -1.78);
+  }
+  leuchtStellen(Z, dt) { const t = this.zeit; this.lg = (this.lg ?? Z.g) + (Z.g - (this.lg ?? Z.g)) * min(1, (dt || 0) * 9); this.lK.forEach((k, i) => { const h = hell(i ? this.lg : DOSIS), z = h * (1 + .012 * sin(t * 9 + i * 2)); k.kern.material.color.setRGB(.55 * h * 2, .8 * h * 2, 2.1 * h * 2); k.hof.material.opacity = min(1, h * 1.25); k.hof.scale.setScalar(1.6 + 2 * h); k.f.scale.y = max(.004, 2.9 * z); }); this.lR.visible = !!Z.fest; this.lR.position.y = -1.45 + 2.9 * hell(DOSIS); }
+  orte_leucht(q) { return { Fund: q([-1.25, -1.55, .76], [0, 40]), Vergleichskorn: q([1.25, -1.55, .76], [0, 40]), 'grünes Licht': q([-1.1, 1.6, .2], [84, -26]), 'so hell leuchtet es': q([2.75, .2, .2], [-10, -50]) }; }
 
   // ---------- welche Uhr für welches Alter ----------
   ux(t) { return -3.5 + 7 * (log10(t) - 2) / 7.75; }
