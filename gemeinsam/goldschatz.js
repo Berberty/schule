@@ -31,7 +31,11 @@ function setzeBehalten(an) {
   if (an) LANG.setItem('gold.an', '1'); else alle(LANG).forEach(k => LANG.removeItem(k));
   verbinde(p); schreib('e', e); schreib('g', g); melde();
 }
-function loeschen() { [LANG, KURZ].forEach(s => s && alle(s).forEach(k => s.removeItem(k))); try { sessionStorage.clear(); } catch (e) { /* gesperrt */ } melde(); }
+/* „Alles löschen“ meint alles, was goldrichtig-lernen.de auf diesem Gerät abgelegt hat: Münzen, Lernstand, gelesene Sagen, Einstellungen und die für unterwegs geladenen Seiten (app.html) */
+async function loeschen() {
+  [LANG, KURZ].forEach(s => s && s !== ohne && s.clear()); notfall.clear(); melde();
+  try { for (const k of await caches.keys()) await caches.delete(k); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) { /* kann der Browser nicht */ }
+}
 const melde = () => dispatchEvent(new Event('goldschatz'));
 const zahl = () => Object.values(lies('m', {})).reduce((n, A) => n + Object.values(A).reduce((k, v) => k + (v[0] || 0), 0), 0);
 
@@ -128,7 +132,9 @@ function lernpfad() {
     vorher = nun; if (neu || schon || Date.now() - zeit > 3000 || !hat()) { zeit = Date.now(); merken(); } else clearTimeout(merken.t), merken.t = setTimeout(merken, 400);
     if (neu) setTimeout(() => zeigen(neu), 30); else if (schon && !lies('e', {}).aus) setTimeout(() => { const l = document.querySelector('.task .fb-p'); if (l) l.append(' · schon im Schatz'); }, 30);
   };
-  addEventListener('pagehide', () => { if (hat()) merken(); });
+  let fort = false; const leeren = () => { fort = true; try { sessionStorage.clear(); } catch (e) { /* gesperrt */ } location.reload(); };   // anderswo „Alles löschen“ getippt: auch diese offene Seite fängt leer an
+  addEventListener('pagehide', () => { if (hat() && !fort) merken(); });
+  addEventListener('storage', e => { if (e.key === null) leeren(); }); addEventListener('pageshow', e => { if (e.persisted && hat() && !lies('s.' + SEITE, null)) leeren(); });
   /* Anzeige oben: statt „P“ eine Münze */
   const pts = document.getElementById('pts'); let muenze = null;
   if (pts && !lies('e', {}).aus) { const h = pts.parentNode; [...h.childNodes].forEach(c => { if (c.nodeType === 3) c.remove(); }); muenze = document.createElement('i'); muenze.className = 'gs-m gs-k'; muenze.setAttribute('role', 'img'); muenze.setAttribute('aria-label', 'Goldmünzen'); h.append(muenze); }
@@ -138,7 +144,7 @@ function lernpfad() {
   }
   function frage() {   // einmal fragen, im Fluss der Seite, verschwindet nie von selbst
     if (behalten() || !LANG || KURZ.getItem('gold.nein')) return; const fb = document.querySelector('.task .fb:not([hidden])[role=status]') || document.querySelector('.task .fb:not([hidden])'); if (!fb) return;
-    const d = document.createElement('div'); d.className = 'gs-frage'; d.innerHTML = '<p>Münzen und Lernstand behalten?<small>Nur auf deinem eigenen Gerät. Löschen geht jederzeit.</small></p><button type="button">Behalten</button><button type="button">Nein</button>'; fb.after(d);
+    const d = document.createElement('div'); d.className = 'gs-frage'; d.innerHTML = '<p>Münzen und Lernstand behalten?<small>Nur auf deinem eigenen Gerät. Löschen geht jederzeit unter „Mein Goldschatz“.</small></p><button type="button">Behalten</button><button type="button">Nein</button>'; fb.after(d);
     const [ja, nein] = d.querySelectorAll('button'), fertig = t => { d.innerHTML = `<p>${t}</p>`; if (typeof refit === 'function') refit(); };
     ja.onclick = () => { setzeBehalten(true); merken(); fertig('Alles bleibt jetzt auf diesem Gerät.'); }; nein.onclick = () => { KURZ.setItem('gold.nein', '1'); d.remove(); if (typeof refit === 'function') refit(); }; if (typeof refit === 'function') refit();
   }
