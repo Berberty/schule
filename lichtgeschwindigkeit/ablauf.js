@@ -9,13 +9,15 @@ const { min, max, abs, hypot, exp, round } = Math, $ = i => document.getElementB
 export const NB = '\u00a0', komma = (x, n) => x.toFixed(n).replace('.', ','), ton = new Ton(), Z = { st: 0, v: 0, p: 0, t: 0, fertig: false }, F = { x: 0, y: 0, w: 1, h: 1 };
 export function starte({ szene, schritte, schluss, erfinder, belege, orte, vorab, zieh }) {
   const FREI = schritte.findIndex(q => q.freiTeil), LETZT = FREI - 1, s = () => schritte[Z.st], phase = () => !s().ab || Z.p >= s().ab, laeuft = () => !!s().dauer && phase() && (s().ab ? Z.p > 0 : true), durch = () => laeuft() && Z.t >= s().dauer;
-  let S, frei = null, uhr = 0, plan = [], bereit = true, seit = 0, satzJetzt = '', knopfJetzt = '', blende = 0, blendeZu = 0, dann = null, amEnde = false;
+  let S, frei = null, uhr = 0, plan = [], bereit = true, seit = 0, satzJetzt = '', schlange = [], frisch = true, knopfJetzt = '', blende = 0, blendeZu = 0, dann = null, amEnde = false;
   const mitRegler = () => !!s().regler && phase();
   const satz = t => { if (t !== satzJetzt) { satzJetzt = t; $('satz').innerHTML = `<p>${t}</p>`; } }, setze = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  // Norbert, 02.01.2027: „Der vorherige Text verschwindet zu schnell“, „Der knopf zum WEITER kommt manchmal etwas spät“. Ein Text, den die Zeit ablöst, wartet darum in der Schlange: Der alte bleibt stehen, bis man „Weiter“ tippt. Nach Tipp oder am Regler wechselt er sofort.
+  const text = () => { const t = s().text(); if (frisch || mitRegler() || !satzJetzt || satzJetzt.length < 10) { frisch = false; schlange = []; satz(t); } else if (t !== (schlange.at(-1) ?? satzJetzt)) schlange.push(t); }, knopf = () => schlange.length ? 'Weiter' : s().knopf() || '';
   // ---------- Anzeige ----------
   function zeige() {
-    const q = s(), k = bereit && q.knopf(); knopfJetzt = k || ''; document.body.classList.toggle('idle', Z.st === 0); document.body.classList.toggle('ruhig', !!q.regler || !!q.lauf || !!q.ruhig); $('zurueck').hidden = Z.st === 0; $('eins').style.visibility = k ? 'visible' : 'hidden'; if (k) setze($('eins'), k);
-    satz(q.text()); wer((typeof q.wer === 'function' ? q.wer() : q.wer) || ''); $('regler').hidden = !mitRegler(); $('werte').hidden = !q.werte; $('lauf').hidden = !q.lauf || !laeuft(); const a = $('art'); a.hidden = !q.art; if (q.art) { if (a.dataset.st !== '' + Z.st) { a.dataset.st = Z.st; a.style.gridTemplateColumns = `repeat(${q.art.namen.length},1fr)`; a.innerHTML = q.art.namen.map(n => `<button>${n}</button>`).join(''); [...a.children].forEach((b, i) => b.onclick = () => { ton.start(); s().art.waehle(i); zeige(); }); } [...a.children].forEach((b, i) => b.setAttribute('aria-pressed', i === q.art.wahl())); }
+    const q = s(); text(); const k = bereit && knopf(); knopfJetzt = k || ''; document.body.classList.toggle('idle', Z.st === 0); document.body.classList.toggle('ruhig', !!q.regler || !!q.lauf || !!q.ruhig); $('zurueck').hidden = Z.st === 0; $('eins').style.visibility = k ? 'visible' : 'hidden'; if (k) setze($('eins'), k);
+    wer((typeof q.wer === 'function' ? q.wer() : q.wer) || ''); $('regler').hidden = !mitRegler(); $('werte').hidden = !q.werte; $('lauf').hidden = !q.lauf || !laeuft(); const a = $('art'); a.hidden = !q.art; if (q.art) { if (a.dataset.st !== '' + Z.st) { a.dataset.st = Z.st; a.style.gridTemplateColumns = `repeat(${q.art.namen.length},1fr)`; a.innerHTML = q.art.namen.map(n => `<button>${n}</button>`).join(''); [...a.children].forEach((b, i) => b.onclick = () => { ton.start(); s().art.waehle(i); frisch = true; zeige(); }); } [...a.children].forEach((b, i) => b.setAttribute('aria-pressed', i === q.art.wahl())); }
     werte(); weit($('unten'), q.freiTeil ? null : (Z.st + (q.ab ? Z.p / q.ab * .5 : 0)) / LETZT); platz();
   }
   function werte() {
@@ -31,18 +33,18 @@ export function starte({ szene, schritte, schluss, erfinder, belege, orte, vorab
   function ruf(wort) { $('schieb').hidden = !wort; $('rw').classList.toggle('ruft', !!wort); if (wort) $('schieb').firstChild.textContent = wort; }
   const wirkt = () => s().wirkt?.(Z.v);
   // ---------- von Schritt zu Schritt ----------
-  function richte(n, zurueck) { Z.st = n; const q = s(); Z.p = zurueck ? q.ab || 0 : 0; Z.t = zurueck ? 999 : 0; Z.fertig = !!zurueck && !!q.ziel; Z.v = Z.fertig ? q.ende ?? 1 : q.anfang ?? 0; $('rw').value = Z.v; ruf(q.regler && !Z.fertig ? q.regler[2] : ''); S.dreh.a = S.dreh.b = 0; q.ein?.(!!zurueck); wirkt(); S.zeig(q.bau); }
+  function richte(n, zurueck) { Z.st = n; frisch = true; const q = s(); Z.p = zurueck ? q.ab || 0 : 0; Z.t = zurueck ? 999 : 0; Z.fertig = !!zurueck && !!q.ziel; Z.v = Z.fertig ? q.ende ?? 1 : q.anfang ?? 0; $('rw').value = Z.v; ruf(q.regler && !Z.fertig ? q.regler[2] : ''); S.dreh.a = S.dreh.b = 0; q.ein?.(!!zurueck); wirkt(); S.zeig(q.bau); }
   function geh(n, zurueck) {
     if (!bereit) return; bereit = false; const b = schritte[n], gleich = b.bau === s().bau && !zurueck; seit = performance.now(); ton.ping(zurueck ? 480 : 260, .9, .05, 'sine', zurueck ? .5 : 2);
     if (gleich) { richte(n); S.fahr(b.sicht, .9); zeige(); } else blendeZu = 1;
     spaeter(.34, () => { if (!gleich) { richte(n, zurueck); S.fahr(b.sicht, 0); zeige(); platz(); Object.assign(F, frei); } blendeZu = 0; }); spaeter(.7, () => { bereit = true; zeige(); if ($('karte').hidden && document.activeElement === document.body) $('eins').focus({ preventScroll: true }); });
   }
   function los() {
-    const q = s(); if (!bereit || !q.knopf()) return; ton.start(); if (q.freiTeil) return abschluss(); if (q.tipp?.()) return zeige(); if (q.ab && Z.p < q.ab) { Z.p++; Z.t = 0; seit = performance.now(); q.weiter?.(); wirkt(); if (q.regler && phase() && !Z.fertig) ruf(q.regler[2]); return zeige(); }
+    const q = s(); if (!bereit || !knopf()) return; ton.start(); if (schlange.length) { satz(schlange.shift()); seit = performance.now(); return zeige(); } if (q.freiTeil) return abschluss(); if (q.tipp?.()) { frisch = true; return zeige(); } if (q.ab && Z.p < q.ab) { frisch = true; Z.p++; Z.t = 0; seit = performance.now(); q.weiter?.(); wirkt(); if (q.regler && phase() && !Z.fertig) ruf(q.regler[2]); return zeige(); }
     if (Z.st >= LETZT) return abschluss(); geh(Z.st + 1);
   }
   function zurueck() { ton.start(); if (!$('karte').hidden) return zu(); if (!Z.st || !bereit) return; const q = s(); if (q.freiTeil) return abschluss(); if (q.zurueck?.() || q.ab && Z.p) { richte(Z.st); return zeige(); } geh(Z.st - 1, true); }
-  function schiebe() { const q = s(); ton.start(); ruf(''); Z.v = +$('rw').value; wirkt(); if (q.ziel && !Z.fertig && bereit && q.ziel(Z.v)) { Z.fertig = true; ton.gut(); zeige(); auftritt($('eins')); } else { satz(q.text()); werte(); } }
+  function schiebe() { const q = s(); ton.start(); ruf(''); Z.v = +$('rw').value; wirkt(); if (q.ziel && !Z.fertig && bereit && q.ziel(Z.v)) { Z.fertig = true; ton.gut(); zeige(); auftritt($('eins')); } else { text(); werte(); } }
   // ---------- Tafeln ----------
   function abschluss() { amEnde = true; ton.gut(); const raus = f => { amEnde = false; dann = f; zu(); }; oeffne($('karte'), { ...schluss, mehr: [['frei', schluss.frei], ['namen', 'Wer hat es entdeckt?'], ['belegt', 'Was ist belegt?']] }, { zurueck: () => raus(Z.st === FREI ? () => geh(LETZT, true) : null), fertig: heim, frei: () => raus(() => Z.st === FREI ? zeige() : geh(FREI)), namen: () => tafel('Wer hat es entdeckt?', liste(erfinder)), belegt: () => tafel('Was ist belegt?', `<ul>${belege.map(t => `<li>${t}</li>`).join('')}</ul>`) }); platz(); }
   function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann || (amEnde ? abschluss : null); dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
@@ -53,7 +55,7 @@ export function starte({ szene, schritte, schluss, erfinder, belege, orte, vorab
   function bewege(dt) {
     uhr += dt; while (plan.length && plan[0][0] <= uhr) plan.shift()[1](); const k = 1 - exp(-dt * 7); for (const i of ['x', 'y', 'w', 'h']) F[i] += (frei[i] - F[i]) * k; blende += Math.sign(blendeZu - blende) * min(abs(blendeZu - blende), dt * 3.4); $('schwarz').style.opacity = blende;
     const q = s(); if (bereit) { const vor = Z.t < q.dauer; Z.t += dt; if (laeuft() && vor && Z.t >= q.dauer) { ton.gut(); zeige(); } }
-    q.takt?.(dt); const kn = bereit && q.knopf() || ''; if (bereit && kn !== knopfJetzt) { const neu = !knopfJetzt && kn; zeige(); if (neu) auftritt($('eins')); } satz(q.text()); werte(); S.groesse(innerWidth, innerHeight); S.stell(Z, dt);
+    q.takt?.(dt); text(); const kn = bereit && knopf() || ''; if (bereit && kn !== knopfJetzt) { const neu = !knopfJetzt && kn; zeige(); if (neu) auftritt($('eins')); } werte(); S.groesse(innerWidth, innerHeight); S.stell(Z, dt);
   }
   function male() { S.groesse(innerWidth, innerHeight); S.setze(F); S.male(); const o = {}; if (bereit && $('karte').hidden && !S.fahrt && blende < .1) orte((n, x, y, z, dx, dy, ohne) => { const p = S.auf3D(new T.Vector3(x, y, z)); o[n] = { ...p, tx: p.x + dx * F.w / 100, ty: p.y + dy, ohne }; }); schilder(o); }
   const alle = {};
