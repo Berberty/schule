@@ -3,6 +3,7 @@ import * as G from './genetik.js';
 import { Szene } from './szene.js';
 import { Ton } from './ton.js';
 import { beschrifte, auftritt, wer, namen } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 const $ = i => document.getElementById(i), { min, max, round, floor, random } = Math, NB = '\u00a0', C = document.body.classList;
 const ALLE = ['start', 'suche', 'treffer', 'schnitt', 'repariert', 'frei', 'frei-schnitt'];
 let jagd = false;      // im freien Teil: die Schere darf auch an die fast passende Stelle
@@ -13,7 +14,7 @@ function satz(t) { if (t === tipp) return; const e = $('satz'), h = e.offsetHeig
 function knopf(t, geht = true) { const k = $('los'); C.toggle('m-los', !!t); if (t) k.textContent = t; k.setAttribute('aria-disabled', !geht); platz(); }
 // Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
 const WER = { start: 'Genschere: Emmanuelle Charpentier und Jennifer Doudna, 2012', suche: 'Wozu das PAM da ist: Francisco Mojica u. a., 2009', schnitt: 'Schnitt im Reagenzglas: Martin Jinek u. a., 2012', repariert: 'In menschlichen Zellen: Feng Zhang und George Church, 2013' };
-function zustand(n) { z = n; for (const s of ALLE) C.toggle('z-' + s, s === n); C.toggle('idle', n === 'start'); C.toggle('frei', n === 'frei' || n === 'frei-schnitt'); wer(jagd ? '' : WER[n]); platz(); }
+function zustand(n) { z = n; for (const s of ALLE) C.toggle('z-' + s, s === n); C.toggle('idle', n === 'start'); C.toggle('frei', n === 'frei' || n === 'frei-schnitt'); wer(jagd ? '' : WER[n]); weit($('unten'), jagd || ALLE.indexOf(n) > 4 ? null : ALLE.indexOf(n) / 5); platz(); }
 function werte(n) { const an = n !== null; $('werte').hidden = !an; if (an) { $('wn').textContent = n; $('wt').textContent = G.suchdauer(n).toFixed(2).replace('.', ',') + NB + 's'; } platz(); }
 const lupe = t => { $('lupe').textContent = t; };
 const sieh = t => $('gl').setAttribute('aria-label', t);
@@ -122,7 +123,7 @@ function erklaerung() {
 <li><b>Schneiden:</b> Passen alle 20, schneidet sie beide Stränge glatt durch, drei Buchstaben vor dem PAM.</li>
 <li><b>Ändern:</b> Geändert wird nicht durch die Schere, sondern durch die <b>Reparatur</b> der Zelle. Ohne Vorlage bleibt meist ein Buchstabe zu viel oder zu wenig zurück: Die Zelle liest in Dreiergruppen, alle folgenden Gruppen verrutschen${s >= 0 && art === 'dazu' ? `, und schon nach ${s} Gruppen steht ein Stopp` : ''} – das Gen ist aus. Mit Vorlage lässt sich die Stelle gezielt neu schreiben.</li>
 <li><b>Woher sie kommt:</b> Bakterien wehren damit Viren ab. Das PAM ist ihr Schutz vor sich selbst: In ihrem eigenen Gedächtnis steht kein PAM, darum schneiden sie sich nicht selbst.</li></ul>
-<div class="reihe"><button class="gold" data-t="frei">Selbst ausprobieren</button><button data-t="namen">Wer hat es entdeckt?</button><button data-t="echt">Was ist belegt?</button></div>`);
+<div class="reihe"><button class="gold" data-t="ende">Zum Schluss</button><button data-t="namen">Wer hat es entdeckt?</button><button data-t="echt">Was ist belegt?</button></div>`);
 }
 const ERFINDER = [
   ['1987', 'Yoshizumi Ishino und Mitarbeiter', 'stoßen in Bakterien auf seltsam wiederholte Stücke im Erbgut. Wozu sie da sind, weiß noch niemand.'],
@@ -168,13 +169,18 @@ function frei() {
 
 // ---------- Tafeln ----------
 function tafel() { offen = !$('karte').hidden; C.toggle('tafelauf', offen); sperre = performance.now() + (offen ? 600 : 300); }
-function karte(h) { const K = $('karte'); K.innerHTML = '<button class="zu" aria-label="Schließen">✕</button>' + h.replace('<h2>', '<h2 id="karte-titel">'); K.hidden = false; K.scrollTop = 0; tafel(); K.focus({ preventScroll: true }); }
-function zu() { $('karte').hidden = true; tafel(); $(C.contains('frei') ? 'warum' : 'los').focus({ preventScroll: true }); }
+function karte(h) { const K = $('karte'); K.classList.remove('ende'); K.innerHTML = '<button class="zu" aria-label="Schließen">✕</button>' + h.replace('<h2>', '<h2 id="karte-titel">'); K.hidden = false; K.scrollTop = 0; tafel(); K.focus({ preventScroll: true }); }
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie findet die Schere die eine Stelle?', antwort: 'Sie probiert, bis ihr Leitstück passt.', punkte: [['ziel', 'Sie stößt überall an und hält nur, wo zwei G nebeneinander stehen.'], ['brechen', 'Passen dort die 20 Buchstaben, schneidet sie beide Stränge durch.'], ['kreislauf', 'Die Zelle flickt den Schnitt. Erst dabei ändert sich das Erbgut.']], mehr: [['frei', 'Selbst ausprobieren'], ['heil', 'Was man damit macht'], ['namen', 'Wer hat es entdeckt?']] };
+let amEnde = false; const raus = f => { amEnde = false; zu(); f?.(); };
+const NAMEN = () => karte(`<h2>Wer hat es entdeckt?</h2>${namen(ERFINDER)}<div class="reihe"><button class="gold" data-t="zurueck">Zurück</button></div>`);
+function abschluss() { amEnde = true; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(), fertig: heim, frei: () => raus(frei), heil: () => karte(THERAPIE), namen: NAMEN }); tafel(); }
+function zu() { if (amEnde) return abschluss(); $('karte').hidden = true; tafel(); $(C.contains('frei') ? 'warum' : 'los').focus({ preventScroll: true }); }
 $('karte').addEventListener('click', e => {
   if (e.target.closest('.zu')) return zu(); const b = e.target.closest('[data-l],[data-f],[data-t]'); if (!b || performance.now() < sperre) return; sperre = performance.now() + 350; ton.tupf();
   if (b.dataset.l) { $('karte').hidden = true; tafel(); return suche(G.LEITSTUECKE.find(l => l.id === b.dataset.l)); }
   if (b.dataset.f) { $('karte').hidden = true; tafel(); return flicke(b.dataset.f); }
-  const t = b.dataset.t; if (t === 'frei') frei(); else if (t === 'echt') karte(BELEGT); else if (t === 'namen') karte(`<h2>Wer hat es entdeckt?</h2>${namen(ERFINDER)}<div class="reihe"><button class="gold" data-t="zurueck">Zurück</button></div>`); else if (t === 'zurueck') erklaerung(); else if (t === 'zurueck2') zu();
+  const t = b.dataset.t; if (t === 'ende') abschluss(); else if (t === 'echt') karte(BELEGT); else if (t === 'namen') NAMEN(); else if (t === 'zurueck') amEnde ? abschluss() : erklaerung(); else if (t === 'zurueck2') zu();
 });
 
 // ---------- Bedienung ----------
@@ -195,11 +201,11 @@ function zurueck() {
   if (z === 'repariert') { S.schneide(stelle, .5); zustand('schnitt'); satz('Der Strang ist durch. Was macht die Zelle damit?'); return knopf('Die Zelle flickt'); }
   if (C.contains('frei')) return start(true);
 }
-for (const id of ['zurueck', 'zurueck2']) frisch(id, zurueck);
+frisch('zurueck', zurueck); frisch('ende', abschluss);
 frisch('anderes', wahl); frisch('nochmal', () => { if (stelle) schneiden(); }); frisch('warum', erklaerung); frisch('neu', () => start(true));
 frisch('fehlschnitt', fehlschnitt); frisch('therapie', () => karte(THERAPIE));
 $('ton').onclick = () => { const an = !ton.an; ton.start(); ton.schalte(an); $('ton').setAttribute('aria-pressed', an); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && offen) zu(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && offen && !$('karte').classList.contains('ende')) zu(); });
 { const p = new Map(), g = $('gl'); g.addEventListener('pointerdown', e => { if (offen) return; p.set(e.pointerId, { x: e.clientX, y: e.clientY, a: S.dreh.a, b: S.dreh.b }); g.setPointerCapture(e.pointerId); }); g.addEventListener('pointermove', e => { const q = p.get(e.pointerId); if (q && p.size === 1) { S.dreh.a = max(-1.2, min(1.2, q.a - (e.clientX - q.x) * .006)); S.dreh.b = max(-.5, min(.7, q.b + (e.clientY - q.y) * .005)); } }); for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, e => p.delete(e.pointerId)); }
 
 // ---------- Bild ----------

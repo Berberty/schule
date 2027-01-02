@@ -3,6 +3,7 @@ import { SAEULEN, vielfach, loest, rest } from './rechnung.js';
 import { Ton } from './ton.js';
 import { Szene } from './szene.js';
 import { beschrifte, wer, namen } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 const $ = i => document.getElementById(i), { min, max, hypot, exp, log10, round } = Math, NB = '\u00a0', ton = new Ton();
 let S, stufe = 0, plan = [], uhr = 0, bereit = true, seit = 0, blende = null, fertig = {}, farben = {}, farbe = null, gesehen = false;
 const Z = { kreis: false, licht: false, regen: 0, regnet: false, zwei: 0, schicht: 0, tandem: false, fuegt: false, fuge: 0, schickt: false, schub: 0, hell: 0 };
@@ -31,11 +32,11 @@ function text() {
 const WER = { 0: 'Erste brauchbare Solarzelle: Chapin, Fuller und Pearson, 1954', 2: 'Licht kommt in Teilchen: Albert Einstein, 1905', 3: 'Grenzschicht im Silizium: Russell Ohl, 1940', 4: 'Strom aus Licht entdeckt: Edmond Becquerel, 1839', 6: 'Grenze berechnet: William Shockley und Hans Queisser, 1961' };
 function zeige() {
   const e = $('eins'), n = $('noch'), l = laeuft(), ok = fertig[stufe], alleDrei = farben.infrarot && farben.rot && farben.blau;
-  const t = ['Hineinfliegen', 'Bis zu den Atomen', ok ? 'Zur Grenzschicht' : 'Lichtteilchen schicken', ok ? 'In die ganze Zelle' : Z.fuegt && (Z.schickt || !l) ? 'Lichtteilchen schicken' : 'Zusammenfügen', ok ? 'Welches Licht wirkt?' : 'Licht einschalten', 'Und im Sonnenlicht?', ok ? 'Wieder auftauchen' : 'Sonne einschalten', Z.tandem ? 'Wieder auftauchen' : 'Zweite Schicht auflegen', 'Noch einmal'][stufe], nt = (stufe === 2 || stufe === 3) && ok ? 'Noch eines' : stufe === 4 && ok ? Z.licht ? 'Licht aus' : 'Licht an' : stufe === 6 && ok ? 'Geht es besser?' : stufe === 7 && Z.tandem ? 'Schicht abnehmen' : stufe === 8 ? 'Was ist belegt?' : '';
+  const t = ['Hineinfliegen', 'Bis zu den Atomen', ok ? 'Zur Grenzschicht' : 'Lichtteilchen schicken', ok ? 'In die ganze Zelle' : Z.fuegt && (Z.schickt || !l) ? 'Lichtteilchen schicken' : 'Zusammenfügen', ok ? 'Welches Licht wirkt?' : 'Licht einschalten', 'Und im Sonnenlicht?', ok ? 'Wieder auftauchen' : 'Sonne einschalten', Z.tandem ? 'Wieder auftauchen' : 'Zweite Schicht auflegen', 'Zum Schluss'][stufe], nt = (stufe === 2 || stufe === 3) && ok ? 'Noch eines' : stufe === 4 && ok ? Z.licht ? 'Licht aus' : 'Licht an' : stufe === 6 && ok ? 'Geht es besser?' : stufe === 7 && Z.tandem ? 'Schicht abnehmen' : '';
   if (e.textContent !== t) seit = performance.now(); e.textContent = t; $('haupt').hidden = stufe === 5 && !alleDrei; n.textContent = nt; n.hidden = !nt; for (const x of [e, n]) x.setAttribute('aria-disabled', !bereit || l);
   $('farben').hidden = $('energie').hidden = stufe !== 5; $('mass').hidden = stufe !== 1 && stufe !== 2; let dran = !alleDrei; for (const b of $('farben').children) { const a = b.dataset.art, neu = !farben[a]; b.classList.toggle('da', !neu); b.classList.toggle('gold', neu && dran && !l); if (neu) dran = false; b.setAttribute('aria-disabled', !bereit || l); }
   const v = farbe && vielfach(farbe), r = v && loest(farbe); $('nutz').style.width = v ? min(1, v) * 38.5 + '%' : 0; $('nutz').style.background = !v || r ? '' : '#8a93ad'; $('ueber').style.left = '38.5%'; $('ueber').style.width = r ? (v - 1) * 38.5 + '%' : 0; $('el').textContent = !v ? '' : r ? `${round(rest(farbe) * 100)}${NB}% werden Wärme` : 'reicht nicht'; $('nl').textContent = 'nötig';
-  $('zahlen').hidden = WO[stufe] !== 'bilanz' || !$('karte').hidden; document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(WER[stufe]); $('mehr').hidden = stufe !== 8; } platz();
+  $('zahlen').hidden = WO[stufe] !== 'bilanz' || !$('karte').hidden; document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(WER[stufe]); } weit($('unten'), stufe === 7 ? null : stufe / 8); platz();
 }
 function platz() {                                                              // freie Fläche für das Bild
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), k = $('karte').hidden ? null : $('karte').getBoundingClientRect(), quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), flach = quer && h <= 520, l = flach ? 60 : 0, o = stufe === 0 && !quer && ti.height ? ti.bottom + 2 : flach ? 12 : 58; let r = quer ? u.left : w, b = quer ? h - 10 : u.top - 6; if (WO[stufe] === 'bilanz') b -= flach ? 38 : 50;
@@ -67,13 +68,17 @@ function grenzschuss() { Z.schickt = true; Z.schub = 0; ton.ping(380, 1.2, .08, 
 function schicht(an) { Z.tandem = an; if (an) fertig[7] = true; else fertig[7] = false; ton.ping(an ? 300 : 420, .5, .1, 'sine', an ? 1.6 : .6); zeige(); }
 function los() {
   if (!bereit || laeuft()) return; ton.start(); if (stufe === 2 && !fertig[2]) return schiesse('gelb'); if (stufe === 3 && !fertig[3]) return Z.fuegt ? grenzschuss() : fuegen(); if (stufe === 4 && !fertig[4]) { Z.licht = true; fertig[4] = true; ton.gut(); return zeige(); } if (stufe === 6 && !fertig[6]) { Z.regnet = true; return zeige(); } if (stufe === 7 && !Z.tandem) return schicht(true);
-  if (stufe === 8) { fertig = {}; farben = {}; return fliege(0); } fliege(stufe === 6 ? 8 : stufe + 1);      // die zweite Schicht (7) ist ein freiwilliger Abstecher
+  if (stufe === 8) return abschluss(); fliege(stufe === 6 ? 8 : stufe + 1);      // die zweite Schicht (7) ist ein freiwilliger Abstecher
 }
-function nochmal() { if (!bereit || laeuft()) return; ton.start(); if (stufe === 2) schiesse('gelb'); else if (stufe === 3) grenzschuss(); else if (stufe === 4) { Z.licht = !Z.licht; ton.ping(Z.licht ? 420 : 260, .12, .18, 'triangle', Z.licht ? 1.5 : .7); zeige(); } else if (stufe === 6) fliege(7); else if (stufe === 7) schicht(false); else belegt(); }
-function zurueck() { ton.start(); if (!$('karte').hidden) return zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(WO[stufe]); zustand(stufe); S.fahr(RUHE[stufe], 0); breitT = 1; breit = BREIT[WO[stufe]]; } fliege(stufe === 8 && !fertig[7] ? 6 : stufe - 1); }
+function nochmal() { if (!bereit || laeuft()) return; ton.start(); if (stufe === 2) schiesse('gelb'); else if (stufe === 3) grenzschuss(); else if (stufe === 4) { Z.licht = !Z.licht; ton.ping(Z.licht ? 420 : 260, .12, .18, 'triangle', Z.licht ? 1.5 : .7); zeige(); } else if (stufe === 6) fliege(7); else if (stufe === 7) schicht(false); }
+function zurueck() { ton.start(); if (!$('karte').hidden) return $('karte').classList.contains('ende') ? raus() : zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(WO[stufe]); zustand(stufe); S.fahr(RUHE[stufe], 0); breitT = 1; breit = BREIT[WO[stufe]]; } fliege(stufe === 8 && !fertig[7] ? 6 : stufe - 1); }
 
 // ---------- Tafel ----------
-function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); $('noch').focus({ preventScroll: true }); }
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Nichts dreht sich, nichts brennt. Woher kommt der Strom?', antwort: 'Licht schlägt Elektronen los.', punkte: [['licht', 'Trifft ein Lichtteilchen auf das Silizium, kommt ein Elektron frei.'], ['schichten', 'Die Grenzschicht gibt allen die gleiche Richtung. Das ist der Strom.'], ['anteil', 'Eine einfache Zelle macht höchstens ein Drittel des Lichts zu Strom.']], mehr: [['tandem', 'Geht es noch besser?'], ['echt', 'Was ist belegt?'], ['erf', 'Wer hat es erfunden?']] };
+let amEnde = false; const raus = f => { amEnde = false; zu(); f?.(); };
+function abschluss() { amEnde = true; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(), fertig: heim, tandem: () => raus(() => fliege(7)), echt: belegt, erf: erfinder }); platz(); }
+function zu() { if (amEnde) return abschluss(); $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); $('noch').focus({ preventScroll: true }); }
 const ERFINDER = [
   ['1839', 'Edmond Becquerel', 'entdeckt, dass Licht Strom erzeugen kann, an Metallplatten in einer Flüssigkeit.'],
   ['1883', 'Charles Fritts', 'baut die erste Solarzelle aus einem festen Stoff, aus Selen. Nicht einmal ein Hundertstel des Lichts wird Strom.'],
@@ -87,7 +92,7 @@ function belegt() {
   tafelAuf();
 }
 function erfinder() { $('karte').innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Wer hat es erfunden?</h2>${namen(ERFINDER)}<div class="reihe"><button class="gold">Schließen</button></div>`; tafelAuf(); }
-function tafelAuf() { const k = $('karte'); k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', k.querySelector('h2').textContent); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz(); }
+function tafelAuf() { const k = $('karte'); k.classList.remove('ende'); k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', k.querySelector('h2').textContent); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz(); }
 // Wer beim Warten weitertippt, soll nichts überspringen: Eine Tippfolge, die vor dem letzten Wechsel begann, löst danach nichts aus.
 let folge = 0, letzter = 0; addEventListener('pointerdown', e => { const j = e.timeStamp; if (j - letzter > 450) folge = j; letzter = j; }, true);
 addEventListener('click', e => { if (e.detail && folge < seit && e.target.closest?.('#eins') && performance.now() - seit < 2000) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -109,8 +114,8 @@ function male() {
   S.groesse(innerWidth, innerHeight, F); S.setze(); S.male(); const orte = bereit && $('karte').hidden && !S.fahrt ? S.orte(Z) : {}, feld = $('schilder'); beschrifte(feld, orte, { l: F.x, r: F.x + F.w, o: F.y + 6, u: F.y + F.h + 10 }); for (const e of feld.children) e.style.visibility = e.textContent in orte ? 'visible' : 'hidden';
   if (!$('zahlen').hidden) S.saeulen().forEach((p, i) => { felder[i].style.transform = `translate(${p.x}px,${p.y + 3}px) translate(-50%,0)`; const t = String(S.stand?.[i] ?? 0), b = felder[i].firstChild; if (b.textContent !== t) b.textContent = t; });
 }
-$('eins').onclick = los; $('noch').onclick = nochmal; $('mehr').firstChild.onclick = () => { ton.start(); erfinder(); }; $('zurueck').onclick = zurueck; for (const b of $('farben').children) b.onclick = () => { if (bereit && !laeuft()) { ton.start(); schiesse(b.dataset.art); } };
-$('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden) zu(); }); for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
+$('eins').onclick = los; $('noch').onclick = nochmal; $('zurueck').onclick = zurueck; for (const b of $('farben').children) b.onclick = () => { if (bereit && !laeuft()) { ton.start(); schiesse(b.dataset.art); } };
+$('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden && !$('karte').classList.contains('ende')) zu(); }); for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
 { let q = null; const g = $('gl'); g.addEventListener('pointerdown', e => { if (!e.isPrimary) return; q = { x: e.clientX, y: e.clientY, a: S.dreh.a, b: S.dreh.b }; g.setPointerCapture(e.pointerId); });
   g.addEventListener('pointermove', e => { if (!q || !e.isPrimary || !bereit) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; if (hypot(dx, dy) > 8) q.zog = true; if (q.zog) { S.dreh.a = q.a - dx * .007; S.dreh.b = max(-.9, min(1.2, q.b + dy * .005)); } });
   for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => { q = null; }); }      // Umschauen mit dem Finger

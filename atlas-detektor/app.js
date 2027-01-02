@@ -8,6 +8,7 @@ import { TAFELN } from './tafeln.js';
 import { protonen } from './protonen.js';
 import { Ton } from './ton.js';
 import { beschrifte, auftritt } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 const $ = i => document.getElementById(i), { min, max, abs, exp, sin, cos, PI } = Math, NB = '\u00a0', ton = new Ton();
 const W = w => (180 - w) * G, O = (r, w) => S.ort(0, r, 180 - w);      // Winkel wie auf dem Bildschirm: 0 rechts, 90 oben, 180 links
 let S, stufe = 0, uhr = 0, seit = 0, offen = false, blick = null, lage = null, lauf = [], runde = 0, antwort = null, daneben = new Set();
@@ -44,7 +45,7 @@ const STUFEN = [
   { satz: `Zwei Photonen. In der Blei-Schicht leuchten Messzellen auf, zähl sie zusammen: 62${NB}+${NB}63${NB}=${NB}125${NB}GeV. War das ein Higgs-Teilchen?`, wer: 'Vorhergesagt 1964: Peter Higgs, François Englert, Robert Brout und andere', knopf: 'Viele Paare sammeln', sicht: 'ganz', z: VORN, an: () => { los(new Ereignis(41).photon({ w: W(128), zeige: true }), { ab: L }); los(new Ereignis(44).photon({ w: W(-52), zeige: true }), { ab: L }); }, zellen: L + 2.2 },
   { regler: 'Daten', sicht: 'ganz', z: VORN, bild: 'higgs', neben: true, knopf: 'Und was ist offen?', wer: 'Entdeckt am 4. Juli 2012 von den Teams ATLAS und CMS' },
   { offen: true, sicht: 'ganz', z: VORN, knopf: 'Zum Schluss' },
-  { satz: 'Der Detektor gehört jetzt dir. Such dir ein Experiment aus oder dreh ihn mit dem Finger.', sicht: 'auf', z: { auf: 1 }, menue: true, knopf: 'Von vorn' }];
+  { satz: 'Der Detektor gehört jetzt dir. Such dir ein Experiment aus oder dreh ihn mit dem Finger.', sicht: 'auf', z: { auf: 1 }, menue: true, knopf: 'Zum Abschluss' }];
 const zweiMyonen = ab => { const o = ab < 0 ? { fertig: true } : { ab }; los(new Ereignis(2).myon({ w: W(35), p: 45 }), o); los(new Ereignis(3).myon({ w: W(215), p: 46, q: 1 }), o); };
 const SOLL = [45, 46]; let impuls = 100, passt = [false, false], mengeZ = 1, zGesehen = false, grenze = 0, siebGut = false, siebWeg = false, daten = 0, hGesehen = false, los_ = null, quelle = 0, thema = 0, geschaut = 1;
 const KOPF = {                                                                   // Regler je Schritt: Stellung (0 bis 1) und zurück, Anzeige, Hinweis
@@ -98,17 +99,22 @@ function zeige() {
   if (nr() >= 0) t = passt[nr()] ? nr() ? 'Zusammenzählen' : 'Zweite Spur messen' : 'Für mich einstellen';
   if (s.offen) { t = thema < 2 ? 'Nächste Frage' : s.knopf; knoepfe(OFFEN.map((o, i) => [o[0], () => { thema = i; offenZeigen(); zeige(); }, i === thema])); }
   if (s.menue) knoepfe([...ZIELE.map(([n, k]) => [n, () => gehe(k)]), ['Was ist echt?', () => tafel('echt')], ['Wer steckt dahinter?', () => tafel('wer')]]);
-  const ne = stufe === 0 ? 'Experimente' : s.neben && QUELLE[quelle][3]; $('neben').hidden = !ne; $('neben').textContent = ne || ''; $('los').textContent = t; regler(); platz();
+  const ne = stufe === 0 ? 'Experimente' : s.neben && QUELLE[quelle][3]; $('neben').hidden = !ne; $('neben').textContent = ne || ''; $('los').textContent = t; weit($('unten'), s.menue ? null : stufe / FREI); regler(); platz();
 }
+const FREI = STUFEN.length - 1;
 const ZIELE = [['Protonen', 2], ['Schichten', 5], ['Wer war das?', 10], ['Z wiegen', 11], ['Aussortieren', 16], ['Higgs finden', 17], ['Offene Fragen', 19]];
 function knoepfe(l) { $('wahl').innerHTML = ''; for (const [n, tu, an] of l) { const b = document.createElement('button'); b.textContent = n; if (an !== undefined) b.setAttribute('aria-pressed', an); b.onclick = () => { if (performance.now() - seit < 300) return; ton.start(); seit = performance.now(); tu(); }; $('wahl').append(b); } }
-function tafel(n) { offen = true; const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>${TAFELN[n]}`; k.querySelectorAll('[data-ziel]').forEach(b => { b.onclick = () => { zu(); gehe(+b.dataset.ziel); }; }); k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; k.focus({ preventScroll: true }); seit = performance.now(); platz(); }
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie macht man so winzige Teilchen sichtbar?', antwort: 'Man fängt ihre Spuren auf.', punkte: [['schichten', 'Vier Schichten halten verschiedene Teilchen auf. Daran erkennt man sie.'], ['faser', 'Der Magnet biegt ihre Bahnen. So kann man Teilchen wiegen.'], ['hinauf', 'Das Higgs-Teilchen zeigte sich erst in sehr vielen Zusammenstößen.']], mehr: [['frei', 'Experimente'], ['echt', 'Was ist echt?'], ['wer', 'Wer steckt dahinter?']] };
+let amEnde = false; const raus = f => { amEnde = false; zu(); f?.(); };
+function abschluss() { amEnde = offen = true; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(stufe === FREI ? () => gehe(FREI - 1) : null), fertig: heim, frei: () => raus(stufe === FREI ? null : () => gehe(FREI)), echt: () => tafel('echt'), wer: () => tafel('wer') }); seit = performance.now(); platz(); }
+function tafel(n) { offen = true; const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button>${TAFELN[n]}`; k.querySelectorAll('[data-ziel]').forEach(b => { b.onclick = () => { zu(); gehe(+b.dataset.ziel); }; }); k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; k.focus({ preventScroll: true }); seit = performance.now(); platz(); }
 function nebenbei() { if (performance.now() - seit < 250) return; seit = performance.now(); ton.start(); if (stufe === 0) return tafel('ziele'); quelle = (quelle + 1) % 3; holeDaten(); daten = 1; hGesehen = true; ton.piep(500, .06, .2); reglerSatz(); zeige(); }
 const LETZTER = 'Ein Teilchen wiegen';
-function weiter() { if (performance.now() - seit < 400) return; ton.start(); seit = performance.now(); if (st().quiz) { if (!antwort) { const r = RATEN[runde]; antwort = r.art; ton.klang(); satz(r.gut.replace('Richtig! ', '')); return zeige(); } if (runde + 1 < RATEN.length) { const a = sichtJetzt(); runde++; if (sichtJetzt() !== a) fahrt(); frage(); return zeige(); } } if (nr() >= 0 && !passt[nr()]) { impuls = SOLL[nr()]; passt[nr()] = true; ton.klang(); messSatz(); return zeige(); } if (st().offen && thema < 2) { thema++; offenZeigen(); return zeige(); } if (stufe === 0) ton.stoss(300, .3, 1.2); gehe(stufe + 1); }
-function zurueck() { if (performance.now() - seit < 250) return; ton.start(); if (offen) return zu(); if (st().quiz && runde) { seit = performance.now(); fahrt(); runde--; frage(); return zeige(); } if (st().offen && thema) { seit = performance.now(); thema--; offenZeigen(); return zeige(); } if (stufe) gehe(stufe - 1); }
+function weiter() { if (performance.now() - seit < 400) return; ton.start(); seit = performance.now(); if (st().quiz) { if (!antwort) { const r = RATEN[runde]; antwort = r.art; ton.klang(); satz(r.gut.replace('Richtig! ', '')); return zeige(); } if (runde + 1 < RATEN.length) { const a = sichtJetzt(); runde++; if (sichtJetzt() !== a) fahrt(); frage(); return zeige(); } } if (nr() >= 0 && !passt[nr()]) { impuls = SOLL[nr()]; passt[nr()] = true; ton.klang(); messSatz(); return zeige(); } if (st().offen && thema < 2) { thema++; offenZeigen(); return zeige(); } if (stufe >= FREI - 1) return abschluss(); if (stufe === 0) ton.stoss(300, .3, 1.2); gehe(stufe + 1); }
+function zurueck() { if (performance.now() - seit < 250) return; ton.start(); if (offen) return $('karte').classList.contains('ende') ? raus() : zu(); if (st().quiz && runde) { seit = performance.now(); fahrt(); runde--; frage(); return zeige(); } if (st().offen && thema) { seit = performance.now(); thema--; offenZeigen(); return zeige(); } if (stufe) gehe(stufe - 1); }
 function nochmal() { ton.start(); if (st().quiz) { raeume(); RATEN[runde].an(); return; } if (st().offen) return offenZeigen(); raeume(); uhr = 0; st().an?.(); if (stufe === 3) blitz = 1.2; }
-function zu() { const w = stufe === 0 ? 'neben' : 'wahl'; offen = false; $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); platz(); ($(w).querySelector?.('button') || $(w)).focus?.({ preventScroll: true }); }
+function zu() { if (amEnde) return abschluss(); const w = stufe === 0 ? 'neben' : 'wahl'; offen = false; $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); platz(); ($(w).querySelector?.('button') || $(w)).focus?.({ preventScroll: true }); }
 function platz() {
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), quer = u.left > w * .3, niedrig = quer && h <= 520, ti = $('titel').getBoundingClientRect(), o = stufe === 0 && !quer && ti.height ? ti.bottom + 4 : niedrig ? 10 : quer ? 14 : 58; const r = quer ? u.left : w, b = quer ? h - 10 : u.top - 6, l = niedrig ? 62 : 0; frei = { x: l, y: o, w: max(160, r - l), h: max(120, b - o) };
 }
@@ -157,7 +163,7 @@ function frame(j) { requestAnimationFrame(frame); const ganz = min(.25, max(.001
 { let p = null; const g = $('gl'); g.addEventListener('pointerdown', e => { p = [e.clientX, e.clientY]; g.setPointerCapture(e.pointerId); }); g.addEventListener('pointermove', e => { if (!p || !S) return; S.dreh.a -= (e.clientX - p[0]) * .008; S.dreh.b = max(-1, min(1.3, S.dreh.b + (e.clientY - p[1]) * .006)); p = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => { p = null; }); }
 $('los').onclick = weiter; $('back').onclick = zurueck; $('noch').onclick = nochmal; $('neben').onclick = nebenbei; $('reg').oninput = schiebe;
 $('ton').onclick = () => { const an = $('ton').getAttribute('aria-pressed') !== 'true'; $('ton').setAttribute('aria-pressed', an); ton.start(); ton.schalte(an); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && offen) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
+addEventListener('keydown', e => { if (e.key === 'Escape' && offen && !$('karte').classList.contains('ende')) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
 const fuss = document.querySelector('.npm-fuss'); if (fuss) $('unten').append(fuss);
 try { S = new Szene($('gl')); S.protonen = protonen(S.welt); $('los').disabled = false; satz(STUFEN[0].satz); zeige(); platz(); Object.assign(F, frei); S.groesse(innerWidth, innerHeight); requestAnimationFrame(frame); document.fonts?.ready.then(platz); }
 catch (e) { console.error(e); $('ohne3d').hidden = false; $('los').textContent = 'Ohne 3D geht es hier nicht'; }

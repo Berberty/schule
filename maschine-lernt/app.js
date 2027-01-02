@@ -3,6 +3,7 @@ import * as K from './netz.js';
 import { Ton } from './ton.js';
 import { Szene, M } from './szene.js';
 import { beschrifte, auftritt, wer, namen } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 const $ = i => document.getElementById(i), { min, max, abs, exp, log, log10, hypot, floor, round } = Math, NB = '\u00a0', ton = new Ton(), E = K.N * K.N, LERNEN = 3000, DAUER = 12;
 const z = K.wuerfel(floor(Math.random() * 2 ** 31)), dez = n => String(n).replace(/\B(?=(\d{3})+$)/g, '\u202f'), pro = p => p > .995 ? `99,9${NB}%` : `${round(p * 100)}${NB}%`;
 let S, stufe = 0, uhr = 0, plan = [], lauf = 0;                                 // lauf: macht verspätete Schritte ungültig, wenn man inzwischen woanders ist
@@ -42,9 +43,9 @@ function zeige() {
   if (stufe === 4 && Z.gelernt >= LERNEN) t = 'Selbst prüfen';
   if (stufe === 5) t = Z.da ? 'Jetzt überlisten' : 'Dreieck vorzeichnen'; if (stufe === 6) { t = Z.da ? 'Ins Netz hineinsehen' : 'Stern vorzeichnen'; if (Z.da) nt = 'Herz'; }
   if (stufe === 7) t = 'Weiter zur Sprach-KI'; if (stufe === 8 && vorSprache) { t = Z.ende ? 'Was weiß es über Wörter?' : 'Nächstes Wort'; if (Z.ende) nt = 'Neuer Satz'; }
-  if (stufe === 10) t = Z.teil ? 'Versteht man das noch?' : 'Und die großen?'; if (stufe === 11) { t = 'Noch einmal'; nt = 'Was ist belegt?'; }
+  if (stufe === 10) t = Z.teil ? 'Versteht man das noch?' : 'Und die großen?'; if (stufe === 11) t = 'Zum Schluss';
   e.textContent = t || '…'; e.style.visibility = t ? '' : 'hidden'; n.textContent = nt; n.hidden = !nt; e.hidden = !t && stufe === 4;
-  document.body.classList.toggle('idle', stufe === 0 && !Z.da); $('zurueck').hidden = stufe === 0 && !Z.da; $('kurve').hidden = stufe !== 4; $('summe').hidden = stufe !== 1; $('fehler').hidden = stufe !== 3; satz(text()); wer(WER[stufe]); $('mehr').hidden = stufe !== 11; platz(); schmutz = true;
+  document.body.classList.toggle('idle', stufe === 0 && !Z.da); $('zurueck').hidden = stufe === 0 && !Z.da; $('kurve').hidden = stufe !== 4; $('summe').hidden = stufe !== 1; $('fehler').hidden = stufe !== 3; satz(text()); wer(WER[stufe]); weit($('unten'), stufe / 11); platz(); schmutz = true;
 }
 function platz() {
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), k = $('karte').hidden ? null : $('karte').getBoundingClientRect(), quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), flach = quer && h <= 520, l = flach ? 60 : 0, o = stufe === 0 && !Z.da && !quer && ti.height ? ti.bottom + 2 : flach ? 8 : 60; let r = quer ? u.left : w, b = quer ? h - 8 : u.top - 4;
@@ -131,13 +132,17 @@ function wort(i) {                                                              
 function los() {
   ton.start(); if (stufe === 0) return Z.da ? geh(1) : Z.fertigMalen || vorzeichnen('Kreis'); if (stufe === 1) return Z.teil && geh(2); if (stufe === 3) { if (Z.teil === 0) { Z.teil = 1; Z.rollt = true; zeige(); } else if (!Z.rollt) geh(4); return; } if (stufe === 9) return Z.teil && geh(10); if (stufe === 2) return Z.teil === 0 ? korrigiere() : Z.teil === 2 && geh(3); if (stufe === 4) return Z.gelernt >= LERNEN && geh(5);
   if (stufe === 5) return Z.da ? geh(6) : Z.fertigMalen || vorzeichnen('Dreieck'); if (stufe === 6) return Z.da ? geh(7) : Z.fertigMalen || vorzeichnen('Stern'); if (stufe === 7) return geh(8); if (stufe === 8) return Z.ende ? geh(9) : wort();
-  if (stufe === 10) { if (Z.teil) return geh(11); Z.teil = 1; S.fahr('haus', 5.5); ton.ping(400, 4, .06, 'sine', .25); return zeige(); } frisch(); geh(0);
+  if (stufe === 10) { if (Z.teil) return geh(11); Z.teil = 1; S.fahr('haus', 5.5); ton.ping(400, 4, .06, 'sine', .25); return zeige(); } abschluss();
 }
-function nochmal() { ton.start(); if (stufe === 2) { beispielFall(); zeige(); } if (stufe === 6) vorzeichnen('Herz'); if (stufe === 8) { Z.sperre = false; neuerSatz(); zeige(); } if (stufe === 11) belegt(); if (stufe === 9) { karteAuf(false); zeige(); } }
-function zurueck() { ton.start(); Z.sperre = false; if (!$('karte').hidden) return zu(); if (stufe === 0) { leer(); return zeige(); } if (stufe === 10 && Z.teil) { Z.teil = 0; S.fahr('prise', 2.5); return zeige(); } geh(stufe - 1); }
+function nochmal() { ton.start(); if (stufe === 2) { beispielFall(); zeige(); } if (stufe === 6) vorzeichnen('Herz'); if (stufe === 8) { Z.sperre = false; neuerSatz(); zeige(); } if (stufe === 9) { karteAuf(false); zeige(); } }
+function zurueck() { ton.start(); Z.sperre = false; if (!$('karte').hidden) return $('karte').classList.contains('ende') ? raus() : zu(); if (stufe === 0) { leer(); return zeige(); } if (stufe === 10 && Z.teil) { Z.teil = 0; S.fahr('prise', 2.5); return zeige(); } geh(stufe - 1); }
 
 // ---------- Tafel ----------
-function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); zeige(); $('noch').focus({ preventScroll: true }); }
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie lernt eine Maschine, einen Kreis zu erkennen?', antwort: 'Aus Beispielen und ihren eigenen Fehlern.', punkte: [['kreislauf', 'Sie rät, sieht den Fehler und verstellt sich ein wenig. Tausende Male.'], ['brechen', 'Was sie nie geübt hat, erkennt sie falsch. So war es beim Stern.'], ['teilen', 'Sprach-KIs lernen genauso. Sie sagen das nächste Wort voraus.']], mehr: [['echt', 'Was ist belegt?'], ['erf', 'Wer hat es erfunden?'], ['neu', 'Von vorn']] };
+let amEnde = false; const raus = f => { amEnde = false; zu(); f?.(); };
+function abschluss() { amEnde = true; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(), fertig: heim, echt: belegt, erf: erfinder, neu: () => raus(() => { frisch(); geh(0); }) }); platz(); }
+function zu() { if (amEnde) return abschluss(); $('karte').hidden = true; document.body.classList.remove('tafelauf'); zeige(); $('noch').focus({ preventScroll: true }); }
 const ERFINDER = [
   ['1847', 'Augustin-Louis Cauchy', 'beschreibt das Rechenverfahren, das immer am steilsten bergab geht.'],
   ['1943', 'Warren McCulloch und Walter Pitts', 'beschreiben die erste künstliche Nervenzelle.'],
@@ -152,7 +157,7 @@ function belegt() {
   tafelAuf();
 }
 function erfinder() { $('karte').innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>Wer hat es erfunden?</h2>${namen(ERFINDER)}<div class="reihe"><button class="gold">Schließen</button></div>`; tafelAuf(); }
-function tafelAuf() { const k = $('karte'); k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', k.querySelector('h2').textContent); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz(); }
+function tafelAuf() { const k = $('karte'); k.classList.remove('ende'); k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', k.querySelector('h2').textContent); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); for (const x of k.querySelectorAll('button')) x.onclick = zu; platz(); }
 let letzterTipp = 0; addEventListener('click', e => { if (!e.detail || !e.target.closest?.('#eins,#noch')) return; const j = performance.now(), wortweise = stufe === 8 && !Z.ende; if (j - letzterTipp < 380 && !wortweise) { e.stopPropagation(); e.preventDefault(); } letzterTipp = j; }, true);      // zweiter Tipp eines Doppeltipps
 
 // ---------- Kurve ----------
@@ -197,8 +202,8 @@ function woerterZeigen(an) {                                                   /
   for (const q of l) { const da = Z.wahlW < 0 || q.i === Z.wahlW || Z.nach.includes(q.i); q.e.style.opacity = da ? 1 : .28; q.e.className = q.i === Z.wahlW ? 'wahl' : ''; q.x = max(F.x + q.b / 2 + 4, min(F.x + F.w - q.b / 2 - 4, q.x)); q.e.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-50%)`; } W.lage = l;
 }
 let ORT;
-$('eins').onclick = los; $('noch').onclick = nochmal; $('mehr').firstChild.onclick = () => { ton.start(); erfinder(); }; $('zurueck').onclick = zurueck;
-$('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden) zu(); }); for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
+$('eins').onclick = los; $('noch').onclick = nochmal; $('zurueck').onclick = zurueck;
+$('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden && !$('karte').classList.contains('ende')) zu(); }); for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false });
 { let q = null; const g = $('gl'); g.addEventListener('pointerdown', e => {
     if (!e.isPrimary || !S) return; ton.start(); g.setPointerCapture(e.pointerId); const f = malbar() && S.feldBei(e.clientX, e.clientY), drin = f && f.every(v => v > -.03 && v < 1.03); q = { x: e.clientX, y: e.clientY, a: S.dreh.a, b: S.dreh.b, malt: !!drin };
     if (drin) { if (Z.fertigMalen || !Z.wartet) { const da = Z.da; leer(); Z.da = da; } Z.malt = true; Z.wartet = false; Z.kSoll = Z.k = 0; Z.striche.push([f]); schmutz = true; } });
