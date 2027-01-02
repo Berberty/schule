@@ -132,7 +132,7 @@ OHNE_LINK = {
     'sage-schiffbruechiger-schlange.html',
     'sage-alexander-bukephalos.html',
     'falsche-erinnerungen.html', 'zahlenraetsel.html', 'testeffekt.html',
-    'gemischtes-ueben.html', 'illusion-des-verstehens.html', 'wahlblindheit.html',
+    'gemischtes-ueben.html', 'illusion-des-verstehens.html', 'wahlblindheit.html', 'veraenderungsblindheit.html',
     'sage-philemon-baukis.html',
     'sage-stadtmaus-feldmaus.html',
 }
