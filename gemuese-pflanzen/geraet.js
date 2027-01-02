@@ -1,6 +1,6 @@
 // Was etwas bewirkt, sieht man: Brause der Gießkanne mit fallenden Tropfen, Wurzelballen beim Umpflanzen. 1 Einheit = 10 cm
 import * as T from '../saturn-v/lib/three.module.min.js';
-import { wuerfel, rohr } from './pflanzen.js';
+import { wuerfel, rohr } from './pflanzen.js?v=a9b1be3a';
 const { sin, cos, sqrt, PI, max } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), sanft = u => { u = max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
 const FALL = 98.1, TROPFEN = 110, NEIG = -.62;                                    // Fallbeschleunigung in Einheiten je Sekunde im Quadrat
 export class Geraet {

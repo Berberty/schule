@@ -8,7 +8,7 @@ export function datum(d) { let m = 0; d = Math.round(d); while (d > LANG[m]) d -
 const NACHT = [-2, -2, 1, 4, 8, 11, 13, 13, 10, 6, 2, -1], BODEN = [1, 2, 5, 9, 14, 18, 20, 20, 16, 11, 6, 3];
 const mitte = (L, d) => { const x = d / 30.42 - .5, i = Math.floor(x), f = x - i; return L[(i + 12) % 12] * (1 - f) + L[(i + 13) % 12] * f; };
 export const FROST = tag(5, 6);                                                  // Nacht zum 6. Mai: −2 °C
-export const nacht = d => Math.round(mitte(NACHT, d)), boden = d => Math.round(mitte(BODEN, d));
+export const nacht = d => Math.round(mitte(NACHT, d)), boden = d => Math.round(mitte(BODEN, d)), erdwarm = d => mitte(BODEN, d);
 
 // Tomate, gepflanzt am Tag p. Liefert den Zustand am Tag d
 export function tomate(p, d) {

@@ -1,22 +1,23 @@
 // Ablauf: Tomate und Frost, Möhre und Saattiefe, Möhre und Abstand, Zucchini und Platz, Fruchtfolge, Abschluss. Jederzeit: Nachschlagen.
 // Kein Satz wechselt von selbst, die Zeit im Beet läuft nur auf einen Tipp. Ein zweiter Tipp überspringt den Zeitsprung.
-import { oeffne, weit, heim } from './schluss.js';
-import * as W from './wachsen.js';
-import { GEMUESE, HUNGER } from './daten.js';
-import { Szene } from './szene.js';
-import { Ton } from './ton.js';
-import { hoehe } from './beet.js';
-import { Saat } from './saat.js';
-import { Geraet } from './geraet.js';
+import { oeffne, weit, heim } from './schluss.js?v=a9b1be3a';
+import * as W from './wachsen.js?v=a9b1be3a';
+import { GEMUESE, HUNGER } from './daten.js?v=a9b1be3a';
+import { Szene } from './szene.js?v=a9b1be3a';
+import { Ton } from './ton.js?v=a9b1be3a';
+import { hoehe } from './beet.js?v=a9b1be3a';
+import { Saat } from './saat.js?v=a9b1be3a';
+import { Geraet } from './geraet.js?v=a9b1be3a';
+import { Eigen } from './eigen.js?v=a9b1be3a';
 const $ = i => document.getElementById(i), { min, max, abs, hypot, exp, round, sin, PI, floor } = Math, NB = '\u00a0', ton = new Ton(), ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches, { weich, K, tag, datum, FROST } = W;
-let S, saat, art = 'tomate', i = 0, start = true, t = 0, reise = null;           // t: Zeit im Schritt, 0 bis 1. reise: {von, zu, dauer, s}
+let S, saat, E, art = 'tomate', i = 0, start = true, t = 0, reise = null;           // t: Zeit im Schritt, 0 bis 1. reise: {von, zu, dauer, s}
 const wert = { tomate: tag(4, 15), tief: 6, eng: 1, platz: 5, folge: 'kohl' }, F = { x: 0, y: 0, w: 1, h: 1 }; let frei = null;
 const FOLGE = ['tomate', 'tief', 'eng', 'platz', 'folge'];
 
 // ---------- Was steht wann da: [Satz, gelb, blau] ----------
 const erfriert = () => wert.tomate < FROST;
 function inhalt() {
-  const w = wert[art];
+  const w = wert[art]; if (art === 'eigen') return E.inhalt();
   if (art === 'tomate') return [
     [start ? 'Drei junge Tomaten warten im Topf. Wann pflanzt du sie ins Beet?' : 'Wann pflanzt du die Tomaten ins Beet?', 'Einpflanzen', start ? 'Nachschlagen' : ''],
     [`Gepflanzt am ${datum(w)}. ` + (w < FROST ? 'Tagsüber scheint schon die Sonne.' : 'Die Nächte sind jetzt mild.'), 'Zeit vorspulen'],
@@ -36,19 +37,21 @@ function inhalt() {
 }
 // Regler je Schritt: [Name, von, bis, Schritt, Anzeige]
 const REGLER = { tomate: ['Pflanztag', tag(4, 1), tag(6, 30), 1, datum], tief: ['Saattiefe', 0, 10, .5, w => String(w).replace('.', ',') + NB + 'cm'], eng: ['Platz je Möhre', 1, 10, 1, w => w + NB + 'cm'], platz: ['Pflanzen', 1, 8, 1, w => w] };
+const regler = () => { if (art !== 'eigen') return i === 0 && REGLER[art]; const r = E.regler(); return r && [r[1], r[2], r[3], r[4], r[5], r[0]]; };
 const WAHL = [['kohl', 'Weißkohl'], ['radies', 'Radieschen'], ['bohnen', 'Buschbohnen']];
 let satz = '';
 function zeige() {
   const [a, gold, blau = ''] = inhalt(), e = $('los'), n = $('noch'); if (a !== satz) { satz = a; $('satz').innerHTML = `<p>${a}</p>`; } e.textContent = gold; n.textContent = blau; n.hidden = !blau; document.body.classList.toggle('idle', start); $('zurueck').hidden = start;
-  const r = i === 0 && REGLER[art]; $('stell').hidden = !r; if (r) { const g = $('reg'); $('stell').querySelector('label').textContent = r[0]; if (g.dataset.art !== art) { g.min = r[1]; g.max = r[2]; g.step = r[3]; g.dataset.art = art; } g.value = wert[art]; g.setAttribute('aria-valuetext', r[4](wert[art])); $('u').textContent = r[4](wert[art]); }
+  const r = regler(), eig = art === 'eigen', v = r && (eig ? E.f[r[5]] : wert[art]); $('stell').hidden = !r; if (r) { const g = $('reg'), sorte = r.join(); $('stell').querySelector('label').textContent = r[0]; if (g.dataset.art !== sorte) { g.min = r[1]; g.max = r[2]; g.step = r[3]; g.dataset.art = sorte; } g.value = v; g.setAttribute('aria-valuetext', r[4](v)); $('u').textContent = r[4](v); }
+  { const [form, L] = eig ? E.knoepfe() : ['', []], e = $('felder'), neu = JSON.stringify(L); e.hidden = !L.length; e.className = form; if (e.dataset.l !== neu) { e.dataset.l = neu; const wo = document.activeElement?.dataset?.f; e.replaceChildren(...L.map(([id, name, an, zu, k = '']) => { const b = document.createElement('button'); b.innerHTML = name; b.dataset.f = id; b.disabled = !!zu; b.className = k; b.setAttribute('aria-pressed', !!an); b.onclick = () => { ton.start(); E.tipp(id); }; return b; })); if (wo) e.querySelector(`[data-f="${wo}"]`)?.focus({ preventScroll: true }); } }
   $('wahl').hidden = !(art === 'folge' && i === 2); for (const b of $('wahl').children) b.setAttribute('aria-pressed', b.dataset.w === wert.folge);
-  weit($('unten'), (FOLGE.indexOf(art) + i / 4.4) / 5); werte(); platz();
+  weit($('unten'), eig ? null : (FOLGE.indexOf(art) + i / 4.4) / 5); werte(); platz();
 }
 const setze = (k, v) => { if ($(k).textContent !== String(v)) $(k).textContent = v; };
 function werte() {
   let l = []; const w = wert[art], d = heute(); if (art === 'tomate') l = i === 0 ? [['Nächte', `um ${W.nacht(w)}${NB}°C`], ['Boden', `${W.boden(w)}${NB}°C`]] : [['Datum', datum(d)], ['Nacht', `${erfriert() && i === 2 ? '−2' : W.nacht(d)}${NB}°C`], ['Boden', `${W.boden(d)}${NB}°C`]];
   if (art === 'eng') l = [['Möhren je Meter', round(100 / w)], ...(i ? [['Dicke oben', (W.dicke(w) * 3.3 * max(.06, t)).toFixed(1).replace('.', ',') + NB + 'cm']] : [])]; if (art === 'platz' && i) l = [['Datum', datum(d)], ['Platz für jede', (2 / w).toFixed(1).replace('.', ',') + NB + 'm²']]; if (art === 'tief' && i) l = [['Saattiefe', REGLER.tief[4](w)], ['Seit der Saat', round(t * 21) + NB + 'Tage']];
-  $('werte').hidden = !l.length; for (let k = 0; k < 3; k++) { $('n' + (k + 1)).parentNode.hidden = !l[k]; if (l[k]) { setze('n' + (k + 1), l[k][0]); setze('w' + (k + 1), l[k][1]); } } $('w2').classList.toggle('kalt', art === 'tomate' && i === 2 && erfriert());
+  if (art === 'eigen') l = E.werte(t); $('werte').hidden = !l.length; for (let k = 0; k < 3; k++) { $('n' + (k + 1)).parentNode.hidden = !l[k]; if (l[k]) { setze('n' + (k + 1), l[k][0]); setze('w' + (k + 1), l[k][1]); } } $('w2').classList.toggle('kalt', /^−/.test($('w2').textContent));
 }
 function platz() {
   const w = innerWidth, H = innerHeight, u = $('unten').getBoundingClientRect(), k = $('karte').hidden ? null : $('karte').getBoundingClientRect(), quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), flach = quer && H <= 520, l = flach ? 60 : 0, o = start && !quer && ti.height ? ti.bottom + 2 : flach ? 10 : 58; let r = quer ? u.left : w, d = quer ? H - 10 : u.top - 4;
@@ -59,8 +62,8 @@ if (window.ResizeObserver) new ResizeObserver(() => platz()).observe($('unten'))
 
 // ---------- Zeit ----------
 const TAGE = () => art === 'tomate' ? [wert.tomate, wert.tomate, erfriert() ? FROST - .02 : wert.tomate + 48, erfriert() ? FROST + 1.3 : wert.tomate + 85] : art === 'platz' ? [tag(5, 20), tag(7, 15), tag(7, 15)] : [0, 0, 0, 0, 0];
-const heute = () => art === 'tomate' ? t : art === 'platz' ? tag(5, 20) + t * (tag(7, 15) - tag(5, 20)) : 0;
-function fahre(zu, dauer) { reise = { von: t, zu, dauer: ruhig ? dauer * .8 : dauer, s: 0 }; }
+const heute = () => art === 'tomate' || art === 'eigen' ? t : art === 'platz' ? tag(5, 20) + t * (tag(7, 15) - tag(5, 20)) : 0;
+function fahre(zu, dauer, f) { reise = { von: t, zu, dauer: ruhig ? dauer * .8 : dauer, s: 0, f }; }
 function halt() { if (!reise) return false; t = reise.zu; reise = null; guss = 9; return true; }
 
 // ---------- Bild je Schritt ----------
@@ -72,6 +75,7 @@ function bild() {
   S.nur(...(art === 'tomate' ? [S.satz('tomaten', 3)] : art === 'eng' ? [S.satz('moehren', MN)] : art === 'platz' ? [S.satz('zucchinis', 8)] : art === 'folge' ? [S.satz(i < 2 ? 'kohl' : wert.folge, { kohl: 3, radies: 13, bohnen: 7 }[i < 2 ? 'kohl' : wert.folge])] : []));
 }
 function male3d(dt) {
+  if (art === 'eigen') { saat.g.visible = false; for (const e of geraet.ballen) e.visible = false; geraet.giessen(9, hoehe); return E.lauf(dt, t); }
   const w = wert[art], b = S.b; let n = 0, frost = 0;
   if (art === 'tomate') {
     const s = S.satz('tomaten', 3), d = i ? t : w; pflanzung = i ? min(1, pflanzung + dt / (ruhig ? 1.6 : 2.8)) : 0; const q = W.tomate(w, d); if (erfriert() && i >= 2) { n = weich(FROST - 3, FROST - .6, d) * (1 - weich(FROST + .1, FROST + .6, d)); frost = weich(FROST - 1.2, FROST - .1, d) * (1 - weich(FROST + .6, FROST + 1.3, d)); q.frost = weich(FROST - .1, FROST + .5, d); }
@@ -88,46 +92,54 @@ function male3d(dt) {
 
 // ---------- Schritte ----------
 function geh(a, j = 0) {
+  if (art === 'eigen' && a !== 'eigen') E.aus(); if (a === 'eigen') { art = a; i = 0; reise = null; start = false; S.b.toepfe([]); S.b.sporen(false); return E.rein(); }
   const neuArt = a !== art || (a === 'folge' && (j < 2) !== (i < 2)); art = a; i = j; reise = null; guss = 9; if (a !== 'tomate') start = false; if (neuArt || j === 0) lebt = []; t = a === 'tomate' ? TAGE()[j] : a === 'folge' ? (j > 3 ? 1 : 0) : j > 1 ? 1 : 0; if (a === 'tomate' && j === 0) pflanzung = 0; if (a === 'tomate' && j > 1) pflanzung = 1;
   blick(); bild(); zeige();
 }
 const blick = sofort => S.sicht(SICHT[art === 'tomate' && (i < 2 || erfriert()) ? 'nah' : art === 'eng' && !i ? 'jung' : art], sofort);      // die Kamera fährt erst zurück, wenn die Tomaten hoch werden
 const naechster = () => { const k = FOLGE.indexOf(art); ton.gut(); k < 4 ? geh(FOLGE[k + 1]) : abschluss(); };
 function los() {
-  ton.start(); const gold = inhalt()[1]; if (halt()) { zeige(); return; }
+  ton.start(); const gold = inhalt()[1]; if (halt()) { zeige(); return; } if (art === 'eigen') return E.los();
   if (gold === 'Weiter' && i && (art === 'platz' ? i > 1 : true)) return naechster(); if (gold === 'Zum Schluss') return abschluss();
   if (art === 'tomate') { if (i === 3) return geh('tomate'); if (i === 0) { start = false; i = 1; t = wert.tomate; for (const k of [1.3, 1.95, 2.6]) ton.erde(k); return zeige(); } pflanzung = 1; i++; fahre(TAGE()[i], i === 2 ? 3.2 : erfriert() ? 2.6 : 3.2); if (erfriert()) { if (i === 2) ton.kalt(); } else if (i === 2) blick(); return zeige(); }
   if (art === 'folge') { if (i === 4) return geh('folge', 2); if (i === 1) return geh('folge', 2); i++; if (i === 3) { ton.erde(); fahre(1, 3.4); } bild(); return zeige(); }
   if (i === 2) return geh(art); if (i === 0) { art === 'tief' ? setTimeout(() => ton.wasser(), 380) : ton.erde(); i = 1; blick(); fahre(1, art === 'tief' ? 4.5 : 3.6); if (art === 'tief') { guss = 0; reise.s = -2 / reise.dauer; } return zeige(); } i = 2; zeige();
 }
-function noch() { ton.start(); const b = $('noch').textContent; if (b === 'Nachschlagen') return kalender(); halt(); b === 'Weiter' ? naechster() : art === 'folge' ? geh('folge', 2) : geh(art); }
-function zurueck() { ton.start(); if (!$('karte').hidden) return zu(); if (i) { if (art === 'folge' && i === 4) return geh('folge', 2); if (art !== 'folge') return geh(art); return geh(art, i - 1); } const k = FOLGE.indexOf(art); if (k) return geh(FOLGE[k - 1]); start = true; geh('tomate'); }
-$('reg').oninput = e => { ton.start(); wert[art] = +e.target.value; $('u').textContent = REGLER[art][4](wert[art]); e.target.setAttribute('aria-valuetext', $('u').textContent); if (art === 'tomate') t = wert.tomate; werte(); };
+function noch() { ton.start(); const b = $('noch').textContent; if (art === 'eigen') { halt(); return E.noch(); } if (b === 'Nachschlagen') return kalender(); halt(); b === 'Weiter' ? naechster() : art === 'folge' ? geh('folge', 2) : geh(art); }
+function zurueck() { ton.start(); if (!$('karte').hidden) return zu(); if (art === 'eigen') { reise = null; return E.zurueck(); } if (i) { if (art === 'folge' && i === 4) return geh('folge', 2); if (art !== 'folge') return geh(art); return geh(art, i - 1); } const k = FOLGE.indexOf(art); if (k) return geh(FOLGE[k - 1]); start = true; geh('tomate'); }
+$('reg').oninput = e => { ton.start(); const w = +e.target.value; art === 'eigen' ? E.stell(w) : wert[art] = w; $('u').textContent = regler()[4](w); e.target.setAttribute('aria-valuetext', $('u').textContent); if (art === 'tomate') t = wert.tomate; werte(); };
 for (const [w, n] of WAHL) { const b = Object.assign(document.createElement('button'), { textContent: n }); b.dataset.w = w; $('wahl').append(b); b.onclick = () => { ton.start(); ton.erde(); wert.folge = w; bild(); zeige(); }; }
 
 // ---------- Karten ----------
-const MEHR = [['kalender', 'Nachschlagen'], ['nachbarn', 'Gute Nachbarn?'], ['echt', 'Was ist belegt?']];
+const MEHR = [['beet', 'Dein Beet anlegen'], ['kalender', 'Nachschlagen'], ['echt', 'Was ist belegt?']];
+const beet = () => { const k = $('karte'); k.hidden = true; k.dataset.art = ''; k.classList.remove('ende'); document.body.classList.remove('tafelauf'); ausSchluss = woher === 'schluss'; woher = ''; geh('eigen'); }; let ausSchluss = false;
 const SCHLUSS = { frage: 'Wann, wie tief und wie weit auseinander?', antwort: 'Warm genug, flach genug, weit genug.', punkte: [['thermometer', 'Tomaten, Zucchini und Bohnen kommen erst ab Mitte Mai ins Beet.'], ['<path d="M4 20h40"/><path d="M24 34V20M24 20q-9-1-11-9 9 0 11 9 2-9 11-9-2 8-11 9z" stroke="#7ff0a8"/><circle cx="24" cy="37" r="3" stroke="#ffc52e"/>', 'Kleine Samen liegen flach. Jede Pflanze braucht genug Platz.'], ['kreislauf', 'Jedes Jahr kommt eine andere Pflanzenfamilie an die Stelle.']], mehr: MEHR };
 let woher = '';
-function abschluss() { woher = 'schluss'; halt(); ton.gut(); oeffne($('karte'), SCHLUSS, { zurueck: zu, fertig: heim, kalender, nachbarn, echt }); platz(); }
-function zu() { const k = $('karte'), steckbrief = k.dataset.art === 'brief', rest = k.dataset.art; k.dataset.art = ''; if (steckbrief) return kalender(); if (rest && woher === 'schluss') return abschluss(); k.hidden = true; k.classList.remove('ende'); document.body.classList.remove('tafelauf'); woher = ''; zeige(); }
-function tafel(name, titel, html) { const k = $('karte'); k.classList.remove('ende'); k.removeAttribute('aria-labelledby'); k.setAttribute('aria-label', titel); k.dataset.art = name; k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${name === 'brief' ? 'Alle Gemüse' : woher === 'schluss' ? 'Zum Abschluss' : 'Zum Beet'}</button></div>`; k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = k.querySelector('.reihe .gold').onclick = zu; k.focus({ preventScroll: true }); platz(); return k; }
+function abschluss() { woher = 'schluss'; halt(); ton.gut(); oeffne($('karte'), SCHLUSS, { zurueck: zu, fertig: heim, kalender, beet, echt }); platz(); }
+function zu() { const k = $('karte'), steckbrief = k.dataset.art === 'brief', rest = k.dataset.art; k.dataset.art = ''; if (steckbrief && art !== 'eigen') return kalender(); if (rest === 'nachbarn') return kalender(); if (rest && woher === 'schluss') return abschluss(); k.hidden = true; k.classList.remove('ende'); document.body.classList.remove('tafelauf'); woher = ''; zeige(); }
+function tafel(name, titel, html) { const k = $('karte'); k.classList.remove('ende'); k.removeAttribute('aria-labelledby'); k.setAttribute('aria-label', titel); k.dataset.art = name; k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${name === 'brief' && art !== 'eigen' || name === 'nachbarn' ? 'Alle Gemüse' : woher === 'schluss' ? 'Zum Abschluss' : 'Zum Beet'}</button></div>`; k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = k.querySelector('.reihe .gold').onclick = zu; k.focus({ preventScroll: true }); platz(); return k; }
 const M1 = 'JFMAMJJASOND'.split(''), jetzt = new Date().getMonth();
 const balken = g => { const l = (k, a) => (a || []).map(([x, y]) => `<i class="${k}${g.v && (g.s || g.p) && k === 'v' && g.p && g.p.some(q => q[0] < g.v[0][1]) ? ' zwei' : ''}${k === 'p' && ((g.v && g.v.some(q => q[1] > g.p[0][0])) || g.s) ? ' zwei' : ''}" style="left:${((x - 1) / 12 * 100).toFixed(1)}%;width:${((min(13, y) - x) / 12 * 100).toFixed(1)}%"></i>`).join(''); return `<div class="zeit"><u style="left:${jetzt / 12 * 100}%;width:${100 / 12}%"></u>${l('v', g.v)}${l('s', g.s)}${l('p', g.p)}${l('e', g.e)}</div>`; };
 const LEGENDE = '<p class="leg"><span><i class="v"></i>drinnen vorziehen</span><span><i class="s"></i>ins Beet säen</span><span><i class="p"></i>pflanzen, stecken</span><span><i class="e"></i>ernten</span></p>';
-function kalender() { ton.start(); const k = tafel('kalender', 'Wann kommt was ins Beet?', `${LEGENDE}<div class="kal"><div class="kopf"><span></span><div>${M1.map((m, j) => j === jetzt ? `<b>${m}</b>` : `<span>${m}</span>`).join('')}</div></div>${GEMUESE.map((g, j) => `<button data-g="${j}"><span>${g.n}</span>${balken(g)}</button>`).join('')}</div><p><small>Tippe auf ein Gemüse. Die Zeiten gelten für milde und mittlere Lagen in Deutschland. Im Bergland beginnt alles zwei bis drei Wochen später. Hell hinterlegt ist der jetzige Monat.</small></p>`); for (const b of k.querySelectorAll('[data-g]')) b.onclick = () => brief(+b.dataset.g); }
+function kalender() { ton.start(); const k = tafel('kalender', 'Wann kommt was ins Beet?', `${LEGENDE}<div class="kal"><div class="kopf"><span></span><div>${M1.map((m, j) => j === jetzt ? `<b>${m}</b>` : `<span>${m}</span>`).join('')}</div></div>${GEMUESE.map((g, j) => `<button data-g="${j}"><span>${g.n}</span>${balken(g)}</button>`).join('')}</div><p><small>Tippe auf ein Gemüse. Die Zeiten gelten für milde und mittlere Lagen in Deutschland. Im Bergland beginnt alles zwei bis drei Wochen später. Hell hinterlegt ist der jetzige Monat.</small></p><div class="reihe auch"><button data-n>Gute Nachbarn?</button><button data-b>Dein Beet anlegen</button></div>`); k.querySelector('[data-n]').onclick = nachbarn; k.querySelector('[data-b]').onclick = beet; for (const b of k.querySelectorAll('[data-g]')) b.onclick = () => brief(+b.dataset.g); }
 function brief(j) { const g = GEMUESE[j]; tafel('brief', g.n, `<p class="fam">Familie: ${g.f}</p>${LEGENDE}${balken(g)}<div class="monate">${M1.map(m => `<span>${m}</span>`).join('')}</div><dl class="brief"><dt>Tiefe</dt><dd>${g.tief}</dd><dt>Abstand</dt><dd>${g.weit}</dd><dt>Licht</dt><dd>${g.licht}</dd><dt>Wasser</dt><dd>${g.wasser}</dd><dt>Nährstoffe</dt><dd>${HUNGER[g.hunger]}</dd><dt>Pause</dt><dd>${g.pause} an derselben Stelle</dd></dl><p class="rat">${g.rat}</p>`); }
 function nachbarn() { tafel('nachbarn', 'Gibt es gute Nachbarn?', `<h3>Im Versuch gemessen</h3><p>Möhren zwischen <b>jungen Zwiebeln</b> hatten weniger Möhrenfliegen. Sobald die Zwiebeln dick wurden, half es kaum noch. In Finnland war der Schaden in sieben Jahren nur etwas kleiner. <b>Studentenblumen</b> halfen den Möhren nicht.</p><h3>Umstritten</h3><p>Die Bayerische Gartenakademie rät von Möhren und Zwiebeln sogar ab: Sie brauchen verschieden viel Wasser und Nährstoffe.</p><h3>Nur überliefert</h3><p>Lange Listen mit guten und schlechten Nachbarn beruhen meist auf Erfahrung. Oft widersprechen sie sich.</p><h3>Das hilft sicherer</h3><p>Ein feines Netz, rundum dicht, gegen Fliegen. Genug Abstand. Jedes Jahr ein anderer Platz.</p><p><small>Uvah und Coaker, Entomologia Experimentalis et Applicata 36 (1984) 159. Varis, Agricultural and Food Science (1991). Bayerische Gartenakademie, Infoschrift 2104.</small></p>`); }
-function echt() { tafel('echt', 'Was ist belegt?', `<ul><li><b>Zeiten, Tiefen, Abstände:</b> Merkblätter der Bayerischen Gartenakademie, des Bundesinformationszentrums Landwirtschaft und der Gartenakademie Rheinland-Pfalz. Wo sie sich unterscheiden, steht hier ein Bereich.</li><li><b>Spätfrost:</b> In milden Lagen friert es ab Anfang Mai in weniger als einem von zehn Jahren. Die Eisheiligen (11. bis 15. Mai) sind im Durchschnitt nicht kälter als die Tage davor. Mitte Mai ist trotzdem ein guter Merktag. Schau vorher in den Wetterbericht.</li><li><b>Kohlhernie:</b> Kreuzblütler nur alle vier Jahre an dieselbe Stelle, nach einem Befall mindestens sieben Jahre Pause (Landwirtschaftskammer Schleswig-Holstein). Sporen überleben zehn Jahre und länger.</li><li><b>Ausgedacht:</b> die Frostnacht am 6.&nbsp;Mai, das Wetter dieses Jahres und wie genau die Pflanzen hier wachsen. Das Bild zeigt die Richtung, keine Messwerte. Samen und Sporen sind vergrößert.</li></ul>`); }
+const ZEICHEN = ['<path d="M7 7l10 10M17 7L7 17"/>', '<path d="M5 14q3.500-5 7-2t7-2"/>', '<path d="M5 12.500l4.600 4.700L19 7.400"/>'];
+function ergebnis() {
+  const L = E.ergebnis(), gut = L.filter(q => q.note === 2).length, alles = gut === L.length, k = tafel('jahr', 'Dein Gartenjahr', `<ul class="erg">${L.map(q => `<li class="g${q.note}"><svg viewBox="0 0 24 24" aria-label="${['nichts geerntet', 'teilweise gelungen', 'gelungen'][q.note]}" role="img">${ZEICHEN[q.note]}</svg><div><b>Feld ${q.k + 1}: ${q.name}</b><span>${q.text}</span></div></li>`).join('')}</ul>`);
+  const r = k.querySelector('.reihe'); r.innerHTML = `<button>${alles ? 'Beet ändern' : 'Nächstes Jahr'}</button><button class="gold">${alles ? 'Nächstes Jahr' : 'Beet ändern'}</button>`; const tu = [() => { zuKarte(); E.aendern(); }, () => { zuKarte(); E.naechstes(); }]; r.children[0].onclick = tu[alles ? 0 : 1]; r.children[1].onclick = tu[alles ? 1 : 0]; if (gut) ton.gut();
+}
+const zuKarte = () => { const k = $('karte'); k.hidden = true; k.dataset.art = ''; document.body.classList.remove('tafelauf'); platz(); };
+function echt() { tafel('echt', 'Was ist belegt?', `<ul><li><b>Zeiten, Tiefen, Abstände:</b> Merkblätter der Bayerischen Gartenakademie, des Bundesinformationszentrums Landwirtschaft und der Gartenakademie Rheinland-Pfalz. Wo sie sich unterscheiden, steht hier ein Bereich.</li><li><b>Spätfrost:</b> In milden Lagen friert es ab Anfang Mai in weniger als einem von zehn Jahren. Die Eisheiligen (11. bis 15. Mai) sind im Durchschnitt nicht kälter als die Tage davor. Mitte Mai ist trotzdem ein guter Merktag. Schau vorher in den Wetterbericht.</li><li><b>Kohlhernie:</b> Kreuzblütler nur alle vier Jahre an dieselbe Stelle, nach einem Befall mindestens sieben Jahre Pause (Landwirtschaftskammer Schleswig-Holstein). Sporen überleben zehn Jahre und länger.</li><li><b>Ausgedacht:</b> die Frostnächte am 6.&nbsp;Mai und am 20.&nbsp;Oktober, das Wetter dieses Jahres und wie genau die Pflanzen hier wachsen. In „Dein Beet“ wachsen sie umso schneller, je wärmer die Erde ist. Schnecken, Trockenheit und Krankheiten fehlen. Das Bild zeigt die Richtung, keine Messwerte. Samen und Sporen sind vergrößert.</li></ul>`); }
 
 // ---------- Takt ----------
 let alt = 0, takt = 0, traege = 0;
 function frame(j) { requestAnimationFrame(frame); const ganz = min(.25, max(.001, (j - alt) / 1000)); alt = j; if (!S || document.hidden) return; bewege(min(.06, ganz)); male(); takt += (ganz - takt) * .04; traege = takt > .045 ? traege + ganz : 0; if (traege > 2 && S.dichte > 1) { S.dichte = S.dichte > 1.5 ? 1.5 : 1; traege = 0; } }
-function bewege(dt) { const k = 1 - exp(-dt * 6); for (const n of ['x', 'y', 'w', 'h']) F[n] += (frei[n] - F[n]) * k; if (reise) { reise.s += dt / reise.dauer; const u = min(1, reise.s); t = reise.von + (reise.zu - reise.von) * (u < 0 ? 0 : art === 'tomate' || art === 'platz' ? u : weich(0, 1, u) * .5 + u * .5); if (u >= 1) halt(); werte(); } guss += dt; male3d(dt); S.lauf(dt, ruhig); ton.lauf(dt, S.b.nacht); }
+function bewege(dt) { const k = 1 - exp(-dt * 6); for (const n of ['x', 'y', 'w', 'h']) F[n] += (frei[n] - F[n]) * k; if (reise) { reise.s += dt / reise.dauer; const u = min(1, reise.s); t = reise.f ? reise.f(u) : reise.von + (reise.zu - reise.von) * (u < 0 ? 0 : art === 'tomate' || art === 'platz' || art === 'eigen' ? u : weich(0, 1, u) * .5 + u * .5); if (u >= 1) halt(); werte(); } guss += dt; male3d(dt); S.lauf(dt, ruhig); ton.lauf(dt, S.b.nacht); }
 const sch = {};
 function schilder() {
   const o = {}, p = (...a) => S.ort(...a); if ($('karte').hidden && !reise) {
-    if (start) { if (frei.h > 190) o['junge Tomaten'] = [p(XP(0), -.1, ZP + 1.2), '']; o['Hier kommen sie hin'] = [p(0, -1.5, 0), 'ruf']; }
+    if (art === 'eigen') E.schilder(o, p); if (start) { if (frei.h > 190) o['junge Tomaten'] = [p(XP(0), -.1, ZP + 1.2), '']; o['Hier kommen sie hin'] = [p(0, -1.5, 0), 'ruf']; }
     if (art === 'tomate' && i === 2 && erfriert()) o['−2' + NB + '°C'] = [p(0, 9.5, -1), 'kalt']; if (art === 'tief' && !i) o.Samen = [p(.15, -wert.tief / 10 - .13, .05), ''];
     if (art === 'folge' && i === 2) o['Sporen, stark vergrößert'] = [p(0, -3.1, 0), '']; if (art === 'folge' && i === 1) o['Wucherungen'] = [p(0, -2.6, 0), '']; if (art === 'folge' && i === 4 && wert.folge === 'bohnen') o['Knöllchen'] = [p(0, -2.9, 0), 'gut']; if (art === 'platz' && !i) { o['2' + NB + 'Meter'] = [p(0, 0, .6), '']; o['1' + NB + 'Meter'] = [p(10, .2, -5), '']; }
   }
@@ -135,11 +147,11 @@ function schilder() {
 }
 function male() { S.groesse(innerWidth, innerHeight, F); S.male(); schilder(); }
 $('haupt').prepend($('zurueck')); $('los').onclick = los; $('noch').onclick = noch; $('zurueck').onclick = zurueck; $('ton').onclick = () => { ton.start(); ton.schalte(!ton.an); $('ton').setAttribute('aria-pressed', ton.an); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden) zu(); }); for (const n of ['gesturestart', 'gesturechange']) addEventListener(n, e => e.preventDefault(), { passive: false }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
-{ const g = $('gl'), P = new Map(); g.addEventListener('pointerdown', e => { P.set(e.pointerId, [e.clientX, e.clientY]); g.setPointerCapture(e.pointerId); });
+{ const g = $('gl'), P = new Map(); let ab = null; g.addEventListener('pointerdown', e => { P.set(e.pointerId, [e.clientX, e.clientY]); ab = P.size === 1 ? [e.clientX, e.clientY, performance.now()] : null; g.setPointerCapture(e.pointerId); });
   g.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (P.size === 2) { const q = [...P.entries()].find(([n]) => n !== e.pointerId)[1], v = hypot(p[0] - q[0], p[1] - q[1]), n = hypot(e.clientX - q[0], e.clientY - q[1]); if (v > 5) S.zoomen(n / v, (e.clientX + q[0]) / 2, (e.clientY + q[1]) / 2); S.schiebe(dx / 2, dy / 2); } else S.drehe(-dx * .25, dy * .16); P.set(e.pointerId, [e.clientX, e.clientY]); });
-  const aus = e => P.delete(e.pointerId); g.addEventListener('pointerup', aus); g.addEventListener('pointercancel', aus); g.addEventListener('wheel', e => { e.preventDefault(); S.zoomen(exp(-e.deltaY * .0012), e.clientX, e.clientY); }, { passive: false }); }
+  const aus = e => P.delete(e.pointerId); g.addEventListener('pointerup', e => { aus(e); if (art === 'eigen' && ab && !reise && hypot(e.clientX - ab[0], e.clientY - ab[1]) < 9 && performance.now() - ab[2] < 450) { const k = E.treffer(e.clientX); if (k >= 0) { ton.start(); E.tipp(String(k)); } } }); g.addEventListener('pointercancel', aus); g.addEventListener('wheel', e => { e.preventDefault(); S.zoomen(exp(-e.deltaY * .0012), e.clientX, e.clientY); }, { passive: false }); }
 
 // ---------- Start ----------
 { const f = document.querySelector('.npm-fuss'); if (f) $('unten').append(f); }      // Fußzeile mit Logo steht nur auf dem Startbild
 try { await Promise.race([Promise.all(['600 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '500 19px Barlow'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch { /* ohne eigene Schrift */ }
-S = new Szene($('gl')); saat = new Saat(S.s); geraet = new Geraet(S.s); $('los').disabled = false; geh('tomate'); blick(true); Object.assign(F, frei); if (location.hash === '#kalender') kalender(); requestAnimationFrame(frame);
+S = new Szene($('gl')); saat = new Saat(S.s); geraet = new Geraet(S.s); E = new Eigen(S, { ton, zeige, fahre, ballen: geraet.ballen[0].children[0].geometry, stelle: d => { t = d; reise = null; }, ergebnis, brief: n => brief(GEMUESE.findIndex(g => g.n === n)), raus: () => { if (ausSchluss) { geh('folge', 4); return abschluss(); } start = true; geh('tomate'); } }); $('los').disabled = false; geh('tomate'); blick(true); Object.assign(F, frei); if (location.hash === '#kalender') kalender(); if (location.hash === '#beet') { geh('eigen'); E.blick(true); } requestAnimationFrame(frame);
