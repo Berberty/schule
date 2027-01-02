@@ -7,6 +7,7 @@ let saat = 11; const zufall = () => (saat = (saat * 16807) % 2147483647) / 21474
 const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const perle = (f, g) => lack({ color: f, emissive: g, emissiveIntensity: .75, roughness: .25, clearcoat: 1, clearcoatRoughness: .1 }), blau = () => perle('#58b4ff', '#1f7fe0'), orange = () => perle('#ffa04a', '#e0660c');
 export const ELEKTRON = '#6cc3ff', LOCH = '#ffa24d';
+const TIEFE = .66, HOCH = .3, M0 = new T.Matrix4();                            // Grenzschicht in der ganzen Zelle: so weit reicht das Feld nach unten und oben
 const kasten = (b, h, t) => new T.BoxGeometry(b, h, t);
 function platte(b, t, h, r = .1, f = .02) {                                     // Kasten mit runden Ecken und Fase, unten auf Null
   const s = new T.Shape(), x = b / 2 - f, z = t / 2 - f; r = min(r, x, z); s.moveTo(-x + r, -z); s.lineTo(x - r, -z); s.quadraticCurveTo(x, -z, x, -z + r); s.lineTo(x, z - r); s.quadraticCurveTo(x, z, x - r, z); s.lineTo(-x + r, z); s.quadraticCurveTo(-x, z, -x, z - r); s.lineTo(-x, -z + r); s.quadraticCurveTo(-x, -z, -x + r, -z);
@@ -81,9 +82,10 @@ export class Szene {
     const roh = tex(1024, 512, (g, w, h) => { const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, '#8fa3c9'); v.addColorStop(.3, '#66748f'); v.addColorStop(1, '#3f495e'); g.fillStyle = v; g.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${zufall() < .5 ? '255,255,255' : '10,16,30'},${zufall() * .045})`; g.fillRect(zufall() * w, zufall() * h, 40 + zufall() * 260, 1 + zufall() * 2); } });
     m(kasten(B, J - U, D), std({ map: roh, metalness: .7, roughness: .3 }), X, (J + U) / 2, 0, o); m(kasten(B, O - J, D), std({ color: '#4f7fe0', metalness: .55, roughness: .3 }), X, (O + J) / 2, 0, o);
     this.grenze = leucht('#9fe0ff'); still(m(kasten(B + .02, .045, D + .02), this.grenze, X, J, 0, o)); this.ghof = new T.MeshBasicMaterial({ color: '#63b8ff', map: tex(8, 128, (g, w, h) => { const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, '#000'); v.addColorStop(.5, '#fff'); v.addColorStop(1, '#000'); g.fillStyle = v; g.fillRect(0, 0, w, h); }), transparent: true, opacity: .45, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }); still(m(new T.PlaneGeometry(B, .7), this.ghof, X, J, F + .02, o));
+    this.zone = still(m(new T.PlaneGeometry(B, TIEFE + HOCH), new T.MeshBasicMaterial({ map: tex(8, 128, (g, w, h) => { const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(70,140,235,0)'); v.addColorStop(.1, 'rgba(70,140,235,.9)'); v.addColorStop(.8, 'rgba(62,126,225,.9)'); v.addColorStop(1, 'rgba(62,126,225,0)'); g.fillStyle = v; g.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false, toneMapped: false }), X, J + (HOCH - TIEFE) / 2, F + .025, o));
     for (const [y, k] of [[O, '#bcd4ff'], [U + .005, '#aab6cc']]) still(m(kasten(B + .01, .018, .012), leucht(k), X, y, F, o)); for (const v of [-1, 1]) still(m(kasten(.014, O - U, .014), leucht('#93a8d0'), X + v * B / 2, (O + U) / 2, F, o)); m(platte(B + .02, D + .02, .2, .02, .015), st.alu, X, U - .2, 0, o); m(platte(B + .5, D + .5, .12, .12, .03), st.eloxal, X, U - .33, 0, o);
     const nx = 26, nz = 17, q = this.viele(new T.ConeGeometry(.1414, .15, 4, 1).rotateY(PI / 4), lack({ color: '#16295f', metalness: .5, roughness: .22, clearcoat: 1, clearcoatRoughness: .1, iridescence: .9, iridescenceIOR: 1.8, iridescenceThicknessRange: [240, 240], flatShading: true }), nx * nz, o); q.castShadow = q.receiveShadow = true; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const s = .82 + zufall() * .36; q.setMatrixAt(i * nz + j, M.makeScale(1, s, 1).setPosition(X - B / 2 + .1 + i * .2, O + .075 * s, -D / 2 + .1 + j * .2)); }
-    this.zeichen = [1, -1].map(v => { const q = this.viele(new T.PlaneGeometry(.17, .17), new T.MeshBasicMaterial({ map: tex(64, 64, c => { c.strokeStyle = '#fff'; c.lineWidth = 11; c.lineCap = 'round'; c.beginPath(); c.moveTo(12, 32); c.lineTo(52, 32); if (v > 0) { c.moveTo(32, 12); c.lineTo(32, 52); } c.stroke(); }), color: v > 0 ? '#ffb3a6' : '#bfe0ff', transparent: true, depthWrite: false, toneMapped: false }), 13, o); for (let i = 0; i < 13; i++) q.setMatrixAt(i, M.makeTranslation(X - 2.4 + i * .4, J + v * .17, F + .04)); return q; });
+    this.zeichen = [1, -1].map(v => { const q = this.viele(new T.PlaneGeometry(.22, .22), new T.MeshBasicMaterial({ map: tex(64, 64, c => { c.strokeStyle = '#fff'; c.lineWidth = 11; c.lineCap = 'round'; c.beginPath(); c.moveTo(12, 32); c.lineTo(52, 32); if (v > 0) { c.moveTo(32, 12); c.lineTo(32, 52); } c.stroke(); }), color: v > 0 ? '#ffc2b6' : '#e2f3ff', transparent: true, depthWrite: false, toneMapped: false }), 13, o); for (let i = 0; i < 13; i++) q.setMatrixAt(i, M.makeTranslation(X - 2.4 + i * .4, J + (v > 0 ? .17 : -.45), F + .04)); q.renderOrder = 2; return q; });
     this.finger = [X - 1.75, X + 1.05]; const f = new T.Shape(); f.moveTo(-.17, 0); f.lineTo(.17, 0); f.quadraticCurveTo(.15, .3, 0, .32); f.quadraticCurveTo(-.15, .3, -.17, 0); for (const x of this.finger) m(new T.ExtrudeGeometry(f, { depth: D - .02, bevelEnabled: false, curveSegments: 16 }), st.silber, x, O, -D / 2 + .01, o);
     const kupfer = std({ color: '#e9a070', metalness: 1, roughness: .22 }), dz = .95, dy = O + .41; m(new T.CylinderGeometry(.1, .1, B - .3, 24).rotateZ(PI / 2), st.silber, X, dy, dz, o);
     // Stromkreis: vom Draht über die Leuchte zurück zur Rückseite
@@ -92,7 +94,7 @@ export class Szene {
     const hin = abg([[this.finger[0], dy, dz], [lx, dy, dz], [lx, ly + 2.15, dz]], .5), zur = abg([[lx, ly + .45, dz], [lx, U - .1, dz], [X + B / 2 - .1, U - .1, dz]], .45), rohr = c => m(new T.TubeGeometry(c, 90, .1, 16), kupfer, 0, 0, 0, K); rohr(abg([[xe, dy, dz], [lx, dy, dz], [lx, ly + 2.15, dz]], .5)); rohr(zur);
     this.zlampe = this.leuchte(K, lx, ly, dz, 1.15, false); this.still(m(new T.CylinderGeometry(.16, .16, .16, 24), st.alu, lx, ly + 2.08, dz, K)); this.hin = hin; this.zur = zur; this.draht = this.viele(new T.SphereGeometry(.12, 18, 14), blau(), 34, K); this.drahtlauf = 0; this.fluss = 0;
     // Lichtteilchen, Elektronen und Löcher vor der Schnittfläche
-    const N = 18; this.zp = this.viele(new T.CapsuleGeometry(.035, .55, 4, 10), new T.MeshBasicMaterial({ color: '#ffdc80', toneMapped: false }), N, o); this.ze = this.viele(new T.SphereGeometry(.125, 20, 16), blau(), N, o); this.zl = this.viele(new T.TorusGeometry(.1, .034, 12, 28), orange(), N, o); this.zf = [...Array(N)].map(() => { const s = schein('#ffe9b0', .9, 0); o.add(s); return s; }); this.paare = [...Array(N)].map(() => ({ da: false })); this.naechstes = 0; this.X = X; this.BZ = B; this.U = U;
+    const N = 18; this.zp = this.viele(new T.CapsuleGeometry(.035, .55, 4, 10), new T.MeshBasicMaterial({ color: '#ffdc80', toneMapped: false }), N, o); this.ze = this.viele(new T.SphereGeometry(.135, 20, 16), blau(), N, o); this.zl = this.viele(new T.TorusGeometry(.1, .034, 12, 28), orange(), N, o); this.zs = this.viele(new T.PlaneGeometry(.17, .8), new T.MeshBasicMaterial({ map: tex(32, 128, (g, w, h) => { const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(225,246,255,.95)'); v.addColorStop(1, 'rgba(160,215,255,0)'); g.fillStyle = v; g.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false, toneMapped: false }), N, o); this.zf = [...Array(N)].map(() => { const s = schein('#ffe9b0', .9, 0); o.add(s); return s; }); this.paare = [...Array(N)].map(() => ({ da: false })); this.naechstes = 0; this.X = X; this.BZ = B; this.U = U;
     this.boden(o, U - .33);
   }
   // ---------- Grenzschicht ganz nah: oben Phosphor mit überzähligen Elektronen, unten Bor mit Löchern. Zusammengefügt bleibt eine geladene Schicht ----------
@@ -154,22 +156,46 @@ export class Szene {
   lauf_modul(Z, dt, M) {
     const e = V(1, 1, 1), p = V(0, 0, 0); this.rd.forEach((d, i) => { d.k = (d.k + dt * d.v) % 1; const k = d.k / .8, w = 2.7 * (1 - k); p.copy(d.p).addScaledVector(this.fallweg, max(0, w) + .2); const g = k < 1 ? min(1, k * 4) : 0; this.regen.setMatrixAt(i, M.compose(p, this.rq, e.setScalar(g))); const b = k < 1 ? 0 : 1 - (k - 1) / .25; p.copy(d.p); this.treffer.setMatrixAt(i, M.compose(p, this.tq, e.setScalar(b > 0 ? .4 + (1 - b) * 1.6 : 0))); }); this.regen.instanceMatrix.needsUpdate = this.treffer.instanceMatrix.needsUpdate = true; this.lampe(.96 + (ruhig ? 0 : .04 * sin(this.zeit * 1.3)));
   }
+  neuesPaar(f) {                                                                  // wo das Licht trifft und welchen Weg das Elektron danach nimmt
+    const { J, U, X, BZ } = this, n = this.nr = (this.nr || 0) + 1, u = (n * .618) % 1, v = (n * .381) % 1, art = ['schicht', 'unten', 'unten', 'zurueck', 'schicht', 'unten', 'unten'][(n - 1) % 7], l = X - BZ / 2 + .3, r = X + BZ / 2 - .3, rand = J - TIEFE;
+    const x = l + .2 + u * (r - l - .4), y = art === 'schicht' ? J - .22 - v * .2 : rand - .45 - v * 1.1, w = [V(x, y, 0)]; let irrt = 0;
+    if (art !== 'schicht') { let a = x, b = y; for (let i = 0; i < (art === 'zurueck' ? 3 : 4); i++) { const g = zufall() * 6.283; a = max(l, min(r, a + .55 * cos(g))); b = max(U + .35, min(rand - .22, b + .5 * sin(g))); w.push(V(a, b, 0)); } if (art === 'zurueck') w.push(V(x, y, 0)); else { while (b < rand - .5) { b += .4; a = max(l, min(r, a + (zufall() - .5) * .9)); w.push(V(a, b, 0)); } w.push(V(a, rand + .04, 0)); } f.weg = new T.CatmullRomCurve3(w); irrt = f.weg.getLength() / .95; }
+    Object.assign(f, { da: true, t: 0, art, x, y, e: 1, l: 1, s: n * 2.1, v: .3, w: .3, aus: 0, irrt, ex: x, ey: y, lx: x, ly: y }); const ende = w.at(-1).x; f.f = abs(ende - this.finger[0]) < abs(ende - this.finger[1]) ? 0 : 1;
+  }
   lauf_zelle(Z, dt, M) {
-    const { J, O, U, X, BZ, F } = this, e = V(1, 1, 1), p = V(0, 0, 0), Q = this.Q0 ||= new T.Quaternion(), schraeg = this.Q1 ||= new T.Quaternion().setFromUnitVectors(V(0, 1, 0), V(-.42, 1, 0).normalize()), z = F + .16; this.kreis.visible = Z.kreis; for (const q of this.zeichen) q.visible = Z.kreis; this.ghof.opacity = Z.kreis ? .5 + .1 * sin(this.zeit * 2) : .3;
-    if (Z.kreis && Z.licht) { this.naechstes -= dt; if (this.naechstes <= 0) { const f = this.paare.find(q => !q.da); if (f) { const n = this.nr = (this.nr || 0) + 1, u = (n * .618) % 1; Object.assign(f, { da: true, t: 0, x: X - BZ / 2 + .5 + u * (BZ - 1), y: -1.35 + ((n * .381) % 1) * 1.35, e: 1, l: 1, s: n * 2.1 }); f.ex = f.lx = f.x; f.ey = f.ly = f.y; f.f = abs(f.x - this.finger[0]) < abs(f.x - this.finger[1]) ? 0 : 1; } this.naechstes = .34; } }
+    const { J, O, U, X, BZ, F } = this, e = V(1, 1, 1), p = V(0, 0, 0), Q = this.Q0 ||= new T.Quaternion(), schraeg = this.Q1 ||= new T.Quaternion().setFromUnitVectors(V(0, 1, 0), V(-.42, 1, 0).normalize()), z = F + .16; this.kreis.visible = Z.kreis; for (const q of this.zeichen) q.visible = Z.kreis; this.ghof.opacity = Z.kreis ? .16 : .3;
+    this.grenze.color.set(Z.kreis ? '#5f9fe0' : '#9fe0ff'); this.zone.visible = Z.kreis; this.zone.material.opacity = .62 + .06 * sin(this.zeit * 2);
+    // Jedes siebte Elektron fällt zurück, zwei entstehen in der Grenzschicht, vier darunter und irren erst umher
+    if (Z.kreis && Z.licht) { this.naechstes -= dt; if (this.naechstes <= 0) { const f = this.paare.find(q => !q.da); if (f) this.neuesPaar(f); this.naechstes = .62; } }
+    const A = 1.1, unten = J - TIEFE, null0 = M0.makeScale(0, 0, 0);
     this.paare.forEach((q, i) => {
-      let ph = 0, el = 0, lo = 0, bl = 0; const A = 1.1;
+      let ph = 0, el = 0, lo = 0, bl = 0, zug = 0;
       if (q.da) {
         q.t += dt; const t = q.t - A;
         if (t < 0) { const w = -t / A * 6.4; ph = 1; p.set(q.x - .42 * w - .1, q.y + w + .25, z); this.zp.setMatrixAt(i, M.compose(p, schraeg, e.setScalar(1))); }
         else {
-          bl = max(0, 1 - t / .5); if (q.e) { el = min(1, t * 6); if (q.ey < J - .12) { q.ex += dt * .9 * sin(q.t * 3.1 + q.s) + dt * .5 * sin(q.t * 7.3 + q.s * 2); q.ey += dt * (.42 + .75 * sin(q.t * 4.3 + q.s)); q.ex = max(X - BZ / 2 + .2, min(X + BZ / 2 - .2, q.ex)); q.ey = max(U + .3, q.ey); } else { q.ey = min(O - .02, q.ey + dt * 1.7); if (q.ey > J + .22) { const d = this.finger[q.f] - q.ex; q.ex += max(-dt * 1.7, min(dt * 1.7, d)); if (abs(d) < .03) { q.e = 0; q.an = true; this.kam = this.zeit; } } } }
-          if (q.l) { lo = min(1, t * 6); q.lx += dt * .4 * sin(q.t * 2.7 + q.s + 2); q.ly -= dt * (.5 + .35 * sin(q.t * 3.7 + q.s)); if (q.ly < U + .08) q.l = 0; } if (!q.e && !q.l) q.da = false;
+          bl = max(0, 1 - t / .5);
+          if (q.e) {
+            el = min(1, t * 6);
+            if (t < q.irrt) { q.weg.getPointAt(t / q.irrt, p); q.ex = p.x; q.ey = p.y; }                     // ohne Feld: ziellos
+            else if (q.art === 'zurueck') { q.e = q.l = 0; q.aus = .6; }
+            else if (q.ey < O - .2) { q.v = min(3.2, q.v + dt * 5); q.ey = min(O - .2, q.ey + dt * q.v); zug = min(1, q.v / 1.6); }      // im Feld: gepackt und hinauf
+            else { const d = this.finger[q.f] - q.ex; q.ex += max(-dt * 1.5, min(dt * 1.5, d)); if (abs(d) < .03 && (q.ey += dt * 1.5) > O) { q.e = 0; this.kam = this.zeit; } }
+          }
+          if (q.l) {
+            lo = min(1, t * 6);
+            if (q.art === 'zurueck') { const k = glatt(klemm(t / q.irrt)); q.lx = q.x + .22 * sin(k * PI); q.ly = q.y; }
+            else if (q.ly > unten) { q.w = min(2.4, q.w + dt * 4); q.ly -= dt * q.w; }                                   // im Feld: das Loch wird hinuntergestoßen
+            else { q.lx = max(X - BZ / 2 + .2, min(X + BZ / 2 - .2, q.lx + dt * .4 * sin(q.t * 2.7 + q.s + 2))); q.ly -= dt * (.42 + .32 * sin(q.t * 3.7 + q.s)); if (q.ly < U + .08) q.l = 0; }
+          }
+          if (q.aus > 0) q.aus -= dt; if (!q.e && !q.l && !(q.aus > 0)) q.da = false;
         }
       }
-      if (!ph) this.zp.setMatrixAt(i, M.makeScale(0, 0, 0)); this.ze.setMatrixAt(i, el ? M.compose(p.set(q.ex, q.ey, z), Q, e.setScalar(el)) : M.makeScale(0, 0, 0)); this.zl.setMatrixAt(i, lo ? M.compose(p.set(q.lx, q.ly, z), Q, e.setScalar(lo)) : M.makeScale(0, 0, 0)); const s = this.zf[i]; s.visible = bl > 0; if (bl) { s.position.set(q.x, q.y, z + .1); s.material.opacity = bl; s.scale.setScalar(.6 + (1 - bl) * 1.3); }
+      if (!ph) this.zp.setMatrixAt(i, null0); this.ze.setMatrixAt(i, el ? M.compose(p.set(q.ex, q.ey, z), Q, e.setScalar(el)) : null0); this.zl.setMatrixAt(i, lo ? M.compose(p.set(q.lx, q.ly, z), Q, e.setScalar(lo)) : null0);
+      this.zs.setMatrixAt(i, zug ? M.compose(p.set(q.ex, q.ey - .4 * zug, z - .02), Q, e.set(1, zug, 1)) : null0); e.setScalar(1);
+      const s = this.zf[i], aus = q.aus > 0 ? q.aus / .6 : 0; s.visible = bl > 0 || aus > 0; if (bl) { s.material.color.set('#ffe9b0'); s.position.set(q.x, q.y, z + .1); s.material.opacity = bl; s.scale.setScalar(.6 + (1 - bl) * 1.3); } else if (aus) { s.material.color.set('#ff8a4a'); s.position.set(q.x, q.y, z + .1); s.material.opacity = aus * .8; s.scale.setScalar(.9); }
     });
-    for (const x of [this.zp, this.ze, this.zl]) x.instanceMatrix.needsUpdate = true; const soll = Z.licht && this.zeit - (this.kam ?? -99) < 1.6 ? 1 : 0; this.fluss += (soll - this.fluss) * (1 - exp(-dt * (soll ? 2.2 : 5))); this.zlampe(this.fluss); if (!Z.kreis) return;
+    for (const x of [this.zp, this.ze, this.zl, this.zs]) x.instanceMatrix.needsUpdate = true; const soll = Z.licht && this.zeit - (this.kam ?? -99) < 3 ? 1 : 0; this.fluss += (soll - this.fluss) * (1 - exp(-dt * (soll ? 2.2 : 5))); this.zlampe(this.fluss); if (!Z.kreis) return;
     this.drahtlauf += dt * 1.15 * this.fluss; const La = this.hin.getLength(), Lb = this.zur.getLength(), L = La + Lb, n = 34; for (let i = 0; i < n; i++) { const s = (i / n * L + this.drahtlauf) % L, a = s < La; (a ? this.hin : this.zur).getPointAt(klemm(a ? s / La : (s - La) / Lb), p); p.z += .1; this.draht.setMatrixAt(i, M.compose(p, Q, e.setScalar(.8))); } this.draht.instanceMatrix.needsUpdate = true;
   }
   lauf_kristall(Z, dt, M) {
@@ -195,7 +221,7 @@ export class Szene {
   ort(x, y, z) { return aufsBild(V(x, y, z), this.k, this.w, this.h_); }
   orte(Z) {                                                                     // Schilder je Bild
     const o = (x, y, z) => this.ort(x, y, z), F = this.F; if (this.wo === 'modul') { const p = this.panel.localToWorld(V(0, -1.2, .1)); return { Licht: o(-2.6, 2.3, 2.2), Solarmodul: o(p.x, p.y, p.z), Lampe: o(1.0, -3.2, 2.2) }; }
-    if (this.wo === 'zelle') return Z.kreis ? { Grenzschicht: o(this.X + 1.9, this.J - .42, F), Lampe: o(3.0, -.95, 1.6) } : { Silberleitung: o(this.finger[1] + .1, 2.0, F), Grenzschicht: o(this.X - 1.5, this.J - .4, F), Silizium: o(this.X + .3, -.85, F), Rückseite: o(this.X + 1.6, this.U - .12, F) };
+    if (this.wo === 'zelle') return Z.kreis ? Z.licht ? {} : { Grenzschicht: o(this.X + 1.5, this.J - .18, F), Lampe: o(3.0, -.95, 1.6) } : { Silberleitung: o(this.finger[1] + .1, 2.0, F), Grenzschicht: o(this.X - 1.5, this.J - .4, F), Silizium: o(this.X + .3, -.85, F), Rückseite: o(this.X + 1.6, this.U - .12, F) };
     if (this.wo === 'grenze') return Z.schub > 0 && Z.schub < this.gdauer ? {} : Z.fuge > this.gfuegen ? { Phosphor: o(-2.2, 2.62, .8), Bor: o(-2.2, -2.62, .8), Grenzschicht: o(2.2, 0, .8) } : Z.fuge > 0 ? {} : { Phosphoratom: o(-1.65, 1.0 + .5, .6), 'Elektron zu viel': o(1.75, 3.3, .5), Boratom: o(-1.65, -1.3 - .1, .6), 'Elektron fehlt': o(1.75, -3.3, .5) };
     if (this.wo === 'kristall') { const s = this.schuss, p = this.zp0; if (s && s.traf && loest(s.art) && !(s.bleibt && s.zu)) return { Loch: o(p.x - .15, p.y - .55, p.z + .2), ...(this.frei.visible && this.frei.position.y < 2.6 ? { 'freies Elektron': o(this.frei.position.x, this.frei.position.y + .5, this.frei.position.z) } : {}) }; if (s && !s.fertig) return {}; const a = this.at.reduce((b, x) => hypot(x.p.x + 1.9, x.p.y - 1.6) - x.p.z * .5 < hypot(b.p.x + 1.9, b.p.y - 1.6) - b.p.z * .5 ? x : b); return { Siliziumatom: o(a.p.x, a.p.y, a.p.z + .4), 'zwei Elektronen': o(p.x, p.y - .5, p.z + .2) }; }
     return {};
