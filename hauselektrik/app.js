@@ -3,6 +3,7 @@ import * as P from './physik.js';
 import { Szene } from './szene.js';
 import { Ton } from './ton.js';
 import { beschrifte, auftritt, wer, namen } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 const $ = i => document.getElementById(i), { min, max, exp } = Math, NB = '\u00a0', ton = new Ton(), klemm = (x, a = 0, b = 1) => max(a, min(b, x)), weich = (t, a, b) => { const k = klemm((t - a) / (b - a)); return k * k * (3 - 2 * k); };
 let S, stufe = 0, uhr = 0, seit = 0, bereit = true, offen = false, blick = null, frei = null, sicht = 'haus', leck = 0, echtzeit = 0, stoerung = null, zwei = 0, gehoert = new Set(), schalter = new P.Schalter();
 const F = { x: 0, y: 0, w: 1, h: 1 }, ALLE = Object.keys(P.GERAETE);
@@ -30,7 +31,7 @@ const STUFEN = [
   { id: 'vergl', satz: 'Nein! Schon ein winziger Strom kann lebensgefährlich sein. Davon merkt die Sicherung nichts.', knopf: 'Hier hilft der FI', sicht: 'kasten', vergl: 1, marke: 1 },
   { id: 'fi', satz: 'Der FI-Schutzschalter von innen. Hin und zurück fließt der Strom durch seinen Ring: gleich viel.', knopf: 'Einen Fehler einbauen', sicht: 'fi', fi: 1, warte: 3.4 },
   { id: 'abweg', satz: 'Ein kaputtes Gerät kann Strom auf einen falschen Weg schicken, in die Erde. Probier es!', knopf: 'Im Haus ansehen', sicht: 'fi', fi: 1, regler: 1 },
-  { id: 'schutz', film: 'schutz', knopf: 'Selbst ausprobieren', sicht: 'bad' },
+  { id: 'schutz', film: 'schutz', knopf: 'Zum Schluss', sicht: 'bad' },
   { id: 'frei', satz: 'Jetzt du: Überlaste die Küche oder bau einen Fehler ein!', sicht: 'haus', frei: 1, mess: 1, geraete: 1, last: 1 }];
 
 let satzJetzt = null; function satz(t) { if (t === satzJetzt) return; satzJetzt = t; $('satz').innerHTML = `<p>${t.replace(/(grün|Grün)-(gelbe|Gelb)/g, '<span class="fest">$&</span>')}</p>`; platz(); }
@@ -43,10 +44,10 @@ function gehe(n) {
 // Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
 const WER = { kabel: 'Steckdose mit Schutzleiter: Albert Büttner, 1925', warm: 'Sicherung zum Wiedereinschalten: Stotz und Schachtner, 1924', kurz: 'Sicherung zum Wiedereinschalten: Stotz und Schachtner, 1924', fi: 'FI-Schutzschalter: Gottfried Biegelmeier, ab 1957', abweg: 'Magnetfeld um den Strom: Hans Christian Ørsted, 1820' };
 function zeige() {
-  const s = st(), c = document.body.classList; c.toggle('idle', id === 'start'); c.toggle('frei', !!s.frei); for (const n of ['mess', 'geraete', 'vergl', 'fi', 'regler']) c.toggle('m-' + n, !!s[n]); c.toggle('m-los', bereit); c.toggle('m-noch', bereit && !!(s.film || s.regler || zwei)); $('los').textContent = (zwei && s.knopf2) || s.knopf || 'Weiter'; $('los').setAttribute('aria-disabled', !bereit); $('schieb').hidden = leck > 0; $('reg').classList.toggle('ruft', leck === 0); $('reg').disabled = !!s.regler && !z.fiAn; const aus = !z.lsAn || !z.fiAn; $('fe').hidden = !aus; $('fk').hidden = $('fl').hidden = aus; for (const b of $('geraete').children) b.setAttribute('aria-pressed', z.an.has(b.dataset.g)); $('geraete').classList.toggle('ruft', id === 'last' && !z.an.size); wer(WER[id]); platz();
+  const s = st(), c = document.body.classList; c.toggle('idle', id === 'start'); c.toggle('frei', !!s.frei); for (const n of ['mess', 'geraete', 'vergl', 'fi', 'regler']) c.toggle('m-' + n, !!s[n]); c.toggle('m-los', bereit); c.toggle('m-noch', bereit && !!(s.film || s.regler || zwei)); $('los').textContent = (zwei && s.knopf2) || s.knopf || 'Weiter'; $('los').setAttribute('aria-disabled', !bereit); $('schieb').hidden = leck > 0; $('reg').classList.toggle('ruft', leck === 0); $('reg').disabled = !!s.regler && !z.fiAn; const aus = !z.lsAn || !z.fiAn; $('fe').hidden = !aus; $('fk').hidden = $('fl').hidden = aus; for (const b of $('geraete').children) b.setAttribute('aria-pressed', z.an.has(b.dataset.g)); $('geraete').classList.toggle('ruft', id === 'last' && !z.an.size); wer(WER[id]); weit($('unten'), s.frei ? null : stufe / FREI); platz();
 }
 function da() { if (bereit) return; bereit = true; zeige(); auftritt($('los')); if (!$('noch').hidden) auftritt($('noch')); }
-function weiter() { if (!bereit || performance.now() - seit < 400 || st().frei) return; ton.start(); ton.klick(); if (st().satz2 && !zwei) { seit = performance.now(); zwei = 1e-6; if (id === 'kreis') z.an.add('kocher'); else { bereit = false; ton.knister(); } satz(st().satz2); return zeige(); } gehe(stufe + 1); }
+function weiter() { if (!bereit || performance.now() - seit < 400 || st().frei) return; ton.start(); ton.klick(); if (st().satz2 && !zwei) { seit = performance.now(); zwei = 1e-6; if (id === 'kreis') z.an.add('kocher'); else { bereit = false; ton.knister(); } satz(st().satz2); return zeige(); } if (stufe === FREI - 1) return abschluss(); gehe(stufe + 1); }
 function zurueck() { if (performance.now() - seit < 250) return; ton.start(); if (offen) return zu(); if (stufe) gehe(stufe - 1); }
 function geraet(g) { ton.start(); ton.klick(); z.an.has(g) ? z.an.delete(g) : z.an.add(g); zeige(); lastSatz(); }
 function lastSatz() {
@@ -71,8 +72,14 @@ function tafel() {
   tafelAuf('echt');
 }
 function erfinder() { $('karte').innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2 id="karte-titel">Wer hat es erfunden?</h2>${namen(ERFINDER)}`; tafelAuf('erf'); }
-let tafelVon = 'echt'; function tafelAuf(von) { offen = true; tafelVon = von; const k = $('karte'); k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; k.focus({ preventScroll: true }); seit = performance.now(); platz(); }
-function zu() { offen = false; $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); $(tafelVon).focus({ preventScroll: true }); platz(); }
+let tafelVon = 'echt'; function tafelAuf(von) { offen = true; tafelVon = von; const k = $('karte'); k.classList.remove('ende'); k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; k.focus({ preventScroll: true }); seit = performance.now(); platz(); }
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wer schaltet ab, bevor etwas passiert?', antwort: 'Zwei Wächter im Kasten.', punkte: [['flamme', 'Die Sicherung schützt das Kabel, bevor es zu heiß wird.'], ['kreislauf', 'Der FI vergleicht hin und zurück. Fehlt etwas, schaltet er ab.'], ['blitz', 'Am echten Hausnetz arbeiten nur Elektrofachkräfte.']], mehr: [['frei', 'Selbst ausprobieren'], ['echt', 'Was ist echt?'], ['erf', 'Wer hat es erfunden?']] };
+let amEnde = false; const FREI = STUFEN.length - 1;
+function abschluss() {
+  amEnde = offen = true; const raus = f => { amEnde = false; zu(); f?.(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(st().frei ? () => gehe(FREI - 1) : null), fertig: heim, frei: () => raus(st().frei ? null : () => gehe(FREI)), echt: tafel, erf: erfinder }); seit = performance.now(); platz();
+}
+function zu() { if (amEnde) return abschluss(); offen = false; $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); $(st().frei ? tafelVon : 'los').focus({ preventScroll: true }); platz(); }
 function platz() {
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), k = offen ? $('karte').getBoundingClientRect() : null, quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), o = id === 'start' && !quer && ti.height ? ti.bottom + 4 : quer && h <= 520 ? 10 : 52; let r = quer ? u.left : w, b = quer ? h - 10 : u.top - 4; if (k) { if (quer) r = min(r, k.left); else b = max(k.top, o + 140); } const l = quer && h <= 520 ? 62 : 0; frei = { x: l, y: o, w: max(160, r - l), h: max(120, b - o) }; if (F.w === 1) Object.assign(F, frei);
 }
@@ -115,9 +122,9 @@ function frame(j) { requestAnimationFrame(frame); const ganz = min(.25, max(.001
 // ---------- Bedienung ----------
 { let p = null; const g = $('gl'); g.addEventListener('pointerdown', e => { p = [e.clientX, e.clientY]; g.setPointerCapture(e.pointerId); }); g.addEventListener('pointermove', e => { if (!p || !S) return; S.dreh.a -= (e.clientX - p[0]) * .006; S.dreh.a = max(-.95, min(.75, S.dreh.a)); S.dreh.b = max(-.25, min(.9, S.dreh.b + (e.clientY - p[1]) * .005)); p = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => { p = null; }); }
 $('geraete').innerHTML = ALLE.map(g => `<button data-g="${g}" aria-pressed="false">${P.GERAETE[g].name}<small>${P.GERAETE[g].w}${NB}W</small></button>`).join(''); $('geraete').onclick = e => { const b = e.target.closest('button'); if (b) geraet(b.dataset.g); };
-$('los').onclick = weiter; $('back').onclick = $('back2').onclick = zurueck; $('noch').onclick = () => { if (performance.now() - seit > 400) gehe(stufe); }; $('reg').oninput = abweg; $('fk').onclick = () => stoere('kurz'); $('fl').onclick = () => stoere('lose'); $('fe').onclick = wieder; $('echt').onclick = tafel; $('erf').onclick = erfinder; $('neu').onclick = () => gehe(0);
+$('los').onclick = weiter; $('back').onclick = zurueck; $('back2').onclick = () => { if (performance.now() - seit > 300) abschluss(); }; $('noch').onclick = () => { if (performance.now() - seit > 400) gehe(stufe); }; $('reg').oninput = abweg; $('fk').onclick = () => stoere('kurz'); $('fl').onclick = () => stoere('lose'); $('fe').onclick = wieder; $('echt').onclick = tafel; $('erf').onclick = erfinder; $('neu').onclick = () => gehe(0);
 $('ton').onclick = () => { const an = $('ton').getAttribute('aria-pressed') !== 'true'; $('ton').setAttribute('aria-pressed', an); ton.start(); ton.schalte(an); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && offen) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
+addEventListener('keydown', e => { if (e.key === 'Escape' && offen && !$('karte').classList.contains('ende')) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
 const fuss = document.querySelector('.npm-fuss'); if (fuss) $('unten').append(fuss);
 try { S = new Szene($('gl')); $('los').disabled = false; gehe(0); Object.assign(F, frei); S.groesse(innerWidth, innerHeight); requestAnimationFrame(frame); document.fonts?.ready.then(() => { platz(); S.kasten.txt = ''; S.haus.zText = null; }); }
 catch (e) { console.error(e); $('ohne3d').hidden = false; $('los').textContent = 'Ohne 3D geht es hier nicht'; }

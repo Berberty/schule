@@ -3,6 +3,7 @@ import * as P from './physik.js';
 import { Szene } from './szene.js';
 import { Ton } from './ton.js';
 import { beschrifte, auftritt, wer, namen } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 const $ = i => document.getElementById(i), { min, max, abs, exp, round, hypot } = Math, NB = '\u00a0', ton = new Ton();
 let S, stufe = 0, uhr = 0, seit = 0, flug = null, rueck = 0, hebel = 0, warVoll = false, offen = false, bereit = true, blick = null, gezeigt = '';
 const M = P.neu(), z = { auf: 0, welle: 0, klar: 0, pfeil: 0, kalt: 1, warm: 1, korn: 0, dunkel: 0, paket: null, stoss: null, rolle: 0, faktor: 100 }, F = { x: 0, y: 0, w: 1, h: 1 }; let frei = null;
@@ -17,7 +18,7 @@ const STUFEN = [
   { satz: 'Die kalte Luft! Das Feuer dreht den Fan, und der Fan wirft die Luft nach hinten.', knopf: 'Mit der Luft mitfliegen', sicht: 'schub', anteil: 1 },
   { satz: '', knopf: 'Und die Luft innen?', flug: 'aussen' },
   { satz: 'Acht Schaufelräder pressen die Luft zusammen. Beide Kreise zeigen gleich viel Raum.', knopf: 'Jetzt durch das Feuer', sicht: 'verdichter', regler: 1 },
-  { satz: '', knopf: 'Selbst ausprobieren', flug: 'innen' },
+  { satz: '', knopf: 'Zum Schluss', flug: 'innen' },
   { satz: 'Schieb den Hebel, dreh das Triebwerk mit dem Finger oder flieg noch einmal mit!', sicht: 'schub', regler: 1, anteil: 1, frei: 1 }];
 const WEG = { aussen: { dauer: 14, saetze: [[0, 'Verfolge ein Päckchen kalte Luft. Der Fan saugt es an.'], [.24, 'Der Fan gibt ihm Schwung!'], [.42, 'Am Feuer fliegt es außen vorbei. Zehn von elf Teilen Luft nehmen diesen Weg.'], [.72, 'Draußen, viel schneller als vorher. Ihr Rückstoß schiebt das Flugzeug nach vorn.']] },
   innen: { dauer: 20, saetze: [[0, 'Nur einer von elf Teilen fliegt in die Mitte.'], [.31, 'Der Verdichter presst die Luft zusammen, auf das Vierzigfache des normalen Drucks.'], [.53, 'Feuer! Über 1600 Grad, da würde Eisen schmelzen.'], [.63, 'Das Gas dreht die Turbine. So geht der größte Teil der Energie an Verdichter und Fan.'], [.79, 'Mit dem Rest schießt es hinaus und schiebt ein wenig mit.']] } };
@@ -34,7 +35,7 @@ function fliege(art) { flug = { art, k: 0, t: 0 }; hebel = 1; $('reg').value = 1
 // Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
 const WER = { 0: 'Strahltriebwerk: Frank Whittle und Hans von Ohain, 1930er-Jahre', 3: 'Eines der ersten mit Fan: Karl Leist, 1943', 4: 'Kraft und Gegenkraft: Isaac Newton, 1687', 8: 'Verdichter mit Flügeln wie am Flugzeug: Alan Arnold Griffith, 1926' };
 function zeige() {
-  const s = st(), c = document.body.classList; c.toggle('idle', stufe === 0); c.toggle('frei', !!s.frei && !flug); c.toggle('m-regler', !!s.regler && !flug); c.toggle('m-anteil', !!s.anteil && !flug); c.toggle('m-los', bereit); $('los').textContent = s.frei ? 'Weiter' : stufe === 4 && stoesse ? 'Gas geben' : s.knopf; $('noch').hidden = !(stufe === 4 && stoesse && bereit); $('los').setAttribute('aria-disabled', !bereit); $('schieb').hidden = !(stufe === 5 && hebel < .03); $('reg').classList.toggle('ruft', stufe === 5 && hebel < .03); wer(WER[stufe]); platz();
+  const s = st(), c = document.body.classList; c.toggle('idle', stufe === 0); c.toggle('frei', !!s.frei && !flug); c.toggle('m-regler', !!s.regler && !flug); c.toggle('m-anteil', !!s.anteil && !flug); c.toggle('m-los', bereit); $('los').textContent = s.frei ? 'Weiter' : stufe === 4 && stoesse ? 'Gas geben' : s.knopf; $('noch').hidden = !(stufe === 4 && stoesse && bereit); $('los').setAttribute('aria-disabled', !bereit); $('schieb').hidden = !(stufe === 5 && hebel < .03); $('reg').classList.toggle('ruft', stufe === 5 && hebel < .03); wer(WER[stufe]); weit($('unten'), s.frei ? null : stufe / FREI); platz();
 }
 // Ein einzelner Stoß: Luft kommt an, der Fan wirft sie nach hinten, der Rückstoß rollt das Triebwerk nach vorn. Beim Abstoßen läuft die Zeit langsamer.
 let stoss = null, stoesse = 0; const SPRUNG = 1.5, KONTAKT = 1.9;
@@ -52,7 +53,7 @@ function stelleTempo(e) { echt = e; $('zl').setAttribute('aria-pressed', !e); $(
 let kraft = 0, marke = null;      // marke: wo die Vorderkante vor dem Stoß stand
 function da() { if (bereit) return; bereit = true; zeige(); auftritt($('los')); }
 function weiter() {
-  if (!bereit || performance.now() - seit < 400) return; ton.start(); if (st().frei) { flug = null; return gehe(10); } if (stufe === 4 && !stoesse) return stossen(); if (stufe === 1) ton.zuend(); gehe(stufe + 1);
+  if (!bereit || performance.now() - seit < 400) return; ton.start(); if (st().frei) { flug = null; return gehe(10); } if (stufe === 4 && !stoesse) return stossen(); if (stufe === FREI - 1) return abschluss(); if (stufe === 1) ton.zuend(); gehe(stufe + 1);
 }
 function zurueck() { if (performance.now() - seit < 250) return; ton.start(); if (offen) return zu(); if (st().frei && flug) return gehe(10); if (stufe) gehe(stufe - 1, true); }
 function regler() { const f = P.schub(M.n1); $('reg').style.setProperty('--p', hebel * 100 + '%'); const t = `${round(f.summe)}${NB}kN`; if ($('u').textContent !== t) { $('u').textContent = t; $('reg').setAttribute('aria-valuetext', `${round(f.summe)} Kilonewton`); } const a = P.ANTEIL * f.summe / P.VOLL * 100, h = (1 - P.ANTEIL) * f.summe / P.VOLL * 100; $('bk').style.width = a + '%'; $('bh').style.width = h + '%'; $('zk').textContent = `${round(f.aussen)}${NB}kN`; $('zh').textContent = `${round(f.innen)}${NB}kN`; }
@@ -72,8 +73,14 @@ function tafel() {
   tafelAuf('echt');
 }
 function erfinder() { $('karte').innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2 id="karte-titel">Wer hat es erfunden?</h2>${namen(ERFINDER)}`; tafelAuf('erf'); }
-let tafelVon = 'echt'; function tafelAuf(von) { offen = true; tafelVon = von; const k = $('karte'); k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; k.focus({ preventScroll: true }); seit = performance.now(); platz(); }
-function zu() { offen = false; $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); $(tafelVon).focus({ preventScroll: true }); platz(); }
+let tafelVon = 'echt'; function tafelAuf(von) { offen = true; tafelVon = von; const k = $('karte'); k.classList.remove('ende'); k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; k.focus({ preventScroll: true }); seit = performance.now(); platz(); }
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Schiebt das Feuer das Flugzeug an?', antwort: 'Nur ein wenig. Vor allem schiebt kalte Luft.', punkte: [['flamme', 'Das Feuer dreht die Turbine.'], ['rad', 'Eine Welle verbindet sie mit dem Fan, dem großen Rad vorn.'], ['luft', 'Der Fan wirft Luft nach hinten. Das schiebt nach vorn.']], mehr: [['frei', 'Selbst ausprobieren'], ['echt', 'Was ist echt?'], ['erf', 'Wer hat es erfunden?']] };
+let amEnde = false; const FREI = STUFEN.length - 1;
+function abschluss() {
+  amEnde = offen = true; const raus = f => { amEnde = false; zu(); f?.(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(st().frei ? () => gehe(FREI - 1, true) : null), fertig: heim, frei: () => raus(st().frei ? null : () => gehe(FREI)), echt: tafel, erf: erfinder }); seit = performance.now(); platz();
+}
+function zu() { if (amEnde) return abschluss(); offen = false; $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); $(st().frei ? tafelVon : 'los').focus({ preventScroll: true }); platz(); }
 function platz() {
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), k = offen ? $('karte').getBoundingClientRect() : null, quer = u.left > w * .3, ti = $('titel').getBoundingClientRect(), o = stufe === 0 && !quer && ti.height ? ti.bottom + 4 : quer ? h <= 520 ? 10 : 52 : max(112, $('wi').getBoundingClientRect().bottom + 28); let r = quer ? u.left : w, b = quer ? h - 10 : u.top - 4; if (k) { if (quer) r = min(r, k.left); else b = max(k.top, o + 140); } const l = quer && h <= 520 ? 62 : 0; frei = { x: l, y: o, w: max(160, r - l), h: max(120, b - o) }; if (F.w === 1) Object.assign(F, frei);
 }
@@ -116,10 +123,10 @@ function frame(j) { requestAnimationFrame(frame); const ganz = min(.25, max(.001
 
 // ---------- Bedienung ----------
 { let p = null; const g = $('gl'); g.addEventListener('pointerdown', e => { p = [e.clientX, e.clientY]; g.setPointerCapture(e.pointerId); }); g.addEventListener('pointermove', e => { if (!p || !S || flug) return; S.dreh.a -= (e.clientX - p[0]) * .008; S.dreh.b += (e.clientY - p[1]) * .006; S.dreh.b = max(-.5, min(1.1, S.dreh.b)); p = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => { p = null; }); }
-$('los').onclick = weiter; $('noch').onclick = stossen; $('zl').onclick = () => stelleTempo(false); $('wi').onclick = () => { ton.start(); stelleTempo(true); }; $('back').onclick = $('back2').onclick = zurueck; $('reg').oninput = gas; $('reg').onchange = () => { $('reg').value = hebel * 100; };
+$('los').onclick = weiter; $('noch').onclick = stossen; $('zl').onclick = () => stelleTempo(false); $('wi').onclick = () => { ton.start(); stelleTempo(true); }; $('back').onclick = zurueck; $('back2').onclick = () => { if (performance.now() - seit > 300) abschluss(); }; $('reg').oninput = gas; $('reg').onchange = () => { $('reg').value = hebel * 100; };
 const mit = a => () => { if (performance.now() - seit < 400) return; seit = performance.now(); fliege(a); bereit = false; blick = { ort: S.k.position.clone(), ziel: letztesZiel.clone(), ...versatz, fov: S.k.fov, k: 0 }; zeige(); }; $('fa').onclick = mit('aussen'); $('fi').onclick = mit('innen'); $('echt').onclick = tafel; $('erf').onclick = erfinder; $('neu').onclick = () => gehe(0, true);
 $('ton').onclick = () => { const an = $('ton').getAttribute('aria-pressed') !== 'true'; $('ton').setAttribute('aria-pressed', an); ton.start(); ton.schalte(an); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && offen) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
+addEventListener('keydown', e => { if (e.key === 'Escape' && offen && !$('karte').classList.contains('ende')) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
 const fuss = document.querySelector('.npm-fuss'); if (fuss) $('unten').append(fuss);
 try { S = new Szene($('gl')); $('los').disabled = false; satz(STUFEN[0].satz); zeige(); platz(); Object.assign(F, frei); S.groesse(innerWidth, innerHeight); requestAnimationFrame(frame); document.fonts?.ready.then(platz); }
 catch (e) { console.error(e); $('ohne3d').hidden = false; $('los').textContent = 'Ohne 3D geht es hier nicht'; }
