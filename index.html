@@ -162,24 +162,16 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #ff
 </section>
 <a class="mus dunkel" id="mus" href="museum.html"><picture><source media="(min-width:900px) and (min-aspect-ratio:1/1)" srcset="start-bilder/museum-nacht-quer.jpg"><img src="start-bilder/museum-nacht.jpg" width="1500" height="790" alt="Das Museum an einem Alpensee, abends hell erleuchtet"></picture><span><b>Museum</b><small>Über 200 Räume</small></span><i class="knopf">Eintreten</i></a>
 <script>(() => {
-const M = document.getElementById('mus'), I = M.querySelector('img'), quer = matchMedia('(min-width:900px) and (min-aspect-ratio:1/1)').matches, DUNKEL = 750; let c, fertig;   // DUNKEL: so lange (ms) ist das dunkle Haus zu sehen, bevor die Uhr für T losläuft
-/* Gruppen in Bildanteilen (Breite, Höhe der Hochformat-Fassung): x0, x1, y0, y1, Beginn in Sekunden */
-const Z = { hoch: { G: [[.37, .63, .44, .80], [.565, .635, .20, .42], [.415, .565, .20, .42], [.27, .385, .44, .80], [.615, .74, .44, .80], [.185, .29, .44, .80], [.715, .82, .44, .80], [.085, .2, .40, .80], [.805, .92, .40, .80]] },
-            quer: { G: [[.37, .63, .395, .70], [.565, .635, .21, .385], [.415, .565, .21, .385], [.28, .39, .395, .70], [.61, .725, .395, .70], [.2, .295, .395, .70], [.71, .81, .395, .70], [.1, .215, .36, .70], [.79, .9, .36, .70]] } };
-const T = [.25, 1.75, 1.6, .65, .75, .95, 1.1, 1.25, 1.4];
-const weg = () => { if (fertig) return; fertig = true; M.classList.remove('dunkel'); if (c) c.remove(); }; setTimeout(() => { if (!c) weg(); }, 4000);
-const D = new Image(); D.onerror = weg; I.addEventListener('error', weg, { once: true });
-D.onload = () => { if (fertig) return; c = document.createElement('canvas'); const w = c.width = D.naturalWidth, h = c.height = D.naturalHeight, x = c.getContext('2d'), G = Z[quer ? 'quer' : 'hoch'].G; c.className = 'nacht';
-    const L = document.createElement('canvas'); L.width = 110; L.height = Math.round(110 * h / w); const l = L.getContext('2d');   // klein gerechnet, beim Vergrößern werden die Kanten weich (Safari kennt kein filter)
-    x.drawImage(D, 0, 0); I.after(c); M.classList.remove('dunkel');   // das dunkle Bild ist kleiner und zuerst da, das helle lädt darunter zu Ende
-    const an = (u) => u <= 0 ? 0 : u >= 1 ? 1 : 1 - (1 - u) ** 3; let seit = 0, t0 = 0;
-    const bild = t => { if (fertig) return; seit = seit || t; if (!t0) { if (t - seit < DUNKEL || !(I.complete && I.naturalWidth)) return requestAnimationFrame(bild); t0 = t; } const s = (t - t0) / 1000;
-      l.clearRect(0, 0, L.width, L.height); G.forEach((g, i) => { const a = an((s - T[i]) / .5); if (a) { l.fillStyle = 'rgba(0,0,0,' + a + ')'; l.fillRect(g[0] * L.width, g[2] * L.height, (g[1] - g[0]) * L.width, (g[3] - g[2]) * L.height); } });
-      x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h); x.globalAlpha = 1 - an((s - 1.5) / 1.1); x.drawImage(D, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-out'; x.drawImage(L, 0, 0, w, h);
-      if (s > 2.65) return weg(); requestAnimationFrame(bild); };
-    const start = () => requestAnimationFrame(bild);
-    if (!window.IntersectionObserver) return start(); const o = new IntersectionObserver(e => { if (e.some(v => v.isIntersecting)) { o.disconnect(); start(); } }, { threshold: .5 }); o.observe(M); };
-D.src = 'start-bilder/museum-dunkel' + (quer ? '-quer' : '') + '.jpg';
+const M = document.getElementById('mus'), I = M.querySelector('img'), D = new Image(), DUNKEL = 800, DAUER = 4000;   // so lange (ms) ist das dunkle Haus zu sehen, so lange wird es heller
+let c, fertig; const weg = () => { if (fertig) return; fertig = true; M.classList.remove('dunkel'); if (c) c.remove(); }; setTimeout(() => { if (!c) weg(); }, 4000);
+D.onerror = weg; I.addEventListener('error', weg, { once: true });
+D.onload = () => { if (fertig) return; c = document.createElement('canvas'); const w = c.width = D.naturalWidth, h = c.height = D.naturalHeight, x = c.getContext('2d'); c.className = 'nacht';   // gezeichnet statt mit CSS überblendet: Das läuft auch auf langsamen Geräten ruhig
+  x.drawImage(D, 0, 0); I.after(c); M.classList.remove('dunkel');   // das dunkle Bild ist kleiner und zuerst da, das helle lädt darunter zu Ende
+  let seit = 0, t0 = 0; const bild = t => { if (fertig) return; seit = seit || t; if (!t0) { if (t - seit < DUNKEL || !(I.complete && I.naturalWidth)) return requestAnimationFrame(bild); t0 = t; }
+    const u = (t - t0) / DAUER; if (u >= 1) return weg(); x.clearRect(0, 0, w, h); x.globalAlpha = 1 - u * u * (3 - 2 * u); x.drawImage(D, 0, 0); requestAnimationFrame(bild); };
+  const start = () => requestAnimationFrame(bild);
+  if (!window.IntersectionObserver) return start(); const o = new IntersectionObserver(e => { if (e.some(v => v.isIntersecting)) { o.disconnect(); start(); } }, { threshold: .5 }); o.observe(M); };
+D.src = 'start-bilder/museum-dunkel' + (matchMedia('(min-width:900px) and (min-aspect-ratio:1/1)').matches ? '-quer' : '') + '.jpg';
 })();</script>
 </div>
 <nav class="w kn" aria-label="Highlights"><a class="k neben hell" href="saturn-v.html"><img src="start-bilder/h_rakete.jpg" width="600" height="400" alt=""><b>Raketen­start</b><span class="vh"> Apollo 11: Abheben in 3D erleben</span></a><a class="k" href="latein-rom.html"><img src="start-bilder/h_rom.jpg" width="600" height="400" alt=""><b>Rom erleben</b><span class="vh"> Filme und Gespräche mitten im alten Rom</span></a><a class="k" href="stern-schwarzes-loch.html"><img src="start-bilder/h_stern.jpg" width="600" height="400" alt=""><b>Schwarzes Loch</b><span class="vh"> Ein Stern kommt einem Schwarzen Loch zu nahe und wird zerrissen, in 3D</span></a><a class="k neben" href="quantencomputer.html"><img src="start-bilder/h_quantencomputer.jpg" width="600" height="400" alt=""><b>Quanten­computer</b><span class="vh"> Er rechnet mit Wellen, Falsches löscht sich aus</span></a></nav>
