@@ -125,6 +125,8 @@ OHNE_LINK = {
     'sage-androklus-loewe.html',
     'sage-persephone.html',
     'sage-arion-delfin.html',
+    'sage-ariadne-faden.html',
+    'sage-schiffbruechiger-schlange.html',
     'falsche-erinnerungen.html', 'zahlenraetsel.html', 'testeffekt.html',
     'gemischtes-ueben.html', 'illusion-des-verstehens.html', 'wahlblindheit.html',
     'sage-philemon-baukis.html',
