@@ -55,7 +55,7 @@ export class Herz {
   }
   // ---------- Namen ----------
   schilder() {
-    for (const [t, x, y, z, b = 2.6] of [['Rechter\nVorhof', -3.95, 1.75, .5], ['Rechte\nKammer', -1.75, -2.3, .5], ['Linker\nVorhof', 3.5, 2.5, .5], ['Linke\nKammer', 2.55, -2.3, .5], ['Aorta', 1.1, 7.0, 0, 2], ['Lungen-\narterie', 4.9, 6.15, 0, 2.7], ['Hohlvene', -4.9, 6.2, 0, 2.9]]) {
+    for (const [t, x, y, z, b = 2.6] of [['Rechter\nVorhof', -3.95, 1.75, .5], ['Rechte\nKammer', -1.75, -2.3, .5], ['Linker\nVorhof', 3.5, 2.5, .5], ['Linke\nKammer', 2.55, -2.3, .5], ['Aorta', 1.1, 7.0, 0, 2], ['Lungen-\narterie', 4.0, 5.5, .9, 2.7], ['Hohlvene', -4.9, 6.2, 0, 2.9]]) {
       const c = document.createElement('canvas'), q = c.getContext('2d'), Z = t.split('\n'); c.width = 320; c.height = 84 * Z.length; q.font = '600 72px "Barlow Condensed",sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineJoin = 'round'; Z.forEach((l, i) => { q.lineWidth = 16; q.strokeStyle = 'rgba(6,10,28,.85)'; q.strokeText(l, 160, 44 + i * 78); q.fillStyle = '#fff'; q.fillText(l, 160, 44 + i * 78); });
       const k = new T.CanvasTexture(c); k.colorSpace = T.SRGBColorSpace; k.anisotropy = 4; const s = new T.Sprite(new T.SpriteMaterial({ map: k, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); s.scale.set(3.3, 3.3 * c.height / 320, 1); s.position.set(1.2 + x, 129.6 + y, OZ + z); s.renderOrder = 20; this.A.g.add(s);
     }
