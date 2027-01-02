@@ -57,5 +57,7 @@ const thermoZ=(x,y,h,a,b,v,o={})=>{const Y=q=>y-22-(q-a)/(b-a)*h,F=v<0?'#2f6fd0'
 const grad=v=>(v<0?'−':'')+Math.abs(v)+' °C';
 /* Hermes: geflügelter Helm und Schuhe; vor mal() rufen, Schuhflügel danach mit hermesF zeichnen */
 const hermesK=(f,t)=>{f.amKopf=()=>{lage(P2(p=>{p.moveTo(-20,-28);p.bezierCurveTo(-20,-54,14,-54,14,-34);p.lineTo(21,-30);p.lineTo(-24,-25);p.closePath()}),'#d8b04c',.5);fluegel(-6,-42,.5,2.2+.18*Math.sin(t*9),'#fffaf0',{dir:1,um:1,nz:6})}};
+/* Strickmütze, die den ganzen Oberkopf bedeckt, auch bei dichtem Haar */
+const muetzeV=(f,F,o={})=>{f.amKopf=()=>{lage(P2(p=>{p.moveTo(-28,-16);p.bezierCurveTo(-37,-60,-14,-67,0,-65);p.bezierCurveTo(16,-64,23,-50,21,-31);p.closePath()}),oben(F,-66,46),.5);for(let i=0;i<4;i++)li([[-19+i*9,-31-i*2.6],[-13+i*6,-55-i]],mc(F,'#2a1c48',.22),1.6);mitte(-4,-26,-.27,()=>kst(-27,-6,54,11,mc(F,LI.w,.32),4,.4));if(o.b!==0)kug(-3,-67,6.4,mc(F,'#fffaf0',.6),.3);if(o.schal)lage(P2(p=>p.roundRect(-13,-4,24,10,5)),o.schal,.3)}};
 
 };
