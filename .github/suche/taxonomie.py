@@ -120,6 +120,7 @@ OHNE_LINK = {
     'doppelspalt.html', 'lichtgeschwindigkeit.html', 'funkwellen.html', 'radioaktivitaet.html', 'neutrino.html',
     'schluesselloch.html', 'tablette.html', 'durchblick.html',
     'stuhl.html',
+    'sage-philemon-baukis.html',
 }
 
 
