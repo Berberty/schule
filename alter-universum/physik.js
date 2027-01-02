@@ -30,6 +30,8 @@ export const groesse = (t, m, th = HUBBLEZEIT) => t <= 0 ? 0 : m > .9999 ? (1.5 
 export const vorZeit = (a, m, th = HUBBLEZEIT) => { const f = x => m > .9999 ? th * 2 / 3 * x ** 1.5 : th * 2 / (3 * sqrt(1 - m)) * asinh(sqrt((1 - m) / m) * x ** 1.5); return f(1) - f(a); };
 /** Seit wann wird die Ausdehnung schneller? */
 export const wende = m => vorZeit((m / (2 * (1 - m))) ** (1 / 3), m);
+/** Was bremst und was treibt, als die Abstände a-mal so groß waren wie heute: Materie verdünnt sich mit a hoch 3, die Dunkle Energie (als gleichbleibend gerechnet) nicht. Gleich groß genau bei wende(). */
+export const bremse = (a, m = PASST.materie) => m / 2 / a ** 3, antrieb = (m = PASST.materie) => 1 - m;
 /** Mittlere Abweichung der Messpunkte von der Kurve, in Messunsicherheiten. */
 export const abweichung = m => sqrt(VERLAUF.reduce((s, [a, t, e]) => s + ((vorZeit(a, m) - t) / max(e, .03)) ** 2, 0) / VERLAUF.length);
 
