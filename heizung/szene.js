@@ -6,11 +6,12 @@ import { V, klemme, glatt, mische, std, lack, leucht, glas, tex, rund, farbe, lu
 import { Haus, EG, OG, HI } from './haus.js';
 import { Netz, HK, HH, HW, KX, KY, KZ, PUMPE, GEF, MAN, TANK } from './netz.js';
 import { Ventil } from './ventil.js';
+import { Bruch } from './bruch.js';
 import { LUFTLITER } from './physik.js';
 const { sin, cos, min, max, PI, exp, cbrt } = Math, G = PI / 180, VOR = V(.95, EG + 1.35, 2.7), VK = .2;
 const ZRR = -1.45, A = HK[0], WP = V(-4.45, 2.35, -.35);
 export const SICHT = {
-  ganz: [-.25, 4.2, 0, 9.9, 9.3, -9, 7], kessel: [KX, KY + .02, KZ, .98, 1.22, 5, 5], haus: [-.1, 4.1, 0, 9.0, 8.9, 7, 6], pumpe: [PUMPE.x, PUMPE.y, PUMPE.z, .62, .46, 9, 6], hk: [A.x - .1, A.y + .36, HI + .2, 1.75, 1.15, -7, 5], raum: [.75, EG + 1.15, -.5, 4.9, 3.0, 4, 5], wuerfel: [.08, EG + 1.0, .3, 3.7, 2.5, 9, 7], ventil: [VOR.x, VOR.y, VOR.z, .92, 1.16, -8, 7], oben: [0, OG + 1.12, -.9, 5.7, 2.7, 0, 5], gefaess: [GEF.x + .33, GEF.y + .06, GEF.z, 1.25, 1.02, 6, 6], keller: [-.5, 1.0, -1, 7, 2.3, 4, 5], hkoben: [A.x + .1, A.y + .38, HI + .2, 1.6, 1.0, -9, 6], brenn: [KX, KY - .05, KZ, .95, 1.16, 4, 3], tank: [TANK.x + .1, TANK.y + .05, TANK.z, 1.6, 1.95, -6, 5], verteil: [0, 4.5, -.6, 7.8, 5.2, 0, 4], wp: [-.9, 3.6, 0, 9.0, 8.4, -10, 7] };
+  ganz: [-.25, 4.2, 0, 9.9, 9.3, -9, 7], kessel: [KX, KY + .02, KZ, .98, 1.22, 5, 5], haus: [-.1, 4.1, 0, 9.0, 8.9, 7, 6], pumpe: [PUMPE.x, PUMPE.y, PUMPE.z, .62, .46, 9, 6], hk: [A.x - .1, A.y + .36, HI + .2, 1.75, 1.15, -7, 5], raum: [.75, EG + 1.15, -.5, 4.9, 3.0, 4, 5], wuerfel: [.08, EG + 1.0, .3, 3.7, 2.5, 9, 7], ventil: [VOR.x, VOR.y, VOR.z, .92, 1.16, -8, 7], oben: [0, OG + 1.12, -.9, 5.7, 2.7, 0, 5], gefaess: [GEF.x + .33, GEF.y + .06, GEF.z, 1.25, 1.02, 6, 6], keller: [-.5, 1.0, -1, 7, 2.3, 4, 5], hkoben: [A.x + .1, A.y + .38, HI + .2, 1.6, 1.0, -9, 6], brenn: [KX, KY - .05, KZ, .95, 1.16, 4, 3], technik: [-1.8, 1.02, -1.3, 3.15, 2.25, 4, 5], explo: [-1.55, 1.85, -.5, 4.5, 3.9, 4, 5], leck: [-1.25, .78, -1.0, 2.6, 1.75, 5, 9], tank: [TANK.x + .1, TANK.y + .05, TANK.z, 1.6, 1.95, -6, 5], verteil: [0, 4.5, -.6, 7.8, 5.2, 0, 4], wp: [-.9, 3.6, 0, 9.0, 8.4, -10, 7] };
 
 export class Szene {
   constructor(cv) {
@@ -21,6 +22,7 @@ export class Szene {
     const m = this.m = bauer(s); this.haus = new Haus(s, m); this.netz = new Netz(s, m, this.haus.st);
     this.lampen = [[-1.2, EG + 1.9, .5, 7], [-2, OG + 1.8, .5, 4.5], [2, OG + 1.8, .5, 4.5], [-1.4, 1.6, .9, 6]].map(([x, y, z, h]) => { const e = new T.PointLight('#ffd9ae', h, 7, 1.8); e.position.set(x, y, z); s.add(e); e.voll = h; return e; });
     this.baueThermometer(); this.baueLuft(); this.baueWuerfel(); this.baueWp();
+    this.bruch = new Bruch(this);
     // Ventil: wächst aus dem Heizkörper nach vorn, dahinter wird es dunkel
     this.vorhang = new T.Mesh(new T.PlaneGeometry(26, 20), new T.MeshBasicMaterial({ color: '#0b1730', transparent: true, opacity: 0 })); this.vorhang.position.set(0, 4, 1.95); this.vorhang.renderOrder = 20; s.add(this.vorhang); this.hof = new T.Mesh(new T.PlaneGeometry(3.4, 3.4), new T.MeshBasicMaterial({ map: tex(256, 256, g => { const v = g.createRadialGradient(128, 128, 0, 128, 128, 128); v.addColorStop(0, 'rgba(80,130,225,.55)'); v.addColorStop(1, 'rgba(80,130,225,0)'); g.fillStyle = v; g.fillRect(0, 0, 256, 256); }), transparent: true, opacity: 0, depthWrite: false })); this.hof.position.set(VOR.x, VOR.y, 1.98); this.hof.renderOrder = 21; s.add(this.hof);
     this.ventil = new Ventil(s, m); this.ventil.g.traverse(e => { e.renderOrder += 30; e.castShadow = false; }); this.vl = new T.PointLight('#fff3e4', 0, 4, 1.4); this.vl.position.copy(VOR).add(V(-.5, .6, 1.1)); s.add(this.vl);
@@ -51,7 +53,7 @@ export class Szene {
     this.wpP = new Wolke(g, 60, .1); this.wpR = this.netz.rohr([[WP.x + .4, 2.1, -.35], [WP.x + .4, 1.5, -.5], [-3.5, 1.5, -.9], [KX - .1, 1.5, -1.05]], 'wp', -1, .04); this.wpR.e.visible = false;
   }
   stell(z, dt) {
-    this.zeit += dt; const t = this.zeit, N = this.netz; this.haus.stell(dt, t, z.frost); N.hk.forEach((h, i) => { h.luft = i ? 0 : z.luft; h.schraube.rotation.x = i ? 0 : z.schraube * PI * 1.5; }); N.stell(z, dt, t);
+    this.zeit += dt; const t = this.zeit, N = this.netz; this.haus.stell(dt, t, z.frost); N.hk.forEach((h, i) => { h.luft = i ? z.leer || 0 : max(z.luft, z.leer || 0); h.schraube.rotation.x = i ? 0 : z.schraube * PI * 1.5; }); N.stell(z, dt, t);
     z.zimmer.forEach((q, i) => { if (i) { const g = this.th[i].g, k = 1 + .4 * z.gross; g.scale.set(k, k, 1); g.position.y = OG + .72 - .42 * z.gross; g.position.x = (i < 2 ? -1 : 1) * (.62 + .1 * z.gross); } this.th[i].q.scale.y = .04 + klemme((q - 12) / 16, 0, 1.03) * this.tH; }); this.lampen.forEach((l, i) => { l.intensity = l.voll * (i < 3 ? .55 + .45 * klemme((z.zimmer[i] - 14) / 6) : 1); });
     // Luft
     const L = z.luftkreis; this.lu.visible = L > .01; if (this.lu.visible) { const n = this.lt.length - 1, C = this.f1; this.lp.forEach((p, i) => { p[0] = (p[0] + dt * .05 * z.luftTempo) % 1; const k = p[0], q = this.lt[Math.floor(k * n)], w = k < .06 ? 0 : k < .24 ? (k - .06) / .18 : max(0, 1 - (k - .24) / .6), s = (.05 + .085 * w) * L; const e = V(q.x + (p[1] - .5) * .5, q.y + (p[2] - .5) * .26, k > .02 && k < .3 ? -1.22 + p[3] * .16 : mische(-1.22, -1.1 + p[3] * 1.7, min(1, (k < .1 ? .1 - k : k - .3) * 5))); this.lu.setMatrixAt(i, this.M.makeScale(s, s, s).setPosition(e)); this.lu.setColorAt(i, luftfarbe(w, C)); }); this.lu.instanceMatrix.needsUpdate = this.lu.instanceColor.needsUpdate = true; }
@@ -64,10 +66,11 @@ export class Szene {
   }
   sicht(n, w, h, F) {
     let [x, y, zz, b, hh, a, e] = SICHT[n] || SICHT.ganz; if (n === 'folgen') { const p = this.netz.perle.position; [x, y, zz, b, hh, a, e] = [mische(p.x, 0, .12), p.y + .05, p.z, 1.9, 1.7, 5, 5]; }
+    if (n === 'wunde') { const p = this.bruch.ro, oben = p.y > OG; [x, y, zz, b, hh, a, e] = [p.x * .94, p.y + .12, -1, 1.9, 1.35, oben ? -4 : 4, 5]; } if (n === 'leck') { const p = this.bruch.lo; [x, y, zz, b, hh, a, e] = [p.x + (p.x > -.8 ? -.25 : 0), .62, -.9, 2.0, 1.5, 5, 9]; } if (n === 'zimmer') { const p = this.bruch.ro, oben = p.y > OG; [x, y, zz, b, hh, a, e] = [oben ? p.x * .95 : 1.5, oben ? 4.55 : EG + 1.0, -.4, oben ? 2.9 : 3.3, oben ? 4.3 : 2.4, 3, 6]; }
     const breit = w > 760 ? 1.1 : 1, mitte = V(x, y, zz); return { ...einpassen({ w, h, frei: F, mitte, breite: b * breit, hoehe: hh * breit, a: a * G + this.dreh.a, b: klemme(e * G + this.dreh.b, -.05, 1.3) }), ziel: mitte, b, u: { ganz: .35, haus: .35, kreis: .3 }[n] ?? .7 };
   }
   groesse(w, h) { const d = min(devicePixelRatio || 1, this.dichte); if (this.gw === w && this.gh === h && this.gd === d) return; this.gw = w; this.gh = h; this.gd = d; this.r.setPixelRatio(d); this.r.setSize(w, h, false); this.nach.groesse(Math.round(w * d), Math.round(h * d)); }
-  setze(b, w, h) { const k = this.k, d = b.ort.distanceTo(b.ziel); this.b = b; this.weit = d; k.near = max(.03, d * .08); k.far = d * 5 + 24; k.aspect = w / h; k.position.copy(b.ort); k.lookAt(b.ziel); k.setViewOffset(w, h, -b.x, -b.y, w, h); k.updateMatrixWorld(); }
+  setze(b, w, h) { const k = this.k, d = b.ort.distanceTo(b.ziel); this.b = b; this.weit = d; k.near = max(.03, d * .08); k.far = d * 5 + 24; k.aspect = w / h; k.position.copy(b.ort); k.lookAt(b.ziel); const q = this.bruch.wackel; if (q > .01 && !this.still) { k.position.x += d * .008 * q * sin(this.zeit * 71); k.position.y += d * .01 * q * sin(this.zeit * 83); } k.setViewOffset(w, h, -b.x, -b.y, w, h); k.updateMatrixWorld(); }
   ort(p) { return aufsBild(p, this.k, this.gw, this.gh); }
   male() { if (!this.nach.a) this.nach.groesse(Math.round(this.gw * this.gd), Math.round(this.gh * this.gd)); if (this.ruck) { this.r.shadowMap.needsUpdate = true; this.ruck--; } this.nach.male(this.s, this.k, { fokus: this.weit, unscharf: this.b.u, radius: min(.35, this.b.b * .06), schein: .1, hell: 1.55, zeit: this.zeit }); }
 }

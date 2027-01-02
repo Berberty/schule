@@ -11,7 +11,7 @@ export class Netz {
   constructor(s, m, st) {
     this.m = m; this.st = st; const g = this.g = new T.Group(); s.add(g); this.seg = []; this.fA = new T.Color(); this.fB = new T.Color(); this.fK = new T.Color(); this.M = new T.Matrix4();
     st.kupfer = std({ color: '#d98a5c', metalness: 1, roughness: .26 }); st.glas = glas(.13);
-    this.baueKessel(); this.baueRohre(); this.hk = HK.map((h, i) => this.baueHeizkoerper(h, i)); this.bauePumpe(); this.baueGefaess(); this.baueSpeicher(); this.baueWeg();
+    const n0 = g.children.length; this.baueKessel(); this.kesselT = g.children.slice(n0); this.baueRohre(); this.hk = HK.map((h, i) => this.baueHeizkoerper(h, i)); this.bauePumpe(); this.baueGefaess(); this.baueSpeicher(); this.baueWeg();
   }
   rohr(punkte, art, zweig = -1, r = R, bogen = .09) {
     const c = bahn(punkte, bogen), L = c.getLength(), mat = wasser(L, { takt: 5 }), e = this.m(new T.TubeGeometry(c, Math.ceil(L / .03), r, 14), mat, 0, 0, 0, this.g); e.castShadow = true; const f = { c, L, u: mat.uniforms, art, zweig, d0: 0, e }; this.seg.push(f);
@@ -24,7 +24,7 @@ export class Netz {
     // Rohrwendel aus Edelstahl: unten hinein, oben heraus. Vorn offen gezeigt, damit man die Flamme sieht
     const N = 6, y0 = .93, y1 = 1.43, r = .19, p = [V(KX - .19, .2, ZR), V(KX - .19, .8, ZR), V(KX - .19, y0 - .02, KZ)]; const w = []; for (let i = 0; i <= N * 28; i++) { const a = i / 28 * 2 * PI + PI; w.push(V(KX + r * cos(a), y0 + (y1 - y0) * i / (N * 28), KZ + r * sin(a))); } this.y0 = y0; this.y1 = y1;
     const a = [V(KX - .19, .2, ZR), V(KX - .19, .55, ZR), V(KX - .19, .8, ZR + .05), ...w.slice(3)], b = [V(KX - .235, 1.45, KZ + .06), V(KX - .28, 1.40, ZV + .03), V(KX - .28, 1.25, ZV), V(KX - .28, .75, ZV), V(KX - .28, .55, ZV)]; void p;
-    const c = new T.CatmullRomCurve3([...a, ...b], false, 'centripetal'); c.arcLengthDivisions = 1500; const L = c.getLength(), mat = wasser(L, { takt: 7, um: 3 }), e = m(new T.TubeGeometry(c, 900, .0215, 12), mat, 0, 0, 0, g); void e; this.wendel = { c, L, u: mat.uniforms, art: 'kessel', zweig: -1, d0: 0 }; this.seg.push(this.wendel);
+    const c = new T.CatmullRomCurve3([...a, ...b], false, 'centripetal'); c.arcLengthDivisions = 1500; const L = c.getLength(), mat = wasser(L, { takt: 7, um: 3 }), e = m(new T.TubeGeometry(c, 900, .0215, 12), mat, 0, 0, 0, g); this.wendel = { e, c, L, u: mat.uniforms, art: 'kessel', zweig: -1, d0: 0 }; this.seg.push(this.wendel);
     // Brenner: Zylinder aus feinem Metallgewebe, die Flammen stehen nach außen
     const netz = tex(128, 128, (x, w) => { x.fillStyle = '#6d7683'; x.fillRect(0, 0, w, w); x.fillStyle = '#14181f'; for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) x.fillRect(i * 10.67 + 2, j * 10.67 + 2, 5, 5); }, [5, 4]); this.netzM = std({ map: netz, metalness: .6, roughness: .45, emissive: '#ff5a1a', emissiveMap: netz, emissiveIntensity: 0 });
     m(new T.CylinderGeometry(.062, .062, .42, 48), this.netzM, KX, 1.25, KZ, g); m(dreher([[0, .1], [.09, .1], [.1, .09], [.1, .02], [.066, 0], [0, 0]], 48), st.stahl, KX, 1.46, KZ, g); m(dreher([[0, 0], [.064, 0], [.064, .02], [0, .02]], 40), st.stahl, KX, 1.03, KZ, g);
