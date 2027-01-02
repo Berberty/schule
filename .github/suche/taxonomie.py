@@ -119,6 +119,7 @@ OHNE_LINK = {
     'zeitpfeil.html', 'auslese.html', 'doppelhelix.html', 'verschluckt.html', 'ursuppe.html',
     'doppelspalt.html', 'lichtgeschwindigkeit.html', 'funkwellen.html', 'radioaktivitaet.html', 'neutrino.html',
     'schluesselloch.html', 'tablette.html', 'durchblick.html',
+    'sage-philemon-baukis.html',
 }
 
 
