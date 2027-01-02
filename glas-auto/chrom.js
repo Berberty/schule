@@ -3,8 +3,8 @@ import * as T from '../saturn-v/lib/three.module.min.js';
 import { dreher } from './buehne.js';
 import { MASS as M, flaeche, linieOben, linieUnten } from './koerper.js';
 const { sin, cos, PI, abs, min, max, sqrt } = Math;
-export function chrom(st, m, { paar, rohr, kasten, platte, quer, laengs, walze }) {
-  const G = {}; for (const n of ['blech', 'haube', 'klappe', 'tuerR', 'tuerL']) G[n] = new T.Group(); const z = flaeche.seiteZ, reihe = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+export function chrom(st, m, { paar, rohr, kasten, platte, quer, laengs, walze, flosse = -2.40, pfeil = true }) {
+  const G = {}; for (const n of ['blech', 'haube', 'klappe', 'tuerR', 'tuerL']) { G[n] = new T.Group(); G[n].userData.teil = 'an_' + n; } const z = flaeche.seiteZ, reihe = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
   const aussen = l => { let v = 0; for (let i = 1; i < l.length; i++) v += (l[i][0] + l[i - 1][0]) * (l[i][1] - l[i - 1][1]); return v < 0 ? [...l].reverse() : l; }, vorn = l => laengs(dreher(aussen(l.map(([r, h]) => [r, -h])), 56)), kugel = (o, mat, x, y, zz, a, b, c) => { const e = m(o, new T.SphereGeometry(1, 40, 28), mat, x, y, zz); e.scale.set(a, b, c); return e; };      // vorn(): Drehkörper um die Fahrtrichtung, [Radius, x]
   // Stoßstangen: breites Band, das um die Ecken läuft, mit runden Hörnern
   const band = (p, h, d) => gezogen(new T.CatmullRomCurve3(p.map(q => new T.Vector3(...q)), false, 'centripetal'), 110, h, d);
@@ -20,9 +20,9 @@ export function chrom(st, m, { paar, rohr, kasten, platte, quer, laengs, walze }
     for (const [y, r, mat] of [[.735, .036, st.blink], [.655, .030, st.rot2]]) { m(G.blech, hinten([[r - .004, -.02], [r + .008, -.02], [r + .010, 0], [r + .004, .008], [r - .004, .004]]), st.chrom, -2.452, y, s * .655); m(G.blech, hinten([[r, 0], [r * .8, .010], [r * .4, .015], [0, .016]]), mat, -2.452, y, s * .655); }
     kugel(G.blech, st.blink, 1.02, .80, s * (z(1.02, .80) + .001), .024, .010, .008);      // Blinker an der Seite
     // Chromkante auf der Flosse
-    m(G.blech, rohr(reihe(-2.40, -1.0, 16).map(x => { let best = [0, 0]; for (let a = .55; a < .85; a += .004) { const p = flaeche.flanke(x, a); if (p[1] > best[0]) best = [p[1], p[2]]; } return [x, best[0] + .002, s * best[1]]; }), .0075, 60, 8), st.chrom);
+    m(G.blech, rohr(reihe(flosse, -1.0, 16).map(x => { let best = [0, 0]; for (let a = .55; a < .85; a += .004) { const p = flaeche.flanke(x, a); if (p[1] > best[0]) best = [p[1], p[2]]; } return [x, best[0] + .002, s * best[1]]; }), .0075, 60, 8), st.chrom);
     // Zierleisten: vorn eine Spitze, nach hinten zwei Linien. An der Türfuge geteilt
-    const tuer = G[s > 0 ? 'tuerR' : 'tuerL'], leiste = (o, f, a, b) => m(o, rohr(reihe(a, b, 14).map(x => [x, f(x), s * (z(x, f(x)) + .003)]), .0095, 50, 8), st.chrom); for (const f of [linieOben, linieUnten]) { leiste(G.blech, f, -2.38, -.475); leiste(tuer, f, -.46, .845); leiste(G.blech, f, .86, 1.30); } m(G.blech, rohr([[1.29, .714, s * (z(1.29, .714) + .003)], [1.38, .714, s * (z(1.38, .714) + .003)], [1.47, .714, s * (z(1.47, .714) + .002)], [1.53, .714, s * (z(1.53, .714) - .014)]], .0115, 24, 10), st.chrom);
+    const tuer = G[s > 0 ? 'tuerR' : 'tuerL'], leiste = (o, f, a, b) => m(o, rohr(reihe(a, b, 14).map(x => [x, f(x), s * (z(x, f(x)) + .003)]), .0095, 50, 8), st.chrom); for (const f of [linieOben, linieUnten]) { leiste(G.blech, f, f === linieUnten && !pfeil ? -2.28 : -2.38, -.475); leiste(tuer, f, -.46, .845); leiste(G.blech, f, .86, pfeil ? 1.30 : 1.235); } if (pfeil) m(G.blech, rohr([[1.29, .714, s * (z(1.29, .714) + .003)], [1.38, .714, s * (z(1.38, .714) + .003)], [1.47, .714, s * (z(1.47, .714) + .002)], [1.53, .714, s * (z(1.53, .714) - .014)]], .0115, 24, 10), st.chrom);
     for (const [o, a, b] of [[G.blech, -.96, -.48], [tuer, -.42, .76], [G.blech, .87, .98]]) m(o, rohr(reihe(a, b, 6).map(x => [x, .235, s * (z(x, .235) + .002)]), .012, 20, 8), st.chrom);
     m(tuer, kasten(.17, .020, .018, .008), st.chrom, -.29, .845, s * (z(-.29, .845) + .022)); for (const x of [-.36, -.22]) m(tuer, kasten(.022, .018, .03, .006), st.chrom, x, .845, s * (z(x, .845) + .008));
     // Runder Spiegel auf schlankem Fuß

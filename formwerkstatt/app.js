@@ -7,13 +7,13 @@ import { REGLER, NULL, GLSL, ZUEGE, stell, ort, mitRad, text } from './form.js';
 import { BAU, VORHANDEN, bauform, weg as bauWeg } from './bauformen.js';
 import { FARBEN, MUSTER, ART, METALL, GLAS, LACK, NEU, uF, streiche } from './farben.js';
 import { VORLAGEN, neu, kopie, formVon, meter, messe, baubar, zugVon, wuerfle, packe, entpacke } from './entwurf.js';
-import { teil, blechTeil } from './zerlege.js';
-import { AUSWEICH } from './ausweichen.js';
+import { blechTeil } from './zerlege.js';
+import { teileliste } from './zusammenbau.js';
 import { widerstand, gruende, WARUM } from './wind.js';
 import { oeffne, heim } from './schluss.js';
 import { Werkbank } from './werkbank.js';
 import { versatz } from './w-bau.js';
-import { bankZu, BANK_BAU, GRUPPE, KLEIN, wissen } from './wissen.js';
+import { bankZu, BANK_BAU, wissen } from './wissen.js';
 const $ = i => document.getElementById(i), { min, max, abs, PI, exp } = Math, klemm = (x, a, b) => max(a, min(b, x)), V = (x, y, z) => new T.Vector3(x, y, z), WEITER = Object.keys(REGLER);
 let D = neu(); const ist = meter(D.ziel); let wahl = 'haube', gruppeF = 'kneten', slot = 'lampe', ton = 'lack', pinsel = 75, offen = 0, auf = 0, modus = 'start', gewaehlt = null, allein = false, experte = 0, werk = null, zurueckBlick = null, zieht = null, sagt = '';      // D: der Entwurf; experte: 0 Laie, 1 Experte; werk: Name der Baugruppe auf der Werkbank; zieht: laufender Zug mit dem Finger
 const STARR = ['raeder', 'bremsen'];
@@ -22,26 +22,8 @@ const cv = $('gl'), r = zeichner(cv); r.shadowMap.enabled = false; r.toneMapping
 { const bg = s.background = new T.CanvasTexture(leinwand(256, 256, (g, w) => { const v = g.createRadialGradient(w * .5, w * .45, 0, w * .5, w * .45, w * .75); v.addColorStop(0, '#6d7f9c'); v.addColorStop(.5, '#33435f'); v.addColorStop(1, '#131c2e'); g.fillStyle = v; g.fillRect(0, 0, w, w); })); bg.colorSpace = T.SRGBColorSpace; const l = new T.DirectionalLight('#fff4e6', 2.4); l.position.set(3, 8, 5); const b = new T.DirectionalLight('#8db8ff', 1.2); b.position.set(-5, 4, -6); s.add(l, b); }
 const schatten = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: new T.CanvasTexture(leinwand(256, 128, (g, w, h) => { const d = g.createImageData(w, h); for (let i = 0; i < w * h; i++) { const x = abs((i % w) / w * 2 - 1), y = abs((i / w | 0) / h * 2 - 1), e = (x ** 3.2 + y ** 2.6) ** (1 / 2.9), t = klemm((1 - e) / .55, 0, 1); d.data[i * 4 + 3] = 205 * t * t * (3 - 2 * t); } g.putImageData(d, 0, 0); })) })); schatten.position.y = .002; s.add(schatten);
 const W = Object.fromEntries(WEITER.map(n => ['w' + n[0].toUpperCase() + n.slice(1), { value: 0 }])), uOffen = { value: 0 }, uWahl = { value: -9 }, uAllein = { value: 0 }, uEbene = { value: 0 }, uTiefe = { value: 0 }, uZahl = { value: 0 }, uRadMit = { value: new T.Vector4() }, uLack = { value: new T.Color() }, bildZ = (w, h, a, f, ty) => { const q = new T.DataTexture(a, w, h, f, ty); q.needsUpdate = true; return q; }, uZug = { value: bildZ(2, ZUEGE, new Float32Array(ZUEGE * 8), T.RGBAFormat, T.FloatType) }, uTeile = { value: bildZ(4, 1024, new Float32Array(16384), T.RGBAFormat, T.FloatType) }, auto = new T.Group(); s.add(auto);
-// ---------- Einzelteile: jeder Körper bekommt eine Nummer und seine Wege ----------
-const TEILE = [], GRUPPEN = [], nachG = new Map(), nach = new Map(), unter = new Map(), kasten = new T.Box3(), cM = new T.Vector3(), cS = new T.Vector3();
-const merke = t => { let n = nach.get(t.key); if (n === undefined) { n = TEILE.length; const [a, b] = AUSWEICH[t.key] || [[0, 0, 0], [0, 0, 0]]; TEILE.push({ ...t, weg: t.weg.map((v, i) => v + a[i]), einzel: t.einzel.map((v, i) => v + b[i]), roh: t.weg, nr: n, orte: [], gruppe: gruppe(t, n) }); nach.set(t.key, n); } return n; };
-// Baugruppe für den Laien: Räder, Bremsen, Federung je Ecke, Zierrat bei seinem Blech
-function gruppe(t, n) { const g = t.g, k = g ? g + (KLEIN.includes(g) ? t.ecke : '') : 'b' + t.weg.join() + t.stufe; let i = nachG.get(k); if (i === undefined) { i = GRUPPEN.length; GRUPPEN.push({ nr: i, g, name: '', teile: [] }); nachG.set(k, i); } const q = GRUPPEN[i]; q.teile.push(n); if (!q.name || t.blech) q.name = g ? (GRUPPE[g] || [''])[0] : t.name; return i; }
-function marke(o, wurzel) {
-  kasten.setFromObject(o); kasten.getCenter(cM); kasten.getSize(cS); const p = o.parent === wurzel ? 0 : unter.get(o.parent) || (unter.set(o.parent, unter.size + 1), unter.size);
-  const g = wurzel.userData.teil, mit = g.startsWith('an_') ? {} : { g, ecke: `${cM.x > 0}${cM.z > 0}` }; return merke({ ...(o.isInstancedMesh ? { key: 'kette', name: 'Steuerkette', weg: [.50, 1.45, 0], einzel: [0, .30, .95], stufe: 2 } : teil(g, o.material.name, cM, cS, p)), ...mit });
-}
-// Schreibt die Nummer des Teils an jede Ecke, nr(i) gibt sie für die Ecke i. Merkt sich für jedes Teil einige Punkte, daraus folgen Mitte und Größe. Danach werden gleiche Ecken zusammengelegt: rund ein Viertel der Arbeit fürs Handy
-function wege(e, nr, starr) {
-  const g = e.geometry, n = g.attributes.position.count, N = new Float32Array(n), P = g.attributes.position, v = new T.Vector3(), mal = e.isInstancedMesh ? new T.Matrix4() : null, M = e.matrixWorld; if (mal) { e.getMatrixAt(0, mal); mal.premultiply(M); }
-  for (let i = 0; i < n; i++) { const k = nr(i), t = TEILE[k]; N[i] = k; t.starr = starr; t.zahl = (t.zahl || 0) + 1; if (t.zahl < 60 || i % 7 === 0) t.orte.push(v.fromBufferAttribute(P, i).applyMatrix4(mal || M).toArray()); }
-  if (e.material.vertexColors) g.setAttribute('aTeil', new T.BufferAttribute(N, 1)); else e.geometry = verschweisse(g, N);      // das Leder behält seine Nähte und Schatten an den Ecken
-}
-function verschweisse(g, N) {
-  const P = g.attributes.position.array, Q = g.attributes.normal.array, ix = g.index?.array, n = ix ? ix.length : N.length, m = N.length; let gr = 1; while (gr < m * 1.6) gr *= 2; const tab = new Int32Array(gr).fill(-1), wo = new Int32Array(m).fill(-1), p = new Float32Array(m * 3), q = new Int16Array(m * 3), t = new Float32Array(m), I = new Uint32Array(n); let z = 0;
-  const r = (v, f) => Math.round(v * f); for (let k = 0; k < n; k++) { const i = ix ? ix[k] : k; if (wo[i] < 0) { const a = r(P[i * 3], 2e4), b = r(P[i * 3 + 1], 2e4), c = r(P[i * 3 + 2], 2e4), d = r(Q[i * 3], 127), e = r(Q[i * 3 + 1], 127), f = r(Q[i * 3 + 2], 127); let h = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791) ^ Math.imul(d * 65536 + e * 256 + f, 2654435761) ^ Math.imul(N[i], 40503)) >>> 0 & gr - 1, j; while ((j = tab[h]) >= 0 && !(t[j] === N[i] && r(p[j * 3], 2e4) === a && r(p[j * 3 + 1], 2e4) === b && r(p[j * 3 + 2], 2e4) === c && r(q[j * 3] / 32767, 127) === d && r(q[j * 3 + 1] / 32767, 127) === e && r(q[j * 3 + 2] / 32767, 127) === f)) h = h + 1 & gr - 1; if (j < 0) { j = tab[h] = z++; for (let o = 0; o < 3; o++) { p[j * 3 + o] = P[i * 3 + o]; q[j * 3 + o] = Math.round(max(-1, min(1, Q[i * 3 + o])) * 32767); } t[j] = N[i]; } wo[i] = j; } I[k] = wo[i]; }
-  const o = new T.BufferGeometry(); o.setAttribute('position', new T.BufferAttribute(p.slice(0, z * 3), 3)); o.setAttribute('normal', new T.BufferAttribute(q.slice(0, z * 3), 3, true)); o.setAttribute('aTeil', new T.BufferAttribute(t.slice(0, z), 1)); o.setIndex(new T.BufferAttribute(z < 65536 ? Uint16Array.from(I) : I, 1)); return o;
-}
+// ---------- Einzelteile: jeder Körper bekommt eine Nummer und seine Wege (zusammenbau.js) ----------
+const { TEILE, GRUPPEN, merke, marke, wege, duenne } = teileliste();
 // ---------- Stoffe: biegen, versetzen, hervorheben ----------
 const netze = [], mark = new T.Color('#3d9bff');
 function biegsam(o, n) {
@@ -62,7 +44,7 @@ if(starr<.5){vec3 n1=cross(forme(p0+t0*.004)-p1,forme(p0+b0*.004)-p1);if(dot(n1,
 let stoffe; { const { bleche: K, stoff, gruppen, st, glas: gl } = wagen(marke); stoffe = st; gl.name = 'glas';
   for (const n in K) { const g = new T.Group(), e = new T.Mesh(K[n], stoff(n)); g.add(e); g.updateMatrixWorld(true); const P = K[n].attributes.position, mi = i => { const a = i - i % 3, q = { x: 0, y: 0, z: 0 }; for (let j = a; j < a + 3; j++) { q.x += P.getX(j) / 3; q.y += P.getY(j) / 3; q.z += P.getZ(j) / 3; } return q; }; wege(e, i => merke({ ...blechTeil(n, mi(i)), blech: true }), false); auto.add(g); biegsam(g, n); if (n === 'dach') { const d = new T.Group(); d.add(new T.Mesh(K[n], gl)); auto.add(d); biegsam(d, 'dachglas'); } }
   for (const [n, g] of gruppen) { g.updateMatrixWorld(true); g.traverse(e => { if (!e.isMesh) return; const a = e.geometry.attributes.teil; if (a) { const q = a.array; wege(e, i => q[i], STARR.includes(n)); } else { const nr = marke(e, g); wege(e, () => nr, STARR.includes(n)); } }); auto.add(g); biegsam(g, n); } }
-const duenne = t => { const o = t.orte, schritt = max(1, o.length / 400 | 0); t.orte = o.filter((_, i) => i % schritt === 0); }; TEILE.forEach(duenne);
+TEILE.forEach(duenne);
 // ---------- Bauformen: Welche Teile sieht man? Neue Formen entstehen erst, wenn man sie wählt ----------
 for (const t of TEILE) { t.nur = {}; for (const s in VORHANDEN) { const a = Object.keys(VORHANDEN[s]).filter(q => VORHANDEN[s][q](t.key)); if (a.length) t.nur[s] = a; } } const gebaut = new Set();
 const da = t => t.orte.length > 0 && t.name && !t.fuge && Object.entries(t.nur).every(([s, a]) => a.includes(D.bau[s]));
@@ -178,3 +160,5 @@ $('zurueck').onclick = () => { if (werk) { if (bank.allein) { bank.allein = fals
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('karte').hidden) $('karte').classList.contains('ende') ? zu() : fertig(); });
 { const f = document.querySelector('.npm-fuss'); if (f) $('unten').append(f); }      // Fußzeile mit Logo steht nur auf dem Startbild
 kleide(); $('eins').disabled = false; zeige(); platz(); requestAnimationFrame(bild); document.fonts?.ready.then(platz);
+// Aus dem gläsernen Auto direkt auf die Werkbank: #werk-motor
+{ const h = location.hash.match(/^#werk-(\w+)$/); if (h && BANK_BAU[h[1]]) { gehe('zer'); auf = 1; offen = 1; oeffneBank(h[1]); } }

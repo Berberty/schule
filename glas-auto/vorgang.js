@@ -8,14 +8,6 @@ export const LUPE = 40, WEG = .5, ANLAUF = 1.5; const V0 = 13.9, OM = V0 / WEG, 
 export const aufprallMs = t => (t - ANLAUF) / LUPE * 1000;
 export const stauch = t => { const s = aufprallMs(t) / 1000; return s <= 0 ? 0 : WEG * sin(min(PI / 2, OM * s)); };
 
-// Blech, das sich staucht: verschiebt die Punkte vor der Fahrgastzelle nach hinten und legt sie in Falten. k = tiefe Falten (Träger) oder flache (Außenhaut)
-export function faltbar(netze, uD, gr, boden, k) {
-  const fertig = new Set(); for (const n of netze) { const m = n.material; if (fertig.has(m)) continue; fertig.add(m); const vorher = m.onBeforeCompile; m.onBeforeCompile = s => {
-    vorher(s); s.uniforms.uD = uD; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uD;').replace('#include <defaultnormal_vertex>', `vec3 fW=(modelMatrix*vec4(position,1.)).xyz/${gr.toFixed(3)}; fW.y-=${(boden / gr).toFixed(4)}; float fA=smoothstep(1.02,1.5,fW.x)*uD*2., fF=${k.toFixed(1)}, fP=${(k > 50 ? .030 : .016).toFixed(3)}*fA; objectNormal.x-=fP*fF*cos(fW.x*fF)*objectNormal.y+fP*fF*.8*cos(fW.x*fF+1.2)*objectNormal.z; objectNormal=normalize(objectNormal);\n#include <defaultnormal_vertex>`)
-      .replace('#include <project_vertex>', `vec4 fQ=modelMatrix*vec4(transformed,1.); { float x=fW.x, z=fW.z, g=x<1.75?.18*smoothstep(1.02,1.75,x):.18+.82*(x-1.75)/.695; fQ.x-=uD*g*${gr.toFixed(3)}; fQ.y+=${gr.toFixed(3)}*fP*sin(x*fF); fQ.z+=${gr.toFixed(3)}*sign(z)*fP*smoothstep(.0,.3,abs(z))*(.8*sin(x*fF+1.2)+${k > 50 ? '0.' : '1.6'}); ${k > 50 ? '' : `float h=smoothstep(.70,.84,fW.y)*smoothstep(.66,.42,abs(z))*smoothstep(1.02,1.12,x)*smoothstep(2.25,2.0,x); fQ.y+=${gr.toFixed(3)}*uD*.62*h*pow(max(sin(3.1415*clamp((x-1.02)/1.15,0.,1.)),1e-4),1.4);`} }
-        vec4 mvPosition=viewMatrix*fQ; gl_Position=projectionMatrix*mvPosition;`);
-  }; m.customProgramCacheKey = () => 'glasfalt' + k; m.needsUpdate = true; }
-}
 export function wand(o) {                                                        // Prellbock mit gelbschwarzen Streifen
   const g = new T.Group(), c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#c9ced6'; x.fillRect(0, 0, 256, 256); x.save(); x.beginPath(); x.rect(0, 0, 256, 46); x.clip(); x.fillStyle = '#ffd21f'; x.fillRect(0, 0, 256, 46); x.fillStyle = '#14171c'; for (let i = -2; i < 9; i++) { x.beginPath(); x.moveTo(i * 40, 46); x.lineTo(i * 40 + 20, 46); x.lineTo(i * 40 + 50, 0); x.lineTo(i * 40 + 30, 0); x.fill(); } x.restore();
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const e = new T.Mesh(new T.BoxGeometry(.55, 1.25, 2.3), new T.MeshStandardMaterial({ map: t, roughness: .8 })); e.position.set(.275, .625, 0); e.castShadow = e.receiveShadow = true; g.add(e); g.visible = false; o.add(g); return g;
