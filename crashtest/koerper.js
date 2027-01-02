@@ -1,7 +1,7 @@
 // Die Karosserie im Stil der 1950er-Jahre, eigener Entwurf ohne Vorbild. Alles in Metern: x nach vorn, y nach oben, z zur rechten Seite des Autos. Eine glatte Fläche wird gerechnet und dann mit Grenzlinien in Blech, Scheiben, Leuchten und Fugen zerschnitten.
 import * as T from '../saturn-v/lib/three.module.min.js';
 const { sin, cos, min, max, abs, PI, hypot, sign, sqrt } = Math, hoch = (x, p) => sign(x) * abs(x) ** p;
-export const MASS = { vorn: 1.40, hinten: -1.36, rad: .345, spur: .80, bug: 2.30, heck: -2.46, breit: .925 };
+export const MASS = { vorn: 1.40, hinten: -1.36, rad: .345, spur: .80, spurHinten: .77, bug: 2.30, heck: -2.46, breit: .925 };
 const M = MASS, klemm = (x, a = 0, b = 1) => max(a, min(b, x)), glatt = (a, b, x) => { const k = klemm((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 // weiche Kurve durch Stützpunkte [x, y], ohne Überschwingen (monotone kubische Kurve)
 export function kurve(p) {
