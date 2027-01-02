@@ -1,0 +1,61 @@
+/* Bausteine für Szenen: daz2. Gebaut aus schule-quellen mit gemeinsam/szene/werkzeug/bau_lp.py, hier nichts ändern. */
+window.SZENE_DAZ2=function(){
+/* ================= DaZ A2: weitere Bausteine ================= */
+/* Wortkarte, Mitte x, Mitte y; gibt die Breite zurück */
+const wortK=(s,x,y,g=18,F='#fffaf0',f='#33304c')=>{c.font=`700 ${g}px ${SCHRIFT}`;const w=c.measureText(s).width+g*.9;kst(x-w/2,y-g*.82,w,g*1.64,F,g*.28,.5);wort(s,x,y+g*.35,g,f,{b:700,f:SCHRIFT});return w};
+const breiteK=(s,g)=>{c.font=`700 ${g}px ${SCHRIFT}`;return c.measureText(s).width+g*.9};
+/* Satz aus Wortkarten [[Wort,Farbe,Stärke 0..1]], mittig um x */
+const satzK=(Q,x,y,g=18,d=6)=>{const B=Q.map(q=>breiteK(q[0],g)),L=B.reduce((a,b)=>a+b,0)+d*(Q.length-1);let X=x-L/2;Q.forEach((q,i)=>{const a=q[2]==null?1:q[2];if(a>0){const A=c.globalAlpha;c.globalAlpha=A*a;wortK(q[0],X+B[i]/2,y-(1-a)*10,g,q[1]||'#fffaf0');c.globalAlpha=A}X+=B[i]+d})};
+/* Etikett unten in einer Zelle */
+const etik=(s,x,y,w,h,an,g=18)=>{const b=breiteK(s,g)-2;kst(x+w-b-3,y+h-g*1.45,b,g*1.27,an?'#ffd76a':'#fffaf0',5,.5);wort(s,x+w-b/2-3,y+h-g*.5,g,'#33304c',{b:700,f:SCHRIFT})};
+/* Rahmen um eine hervorgehobene Zelle, sonst abdunkeln (an: 0 dunkel, 1 hell, 2 hervorgehoben) */
+const zell=(x,y,w,h,an)=>{if(!an){c.fillStyle='rgba(20,14,48,.5)';c.fillRect(x,y,w,h)}if(an===2){c.strokeStyle='#ffd45a';c.lineWidth=4;c.strokeRect(x+1,y+1,w-2,h-2)}};
+/* angebissener Apfel: n Bisse 0..4, Ursprung Mitte; Bisse rechts (Mundseite) und links */
+const apfelB=(x,y,r,n,F='#d8402c')=>mitte(x,y,0,()=>{const P=new Path2D();P.rect(-r*2,-r*2,r*4,r*4);const B=[[-r*1.0,-r*.25,r*.62],[r*1.0,-r*.1,r*.62],[-r*.95,r*.55,r*.55],[r*.95,r*.65,r*.55]].slice(0,n);const Q=new Path2D();Q.rect(-r*2,-r*2,r*4,r*4);for(const[a,b,q]of B){Q.moveTo(a+q,b);Q.arc(a,b,q,0,7,true)}c.save();c.clip(Q,'evenodd');lage(P2(p=>{p.moveTo(0,-r*.72);p.bezierCurveTo(r*.5,-r*1.15,r*1.15,-r*.7,r*1.02,0);p.bezierCurveTo(r*.95,r*.75,r*.45,r*1.12,0,r*.92);p.bezierCurveTo(-r*.45,r*1.12,-r*.95,r*.75,-r*1.02,0);p.bezierCurveTo(-r*1.15,-r*.7,-r*.5,-r*1.15,0,-r*.72);p.closePath()}),n?'#f4e6b8':F,.5);if(n){/* Schale bleibt außen sichtbar */c.save();const S=new Path2D();S.rect(-r*.52,-r*1.3,r*1.04,r*.62);S.rect(-r*.52,r*.66,r*1.04,r*.6);if(n<2)S.rect(r*.3,-r*1.3,r,r*2.6);if(n<3)S.rect(-r*1.3,r*.25,r*.9,r);if(n<4)S.rect(r*.35,r*.3,r,r);c.clip(S);lage(P2(p=>{p.moveTo(0,-r*.72);p.bezierCurveTo(r*.5,-r*1.15,r*1.15,-r*.7,r*1.02,0);p.bezierCurveTo(r*.95,r*.75,r*.45,r*1.12,0,r*.92);p.bezierCurveTo(-r*.45,r*1.12,-r*.95,r*.75,-r*1.02,0);p.bezierCurveTo(-r*1.15,-r*.7,-r*.5,-r*1.15,0,-r*.72);p.closePath()}),F,.3);c.restore()}c.restore();if(n>2){for(const s of[-1,1])mitte(s*r*.14,r*.1,s*.3,()=>{c.fillStyle='#5a3020';c.beginPath();c.ellipse(0,0,r*.09,r*.2,0,0,7);c.fill()})}li([[0,-r*.7],[r*.12,-r*1.2]],'#6a4430',r*.13);mitte(r*.36,-r*1.16,.5,()=>{c.fillStyle='#6f9a4c';c.beginPath();c.ellipse(0,0,r*.34,r*.15,0,0,7);c.fill()})});
+/* Schlitten-Zug nach rechts: dreht zug() um */
+const zugR=(x,y,nw,F,k1,t)=>{c.save();c.translate(x,y);c.scale(-1,1);zug(0,0,nw,F,k1,t);c.restore()};
+/* München-Türme (zwei Kuppeltürme), Ursprung Mitte unten */
+const doppelturm=(x,y,k1,F='#b8705a')=>mitte(x,y,0,()=>{kst(-26,-46,52,46,mc(F,'#fff0d0',.1),0,.6);vl([[-28,-46],[0,-70],[28,-46]],'#8a4a44',.5);for(const s of[-1,1]){kst(s*20-9,-92,18,92,F,0,.7);lage(P2(p=>{p.arc(s*20,-94,10.4,Math.PI,0);p.closePath()}),'#6f9a8c',.5);li([[s*20,-104],[s*20,-112]],'#d8b04c',1.6);for(let i=0;i<3;i++)kst(s*20-3,-84+i*22,6,11,'#4a3a58',2,.2)}lage(bogenT(0,0,7,13),'#4a3a48',.3)},k1);
+/* Weihnachtsbaum mit Kugeln und Lichtern */
+const christbaum=(x,y,k1,t=0,an=1)=>mitte(x,y,0,()=>{kst(-5,-16,10,17,'#6a4a3a',1,.3);for(let i=0;i<4;i++){const Y=-14-i*30,b=46-i*9.6;vl([[-b,Y],[-b*.5,Y-5],[0,Y-48],[b*.5,Y-5],[b,Y],[b*.5,Y+5],[0,Y+2],[-b*.5,Y+5]],seite(mc('#3f7a5a',LI.w,i*.04),-b,2*b),.5)}for(const[a,b,F]of[[-28,-22,'#d0403c'],[6,-26,'#e0b04a'],[30,-24,'#5f8fc8'],[-16,-52,'#e0b04a'],[18,-56,'#d0403c'],[-4,-76,'#5f8fc8'],[-12,-92,'#d0403c'],[11,-96,'#e0b04a']])kugelC(a,b,4.6,F);if(an)for(const[a,b]of[[-38,-18],[-8,-14],[22,-12],[40,-18],[-26,-46],[2,-44],[28,-48],[-14,-74],[12,-78],[0,-108]]){const q=.6+.4*Math.sin(t*3+a+b);schein(a,b-4,13,'#ffe6a0',.5*q);pkt(a,b-4,1.9,'#fff6d0')}stern(0,-140,10,'#ffd24a');schein(0,-140,26,'#ffe9a0',.5)},k1);
+/* Kerze mit Flamme */
+const kerzeA=(x,y,h,an,t,F='#c8303c',b=9)=>{kst(x-b,y-h,2*b,h,F,2,.6);li([[x,y-h],[x,y-h-5]],'#3a2a30',1.6);if(an>0){const q=1+.08*Math.sin(t*9+x);schein(x,y-h-12,54,'#ffdc8a',.75*an);c.fillStyle='#ffb43c';c.beginPath();c.moveTo(x,y-h-3);c.bezierCurveTo(x-6*an,y-h-7,x-4*an,y-h-14,x+Math.sin(t*7+x),y-h-3-17*q*an);c.bezierCurveTo(x+4*an,y-h-14,x+6*an,y-h-7,x,y-h-3);c.fill();c.fillStyle='#fff3c0';c.beginPath();c.ellipse(x,y-h-7,2*an,4*an,0,0,7);c.fill()}};
+/* Laptop von vorn mit Bildschirm fn(w,h) */
+const laptopV=(x,y,w,h,fn,f='#f4f6fb')=>{kst(x-8,y-8,w+16,h+14,'#3a3a50',6,.7);c.fillStyle=f;c.fillRect(x,y,w,h);c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);if(fn)fn(w,h);c.restore();vl([[x-10,y+h+6],[x+w+10,y+h+6],[x+w+26,y+h+20],[x-26,y+h+20]],'#8a90a4',.6);kst(x-27,y+h+19,w+54,5,'#6a7088',2,.3)};
+/* Brief, groß: Ursprung Mitte */
+const briefG=(x,y,w,h,a,F,o={})=>mitte(x,y,a,()=>{kst(-w/2,-h/2,w,h,F,3,.8);li([[-w/2+2,-h/2+2],[0,h*.1],[w/2-2,-h/2+2]],'rgba(80,60,80,.45)',1.8);if(o.herz)herz(0,h*.1,h*.17,'#d8405c');if(o.adr){c.fillStyle='rgba(255,255,255,.001)';for(let i=0;i<3;i++)li([[-w*.02,h*.16+i*h*.1],[w*(.34-.06*i),h*.16+i*h*.1]],'#7a8098',1.8);}if(o.marke){kst(w/2-h*.3,-h/2+h*.08,h*.22,h*.26,'#5f8fb0',1,.3)}});
+/* kleines Fachschild in der Szene: 'Latein 6 · Rom' */
+const fachS=(s,x,y,g=13)=>{const b=breiteK(s,g)+4;kst(x,y,b,g*1.75,'#2f5f9c',4,.6);wort(s,x+b/2,y+g*1.24,g,'#fffaf0',{b:700,f:SCHRIFT});nn(s,x,y,b,g*1.8,4)};
+/* Stiefel, Ursprung Sohle Mitte */
+const stiefel=(x,y,k1,F='#c03a40')=>mitte(x,y,0,()=>{lage(P2(p=>{p.moveTo(-15,-46);p.lineTo(7,-46);p.lineTo(8,-18);p.bezierCurveTo(22,-18,28,-10,27,0);p.lineTo(-16,0);p.closePath()}),seite(F,-16,44),.6);kst(-18,-52,28,10,'#fbf6ee',4,.4);kst(-17,-3,45,4,'#4a2f34',1,.2)},k1);
+/* Brandenburger Tor, Ursprung Mitte unten, 200 breit */
+const btor=(x,y,k1,F='#dcc8a0')=>mitte(x,y,0,()=>{kst(-104,-6,208,7,'#b8a888',1,.4);for(const q of[-92,-56,-20,20,56,92]){kst(q-6,-84,12,80,F,1,.7);kst(q-9,-88,18,5,F,1,.3);li([[q-1,-82],[q-1,-8]],'rgba(90,60,60,.25)',1.2)}for(const[q,w]of[[-86,24],[-50,24],[-14,28],[26,24],[62,24]]){c.fillStyle='rgba(60,40,80,.28)';c.fillRect(q,-83,w,78)}kst(-106,-108,212,21,F,1,.7);for(let i=0;i<13;i++)kst(-98+i*15.6,-103,8,12,mc(F,'#5a3c50',.14),0,.1);kst(-62,-124,124,16,F,1,.6);for(const q of[-30,-15,0,15]){lage(P2(p=>{p.ellipse(q+2,-134,8,4.6,0,0,7);p.rect(q-3,-132,2,9);p.rect(q+5,-132,2,9);p.ellipse(q-7,-140,3,5,.6,0,7)}),'#5f9a86',.3)}lage(P2(p=>{p.ellipse(32,-140,4,11,0,0,7);p.ellipse(32,-153,3.4,3.4,0,0,7)}),'#5f9a86',.3);li([[39,-128],[39,-160]],'#5f9a86',1.6)},k1);
+/* Papierlaterne an einem Stab, Ursprung Stabende (Hand) */
+const laterneP=(F,t,x2=24,y2=-22)=>{li([[0,0],[x2,y2]],'#8a6044',2.2);const s=.12*Math.sin(t*1.8);mitte(x2,y2,s,()=>{li([[0,0],[0,9]],'#d8ccb8',1);schein(0,20,40,'#ffd070',.7);kug(0,20,11.5,F,.4);for(const q of[-5,0,5]){c.strokeStyle='rgba(120,50,30,.35)';c.lineWidth=1;c.beginPath();c.ellipse(0,20,Math.abs(q)||.5,11.5,0,0,7);c.stroke()}kst(-5,7.4,10,3,'#4a3448',1,.1);kst(-5,30,10,3,'#4a3448',1,.1)})};
+/* Münze mit Kopf: fn zeichnet den Kopf in die Mitte */
+const muenzeR=(x,y,r,F,fn)=>{boden(x,0,0);c.fillStyle='rgba(24,12,40,.4)';c.beginPath();c.ellipse(x+3,y+5,r+1,r,0,0,7);c.fill();kug(x,y,r,F,.9);c.strokeStyle=mc(F,'#4a2c20',.4);c.lineWidth=2;c.beginPath();c.arc(x,y,r-5,0,7);c.stroke();for(let i=0;i<32;i++){const a=i*Math.PI/16;pkt(x+(r-2.6)*Math.cos(a),y+(r-2.6)*Math.sin(a),1,mc(F,'#fff4d0',.5))}c.save();c.beginPath();c.arc(x,y,r-6,0,7);c.clip();c.translate(x,y);fn(mc(F,'#3a2020',.62),mc(F,'#fff0c8',.55));c.restore()};
+/* Relief-Kopf für Münzen und Büsten in einer Farbe */
+const kopfR=(kp,x,y,k1,dir,F)=>{c.save();c.translate(x,y);c.scale(k1*dir,k1);c.fillStyle=F;for(const p of kopfP(kp))c.fill(p,'evenodd');c.restore()};
+/* Zelle mit Namensleiste unten; an: 0 dunkel, 1 normal, 2 hervorgehoben */
+const zelleN=(s,x,y,w,h,q,LI1,fn,an=1,g0=18)=>{const l=26;zelle(x,y,w,h-l,q,LI1,fn);c.fillStyle=an===2?'#ffd76a':'#fffaf0';c.fillRect(x,y+h-l,w,l);const g=Math.min(g0,g0*(w-6)/(breiteK(s,g0)-g0*.9));wort(s,x+w/2,y+h-l/2+g*.35,g,'#33304c',{b:700,f:SCHRIFT});zell(x,y,w,h,an);nn(s,x,y,w,h,4)};
+/* Ölzweigkranz um einen Kopf im Profil (als amKopf) */
+const oelkranz=f=>{f.amKopf=()=>{for(let i=0;i<8;i++){const a=i/7;mitte(mix(14,-20,a),mix(-33,-25,a)+(-3*Math.sin(3.14*a)),-.5-(a-.5)*.7+(i%2?.5:-.35),()=>{c.fillStyle=i%2?'#8fb05a':'#6f9446';c.beginPath();c.ellipse(0,0,6.4,2.7,0,0,7);c.fill()})}}};
+/* Wortschild an einem Stab, den eine Person vor sich trägt; auf: zusätzlich nach oben gestreckt */
+const wortTr=(f,s,F,g,auf=0)=>{const b=breiteK(s,g)+2,k1=f.k,hx=f.x+f.dir*22*k1,hy=GR-(f.hoch||0)-(86+auf*.5)*k1,y=GR-(f.hoch||0)-230*k1-auf;li([[hx,hy+12],[hx,y]],'#b88a5c',3.4);kst(hx-b/2,y-g*.86,b,g*1.72,F,4,.7);wort(s,hx,y+g*.35,g,'#33304c',{b:700,f:SCHRIFT});greift(f,hx,hy,0,1);f.zuA=1;mal(f,0);nn(s,hx-b/2,y-g,b,g*2,4)};
+/* Krone und Mantel für Märchenkönige: f Figur vor mal() */
+const koenigF=(f,M,t,K='#e8bc4c')=>{krone(f,K);umhang(f,M,t,0);return f};
+/* Bergzacke mit heller und dunkler Seite; P: [x,y] von links nach rechts, hoch [Spitze] */
+const zacke=(x0,x1,y0,sx,sy,F,o={})=>{const r=rnd((x0|0)+(sx|0)+9),L=[],R=[];for(let i=0;i<=5;i++){const u=i/5;L.push([mix(x0,sx,u)+(i&&i<5?(r()-.5)*(x1-x0)*.06:0),mix(y0,sy,u**.92)+(i&&i<5?(r()-.5)*10:0)]);R.push([mix(x1,sx,u)+(i&&i<5?(r()-.5)*(x1-x0)*.06:0),mix(y0,sy,u**.92)+(i&&i<5?(r()-.5)*10:0)])}const K=[[sx,sy]];for(let i=1;i<=5;i++)K.push([sx+(r()-.35)*(x1-x0)*.13*i/2,mix(sy,y0,i/5)]);lage(P2(p=>{L.forEach((q,i)=>i?p.lineTo(...q):p.moveTo(...q));R.slice().reverse().forEach(q=>p.lineTo(...q));p.closePath()}),lin(0,sy,0,y0,[0,mc(F,LI.w,.3)],[1,F]),.6);c.fillStyle='rgba(38,30,74,.28)';c.beginPath();const sh=o.li?L:R;K.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));sh.forEach(q=>c.lineTo(...q));c.closePath();c.fill();if(o.schnee){const h=(y0-sy)*o.schnee;vl([[sx,sy],[sx+(x1-sx)*o.schnee*.8,sy+h*.9],[sx+(x1-sx)*.1,sy+h*.6],[sx-(sx-x0)*.14,sy+h*1.05],[sx-(sx-x0)*o.schnee*.8,sy+h*.8]],'#fbfbff',.2)}};
+/* kleine Insel von schräg oben, Ursprung Mitte */
+const insel=(x,y,w,h,f='#d8c088',g='#8fb06a')=>{c.fillStyle='rgba(210,236,240,.35)';c.beginPath();c.ellipse(x,y+3,w*.62,h*.66,0,0,7);c.fill();lage(P2(p=>p.ellipse(x,y,w/2,h/2,0,0,7)),f,.5);lage(P2(p=>p.ellipse(x,y-h*.12,w*.4,h*.32,0,0,7)),g,.3)};
+/* Papier mit Text: Z = [[Text|0 Linie, x, y, g, Farbe]] in Papierkoordinaten; 0 = gezeichnete Linie der Länge g */
+const brief2=(x,y,w,h,Z,o={})=>mitte(x,y,o.a||0,()=>{kst(0,0,w,h,o.f||'#fffaf0',2,1);for(const[s,X,Y,g,F]of Z)if(s)wort(s,X,Y,g,F||'#33304c',{b:o.b||600,f:o.s||SCHRIFT,a:'left'});else li([[X,Y],[X+g,Y]],'rgba(70,66,100,.3)',2.4)});
+/* Sprechblase im Chat */
+const chatB=(x,y,w,s,F,g=17)=>{const L=s.split('|'),h=L.length*g*1.18+13;kst(x,y,w,h,F,9,.4);L.forEach((q,i)=>wort(q,x+w/2,y+g*1.22+i*g*1.18,g,'#2b2a44',{b:600,f:SCHRIFT}));return h+8};
+/* Thermometer mit Zahlen: von a bis b Grad, Wert v; x Mitte der Säule, y Mitte der Kugel, h Höhe der Skala */
+const thermoZ=(x,y,h,a,b,v,o={})=>{const Y=q=>y-22-(q-a)/(b-a)*h,F=v<0?'#2f6fd0':'#d8402c',g=o.g||16,br=o.br||86;kst(x-22,y-h-44,br,h+64,'rgba(250,250,255,.94)',8,.9);kst(x-8,y-h-34,16,h+30,'#e6ebf4',8,.5);kug(x,y,13,'#e6ebf4',.4);pkt(x,y,9.4,F);c.fillStyle=F;c.fillRect(x-3.6,Y(v),7.2,y-Y(v));for(let q=a;q<=b;q+=o.s||5){li([[x+9,Y(q)],[x+15,Y(q)]],'#33304c',q?1.6:2.6);wort((q<0?'−':'')+Math.abs(q),x+20,Y(q)+g*.35,g,q?'#33304c':'#2f5f9c',{b:700,f:SCHRIFT,a:'left'})}nn(o.n||'das Thermometer',x-22,y-h-44,br,h+64,3);return Y};
+const grad=v=>(v<0?'−':'')+Math.abs(v)+' °C';
+/* Hermes: geflügelter Helm und Schuhe; vor mal() rufen, Schuhflügel danach mit hermesF zeichnen */
+const hermesK=(f,t)=>{f.amKopf=()=>{lage(P2(p=>{p.moveTo(-20,-28);p.bezierCurveTo(-20,-54,14,-54,14,-34);p.lineTo(21,-30);p.lineTo(-24,-25);p.closePath()}),'#d8b04c',.5);fluegel(-6,-42,.5,2.2+.18*Math.sin(t*9),'#fffaf0',{dir:1,um:1,nz:6})}};
+
+};
