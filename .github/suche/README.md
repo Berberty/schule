@@ -6,7 +6,7 @@
 - `suche-woerter.json` – welches Wort an welchen dieser Orte steht
 - `suche-bilder/*.webp` – ein kleines Vorschaubild je Museumsraum
 
-Neue Seiten, neue Stationen und neue Museumsräume kommen von selbst hinein. Niemand muss sie irgendwo eintragen. Bedingung: Mindestens eine andere Seite verlinkt auf sie. Entwürfe ohne Link bleiben draußen, der Lauf nennt sie im Protokoll.
+Neue Seiten, neue Stationen und neue Museumsräume kommen von selbst hinein. Niemand muss sie irgendwo eintragen. Bedingung: Mindestens eine andere Seite verlinkt auf sie. Entwürfe ohne Link bleiben draußen, der Lauf nennt sie im Protokoll. Soll eine fertige Seite schon ohne Link gefunden werden, ihren Namen in `taxonomie.py` unter `OHNE_LINK` eintragen.
 
 ## Wer es aufruft
 
