@@ -121,6 +121,7 @@ OHNE_LINK = {
     'schluesselloch.html', 'tablette.html', 'durchblick.html',
     'koerper.html',
     'stuhl.html',
+    'proportionen.html',
     'mondlandung.html',
     'sage-androklus-loewe.html',
     'sage-persephone.html',
