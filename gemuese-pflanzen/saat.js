@@ -1,7 +1,7 @@
 // Fünf Möhrensamen an der Schnittfläche: liegen, keimen, den Vorrat verbrauchen oder ans Licht kommen. 1 Einheit = 10 cm
 import * as T from '../saturn-v/lib/three.module.min.js';
-import { rohr, keimblaetter } from './pflanzen.js';
-import { weich, K } from './wachsen.js';
+import { rohr, keimblaetter } from './pflanzen.js?v=a9b1be3a';
+import { weich, K } from './wachsen.js?v=a9b1be3a';
 const { sin, cos, max, min, PI } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), F = h => new T.Color(h);
 const X = [-.36, -.11, .14, .39, .64], VORRAT = [4.4, 3.4, 5.1, 3.8, 4.8], TROCKEN = [1, 0, 1, 1, 0];      // so weit (cm) reicht der Vorrat eines Samens; 0: trocknet bei sehr flacher Saat aus
 export class Saat {
