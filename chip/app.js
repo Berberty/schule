@@ -1,5 +1,6 @@
 // Ablauf: Sand wird rein, ein Kristall, Scheiben, belichtet, geschichtet, zerteilt. Gerüst aus dem Kernkraftwerk. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 import { dick, GUT } from './rechnung.js';
 import { Ton } from './ton.js';
 import { Werk } from './werk.js';
@@ -18,7 +19,7 @@ const STUFEN = [
   { wo: 'maske', zu: [0], maske: true, text: ['Das ist eine Schablone, die Maske. Tippe auf die Felder und zeichne, wo später Strom fließen soll!'], knopf: ['Licht an!'] },
   { wo: 'litho', zu: [0, 1, 2, 3, 4], dauer: [0, 5, 5, 5, 5], text: ['Auf der Scheibe liegt eine dünne Schicht Glas, darüber Lack. Der Lack verändert sich, wo Licht ihn trifft.', 'Das Licht fällt nur durch die offenen Felder. Dein Muster steht jetzt im Lack.', 'Eine Flüssigkeit spült den belichteten Lack weg. Der Rest schützt, was darunter liegt.', 'Ein Gas frisst Gräben in das Glas, aber nur dort, wo kein Lack mehr ist.', 'Lack ab, Kupfer hinein, glatt schleifen: Fertig ist deine Leitung. In echten Chips ist sie tausendmal dünner als ein Haar.'], knopf: ['Belichten', 'Entwickeln', 'Ätzen', 'Mit Kupfer füllen', 'Und dann?'], wer: ['', 'Mit Licht auf Silizium drucken: Jules Andrus, Walter Bond, 1955', '', '', 'Leitungen gleich auf den Chip: Robert Noyce, 1959'] },
   { wo: 'stapel', zu: [0, 1], dauer: [0, 8], text: ['Unten sitzen winzige Schalter, die Transistoren. Sie entstehen genauso: Lack, Licht, Ätzen.', 'Dann kommt Schicht auf Schicht. Ein schneller Chip braucht über 2000 Arbeitsschritte und mehrere Monate.'], knopf: ['Weiterbauen', 'Die fertige Scheibe'] },
-  { wo: 'wafer', zu: [0, 1], dauer: [0, 6], text: ['Alle Chips auf der Scheibe entstehen gleichzeitig. Ein einziges Staubkorn kann einen davon zerstören.', 'Jeder Chip wird geprüft, dann wird die Scheibe zersägt. Die kaputten kommen weg, die guten in Handys und Computer.'], knopf: ['Prüfen und zersägen', 'Mehr erfahren'] },
+  { wo: 'wafer', zu: [0, 1], dauer: [0, 6], text: ['Alle Chips auf der Scheibe entstehen gleichzeitig. Ein einziges Staubkorn kann einen davon zerstören.', 'Jeder Chip wird geprüft, dann wird die Scheibe zersägt. Die kaputten kommen weg, die guten in Handys und Computer.'], knopf: ['Prüfen und zersägen', 'Zum Schluss'] },
 ], ZIEH = 2, MASKE = 4, HOECHSTE = STUFEN.length - 1, regler = () => stufe === ZIEH;
 const st = () => STUFEN[stufe], letzte = n => STUFEN[n].zu.length - 1, da = () => S && S.uk >= st().zu[Z.ph] - 1e-6;
 const EIN = { '#kristall': [2, 0], '#belichten': [4, 0] };
@@ -30,14 +31,14 @@ function text() {
   return st().text[Z.ph];
 }
 function knoepfe() {                                                            // [gelb, blau]
-  if (regler()) return [fertig ? 'In Scheiben sägen' : '']; const d = da(); let blau = ''; if (stufe === HOECHSTE && Z.ph === letzte(stufe)) blau = 'Von vorn'; else if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
+  if (regler()) return [fertig ? 'In Scheiben sägen' : '']; const d = da(); let blau = ''; if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
   return [d ? st().knopf[Z.ph] : '', d ? blau : ''];
 }
 let stand = '';
 function zeige() {
   const e = $('eins'), n = $('noch'); let [t, nt = ''] = knoepfe(); if (!bereit) nt = ''; const neu = t || NB; if (e.textContent !== neu) seit = performance.now(); e.textContent = neu; e.style.visibility = t ? '' : 'hidden'; n.textContent = nt; n.hidden = !nt; for (const x of [e, n]) x.setAttribute('aria-disabled', !bereit);
   $('rs').hidden = !regler() || !bereit; $('werte').hidden = !regler() || !bereit;
-  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); platz();
+  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); weit($('unten'), (stufe + Z.ph / st().zu.length) / STUFEN.length); platz();
 }
 const setze = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; };
 function werte() {
@@ -67,21 +68,24 @@ function fliege(n) {
 function phase(p, neu) { Z.ph = p; if (neu) { ruhe = PAUSE; S.uk = st().zu[p - 1] ?? st().von ?? 0; } else { S.uk = st().zu[p]; ruhe = 0; } const b = blick(stufe, p); if (b !== S.ziel) S.fahr(b, 1.5); S.ziel = b; zeige(); }
 function los() {
   if (!bereit || !knoepfe()[0]) return; ton.start(); if (Z.ph < letzte(stufe)) { ton.ping([0, 420, 0, 260, 0, 380, 440, 340][stufe] || 300, .5, .08, 'triangle', 1.3); return phase(Z.ph + 1, true); }
-  if (stufe >= HOECHSTE) return auswahl(); fliege(stufe + 1);
+  if (stufe >= HOECHSTE) return abschluss(); fliege(stufe + 1);
 }
-function noch() { if (!bereit) return; ton.start(); if (stufe === HOECHSTE && Z.ph === letzte(stufe)) return fliege(0); phase(Z.ph, true); }
+function noch() { if (!bereit) return; ton.start(); phase(Z.ph, true); }
 function zurueck() {
   ton.start(); if (!$('karte').hidden) return zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(st().wo); S.fahr(blick(stufe, Z.ph), 0); bereit = true; }
   if (Z.ph) return phase(Z.ph - 1, false); fliege(stufe - 1);
 }
 
 // ---------- Tafeln ----------
-let dann = null;
-function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann; dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
-function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
+let dann = null, amEnde = false;
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie baut man Milliarden Schalter?', antwort: 'Man zeichnet sie mit Licht, alle auf einmal.', punkte: [['kristall', 'Aus Sand wird ein fast reiner Kristall, in dünne Scheiben gesägt.'], ['licht', 'Licht fällt durch eine Schablone und überträgt das Muster auf die Scheibe.'], ['schichten', 'Gräben ätzen, mit Kupfer füllen, dann kommt die nächste Schicht.']], mehr: [['mehr', 'Mehr erfahren'], ['vorn', 'Von vorn']] };
+function abschluss() { amEnde = true; ton.gut(); const raus = f => { amEnde = false; dann = f; zu(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(null), fertig: heim, mehr: auswahl, vorn: () => raus(() => fliege(0)) }); platz(); }
+function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann || (amEnde ? abschluss : null); dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
+function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
 const BILD = { kopf: '<circle cx="24" cy="15" r="8"/><path d="M8 42q1-15 16-15t16 15"/>', blatt: '<path d="M12 6h18l8 8v28H12zM30 6v8h8M18 22h14M18 29h14M18 36h8"/>', waage: '<path d="M24 8v32M14 40h20M8 14l32 4M8 14l-5 12h10zM40 18l-5 12h10z"/>', chip: '<path d="M12 12h24v24H12zM19 19h10v10H19zM18 12V5M24 12V5M30 12V5M18 43v-7M24 43v-7M30 43v-7M12 18H5M12 24H5M12 30H5M43 18h-7M43 24h-7M43 30h-7"/>', strahl: '<path d="M24 4v12M14 7l5 10M34 7l-5 10M8 22h32M16 28v14M24 28v14M32 28v14"/>' };
 const THEMEN = [['comp', 'chip', 'Hinein in den Chip: der Computer'], ['licht', 'strahl', 'Wie druckt man so klein?'], ['namen', 'kopf', 'Wer hat es erfunden?'], ['belegt', 'blatt', 'Was ist belegt?']];
-function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Schließen'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ comp: () => { location.href = 'computer.html'; }, licht, namen, belegt })[x.dataset.n](); }
+function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Zum Abschluss'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ comp: () => { location.href = 'computer.html'; }, licht, namen, belegt })[x.dataset.n](); }
 function licht() { tafel('Wie druckt man so klein?', '<p>Licht ist eine Welle. Mit langen Wellen kann man keine feinen Linien zeichnen, so wie man mit einem dicken Pinsel nicht klein schreiben kann.</p><p>Darum nimmt man für die feinsten Schichten ein besonderes Licht, das wir nicht sehen können. Seine Wellen sind nur 13,5 Nanometer lang, rund 40-mal kürzer als bei grünem Licht.</p><p>So entsteht es: Ein Laser trifft winzige Tropfen aus flüssigem Zinn, 60 000 in jeder Sekunde. Sie werden so heiß, dass sie dieses Licht aussenden.</p><p>Luft und Glas verschlucken es. Deshalb läuft alles luftleer ab, und statt Linsen lenken extrem glatte Spiegel das Licht. Auch die Maske ist dann ein Spiegel. Solche Maschinen baut bisher nur eine Firma in den Niederlanden. Die Spiegel kommen aus Deutschland.</p>', 'Zur Auswahl', auswahl); }
 function namen() { tafel('Wer hat es erfunden?', liste([['1916', 'Jan Czochralski', 'taucht in Berlin aus Versehen seine Schreibfeder in flüssiges Zinn statt in die Tinte. Am Faden, den er herauszieht, entdeckt er einen Kristall.'], ['1947', 'John Bardeen, Walter Brattain und William Shockley', 'bauen den ersten Transistor, der funktioniert.'], ['1955', 'Jules Andrus und Walter Bond', 'übertragen in den USA Muster mit Licht und Lack auf Halbleiter.'], ['1958', 'Jack Kilby', 'baut die erste Schaltung aus einem einzigen Stück Halbleiter.'], ['1959', 'Robert Noyce', 'legt die Leitungen gleich mit auf den Chip.'], ['1960', 'Mohamed Atalla und Dawon Kahng', 'bauen den Transistor mit isoliertem Tor. So arbeiten Chips bis heute.']]), 'Zur Auswahl', auswahl); }
 function belegt() { tafel('Was ist belegt?', `<ul><li>Kristall: heute üblich sind 30 Zentimeter Durchmesser und bis über zwei Meter Länge (Wikipedia). Silizium schmilzt bei 1414 °C. Wer schneller zieht, bekommt einen dünneren Kristall. Die Zahlen am Regler sind nur ungefähr richtig, denn es kommt auch auf die Hitze an. Im Bild wächst er tausendfach schneller.</li><li>Scheiben: 0,775 Millimeter dick bei 30 Zentimetern Durchmesser.</li><li>Reinheit: Für Chips gilt Silizium mit mindestens neun Neunen als üblich, also 99,9999999 %. Die Zahl der roten Kugeln im Bild ist stark übertrieben.</li><li>Belichten: Das Muster auf der Maske ist in Wirklichkeit größer und wird beim Belichten verkleinert. Die verkleinernde Optik zeigen wir nicht.</li><li>Arbeitsschritte: über 2000 und mehrere Monate nennt die Firma Trumpf für einen Hochleistungschip.</li><li>Leitungen: Die feinsten sind einige Dutzend Nanometer breit, ein Haar rund 80 000.</li><li>Zwischen den Leitungen liegt in Wirklichkeit überall ein Isolator. Er ist im Stapel weggelassen, damit man hineinsehen kann.</li><li>Farben und Größen sind erfunden.</li></ul>`, 'Zur Auswahl', auswahl); }

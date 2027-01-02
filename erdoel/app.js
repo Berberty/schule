@@ -1,5 +1,6 @@
 // Ablauf: Öl im Stein, Echos, Bohrstelle wählen, Meißel, Eigendruck, Pumpe, Wasser, Schiefer. Gerüst aus dem Kernkraftwerk. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 import { fund } from './rechnung.js';
 import { Ton } from './ton.js';
 import { Werk } from './werk.js';
@@ -19,7 +20,7 @@ const STUFEN = [
   { wo: 'erde', von: 3, zu: [4], dauer: [6], text: ['Tief unten ist der Druck riesig. Am Anfang schießt alles von selbst nach oben.'], knopf: ['Und wenn der Druck nachlässt?'] },
   { wo: 'pumpe', zu: [0], text: ['Dann hilft die Pumpe. Hebt sich der Kolben, trägt er das Öl hoch, und unten strömt neues nach. Achte auf die Kugeln!'], knopf: ['Holt man so alles heraus?'], wer: ['Pferdekopfpumpe: Walter Trout, 1925'] },
   { wo: 'stein', zu: [0, 1], dauer: [0, 8], text: ['Nein. Das meiste Öl klebt noch zwischen den Körnern.', 'Man presst Wasser hinein, das schiebt weiteres Öl vor sich her. Trotzdem bleibt in Deutschland meist mehr als die Hälfte unten.'], knopf: ['Wasser hinein', 'Und Gas im dichten Stein?'] },
-  { wo: 'schiefer', zu: [0, 1, 2], dauer: [0, 7, 5], text: ['Im Schiefer sitzt viel Gas fest. Er hat kaum Wege nach draußen, da hilft auch kein Loch.', 'Beim Fracking presst man Wasser mit Sand und Chemikalien hinein. Der Stein reißt, der Sand hält die Risse offen.', 'Jetzt strömt das Gas. Undichte Rohre können Wasser und Luft belasten. In Deutschland ist das im Schiefer verboten.'], knopf: ['Risse machen', 'Gas ablassen', 'Mehr erfahren'] },
+  { wo: 'schiefer', zu: [0, 1, 2], dauer: [0, 7, 5], text: ['Im Schiefer sitzt viel Gas fest. Er hat kaum Wege nach draußen, da hilft auch kein Loch.', 'Beim Fracking presst man Wasser mit Sand und Chemikalien hinein. Der Stein reißt, der Sand hält die Risse offen.', 'Jetzt strömt das Gas. Undichte Rohre können Wasser und Luft belasten. In Deutschland ist das im Schiefer verboten.'], knopf: ['Risse machen', 'Gas ablassen', 'Zum Schluss'] },
 ], WAHL = 3, HOECHSTE = STUFEN.length - 1, regler = () => stufe === WAHL && Z.ph === 0;
 const st = () => STUFEN[stufe], letzte = n => STUFEN[n].zu.length - 1, da = () => S && S.uk >= st().zu[Z.ph] - 1e-6;
 const EIN = { '#suchen': [2, 0], '#bohren': [3, 0], '#pumpe': [6, 0], '#fracking': [8, 0] };
@@ -33,14 +34,14 @@ function text() {
 }
 function knoepfe() {                                                            // [gelb, blau]
   const d = da(); if (stufe === WAHL) return Z.ph ? d ? trocken() ? ['Woanders bohren'] : ['So arbeitet der Bohrer', 'Woanders bohren'] : [''] : ['Hier bohren'];
-  let blau = ''; if (stufe === HOECHSTE && Z.ph === letzte(stufe)) blau = 'Von vorn'; else if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
+  let blau = ''; if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
   return [d ? st().knopf[Z.ph] : '', d ? blau : ''];
 }
 let stand = '';
 function zeige() {
   const e = $('eins'), n = $('noch'); let [t, nt = ''] = knoepfe(); if (!bereit) nt = ''; const neu = t || NB; if (e.textContent !== neu) seit = performance.now(); e.textContent = neu; e.style.visibility = t ? '' : 'hidden'; n.textContent = nt; n.hidden = !nt; for (const x of [e, n]) x.setAttribute('aria-disabled', !bereit);
   $('rs').hidden = !regler() || !bereit;
-  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); platz();
+  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); weit($('unten'), (stufe + Z.ph / st().zu.length) / STUFEN.length); platz();
 }
 const setze = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; };
 function werte() { if (regler()) setze('so', ((Z.x + 2.8) * 2).toFixed(1).replace('.', ',') + NB + 'km'); }
@@ -68,21 +69,24 @@ function fliege(n) {
 function phase(p, neu) { Z.ph = p; if (neu) { ruhe = PAUSE; S.uk = st().zu[p - 1] ?? st().von ?? 0; } else { S.uk = st().zu[p]; ruhe = 0; } const b = blick(stufe, p); if (b !== S.ziel) S.fahr(b, 1.5); S.ziel = b; zeige(); }
 function los() {
   if (!bereit || !knoepfe()[0]) return; ton.start(); if (trocken()) return phase(0, false); if (Z.ph < letzte(stufe)) { ton.ping([0, 0, 90, 140, 260, 0, 0, 380, 120][stufe] || 300, .5, .08, 'triangle', 1.3); return phase(Z.ph + 1, true); }
-  if (stufe >= HOECHSTE) return auswahl(); fliege(stufe + 1);
+  if (stufe >= HOECHSTE) return abschluss(); fliege(stufe + 1);
 }
-function noch() { if (!bereit) return; ton.start(); if (stufe === HOECHSTE && Z.ph === letzte(stufe)) return fliege(0); if (stufe === WAHL) return phase(0, false); phase(Z.ph, true); }
+function noch() { if (!bereit) return; ton.start(); if (stufe === WAHL) return phase(0, false); phase(Z.ph, true); }
 function zurueck() {
   ton.start(); if (!$('karte').hidden) return zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(st().wo); S.fahr(blick(stufe, Z.ph), 0); bereit = true; }
   if (Z.ph) return phase(Z.ph - 1, false); fliege(stufe - 1);
 }
 
 // ---------- Tafeln ----------
-let dann = null;
-function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann; dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
-function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
+let dann = null, amEnde = false;
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie findet man Öl, und wie holt man es herauf?', antwort: 'Echos zeigen es, Druck und Pumpen heben es.', punkte: [['poren', 'Öl sitzt in winzigen Poren im Stein, nicht in einem See.'], ['echo', 'Echos aus der Tiefe zeigen, wo sich das Bohren lohnt.'], ['bohrer', 'Erst treibt der Druck das Öl hoch, dann hilft eine Pumpe.']], mehr: [['mehr', 'Mehr erfahren'], ['vorn', 'Von vorn']] };
+function abschluss() { amEnde = true; ton.gut(); const raus = f => { amEnde = false; dann = f; zu(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(null), fertig: heim, mehr: auswahl, vorn: () => raus(() => fliege(0)) }); platz(); }
+function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann || (amEnde ? abschluss : null); dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
+function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
 const BILD = { kopf: '<circle cx="24" cy="15" r="8"/><path d="M8 42q1-15 16-15t16 15"/>', blatt: '<path d="M12 6h18l8 8v28H12zM30 6v8h8M18 22h14M18 29h14M18 36h8"/>', turm: '<path d="M10 42V10h10v32M26 42V18h12v24M6 42h36M10 18h10M10 26h10M10 34h10M26 26h12M26 34h12"/>', wolke: '<path d="M14 36a8 8 0 0 1 0-16 11 11 0 0 1 21-2 9 9 0 0 1-1 18z"/>' };
 const THEMEN = [['raff', 'turm', 'Was wird aus dem Öl? Die Raffinerie'], ['klima', 'wolke', 'Und das Klima?'], ['namen', 'kopf', 'Wer hat es erfunden?'], ['belegt', 'blatt', 'Was ist belegt?']];
-function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Schließen'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ raff: () => { location.href = 'raffinerie.html'; }, klima, namen, belegt })[x.dataset.n](); }
+function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Zum Abschluss'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ raff: () => { location.href = 'raffinerie.html'; }, klima, namen, belegt })[x.dataset.n](); }
 function klima() { tafel('Und das Klima?', '<p>Erdöl und Erdgas entstanden aus winzigen Lebewesen im Meer. Sie sanken auf den Grund, wurden zugedeckt und tief unten erhitzt. Das dauerte Millionen Jahre.</p><p>Diese Lebewesen hatten Kohlenstoff gespeichert. Verbrennen wir Öl und Gas, kommt er als Kohlendioxid in die Luft zurück, viel schneller, als er gespeichert wurde. Das erwärmt die Erde.</p><p>Entweicht Erdgas unverbrannt, wirkt es sogar noch stärker. Darum müssen Bohrungen und Leitungen dicht sein.</p><p>Nicht alles wird verbrannt: Auch Kunststoff, Medikamente und Farben macht man aus Öl.</p>', 'Zur Auswahl', auswahl); }
 function namen() { tafel('Wer hat es erfunden?', liste([['1858', 'Konrad Hunäus', 'lässt bei Wietze in Niedersachsen bohren, wo Öl aus dem Boden sickert. Es gilt als die erste Bohrung in Deutschland, die Öl fand.'], ['1859', 'Edwin Drake', 'bohrt in Pennsylvania gezielt nach Öl und trifft es in rund 22 Metern Tiefe. Danach beginnt ein Ölrausch.'], ['1909', 'Howard Hughes senior', 'bekommt das Patent auf den Meißel mit Rollen. Damit kommt man erstmals gut durch harten Stein.'], ['1916', 'Ludger Mintrop', 'meldet in Deutschland das Verfahren an, mit künstlichen Erdbebenwellen in die Erde zu schauen.'], ['1925', 'Walter Trout', 'meldet die Pferdekopfpumpe zum Patent an.'], ['1947', 'Die Firma Stanolind', 'reißt in Kansas zum ersten Mal Gestein mit Flüssigkeit auf, um mehr Gas zu fördern.']]), 'Zur Auswahl', auswahl); }
 function belegt() { tafel('Was ist belegt?', `<ul><li>Suchen: In Europa nutzt man für die meisten Messungen Rüttelwagen, seltener kleine Sprengungen (Wikipedia). Im Bild laufen die Wellen vieltausendfach verlangsamt.</li><li>Falle: Gas über Öl über Salzwasser ist die übliche Ordnung. Die Kuppel ist nur eine von mehreren Formen. In Wirklichkeit ist das Echobild viel undeutlicher, und viele Bohrungen finden nichts.</li><li>Ausbeute: Mit eigenem Druck kommen in Deutschland im Schnitt 18 % heraus, mit Wasser insgesamt rund 32 %. Mehr als die Hälfte erreicht man hier selten, in der Nordsee teils über 70 %.</li><li>Pumpe: üblich sind 2,5 bis 12 Hübe in der Minute. Der Kolben sitzt in Wirklichkeit oft über tausend Meter tief, hier steht er direkt unter der Pumpe.</li><li>Springquell: Heute fängt ein Ventil den Druck ab, damit nichts herausspritzt. Der Strahl im Bild zeigt, wie es früher war.</li><li>Fracking: Im Schiefer ist es in Deutschland seit 2017 verboten, erlaubt wären höchstens vier Probebohrungen (Bundesregierung, März 2026).</li><li>Die Poren sind stark vergrößert: Sandkörner messen oft nur Zehntelmillimeter. Farben und Größen sind erfunden.</li></ul>`, 'Zur Auswahl', auswahl); }

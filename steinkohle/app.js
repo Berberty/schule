@@ -1,5 +1,6 @@
 // Ablauf: Zeche, Sumpfwald, Schachtfahrt, Streb, Grubengas, Bergsenkung. Gerüst aus dem Kernkraftwerk. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 import { trifft, warm, methan, ZIEL, GRENZE, EXPLOSIV } from './rechnung.js';
 import { Ton } from './ton.js';
 import { Werk } from './werk.js';
@@ -16,7 +17,7 @@ const STUFEN = [
   { wo: 'zeche', von: 1, zu: [1], wer: ['Förderseil mit Treibscheibe: Carl Friedrich Koepe, 1877'] },
   { wo: 'streb', zu: [0, 1, 2], dauer: [0, 9, 8], text: ['Das Flöz ist dünn und riesig breit. Stahlschilde halten die Decke, damit niemand verschüttet wird.', 'Eine Walze mit harten Zähnen fährt am Flöz entlang. Die Kohle fällt auf den Förderer und fährt davon.', 'Dann rücken die Schilde nach vorn. Hinter ihnen darf die Decke einbrechen, und die Walze fährt wieder los.'], knopf: ['Walze an', 'Und die Decke?', 'Was ist hier gefährlich?'] },
   { wo: 'lampe', zu: [0], wer: ['Lampe mit Drahtnetz: Humphry Davy, um 1815'] },
-  { wo: 'zeche', von: 3, zu: [4, 5], dauer: [7, 6], text: ['Unten fehlt die Kohle, also sackt oben das Land ab, im Ruhrgebiet bis zu 25 Meter. In der Senke sammelt sich Wasser.', 'Pumpen halten das Wasser zurück, vermutlich für immer. Dabei schloss die letzte deutsche Steinkohlenzeche schon 2018.'], knopf: ['Pumpen an', 'Mehr erfahren'] },
+  { wo: 'zeche', von: 3, zu: [4, 5], dauer: [7, 6], text: ['Unten fehlt die Kohle, also sackt oben das Land ab, im Ruhrgebiet bis zu 25 Meter. In der Senke sammelt sich Wasser.', 'Pumpen halten das Wasser zurück, vermutlich für immer. Dabei schloss die letzte deutsche Steinkohlenzeche schon 2018.'], knopf: ['Pumpen an', 'Zum Schluss'] },
 ], SCHACHT = 2, LAMPE = 4, HOECHSTE = STUFEN.length - 1, regler = () => stufe === SCHACHT || stufe === LAMPE;
 const st = () => STUFEN[stufe], letzte = n => STUFEN[n].zu.length - 1, da = () => S && S.uk >= st().zu[Z.ph] - 1e-6;
 const EIN = { '#schacht': [2, 0], '#streb': [3, 0], '#grubengas': [4, 0], '#senkung': [5, 0] };
@@ -29,14 +30,14 @@ function text() {
   return st().text[Z.ph];
 }
 function knoepfe() {                                                            // [gelb, blau]
-  if (regler()) return [fertig ? stufe === SCHACHT ? 'Zur Kohle' : 'Und oben auf der Erde?' : '']; const d = da(); let blau = ''; if (stufe === HOECHSTE && Z.ph === letzte(stufe)) blau = 'Von vorn'; else if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
+  if (regler()) return [fertig ? stufe === SCHACHT ? 'Zur Kohle' : 'Und oben auf der Erde?' : '']; const d = da(); let blau = ''; if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
   return [d ? st().knopf[Z.ph] : '', d ? blau : ''];
 }
 let stand = '';
 function zeige() {
   const e = $('eins'), n = $('noch'); let [t, nt = ''] = knoepfe(); if (!bereit) nt = ''; const neu = t || NB; if (e.textContent !== neu) seit = performance.now(); e.textContent = neu; e.style.visibility = t ? '' : 'hidden'; n.textContent = nt; n.hidden = !nt; for (const x of [e, n]) x.setAttribute('aria-disabled', !bereit);
   $('rs').hidden = !regler() || !bereit; $('werte').hidden = !regler() || !bereit;
-  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); platz();
+  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); weit($('unten'), (stufe + Z.ph / st().zu.length) / STUFEN.length); platz();
 }
 const setze = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; };
 function werte() {
@@ -66,21 +67,24 @@ function fliege(n) {
 function phase(p, neu) { Z.ph = p; if (neu) { ruhe = PAUSE; S.uk = st().zu[p - 1] ?? st().von ?? 0; } else { S.uk = st().zu[p]; ruhe = 0; } const b = blick(stufe, p); if (b !== S.ziel) S.fahr(b, 1.5); S.ziel = b; zeige(); }
 function los() {
   if (!bereit || !knoepfe()[0]) return; ton.start(); if (Z.ph < letzte(stufe)) { ton.ping([0, 110, 0, 130, 0, 160][stufe] || 300, .5, .08, 'triangle', 1.3); return phase(Z.ph + 1, true); }
-  if (stufe >= HOECHSTE) return auswahl(); fliege(stufe + 1);
+  if (stufe >= HOECHSTE) return abschluss(); fliege(stufe + 1);
 }
-function noch() { if (!bereit) return; ton.start(); if (stufe === HOECHSTE && Z.ph === letzte(stufe)) return fliege(0); phase(Z.ph, true); }
+function noch() { if (!bereit) return; ton.start(); phase(Z.ph, true); }
 function zurueck() {
   ton.start(); if (!$('karte').hidden) return zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(st().wo); S.fahr(blick(stufe, Z.ph), 0); bereit = true; }
   if (Z.ph) return phase(Z.ph - 1, false); fliege(stufe - 1);
 }
 
 // ---------- Tafeln ----------
-let dann = null;
-function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann; dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
-function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
+let dann = null, amEnde = false;
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie kommt der schwarze Stein herauf?', antwort: 'Abgeschnitten und den Schacht hinauf.', punkte: [['schichten', 'Kohle war einmal ein Sumpfwald, vor rund 300 Millionen Jahren.'], ['bohrer', 'Eine Walze schneidet sie ab, Stahlschilde halten die Decke.'], ['senke', 'Oben sackt das Land ab. Pumpen halten das Wasser zurück.']], mehr: [['mehr', 'Mehr erfahren'], ['vorn', 'Von vorn']] };
+function abschluss() { amEnde = true; ton.gut(); const raus = f => { amEnde = false; dann = f; zu(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(null), fertig: heim, mehr: auswahl, vorn: () => raus(() => fliege(0)) }); platz(); }
+function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann || (amEnde ? abschluss : null); dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
+function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
 const BILD = { kopf: '<circle cx="24" cy="15" r="8"/><path d="M8 42q1-15 16-15t16 15"/>', blatt: '<path d="M12 6h18l8 8v28H12zM30 6v8h8M18 22h14M18 29h14M18 36h8"/>', turm: '<path d="M10 42V10h10v32M26 42V18h12v24M6 42h36M10 18h10M10 26h10M10 34h10M26 26h12M26 34h12"/>', helm: '<path d="M8 30a16 16 0 0 1 32 0zM4 30h40M24 14v-4M20 36q4 6 8 0"/><circle cx="24" cy="22" r="4"/>' };
 const THEMEN = [['kraft', 'turm', 'Was macht man damit? Das Kohlekraftwerk'], ['leute', 'helm', 'Die Menschen unter Tage'], ['namen', 'kopf', 'Wer hat es erfunden?'], ['belegt', 'blatt', 'Was ist belegt?']];
-function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Schließen'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ kraft: () => { location.href = 'kohle-gas.html'; }, leute, namen, belegt })[x.dataset.n](); }
+function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Zum Abschluss'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ kraft: () => { location.href = 'kohle-gas.html'; }, leute, namen, belegt })[x.dataset.n](); }
 function leute() { tafel('Die Menschen unter Tage', '<p>Lange schlugen Bergleute die Kohle mit der Hacke heraus, im Dunkeln, in Hitze und Staub, oft im Liegen. In vielen Ländern mussten auch Kinder mitarbeiten.</p><p>Der feine Steinstaub zerstörte die Lungen. Viele Bergleute wurden davon krank und starben früh.</p><p>Am 10. März 1906 explodierte im französischen Courrières der Kohlenstaub. 1099 Menschen starben. Rettungsleute aus dem Ruhrgebiet fuhren freiwillig hin und halfen, obwohl beide Länder einander misstrauten.</p><p>Das Ruhrgebiet wuchs durch die Kohle. Viele Familien kamen dafür aus Polen, Italien oder der Türkei.</p>', 'Zur Auswahl', auswahl); }
 function namen() { tafel('Wer hat es erfunden?', liste([['1712', 'Thomas Newcomen', 'baut in England eine Dampfmaschine, die Wasser aus einem Bergwerk pumpt.'], ['um 1815', 'Humphry Davy', 'umgibt die Flamme mit einem feinen Drahtnetz. Auch William Clanny und George Stephenson bauen damals sichere Lampen.'], ['1877', 'Carl Friedrich Koepe', 'lässt sich ein Förderseil patentieren, das nur durch Reibung an einer Scheibe läuft. So hängt ein Korb am einen Ende, der zweite am anderen.']]), 'Zur Auswahl', auswahl); }
 function belegt() { tafel('Was ist belegt?', `<ul><li>Alter: Steinkohle entstand vor rund 250 bis 350 Millionen Jahren (Wikipedia).</li><li>Tiefe: In der letzten Zeche, Prosper-Haniel in Bottrop, lag eine Sohle in 1159 Metern. Der tiefste Punkt war 1253 Meter tief. Sie schloss am 21. Dezember 2018.</li><li>Wärme: gerechnet mit 10 °C oben und 3 Grad mehr je 100 Meter. Das ist ein üblicher Mittelwert, kein Messwert aus einer Zeche.</li><li>Streb: bis zu 450 Meter lang. Im Bild sind es nur sechs Schilde.</li><li>Gas: Methan explodiert bei rund 5 bis 14 % in der Luft. Erlaubt ist unter Tage höchstens 1 %. Der Zusammenhang am Regler ist vereinfacht: doppelt so viel Luft, halb so viel Gas. Heute misst man mit elektrischen Geräten, nicht mit der Flamme.</li><li>Senkung: bis zu 25 Meter im Ruhrgebiet. Im Bild ist sie stark übertrieben. Ohne Pumpen stünde dort fast ein Fünftel der Fläche unter Wasser. Dafür werden jedes Jahr rund 80 Millionen Kubikmeter Wasser gehoben.</li><li>Flöze sind im Schnitt durch die Erde viel zu dick gezeichnet. Farben sind erfunden.</li></ul>`, 'Zur Auswahl', auswahl); }
