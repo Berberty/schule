@@ -1,5 +1,6 @@
 // Ablauf: Berg, Tunnelbohrmaschine, Rollen, Treffpunkt, Durchschlag, tiefstes Loch, Erdball. Gerüst aus dem Kernkraftwerk. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 import { daneben, NAH, grad, TIEFST } from './rechnung.js';
 import { Ton } from './ton.js';
 import { Werk } from './werk.js';
@@ -18,7 +19,7 @@ const STUFEN = [
   { wo: 'messen', zu: [0, 1, 2, 3], dauer: [0, 7, 6, 6], blick: ['messen', 'messen', 'mtafel', 'mkreisel'], text: ['Draußen misst man die Eingänge mit Satelliten genau aus. Aber im Berg kommt ihr Signal nicht an.', 'Darum trägt man die Richtung mit Messgeräten Stück für Stück hinein, bis zu einer Tafel an der Maschine.', 'Sitzt der Punkt nicht in der Mitte, fährt die Maschine schief. Der Fahrer sieht das auf dem Bildschirm und lenkt nach.', 'Ein Kreisel prüft die Richtung. Er spürt, wie sich die Erde dreht, und zeigt auch tief im Berg genau nach Norden.'], knopf: ['In den Berg hinein', 'Und wenn sie schief fährt?', 'Stimmt die Richtung?', 'Durchschlag!'] },
   { wo: 'berg', von: 1, zu: [2], dauer: [9], text: ['Am Gotthard trafen sich die beiden Seiten 2010 auf 8 Zentimeter genau. Seit 2016 fahren dort Züge.'], knopf: ['Und nach unten?'] },
   { wo: 'tief', zu: [0] },
-  { wo: 'erde', zu: [0], text: ['Bis zur Mitte der Erde sind es 6371 Kilometer. Wäre sie ein Apfel, hätte das tiefste Loch nicht einmal die Schale durchstochen.'], knopf: ['Mehr erfahren'] },
+  { wo: 'erde', zu: [0], text: ['Bis zur Mitte der Erde sind es 6371 Kilometer. Wäre sie ein Apfel, hätte das tiefste Loch nicht einmal die Schale durchstochen.'], knopf: ['Zum Schluss'] },
 ], TREFF = 3, TIEF = 6, HOECHSTE = STUFEN.length - 1, regler = () => stufe === TREFF || stufe === TIEF;
 const st = () => STUFEN[stufe], letzte = n => STUFEN[n].zu.length - 1, da = () => S && S.uk >= st().zu[Z.ph] - 1e-6;
 const EIN = { '#maschine': [1, 0], '#treffen': [3, 0], '#messen': [4, 0], '#tiefste-bohrung': [6, 0] };
@@ -31,14 +32,14 @@ function text() {
   return st().text[Z.ph];
 }
 function knoepfe() {                                                            // [gelb, blau]
-  if (regler()) return [fertig ? stufe === TREFF ? 'Wie misst man das?' : 'Und bis zur Erdmitte?' : '']; const d = da(); let blau = ''; if (stufe === HOECHSTE && Z.ph === letzte(stufe)) blau = 'Von vorn'; else if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
+  if (regler()) return [fertig ? stufe === TREFF ? 'Wie misst man das?' : 'Und bis zur Erdmitte?' : '']; const d = da(); let blau = ''; if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
   return [d ? st().knopf[Z.ph] : '', d ? blau : ''];
 }
 let stand = '';
 function zeige() {
   const e = $('eins'), n = $('noch'); let [t, nt = ''] = knoepfe(); if (!bereit) nt = ''; const neu = t || NB; if (e.textContent !== neu) seit = performance.now(); e.textContent = neu; e.style.visibility = t ? '' : 'hidden'; n.textContent = nt; n.hidden = !nt; for (const x of [e, n]) x.setAttribute('aria-disabled', !bereit);
   $('rs').hidden = !regler() || !bereit; $('werte').hidden = !regler() || !bereit;
-  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); platz();
+  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); weit($('unten'), (stufe + Z.ph / st().zu.length) / STUFEN.length); platz();
 }
 const setze = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; };
 function werte() {
@@ -68,21 +69,24 @@ function fliege(n) {
 function phase(p, neu) { Z.ph = p; if (neu) { ruhe = PAUSE; S.uk = st().zu[p - 1] ?? st().von ?? 0; } else { S.uk = st().zu[p]; ruhe = 0; } const b = blick(stufe, p); if (b !== S.ziel) S.fahr(b, 1.5); S.ziel = b; zeige(); }
 function los() {
   if (!bereit || !knoepfe()[0]) return; ton.start(); if (Z.ph < letzte(stufe)) { ton.ping([0, 90, 120, 0, 520, 140, 0, 200][stufe] || 300, .5, .08, 'triangle', 1.3); return phase(Z.ph + 1, true); }
-  if (stufe >= HOECHSTE) return auswahl(); fliege(stufe + 1);
+  if (stufe >= HOECHSTE) return abschluss(); fliege(stufe + 1);
 }
-function noch() { if (!bereit) return; ton.start(); if (stufe === HOECHSTE && Z.ph === letzte(stufe)) return fliege(0); phase(Z.ph, true); }
+function noch() { if (!bereit) return; ton.start(); phase(Z.ph, true); }
 function zurueck() {
   ton.start(); if (!$('karte').hidden) return zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(st().wo); S.fahr(blick(stufe, Z.ph), 0); bereit = true; }
   if (Z.ph) return phase(Z.ph - 1, false); fliege(stufe - 1);
 }
 
 // ---------- Tafeln ----------
-let dann = null;
-function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann; dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
-function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
+let dann = null, amEnde = false;
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie bohrt man durch den Fels, und wie tief?', antwort: 'Man drückt ihn kaputt, Stück für Stück.', punkte: [['bohrer', 'Rollen pressen so stark auf den Stein, dass er reißt und abplatzt.'], ['ziel', 'Gemessen wird so genau, dass sich zwei Seiten im Berg treffen.'], ['erde', 'Das tiefste Loch hat gut 12 Kilometer, zur Erdmitte sind es 6371.']], mehr: [['mehr', 'Mehr erfahren'], ['vorn', 'Von vorn']] };
+function abschluss() { amEnde = true; ton.gut(); const raus = f => { amEnde = false; dann = f; zu(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(null), fertig: heim, mehr: auswahl, vorn: () => raus(() => fliege(0)) }); platz(); }
+function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann || (amEnde ? abschluss : null); dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
+function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
 const BILD = { kopf: '<circle cx="24" cy="15" r="8"/><path d="M8 42q1-15 16-15t16 15"/>', blatt: '<path d="M12 6h18l8 8v28H12zM30 6v8h8M18 22h14M18 29h14M18 36h8"/>', turm: '<path d="M10 42V10h10v32M26 42V18h12v24M6 42h36M10 18h10M10 26h10M10 34h10M26 26h12M26 34h12"/>', helm: '<path d="M8 30a16 16 0 0 1 32 0zM4 30h40M24 14v-4M20 36q4 6 8 0"/><circle cx="24" cy="22" r="4"/>' };
 const THEMEN = [['weich', 'turm', 'Und in weichem Boden?'], ['fund', 'helm', 'Was fand man in der Tiefe?'], ['namen', 'kopf', 'Wer hat es erfunden?'], ['belegt', 'blatt', 'Was ist belegt?']];
-function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Schließen'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ weich, fund, namen, belegt })[x.dataset.n](); }
+function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Zum Abschluss'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ weich, fund, namen, belegt })[x.dataset.n](); }
 function weich() { tafel('Und in weichem Boden?', '<p>Unter Städten und Flüssen liegt oft Sand, Ton und Wasser. Dort würde der Tunnel sofort einstürzen.</p><p>Darum steckt die Maschine in einem Stahlrohr, dem Schild. Vorn drückt sie mit Schlamm gegen den Boden, damit er nicht nachrutscht.</p><p>Hinten setzt sie Ringe aus Betonteilen ein. An ihnen stößt sie sich ab, um weiterzukommen. So entstehen die meisten U-Bahn-Tunnel, und oben merkt man fast nichts.</p>', 'Zur Auswahl', auswahl); }
 function fund() { tafel('Was fand man in der Tiefe?', '<p>Auf der Halbinsel Kola bohrte man ab 1970, mehr als zwanzig Jahre lang. Niemand suchte Öl, man wollte die Erdkruste verstehen.</p><p>In etwa sieben Kilometern Tiefe erwartete man eine Schicht aus Basalt. Sie war nicht da. Dafür fand man im Stein Risse mit salzigem Wasser und winzige Versteinerungen.</p><p>Auch in Windischeschenbach in der Oberpfalz gab es tief unten Wasser in Rissen. Geplant waren dort 300 Grad und bis zu zwölf Kilometer. Es wurde schneller heiß als gedacht, und nach 9101 Metern ging 1994 auch das Geld zu Ende.</p><p>Die Bohrungen zeigen: Was weit unten liegt, weiß man erst, wenn man nachsieht. Für alles Tiefere horcht man auf die Wellen von Erdbeben.</p>', 'Zur Auswahl', auswahl); }
 function namen() { tafel('Wer hat es erfunden?', liste([['1818', 'Marc Brunel und Thomas Cochrane', 'lassen sich in England den Schild patentieren, in dessen Schutz man graben kann. Ab 1825 baut Brunel damit den ersten Tunnel unter der Themse, sein Sohn Isambard hilft mit.'], ['1952', 'James Robbins', 'baut in den USA die erste moderne Tunnelbohrmaschine. Ab 1956 nimmt er nur noch Rollen.'], ['1970 bis 1992', 'Die Mannschaft auf Kola', 'bohrt das tiefste Loch der Welt. Viele Fachleute und Arbeiter waren beteiligt, kein Einzelner.']]), 'Zur Auswahl', auswahl); }

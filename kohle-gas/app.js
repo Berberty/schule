@@ -1,5 +1,6 @@
 // Ablauf: Kohle wird Strom, dann dasselbe mit Gas. Gerüst (Fahrten, Zurück, Schilder, Tafeln) aus dem Kernkraftwerk. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 import { nutz, anteilCO, GUT } from './rechnung.js';
 import { Ton } from './ton.js';
 import { Werk } from './werk.js';
@@ -22,7 +23,7 @@ const STUFEN = [
   { wo: 'gast', zu: [0, 1, 2], dauer: [0, 6, 6], blick: ['gast', 'brenn', 'gast'], text: ['Hier gibt es keinen Kessel. Vorn saugt die Maschine Luft an und presst sie dicht zusammen.', 'Gas verbrennt mitten in der dichten Luft. Das heiße Gas dehnt sich aus und drückt selbst auf die Schaufeln.', 'Der Verdichter vorn braucht viel Kraft, bis zu zwei Drittel. Nur der Rest treibt den Generator an.'], knopf: ['Gas anzünden', 'Wohin geht die Kraft?', 'Und das heiße Abgas?'], wer: ['Patent auf eine Gasturbine: John Barber, 1791', '', 'Erstes Kraftwerk damit: Neuenburg, Schweiz, 1939'] },
   { wo: 'gud', zu: [0, 1], dauer: [0, 7], text: ['Das Abgas ist noch rund 600 °C heiß. Das ist viel zu schade für den Schornstein!', 'Es kocht Wasser, und der Dampf treibt eine zweite Turbine. So gibt dasselbe Gas zweimal Strom.'], knopf: ['Die Wärme nutzen', 'Nachzählen'] },
   { wo: 'bilanz', zu: [0, 1], dauer: [0, 7], blick: ['drei', 'drei'], text: ['Wieder 100 Teile Wärme, dreimal. Welches Kraftwerk macht am meisten Strom daraus?', 'Zwei Turbinen hintereinander holen am meisten heraus: 61 von 100 Teilen werden Strom.'], knopf: ['Zählen', 'Und das CO₂?'] },
-  { wo: 'co2', von: -1, zu: [0], dauer: [3], text: ['So viel CO₂ kostet eine Kilowattstunde Strom. Bei Gas ist es weniger als die Hälfte, aber nicht wenig.'], knopf: ['Mehr erfahren'] },
+  { wo: 'co2', von: -1, zu: [0], dauer: [3], text: ['So viel CO₂ kostet eine Kilowattstunde Strom. Bei Gas ist es weniger als die Hälfte, aber nicht wenig.'], knopf: ['Zum Schluss'] },
 ], LUFT = 3, TURB = 4, HOECHSTE = STUFEN.length - 1;
 const st = () => STUFEN[stufe], letzte = n => STUFEN[n].zu.length - 1, da = () => S && S.uk >= st().zu[Z.ph] - 1e-6;
 const EIN = { '#turbine': [TURB, 0], '#gas': [8, 0], '#gas-und-dampf': [9, 0] };
@@ -35,7 +36,7 @@ function text() {
   return st().text[Z.ph];
 }
 function knoepfe() {                                                            // [gelb, blau]
-  if (stufe === LUFT) return [fertig ? 'Dem Dampf folgen' : '']; const d = da(); let blau = ''; if (stufe === TURB && Z.ph) blau = Z.echt ? 'Zeitlupe' : 'Echtes Tempo'; else if (stufe === HOECHSTE) blau = 'Von vorn'; else if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
+  if (stufe === LUFT) return [fertig ? 'Dem Dampf folgen' : '']; const d = da(); let blau = ''; if (stufe === TURB && Z.ph) blau = Z.echt ? 'Zeitlupe' : 'Echtes Tempo'; else if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
   return [d ? st().knopf[Z.ph] : '', d ? blau : ''];
 }
 let stand = '';
@@ -43,7 +44,7 @@ function zeige() {
   const e = $('eins'), n = $('noch'); let [t, nt = ''] = knoepfe(); if (!bereit) nt = ''; const neu = t || NB; if (e.textContent !== neu) seit = performance.now(); e.textContent = neu; e.style.visibility = t ? '' : 'hidden'; n.textContent = nt; n.hidden = !nt; for (const x of [e, n]) x.setAttribute('aria-disabled', !bereit);
   $('art').hidden = stufe !== TURB || !Z.ph || !bereit; for (const b of $('art').children) b.setAttribute('aria-pressed', (b.id === 'profi') === Z.profi);
   $('rs').hidden = $('werte').hidden = stufe !== LUFT || !bereit;
-  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); platz();
+  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); weit($('unten'), (stufe + Z.ph / st().zu.length) / STUFEN.length); platz();
 }
 const setze = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; };
 function werte() {
@@ -73,21 +74,24 @@ function fliege(n) {
 function phase(p, neu) { Z.ph = p; Z.echt = Z.profi = false; if (neu) { ruhe = PAUSE; S.uk = st().zu[p - 1] ?? st().von ?? 0; } else { S.uk = st().zu[p]; ruhe = 0; } const b = blick(stufe, p); if (b !== S.ziel) S.fahr(b, 1.5); S.ziel = b; zeige(); }
 function los() {
   if (!bereit || !knoepfe()[0]) return; ton.start(); if (Z.ph < letzte(stufe)) { ton.ping([0, 180, 220, 0, 300, 0, 520, 420, 240, 320, 420][stufe] || 300, .5, .08, 'triangle', 1.3); return phase(Z.ph + 1, true); }
-  if (stufe >= HOECHSTE) return auswahl(); fliege(stufe + 1);
+  if (stufe >= HOECHSTE) return abschluss(); fliege(stufe + 1);
 }
-function noch() { if (!bereit) return; ton.start(); if (stufe === HOECHSTE) return fliege(0); if (stufe === TURB) { Z.echt = !Z.echt; return zeige(); } phase(Z.ph, true); }
+function noch() { if (!bereit) return; ton.start(); if (stufe === TURB) { Z.echt = !Z.echt; return zeige(); } phase(Z.ph, true); }
 function zurueck() {
   ton.start(); if (!$('karte').hidden) return zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(st().wo); S.fahr(blick(stufe, Z.ph), 0); bereit = true; }
   if (Z.ph) return phase(Z.ph - 1, false); fliege(stufe - 1);
 }
 
 // ---------- Tafeln ----------
-let dann = null;
-function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann; dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
-function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
+let dann = null, amEnde = false;
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie wird aus Feuer Strom, und wie viel davon?', antwort: 'Die Hitze dreht eine Turbine.', punkte: [['flamme', 'Dampf oder heißes Gas treibt eine Turbine an.'], ['blitz', 'Ihr Magnet dreht sich an Spulen vorbei: Strom!'], ['anteil', 'Nur rund die Hälfte der Wärme wird Strom. CO₂ entsteht immer.']], mehr: [['mehr', 'Mehr erfahren'], ['vorn', 'Von vorn']] };
+function abschluss() { amEnde = true; ton.gut(); const raus = f => { amEnde = false; dann = f; zu(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(null), fertig: heim, mehr: auswahl, vorn: () => raus(() => fliege(0)) }); platz(); }
+function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann || (amEnde ? abschluss : null); dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
+function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
 const BILD = { kopf: '<circle cx="24" cy="15" r="8"/><path d="M8 42q1-15 16-15t16 15"/>', blatt: '<path d="M12 6h18l8 8v28H12zM30 6v8h8M18 22h14M18 29h14M18 36h8"/>', waage: '<path d="M24 8v32M14 40h20M8 14l32 4M8 14l-5 12h10zM40 18l-5 12h10z"/>', atom: '<circle cx="24" cy="24" r="4"/><ellipse cx="24" cy="24" rx="19" ry="8"/><ellipse cx="24" cy="24" rx="19" ry="8" transform="rotate(60 24 24)"/><ellipse cx="24" cy="24" rx="19" ry="8" transform="rotate(120 24 24)"/>' };
 const THEMEN = [['warum', 'waage', 'Warum macht Gas weniger CO₂?'], ['namen', 'kopf', 'Wer hat es erfunden?'], ['belegt', 'blatt', 'Was ist belegt?'], ['kern', 'atom', 'Dasselbe mit Uran: das Kernkraftwerk']];
-function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Schließen'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ warum, namen, belegt, kern: () => { location.href = 'kernkraftwerk.html'; } })[x.dataset.n](); }
+function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Zum Abschluss'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ warum, namen, belegt, kern: () => { location.href = 'kernkraftwerk.html'; } })[x.dataset.n](); }
 function warum() { tafel('Warum macht Gas weniger CO₂?', '<p>Kohle besteht fast nur aus Kohlenstoff. Verbrennt er, wird alles zu CO₂.</p><p>Erdgas ist vor allem Methan. An jedem Kohlenstoff hängen dort vier Wasserstoffe. Auch sie verbrennen und geben Wärme, aber daraus wird nur Wasser. Darum entsteht für dieselbe Wärme nur etwa 60 % des CO₂.</p><p>Dazu kommt die zweite Turbine: Sie holt aus derselben Wärme mehr Strom.</p><p><b>Aber:</b> Entweicht Erdgas unverbrannt aus Leitungen und Bohrlöchern, heizt es das Klima viel stärker auf als CO₂. In diesem Vergleich fehlt das.</p>', 'Zur Auswahl', auswahl); }
 function namen() { tafel('Wer hat es erfunden?', liste([['1791', 'John Barber', 'bekommt in England ein Patent auf eine Gasturbine. Es gab noch kein Metall, das die Hitze aushielt.'], ['1831', 'Michael Faraday', 'bewegt einen Magneten an einer Spule und erzeugt so Strom.'], ['1882', 'Thomas Edison', 'eröffnet in New York eines der ersten Kraftwerke der Welt. Es verbrennt Kohle, noch mit Kolbendampfmaschinen.'], ['1884', 'Charles Parsons', 'baut eine Dampfturbine mit vielen Rädern hintereinander.'], ['um 1906', 'Frederick Cottrell', 'holt mit Hochspannung Staub und Nebel aus Abgasen.'], ['1920er', 'Mark Benson', 'entwickelt einen Kessel, in dem das Wasser unter sehr hohem Druck einmal durchläuft.'], ['1939', 'Brown, Boveri & Cie', 'baut in Neuenburg in der Schweiz die erste Gasturbine, die in einem Kraftwerk Strom liefert. Aurel Stodola prüft sie: 17 von 100 Teilen werden Strom.']]), 'Zur Auswahl', auswahl); }
 function belegt() { tafel('Was ist belegt?', `<ul><li>Vorbild für die Zahlen zur Kohle ist Block 8 in Karlsruhe: 834 Megawatt, 46 % Wirkungsgrad, 600 °C, 275 bar (Wikipedia), 260 Tonnen Kohle je Stunde (Betreiber). Das Kraftwerk im Bild ist ein eigener, vereinfachter Entwurf.</li><li>Gas und Dampf: 61,5 % wurden 2016 in Düsseldorf gemessen, der Rekord liegt seit 2024 bei 64 %. Eine große Gasturbine allein schafft rund 40 %.</li><li>CO₂: selbst gerechnet aus den Werten des Umweltbundesamts für Steinkohle und Erdgas und den Wirkungsgraden 46 % und 61,5 %. Gezählt ist nur das Verbrennen, nicht Förderung und Transport.</li><li>Kohlenstaub: Körner von 0,07 Millimetern, verglichen mit einem Brocken von 2 Zentimetern. Die Oberfläche wächst dann auf das 290-Fache.</li><li>Luft im Feuer: einfache Rechnung. Fehlt Sauerstoff, entsteht Kohlenmonoxid, und das gibt nur gut ein Viertel der Wärme. Wie gut sich Staub und Luft mischen, haben wir angenommen.</li><li>Abgas: Echte Kraftwerke entfernen zusätzlich Stickoxide. Diese Anlage fehlt im Bild. Die Zahl der gelben Teilchen ist stark übertrieben, sonst sähe man kaum eines.</li><li>Gasturbine: Flamme bis etwa 1500 °C, Abgas je nach Maschine rund 600 bis 650 °C. „Bis zu zwei Drittel“ der Turbinenarbeit gehen in den Verdichter.</li><li>Größen, Farben und Abstände sind nicht maßstäblich. Alles läuft in Zeitlupe, nur „Echtes Tempo“ nicht.</li></ul>`, 'Zur Auswahl', auswahl); }

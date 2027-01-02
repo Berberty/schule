@@ -1,5 +1,6 @@
 // Ablauf: Benzin wird gespalten, die Stücke werden zu Ketten, die Ketten zu einer Flasche. Gerüst aus dem Kernkraftwerk. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 import { bruch, russ, GUT } from './rechnung.js';
 import { Ton } from './ton.js';
 import { Werk } from './werk.js';
@@ -16,7 +17,7 @@ const STUFEN = [
   { wo: 'poly', zu: [0, 1], dauer: [0, 9], text: ['Jedes Stück hat zwei Kohlenstoffe mit einer doppelten Bindung, hier gelb. Sie lässt sich öffnen.', 'Am Katalysator klappt eine Bindung auf und hält das nächste Stück fest. So wächst eine Kette mit Tausenden Gliedern.'], knopf: ['Aneinanderhängen', 'Was hält Ketten zusammen?'], wer: ['', 'Mit Katalysator bei wenig Druck: Karl Ziegler, 1953'] },
   { wo: 'knaeuel', zu: [0, 1], dauer: [0, 5], text: ['Glatte Ketten liegen dicht und haften fest: gut für Flaschen. Verzweigte liegen locker: gut für weiche Tüten.', 'In der Hitze gleiten die Ketten aneinander vorbei. Kalt haften sie wieder. Darum kann man den Kunststoff formen.'], knopf: ['Heiß machen', 'Eine Flasche formen'], wer: ['Dass es lange Ketten sind: Hermann Staudinger, 1920', ''] },
   { wo: 'form', zu: [0, 1, 2, 3], dauer: [0, 5, 7, 4], blick: ['form', 'form', 'blas', 'blas'], text: ['Der Kunststoff kommt als Kügelchen. Eine Schnecke schiebt sie durch ein heißes Rohr, und sie schmelzen.', 'Unten kommt ein weicher, heißer Schlauch heraus. Er ist innen hohl.', 'Die Form klemmt den Schlauch ein. Dann bläst Luft ihn auf wie einen Luftballon, bis er überall anliegt.', 'Die Form ist kalt, darum wird der Kunststoff sofort fest. So eine Flasche ist in Sekunden fertig.'], knopf: ['Durchschieben', 'Aufblasen', 'Form öffnen', 'Und wohin kommt sie danach?'], wer: ['', '', 'Aufblasen von Schläuchen: S. T. Armstrong, Patent 1851', ''] },
-  { wo: 'bilanz', zu: [0, 1], dauer: [0, 6], text: ['Das sind 100 Teile Plastikmüll aus der ganzen Welt, gesammelt von 1950 bis 2015. Wo sind sie jetzt?', 'Nur 9 wurden wieder zu Kunststoff. In der Natur kann fast nichts die langen Ketten zerlegen, darum bleiben sie liegen.'], knopf: ['Sortieren', 'Mehr erfahren'] },
+  { wo: 'bilanz', zu: [0, 1], dauer: [0, 6], text: ['Das sind 100 Teile Plastikmüll aus der ganzen Welt, gesammelt von 1950 bis 2015. Wo sind sie jetzt?', 'Nur 9 wurden wieder zu Kunststoff. In der Natur kann fast nichts die langen Ketten zerlegen, darum bleiben sie liegen.'], knopf: ['Sortieren', 'Zum Schluss'] },
 ], HITZE = 1, HOECHSTE = STUFEN.length - 1, regler = () => stufe === HITZE;
 const st = () => STUFEN[stufe], letzte = n => STUFEN[n].zu.length - 1, da = () => S && S.uk >= st().zu[Z.ph] - 1e-6;
 const EIN = { '#kette': [2, 0], '#flasche': [4, 0] };
@@ -28,14 +29,14 @@ function text() {
   return st().text[Z.ph];
 }
 function knoepfe() {                                                            // [gelb, blau]
-  if (regler()) return [fertig ? 'Die Stücke ansehen' : '']; const d = da(); let blau = ''; if (stufe === HOECHSTE && Z.ph === letzte(stufe)) blau = 'Von vorn'; else if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
+  if (regler()) return [fertig ? 'Die Stücke ansehen' : '']; const d = da(); let blau = ''; if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
   return [d ? st().knopf[Z.ph] : '', d ? blau : ''];
 }
 let stand = '';
 function zeige() {
   const e = $('eins'), n = $('noch'); let [t, nt = ''] = knoepfe(); if (!bereit) nt = ''; const neu = t || NB; if (e.textContent !== neu) seit = performance.now(); e.textContent = neu; e.style.visibility = t ? '' : 'hidden'; n.textContent = nt; n.hidden = !nt; for (const x of [e, n]) x.setAttribute('aria-disabled', !bereit);
   $('rs').hidden = !regler() || !bereit; $('werte').hidden = !regler() || !bereit;
-  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); platz();
+  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); weit($('unten'), (stufe + Z.ph / st().zu.length) / STUFEN.length); platz();
 }
 const setze = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; };
 function werte() {
@@ -65,21 +66,24 @@ function fliege(n) {
 function phase(p, neu) { Z.ph = p; if (neu) { ruhe = PAUSE; S.uk = st().zu[p - 1] ?? st().von ?? 0; } else { S.uk = st().zu[p]; ruhe = 0; } const b = blick(stufe, p); if (b !== S.ziel) S.fahr(b, 1.5); S.ziel = b; zeige(); }
 function los() {
   if (!bereit || !knoepfe()[0]) return; ton.start(); if (Z.ph < letzte(stufe)) { ton.ping([0, 0, 420, 300, 200, 360][stufe] || 300, .5, .08, 'triangle', 1.3); return phase(Z.ph + 1, true); }
-  if (stufe >= HOECHSTE) return auswahl(); fliege(stufe + 1);
+  if (stufe >= HOECHSTE) return abschluss(); fliege(stufe + 1);
 }
-function noch() { if (!bereit) return; ton.start(); if (stufe === HOECHSTE && Z.ph === letzte(stufe)) return fliege(0); phase(Z.ph, true); }
+function noch() { if (!bereit) return; ton.start(); phase(Z.ph, true); }
 function zurueck() {
   ton.start(); if (!$('karte').hidden) return zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(st().wo); S.fahr(blick(stufe, Z.ph), 0); bereit = true; }
   if (Z.ph) return phase(Z.ph - 1, false); fliege(stufe - 1);
 }
 
 // ---------- Tafeln ----------
-let dann = null;
-function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann; dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
-function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
+let dann = null, amEnde = false;
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie wird aus Benzin eine Flasche?', antwort: 'Aus kurzen Stücken werden sehr lange Ketten.', punkte: [['brechen', 'Große Hitze zerbricht das Benzin in kleine Stücke.'], ['kette', 'Die Stücke hängen sich zu Ketten mit Tausenden Gliedern aneinander.'], ['flasche', 'Heiß kann man sie formen, kalt werden sie fest.']], mehr: [['mehr', 'Mehr erfahren'], ['vorn', 'Von vorn']] };
+function abschluss() { amEnde = true; ton.gut(); const raus = f => { amEnde = false; dann = f; zu(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(null), fertig: heim, mehr: auswahl, vorn: () => raus(() => fliege(0)) }); platz(); }
+function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann || (amEnde ? abschluss : null); dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
+function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
 const BILD = { kopf: '<circle cx="24" cy="15" r="8"/><path d="M8 42q1-15 16-15t16 15"/>', blatt: '<path d="M12 6h18l8 8v28H12zM30 6v8h8M18 22h14M18 29h14M18 36h8"/>', waage: '<path d="M24 8v32M14 40h20M8 14l32 4M8 14l-5 12h10zM40 18l-5 12h10z"/>', turm: '<path d="M16 42V12q0-6 6-6t6 6v30M10 42h30M16 20h12M16 30h12M28 16h8v26"/>', flasche: '<path d="M20 6h8v7q7 4 7 11v18H13V24q0-7 7-11zM13 28h22"/>' };
 const THEMEN = [['raff', 'turm', 'Woher kommt das Benzin? Zur Raffinerie'], ['sorten', 'flasche', 'Welche Kunststoffe gibt es?'], ['namen', 'kopf', 'Wer hat es erfunden?'], ['belegt', 'blatt', 'Was ist belegt?']];
-function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Schließen'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ raff: () => { location.href = 'raffinerie.html'; }, sorten, namen, belegt })[x.dataset.n](); }
+function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Zum Abschluss'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ raff: () => { location.href = 'raffinerie.html'; }, sorten, namen, belegt })[x.dataset.n](); }
 function sorten() { tafel('Welche Kunststoffe gibt es?', '<p><b>Polyethylen (PE):</b> Tüten, Flaschen für Spülmittel, Kanister. Davon handelt diese Seite.</p><p><b>Polypropylen (PP):</b> Becher, Brotdosen, Flaschendeckel. An der Kette hängt regelmäßig ein kleiner Seitenarm.</p><p><b>PET:</b> Flaschen für Wasser und Limonade, auch Fleecepullover. Diese Kette enthält zusätzlich Sauerstoff.</p><p><b>PVC:</b> Rohre und Fensterrahmen. An der Kette sitzt Chlor.</p><p>Alle diese Kunststoffe werden in der Hitze weich. Andere, zum Beispiel Bakelit, sind zu einem festen Netz verbunden. Sie schmelzen nie wieder und verkohlen, wenn es zu heiß wird.</p>', 'Zur Auswahl', auswahl); }
 function namen() { tafel('Wer hat es erfunden?', liste([['1898', 'Hans von Pechmann', 'findet Polyethylen zufällig im Labor. Niemand weiß etwas damit anzufangen.'], ['1907', 'Leo Baekeland', 'entwickelt Bakelit, einen harten Kunststoff, der nicht mehr schmilzt.'], ['1920', 'Hermann Staudinger', 'erkennt, dass solche Stoffe aus sehr langen Ketten bestehen. Viele glauben ihm lange nicht. 1953 bekommt er den Nobelpreis.'], ['1933', 'Eric Fawcett und Reginald Gibson', 'erzeugen in England Polyethylen unter riesigem Druck.'], ['1951', 'J. Paul Hogan und Robert Banks', 'finden in den USA einen Katalysator mit Chrom.'], ['1953', 'Karl Ziegler', 'findet in Deutschland einen Katalysator, mit dem wenig Druck genügt. Giulio Natta entwickelt ihn in Italien weiter.'], ['1949', 'Gebrüder Hagen', 'bauen in Bonn eine Maschine, die Hohlkörper aus einem Kunststoffschlauch bläst.']].sort((a, b) => a[0] - b[0])), 'Zur Auswahl', auswahl); }
 function belegt() { tafel('Was ist belegt?', `<ul><li>Spalten: Im Werk wird Benzin mit Wasserdampf für weniger als eine Sekunde auf 800 bis 900 °C erhitzt (Wikipedia). Wie schnell die Ketten bei anderer Hitze brechen, haben wir angenommen. Den Wasserdampf zeigen wir nicht.</li><li>Gezeigt ist Oktan. Es zerfällt hier glatt in vier Ethen und einen Wasserstoff. In Wirklichkeit entsteht ein Gemisch, und Ethen ist nur ein Teil davon.</li><li>Kette: Ethen wird am Katalysator eingebaut. Im Bild sind es 9 Stücke, in echten Ketten Tausende. Farben und Größen der Atome sind erfunden.</li><li>Glatte Ketten: Dichte 0,94 bis 0,97, sie schmelzen bei 130 bis 140 °C. Verzweigte: 0,915 bis 0,935 Gramm je Kubikzentimeter, schon ab etwa 85 °C weich. Auch glatte Ketten sind in Wirklichkeit nicht überall so ordentlich.</li><li>Flasche: Das Verfahren heißt Extrusionsblasformen. Getränkeflaschen aus PET werden etwas anders geblasen.</li><li>Müll: Von 6,3 Milliarden Tonnen Abfall bis 2015 wurden 9 % wieder zu Kunststoff, 12 % verbrannt, 79 % landeten auf Deponien oder in der Umwelt. Das sind Zahlen für die ganze Welt. In Deutschland wurden 2023 rund 38 % wieder zu Kunststoff, 61 % wurden verbrannt und lieferten dabei Wärme oder Strom (Umweltbundesamt).</li><li>Alles läuft in Zeitlupe und ist nicht maßstäblich.</li></ul>`, 'Zur Auswahl', auswahl); }

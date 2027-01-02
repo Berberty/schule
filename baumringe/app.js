@@ -1,5 +1,6 @@
 // Ablauf: Baumscheibe, Balken einpassen, Kette, C14, Überblick der Uhren. Gerüst aus dem Kernkraftwerk. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 import { gleich, WAHR, VON, LAENGE, UHREN, taugt, DOSIS, UNGENAU, jahre } from './rechnung.js';
 import { Ton } from './ton.js';
 import { Werk } from './werk.js';
@@ -33,14 +34,14 @@ function text() {
   return st().text[Z.ph];
 }
 function knoepfe() {                                                            // [gelb, blau]
-  if (stufe === PASS) return [fertig ? 'Wie weit reicht das zurück?' : 'Hier passt es']; if (stufe === LEU) return [fertig ? 'Welche Uhr passt wozu?' : 'Gleich hell']; if (stufe === UHR) return ['Mehr erfahren', 'Von vorn']; const d = da(); let blau = ''; if (stufe === HOECHSTE && Z.ph === letzte(stufe)) blau = 'Von vorn'; else if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
+  if (stufe === PASS) return [fertig ? 'Wie weit reicht das zurück?' : 'Hier passt es']; if (stufe === LEU) return [fertig ? 'Welche Uhr passt wozu?' : 'Gleich hell']; if (stufe === UHR) return ['Zum Schluss']; const d = da(); let blau = ''; if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
   return [d ? st().knopf[Z.ph] : '', d ? blau : ''];
 }
 let stand = '';
 function zeige() {
   const e = $('eins'), n = $('noch'); let [t, nt = ''] = knoepfe(); if (!bereit) nt = ''; const neu = t || NB; if (e.textContent !== neu) seit = performance.now(); e.textContent = neu; e.style.visibility = t ? '' : 'hidden'; n.textContent = nt; n.hidden = !nt; for (const x of [e, n]) x.setAttribute('aria-disabled', !bereit);
   $('rs').hidden = !regler() || !bereit; $('werte').hidden = !regler() || !bereit;
-  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); platz();
+  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); weit($('unten'), (stufe + Z.ph / st().zu.length) / STUFEN.length); platz();
 }
 const setze = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; };
 function werte() {
@@ -70,21 +71,24 @@ function fliege(n) {
 function phase(p, neu) { Z.ph = p; if (neu) { ruhe = PAUSE; S.uk = st().zu[p - 1] ?? st().von ?? 0; } else { S.uk = st().zu[p]; ruhe = 0; } const b = blick(stufe, p); if (b !== S.ziel) S.fahr(b, 1.5); S.ziel = b; zeige(); }
 function los() {
   if (!bereit || !knoepfe()[0]) return; ton.start(); if (stufe === PASS && !fertig) { if (Z.e === WAHR) { fertig = Z.fest = true; ton.gut(); } else { Z.falsch = pro(); ton.ping(180, .4, .08, 'triangle', .7); } return zeige(); } if (stufe === LEU && !fertig) { if (abs(Z.g - DOSIS) <= UNGENAU) { fertig = Z.fest = true; ton.gut(); } else { Z.falsch = Z.g - DOSIS; ton.ping(180, .4, .08, 'triangle', .7); } return zeige(); } if (Z.ph < letzte(stufe)) { ton.ping([0, 300, 0, 260, 420, 220, 0, 0][stufe] || 300, .5, .08, 'triangle', 1.3); return phase(Z.ph + 1, true); }
-  if (stufe >= HOECHSTE) return auswahl(); fliege(stufe + 1);
+  if (stufe >= HOECHSTE) return abschluss(); fliege(stufe + 1);
 }
-function noch() { if (!bereit) return; ton.start(); if (stufe === HOECHSTE && Z.ph === letzte(stufe)) return fliege(0); phase(Z.ph, true); }
+function noch() { if (!bereit) return; ton.start(); phase(Z.ph, true); }
 function zurueck() {
   ton.start(); if (!$('karte').hidden) return zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(st().wo); S.fahr(blick(stufe, Z.ph), 0); bereit = true; }
   if (Z.ph) return phase(Z.ph - 1, false); fliege(stufe - 1);
 }
 
 // ---------- Tafeln ----------
-let dann = null;
-function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann; dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
-function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
+let dann = null, amEnde = false;
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Woher weiß man, wie alt etwas ist?', antwort: 'Die Natur hat eigene Uhren.', punkte: [['baum', 'Holz: Jedes Jahr wächst ein Ring, mal breit, mal schmal.'], ['uhr', 'Was gelebt hat: Nach 5730 Jahren ist noch die Hälfte C14 da.'], ['sand', 'Sand: Im Dunkeln füllen sich langsam Fallen für Elektronen.']], mehr: [['mehr', 'Mehr erfahren'], ['vorn', 'Von vorn']] };
+function abschluss() { amEnde = true; ton.gut(); const raus = f => { amEnde = false; dann = f; zu(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(null), fertig: heim, mehr: auswahl, vorn: () => raus(() => fliege(0)) }); platz(); }
+function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann || (amEnde ? abschluss : null); dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
+function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
 const BILD = { kopf: '<circle cx="24" cy="15" r="8"/><path d="M8 42q1-15 16-15t16 15"/>', blatt: '<path d="M12 6h18l8 8v28H12zM30 6v8h8M18 22h14M18 29h14M18 36h8"/>', turm: '<circle cx="24" cy="24" r="17"/><path d="M24 13v11l8 5"/>', helm: '<circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7q-12 17 0 34q12-17 0-34"/>' };
 const THEMEN = [['erde', 'helm', 'Wie alt ist die Erde?'], ['andere', 'turm', 'Noch mehr Uhren'], ['namen', 'kopf', 'Wer hat es erfunden?'], ['belegt', 'blatt', 'Was ist belegt?']];
-function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Schließen'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ erde: () => { location.href = 'alter-der-erde.html'; }, andere, namen, belegt })[x.dataset.n](); }
+function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Zum Abschluss'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ erde: () => { location.href = 'alter-der-erde.html'; }, andere, namen, belegt })[x.dataset.n](); }
 function andere() { tafel('Noch mehr Uhren', '<h3>Eis und Seeschlamm</h3><p>In Grönland legt sich jedes Jahr eine neue Eisschicht auf die alte. Auf dem Grund mancher Seen wechseln helle und dunkle Schichten wie bei Baumringen. Im japanischen Suigetsu-See reicht das über 50 000 Jahre zurück.</p><h3>Leuchtuhr für Scherben</h3><p>Nicht nur Licht, auch Hitze leert die Fallen. Bei einem Tonkrug beginnt die Uhr deshalb mit dem letzten Brennen. Im Labor erwärmt man eine kleine Probe, bis sie leuchtet. So erkennt man auch, ob ein angeblich alter Krug neu ist.</p><h3>Die Lage im Boden</h3><p>Was tiefer liegt, ist meistens älter. Findet man in zwei Gräben dieselbe Art von Muschel oder Scherbe, sind die Schichten etwa gleich alt. Jahreszahlen bekommt man so nicht, nur die Reihenfolge.</p>', 'Zur Auswahl', auswahl); }
 function namen() { tafel('Wer hat es erfunden?', liste([['1907', 'Bertram Boltwood', 'bestimmt als einer der Ersten das Alter von Steinen aus Uran und Blei.'], ['1929', 'Andrew Douglass', 'eigentlich Astronom. Er legt Holz aus alten Siedlungen in den USA aneinander und kann erstmals ihr Alter auf das Jahr genau nennen.'], ['1946', 'Willard Libby', 'entwickelt in den USA die C14-Methode. 1960 bekommt er dafür den Nobelpreis.'], ['1953', 'Farrington Daniels und sein Team', 'schlagen vor, mit dem Leuchten erhitzter Steine ihr Alter zu bestimmen. Martin Aitken entwickelt das in Oxford für Tonscherben weiter.'], ['1985', 'David Huntley', 'zeigt mit zwei Kollegen in Kanada, dass man Sand auch mit Licht statt mit Hitze messen kann.'], ['1993', 'Bernd Becker', 'veröffentlicht nach rund 20 Jahren Arbeit in Hohenheim eine Kette aus Eichen und Kiefern über 11 000 Jahre. Andere führen sie weiter.']]), 'Zur Auswahl', auswahl); }
 function belegt() { tafel('Was ist belegt?', `<ul><li>Die Kette aus Hohenheim reicht nach Angabe von Wikipedia lückenlos bis 10 480 vor Christus. Im Bild stehen zehn Hölzer für sehr viele.</li><li>Das Rätsel: Die Ringbreiten sind erfunden, das Verfahren ist echt. Die Prozentzahl sagt, in wie vielen Jahren beide Ringe zugleich breiter oder zugleich schmaler werden. Zufällig sind es rund 50. Ein Ergebnis gilt erst, wenn genug Ringe da sind, möglichst 80, und Fachleute das Muster auch mit dem Auge prüfen. Unser Balken hat nur 45.</li><li>Fehlt die Rinde, fehlen vielleicht auch Ringe. Dann weiß man nur, wann der Baum frühestens gefällt wurde.</li><li>C14: Halbwertszeit 5730 Jahre, mit einer Unsicherheit von rund 40. Brauchbar von etwa 300 bis 60 000 Jahren. Auf eine Billion gewöhnliche Kohlenstoffatome kommt nur eines dieser Sorte.</li><li>10 000 C14-Jahre entsprechen rund 11 500 echten Jahren, gerundet.</li><li>Leuchtuhr: Unser Fund ist erfunden. 3 Gray in 1000 Jahren sind ein üblicher Wert, möglich sind etwa 0,5 bis 5. Im Labor misst man ihn für jeden Fundort einzeln. Das Ergebnis ist oft nur auf rund 10 Prozent genau. Das echte Leuchten ist sehr schwach, man braucht dafür empfindliche Messgeräte. Die Fallen sind in Wirklichkeit winzige Fehler im Kristall und viel zahlreicher.</li><li>Osebergschiff: Holz von 820, Grab von 834. Ötzi: gestorben zwischen etwa 3370 und 3100 vor Christus. Chauvet: um 30 000 Jahre oder älter, über das genaue Alter streitet man. Werkzeug aus Djebel Irhoud: 315 000 Jahre, auf 34 000 genau. Lucy: 3,2 Millionen.</li><li>Die Grenzen der Uhren im letzten Bild sind ungefähr. Von Teilstrich zu Teilstrich wird die Zeit zehnmal so lang.</li></ul>`, 'Zur Auswahl', auswahl); }

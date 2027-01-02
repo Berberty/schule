@@ -1,5 +1,6 @@
 // Ablauf: Wasser fällt und macht Strom, wird wieder hochgepumpt und speichert so Strom. Gerüst (Fahrten, Zurück, Schilder, Tafeln) aus dem Kernkraftwerk. Nichts schaltet von selbst weiter, nichts wird gespeichert.
 import { wer, namen as liste } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 import { kW, kocher, fehler, hertz, BAND } from './rechnung.js';
 import { Ton } from './ton.js';
 import { Werk } from './werk.js';
@@ -19,7 +20,7 @@ const STUFEN = [
   { wo: 'berg', zu: [0], lage: 'mittag' },
   { wo: 'rad', zu: [1], von: 0, dauer: [4], blick: ['gener'], pumpe: true, text: ['Jetzt läuft alles rückwärts. Strom dreht den Generator als Motor, und das Rad drückt das Wasser den Berg hinauf.'], knopf: ['Es wird Abend'], wer: ['Große Anlagen zum Hochpumpen: Arthur Koepchen, 1930'] },
   { wo: 'berg', zu: [0], lage: 'abend' },
-  { wo: 'bilanz', zu: [0, 1, 2], dauer: [0, 6, 6], text: ['Bekommt man allen Strom zurück? Hier sind 100 Teile Strom. Pumpe damit Wasser hinauf!', 'Reibung im Wasser und in der Pumpe kostet etwas. Der Rest wartet als Wasser im oberen See, so lange du willst.', 'Rund 80 Teile kommen zurück. Das Kraftwerk macht also keinen Strom dazu. Es hebt ihn nur auf.'], knopf: ['Hochpumpen', 'Zurückholen', 'Mehr erfahren'] },
+  { wo: 'bilanz', zu: [0, 1, 2], dauer: [0, 6, 6], text: ['Bekommt man allen Strom zurück? Hier sind 100 Teile Strom. Pumpe damit Wasser hinauf!', 'Reibung im Wasser und in der Pumpe kostet etwas. Der Rest wartet als Wasser im oberen See, so lange du willst.', 'Rund 80 Teile kommen zurück. Das Kraftwerk macht also keinen Strom dazu. Es hebt ihn nur auf.'], knopf: ['Hochpumpen', 'Zurückholen', 'Zum Schluss'] },
 ], HOEHE = 2, HOECHSTE = STUFEN.length - 1, lage = () => STUFEN[stufe].lage, regler = () => stufe === HOEHE || !!lage();
 const st = () => STUFEN[stufe], letzte = n => STUFEN[n].zu.length - 1, da = () => S && S.uk >= st().zu[Z.ph] - 1e-6;
 const EIN = { '#turbine': [3, 0], '#fluss': [4, 0], '#speicher': [5, 0] };
@@ -32,14 +33,14 @@ function text() {
   return st().text[Z.ph];
 }
 function knoepfe() {                                                            // [gelb, blau]
-  if (regler()) return [fertig ? stufe === HOEHE ? 'In die Turbine schauen' : lage() === 'mittag' ? 'Wie kommt das Wasser hinauf?' : 'Kommt aller Strom zurück?' : '']; const d = da(); let blau = ''; if (stufe === HOECHSTE && Z.ph === letzte(stufe)) blau = 'Von vorn'; else if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
+  if (regler()) return [fertig ? stufe === HOEHE ? 'In die Turbine schauen' : lage() === 'mittag' ? 'Wie kommt das Wasser hinauf?' : 'Kommt aller Strom zurück?' : '']; const d = da(); let blau = ''; if (Z.ph && (st().dauer?.[Z.ph] || 0) >= 4) blau = 'Nochmal';
   return [d ? st().knopf[Z.ph] : '', d ? blau : ''];
 }
 let stand = '';
 function zeige() {
   const e = $('eins'), n = $('noch'); let [t, nt = ''] = knoepfe(); if (!bereit) nt = ''; const neu = t || NB; if (e.textContent !== neu) seit = performance.now(); e.textContent = neu; e.style.visibility = t ? '' : 'hidden'; n.textContent = nt; n.hidden = !nt; for (const x of [e, n]) x.setAttribute('aria-disabled', !bereit);
   $('rs').hidden = stufe !== HOEHE || !bereit; $('rn').hidden = !lage() || !bereit; $('werte').hidden = !regler() || !bereit;
-  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); platz();
+  document.body.classList.toggle('idle', stufe === 0); $('zurueck').hidden = stufe === 0; if (bereit) { satz(text()); wer(st().wer?.[Z.ph] || ''); } werte(); weit($('unten'), (stufe + Z.ph / st().zu.length) / STUFEN.length); platz();
 }
 const setze = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t; };
 function werte() {
@@ -70,21 +71,24 @@ function fliege(n) {
 function phase(p, neu) { Z.ph = p; if (neu) { ruhe = PAUSE; S.uk = st().zu[p - 1] ?? st().von ?? 0; } else { S.uk = st().zu[p]; ruhe = 0; } const b = blick(stufe, p); if (b !== S.ziel) S.fahr(b, 1.5); S.ziel = b; zeige(); }
 function los() {
   if (!bereit || !knoepfe()[0]) return; ton.start(); if (Z.ph < letzte(stufe)) { ton.ping([0, 0, 0, 240, 300, 0, 200, 0, 420][stufe] || 300, .5, .08, 'triangle', 1.3); return phase(Z.ph + 1, true); }
-  if (stufe >= HOECHSTE) return auswahl(); fliege(stufe + 1);
+  if (stufe >= HOECHSTE) return abschluss(); fliege(stufe + 1);
 }
-function noch() { if (!bereit) return; ton.start(); if (stufe === HOECHSTE && Z.ph === letzte(stufe)) return fliege(0); phase(Z.ph, true); }
+function noch() { if (!bereit) return; ton.start(); phase(Z.ph, true); }
 function zurueck() {
   ton.start(); if (!$('karte').hidden) return zu(); if (!stufe) return; if (!bereit) { plan = []; blende = null; blendeZeigen(); S.setzeStufe(st().wo); S.fahr(blick(stufe, Z.ph), 0); bereit = true; }
   if (Z.ph) return phase(Z.ph - 1, false); fliege(stufe - 1);
 }
 
 // ---------- Tafeln ----------
-let dann = null;
-function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann; dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
-function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
+let dann = null, amEnde = false;
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Wie macht ein See Strom und hebt ihn auf?', antwort: 'Mit Wasser, das oben auf dem Berg wartet.', punkte: [['rad', 'Stürzt es herunter, treibt es Turbine und Generator an.'], ['hinauf', 'Ist Strom übrig, pumpt man das Wasser wieder hinauf.'], ['anteil', 'Von 100 Teilen Strom kommen so rund 80 zurück.']], mehr: [['mehr', 'Mehr erfahren'], ['vorn', 'Von vorn']] };
+function abschluss() { amEnde = true; ton.gut(); const raus = f => { amEnde = false; dann = f; zu(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(null), fertig: heim, mehr: auswahl, vorn: () => raus(() => fliege(0)) }); platz(); }
+function zu() { $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); zeige(); const f = dann || (amEnde ? abschluss : null); dann = null; if (f) f(); else $('eins').focus({ preventScroll: true }); }
+function tafel(titel, html, knopf, weiter) { const k = $('karte'); k.classList.remove('ende'); k.innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2>${titel}</h2>${html}<div class="reihe"><button class="gold">${knopf}</button></div>`; k.hidden = false; k.scrollTop = 0; k.setAttribute('aria-label', titel); document.body.classList.add('tafelauf'); k.focus({ preventScroll: true }); k.querySelector('.zu').onclick = zu; k.querySelector('.gold').onclick = () => { dann = weiter || null; zu(); }; platz(); }
 const BILD = { kopf: '<circle cx="24" cy="15" r="8"/><path d="M8 42q1-15 16-15t16 15"/>', blatt: '<path d="M12 6h18l8 8v28H12zM30 6v8h8M18 22h14M18 29h14M18 36h8"/>', waage: '<path d="M24 8v32M14 40h20M8 14l32 4M8 14l-5 12h10zM40 18l-5 12h10z"/>', baum: '<path d="M24 44V26M24 6q-14 2-14 13t14 9q14 2 14-9T24 6zM24 34l8-7"/>' };
 const THEMEN = [['gross', 'waage', 'Wie viel passt hinein?'], ['natur', 'baum', 'Gut oder schlecht für die Natur?'], ['namen', 'kopf', 'Wer hat es erfunden?'], ['belegt', 'blatt', 'Was ist belegt?']];
-function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Schließen'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ gross, natur, namen, belegt })[x.dataset.n](); }
+function auswahl() { tafel('Mehr erfahren', `<div class="bilder themen">${THEMEN.map(([n, b, t]) => `<button data-n="${n}"><svg viewBox="0 0 48 48" aria-hidden="true">${BILD[b]}</svg><span>${t}</span></button>`).join('')}</div>`, 'Zum Abschluss'); for (const x of $('karte').querySelectorAll('.themen button')) x.onclick = () => ({ gross, natur, namen, belegt })[x.dataset.n](); }
 function gross() { tafel('Wie viel passt hinein?', '<p>Das größte Pumpspeicherwerk in Deutschland steht in Goldisthal in Thüringen. Sein oberer See fasst 12 Millionen Kubikmeter Wasser.</p><p>Das reicht, um rund 8 Stunden lang ungefähr so viel Strom zu liefern wie ein Kernkraftwerk. In Akkus wäre das die Ladung von etwa 140 000 Elektroautos.</p><p>Ein Kubikmeter Wasser, also eine Tonne, gibt aus 300 Metern Höhe trotzdem nur etwa drei Viertel einer Kilowattstunde. Darum müssen die Seen so groß sein.</p><p>Alle Pumpspeicher in Deutschland zusammen fassen rund 37 Gigawattstunden. An einem einzigen Tag verbraucht Deutschland mehr als 30-mal so viel.</p>', 'Zur Auswahl', auswahl); }
 function natur() { tafel('Gut oder schlecht für die Natur?', '<p><b>Gut:</b> Im Betrieb verbrennt nichts, also entsteht dabei auch kein CO₂. Speicher helfen, Strom aus Sonne und Wind zu nutzen.</p><p><b>Schlecht:</b> Ein Stausee überschwemmt Land, manchmal ganze Dörfer. Für den Drei-Schluchten-Damm in China mussten über eine Million Menschen umziehen. Fische kommen an der Staumauer nicht vorbei und können in der Turbine sterben. Fischtreppen helfen nur zum Teil. In manchen Stauseen verfaulen Pflanzen, dabei entsteht Methan, und das heizt das Klima auf.</p>', 'Zur Auswahl', auswahl); }
 function namen() { tafel('Wer hat es erfunden?', liste([['1831', 'Michael Faraday', 'bewegt einen Magneten an einer Spule und erzeugt so Strom.'], ['1838', 'Samuel Howd', 'bekommt in den USA ein Patent auf ein Rad, das von außen nach innen durchströmt wird.'], ['um 1849', 'James B. Francis', 'verbessert dieses Rad mit genauen Messungen. Nach ihm heißt die Francis-Turbine.'], ['1878', 'William Armstrong', 'lässt auf seinem Landsitz Cragside in England elektrisches Licht mit Wasserkraft leuchten.'], ['1913', 'Viktor Kaplan', 'bekommt ein Patent auf die Turbine mit verstellbaren Flügeln.'], ['1929 und 1930', 'Niederwartha und Herdecke', 'sind die ersten großen Pumpspeicherwerke in Deutschland. Das in Herdecke plante Arthur Koepchen.']]), 'Zur Auswahl', auswahl); }
