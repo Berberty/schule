@@ -123,6 +123,7 @@ OHNE_LINK = {
     'stuhl.html',
     'proportionen.html',
     'tasse.html',
+    'sofa.html',
     'mondlandung.html',
     'mondauto.html',
     'mondbeben.html',
