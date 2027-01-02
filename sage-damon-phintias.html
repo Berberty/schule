@@ -197,15 +197,20 @@ function gold(a,satz){if(!z)return a.map(nb);const r=a.map(nb);P[z][i]&&P[z][i].
 const lampe=an=>`<svg viewBox="0 0 66 44" aria-hidden="true">${an?'<circle cx="50" cy="15" r="14" fill="#f5b942" opacity=".38"/><path d="M50 2c6 7 6 14 0 20c-6-6-6-11 0-20" fill="#f08a3c"/><path d="M50 10c3 4 3 8 0 12c-3-4-3-7 0-12" fill="#fff0b0"/>':''}<path d="M14 24c-13-5-13 13 0 11" fill="none" stroke="${an?'#a8583a':'#e2d2bd'}" stroke-width="4"/><path d="M11 25q10-5 20-2q9 1 19-3q4 6-6 10q-6 10-15 10h-8q-10 0-10-15" fill="${an?'#c26a42':'#e2d2bd'}"/></svg>`;
 /* Lückensatz und Antworten in der Sprache, die gerade gezeigt wird */
 const uebersetzt=()=>l==='de'&&z!=='d',satzVon=x=>uebersetzt()?x.u[z][0]:x.q[z],antwort=(x,n)=>uebersetzt()?x.frei?x.w.d[n][0]:x.u[z][n+1]:x.w[z][n][0];
-/* Welche Lampen brennen: die dieser Geschichte und alle, die auf diesem Gerät schon zu Ende gespielt sind; ohne Merkzettel alle bis zu dieser */
-const FERTIG=new Set;try{for(const n of JSON.parse(localStorage.getItem('antike-sagen')||'[]'))FERTIG.add(n)}catch{}
-const brennt=n=>FERTIG.size>1?FERTIG.has(n+1):n<KOPF.nr,merke=()=>{FERTIG.add(KOPF.nr);try{localStorage.setItem('antike-sagen',JSON.stringify([...FERTIG]))}catch{}};
+/* Gelesene Geschichten: im offenen Tab gemerkt (sessionStorage), auf dem Gerät (localStorage) nur, wenn das Speichern eingeschaltet ist (gold.an, gemeinsam/goldschatz.js).
+   Der Name beginnt mit gold., damit das Ausschalten ihn mitlöscht. antike-sagen ist der frühere Name, er wird übernommen und entfernt. */
+const behalten=()=>{try{return localStorage.getItem('gold.an')==='1'}catch{return false}};
+function spur(neu){const f=new Set(neu);for(const[s,k]of[['sessionStorage','gold.sagen'],['localStorage','gold.sagen'],['localStorage','antike-sagen']])try{for(const n of JSON.parse(window[s].getItem(k)||'[]'))f.add(n)}catch{}
+ const t=JSON.stringify([...f]);try{localStorage.removeItem('antike-sagen');if(behalten()&&f.size)localStorage.setItem('gold.sagen',t);else localStorage.removeItem('gold.sagen')}catch{}
+ try{if(f.size)sessionStorage.setItem('gold.sagen',t)}catch{}return f}
+/* Es brennen die Lampen der Geschichten, die zu Ende gelesen sind. Der zweite Satz („Die Hälfte ist geschafft!“, „Jetzt leuchten alle!“) kommt nur, wenn er stimmt */
+let FERTIG=spur([]);const brennt=n=>FERTIG.has(n+1),merke=()=>{FERTIG=spur([...FERTIG,KOPF.nr])},lampensatz=s=>FERTIG.size>=KOPF.nr?s:s.split(/(?<=[.!]) /)[0];
 const geloest=x=>x.versuch?fertigV:x.w?wahl!==null&&(x.frei||wahl===0):true;
 function zeig(oben){const x=S[i],t=x[l],L=l,fl=z==='d'||l==='de'?1:2,ok=geloest(x);let h='';
  document.documentElement.lang=l;
  const T=gold([t[0]||'',t[1]||'']);
  if(x.titel){h+=`<h1>${TITEL[l]}</h1><p>${T[0]}</p><div class="wahl" role="group"><span class="frage">${{de:'Welche Sprache lernst du?',en:'Which language are you learning?',fr:'Quelle langue apprends-tu\u00a0?',la:'Quam linguam discis?'}[l]}</span>${['en','fr','la','d'].map(q=>`<button data-z="${q}" aria-pressed="${q===z}">${{en:'Englisch',fr:'Französisch',la:'Latein',d:'Deutsch'}[q]}</button>`).join('')}</div>`;if(z)h+=`<p class="leise">${TIPP[z==='d'?'d':l]}</p>`}
- else if(x.ende)h+=`<h1>${nb(GUT[l])}</h1><p>${nb(t[0])}</p><p class="rede">${nb(t[1])}</p><div id="lampen">${Array.from({length:12},(_,n)=>lampe(brennt(n))).join('')}</div><div class="wahl"><button data-neu>${NOCHMAL[l]}</button></div>`;
+ else if(x.ende){merke();h+=`<h1>${nb(GUT[l])}</h1><p>${nb(t[0])}</p><p class="rede">${nb(lampensatz(t[1]))}</p><div id="lampen">${Array.from({length:12},(_,n)=>lampe(brennt(n))).join('')}</div><div class="wahl"><button data-neu>${NOCHMAL[l]}</button></div>`}
  else{h+=`<p>${T[0]}</p>`;if(t[1])h+=`<p class="rede">${T[1]}</p>`}
  if(x.versuch){if(ok)h+=`<p>${nb(t[2])}</p><p class="rede">${nb(t[3])}</p>`;else{if(hinweis!==null)h+=`<p class="hinweis">${nb(x.h[l][hinweis])}</p>`;h+=`<div class="wahl">${x.k[l].map((s,n)=>`<button data-v="${n}">${s}</button>`).join('')}</div>`}}
  if(x.q){const s=gold([satzVon(x).replace('___',ok?antwort(x,0):'\u0004')],1)[0];h+=`<p class="satz" lang="${L}">${s.replace(/\u0004((?:-\p{L}+)?[.,]?)/u,'<span style="white-space:nowrap"><span class="luecke">&nbsp;</span>$1</span>')}</p>`}
@@ -215,7 +220,7 @@ function zeig(oben){const x=S[i],t=x[l],L=l,fl=z==='d'||l==='de'?1:2,ok=geloest(
  $('sprache').hidden=!z||z==='d';if(z&&z!=='d'){$('ziel').textContent=NAME[z];$('ziel').setAttribute('aria-pressed',l!=='de');$('de').setAttribute('aria-pressed',l==='de')}
  $('zurueck').hidden=!i;$('weiter').hidden=!ok||x.titel&&!z;$('fuss').hidden=$('weiter').hidden&&$('zurueck').hidden;
  $('weiter').textContent=x.titel?LOS[l]:x.ende?FERTIGK[l]:WEITER[l];
- const F=document.querySelector('.npm-fuss');if(F)F.hidden=!(x.titel&&!z||x.ende);$('karte').className=x.titel||x.ende?'titel':'';if(x.ende)merke();
+ const F=document.querySelector('.npm-fuss');if(F)F.hidden=!(x.titel&&!z||x.ende);$('karte').className=x.titel||x.ende?'titel':'';
  $('bild').setAttribute('aria-label',KOPF.alt[x.bild]);
  masse()}
 /* Antworten stehen je Ansicht in fester, gemischter Folge */
