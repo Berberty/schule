@@ -121,6 +121,7 @@ OHNE_LINK = {
     'schluesselloch.html', 'tablette.html', 'durchblick.html',
     'stuhl.html',
     'sage-androklus-loewe.html',
+    'falsche-erinnerungen.html', 'zahlenraetsel.html', 'testeffekt.html',
     'sage-philemon-baukis.html',
     'sage-stadtmaus-feldmaus.html',
 }
