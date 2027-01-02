@@ -120,6 +120,7 @@ OHNE_LINK = {
     'doppelspalt.html', 'lichtgeschwindigkeit.html', 'funkwellen.html', 'radioaktivitaet.html', 'neutrino.html',
     'schluesselloch.html', 'tablette.html', 'durchblick.html',
     'stuhl.html',
+    'sage-androklus-loewe.html',
     'sage-philemon-baukis.html',
     'sage-stadtmaus-feldmaus.html',
 }
