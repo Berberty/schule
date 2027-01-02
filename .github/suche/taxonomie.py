@@ -124,6 +124,7 @@ OHNE_LINK = {
     'proportionen.html',
     'mondlandung.html',
     'mondauto.html',
+    'mondbeben.html',
     'saturn-v-zerlegen.html',
     'sage-androklus-loewe.html',
     'sage-persephone.html',
