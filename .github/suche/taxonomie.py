@@ -132,6 +132,7 @@ OHNE_LINK = {
     'radioteleskop-mond.html',
     'mond-entstehung.html',
     'mondkrater.html',
+    'mond-sauerstoff.html',
     'saturn-v-zerlegen.html',
     'stromkreis-fehler.html',
     'hoehenenergie.html',
