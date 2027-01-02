@@ -9,7 +9,7 @@ export const tex = (w, h, f, wdh) => { const t = new T.CanvasTexture(leinwand(w,
 let saat = 11; export const zufall = () => (saat = (saat * 16807) % 2147483647) / 2147483647;      // immer dasselbe Bild
 
 // Farbe zur Temperatur: kalt blau, zurückkommendes Heizwasser violettblau, heiß orangerot
-const STUFE = [[10, '#1550ff'], [20, '#2a6cff'], [40, '#6d78ff'], [47, '#d765b0'], [55, '#ff5420'], [75, '#ff2a12']].map(([t, f]) => [t, new T.Color(f)]);
+const STUFE = [[10, '#1550ff'], [20, '#2a6cff'], [40, '#6d78ff'], [47, '#d765b0'], [55, '#ff5420'], [75, '#ff2a12'], [110, '#ff0f3c'], [155, '#ff6fa8']].map(([t, f]) => [t, new T.Color(f)]);
 export function farbe(t, ziel = new T.Color()) { let i = 0; while (i < STUFE.length - 2 && t > STUFE[i + 1][0]) i++; const [a, x] = STUFE[i], [b, y] = STUFE[i + 1]; return ziel.copy(x).lerp(y, klemme((t - a) / (b - a))); }
 // Luft: kühl hellblau, warm orange
 const L0 = new T.Color('#5fb0ff'), L1 = new T.Color('#ffd9a8'), L2 = new T.Color('#ff7a30'); export const luftfarbe = (k, z) => k < .5 ? z.copy(L0).lerp(L1, k * 2) : z.copy(L1).lerp(L2, k * 2 - 1);
