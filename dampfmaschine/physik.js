@@ -9,6 +9,7 @@ export const schieber = w => { const e = exzenter(w); return e.y + sqrt(M.exl **
 export const LUFT = 1;                                                          // Luftdruck in bar
 // Arbeit je Hub, verglichen mit dem Hub ohne frühes Abschalten. f = Anteil des Weges, auf dem Dampf nachströmt. Danach dehnt er sich aus: Druck mal Rauminhalt bleibt ungefähr gleich.
 export const arbeit = f => { const p = M.voll + LUFT; return (p * f * (1 + Math.log(1 / f)) - LUFT) / (p - LUFT); };
+export const nutzen = f => arbeit(f) / f;                                          // Arbeit aus derselben Menge Dampf, verglichen mit dem Hub ohne frühes Abschalten: f = 1/4 gibt 2,06. Am größten bei f = 1/6, bis zum Anschlag des Reglers wächst sie also immer
 const WEG = 2 * M.r, HOCH = M.welle + M.stange + M.l + M.r;                      // Kolbenweg und höchste Stelle des Kolbens
 export class Maschine {
   constructor() { this.w = START; this.om = 0; this.p = 0; this.po = this.pu = 0; this.s = 0; this.f = 1; this.auto = false; this.heiz = false; this.hub = null; this.T = 20; this.ventil = true; }
