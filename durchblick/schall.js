@@ -1,0 +1,44 @@
+// Ultraschall: Ein Fächer aus Schallstrahlen tastet ein ungeborenes Kind ab (Woche 16 bis 18, aus einfachen Körpern gebaut). Jeder Bildpunkt: wie stark das Echo aus dieser Tiefe zurückkommt. Maße in mm.
+import * as T from '../saturn-v/lib/three.module.min.js';
+import { rau } from './rau.js';
+const { PI, sin, cos, min, max } = Math, MM = 1 / 20, R0 = 50, TIEF = 138, WI = .60;      // Schallkopf gewölbt: Halbmesser, Tiefe des Bildes, halber Öffnungswinkel
+export const HERZ = 5, TAKT = 145;      // Ebene des Herzens (mm aus der Mitte), Schläge je Minute
+export function schallbild() {
+  const g = new T.Group(), phys = o => new T.MeshPhysicalMaterial(o), oben = 4.35, u = { zeit: { value: 0 }, ebene: { value: -26 }, puls: { value: 0 }, welle: { value: 999 }, reg: { value: 0 }, an: { value: 1 } };
+  const m = new T.ShaderMaterial({ toneMapped: false, transparent: true, uniforms: u, vertexShader: 'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `precision highp float;varying vec2 q;uniform float zeit,ebene,puls,welle,reg,an;
+float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float r3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float el(vec3 p,vec3 c,vec3 r){vec3 q=(p-c)/r;float k=length(q);return (k-1.)*min(r.x,min(r.y,r.z))*mix(1.,1.3,step(1.,k));}
+float ka(vec3 p,vec3 a,vec3 b,float r,float s){vec3 v=p-a,w=b-a;float t=clamp(dot(v,w)/dot(w,w),0.,1.);return length(v-w*t)-mix(r,s,t);}
+float sm(float a,float b,float k){float f=max(k-abs(a-b),0.)/k;return min(a,b)-f*f*k*.25;}
+vec3 beuge(vec3 p){p.y+=1.2*sin(zeit*.5)*smoothstep(10.,60.,p.x);return p;}
+float leib(vec3 p){float d=el(p,vec3(-37,80,0),vec3(23.5,20.5,18.));d=sm(d,el(p,vec3(-25,70,0),vec3(13,11.5,12)),6.);d=sm(d,el(p,vec3(-27.5,55.8,0),vec3(3.2,4.6,3.2)),3.);d=sm(d,el(p,vec3(-20.5,58.6,0),vec3(2.6,3.,4.5)),2.5);d=sm(d,el(p,vec3(-13.8,62.2,0),vec3(3.6,4.,5.)),4.);
+ d=sm(d,ka(p,vec3(-20,84,0),vec3(-4,88,0),9.5,10.5),6.);d=sm(d,ka(p*vec3(1,1,.95),vec3(4,87,0),vec3(40,91,0),17.5,17.),7.);d=sm(d,el(p,vec3(24,83,0),vec3(18,16,17)),6.);
+ for(int i=0;i<2;i++){float s=i==0?1.:-1.;vec3 k=vec3(66.+2.*sin(zeit*.7+s),63.-3.*s,s*10.);d=sm(d,ka(p,vec3(45,90,s*8.5),k,8.2,5.8),4.);d=sm(d,ka(p,k,vec3(74,86,s*7.),5.2,3.6),3.);d=sm(d,ka(p,vec3(74,86,s*7.),vec3(83,82,s*7.5),3.4,2.4),2.);
+  vec3 e=vec3(13,68.-2.*s,s*20.);d=sm(d,ka(p,vec3(1,78,s*17.),e,5.,3.8),4.);vec3 f=vec3(-5.+1.5*sin(zeit*.9+s*2.),57,s*9.);d=sm(d,ka(p,e,f,3.6,2.7),2.5);d=sm(d,el(p,f+vec3(-3,-1,0),vec3(4.4,3.2,2.6)),2.);}return d;}
+float bein(vec3 p){float d=99.;for(int i=0;i<2;i++){float s=i==0?1.:-1.;vec3 k=vec3(66.+2.*sin(zeit*.7+s),63.-3.*s,s*10.);d=min(d,ka(p,vec3(47,89,s*8.5),k+vec3(-2,3,0),1.7,1.6));d=min(d,ka(p,k+vec3(1,3,0),vec3(74,84,s*7.),1.3,1.2));vec3 e=vec3(13,68.-2.*s,s*20.);d=min(d,ka(p,vec3(1,78,s*17.),e,1.5,1.3));d=min(d,ka(p,e,vec3(-4,58,s*9.),1.1,1.));}
+ float sch=abs(el(p,vec3(-37,80,0),vec3(21.5,18.5,16.)))-.75;sch=max(sch,-(p.x+22.)*.8-99.);d=min(d,sch);d=min(d,ka(p,vec3(-16,66,0),vec3(-22,75,8.*sign(p.z)),1.2,1.));d=min(d,ka(p,vec3(-27,63,0),vec3(-23,68,0),1.1,1.));
+ {float y=91.+5.*sin((p.x+10.)*.045)-.02*max(0.,p.x-30.)*max(0.,p.x-30.),x=mod(p.x,4.1)-2.05;if(p.x>-15.&&p.x<53.){d=min(d,length(vec3(x,p.y-y,max(0.,abs(p.z)-2.)))-1.45);d=min(d,length(vec3(x,p.y-y-5.5,max(0.,abs(abs(p.z)-4.)-.6)))-1.05);}}
+ if(p.x>-2.&&p.x<30.){float x=mod(p.x+.22*(p.y-85.),5.)-2.5,rr=abs(length(vec2((p.y-86.)/15.,p.z/14.))-1.)*14.;d=min(d,max(length(vec2(x,rr))-.95,-(p.y-73.)*.0-9.));}return d;}
+// Herz: vier dunkle Kammern in einer helleren Wand, sie ziehen sich zusammen
+vec2 herz(vec3 p){vec3 c=vec3(8.5,80.5,${HERZ}.);vec3 v=(p-c);v.xy=mat2(.82,.57,-.57,.82)*v.xy;float s=1.-.13*puls;float wand=el(v,vec3(0),vec3(12.5,9.6,8.6)*(1.-.05*puls));float ka_=min(min(el(v,vec3(-3.8,3.3,0),vec3(5.9,2.8,5.)*s*s),el(v,vec3(-3.8,-3.2,0),vec3(5.7,2.6,5.)*s*s)),min(el(v,vec3(6.2,3.1,0),vec3(3.6,2.6,4.)*(2.-s)),el(v,vec3(6.2,-3.,0),vec3(3.6,2.5,4.)*(2.-s))));return vec2(wand,ka_);}
+float frucht(vec3 p){return el(p,vec3(10,80,0),vec3(88,37,40))+2.2*sin(p.x*.07+1.)+1.5*sin(p.z*.1+p.x*.05);}
+// Wie stark streut der Ort? x: Streuung, y: Knochen
+vec2 ort(vec3 p0){vec3 p=beuge(p0);float b=bein(p);if(b<0.)return vec2(1.15,1.);float d=leib(p),w=.5;if(d<0.){w=.30+.10*r3(p*.22);float kopf=el(p,vec3(-37,80,0),vec3(20.7,17.7,15.2));if(kopf<0.){w=.10+.08*r3(p*.35);w+=.35*smoothstep(1.1,.0,abs(p.z))*smoothstep(-1.,-5.,kopf);w+=.25*smoothstep(1.,0.,abs(el(p,vec3(-35,81,7.*sign(p.z)),vec3(11,3.5,3))));}
+   vec2 hz=herz(p);if(hz.x<0.)w=hz.y<0.?.015:.52+.25*smoothstep(1.2,0.,-hz.x);else if(hz.x<1.3)w=.10;else if(p.x>-4.&&p.x<22.&&length(vec2(p.y-85.,p.z))<14.)w=.34+.1*r3(p*.5);if(el(p,vec3(26,80,-5),vec3(6.5,4.2,4.5))<0.)w=.02;if(el(p,vec3(44,82,0),vec3(4,3.4,3.6))<0.)w=.02;w+=.30*smoothstep(1.,0.,-d);}
+  else{float f=frucht(p0);if(f<0.){w=.012+.02*r3(p0*.6+zeit*.05);float pl=f+15.*smoothstep(5.,55.,p0.x)*smoothstep(70.,55.,p0.y);if(pl>0.)w=.36+.12*r3(p0*.16);vec3 n=p0-vec3(20.,0,0);float ns=length(vec2(p0.y-57.-6.*sin(p0.x*.18+1.),p0.z-9.*cos(p0.x*.18)))-2.3;if(ns<0.&&p0.x>14.&&p0.x<58.)w=ns>-.8?.42:.05;}else{float t=p0.y+3.*sin(p0.x*.045);w=t<11.?.34+.1*r3(p0*vec3(.15,1.2,.15)):t<14.5?.62:t<27.?.26+.34*smoothstep(.55,.8,r3(p0*vec3(.07,.55,.07))):.28+.1*r3(p0*.14);w=mix(w,.55,smoothstep(2.5,0.,f)*.6);}}return vec2(w,0.);}
+void main(){vec2 P=vec2(q.x*20.,(${oben.toFixed(2)}-q.y)*20.+${R0.toFixed(1)});float r=length(P)-${R0.toFixed(1)},w=atan(P.x,P.y);float rand=smoothstep(0.,.006,${WI}-abs(w))*smoothstep(-.1,.6,r)*smoothstep(0.,.8,${TIEF.toFixed(1)}-r);if(rand<.01)discard;
+ vec2 d=vec2(sin(w),cos(w)),o=d*${R0.toFixed(1)}-vec2(0,${R0.toFixed(1)});vec3 p=vec3(o+d*r,ebene),s=vec3(d,0.);p.y+=0.;
+ float tk=max(1.,r*.018);vec2 a=ort(p),b=ort(p+s*1.5);vec3 qu=vec3(d.y,-d.x,0.)*(1.1+r*.012);vec2 c1=ort(p+qu),c2=ort(p-qu);float e=mix(a.x,(c1.x+c2.x)*.5,.5*(1.-a.y)),kn=max(a.y,.45*max(c1.y,c2.y));float spr=abs(b.x-a.x);spr*=1.-.8*smoothstep(.04,.2,abs(c1.x-c2.x));e=mix(e,0.,kn)+kn*1.25+spr*.55*step(.05,spr)*(1.-kn);
+ // Schatten hinter Knochen: dort kommt kein Schall mehr hin
+ float schat=0.;for(int i=1;i<16;i++){float t=r-float(i)*3.1;if(t<20.)break;float k=bein(beuge(vec3(o+d*t,ebene)));schat+=smoothstep(.9,-.6,k);}e*=exp(-schat*.62);
+ // Körnung: viele kleine Echos überlagern sich, entlang des Strahls fein, quer dazu gröber
+ float ph=floor(zeit*9.)*.37;vec3 kq=vec3(r*1.35,w*(58.+20.)*1.05,ebene*.35+ph*.10);float n1=r3(kq*1.)+r3(kq*1.9+31.)*.7,n2=h(vec3(floor(r*2.4),floor(w*190.),ph));float ko=pow(clamp(n1/1.7*1.25-.12,0.,1.2),1.6)*2.1+.18*(n2-.5);e*=max(0.,mix(ko,1.,.20));e+=.012*n2*(r/${TIEF.toFixed(1)});e*=mix(1.12,.80,r/${TIEF.toFixed(1)});
+ float v=pow(clamp(e*1.12,0.,1.),.80);float front=welle-r;v*=smoothstep(-1.,1.5,front);vec3 c=vec3(v*.97,v,v*1.02);if(welle<300.){c+=vec3(.25,.75,1.)*(exp(-front*front*.08)*.9);float eb=mod(front,26.);c+=vec3(1.,.62,.15)*smoothstep(0.,4.,front)*exp(-pow(eb-13.,2.)*.35)*.34*exp(-front*.008);}
+ gl_FragColor=vec4(pow(c,vec3(1.)),rand*an);}` });
+  const pl = new T.Mesh(new T.PlaneGeometry(9.8, 9.4), m); pl.position.set(0, -.35, 0); { const p = pl.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i)); } pl.position.y = 0; pl.frustumCulled = false; g.add(pl);
+  // Schallkopf
+  const kopf = new T.Group(); g.add(kopf); const weiss = phys({ color: '#d9dee4', roughness: .38, clearcoat: .6, clearcoatRoughness: .3 }), grau = phys({ color: '#3a424c', roughness: .55 }); { const s = new T.Shape(), b = R0 * MM * sin(WI) + .16, y0 = oben; const lin = (x, y) => s.lineTo(x, y); s.moveTo(-b, y0 - .42); for (let i = 0; i <= 24; i++) { const w = -WI - .05 + (2 * WI + .1) * i / 24; lin(R0 * MM * sin(w), y0 + R0 * MM * (1 - cos(w)) * -1 + .0 - 0); } lin(b, y0 - .3); s.bezierCurveTo(b + .1, y0 + .55, .75, y0 + .7, .55, y0 + 1.5); lin(.45, y0 + 2.6); lin(-.45, y0 + 2.6); lin(-.55, y0 + 1.5); s.bezierCurveTo(-.75, y0 + .7, -b - .1, y0 + .55, -b, y0 - .3);
+    const q = new T.ExtrudeGeometry(s, { depth: .5, bevelEnabled: true, bevelSize: .06, bevelThickness: .14, bevelSegments: 5, curveSegments: 24 }); q.translate(0, .08, -.25); const e = new T.Mesh(q, weiss); e.castShadow = true; kopf.add(e); const k = new T.Mesh(new T.CylinderGeometry(.2, .32, .9, 32), grau); k.position.set(0, oben + 3, 0); kopf.add(k); }
+  return { g, u, kopf, aktiv: 1, schritt(dt) { if (!g.visible) return; u.zeit.value += dt; const t = (u.zeit.value * TAKT / 60) % 1; u.puls.value = t < .38 ? sin(t / .38 * PI) ** 1.2 : 0; kopf.rotation.y = -u.ebene.value * .012; if (this.puls) this.puls(t); this.schlag = t; }, ort: (x, y) => new T.Vector3(x * MM, oben - y * MM, .1) };
+}
