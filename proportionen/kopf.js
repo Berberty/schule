@@ -5,7 +5,7 @@ import { haare } from './haar.js';
 const { min, max, sin, cos, PI, sqrt, abs } = Math, mix = (a, b, t) => a + (b - a) * t;
 export const GESICHT = { kh: 23, kb: 15.4, kt: 19.9, jb: 14.2, kb2: 11, kinnb: 4.2, kinnv: 0, stirn: 0, haar: 18.7, braue: 13.7, auge: 11.6, nase: 7.2, mund: 4.9, aa: 3.3, ab: 3.1, ao: 1.05, ax: 2, bb: .5, bs: .35, bx: .5, nb: 3.6, nv: 2, nr: 0, ns: 0, nw: .5, mb: 5.2, ol: .8, ul: 1, mk: 0, ml: 0, oh: 6.4, ob: 3.4, oa: .35, oy: 10.4, wk: .5, wa: .5, hals: 12, halsb: 11.6 };
 export const GESICHT_FRAU = { ...GESICHT, kh: 21.6, kb: 14.8, kt: 19, jb: 13.2, kb2: 9.6, kinnb: 3.4, haar: 17.6, braue: 13.1, auge: 10.9, nase: 6.7, mund: 4.5, aa: 3.2, ab: 3.05, ao: 1.15, nb: 3.15, nv: 1.8, bb: .15, bs: .15, mb: 4.9, ol: .85, ul: 1.05, oh: 5.9, ob: 3.2, oy: 9.8, wa: .55, ax: 4, frisur: 'knoten' };
-// Gerechnet wird an einem Kopf von 22,5 cm Höhe, das Ergebnis wächst oder schrumpft dann als Ganzes. So stimmen auch Kinderköpfe
+// Gerechnet wird an einem Kopf von 22,5 cm Höhe, das Ergebnis wächst oder schrumpft dann als Ganzes.
 const LAENGE = ['kh', 'kb', 'kt', 'jb', 'kb2', 'kinnb', 'kinnv', 'haar', 'braue', 'auge', 'nase', 'mund', 'aa', 'ab', 'ao', 'nb', 'nv', 'mb', 'ol', 'ul', 'oh', 'ob', 'oy', 'ns', 'mk', 'hals', 'halsb'];
 export function kopfmassen(g0, { fein = 1 } = {}) {
   const gr = g0.kh / 22.5, g = { ...g0 }; for (const k of LAENGE) g[k] = (g[k] ?? 0) / gr;
