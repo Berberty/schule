@@ -1,0 +1,22 @@
+// Tisch, Hand, Pinsel, Buch und Handy, alles genau von oben. Maße in Metern: x nach rechts, y vom Betrachter weg. K ist die Kamera (Bildpunkte je Meter und Mitte), s = -1 spiegelt alles für die rechte Hand
+import { BILD } from './pfade.js';
+const { min, max, sin, PI } = Math, roh = new Map();
+export const bild = n => { let q = roh.get(n); if (!q) { q = { i: new Image(), da: false }; roh.set(n, q); q.i.onload = () => { q.da = true; q.i.decode?.().catch(() => { }); }; q.i.onerror = () => setTimeout(() => roh.delete(n), 1500); q.i.src = BILD[n]; } return q.da ? q.i : null; };
+const MASS = { hand: [.21, .315, .012, .046], gekreuzt: [.21, .315, .012, .046], pinsel: [.24, .24, .085, .1], pinselschatten: [.24, .24, .085, .1], kugel: [.03, .03, 0, 0], buch: [.16, .288, .02, -.01] }, BRETT = .448;
+export const teil = (c, n, x, y, g = 1) => { const q = bild(n); if (!q) return; const [b, h, a, o] = MASS[n]; c.drawImage(q, x + (a - b / 2) * g, -y - (o + h / 2) * g, b * g, h * g); };
+// ab hier zeichnet f in Metern, y nach oben wird beim Zeichnen umgedreht
+export function inMetern(c, F, K, s, f) { c.save(); c.translate(F.x + F.w / 2, F.y + F.h / 2); c.scale(K.k * s, K.k); c.translate(-K.x, K.y); c.imageSmoothingQuality = 'high'; f(); c.restore(); }
+export const punkt = (F, K, s, x, y) => ({ x: F.x + F.w / 2 + (x - K.x) * K.k * s, y: F.y + F.h / 2 - (y - K.y) * K.k });
+// Bretter laufen endlos weiter, jedes zweite Stück gespiegelt, darum ohne Naht
+export function tisch(c, F, K, s, w, h) { const q = bild('tisch'); if (!q) return false; const a = (0 - F.x - F.w / 2) / K.k, b = (w - F.x - F.w / 2) / K.k, l = K.x + min(a * s, b * s), r = K.x + max(a * s, b * s), o = -K.y + (0 - F.y - F.h / 2) / K.k, u = -K.y + (h - F.y - F.h / 2) / K.k; for (let i = Math.floor(l / BRETT); i * BRETT < r; i++) for (let j = Math.floor(o / BRETT); j * BRETT < u; j++) { c.save(); c.translate((i + .5) * BRETT, (j + .5) * BRETT); if (i & 1) c.scale(-1, 1); c.drawImage(q, -BRETT / 2 - .0003, -BRETT / 2 - .0001, BRETT + .0006, BRETT + .0002); c.restore(); } return true; }
+// ---------- Pinselstrich über den Zeigefinger, vom Knöchel zur Spitze, dann abgehoben zurück ----------
+export const TAKT = 1.7, STRICH = .95; const weich = x => x * x * (3 - 2 * x), WEG = [[.0215, .092], [.0262, .13], [.0285, .154], [.0300, .171]];
+const aufWeg = u => { const p = max(0, min(.9999, u)) * 3, i = p | 0, f = p - i; return [0, 1].map(k => WEG[i][k] + (WEG[i + 1][k] - WEG[i][k]) * f); };
+export function pinselOrt(t) { if (t < 0) return [...aufWeg(0), .02]; const u = t % TAKT; if (u < STRICH) { const e = u / STRICH; return [...aufWeg(e * .55 + weich(e) * .45), 0]; } const e = (u - STRICH) / (TAKT - STRICH); return [...aufWeg(1 - weich(e)), .034 * sin(PI * e) ** .8]; }
+export function pinsel(c, [x, y, z], dx = 0, dy = 0) { const a = c.globalAlpha, v = .0022 + z * .55; c.globalAlpha = a * (.5 - z * 6); teil(c, 'pinselschatten', x + dx + v, y + dy - v * .8, .76 + z); c.globalAlpha = a; teil(c, 'pinsel', x + dx, y + dy, .76 + z * 1.4); }
+// ---------- Handy als Fenster: f zeichnet, was darin zu sehen ist ----------
+export const SCHIRM = [.07, .148]; const kasten = (c, b, h, r) => { c.beginPath(); c.roundRect(-b / 2, -h / 2, b, h, r); };
+export function handy(c, x, y, f) { const [b, h] = SCHIRM; c.save(); c.translate(x, -y); c.save(); c.shadowColor = 'rgba(10,4,0,.6)'; c.shadowBlur = 26; c.shadowOffsetX = 9; c.shadowOffsetY = 9; c.fillStyle = '#14161b'; kasten(c, b + .009, h + .009, .0135); c.fill(); c.restore(); c.strokeStyle = '#5d6572'; c.lineWidth = .0008; kasten(c, b + .0082, h + .0082, .0131); c.stroke(); kasten(c, b, h, .0095); c.clip(); c.translate(-x, y); f(); c.restore(); }
+// ---------- Ton: Rauschen wie ein Pinsel auf Papier, gerechnet ----------
+let R = null;
+export function rauschen(ton, laut = .5) { const c = ton.c; if (!c || !ton.an) return; if (!R) { R = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = R.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const t = c.currentTime, q = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); q.buffer = R; f.type = 'bandpass'; f.Q.value = .7; f.frequency.setValueAtTime(1500, t); f.frequency.linearRampToValueAtTime(3400, t + STRICH); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(laut, t + .12); g.gain.setValueAtTime(laut, t + STRICH - .25); g.gain.linearRampToValueAtTime(.0001, t + STRICH); q.connect(f); f.connect(g); g.connect(ton.m); q.start(t); q.stop(t + STRICH + .02); }

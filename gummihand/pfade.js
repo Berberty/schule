@@ -1,0 +1,1 @@
+export const BILD = {"buch": "gummihand/buch.webp?aceb42", "gekreuzt": "gummihand/gekreuzt.webp?f86615", "hand": "gummihand/hand.webp?b5bc2f", "kugel": "gummihand/kugel.webp?54e9fc", "pinsel": "gummihand/pinsel.webp?aa18f6", "pinselschatten": "gummihand/pinselschatten.webp?ff4d5d", "tisch": "gummihand/tisch.webp?21e384"};
