@@ -134,6 +134,7 @@ OHNE_LINK = {
     'mond-entstehung.html',
     'mondkrater.html',
     'mond-sauerstoff.html',
+    'raumanzug.html',
     'saturn-v-zerlegen.html',
     'stromkreis-fehler.html',
     'hoehenenergie.html',
