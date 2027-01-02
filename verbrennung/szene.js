@@ -4,15 +4,16 @@ import { bauer, dreher, leitung } from './buehne.js';
 import { Raum, V, std, phys, glas, Punkte, zufallsrichtung } from './raum.js';
 import { quader, Waage, Flamme, Gas, kugelraum, rohrraum, Wolle, SAUER, STICK } from './zutat.js';
 import { VOR, REST, luft } from './rechnung.js';
+import { baueHolz, baueBaustein } from './holz.js';
 const { sin, cos, PI, min, max, exp, hypot, random, sqrt } = Math, klemm = (x, a = 0, b = 1) => min(b, max(a, x)), glatt = k => k * k * (3 - 2 * k);
 const KY = 2.72, SP = .62, BX = 1.15, BR = .36, GX = .85;                       // Kugelmitte; Quecksilberspiegel außen; Glocke: Ort und Innenradius; Gläser
 const ROST = '#c8301c';
 export class Szene extends Raum {
   constructor(cv) {
-    super(cv); this.baueWaage(); this.baueQueck(); this.baueKerzen(); this.baueRohr(); this.baueAtome();
-    Object.assign(this.B, { offen: { m: V(.1, 1.5, 0), w: 4.3, h: 3.7, a: 12, b: 14 }, kolben: { m: V(0, 2.3, 0), w: 4.3, h: 5.2, a: 12, b: 9 }, queck: { m: V(-.1, 1.42, 0), w: 4.6, h: 3.1, a: 4, b: 8 }, kerzen: { m: V(0, 1.72, 0), w: 3.6, h: 4.1, a: 8, b: 9 }, rohr: { m: V(.05, 1.9, 0), w: 2.3, h: 4.0, a: 10, b: 6 }, flamme: { m: V(.05, 2.0, 0), w: 1.5, h: 2.7, a: 10, b: 5 }, span: { m: V(.05, 2.2, 0), w: 2.3, h: 4.6, a: 10, b: 5 }, atome: { m: V(0, .9, 0), w: 5.6, h: 5, a: 24, b: 22 } });
+    super(cv); this.baueWaage(); this.baueQueck(); this.baueKerzen(); this.baueRohr(); this.baueAtome(); baueHolz(this); baueBaustein(this);
+    Object.assign(this.B, { offen: { m: V(.1, 1.5, 0), w: 4.3, h: 3.7, a: 12, b: 14 }, kolben: { m: V(0, 2.3, 0), w: 4.3, h: 5.2, a: 12, b: 9 }, queck: { m: V(-.1, 1.42, 0), w: 4.6, h: 3.1, a: 4, b: 8 }, kerzen: { m: V(0, 1.72, 0), w: 3.6, h: 4.1, a: 8, b: 9 }, rohr: { m: V(.05, 1.9, 0), w: 2.3, h: 4.0, a: 10, b: 6 }, flamme: { m: V(.05, 2.0, 0), w: 1.5, h: 2.7, a: 10, b: 5 }, span: { m: V(.05, 2.2, 0), w: 2.3, h: 4.6, a: 10, b: 5 }, holz: { m: V(0, 1.6, 0), w: 4.1, h: 3.7, a: 24, b: 13 }, baustein: { m: V(0, .05, 0), w: 5.7, h: 5.2, a: 0, b: 0 }, atome: { m: V(0, .9, 0), w: 5.6, h: 5, a: 24, b: 22 } });
   }
-  zeig(n) { super.zeig(n); this.tisch.visible = n !== 'atome'; }
+  zeig(n) { super.zeig(n); this.tisch.visible = n !== 'atome' && n !== 'baustein'; }
   // ---------- Waage ----------
   baueWaage() {
     const o = this.gruppe('waage'), s = this.st, m = bauer(o); this.wa = new Waage(o, s);
