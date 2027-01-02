@@ -124,6 +124,7 @@ OHNE_LINK = {
     'mondlandung.html',
     'sage-androklus-loewe.html',
     'sage-persephone.html',
+    'sage-arion-delfin.html',
     'falsche-erinnerungen.html', 'zahlenraetsel.html', 'testeffekt.html',
     'gemischtes-ueben.html', 'illusion-des-verstehens.html', 'wahlblindheit.html',
     'sage-philemon-baukis.html',
