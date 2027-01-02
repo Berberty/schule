@@ -125,6 +125,7 @@ OHNE_LINK = {
     'mondlandung.html',
     'mondauto.html',
     'mondbeben.html',
+    'radioteleskop-mond.html',
     'saturn-v-zerlegen.html',
     'sage-androklus-loewe.html',
     'sage-persephone.html',
