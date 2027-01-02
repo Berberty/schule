@@ -3,6 +3,7 @@ import * as P from './physik.js';
 import { Szene, KIPPUNG } from './szene.js';
 import { Ton } from './ton.js';
 import { beschrifte, auftritt, wer, namen } from './buehne.js';
+import { oeffne, weit, heim } from './schluss.js';
 const $ = i => document.getElementById(i), { min, max, abs, exp, round, floor, PI } = Math, NB = '\u00a0', ton = new Ton();
 let S, L, B, stufe = 0, uhr = 0, seit = 0, bereit = true, offen = false, blick = null, voll = false, jahr = 0, gesehen = 0, luftAn = true, ausAn = true, wechsel = null, n = P.ALLE, wellen = 0, nass = false;
 const F = { x: 0, y: 0, w: 1, h: 1 }, A = { x: 0, y: 0, d: 0, k: 0, f: P.FELD }; let frei = null, auge = null;      // Fläche für das 3D-Bild und Lage des runden Kamerabilds, jeweils jetzt und Ziel
@@ -17,7 +18,7 @@ const STUFEN = [
   { satz: `Laser lassen in 90${NB}Kilometern Höhe Natrium leuchten: künstliche Sterne. An ihnen misst das Teleskop, wie die Luft gerade flimmert.`, knopf: 'Und was hilft dagegen?', sicht: 'laser', z: { laser: 1, luft: 1, kipp: KIPPUNG.laser }, warte: 3.6 },
   { satz: `Der vierte Spiegel! Er ist nur 2${NB}Millimeter dünn und schwebt über Tausenden Magneten.`, knopf: 'Magnete einschalten', sicht: 'nah', bild: 'halb', z: { nah: true, luft: 1 } },
   { satz: `Er verbiegt sich genau gegen die Luft, bis zu 1000-mal in der Sekunde. Die Welle wird glatt, das Bild scharf!`, knopf: 'Was ist dort in der Mitte?', sicht: 'nah', bild: 'halb', z: { nah: true, luft: 1, regel: 1 }, warte: 3.6 },
-  { satz: 'Schieb die Jahre voran und verfolge den Stern S2!', knopf: 'Selbst ausprobieren', sicht: 'ganz', bild: 'voll', regler: 1, z: { luft: 1, regel: 1 } },
+  { satz: 'Schieb die Jahre voran und verfolge den Stern S2!', knopf: 'Zum Schluss', sicht: 'ganz', bild: 'voll', regler: 1, z: { luft: 1, regel: 1 } },
   { satz: 'Schalte Luft und Ausgleich aus und ein. Was ändert sich bei einem kleinen Spiegel, was bei einem großen?', sicht: 'ganz', bild: 'halb', regler: 1, frei: 1, z: {} }];
 const st = () => STUFEN[stufe], jahre = () => stufe === 8, becken = () => stufe === 3;
 
@@ -31,11 +32,11 @@ function gehe(k, zurueck) {
 // Wer die Idee hatte, die der Schritt zeigt: eine kleine Zeile unter dem Satz. Alle zusammen stehen in ERFINDER
 const WER = { 0: 'Erstes bekanntes Fernrohr: Hans Lipperhey, 1608', 1: 'Spiegel statt Linse: Isaac Newton, 1668', 2: 'Spiegel aus Stücken: Guido Horn d’Arturo 1952, Jerry Nelson um 1980', 5: 'Künstlicher Stern aus Natrium: Will Happer, 1982', 6: 'Spiegel, der sich verbiegt: Horace Babcock, 1953', 7: 'Spiegel, der sich verbiegt: Horace Babcock, 1953', 8: 'Sternbahn gemessen: Reinhard Genzel und Andrea Ghez, Nobelpreis 2020' };
 function zeige() {
-  const s = st(), c = document.body.classList; c.toggle('idle', stufe === 0); c.toggle('frei', !!s.frei); c.toggle('m-regler', !!s.regler); c.toggle('m-los', bereit); $('los').textContent = s.knopf || 'Weiter'; $('los').setAttribute('aria-disabled', !bereit); const ruf = rufe(); $('schieb').hidden = !ruf; $('schieb').firstChild.data = jahre() ? 'Jahre' : becken() ? 'mehr Wellen' : 'mehr Stücke'; $('reg').classList.toggle('ruft', ruf); $('rs').querySelector('label').textContent = jahre() ? 'Vergangene Jahre' : becken() ? 'Wellen' : 'Spiegelstücke'; $('sl').setAttribute('aria-pressed', luftAn); $('sa').setAttribute('aria-pressed', ausAn); wer(WER[stufe]); platz();
+  const s = st(), c = document.body.classList; c.toggle('idle', stufe === 0); c.toggle('frei', !!s.frei); c.toggle('m-regler', !!s.regler); c.toggle('m-los', bereit); $('los').textContent = s.knopf || 'Weiter'; $('los').setAttribute('aria-disabled', !bereit); const ruf = rufe(); $('schieb').hidden = !ruf; $('schieb').firstChild.data = jahre() ? 'Jahre' : becken() ? 'mehr Wellen' : 'mehr Stücke'; $('reg').classList.toggle('ruft', ruf); $('rs').querySelector('label').textContent = jahre() ? 'Vergangene Jahre' : becken() ? 'Wellen' : 'Spiegelstücke'; $('sl').setAttribute('aria-pressed', luftAn); $('sa').setAttribute('aria-pressed', ausAn); wer(WER[stufe]); weit($('unten'), s.frei ? null : stufe / FREI); platz();
 }
 const rufe = () => stufe === 2 && n === 1 || becken() && wellen < .04 && !nass || jahre() && jahr < .3 && !gesehen;
 function da() { if (bereit) return; bereit = true; zeige(); auftritt($('los')); }
-function weiter() { if (!bereit || performance.now() - seit < 400) return; ton.start(); gehe(stufe + 1); }
+function weiter() { if (!bereit || performance.now() - seit < 400) return; ton.start(); if (stufe === FREI - 1) return abschluss(); gehe(stufe + 1); }
 function zurueck() { if (performance.now() - seit < 250) return; ton.start(); if (offen) return zu(); if (stufe) gehe(stufe - 1, true); }
 const meter = n => P.breite(n).toFixed(n >= P.ALLE ? 0 : 1).replace('.', ',');
 function regler() { const v = $('reg').value / 10; $('reg').style.setProperty('--p', v + '%'); const t = jahre() ? jahr.toFixed(1).replace('.', ',') : becken() ? ['glatt', 'sanft', 'kräftig', 'stark'][wellen < .04 ? 0 : wellen < .35 ? 1 : wellen < .75 ? 2 : 3] : `${n}${NB}·${NB}${meter(n)}${NB}m`; if ($('u').textContent !== t) { $('u').textContent = t; $('reg').setAttribute('aria-valuetext', jahre() ? `${t} Jahre` : becken() ? t : `${n} Stücke, ${meter(n)} Meter breit`); } }
@@ -70,8 +71,14 @@ function tafel() {
   tafelAuf('echt');
 }
 function erfinder() { $('karte').innerHTML = `<button class="zu" aria-label="Schließen">✕</button><h2 id="karte-titel">Wer hat es erfunden?</h2>${namen(ERFINDER)}`; tafelAuf('erf'); }
-let tafelVon = 'echt'; function tafelAuf(von) { offen = true; tafelVon = von; const k = $('karte'); k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; k.focus({ preventScroll: true }); seit = performance.now(); platz(); }
-function zu() { offen = false; $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); $(tafelVon).focus({ preventScroll: true }); platz(); }
+let tafelVon = 'echt'; function tafelAuf(von) { offen = true; tafelVon = von; const k = $('karte'); k.classList.remove('ende'); k.hidden = false; k.scrollTop = 0; document.body.classList.add('tafelauf'); k.querySelector('.zu').onclick = zu; k.focus({ preventScroll: true }); seit = performance.now(); platz(); }
+// Abschluss: Frage vom Anfang, Antwort, fertig. Alles Weitere ist freiwillig und führt hierher zurück
+const SCHLUSS = { frage: 'Was zeigt ein Spiegel, der 39 Meter breit ist?', antwort: 'Sterne, die um ein Schwarzes Loch kreisen.', punkte: [['ziel', 'Je breiter der Spiegel, desto feiner das Bild.'], ['luft', 'Die Luft flimmert und verwischt das Bild.'], ['welle', 'Ein dünner Spiegel verbiegt sich genau dagegen.']], mehr: [['frei', 'Selbst ausprobieren'], ['echt', 'Was ist echt?'], ['erf', 'Wer hat es erfunden?']] };
+let amEnde = false; const FREI = STUFEN.length - 1;
+function abschluss() {
+  amEnde = offen = true; const raus = f => { amEnde = false; zu(); f?.(); }; oeffne($('karte'), SCHLUSS, { zurueck: () => raus(st().frei ? () => gehe(FREI - 1, true) : null), fertig: heim, frei: () => raus(st().frei ? null : () => gehe(FREI)), echt: tafel, erf: erfinder }); seit = performance.now(); platz();
+}
+function zu() { if (amEnde) return abschluss(); offen = false; $('karte').hidden = true; document.body.classList.remove('tafelauf'); seit = performance.now(); $(st().frei ? tafelVon : 'los').focus({ preventScroll: true }); platz(); }
 function platz() {
   const w = innerWidth, h = innerHeight, u = $('unten').getBoundingClientRect(), quer = u.left > w * .3, niedrig = quer && h <= 520, ti = $('titel').getBoundingClientRect(), o = stufe === 0 && !quer && ti.height ? ti.bottom + 4 : niedrig ? 10 : quer ? 14 : 58; const r = quer ? u.left : w, b = quer ? h - 10 : u.top - 6, l = niedrig ? 62 : 0; const f = { x: l, y: o, w: max(160, r - l), h: max(120, b - o) }, art = st().bild; frei = f;
   if (art) { const neben = f.w > f.h * 1.12; let d, x, y; if (art === 'voll') { d = min(f.w - (neben ? 60 : 26), f.h - 30); x = f.x + f.w / 2; y = f.y + 10 + d / 2 + (f.h - 30 - d) / 2; } else if (neben) { d = min(f.h - 40, f.w * .47); x = f.x + f.w - d / 2 - 22; y = f.y + f.h / 2 - 4; frei = { ...f, w: f.w - d - 34 }; } else { d = min(f.w * .74, f.h * (st().sicht === 'spiegel' || st().frei ? .5 : .46)); x = f.x + f.w / 2; y = f.y + f.h - d / 2 - 18; frei = { ...f, h: f.h - d - 34 }; } auge = { x, y, d }; if (A.k < .02) Object.assign(A, auge); }
@@ -114,9 +121,9 @@ function frame(j) { requestAnimationFrame(frame); const ganz = min(.25, max(.001
 
 // ---------- Bedienung ----------
 { let p = null; const g = $('gl'); g.addEventListener('pointerdown', e => { p = [e.clientX, e.clientY]; g.setPointerCapture(e.pointerId); }); g.addEventListener('pointermove', e => { if (!p || !S) return; S.dreh.a -= (e.clientX - p[0]) * .008; S.dreh.b = max(-1.2, min(1.4, S.dreh.b + (e.clientY - p[1]) * .006)); p = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel']) g.addEventListener(n, () => { p = null; }); }
-$('los').onclick = weiter; $('back').onclick = $('back2').onclick = zurueck; $('reg').oninput = schiebe; $('sl').onclick = () => schalte('l'); $('sa').onclick = () => schalte('a'); $('echt').onclick = tafel; $('erf').onclick = erfinder; $('neu').onclick = () => gehe(0, true);
+$('los').onclick = weiter; $('back').onclick = zurueck; $('back2').onclick = () => { if (performance.now() - seit > 300) abschluss(); }; $('reg').oninput = schiebe; $('sl').onclick = () => schalte('l'); $('sa').onclick = () => schalte('a'); $('echt').onclick = tafel; $('erf').onclick = erfinder; $('neu').onclick = () => gehe(0, true);
 $('ton').onclick = () => { const an = $('ton').getAttribute('aria-pressed') !== 'true'; $('ton').setAttribute('aria-pressed', an); ton.start(); ton.schalte(an); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && offen) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
+addEventListener('keydown', e => { if (e.key === 'Escape' && offen && !$('karte').classList.contains('ende')) zu(); }); document.addEventListener('visibilitychange', () => ton.ruhe(document.hidden));
 const fuss = document.querySelector('.npm-fuss'); if (fuss) $('unten').append(fuss);
 try { L = new P.Luft(); B = new P.Bild(L); S = new Szene($('gl'), L); $('los').disabled = false; satz(STUFEN[0].satz); zeige(); platz(); Object.assign(F, frei); S.groesse(innerWidth, innerHeight); requestAnimationFrame(frame); document.fonts?.ready.then(platz); }
 catch (e) { console.error(e); $('ohne3d').hidden = false; $('los').textContent = 'Ohne 3D geht es hier nicht'; }
